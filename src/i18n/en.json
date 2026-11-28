@@ -473,7 +473,10 @@
     "allCustomers": "All Customers",
     "noCompany": "No company",
     "companyTabsLabel": "Filter customers by company",
-    "companies": "Companies"
+    "companies": "Companies",
+    "companiesHint": "Choose which companies this customer is registered in. A customer can belong to multiple companies; moving between companies only changes the link, never balances or transactions.",
+    "balancePerCompany": "Balance in this company",
+    "moveBlockedHint": "Note: you can't remove a customer from a company where they have a non-zero balance, so no balance is lost. Duplicate inside one company is not allowed."
   },
   "suppliers": {
     "title": "Suppliers",

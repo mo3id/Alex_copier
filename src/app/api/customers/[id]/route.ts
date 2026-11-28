@@ -113,7 +113,7 @@ async function PUT__raw(
     const {
       name, phone, email, address, customerType, taxNumber, creditLimit,
       companyName, contactPerson, whatsapp, city, governorate, gpsLat, gpsLng, tradeRegister, paymentTerms,
-      totalDebt, remainingDebt, notes, engineerId,
+      totalDebt, remainingDebt, notes, engineerId, companyIds,
     } = body;
 
     const updateData: Record<string, unknown> = {};
@@ -150,16 +150,68 @@ async function PUT__raw(
       }
     }
 
-    const customer = await prisma.customer.update({
-      where: { id },
-      data: updateData,
-      include: {
-        locations: true,
-        ledgers: true,
-      },
+    // ---- company membership reconciliation (move / add / remove) ----
+    // `companyIds` = full list of companies the customer should belong to.
+    // A customer may belong to several companies; duplication inside one
+    // company is impossible (CustomerLedger @@unique(customerId, companyId)).
+    // Financial safety: removing a membership is blocked when that company's
+    // ledger balance for this customer is not zero, so no money is lost.
+    let desiredCompanyIds: string[] | undefined;
+    if (companyIds !== undefined) {
+      if (!Array.isArray(companyIds)) {
+        return NextResponse.json({ error: "الشركات غير صالحة", code: "INVALID_COMPANIES" }, { status: 400 });
+      }
+      const ids = [...new Set(companyIds.map((c) => String(c)).filter(Boolean))];
+      const found = await prisma.company.findMany({ where: { id: { in: ids } }, select: { id: true } });
+      if (found.length !== ids.length) {
+        return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
+      }
+      const currentLedgers = await prisma.customerLedger.findMany({ where: { customerId: id }, select: { companyId: true, balance: true } });
+      const toRemove = currentLedgers.filter((l) => !ids.includes(l.companyId));
+      const blocked = toRemove.filter((l) => Math.round((l.balance ?? 0) * 100) / 100 !== 0).map((l) => l.companyId);
+      if (blocked.length) {
+        return NextResponse.json(
+          { error: "لا يمكن إزالة العميل من شركة له فيها رصيد غير صفري", code: "COMPANY_BALANCE_NOT_ZERO", companies: blocked },
+          { status: 400 },
+        );
+      }
+      desiredCompanyIds = ids;
+    }
+
+    // No membership change requested: keep the original simple update path.
+    if (desiredCompanyIds === undefined) {
+      const customer = await prisma.customer.update({
+        where: { id },
+        data: updateData,
+        include: { locations: true, ledgers: true },
+      });
+      return NextResponse.json(customer);
+    }
+
+    // Membership change requested: update fields + reconcile links atomically.
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.customer.update({ where: { id }, data: updateData });
+
+      const current = await tx.customerLedger.findMany({ where: { customerId: id }, select: { companyId: true } });
+      const currentIds = new Set(current.map((l) => l.companyId));
+      const desired = new Set(desiredCompanyIds);
+      // add memberships (zero balance; never creates duplicate inside a company)
+      for (const cid of desired) {
+        if (!currentIds.has(cid)) {
+          await tx.customerLedger.create({ data: { customerId: id, companyId: cid, balance: 0 } });
+        }
+      }
+      // remove memberships only when safe (zero balance, validated above)
+      for (const cid of currentIds) {
+        if (!desired.has(cid)) {
+          await tx.customerLedger.deleteMany({ where: { customerId: id, companyId: cid, balance: 0 } });
+        }
+      }
+
+      return tx.customer.findUnique({ where: { id }, include: { locations: true, ledgers: true } });
     });
 
-    return NextResponse.json(customer);
+    return NextResponse.json(result);
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "Customer not found", code: "NOT_FOUND" }, { status: 404 });

@@ -76,6 +76,7 @@ interface Customer {
 const emptyForm = {
   name: "",
   companyId: "",
+  companyIds: [] as string[],
   contactPerson: "",
   phone: "",
   email: "",
@@ -125,6 +126,7 @@ export default function CustomersPage() {
   const [search, setSearchInput] = useSearchWithDefault(urlParams.q ?? "");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBalances, setEditingBalances] = useState<Record<string, number>>({});
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -278,15 +280,23 @@ export default function CustomersPage() {
   const openCreate = () => {
     setForm(emptyForm);
     setEditingId(null);
+    setEditingBalances({});
     setError("");
     setShowForm(!showForm);
   };
 
   const openEdit = (customer: Customer) => {
     setSelected(null);
+    const ledgers = customer.ledgers ?? [];
+    const balances: Record<string, number> = {};
+    for (const l of ledgers) {
+      if (l.companyId) balances[l.companyId] = l.balance;
+    }
+    setEditingBalances(balances);
     setForm({
       name: customer.name,
       companyId: "",
+      companyIds: ledgers.map((l) => l.companyId).filter((id): id is string => Boolean(id)),
       contactPerson: customer.contactPerson || "",
       phone: customer.phone || "",
       email: customer.email || "",
@@ -355,6 +365,14 @@ export default function CustomersPage() {
 
   const setField = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const toggleCompany = (companyId: string) => {
+    setForm((prev) => {
+      const has = prev.companyIds.includes(companyId);
+      const next = has ? prev.companyIds.filter((id) => id !== companyId) : [...prev.companyIds, companyId];
+      return { ...prev, companyIds: next };
+    });
   };
 
   const openDetails = async (id: string) => {
@@ -605,15 +623,41 @@ export default function CustomersPage() {
             <label className="block text-sm font-medium text-slate-700">{t("customers.name")}</label>
             <input type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
           </div>
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("warehouses.company")}</label>
-            <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">{t("common.selectOption")}</option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>{company.nameAr || company.name}</option>
-              ))}
-            </select>
-          </div>
+          {!editingId ? (
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700">{t("warehouses.company")}</label>
+              <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">{t("common.selectOption")}</option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>{company.nameAr || company.name}</option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="space-y-1.5 md:col-span-3">
+              <label className="block text-sm font-medium text-slate-700">{t("customers.companies")}</label>
+              <p className="text-xs text-slate-500">{t("customers.companiesHint")}</p>
+              <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                {companies.map((company) => {
+                  const checked = form.companyIds.includes(company.id);
+                  const bal = editingBalances[company.id] ?? 0;
+                  return (
+                    <label
+                      key={company.id}
+                      className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${checked ? "border-sky-400 bg-sky-50" : "border-gray-200"}`}
+                    >
+                      <input type="checkbox" checked={checked} onChange={() => toggleCompany(company.id)} className="mt-0.5" />
+                      <span>
+                        <span className="block font-medium text-slate-800">{company.nameAr || company.name}</span>
+                        <span className="block text-xs text-slate-500">{t("customers.balancePerCompany")}: {bal.toLocaleString("ar-EG")} ج.م</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-amber-600">{t("customers.moveBlockedHint")}</p>
+            </div>
+          )}
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("customers.contactPerson")}</label>
             <input type="text" value={form.contactPerson} onChange={(e) => setField("contactPerson", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
