@@ -462,7 +462,11 @@
     "remaining": "المتبقي",
     "lastPayment": "آخر دفعة",
     "backToCustomers": "رجوع للعملاء",
-    "reportDate": "تاريخ التقرير"
+    "reportDate": "تاريخ التقرير",
+    "allCustomers": "كل العملاء",
+    "noCompany": "بدون شركة",
+    "companyTabsLabel": "تصفية العملاء حسب الشركة",
+    "companies": "الشركات"
   },
   "suppliers": {
     "title": "الموردون",

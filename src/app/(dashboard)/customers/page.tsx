@@ -32,7 +32,7 @@ interface CustomerLocation {
   isActive?: boolean;
 }
 
-interface Company { id: string; name: string; nameAr?: string | null; }
+interface Company { id: string; name: string; nameAr?: string | null; isActive?: boolean; }
 
 interface CustomerPayment {
   id: string;
@@ -70,7 +70,7 @@ interface Customer {
   serviceRequests?: { id: string; requestNumber: string; status: string; priority: string; createdAt: string; machine?: { serialNumber: string } | null }[];
   contracts?: { id: string; contractNumber: string; status: string; endDate: string; value: number }[];
   orders?: { id: string; total: number; status: string; orderDate: string }[];
-  ledgers?: { balance: number }[];
+  ledgers?: { balance: number; companyId?: string | null }[];
 }
 
 const emptyForm = {
@@ -102,6 +102,16 @@ const TYPE_LABELS: Record<string, string> = {
   COMPANY: "شركة",
 };
 
+/** Inner-tab id for customers that are not linked to any company. */
+const NO_COMPANY_TAB = "__no_company__";
+
+/** Company ids a customer is linked to (via CustomerLedger rows). */
+function customerCompanyIds(customer: Customer): string[] {
+  return (customer.ledgers ?? [])
+    .map((l) => l.companyId)
+    .filter((id): id is string => Boolean(id));
+}
+
 export default function CustomersPage() {
   const { t, dir } = useI18n();
   const router = useRouter();
@@ -122,6 +132,8 @@ export default function CustomersPage() {
   const [selected, setSelected] = useState<Customer | null>(null);
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState("");
+  /** "" = all customers, NO_COMPANY_TAB = no company, otherwise a company id. */
+  const [companyTab, setCompanyTab] = useState("");
   const [showImport, setShowImport] = useState(false);
   const [showLocForm, setShowLocForm] = useState(false);
   const [editingLocationId, setEditingLocationId] = useState<string | null>(null);
@@ -170,7 +182,8 @@ export default function CustomersPage() {
     refresh();
   }, [refresh]);
 
-  const filtered = customers.filter(
+  // Search + type filters apply to every tab; the company tab narrows further.
+  const baseFiltered = customers.filter(
     (c) =>
       (matchesQuery(c.name, search) ||
         matchesQuery(c.email, search) ||
@@ -178,7 +191,27 @@ export default function CustomersPage() {
       (!typeFilter || c.customerType === typeFilter)
   );
 
-  const hasActiveFilters = typeFilter !== "" || search !== "";
+  const activeCompanies = companies.filter((c) => c.isActive !== false);
+
+  // Per-tab counts reflect the current search + type filters.
+  const tabCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of baseFiltered) {
+      const ids = customerCompanyIds(c);
+      if (ids.length === 0) counts[NO_COMPANY_TAB] = (counts[NO_COMPANY_TAB] ?? 0) + 1;
+      for (const id of ids) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
+  }, [baseFiltered]);
+
+  const filtered = baseFiltered.filter((c) => {
+    if (!companyTab) return true;
+    const ids = customerCompanyIds(c);
+    if (companyTab === NO_COMPANY_TAB) return ids.length === 0;
+    return ids.includes(companyTab);
+  });
+
+  const hasActiveFilters = typeFilter !== "" || search !== "" || companyTab !== "";
 
   const stats = useMemo(() => {
     const totalRemaining = filtered.reduce((sum, c) => sum + (c.remainingDebt || 0), 0);
@@ -191,6 +224,26 @@ export default function CustomersPage() {
   const resetFilters = () => {
     setSearchInput(null);
     setTypeFilter("");
+    setCompanyTab("");
+    setPage(1);
+  };
+
+  const companyName = (id: string | null | undefined): string => {
+    if (!id) return "";
+    const c = companies.find((x) => x.id === id);
+    return c ? (c.nameAr || c.name) : id;
+  };
+
+  // Companies a customer is registered in (across all companies), for display.
+  const customerCompanies = (customer: Customer): string[] => {
+    const ids = customerCompanyIds(customer);
+    const names = ids.map((id) => companyName(id)).filter(Boolean);
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b, "ar"));
+  };
+
+  const selectCompanyTab = (tab: string) => {
+    setCompanyTab(tab);
+    setPage(1);
   };
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -890,6 +943,41 @@ export default function CustomersPage() {
       </FormModal>
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {/* Inner tabs: all customers + one tab per company + no-company. */}
+        <div role="tablist" aria-label={t("customers.companyTabsLabel")} className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 p-3">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={companyTab === ""}
+            onClick={() => selectCompanyTab("")}
+            className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === "" ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
+          >
+            {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({baseFiltered.length})</span>
+          </button>
+          {activeCompanies.map((company) => (
+            <button
+              key={company.id}
+              type="button"
+              role="tab"
+              aria-selected={companyTab === company.id}
+              onClick={() => selectCompanyTab(company.id)}
+              className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === company.id ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
+            >
+              {company.nameAr || company.name} <span className="ms-1 text-xs opacity-80">({tabCounts[company.id] ?? 0})</span>
+            </button>
+          ))}
+          {(tabCounts[NO_COMPANY_TAB] ?? 0) > 0 || companyTab === NO_COMPANY_TAB ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={companyTab === NO_COMPANY_TAB}
+              onClick={() => selectCompanyTab(NO_COMPANY_TAB)}
+              className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === NO_COMPANY_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
+            >
+              {t("customers.noCompany")} <span className="ms-1 text-xs opacity-80">({tabCounts[NO_COMPANY_TAB] ?? 0})</span>
+            </button>
+          ) : null}
+        </div>
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
           <div className="w-full md:w-80 md:flex-none">
             <SearchInput
@@ -941,6 +1029,7 @@ export default function CustomersPage() {
                 <tr>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.name")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
+                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.companies")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.engineer")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الدين الكلي</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي</th>
@@ -953,6 +1042,19 @@ export default function CustomersPage() {
                   <tr key={customer.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => openDetails(customer.id)}>
                     <td className="px-4 py-3 text-sm font-medium">{customer.name}</td>
                     <td className="px-4 py-3 text-sm">{customer.phone || "—"}</td>
+                    <td className="px-4 py-3 text-sm">
+                      {(() => {
+                        const comps = customerCompanies(customer);
+                        if (comps.length === 0) return <span className="text-gray-400">—</span>;
+                        return (
+                          <div className="flex flex-wrap gap-1">
+                            {comps.map((name) => (
+                              <span key={name} className="inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">{name}</span>
+                            ))}
+                          </div>
+                        );
+                      })()}
+                    </td>
                     <td className="px-4 py-3 text-sm">{customer.engineer?.name ? (<span className="inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">{customer.engineer.name}</span>) : (<span className="text-gray-400">—</span>)}</td>
                     <td className="px-4 py-3 text-sm font-medium">{customer.totalDebt > 0 ? `${customer.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}</td>
                     <td className="px-4 py-3 text-sm">

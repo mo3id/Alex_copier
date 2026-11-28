@@ -469,7 +469,11 @@
     "remaining": "Remaining",
     "lastPayment": "Last Payment",
     "backToCustomers": "Back to customers",
-    "reportDate": "Report date"
+    "reportDate": "Report date",
+    "allCustomers": "All Customers",
+    "noCompany": "No company",
+    "companyTabsLabel": "Filter customers by company",
+    "companies": "Companies"
   },
   "suppliers": {
     "title": "Suppliers",
