@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { getBackgroundTasksEnabled } from "@/lib/background-tasks";
 import {
   createNotification,
   getNotificationsEnabled,
@@ -55,8 +56,11 @@ async function GET__raw(request: Request) {
       );
     }
 
-    const enabled = await getNotificationsEnabled();
-    if (enabled) {
+    const [enabled, backgroundTasksEnabled] = await Promise.all([
+      getNotificationsEnabled(),
+      getBackgroundTasksEnabled(),
+    ]);
+    if (enabled && backgroundTasksEnabled) {
       // Opportunistic business sweep (contract expiry / low stock), throttled internally.
       void runBusinessNotificationSweep().catch(() => undefined);
     }

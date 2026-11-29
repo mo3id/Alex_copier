@@ -288,6 +288,7 @@ export default function SupplierBalancesPage() {
           companies={companies}
           value={companyFilter}
           onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+          loading={loading}
         />
 
         {/* Search & Filters (No-Print) */}

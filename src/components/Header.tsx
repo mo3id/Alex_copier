@@ -8,6 +8,8 @@ import { useSession, signOut } from "next-auth/react";
 import { Bell, User, ChevronDown, LogOut, Globe, CheckCheck, Volume2, VolumeX, Menu } from "lucide-react";
 import { roleLabel } from "@/lib/permissions";
 import { useSidebar } from "@/components/SidebarContext";
+import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
+import PrinterLoader from "@/components/PrinterLoader";
 
 type NotificationItem = {
   id: string;
@@ -50,10 +52,12 @@ function relativeTime(value: string, locale: string) {
 export default function Header({ title }: { title: string }) {
   const { locale, setLocale, t } = useI18n();
   const { data: session } = useSession();
+  const backgroundTasksEnabled = useBackgroundTasksEnabled();
   const router = useRouter();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -124,6 +128,7 @@ export default function Header({ title }: { title: string }) {
     if (!session?.user?.id) return;
 
     try {
+      setNotificationsLoading(true);
       const response = await fetch("/api/notifications?limit=10");
       if (!response.ok) return;
       const payload = await response.json();
@@ -143,6 +148,8 @@ export default function Header({ title }: { title: string }) {
       hasInitialLoadRef.current = true;
     } catch {
       // Silent fallback when notifications API is unavailable.
+    } finally {
+      setNotificationsLoading(false);
     }
   };
 
@@ -196,15 +203,17 @@ export default function Header({ title }: { title: string }) {
     Promise.resolve().then(() => {
       if (!cancelled) void fetchNotifications();
     });
-    const intervalId = window.setInterval(() => {
-      void fetchNotifications();
-    }, 30000);
+    const intervalId = backgroundTasksEnabled
+      ? window.setInterval(() => {
+          void fetchNotifications();
+        }, 30000)
+      : null;
     return () => {
       cancelled = true;
-      window.clearInterval(intervalId);
+      if (intervalId !== null) window.clearInterval(intervalId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.user?.id]);
+  }, [session?.user?.id, backgroundTasksEnabled]);
 
   return (
     <header
@@ -295,7 +304,9 @@ export default function Header({ title }: { title: string }) {
               </div>
 
               <div className="max-h-80 overflow-y-auto">
-                {notificationsDisabled ? (
+                {notificationsLoading ? (
+                  <div className="flex justify-center px-4 py-6"><PrinterLoader size="sm" /></div>
+                ) : notificationsDisabled ? (
                   <div className="px-4 py-6 text-sm text-gray-500 text-center">إشعارات النظام متوقفة حالياً لتقليل حمل السيرفر.</div>
                 ) : notifications.length === 0 ? (
                   <div className="px-4 py-6 text-sm text-gray-500 text-center">{t("notifications.empty")}</div>

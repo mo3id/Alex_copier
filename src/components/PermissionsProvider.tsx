@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { ActionKey } from "@/lib/rbac-catalog";
 import { isFullAccessRole, type Page } from "@/lib/permissions";
+import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
 interface PermissionState {
   roleKey: string;
@@ -76,6 +77,7 @@ async function fetchPermissions(): Promise<FetchResult | null> {
 
 export function PermissionsProvider({ children }: { children: ReactNode }) {
   const { data: session, status } = useSession();
+  const backgroundTasksEnabled = useBackgroundTasksEnabled();
   const router = useRouter();
   const [fetched, setFetched] = useState<PermissionState>(EMPTY);
   const [loaded, setLoaded] = useState(false);
@@ -125,7 +127,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   // Live updates: when the stamp moves, refetch. This is what makes a
   // permission change apply to a user who is already signed in.
   useEffect(() => {
-    if (status !== "authenticated") return;
+    if (status !== "authenticated" || !backgroundTasksEnabled) return;
     const timer = setInterval(() => {
       fetch("/api/permissions/stamp", { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
@@ -140,7 +142,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
         });
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [status, load, router]);
+  }, [status, backgroundTasksEnabled, load, router]);
 
   const value = useMemo<PermissionsContextValue>(() => {
     const fullAccess = isFullAccessRole(state.roleKey);

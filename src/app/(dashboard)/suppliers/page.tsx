@@ -7,7 +7,7 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
-import { Eye, FileText, Pencil, Plus, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package, Receipt, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { Eye, FileText, Pencil, Plus, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package } from "lucide-react";
 import ImportDialog from "@/components/ImportDialog";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -661,6 +661,7 @@ export default function SuppliersPage() {
         companies={companies}
         value={companyFilter}
         onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+        loading={loading}
       />
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">

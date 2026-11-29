@@ -14,7 +14,6 @@ import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
 import { AlertTriangle, Boxes, Package, Save, TrendingDown, Warehouse } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
-import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
@@ -331,6 +330,7 @@ export default function InventoryPage() {
         companies={companies}
         value={companyFilter}
         onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+        loading={loading}
       />
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">

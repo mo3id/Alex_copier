@@ -293,7 +293,13 @@ export default function CustomerBalancesPage() {
 
         {/* Search & Filters (No-Print) */}
         <div className="no-print rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div role="tablist" aria-label={t("customers.companyTabsLabel")} className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 p-3">
+          {loading ? (
+            <div role="tablist" aria-busy="true" aria-label={t("customers.companyTabsLabel")} className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 p-3">
+              {[0, 1, 2, 3].map((i) => <span key={i} className="h-9 min-w-24 flex-1 animate-pulse rounded-xl bg-slate-100" />)}
+              <span className="sr-only">{t("common.loading")}</span>
+            </div>
+          ) : (
+            <div role="tablist" aria-label={t("customers.companyTabsLabel")} className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 p-3">
             <button
               type="button"
               role="tab"
@@ -326,7 +332,8 @@ export default function CustomerBalancesPage() {
                 {t("customers.noCompany")} <span className="ms-1 text-xs opacity-80">({tabCounts[NO_COMPANY_TAB] ?? 0})</span>
               </button>
             ) : null}
-          </div>
+            </div>
+          )}
           <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
             <div className="w-full md:w-80 md:flex-none">
               <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t("customers.searchPlaceholder")} />

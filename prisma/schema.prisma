@@ -2118,6 +2118,8 @@ model SystemSetting {
   id                   String   @id @default("system")
   /// Master switch for in-app notifications. Default false for free/limited servers.
   notificationsEnabled Boolean  @default(false)
+  /// Master switch for background polling and automatic sweeps. Default false for free/limited servers.
+  backgroundTasksEnabled Boolean @default(false)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 }

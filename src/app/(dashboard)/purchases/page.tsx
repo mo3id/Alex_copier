@@ -38,7 +38,7 @@ interface PurchaseItem { id: string; productId: string; quantity: number; unitPr
 interface PurchaseOrder {
   id: string; companyId: string; supplierId: string; status: string; total: number; notes: string | null;
   orderDate: string; createdAt: string; supplier: Supplier; company?: Company; items: PurchaseItem[];
-  paymentMethod?: string; paymentStatus?: string; paidAmount?: number;
+  paymentMethod?: string; paymentStatus?: string; paidAmount?: number; invoiceNumber?: string | null;
 }
 interface ItemRow { productId: string; quantity: string; unitPrice: string; }
 
@@ -383,7 +383,7 @@ export default function PurchasesPage() {
       const orderDateIso = form.orderDate
         ? new Date(`${form.orderDate}T12:00:00.000Z`).toISOString()
         : new Date().toISOString();
-      if (!editingId && !submitIdempotencyRef.current) submitIdempotencyRef.current = (globalThis.crypto?.randomUUID?.() ?? `po-${Date.now()}-${Math.random().toString(36).slice(2,10)}`);
+      if (!editingId && !submitIdempotencyRef.current) submitIdempotencyRef.current = globalThis.crypto.randomUUID();
       const payload = { ...form, invoiceNumber: form.invoiceNumber.trim() || undefined, orderDate: orderDateIso, paidAmount: paidAmountPayload, items, ...(editingId ? {} : { clientRequestId: submitIdempotencyRef.current }) };
       const url = editingId ? `/api/purchases/${editingId}` : "/api/purchases";
       const method = editingId ? "PUT" : "POST";
@@ -516,7 +516,7 @@ export default function PurchasesPage() {
     setForm({
       companyId: order.companyId,
       supplierId: order.supplierId,
-      invoiceNumber: (order as any).invoiceNumber || "",
+      invoiceNumber: order.invoiceNumber || "",
       notes: order.notes || "",
       status: order.status,
       orderDate: (order.orderDate || order.createdAt || "").slice(0, 10),
@@ -953,7 +953,13 @@ export default function PurchasesPage() {
         </form>
       </FormModal>
 
-      <div className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist">
+      {loading ? (
+        <div role="tablist" aria-busy="true" className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+          {[0, 1].map((i) => <span key={i} className="h-10 flex-1 animate-pulse rounded-xl bg-slate-100" />)}
+          <span className="sr-only">{t("common.loading")}</span>
+        </div>
+      ) : (
+        <div className="flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist">
         {([{ id: "external", label: t("purchases.tabExternal") }, { id: "inter", label: t("purchases.tabIntercompany") }] as const).map((tb) => (
           <button
             key={tb.id}
@@ -965,7 +971,8 @@ export default function PurchasesPage() {
             {tb.label}
           </button>
         ))}
-      </div>
+        </div>
+      )}
 
       {tab === "external" ? (
       <>
@@ -973,6 +980,7 @@ export default function PurchasesPage() {
         companies={companies}
         value={companyFilter}
         onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+        loading={loading}
       />
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
@@ -1088,6 +1096,7 @@ export default function PurchasesPage() {
         companies={companies}
         value={icCompanyFilter}
         onChange={(v) => { setIcCompanyFilter(v); setIcPage(1); }}
+        loading={loading}
       />
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">

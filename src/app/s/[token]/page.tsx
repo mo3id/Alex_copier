@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useI18n } from "@/i18n/context";
+import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
 type RowType = "SALE" | "PAYMENT" | "RETURN" | "SETTLEMENT" | "TRADE_IN";
 
@@ -40,6 +41,7 @@ const TYPE_BADGES: Record<RowType, string> = {
 
 export default function StatementPage({ params }: { params: Promise<{ token: string }> }) {
   const { t, locale, dir } = useI18n();
+  const backgroundTasksEnabled = useBackgroundTasksEnabled();
   const [data, setData] = useState<Statement | null>(null);
   const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -74,16 +76,16 @@ export default function StatementPage({ params }: { params: Promise<{ token: str
 
     // Auto-refresh: the report stays live so confirmed payments, settlements,
     // and new invoices show up without a manual reload.
-    const poll = setInterval(fetchStatement, 20000);
+    const poll = backgroundTasksEnabled ? setInterval(fetchStatement, 20000) : null;
     const onFocus = () => fetchStatement();
-    window.addEventListener("focus", onFocus);
+    if (backgroundTasksEnabled) window.addEventListener("focus", onFocus);
 
     return () => {
       cancelled = true;
-      clearInterval(poll);
-      window.removeEventListener("focus", onFocus);
+      if (poll !== null) clearInterval(poll);
+      if (backgroundTasksEnabled) window.removeEventListener("focus", onFocus);
     };
-  }, [params]);
+  }, [backgroundTasksEnabled, params]);
 
   const formatDate = useCallback(
     (value: string) => {

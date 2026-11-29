@@ -283,6 +283,7 @@ export default function TradeInsPage() {
         companies={companies}
         value={companyFilter}
         onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+        loading={loading}
       />
 
       {/* Table */}

@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getBackgroundTasksEnabled } from "@/lib/background-tasks";
 import {
   getEngineerUserId,
   getFinanceVerificationRecipients,
@@ -79,7 +80,7 @@ export async function getNotificationsEnabled(): Promise<boolean> {
   if (notificationsEnabledCache && notificationsEnabledCache.expiresAt > now) return notificationsEnabledCache.value;
   const envEnabled = isNotificationsEnabledByEnv();
   try {
-    const row = await (prisma as any).systemSetting.findUnique({ where: { id: SYSTEM_SETTING_ID }, select: { notificationsEnabled: true } });
+    const row = await prisma.systemSetting.findUnique({ where: { id: SYSTEM_SETTING_ID }, select: { notificationsEnabled: true } });
     const value = envEnabled || Boolean(row?.notificationsEnabled);
     notificationsEnabledCache = { value, expiresAt: now + NOTIFICATIONS_CACHE_MS };
     return value;
@@ -91,7 +92,7 @@ export async function getNotificationsEnabled(): Promise<boolean> {
 
 export async function setNotificationsEnabled(enabled: boolean): Promise<boolean> {
   const safe = Boolean(enabled);
-  const row = await (prisma as any).systemSetting.upsert({
+  const row = await prisma.systemSetting.upsert({
     where: { id: SYSTEM_SETTING_ID },
     update: { notificationsEnabled: safe },
     create: { id: SYSTEM_SETTING_ID, notificationsEnabled: safe },
@@ -441,6 +442,7 @@ let lastSweepAt = 0;
 const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
 
 export async function runBusinessNotificationSweep(force = false) {
+  if (!(await getBackgroundTasksEnabled())) return { skipped: true, disabled: true };
   if (!(await getNotificationsEnabled())) return { skipped: true, disabled: true };
   const now = Date.now();
   if (!force && now - lastSweepAt < SWEEP_INTERVAL_MS) return { skipped: true };

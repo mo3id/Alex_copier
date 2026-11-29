@@ -10,13 +10,14 @@ import PrinterLoader from "@/components/PrinterLoader";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
-import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff } from "lucide-react";
+import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import FormModal from "@/components/FormModal";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { useSetBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
 interface User {
   id: string;
@@ -93,6 +94,10 @@ const [modalOpen, setModalOpen] = useState(false);
   const [notifEnvOverride, setNotifEnvOverride] = useState(false);
   const [notifLoading, setNotifLoading] = useState(true);
   const [notifSaving, setNotifSaving] = useState(false);
+  const [backgroundTasksEnabled, setBackgroundTasksEnabled] = useState(false);
+  const [backgroundTasksEnvOverride, setBackgroundTasksEnvOverride] = useState(false);
+  const [backgroundTasksSaving, setBackgroundTasksSaving] = useState(false);
+  const setProviderBackgroundTasksEnabled = useSetBackgroundTasksEnabled();
 
   const fetchUsers = async () => {
     try {
@@ -138,6 +143,8 @@ setUsersLoaded(true);
         if (cancelled) return;
         if (typeof data?.notificationsEnabled === "boolean") setNotificationsEnabled(data.notificationsEnabled);
         if (typeof data?.envOverride === "boolean") setNotifEnvOverride(data.envOverride);
+        if (typeof data?.backgroundTasksEnabled === "boolean") setBackgroundTasksEnabled(data.backgroundTasksEnabled);
+        if (typeof data?.backgroundTasksEnvOverride === "boolean") setBackgroundTasksEnvOverride(data.backgroundTasksEnvOverride);
       })
       .catch(() => {})
       .finally(() => { if (!cancelled) setNotifLoading(false); });
@@ -293,6 +300,31 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
     }
   };
 
+  const handleBackgroundTasksToggle = async (next: boolean) => {
+    setBackgroundTasksSaving(true);
+    try {
+      const res = await fetch("/api/settings/system", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ backgroundTasksEnabled: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBanner({ type: "error", text: apiErrorMessage(data, t) });
+        return;
+      }
+      const value = Boolean(data.backgroundTasksEnabled);
+      setBackgroundTasksEnabled(value);
+      setBackgroundTasksEnvOverride(Boolean(data.backgroundTasksEnvOverride));
+      setProviderBackgroundTasksEnabled(value);
+      setBanner({ type: "success", text: value ? "تم تشغيل مهام الخلفية" : "تم إيقاف مهام الخلفية" });
+    } catch {
+      setBanner({ type: "error", text: t("common.error") });
+    } finally {
+      setBackgroundTasksSaving(false);
+    }
+  };
+
   const handleNotificationsToggle = async (next: boolean) => {
     setNotifSaving(true);
     try {
@@ -368,6 +400,28 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                     checked={notificationsEnabled}
                     disabled={notifLoading || notifSaving}
                     onChange={(e) => void handleNotificationsToggle(e.target.checked)}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-md overflow-hidden">
+            <div className="p-5 sm:p-6 border-b bg-slate-50/60">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Server size={18} /> مهام الخلفية والتحديث التلقائي</h2>
+                  <p className="mt-1 text-sm text-slate-600">إيقاف التحديث التلقائي والـ polling يقلل استهلاك السيرفر بشكل كبير. الوضع الافتراضي: متوقفة. شغّلها فقط بعد نقل السيرفر.</p>
+                  {backgroundTasksEnvOverride && <p className="mt-1 text-xs text-amber-700">متغير البيئة BACKGROUND_TASKS_ENABLED مفعّل وقد يتجاوز إعداد الواجهة.</p>}
+                </div>
+                <label className="inline-flex items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm font-medium">
+                  <span>{backgroundTasksEnabled ? "مفعّلة" : "متوقفة"}</span>
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5"
+                    checked={backgroundTasksEnabled}
+                    disabled={notifLoading || backgroundTasksSaving}
+                    onChange={(e) => void handleBackgroundTasksToggle(e.target.checked)}
                   />
                 </label>
               </div>

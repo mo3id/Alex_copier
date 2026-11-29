@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeDataChanged, type DataEntity } from "@/lib/data-events";
 import { clientExceptionInfo, publishError } from "@/lib/client-errors";
+import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
 interface UseAutoRefreshOptions {
   /** Batch rapid events into a single refresh. */
@@ -31,6 +32,7 @@ export function useAutoRefresh(
   options: UseAutoRefreshOptions = {}
 ) {
   const { debounceMs = 400, skipAfterMs = 2000, focus = true, immediate = false } = options;
+  const backgroundTasksEnabled = useBackgroundTasksEnabled();
   const [refreshing, setRefreshing] = useState(false);
   const state = useRef({ running: false, pending: false, lastDoneAt: 0 });
   const fnRef = useRef(refreshFn);
@@ -93,6 +95,7 @@ export function useAutoRefresh(
   );
 
   useEffect(() => {
+    if (!backgroundTasksEnabled) return;
     const timers: number[] = [];
 
     const onVisible = () => {
@@ -119,7 +122,7 @@ export function useAutoRefresh(
         window.removeEventListener("focus", onVisible);
       }
     };
-  }, [entitiesKey, debounceMs, focus, mayRefresh]);
+  }, [backgroundTasksEnabled, entitiesKey, debounceMs, focus, mayRefresh]);
 
   return { refresh, refreshing };
 }

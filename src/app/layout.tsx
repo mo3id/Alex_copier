@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
 import { I18nProvider } from "@/i18n/context";
+import { BackgroundTasksProvider } from "@/components/BackgroundTasksProvider";
+import { getBackgroundTasksEnabled } from "@/lib/background-tasks";
 import { SessionProvider } from "next-auth/react";
 
 const cairo = Cairo({ subsets: ["arabic", "latin"] });
@@ -14,7 +16,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const backgroundTasksEnabled = await getBackgroundTasksEnabled();
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
@@ -26,9 +29,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={cairo.className} suppressHydrationWarning>
         <SessionProvider>
-          <I18nProvider>
-            {children}
-          </I18nProvider>
+          <BackgroundTasksProvider initialEnabled={backgroundTasksEnabled}>
+            <I18nProvider>
+              {children}
+            </I18nProvider>
+          </BackgroundTasksProvider>
         </SessionProvider>
       </body>
     </html>

@@ -176,6 +176,7 @@ export default function ExpenseCategoriesPage() {
         companies={companies}
         value={companyFilter}
         onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+        loading={loading}
       />
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">

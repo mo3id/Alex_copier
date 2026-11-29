@@ -316,6 +316,7 @@ function EmployeesContent() {
         companies={companies}
         value={companyFilter}
         onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+        loading={loading}
       />
 
       {/* Search & Filters */}

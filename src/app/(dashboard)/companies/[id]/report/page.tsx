@@ -555,7 +555,13 @@ export default function CompanyReportPage() {
           </button>
         </div>
 
-        <div className="no-print flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist">
+        {loading ? (
+          <div role="tablist" aria-busy="true" className="no-print flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+            {[0, 1, 2].map((i) => <span key={i} className="h-10 flex-1 animate-pulse rounded-xl bg-slate-100" />)}
+            <span className="sr-only">جاري التحميل...</span>
+          </div>
+        ) : (
+          <div className="no-print flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist">
           {([
             { id: "ledger", label: t("reports.activityLedger") },
             { id: "details", label: t("reports.detailedReport") },
@@ -571,7 +577,8 @@ export default function CompanyReportPage() {
               {tb.label}
             </button>
           ))}
-        </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-slate-200 bg-white shadow-sm">

@@ -17,6 +17,7 @@ interface CompanyTabsProps {
   showAll?: boolean;
   ariaLabel?: string;
   className?: string;
+  loading?: boolean;
 }
 
 /**
@@ -32,8 +33,25 @@ export default function CompanyTabs({
   showAll = true,
   ariaLabel,
   className = "",
+  loading = false,
 }: CompanyTabsProps) {
   const { t } = useI18n();
+
+  if (loading) {
+    return (
+      <div
+        role="tablist"
+        aria-busy="true"
+        aria-label={ariaLabel || t("common.company")}
+        className={`no-print flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm ${className}`}
+      >
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className="h-9 min-w-24 flex-1 animate-pulse rounded-xl bg-slate-100" />
+        ))}
+        <span className="sr-only">{t("common.loading")}</span>
+      </div>
+    );
+  }
 
   const tabs = [
     ...(showAll ? [{ id: "", label: allLabel || t("common.all") }] : []),
