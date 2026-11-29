@@ -141,6 +141,7 @@ export const ROUTE_PREFIX_PAGE: Array<[string, Page]> = [
   ["settlements", "settlements"],
   ["investors", "investors"],
   ["expenses", "finance"],
+  ["treasury", "treasury"],
   ["workshop-daily", "workshopDaily"],
   ["workshop", "workshop"],
   ["reports", "reports"],

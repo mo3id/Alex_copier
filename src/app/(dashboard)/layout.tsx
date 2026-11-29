@@ -23,6 +23,7 @@ const pageTitles: Record<string, string> = {
   "/inventory/settings": "inventory.settingsTitle",
   "/workshop": "workshop.title",
   "/expenses": "finance.title",
+  "/treasury": "treasury.title",
   "/settlements": "settlements.title",
   "/reports": "reports.title",
   "/reports/contracts": "reports.contractProfitability",

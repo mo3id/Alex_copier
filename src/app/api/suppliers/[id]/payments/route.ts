@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { ensureDefaultTreasury, postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 
 async function GET__raw(
   _request: Request,
@@ -20,7 +21,10 @@ async function GET__raw(
     const payments = await prisma.supplierPayment.findMany({
       where: { supplierId: id },
       orderBy: { paymentDate: "desc" },
-      include: { company: { select: { id: true, name: true } } },
+      include: {
+        company: { select: { id: true, name: true } },
+        treasury: { select: { id: true, name: true, code: true } },
+      },
     });
     return NextResponse.json(payments);
   } catch (error) {
@@ -64,24 +68,63 @@ async function POST__raw(
 
     const resolvedCompanyId = companyId || supplier.companyId;
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
+    const method = typeof paymentMethod === "string" ? paymentMethod.trim() : "CASH";
+    const skipTreasury = body.skipTreasury === true;
 
-    const payment = await prisma.supplierPayment.create({
-      data: {
-        supplierId: id,
-        companyId: resolvedCompanyId || null,
-        amount: paymentAmount,
-        paymentDate: payDate,
-        paymentMethod: typeof paymentMethod === "string" ? paymentMethod.trim() : "CASH",
-        docNumber: typeof docNumber === "string" ? docNumber.trim() : null,
-        notes: typeof notes === "string" ? notes.trim() : null,
-      },
-      include: {
-        company: { select: { id: true, name: true } },
-      },
+    const payment = await prisma.$transaction(async (tx) => {
+      let resolvedTreasuryId: string | null =
+        typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+
+      if (!skipTreasury && resolvedCompanyId && !resolvedTreasuryId && method !== "CREDIT") {
+        const def = await ensureDefaultTreasury(tx, resolvedCompanyId);
+        resolvedTreasuryId = def.id;
+      }
+
+      const created = await tx.supplierPayment.create({
+        data: {
+          supplierId: id,
+          companyId: resolvedCompanyId || null,
+          treasuryId: resolvedTreasuryId,
+          amount: paymentAmount,
+          paymentDate: payDate,
+          paymentMethod: method,
+          docNumber: typeof docNumber === "string" ? docNumber.trim() : null,
+          notes: typeof notes === "string" ? notes.trim() : null,
+        },
+        include: {
+          company: { select: { id: true, name: true } },
+          treasury: { select: { id: true, name: true, code: true } },
+        },
+      });
+
+      if (!skipTreasury && resolvedCompanyId && resolvedTreasuryId) {
+        await postTreasuryTransaction(tx, {
+          companyId: resolvedCompanyId,
+          treasuryId: resolvedTreasuryId,
+          direction: "OUT",
+          voucherType: "PAYMENT",
+          amount: paymentAmount,
+          transactionDate: payDate,
+          description: notes
+            ? `دفعة للمورد ${supplier.name}: ${notes}`
+            : `دفعة للمورد ${supplier.name}`,
+          partyType: "SUPPLIER",
+          supplierId: id,
+          supplierPaymentId: created.id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+          allowNegativeOverride: body.allowNegativeOverride !== false,
+        });
+      }
+
+      return created;
     });
 
     return NextResponse.json(payment, { status: 201 });
   } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     console.error("[supplier-payments] POST failed:", error);
     return NextResponse.json({ error: "Failed to record supplier payment" }, { status: 500 });
   }

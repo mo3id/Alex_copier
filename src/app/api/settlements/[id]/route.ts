@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifySettlementVerified } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
+import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
 
 async function GET__raw(
   request: Request,
@@ -127,6 +128,33 @@ async function PUT__raw(
           where: { customerId_companyId: { customerId: updated.customerId, companyId: updated.companyId } },
           update: { balance: { increment: effect } },
           create: { customerId: updated.customerId, companyId: updated.companyId, balance: effect },
+        });
+      }
+
+      if (verifyingNow && (body.postToTreasury === true || typeof body.treasuryId === "string")) {
+        const targetTreasuryId =
+          typeof body.treasuryId === "string" && body.treasuryId
+            ? body.treasuryId
+            : (await ensureDefaultTreasury(tx, updated.companyId)).id;
+
+        await tx.settlement.update({
+          where: { id: updated.id },
+          data: { treasuryId: targetTreasuryId },
+        });
+
+        await postTreasuryTransaction(tx, {
+          companyId: updated.companyId,
+          treasuryId: targetTreasuryId,
+          direction: updated.direction === "SUBTRACTION" ? "OUT" : "IN",
+          voucherType: updated.direction === "SUBTRACTION" ? "PAYMENT" : "RECEIPT",
+          amount: updated.amount,
+          description: `تسوية معتمدة (${updated.settlementNumber}): ${updated.reason}`,
+          partyType: "SETTLEMENT",
+          customerId: updated.customerId,
+          settlementId: updated.id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+          allowNegativeOverride: true,
         });
       }
 

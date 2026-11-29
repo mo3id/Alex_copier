@@ -104,6 +104,8 @@ model User {
   workshopPartMovementsReceivedBy   WorkshopPartMovement[] @relation("WorkshopMovementReceivedBy")
   workshopPartMovementsCreatedBy    WorkshopPartMovement[] @relation("WorkshopMovementCreatedBy")
   workshopPartMovementsUpdatedBy    WorkshopPartMovement[] @relation("WorkshopMovementUpdatedBy")
+  treasuryTransactionsCreated       TreasuryTransaction[]  @relation("TreasuryTxCreatedBy")
+  treasuryTransactionsPosted        TreasuryTransaction[]  @relation("TreasuryTxPostedBy")
 }
 
 model UserCompanyAccess {
@@ -334,6 +336,8 @@ model Company {
   hrSetting             HrSetting?
   inventorySetting      InventorySetting?
   workshopPartMovements WorkshopPartMovement[]
+  treasuries            Treasury[]
+  treasuryTransactions  TreasuryTransaction[]
 }
 
 model Customer {
@@ -380,19 +384,23 @@ model Customer {
   copierTests          CopierTest[]
   workshopTransactions WorkshopTransaction[]
   workshopPartMovements WorkshopPartMovement[]
+  treasuryTransactions  TreasuryTransaction[]
 }
 
 model CustomerPayment {
   id          String   @id @default(cuid())
   customerId  String
   companyId   String?
+  treasuryId  String?
   amount      Float
   paymentDate DateTime @default(now())
   notes       String?
   createdAt   DateTime @default(now())
 
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  company  Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  customer            Customer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  company             Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  treasury            Treasury?            @relation(fields: [treasuryId], references: [id], onDelete: SetNull)
+  treasuryTransaction TreasuryTransaction?
 }
 
 model CustomerLocation {
@@ -439,17 +447,19 @@ model Supplier {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  company        Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  purchaseOrders PurchaseOrder[]
-  invoices       PurchaseInvoice[]
-  returns        ReturnTransaction[]
-  payments       SupplierPayment[]
+  company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  purchaseOrders       PurchaseOrder[]
+  invoices             PurchaseInvoice[]
+  returns              ReturnTransaction[]
+  payments             SupplierPayment[]
+  treasuryTransactions TreasuryTransaction[]
 }
 
 model SupplierPayment {
   id              String         @id @default(cuid())
   supplierId      String
   companyId       String?
+  treasuryId      String?
   purchaseOrderId String?        @unique
   amount          Float
   paymentDate     DateTime       @default(now())
@@ -458,9 +468,11 @@ model SupplierPayment {
   notes           String?
   createdAt       DateTime       @default(now())
 
-  supplier      Supplier       @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  company       Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  supplier            Supplier             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  company             Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  treasury            Treasury?            @relation(fields: [treasuryId], references: [id], onDelete: SetNull)
+  purchaseOrder       PurchaseOrder?       @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  treasuryTransaction TreasuryTransaction?
 
   @@index([supplierId, paymentDate])
   @@index([purchaseOrderId])
@@ -1374,6 +1386,7 @@ model Settlement {
   id               String              @id @default(cuid())
   settlementNumber String              @unique
   companyId        String
+  treasuryId       String?
   customerId       String?
   engineerId       String?
   amount           Float
@@ -1386,11 +1399,13 @@ model Settlement {
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
 
-  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  customer  Customer? @relation(fields: [customerId], references: [id])
-  engineer  Engineer? @relation(fields: [engineerId], references: [id])
-  collector User      @relation("SettlementCollectedBy", fields: [collectedBy], references: [id])
-  verifier  User?     @relation("SettlementVerifiedBy", fields: [verifiedBy], references: [id])
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  treasury            Treasury?            @relation(fields: [treasuryId], references: [id], onDelete: SetNull)
+  customer            Customer?            @relation(fields: [customerId], references: [id])
+  engineer            Engineer?            @relation(fields: [engineerId], references: [id])
+  collector           User                 @relation("SettlementCollectedBy", fields: [collectedBy], references: [id])
+  verifier            User?                @relation("SettlementVerifiedBy", fields: [verifiedBy], references: [id])
+  treasuryTransaction TreasuryTransaction?
 }
 
 model ApprovalLog {
@@ -1416,6 +1431,7 @@ model ExpenseCategory {
   company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
   expenses             Expense[]
   workshopTransactions WorkshopTransaction[]
+  treasuryTransactions TreasuryTransaction[]
 
   @@unique([companyId, name])
 }
@@ -1423,6 +1439,7 @@ model ExpenseCategory {
 model Expense {
   id          String   @id @default(cuid())
   companyId   String
+  treasuryId  String?
   categoryId  String?
   category    String
   description String
@@ -1434,9 +1451,125 @@ model Expense {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  treasury            Treasury?            @relation(fields: [treasuryId], references: [id], onDelete: SetNull)
+  payer               User                 @relation(fields: [paidBy], references: [id])
+  expenseCategory     ExpenseCategory?     @relation(fields: [categoryId], references: [id])
+  treasuryTransaction TreasuryTransaction?
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TREASURY & CASH MANAGEMENT (الخزينة وحركة النقدية)
+// ═══════════════════════════════════════════════════════════════════════════
+
+enum TreasuryType {
+  CASH
+  BANK
+  CUSTODY
+}
+
+enum TreasuryTxDirection {
+  IN
+  OUT
+}
+
+enum TreasuryVoucherType {
+  RECEIPT
+  PAYMENT
+  TRANSFER
+}
+
+enum TreasuryTxStatus {
+  PENDING
+  POSTED
+  CANCELLED
+}
+
+enum TreasuryPartyType {
+  CUSTOMER
+  SUPPLIER
+  EXPENSE
+  ENGINEER
+  EMPLOYEE
+  SETTLEMENT
+  WORKSHOP
+  OTHER
+}
+
+model Treasury {
+  id             String       @id @default(cuid())
+  companyId      String
+  code           String
+  name           String
+  type           TreasuryType @default(CASH)
+  currency       String       @default("EGP")
+  openingBalance Float        @default(0)
+  currentBalance Float        @default(0)
+  allowNegative  Boolean      @default(true)
+  isDefault      Boolean      @default(false)
+  isActive       Boolean      @default(true)
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  company          Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  transactions     TreasuryTransaction[]
+  expenses         Expense[]
+  customerPayments CustomerPayment[]
+  supplierPayments SupplierPayment[]
+  settlements      Settlement[]
+
+  @@unique([companyId, code])
+  @@index([companyId, isActive])
+}
+
+model TreasuryTransaction {
+  id                    String              @id @default(cuid())
+  voucherNumber         String
+  companyId             String
+  treasuryId            String
+  direction             TreasuryTxDirection
+  voucherType           TreasuryVoucherType
+  status                TreasuryTxStatus    @default(POSTED)
+  amount                Float
+  currency              String              @default("EGP")
+  balanceAfter          Float?
+  transactionDate       DateTime            @default(now())
+  description           String
+  partyType             TreasuryPartyType   @default(OTHER)
+  customerId            String?
+  supplierId            String?
+  expenseCategoryId     String?
+  expenseId             String?             @unique
+  customerPaymentId     String?             @unique
+  supplierPaymentId     String?             @unique
+  settlementId          String?             @unique
+  workshopBookId        String?
+  transferGroupId       String?
+  reversedTransactionId String?             @unique
+  createdBy             String
+  postedBy              String?
+  postedAt              DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
   company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  payer           User             @relation(fields: [paidBy], references: [id])
-  expenseCategory ExpenseCategory? @relation(fields: [categoryId], references: [id])
+  treasury        Treasury         @relation(fields: [treasuryId], references: [id], onDelete: Cascade)
+  customer        Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplier        Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  expenseCategory ExpenseCategory? @relation(fields: [expenseCategoryId], references: [id], onDelete: SetNull)
+  expense         Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  customerPayment CustomerPayment? @relation(fields: [customerPaymentId], references: [id], onDelete: SetNull)
+  supplierPayment SupplierPayment? @relation(fields: [supplierPaymentId], references: [id], onDelete: SetNull)
+  settlement      Settlement?      @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  createdByUser   User             @relation("TreasuryTxCreatedBy", fields: [createdBy], references: [id])
+  postedByUser    User?            @relation("TreasuryTxPostedBy", fields: [postedBy], references: [id])
+
+  @@unique([companyId, voucherNumber])
+  @@index([treasuryId, transactionDate])
+  @@index([companyId, transactionDate])
+  @@index([customerId])
+  @@index([supplierId])
 }
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•

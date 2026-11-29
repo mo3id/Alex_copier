@@ -24,6 +24,7 @@ export type Page =
   | "products"
   | "workshop"
   | "finance"
+  | "treasury"
   | "companies"
   | "settlements"
   | "reports"
@@ -49,7 +50,7 @@ export type Page =
 export const ALL_PAGES: Page[] = [
   "dashboard", "machines", "customers", "engineers",
   "serviceRequests", "contracts", "purchases", "sales",
-  "inventory", "inventorySettings", "warehouses", "products", "workshop", "finance", "companies",
+  "inventory", "inventorySettings", "warehouses", "products", "workshop", "finance", "treasury", "companies",
   "settlements", "reports", "settings", "suppliers", "investors", "returns", "tradeIns", "workshopDaily",
   "copierTests",
   "hrDashboard", "hrEmployees", "hrAttendance", "hrLeaves", "hrPayroll", "hrSettings", "hrReports", "hrSelfService",

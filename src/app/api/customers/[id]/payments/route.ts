@@ -2,8 +2,13 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
-import { getEffectiveTotal, recalculatePaymentStatus } from "@/lib/payment-status";
 import { ownEngineerId } from "@/lib/engineer-scope";
+import {
+  distributeCustomerPaymentToOrders,
+  ensureDefaultTreasury,
+  postTreasuryTransaction,
+  TreasuryError,
+} from "@/lib/treasury";
 
 async function denyForeignCustomer(
   actor: { id?: string; role?: string } | null,
@@ -43,63 +48,15 @@ async function GET__raw(
     const payments = await prisma.customerPayment.findMany({
       where: { customerId: id },
       orderBy: { paymentDate: "desc" },
-      include: { company: { select: { id: true, name: true } } },
+      include: {
+        company: { select: { id: true, name: true } },
+        treasury: { select: { id: true, name: true, code: true } },
+      },
     });
     return NextResponse.json(payments);
   } catch {
     return NextResponse.json({ error: "Failed to fetch payments" }, { status: 500 });
   }
-}
-
-/**
- * Auto-distribute a payment amount across all of the customer's outstanding
- * (unpaid, non-cash) sales orders using FIFO by orderDate, regardless of the
- * company selected in the UI. This guarantees the payment always reduces the
- * customer's actual debt on the orders, so the owning company's financial
- * report reflects it immediately. Returns the primary company the payment
- * landed on (first order that absorbed it, or the provided company).
- */
-async function distributeToOrders(
-  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
-  customerId: string,
-  preferredCompanyId: string | null,
-  paymentAmount: number,
-): Promise<{ applied: number; primaryCompanyId: string | null }> {
-  const unpaidOrders = await tx.salesOrder.findMany({
-    where: {
-      customerId,
-      paymentMethod: { not: "CASH" },
-      paymentStatus: { notIn: ["PAID"] },
-    },
-    select: { id: true, total: true, paidAmount: true, companyId: true },
-    orderBy: [{ orderDate: "asc" }, { createdAt: "asc" }],
-  });
-
-  let remaining = paymentAmount;
-  let primaryCompanyId: string | null = preferredCompanyId;
-
-  for (const order of unpaidOrders) {
-    if (remaining <= 0) break;
-    const effectiveTotal = await getEffectiveTotal(tx, order.id, order.total);
-    const outstanding = effectiveTotal - order.paidAmount;
-    if (outstanding <= 0) continue;
-
-    const applied = Math.min(remaining, outstanding);
-    remaining -= applied;
-
-    await tx.salesOrder.update({
-      where: { id: order.id },
-      data: { paidAmount: { increment: applied } },
-    });
-
-    await recalculatePaymentStatus(tx, order.id);
-
-    // Pick the company of the first order that absorbed the payment when the
-    // user did not pick one, so the payment record can be attributed.
-    if (!primaryCompanyId) primaryCompanyId = order.companyId;
-  }
-
-  return { applied: paymentAmount - remaining, primaryCompanyId };
 }
 
 async function POST__raw(
@@ -118,6 +75,7 @@ async function POST__raw(
     const { id } = await params;
     const denied = await denyForeignCustomer(actor, id);
     if (denied) return denied;
+
     const body = await request.json();
     const { amount, paymentDate, notes, companyId } = body;
 
@@ -147,12 +105,20 @@ async function POST__raw(
       // 1. Auto-distribute the payment across the customer's outstanding orders
       //    (FIFO by date). This updates each order's paidAmount + paymentStatus
       //    so every owning company's financial report reflects it immediately.
-      const { applied, primaryCompanyId } = await distributeToOrders(
+      const { applied, primaryCompanyId } = await distributeCustomerPaymentToOrders(
         tx, id, companyId || null, paymentAmount,
       );
       // The company the payment is attributed to: the user's selection if given,
       // otherwise the first order that absorbed the payment.
       const resolvedCompanyId = companyId || primaryCompanyId;
+      const skipTreasury = body.skipTreasury === true;
+      let resolvedTreasuryId: string | null =
+        typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+
+      if (!skipTreasury && resolvedCompanyId && !resolvedTreasuryId) {
+        const def = await ensureDefaultTreasury(tx, resolvedCompanyId);
+        resolvedTreasuryId = def.id;
+      }
 
       // 2. Update customer remaining debt
       await tx.customer.update({
@@ -177,11 +143,30 @@ async function POST__raw(
         data: {
           customerId: id,
           companyId: resolvedCompanyId || null,
+          treasuryId: resolvedTreasuryId,
           amount: paymentAmount,
           paymentDate: payDate,
           notes: notes || null,
         },
       });
+
+      // 5. Post receipt to treasury (skipSideEffects because payment & debt are already updated above)
+      if (!skipTreasury && resolvedCompanyId && resolvedTreasuryId) {
+        await postTreasuryTransaction(tx, {
+          companyId: resolvedCompanyId,
+          treasuryId: resolvedTreasuryId,
+          direction: "IN",
+          voucherType: "RECEIPT",
+          amount: paymentAmount,
+          transactionDate: payDate,
+          description: notes ? `تحصيل من العميل ${customer.name}: ${notes}` : `تحصيل من العميل ${customer.name}`,
+          partyType: "CUSTOMER",
+          customerId: id,
+          customerPaymentId: record.id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+        });
+      }
 
       // Expose how much was actually applied to orders for transparency
       (record as Record<string, unknown>)._distributedToOrders =
@@ -192,6 +177,9 @@ async function POST__raw(
 
     return NextResponse.json(payment, { status: 201 });
   } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     console.error("[customer-payments] POST failed:", error);
     return NextResponse.json({ error: "Failed to record payment" }, { status: 500 });
   }

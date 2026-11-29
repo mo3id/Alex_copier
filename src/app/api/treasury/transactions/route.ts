@@ -1,0 +1,203 @@
+import { NextResponse } from "next/server";
+import { withApiErrors } from "@/lib/api-errors";
+import { prisma } from "@/lib/prisma";
+import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import {
+  canActOnCompany,
+  companyScopeFilter,
+  resolveCompanyId,
+} from "@/lib/company-scope";
+import {
+  TreasuryError,
+  postTreasuryTransaction,
+  postTreasuryTransfer,
+} from "@/lib/treasury";
+import type { TreasuryPartyType, TreasuryVoucherType } from "@/generated/prisma/client";
+
+async function GET__raw(request: Request) {
+  const user = await requirePageAccess("treasury");
+  if (!user) {
+    const authed = await requireAuth();
+    return NextResponse.json(
+      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+      { status: authed ? 403 : 401 },
+    );
+  }
+
+  const { searchParams } = new URL(request.url);
+  const scopedCompanyId = companyScopeFilter(user, searchParams.get("companyId"));
+  const treasuryId = searchParams.get("treasuryId");
+  const voucherType = searchParams.get("voucherType");
+  const direction = searchParams.get("direction");
+  const partyType = searchParams.get("partyType");
+  const search = searchParams.get("search")?.trim();
+  const fromParam = searchParams.get("from");
+  const toParam = searchParams.get("to");
+  const limit = Math.min(Number(searchParams.get("limit") || 100), 500);
+
+  const from = fromParam ? new Date(`${fromParam}T00:00:00.000`) : null;
+  const to = toParam
+    ? new Date(new Date(`${toParam}T00:00:00.000`).getTime() + 86_400_000 - 1)
+    : null;
+
+  const where: Record<string, unknown> = {
+    ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
+    ...(treasuryId ? { treasuryId } : {}),
+    ...(voucherType && ["RECEIPT", "PAYMENT", "TRANSFER"].includes(voucherType) ? { voucherType } : {}),
+    ...(direction && ["IN", "OUT"].includes(direction) ? { direction } : {}),
+    ...(partyType ? { partyType } : {}),
+    ...(from || to
+      ? {
+          transactionDate: {
+            ...(from ? { gte: from } : {}),
+            ...(to ? { lte: to } : {}),
+          },
+        }
+      : {}),
+    ...(search
+      ? {
+          OR: [
+            { voucherNumber: { contains: search, mode: "insensitive" } },
+            { description: { contains: search, mode: "insensitive" } },
+            { customer: { name: { contains: search, mode: "insensitive" } } },
+            { supplier: { name: { contains: search, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [transactions, inAgg, outAgg] = await Promise.all([
+    prisma.treasuryTransaction.findMany({
+      where,
+      include: {
+        treasury: { select: { id: true, name: true, code: true, type: true, currency: true } },
+        company: { select: { id: true, name: true, nameAr: true } },
+        customer: { select: { id: true, name: true } },
+        supplier: { select: { id: true, name: true } },
+        expenseCategory: { select: { id: true, name: true } },
+        createdByUser: { select: { id: true, name: true } },
+      },
+      orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
+      take: limit,
+    }),
+    prisma.treasuryTransaction.aggregate({
+      where: { ...where, status: "POSTED", direction: "IN" },
+      _sum: { amount: true },
+    }),
+    prisma.treasuryTransaction.aggregate({
+      where: { ...where, status: "POSTED", direction: "OUT" },
+      _sum: { amount: true },
+    }),
+  ]);
+
+  const totalIn = Number(inAgg._sum.amount ?? 0);
+  const totalOut = Number(outAgg._sum.amount ?? 0);
+
+  return NextResponse.json({
+    transactions,
+    summary: {
+      totalIn,
+      totalOut,
+      netFlow: totalIn - totalOut,
+    },
+  });
+}
+
+async function POST__raw(request: Request) {
+  const actor = await requireAction("treasury", "add");
+  if (!actor) {
+    const authed = await requireAuth();
+    return NextResponse.json(
+      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+      { status: authed ? 403 : 401 },
+    );
+  }
+
+  try {
+    const body = await request.json();
+    const companyId = resolveCompanyId(actor, typeof body.companyId === "string" ? body.companyId : null);
+
+    if (!companyId) {
+      return NextResponse.json(
+        { error: "يجب تحديد الشركة", code: "COMPANY_REQUIRED" },
+        { status: 400 },
+      );
+    }
+    if (!canActOnCompany(actor, companyId)) {
+      return NextResponse.json(
+        { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
+        { status: 403 },
+      );
+    }
+
+    const voucherType = body.voucherType as TreasuryVoucherType;
+    if (!["RECEIPT", "PAYMENT", "TRANSFER"].includes(voucherType)) {
+      return NextResponse.json({ error: "نوع الإذن غير صالح", code: "INVALID_VOUCHER_TYPE" }, { status: 400 });
+    }
+
+    const txDate = body.transactionDate ? new Date(body.transactionDate) : new Date();
+    if (Number.isNaN(txDate.getTime())) {
+      return NextResponse.json({ error: "تاريخ الحركة غير صالح", code: "INVALID_DATE" }, { status: 400 });
+    }
+
+    const allowNegativeOverride = Boolean(body.allowNegativeOverride);
+
+    if (voucherType === "TRANSFER") {
+      if (!body.fromTreasuryId || !body.toTreasuryId) {
+        return NextResponse.json(
+          { error: "يجب تحديد الخزينة المحول منها والمحول إليها", code: "TRANSFER_TREASURIES_REQUIRED" },
+          { status: 400 },
+        );
+      }
+
+      const result = await prisma.$transaction((tx) =>
+        postTreasuryTransfer(tx, {
+          companyId,
+          fromTreasuryId: body.fromTreasuryId,
+          toTreasuryId: body.toTreasuryId,
+          amount: Number(body.amount),
+          transactionDate: txDate,
+          description: body.description,
+          createdBy: actor.id,
+          allowNegativeOverride,
+        }),
+      );
+      return NextResponse.json(result, { status: 201 });
+    }
+
+    const direction = voucherType === "RECEIPT" ? "IN" : "OUT";
+    const partyType = (body.partyType || "OTHER") as TreasuryPartyType;
+    const status = body.status === "PENDING" ? "PENDING" : "POSTED";
+
+    const created = await prisma.$transaction((tx) =>
+      postTreasuryTransaction(tx, {
+        companyId,
+        treasuryId: body.treasuryId || null,
+        direction,
+        voucherType,
+        amount: Number(body.amount),
+        transactionDate: txDate,
+        description: body.description,
+        partyType,
+        customerId: body.customerId || null,
+        supplierId: body.supplierId || null,
+        expenseCategoryId: body.expenseCategoryId || null,
+        expenseCategoryName: body.expenseCategoryName || null,
+        status,
+        createdBy: actor.id,
+        allowNegativeOverride,
+      }),
+    );
+
+    return NextResponse.json(created, { status: 201 });
+  } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    throw error;
+  }
+}
+
+export const GET = withApiErrors(GET__raw);
+export const POST = withApiErrors(POST__raw);
+

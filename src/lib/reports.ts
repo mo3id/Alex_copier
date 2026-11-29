@@ -170,27 +170,78 @@ export interface CashPosition {
   totalPendingVerification: number;
   totalExpenses: number;
   netCash: number;
+  treasuryBalance?: number;
+  treasuryIn?: number;
+  treasuryOut?: number;
+  treasuries?: {
+    id: string;
+    name: string;
+    code: string;
+    type: string;
+    currency: string;
+    currentBalance: number;
+    companyId: string;
+    company?: { id: string; name: string; nameAr: string | null };
+  }[];
 }
 
-export async function loadCashPosition(): Promise<CashPosition> {
+export async function loadCashPosition(companyId?: string | null): Promise<CashPosition> {
+  const companyFilter = companyId ? { companyId } : {};
+
   // Summed in the database rather than by reading every settlement row.
   // SUBTRACTION rows (e.g. sale returns) reduce cash, so they are netted out.
-  const [collectedAdditions, pendingAdditions, collectedSubtractions, pendingSubtractions, expenses] = await Promise.all([
-    prisma.settlement.aggregate({ _sum: { amount: true }, where: { status: "VERIFIED", direction: "ADDITION" } }),
-    prisma.settlement.aggregate({ _sum: { amount: true }, where: { status: "INITIAL", direction: "ADDITION" } }),
-    prisma.settlement.aggregate({ _sum: { amount: true }, where: { status: "VERIFIED", direction: "SUBTRACTION" } }),
-    prisma.settlement.aggregate({ _sum: { amount: true }, where: { status: "INITIAL", direction: "SUBTRACTION" } }),
-    prisma.expense.aggregate({ _sum: { amount: true } }),
+  const [
+    collectedAdditions,
+    pendingAdditions,
+    collectedSubtractions,
+    pendingSubtractions,
+    expenses,
+    treasuries,
+    treasuryInAgg,
+    treasuryOutAgg,
+  ] = await Promise.all([
+    prisma.settlement.aggregate({ _sum: { amount: true }, where: { ...companyFilter, status: "VERIFIED", direction: "ADDITION" } }),
+    prisma.settlement.aggregate({ _sum: { amount: true }, where: { ...companyFilter, status: "INITIAL", direction: "ADDITION" } }),
+    prisma.settlement.aggregate({ _sum: { amount: true }, where: { ...companyFilter, status: "VERIFIED", direction: "SUBTRACTION" } }),
+    prisma.settlement.aggregate({ _sum: { amount: true }, where: { ...companyFilter, status: "INITIAL", direction: "SUBTRACTION" } }),
+    prisma.expense.aggregate({ _sum: { amount: true }, where: companyFilter }),
+    prisma.treasury.findMany({
+      where: { ...companyFilter, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        type: true,
+        currency: true,
+        currentBalance: true,
+        companyId: true,
+        company: { select: { id: true, name: true, nameAr: true } },
+      },
+      orderBy: [{ companyId: "asc" }, { isDefault: "desc" }, { createdAt: "asc" }],
+    }),
+    prisma.treasuryTransaction.aggregate({
+      _sum: { amount: true },
+      where: { ...companyFilter, status: "POSTED", direction: "IN" },
+    }),
+    prisma.treasuryTransaction.aggregate({
+      _sum: { amount: true },
+      where: { ...companyFilter, status: "POSTED", direction: "OUT" },
+    }),
   ]);
 
   const totalCollected = Number(collectedAdditions._sum.amount ?? 0) - Number(collectedSubtractions._sum.amount ?? 0);
   const totalExpenses = Number(expenses._sum.amount ?? 0);
+  const treasuryBalance = treasuries.reduce((sum, t) => sum + t.currentBalance, 0);
 
   return {
     totalCollected,
     totalPendingVerification: Number(pendingAdditions._sum.amount ?? 0) - Number(pendingSubtractions._sum.amount ?? 0),
     totalExpenses,
     netCash: totalCollected - totalExpenses,
+    treasuryBalance,
+    treasuryIn: Number(treasuryInAgg._sum.amount ?? 0),
+    treasuryOut: Number(treasuryOutAgg._sum.amount ?? 0),
+    treasuries,
   };
 }
 

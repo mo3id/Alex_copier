@@ -5,14 +5,30 @@ import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
+import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { moneyFormatter } from "@/components/reports/format";
+
+interface TreasurySummaryItem {
+  id: string;
+  name: string;
+  code: string;
+  type: string;
+  currency: string;
+  currentBalance: number;
+  companyId: string;
+  company?: { id: string; name: string; nameAr: string | null };
+}
 
 interface CashSummary {
   totalCollected: number;
   totalPendingVerification: number;
   totalExpenses: number;
   netCash: number;
+  treasuryBalance?: number;
+  treasuryIn?: number;
+  treasuryOut?: number;
+  treasuries?: TreasurySummaryItem[];
 }
 
 const EMPTY: CashSummary = {
@@ -20,20 +36,32 @@ const EMPTY: CashSummary = {
   totalPendingVerification: 0,
   totalExpenses: 0,
   netCash: 0,
+  treasuryBalance: 0,
+  treasuryIn: 0,
+  treasuryOut: 0,
+  treasuries: [],
 };
 
-/**
- * Cash position is four totals, not a list, so it has no table and no
- * pagination — only the headline cards and a CSV of the same figures.
- */
 export default function CashPositionPage() {
   const { t, locale } = useI18n();
   const [summary, setSummary] = useState<CashSummary>(EMPTY);
+  const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
+  const [companyId, setCompanyId] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const fetchSummary = async () => {
+  useEffect(() => {
+    fetch("/api/companies")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setCompanies(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const fetchSummary = useCallback(async () => {
     try {
-      const res = await fetch("/api/reports/cash");
+      const qs = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
+      const res = await fetch(`/api/reports/cash${qs}`);
       if (!res.ok) {
         setSummary(EMPTY);
         return;
@@ -45,19 +73,22 @@ export default function CashPositionPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [companyId]);
 
-  const { refresh, refreshing } = useAutoRefresh(fetchSummary, ["settlements", "expenses"]);
+  const { refresh, refreshing } = useAutoRefresh(fetchSummary, ["settlements", "expenses", "treasury"]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchSummary();
-  }, []);
+  }, [fetchSummary]);
 
   const cards = [
-    { label: t("reports.totalCollected"), value: summary.totalCollected, accent: "bg-emerald-50 text-emerald-700" },
+    { label: t("treasury.totalBalance"), value: summary.treasuryBalance ?? 0, accent: "bg-sky-50 text-sky-700" },
+    { label: t("treasury.totalIn"), value: summary.treasuryIn ?? 0, accent: "bg-emerald-50 text-emerald-700" },
+    { label: t("treasury.totalOut"), value: summary.treasuryOut ?? 0, accent: "bg-rose-50 text-rose-700" },
+    { label: t("reports.totalCollected"), value: summary.totalCollected, accent: "bg-teal-50 text-teal-700" },
     { label: t("reports.totalPendingVerification"), value: summary.totalPendingVerification, accent: "bg-amber-50 text-amber-700" },
-    { label: t("reports.totalExpenses"), value: summary.totalExpenses, accent: "bg-rose-50 text-rose-700" },
+    { label: t("reports.totalExpenses"), value: summary.totalExpenses, accent: "bg-orange-50 text-orange-700" },
     { label: t("reports.netCash"), value: summary.netCash, accent: summary.netCash >= 0 ? "bg-blue-50 text-blue-700" : "bg-rose-50 text-rose-700" },
   ];
 
@@ -66,7 +97,6 @@ export default function CashPositionPage() {
       headers: [t("reports.title"), t("reports.amount")],
       rows: cards.map((card) => [card.label, String(card.value)]),
     }),
-    // `cards` is rebuilt each render from `summary`, so depend on the values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [summary, t],
   );
@@ -81,19 +111,47 @@ export default function CashPositionPage() {
         </div>
       </div>
 
+      {companies.length > 0 && (
+        <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} />
+      )}
+
       {loading ? (
         <div className="flex min-h-[320px] items-center justify-center">
           <PrinterLoader size="md" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {cards.map((card) => (
-            <div key={card.label} className={`rounded-2xl border border-slate-200 p-4 shadow-sm ${card.accent}`}>
-              <div className="text-xs font-medium opacity-80">{card.label}</div>
-              <div className="mt-2 text-xl font-bold sm:text-2xl">{moneyFormatter(card.value, locale)}</div>
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {cards.map((card) => (
+              <div key={card.label} className={`rounded-2xl border border-slate-200 p-4 shadow-sm ${card.accent}`}>
+                <div className="text-xs font-medium opacity-80">{card.label}</div>
+                <div className="mt-2 text-xl font-bold sm:text-2xl">{moneyFormatter(card.value, locale)}</div>
+              </div>
+            ))}
+          </div>
+
+          {summary.treasuries && summary.treasuries.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <h2 className="mb-3 text-base font-bold text-slate-800">{t("treasury.treasuriesList")}</h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {summary.treasuries.map((tr) => (
+                  <div key={tr.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-800">{tr.name}</span>
+                      <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700">{tr.code}</span>
+                    </div>
+                    <div className="mt-1 text-xs text-slate-500">
+                      {tr.company?.nameAr || tr.company?.name || ""}
+                    </div>
+                    <div className={`mt-2 text-lg font-bold ${tr.currentBalance >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
+                      {moneyFormatter(tr.currentBalance, locale)}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );

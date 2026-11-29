@@ -25,7 +25,13 @@ async function GET__raw(
     const { id } = await params;
     const investor = await prisma.investor.findUnique({
       where: { id },
-      include: { company: { select: { id: true, name: true, nameAr: true } } },
+      include: {
+        company: { select: { id: true, name: true, nameAr: true } },
+        distributions: {
+          include: { cycle: { select: { id: true, cycleDate: true, notes: true } } },
+          orderBy: { createdAt: "desc" },
+        },
+      },
     });
 
     if (!investor) {

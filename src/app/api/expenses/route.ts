@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { ensureDefaultTreasury, postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 
 async function GET__raw() {
   try {
@@ -19,6 +20,7 @@ async function GET__raw() {
         company: true,
         payer: { select: { id: true, name: true } },
         expenseCategory: { select: { id: true, name: true } },
+        treasury: { select: { id: true, name: true, code: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -62,23 +64,58 @@ async function POST__raw(request: Request) {
       }
     }
 
-    const expense = await prisma.expense.create({
-      data: {
-        companyId,
-        categoryId: categoryId || null,
-        category,
-        description,
-        amount,
-        paidBy: actor.id,
-      },
-      include: {
-        company: true,
-        payer: { select: { id: true, name: true } },
-        expenseCategory: { select: { id: true, name: true } },
-      },
+    const expense = await prisma.$transaction(async (tx) => {
+      const skipTreasury = body.skipTreasury === true;
+      let resolvedTreasuryId: string | null =
+        typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+
+      if (!skipTreasury && !resolvedTreasuryId) {
+        const def = await ensureDefaultTreasury(tx, companyId);
+        resolvedTreasuryId = def.id;
+      }
+
+      const created = await tx.expense.create({
+        data: {
+          companyId,
+          treasuryId: resolvedTreasuryId,
+          categoryId: categoryId || null,
+          category,
+          description,
+          amount,
+          paidBy: actor.id,
+        },
+        include: {
+          company: true,
+          payer: { select: { id: true, name: true } },
+          expenseCategory: { select: { id: true, name: true } },
+          treasury: { select: { id: true, name: true, code: true } },
+        },
+      });
+
+      if (!skipTreasury && resolvedTreasuryId) {
+        await postTreasuryTransaction(tx, {
+          companyId,
+          treasuryId: resolvedTreasuryId,
+          direction: "OUT",
+          voucherType: "PAYMENT",
+          amount,
+          description: `مصروف (${category}): ${description}`,
+          partyType: "EXPENSE",
+          expenseCategoryId: categoryId || null,
+          expenseId: created.id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+          allowNegativeOverride: body.allowNegativeOverride !== false,
+        });
+      }
+
+      return created;
     });
     return NextResponse.json(expense, { status: 201 });
   } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json({ error: "Failed to create expense" }, { status: traceError("[expenses:POST] create failed", error) });
   }
 }
