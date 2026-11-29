@@ -5,7 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
 import { EMPLOYMENT_STATUSES } from "@/lib/hr/hr-statuses";
-import { companyScopeFilter, resolveCompanyId } from "@/lib/company-scope";
+import { canViewCompanyReport, companyScopeFilter, reportCompanyIds, resolveCompanyId } from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -24,7 +24,20 @@ async function GET__raw(request: Request) {
     const status = enumFilter(searchParams.get("status"), EMPLOYMENT_STATUSES);
 
     const where: Prisma.EmployeeWhereInput = {};
-    const scopeCompanyId = companyScopeFilter(actor, searchParams.get("companyId"));
+    const requestedCompanyId = searchParams.get("companyId");
+    let scopeCompanyId: string | { in: string[] } | undefined;
+
+    if (requestedCompanyId === "all") {
+      const allowed = reportCompanyIds(actor);
+      if (allowed && allowed.length === 1) scopeCompanyId = allowed[0];
+      else if (allowed) scopeCompanyId = { in: allowed };
+    } else if (requestedCompanyId && canViewCompanyReport(actor, requestedCompanyId)) {
+      scopeCompanyId = requestedCompanyId;
+    } else {
+      const fallback = companyScopeFilter(actor, requestedCompanyId);
+      if (fallback) scopeCompanyId = fallback;
+    }
+
     if (scopeCompanyId) where.companyId = scopeCompanyId;
     if (departmentId) where.departmentId = departmentId;
     if (status) where.status = status;

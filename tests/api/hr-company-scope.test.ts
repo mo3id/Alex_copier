@@ -454,4 +454,30 @@ describe("HR API — company scoping", () => {
       expect.objectContaining({ where: expect.objectContaining({ companyId: "c9" }) }),
     );
   });
+
+  it("lists a requested company inside the user's report scope", async () => {
+    const scopedActor = { ...ACTOR, companyAccessIds: ["c1", "c2", "c3"] };
+    mocks.requireAuth.mockResolvedValue(scopedActor);
+    mocks.requirePageAccess.mockResolvedValue(scopedActor);
+    mocks.db.employee.findMany.mockResolvedValue([]);
+
+    await employees.GET(new Request("http://localhost/api/hr/employees?companyId=c3"));
+
+    expect(mocks.db.employee.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ companyId: "c3" }) }),
+    );
+  });
+
+  it("lists every company in the user's report scope for the all tab", async () => {
+    const scopedActor = { ...ACTOR, companyAccessIds: ["c1", "c2", "c3"] };
+    mocks.requireAuth.mockResolvedValue(scopedActor);
+    mocks.requirePageAccess.mockResolvedValue(scopedActor);
+    mocks.db.employee.findMany.mockResolvedValue([]);
+
+    await employees.GET(new Request("http://localhost/api/hr/employees?companyId=all"));
+
+    expect(mocks.db.employee.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ companyId: { in: ["c1", "c2", "c3"] } }) }),
+    );
+  });
 });

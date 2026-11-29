@@ -89,9 +89,12 @@ function EmployeesContent() {
   //
   // `loading` already starts true, so only the reload path flips it on; doing it
   // here instead would set state synchronously inside the mount effect.
-  const fetchData = useCallback(() => {
+  const fetchData = useCallback((companyId = companyFilter) => {
+    const employeesUrl = companyId
+      ? `/api/hr/employees?companyId=${encodeURIComponent(companyId)}`
+      : "/api/hr/employees?companyId=all";
     Promise.all([
-      fetch("/api/hr/employees"),
+      fetch(employeesUrl),
       fetch("/api/hr/job-titles"),
       fetch("/api/companies"),
     ])
@@ -107,13 +110,13 @@ function EmployeesContent() {
       .finally(() => {
         setLoading(false);
       });
-  }, [t, toastError]);
+  }, [companyFilter, t, toastError]);
 
   // Refetches after a save or a delete, where the list should show its spinner
   // again.
-  const reload = () => {
+  const reload = (companyId?: string) => {
     setLoading(true);
-    fetchData();
+    fetchData(companyId);
   };
 
   useEffect(() => {
@@ -201,11 +204,13 @@ function EmployeesContent() {
         }
 
         toastSuccess(editingEmployee ? t("hr.employees.toastUpdated") : t("hr.employees.toastAdded"));
-        if (editingEmployee && data.companyId && data.companyId !== editingEmployee.companyId) {
-          setCompanyFilter(data.companyId);
-        }
+        const movedCompanyId =
+          editingEmployee && data.companyId && data.companyId !== editingEmployee.companyId
+            ? data.companyId
+            : undefined;
+        if (movedCompanyId) setCompanyFilter(movedCompanyId);
         setShowModal(false);
-        reload();
+        reload(movedCompanyId ?? companyFilter);
       } catch (err) {
         setFormError(errorMessage(err, t("hr.employees.toastUnexpected")));
       }
