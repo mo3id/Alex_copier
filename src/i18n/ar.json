@@ -463,6 +463,8 @@
     "lastPayment": "آخر دفعة",
     "backToCustomers": "رجوع للعملاء",
     "reportDate": "تاريخ التقرير",
+    "reportScope": "نطاق التقرير",
+    "printScopeHint": "الطباعة تتبع التبويب الحالي (كل الشركات أو شركة واحدة)",
     "allCustomers": "كل العملاء",
     "noCompany": "بدون شركة",
     "companyTabsLabel": "تصفية العملاء حسب الشركة",

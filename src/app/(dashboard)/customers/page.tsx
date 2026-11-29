@@ -21,6 +21,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { isCreditUsedNote } from "@/lib/customer-credit";
+import { NO_COMPANY_TAB, countCustomersByCompanyTab, customerCompanyIds, isCustomerInCompanyTab } from "@/lib/customer-company-tabs";
 
 interface CustomerLocation {
   id: string;
@@ -103,16 +104,6 @@ const TYPE_LABELS: Record<string, string> = {
   COMPANY: "شركة",
 };
 
-/** Inner-tab id for customers that are not linked to any company. */
-const NO_COMPANY_TAB = "__no_company__";
-
-/** Company ids a customer is linked to (via CustomerLedger rows). */
-function customerCompanyIds(customer: Customer): string[] {
-  return (customer.ledgers ?? [])
-    .map((l) => l.companyId)
-    .filter((id): id is string => Boolean(id));
-}
-
 export default function CustomersPage() {
   const { t, dir } = useI18n();
   const router = useRouter();
@@ -185,33 +176,38 @@ export default function CustomersPage() {
   }, [refresh]);
 
   // Search + type filters apply to every tab; the company tab narrows further.
-  const baseFiltered = customers.filter(
-    (c) =>
-      (matchesQuery(c.name, search) ||
-        matchesQuery(c.email, search) ||
-        (Boolean(c.phone) && c.phone.includes(search))) &&
-      (!typeFilter || c.customerType === typeFilter)
+  const baseFiltered = useMemo(
+    () =>
+      customers.filter(
+        (c) =>
+          (matchesQuery(c.name, search) ||
+            matchesQuery(c.email, search) ||
+            (Boolean(c.phone) && c.phone.includes(search))) &&
+          (!typeFilter || c.customerType === typeFilter)
+      ),
+    [customers, search, typeFilter],
   );
 
-  const activeCompanies = companies.filter((c) => c.isActive !== false);
+  const activeCompanies = useMemo(() => companies.filter((c) => c.isActive !== false), [companies]);
 
-  // Per-tab counts reflect the current search + type filters.
-  const tabCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const c of baseFiltered) {
-      const ids = customerCompanyIds(c);
-      if (ids.length === 0) counts[NO_COMPANY_TAB] = (counts[NO_COMPANY_TAB] ?? 0) + 1;
-      for (const id of ids) counts[id] = (counts[id] ?? 0) + 1;
-    }
-    return counts;
-  }, [baseFiltered]);
+  const tabOptions = useMemo(
+    () => [
+      "",
+      ...activeCompanies.map((company) => company.id),
+      ...(baseFiltered.some((customer) => customerCompanyIds(customer).length === 0) ? [NO_COMPANY_TAB] : []),
+    ],
+    [activeCompanies, baseFiltered],
+  );
 
-  const filtered = baseFiltered.filter((c) => {
-    if (!companyTab) return true;
-    const ids = customerCompanyIds(c);
-    if (companyTab === NO_COMPANY_TAB) return ids.length === 0;
-    return ids.includes(companyTab);
-  });
+  const tabCounts = useMemo(
+    () => countCustomersByCompanyTab(baseFiltered, tabOptions),
+    [baseFiltered, tabOptions],
+  );
+
+  const filtered = useMemo(
+    () => baseFiltered.filter((c) => isCustomerInCompanyTab(c, companyTab)),
+    [baseFiltered, companyTab],
+  );
 
   const hasActiveFilters = typeFilter !== "" || search !== "" || companyTab !== "";
 

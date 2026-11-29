@@ -13,6 +13,15 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
+import {
+  NO_COMPANY_TAB,
+  balanceForCompanyTab,
+  countCustomersByCompanyTab,
+  customerCompanyIds,
+  isCustomerInCompanyTab,
+} from "@/lib/customer-company-tabs";
+
+interface Company { id: string; name: string; nameAr?: string | null; isActive?: boolean }
 
 interface Customer {
   id: string;
@@ -24,27 +33,58 @@ interface Customer {
   remainingDebt: number;
   lastPaymentDate: string | null;
   createdAt: string;
+  ledgers?: { balance: number; companyId?: string | null }[];
   payments?: { id: string; amount: number; paymentDate: string }[];
 }
 
 const TYPE_LABELS: Record<string, string> = { INDIVIDUAL: "فرد", COMPANY: "شركة" };
 
+const matchesCustomer = (
+  customer: Customer,
+  tab: string,
+  search: string,
+  typeFilter: string,
+  balanceFilter: string,
+) => {
+  const balance = balanceForCompanyTab(customer, tab);
+  return (
+    (matchesQuery(customer.name, search) ||
+      matchesQuery(customer.email, search) ||
+      (Boolean(customer.phone) && customer.phone.includes(search))) &&
+    (!typeFilter || customer.customerType === typeFilter) &&
+    balance !== 0 &&
+    (!balanceFilter || (balanceFilter === "debt" ? balance > 0 : balance < 0))
+  );
+};
+
 export default function CustomerBalancesPage() {
   const { t, dir, locale } = useI18n();
   const { error: toastError } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [balanceFilter, setBalanceFilter] = useState("");
+  const [companyTab, setCompanyTab] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
   const fetchCustomers = async () => {
     try {
-      const res = await fetch("/api/customers");
-      const data = await res.json();
-      setCustomers(Array.isArray(data) ? data : []);
+      const [customersRes, companiesRes] = await Promise.all([
+        fetch("/api/customers"),
+        fetch("/api/companies"),
+      ]);
+      const [customersData, companiesData] = await Promise.all([
+        customersRes.json(),
+        companiesRes.json(),
+      ]);
+      setCustomers(Array.isArray(customersData) ? customersData : []);
+      setCompanies(Array.isArray(companiesData) ? companiesData : []);
+    } catch {
+      setCustomers([]);
+      setCompanies([]);
     } finally {
       setLoading(false);
     }
@@ -53,50 +93,92 @@ export default function CustomerBalancesPage() {
   const { refresh, refreshing } = useAutoRefresh(fetchCustomers, ["customers", "sales", "payments"]);
 
   useEffect(() => {
-    fetchCustomers();
-  }, []);
+    refresh();
+  }, [refresh]);
 
-  // Only customers with money on either side — the authoritative
-  // Customer.remainingDebt (>0 owes us / <0 under-account credit).
-  const withBalance = useMemo(
-    () => customers.filter((c) => (c.remainingDebt || 0) !== 0),
-    [customers],
+  const activeCompanies = useMemo(() => companies.filter((c) => c.isActive !== false), [companies]);
+
+  const tabOptions = useMemo(
+    () => [
+      "",
+      ...activeCompanies.map((company) => company.id),
+      ...(customers.some((customer) => customerCompanyIds(customer).length === 0) ? [NO_COMPANY_TAB] : []),
+    ],
+    [activeCompanies, customers],
   );
 
-  const filtered = withBalance.filter(
-    (c) =>
-      (matchesQuery(c.name, search) ||
-        matchesQuery(c.email, search) ||
-        (Boolean(c.phone) && c.phone.includes(search))) &&
-      (!typeFilter || c.customerType === typeFilter) &&
-      (!balanceFilter ||
-        (balanceFilter === "debt" ? (c.remainingDebt || 0) > 0 : (c.remainingDebt || 0) < 0)),
+  const tabCounts = useMemo(
+    () =>
+      countCustomersByCompanyTab(
+        customers,
+        tabOptions,
+        (customer, tab) =>
+          isCustomerInCompanyTab(customer, tab) &&
+          matchesCustomer(customer, tab, search, typeFilter, balanceFilter),
+      ),
+    [customers, tabOptions, search, typeFilter, balanceFilter],
   );
+
+  const baseFiltered = useMemo(
+    () => customers.filter((customer) => matchesCustomer(customer, companyTab, search, typeFilter, balanceFilter)),
+    [customers, companyTab, search, typeFilter, balanceFilter],
+  );
+
+  const filtered = useMemo(
+    () => baseFiltered.filter((customer) => isCustomerInCompanyTab(customer, companyTab)),
+    [baseFiltered, companyTab],
+  );
+
+  const rowBalance = (customer: Customer) => balanceForCompanyTab(customer, companyTab);
 
   const stats = useMemo(() => {
-    const debtRows = filtered.filter((c) => (c.remainingDebt || 0) > 0);
-    const creditRows = filtered.filter((c) => (c.remainingDebt || 0) < 0);
-    return {
-      debtorsCount: debtRows.length,
-      totalDebt: debtRows.reduce((s, c) => s + (c.remainingDebt || 0), 0),
-      creditCount: creditRows.length,
-      totalCredit: creditRows.reduce((s, c) => s + Math.abs(c.remainingDebt || 0), 0),
-      net: filtered.reduce((s, c) => s + (c.remainingDebt || 0), 0),
-    };
-  }, [filtered]);
+    const totals = { debtorsCount: 0, totalDebt: 0, creditCount: 0, totalCredit: 0, net: 0 };
+    for (const customer of filtered) {
+      const balance = balanceForCompanyTab(customer, companyTab);
+      if (balance > 0) {
+        totals.debtorsCount += 1;
+        totals.totalDebt += balance;
+      } else if (balance < 0) {
+        totals.creditCount += 1;
+        totals.totalCredit += Math.abs(balance);
+      }
+      totals.net += balance;
+    }
+    return totals;
+  }, [filtered, companyTab]);
 
-  const hasActiveFilters = search !== "" || typeFilter !== "" || balanceFilter !== "";
+  const companyNames = useMemo(
+    () => new Map(companies.map((company) => [company.id, company.nameAr || company.name || company.id])),
+    [companies],
+  );
+
+  const printScopeLabel = !companyTab
+    ? t("customers.allCustomers")
+    : companyTab === NO_COMPANY_TAB
+      ? t("customers.noCompany")
+      : companyNames.get(companyTab) || companyTab;
+
+  const hasActiveFilters = search !== "" || typeFilter !== "" || balanceFilter !== "" || companyTab !== "";
+
+  const selectCompanyTab = (tab: string) => {
+    setCompanyTab(tab);
+    setPage(1);
+  };
 
   const resetFilters = () => {
     setSearch("");
     setTypeFilter("");
     setBalanceFilter("");
+    setCompanyTab("");
     setPage(1);
   };
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paged = useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage],
+  );
 
   const dateFmt = (v: string | null | undefined) =>
     v ? new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB") : "—";
@@ -130,7 +212,7 @@ export default function CustomerBalancesPage() {
       c.phone || "",
       TYPE_LABELS[c.customerType] || c.customerType,
       String(c.totalDebt || 0),
-      String(c.remainingDebt || 0),
+      String(rowBalance(c)),
       c.lastPaymentDate ? new Date(c.lastPaymentDate).toISOString().slice(0, 10) : "",
       String(c.payments?.[0]?.amount || 0),
     ]),
@@ -181,6 +263,7 @@ export default function CustomerBalancesPage() {
             <ExportButton filename="customer-balances" getExport={getExport} disabled={filtered.length === 0} />
             <button
               onClick={() => window.print()}
+              title={t("customers.printScopeHint")}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
             >
               <Printer size={16} />{t("common.print")}
@@ -210,6 +293,40 @@ export default function CustomerBalancesPage() {
 
         {/* Search & Filters (No-Print) */}
         <div className="no-print rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div role="tablist" aria-label={t("customers.companyTabsLabel")} className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 p-3">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={companyTab === ""}
+              onClick={() => selectCompanyTab("")}
+              className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === "" ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
+            >
+              {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({tabCounts[""] ?? 0})</span>
+            </button>
+            {activeCompanies.map((company) => (
+              <button
+                key={company.id}
+                type="button"
+                role="tab"
+                aria-selected={companyTab === company.id}
+                onClick={() => selectCompanyTab(company.id)}
+                className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === company.id ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
+              >
+                {company.nameAr || company.name} <span className="ms-1 text-xs opacity-80">({tabCounts[company.id] ?? 0})</span>
+              </button>
+            ))}
+            {(tabCounts[NO_COMPANY_TAB] ?? 0) > 0 || companyTab === NO_COMPANY_TAB ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={companyTab === NO_COMPANY_TAB}
+                onClick={() => selectCompanyTab(NO_COMPANY_TAB)}
+                className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === NO_COMPANY_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
+              >
+                {t("customers.noCompany")} <span className="ms-1 text-xs opacity-80">({tabCounts[NO_COMPANY_TAB] ?? 0})</span>
+              </button>
+            ) : null}
+          </div>
           <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
             <div className="w-full md:w-80 md:flex-none">
               <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={t("customers.searchPlaceholder")} />
@@ -266,52 +383,55 @@ export default function CustomerBalancesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {paged.map((c) => (
-                    <tr key={c.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 text-sm font-medium">{c.name}</td>
-                      <td className="px-4 py-3 text-sm"><span dir="ltr">{c.phone || "—"}</span></td>
-                      <td className="px-4 py-3 text-sm font-medium">
-                        {c.totalDebt > 0 ? `${c.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        {c.remainingDebt > 0 ? (
-                          <span className="font-semibold text-red-600">{c.remainingDebt.toLocaleString("ar-EG")} ج.م</span>
-                        ) : (
-                          <span className="font-semibold text-green-600">
-                            <span className="me-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">
-                              {t("customers.underAccount")}
+                  {paged.map((c) => {
+                    const balance = rowBalance(c);
+                    return (
+                      <tr key={c.id} className="hover:bg-gray-50">
+                        <td className="px-4 py-3 text-sm font-medium">{c.name}</td>
+                        <td className="px-4 py-3 text-sm"><span dir="ltr">{c.phone || "—"}</span></td>
+                        <td className="px-4 py-3 text-sm font-medium">
+                          {c.totalDebt > 0 ? `${c.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-sm">
+                          {balance > 0 ? (
+                            <span className="font-semibold text-red-600">{balance.toLocaleString("ar-EG")} ج.م</span>
+                          ) : (
+                            <span className="font-semibold text-green-600">
+                              <span className="me-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">
+                                {t("customers.underAccount")}
+                              </span>
+                              {Math.abs(balance).toLocaleString("ar-EG")} ج.م
                             </span>
-                            {Math.abs(c.remainingDebt).toLocaleString("ar-EG")} ج.م
-                          </span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm">
-                        {c.payments?.[0] ? (
-                          <div className="flex flex-col items-start gap-0.5">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200/60 shadow-xs">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                              <span>{c.payments[0].amount.toLocaleString("ar-EG")} ج.م</span>
-                            </span>
-                            <span className="text-[11px] font-medium text-slate-500 tracking-tight ps-1" dir="ltr">
-                              {dateFmt(c.payments[0].paymentDate)}
-                            </span>
-                          </div>
-                        ) : c.lastPaymentDate ? (
-                          <span className="text-xs font-medium text-slate-500" dir="ltr">{dateFmt(c.lastPaymentDate)}</span>
-                        ) : (
-                          <span className="text-slate-300 font-medium">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <button
-                          onClick={() => openStatement(c)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100"
-                        >
-                          <FileText size={14} />{t("statement.openStatement")}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-sm">
+                          {c.payments?.[0] ? (
+                            <div className="flex flex-col items-start gap-0.5">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200/60 shadow-xs">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                <span>{c.payments[0].amount.toLocaleString("ar-EG")} ج.م</span>
+                              </span>
+                              <span className="text-[11px] font-medium text-slate-500 tracking-tight ps-1" dir="ltr">
+                                {dateFmt(c.payments[0].paymentDate)}
+                              </span>
+                            </div>
+                          ) : c.lastPaymentDate ? (
+                            <span className="text-xs font-medium text-slate-500" dir="ltr">{dateFmt(c.lastPaymentDate)}</span>
+                          ) : (
+                            <span className="text-slate-300 font-medium">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            onClick={() => openStatement(c)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100"
+                          >
+                            <FileText size={14} />{t("statement.openStatement")}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -339,6 +459,7 @@ export default function CustomerBalancesPage() {
               </div>
               <div className="text-end text-xs text-slate-700 space-y-0.5">
                 <p><span className="font-bold">{t("customers.reportDate")}:</span> <span dir="ltr">{today}</span></p>
+                <p><span className="font-bold">{t("customers.reportScope")}:</span> {printScopeLabel}</p>
                 <p><span className="font-bold">إجمالي العملاء:</span> {filtered.length} عميل</p>
               </div>
             </div>
@@ -377,36 +498,39 @@ export default function CustomerBalancesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {filtered.map((c, idx) => (
-                  <tr key={c.id} className="border-b border-slate-200">
-                    <td className="py-2 px-2 text-slate-400 font-mono text-[10px]">{idx + 1}</td>
-                    <td className="py-2 px-2 font-bold text-slate-900">{c.name}</td>
-                    <td className="py-2 px-2 font-mono text-slate-600" dir="ltr">{c.phone || "—"}</td>
-                    <td className="py-2 px-2 text-slate-600">{TYPE_LABELS[c.customerType] || c.customerType}</td>
-                    <td className="py-2 px-2 text-end font-medium text-slate-700">
-                      {c.totalDebt > 0 ? `${c.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}
-                    </td>
-                    <td className="py-2 px-2 text-end font-bold">
-                      {c.remainingDebt > 0 ? (
-                        <span className="text-red-700">{c.remainingDebt.toLocaleString("ar-EG")} ج.م</span>
-                      ) : (
-                        <span className="text-green-700 font-bold">
-                          ({Math.abs(c.remainingDebt).toLocaleString("ar-EG")} ج.م)
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-2 px-2 text-slate-700">
-                      {c.payments?.[0] ? (
-                        <div>
-                          <span className="font-bold text-emerald-800">{c.payments[0].amount.toLocaleString("ar-EG")} ج.م</span>
-                          <span className="text-[10px] text-slate-500 ms-1" dir="ltr">({dateFmt(c.payments[0].paymentDate)})</span>
-                        </div>
-                      ) : c.lastPaymentDate ? (
-                        <span dir="ltr">{dateFmt(c.lastPaymentDate)}</span>
-                      ) : "—"}
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((c, idx) => {
+                  const balance = rowBalance(c);
+                  return (
+                    <tr key={c.id} className="border-b border-slate-200">
+                      <td className="py-2 px-2 text-slate-400 font-mono text-[10px]">{idx + 1}</td>
+                      <td className="py-2 px-2 font-bold text-slate-900">{c.name}</td>
+                      <td className="py-2 px-2 font-mono text-slate-600" dir="ltr">{c.phone || "—"}</td>
+                      <td className="py-2 px-2 text-slate-600">{TYPE_LABELS[c.customerType] || c.customerType}</td>
+                      <td className="py-2 px-2 text-end font-medium text-slate-700">
+                        {c.totalDebt > 0 ? `${c.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}
+                      </td>
+                      <td className="py-2 px-2 text-end font-bold">
+                        {balance > 0 ? (
+                          <span className="text-red-700">{balance.toLocaleString("ar-EG")} ج.م</span>
+                        ) : (
+                          <span className="text-green-700 font-bold">
+                            ({Math.abs(balance).toLocaleString("ar-EG")} ج.م)
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2 px-2 text-slate-700">
+                        {c.payments?.[0] ? (
+                          <div>
+                            <span className="font-bold text-emerald-800">{c.payments[0].amount.toLocaleString("ar-EG")} ج.م</span>
+                            <span className="text-[10px] text-slate-500 ms-1" dir="ltr">({dateFmt(c.payments[0].paymentDate)})</span>
+                          </div>
+                        ) : c.lastPaymentDate ? (
+                          <span dir="ltr">{dateFmt(c.lastPaymentDate)}</span>
+                        ) : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-slate-900 bg-slate-100 font-bold text-slate-900">

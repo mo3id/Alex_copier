@@ -470,6 +470,8 @@
     "lastPayment": "Last Payment",
     "backToCustomers": "Back to customers",
     "reportDate": "Report date",
+    "reportScope": "Report scope",
+    "printScopeHint": "Printing follows the active tab (all companies or a single company)",
     "allCustomers": "All Customers",
     "noCompany": "No company",
     "companyTabsLabel": "Filter customers by company",
