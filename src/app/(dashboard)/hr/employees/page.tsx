@@ -201,6 +201,9 @@ function EmployeesContent() {
         }
 
         toastSuccess(editingEmployee ? t("hr.employees.toastUpdated") : t("hr.employees.toastAdded"));
+        if (editingEmployee && data.companyId && data.companyId !== editingEmployee.companyId) {
+          setCompanyFilter(data.companyId);
+        }
         setShowModal(false);
         reload();
       } catch (err) {
@@ -483,6 +486,7 @@ function EmployeesContent() {
                 <select
                   value={formData.companyId}
                   onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
+                  required
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">{t("hr.employees.selectCompany")}</option>

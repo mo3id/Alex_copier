@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => {
       update: vi.fn(),
       delete: vi.fn(),
     },
+    company: { findUnique: vi.fn() },
+    approvalLog: { create: vi.fn() },
+    employeeSalaryHistory: { create: vi.fn() },
     payrollRun: { findUnique: vi.fn(), findMany: vi.fn() },
     employeeAdvance: { findUnique: vi.fn(), findMany: vi.fn() },
     employeeBonus: { findUnique: vi.fn(), findMany: vi.fn() },
@@ -255,6 +258,62 @@ describe("HR API — company scoping", () => {
     );
 
     expect(res.status).toBe(403);
+    expect(mocks.db.employee.update).not.toHaveBeenCalled();
+  });
+
+  it("persists the selected company when an employee is moved", async () => {
+    mocks.requireAction.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER" });
+    mocks.db.employee.findUnique.mockResolvedValue({
+      id: "emp1",
+      companyId: "c1",
+      fullName: "Before",
+      code: "EMP-001",
+      baseSalary: 1000,
+    });
+    mocks.db.company.findUnique.mockResolvedValue({ id: "c2" });
+    mocks.db.employee.update.mockResolvedValue({
+      id: "emp1",
+      companyId: "c2",
+      fullName: "After",
+      code: "EMP-001",
+    });
+
+    const res = await employeeById.PUT(POST({ fullName: "After", companyId: "c2" }), params("emp1"));
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).companyId).toBe("c2");
+    expect(mocks.db.employee.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ companyId: "c2" }) }),
+    );
+  });
+
+  it("refuses to move an employee outside the actor's company", async () => {
+    mocks.db.employee.findUnique.mockResolvedValue({
+      id: "emp1",
+      companyId: "c1",
+      fullName: "Before",
+    });
+
+    const res = await employeeById.PUT(POST({ companyId: "c2" }), params("emp1"));
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("CROSS_COMPANY");
+    expect(mocks.db.employee.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to move an employee to an unknown company", async () => {
+    mocks.requireAction.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER" });
+    mocks.db.employee.findUnique.mockResolvedValue({
+      id: "emp1",
+      companyId: "c1",
+      fullName: "Before",
+    });
+    mocks.db.company.findUnique.mockResolvedValue(null);
+
+    const res = await employeeById.PUT(POST({ companyId: "missing" }), params("emp1"));
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("COMPANY_NOT_FOUND");
     expect(mocks.db.employee.update).not.toHaveBeenCalled();
   });
 

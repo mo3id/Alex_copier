@@ -71,6 +71,24 @@ async function PUT__raw(
     const denied = crossCompanyResponse(actor, existing.companyId);
     if (denied) return denied;
 
+    let companyId = existing.companyId;
+    if (body.companyId !== undefined) {
+      const requestedCompanyId = String(body.companyId ?? "").trim();
+      if (!requestedCompanyId) {
+        return NextResponse.json({ error: "الشركة مطلوبة", code: "COMPANY_REQUIRED" }, { status: 400 });
+      }
+      const deniedTarget = crossCompanyResponse(actor, requestedCompanyId);
+      if (deniedTarget) return deniedTarget;
+      const targetCompany = await prisma.company.findUnique({
+        where: { id: requestedCompanyId },
+        select: { id: true },
+      });
+      if (!targetCompany) {
+        return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
+      }
+      companyId = requestedCompanyId;
+    }
+
     const nullable = (v: unknown, fallback: string | null | undefined) =>
       v === undefined ? fallback : v === "" || v === null ? null : String(v);
 
@@ -107,6 +125,7 @@ async function PUT__raw(
         userId: nullable(body.userId, existing.userId),
         engineerId: nullable(body.engineerId, existing.engineerId),
         notes: nullable(body.notes, existing.notes),
+        companyId,
         annualLeaveBalance: body.annualLeaveBalance !== undefined ? parseFloat(body.annualLeaveBalance) : existing.annualLeaveBalance,
         sickLeaveBalance: body.sickLeaveBalance !== undefined ? parseFloat(body.sickLeaveBalance) : existing.sickLeaveBalance,
         emergencyLeaveBalance: body.emergencyLeaveBalance !== undefined ? parseFloat(body.emergencyLeaveBalance) : existing.emergencyLeaveBalance,
