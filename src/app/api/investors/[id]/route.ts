@@ -3,6 +3,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 
+function num(value: unknown, fallback = 0): number {
+  const n = typeof value === "string" ? parseFloat(value) : Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 async function GET__raw(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -18,7 +23,10 @@ async function GET__raw(
     }
 
     const { id } = await params;
-    const investor = await prisma.investor.findUnique({ where: { id } });
+    const investor = await prisma.investor.findUnique({
+      where: { id },
+      include: { company: { select: { id: true, name: true, nameAr: true } } },
+    });
 
     if (!investor) {
       return NextResponse.json({ error: "Investor not found" }, { status: 404 });
@@ -44,13 +52,56 @@ async function PUT__raw(
     const { id } = await params;
     const body = await request.json();
 
+    // Build a whitelist; email is intentionally NOT editable (no email feature).
+    const data: Record<string, unknown> = {};
+
+    if (body.name !== undefined) {
+      if (typeof body.name !== "string" || body.name.trim() === "") {
+        return NextResponse.json({ error: "اسم المستثمر مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
+      }
+      data.name = body.name.trim();
+    }
+    if (body.phone !== undefined) data.phone = body.phone != null && String(body.phone).trim() !== "" ? String(body.phone).trim() : null;
+    if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+    if (body.investedAmount !== undefined) data.investedAmount = Math.max(0, num(body.investedAmount, 0));
+    if (body.monthlyProfit !== undefined) data.monthlyProfit = Math.max(0, num(body.monthlyProfit, 0));
+
+    if (body.ownershipPct !== undefined) {
+      if (body.ownershipPct === null || String(body.ownershipPct).trim() === "") {
+        data.ownershipPct = null; // optional
+      } else {
+        const pct = num(body.ownershipPct, NaN);
+        if (!Number.isFinite(pct) || pct < 0) {
+          return NextResponse.json({ error: "نسبة الملكية غير صالحة", code: "INVALID_OWNERSHIP" }, { status: 400 });
+        }
+        data.ownershipPct = pct;
+      }
+    }
+
+    if (body.companyId !== undefined) {
+      const companyId = body.companyId != null ? String(body.companyId) : "";
+      if (!companyId) {
+        return NextResponse.json({ error: "لازم تحدد الشركة اللي المستثمر تابع ليها", code: "COMPANY_REQUIRED" }, { status: 400 });
+      }
+      const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
+      if (!company) {
+        return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
+      }
+      data.companyId = companyId;
+    }
+
     const investor = await prisma.investor.update({
       where: { id },
-      data: body,
+      data,
+      include: { company: { select: { id: true, name: true, nameAr: true } } },
     });
 
     return NextResponse.json(investor);
-  } catch (error) {
+  } catch (error: unknown) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+      return NextResponse.json({ error: "Investor not found", code: "NOT_FOUND" }, { status: 404 });
+    }
+    console.error("[investors] PUT failed:", error);
     return NextResponse.json({ error: "Failed to update investor" }, { status: 500 });
   }
 }

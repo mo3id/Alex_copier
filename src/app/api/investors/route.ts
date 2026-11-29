@@ -3,6 +3,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 
+function num(value: unknown, fallback = 0): number {
+  const n = typeof value === "string" ? parseFloat(value) : Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 async function GET__raw() {
   try {
     const user = await requirePageAccess("investors");
@@ -16,6 +21,7 @@ async function GET__raw() {
     const investors = await prisma.investor.findMany({
       include: {
         distributions: true,
+        company: { select: { id: true, name: true, nameAr: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -27,21 +33,52 @@ async function GET__raw() {
 
 async function POST__raw(request: Request) {
   try {
-
     const actor = await requireAction("investors", "add");
     if (!actor) {
       const authed = await requireAuth();
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
     }
-        const body = await request.json();
+    const body = await request.json();
+
+    // name required
+    if (typeof body.name !== "string" || body.name.trim() === "") {
+      return NextResponse.json({ error: "اسم المستثمر مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
+    }
+
+    // company required + must exist
+    const companyId = body.companyId != null ? String(body.companyId) : "";
+    if (!companyId) {
+      return NextResponse.json({ error: "لازم تحدد الشركة اللي المستثمر تابع ليها", code: "COMPANY_REQUIRED" }, { status: 400 });
+    }
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
+    if (!company) {
+      return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
+    }
+
+    // ownershipPct optional; if present must be a valid non-negative number
+    let ownershipPct: number | null = null;
+    if (body.ownershipPct !== undefined && body.ownershipPct !== null && String(body.ownershipPct).trim() !== "") {
+      ownershipPct = num(body.ownershipPct, NaN);
+      if (!Number.isFinite(ownershipPct) || ownershipPct < 0) {
+        return NextResponse.json({ error: "نسبة الملكية غير صالحة", code: "INVALID_OWNERSHIP" }, { status: 400 });
+      }
+    }
+
+    // NOTE: email intentionally NOT accepted/used (requirement: no email).
     const investor = await prisma.investor.create({
-      data: body,
-      include: {
-        distributions: true,
+      data: {
+        name: body.name.trim(),
+        phone: body.phone != null && String(body.phone).trim() !== "" ? String(body.phone).trim() : null,
+        companyId,
+        investedAmount: Math.max(0, num(body.investedAmount, 0)),
+        ownershipPct,
+        monthlyProfit: Math.max(0, num(body.monthlyProfit, 0)),
       },
+      include: { distributions: true, company: { select: { id: true, name: true, nameAr: true } } },
     });
     return NextResponse.json(investor, { status: 201 });
   } catch (error) {
+    console.error("[investors] POST failed:", error);
     return NextResponse.json({ error: "Failed to create investor" }, { status: 500 });
   }
 }
