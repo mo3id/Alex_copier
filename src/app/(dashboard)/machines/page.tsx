@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
-import { Plus, Trash2, Upload, Save, Printer, Boxes, Hammer, BadgeCheck, RefreshCcw } from "lucide-react";
+import { Plus, Trash2, Upload, Save, Printer, Boxes, Hammer, BadgeCheck, RefreshCcw, Pencil } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
@@ -99,6 +99,7 @@ export default function MachinesPage() {
   const urlParams = useUrlParams(["serial"]);
   const [search, setSearchInput] = useSearchWithDefault(urlParams.serial ?? "");
   const [showForm, setShowForm] = useState(false);
+  const [editingMachine, setEditingMachine] = useState<Machine | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -189,26 +190,65 @@ export default function MachinesPage() {
     ]),
   });
 
+  const openEdit = (machine: Machine) => {
+    setEditingMachine(machine);
+    setForm({
+      serialNumber: machine.serialNumber || "",
+      manufacturer: machine.manufacturer || "",
+      model: machine.model || "",
+      isColor: Boolean(machine.isColor),
+      paperSize: machine.paperSize || "A4",
+      purchaseDate: machine.purchaseDate ? new Date(machine.purchaseDate).toISOString().slice(0, 10) : "",
+      purchasePrice: machine.purchasePrice != null ? String(machine.purchasePrice) : "",
+      notes: machine.notes || "",
+      currentOwnerId: machine.currentOwnerId || "",
+      deliveryBlack: machine.deliveryBlack != null ? String(machine.deliveryBlack) : "",
+      deliveryColor: machine.deliveryColor != null ? String(machine.deliveryColor) : "",
+      isPrinter: Boolean(machine.isPrinter),
+    });
+    setShowForm(true);
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingMachine(null);
+    setForm(emptyForm);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    await fetch("/api/machines", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    try {
+      const payload = {
         ...form,
         purchasePrice: form.purchasePrice ? parseFloat(form.purchasePrice) : null,
         purchaseDate: form.purchaseDate || null,
         deliveryBlack: form.deliveryBlack !== "" ? parseInt(String(form.deliveryBlack), 10) : null,
         deliveryColor: form.deliveryColor !== "" ? parseInt(String(form.deliveryColor), 10) : null,
         currentOwnerId: form.currentOwnerId || null,
-      }),
-    });
-    setSaving(false);
-    setForm(emptyForm);
-    setShowForm(false);
-    refresh();
-    notifyDataChanged(["machines", "sales", "workshop", "contracts", "customers"]);
+      };
+      const res = await fetch(
+        editingMachine ? `/api/machines/${editingMachine.id}` : "/api/machines",
+        {
+          method: editingMachine ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(json.error ?? t("common.error"));
+        return;
+      }
+      toastSuccess(editingMachine ? t("common.updatedSuccessfully") : t("common.addedSuccessfully"));
+      closeForm();
+      refresh();
+      notifyDataChanged(["machines", "sales", "workshop", "contracts", "customers"]);
+    } catch {
+      toastError(t("common.connectionError"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   /**
@@ -258,7 +298,7 @@ export default function MachinesPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("machines.title")}</h1>
         </div>
-        <button onClick={() => setShowForm(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
+        <button onClick={() => { setEditingMachine(null); setForm(emptyForm); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
           <Plus size={16} />{t("machines.addMachine")}
         </button>
       </div>
@@ -273,7 +313,7 @@ export default function MachinesPage() {
         ]}
       />
 
-      <FormModal open={showForm} onClose={() => setShowForm(false)} title={t("machines.addMachine")} wide>
+      <FormModal open={showForm} onClose={closeForm} title={editingMachine ? `${t("common.edit")} — ${editingMachine.serialNumber}` : t("machines.addMachine")} wide>
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("machines.serialNumber")}</label>
@@ -360,7 +400,7 @@ export default function MachinesPage() {
             <input type="text" value={form.notes} onChange={(e) => setField("notes", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end md:col-span-2 lg:col-span-3">
-            <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
+            <button type="button" onClick={closeForm} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
             <SubmitButton loading={saving} label={t("common.save")} loadingLabel={t("common.saving")} className="bg-blue-600 hover:bg-blue-700 text-white"><Save size={16} /></SubmitButton>
           </div>
         </form>
@@ -456,6 +496,13 @@ export default function MachinesPage() {
                         className="text-blue-600 hover:text-blue-800 text-sm me-3"
                       >
                         {t("machineDetails.view")}
+                      </button>
+                      <button
+                        onClick={() => openEdit(machine)}
+                        className="text-sky-600 hover:text-sky-800 text-sm me-3"
+                      >
+                        <Pencil size={14} className="inline-block me-1" />
+                        {t("common.edit")}
                       </button>
                       <button
                         onClick={() => setReplaceMachineId(machine.id)}
