@@ -298,6 +298,7 @@ model Company {
 
   users                 User[]
   userAccess            UserCompanyAccess[]
+  investors             Investor[]
   ledgers               CustomerLedger[]
   suppliers             Supplier[]
   products              Product[]
@@ -521,16 +522,27 @@ model EngineerSkill {
 }
 
 model Investor {
-  id           String   @id @default(cuid())
-  name         String
-  phone        String?
-  email        String?
-  ownershipPct Float
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String   @id @default(cuid())
+  name           String
+  phone          String?
+  email          String?
+  // Company the investor belongs to. Required on create (app-level); nullable
+  // in DB only so pre-existing rows can be backfilled. Membership tab source.
+  companyId      String?
+  // Total amount this investor put in (رأس المال / المبلغ المدفوع).
+  investedAmount Float    @default(0)
+  // Share percentage. Optional — an investor need not have a recorded %.
+  ownershipPct   Float?
+  // Expected monthly profit for this investor (الربح الشهري).
+  monthlyProfit  Float    @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
+  company       Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
   distributions InvestorDistribution[]
+
+  @@index([companyId])
 }
 
 model InvestorDistributionCycle {

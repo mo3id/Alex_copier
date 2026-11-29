@@ -38,7 +38,8 @@ async function POST__raw(request: Request) {
       where: { isActive: true },
     });
 
-    const totalOwnership = investors.reduce((sum, inv) => sum + inv.ownershipPct, 0);
+    // ownershipPct is optional; investors without a recorded % contribute 0.
+    const totalOwnership = investors.reduce((sum, inv) => sum + (inv.ownershipPct ?? 0), 0);
 
     if (totalOwnership === 0) {
       return NextResponse.json({ error: "لا يوجد مستثمرون نشطون", code: "NO_ACTIVE_INVESTORS" }, { status: 400 });
@@ -52,7 +53,7 @@ async function POST__raw(request: Request) {
         distributions: {
           create: investors.map((investor) => ({
             investorId: investor.id,
-            amount: (investor.ownershipPct / totalOwnership) * totalProfit,
+            amount: ((investor.ownershipPct ?? 0) / totalOwnership) * totalProfit,
           })),
         },
       },

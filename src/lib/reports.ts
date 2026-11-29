@@ -303,7 +303,7 @@ export async function loadInvestorDistribution(): Promise<InvestorDistributionRo
     totalProfit: cycle.totalProfit,
     distributions: cycle.distributions.map((distribution) => ({
       investor: distribution.investor.name,
-      ownershipPct: distribution.investor.ownershipPct,
+      ownershipPct: distribution.investor.ownershipPct ?? 0,
       amount: distribution.amount,
     })),
   }));
