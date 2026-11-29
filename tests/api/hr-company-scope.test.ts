@@ -287,18 +287,29 @@ describe("HR API — company scoping", () => {
     );
   });
 
-  it("refuses to move an employee outside the actor's company", async () => {
+  it("allows a company editor to move an employee to another existing company", async () => {
     mocks.db.employee.findUnique.mockResolvedValue({
       id: "emp1",
       companyId: "c1",
       fullName: "Before",
+      code: "EMP-001",
+      baseSalary: 1000,
+    });
+    mocks.db.company.findUnique.mockResolvedValue({ id: "c2" });
+    mocks.db.employee.update.mockResolvedValue({
+      id: "emp1",
+      companyId: "c2",
+      fullName: "Before",
+      code: "EMP-001",
     });
 
     const res = await employeeById.PUT(POST({ companyId: "c2" }), params("emp1"));
 
-    expect(res.status).toBe(403);
-    expect((await res.json()).code).toBe("CROSS_COMPANY");
-    expect(mocks.db.employee.update).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect((await res.json()).companyId).toBe("c2");
+    expect(mocks.db.employee.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ companyId: "c2" }) }),
+    );
   });
 
   it("refuses to move an employee to an unknown company", async () => {

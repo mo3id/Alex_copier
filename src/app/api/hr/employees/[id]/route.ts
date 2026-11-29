@@ -77,8 +77,6 @@ async function PUT__raw(
       if (!requestedCompanyId) {
         return NextResponse.json({ error: "الشركة مطلوبة", code: "COMPANY_REQUIRED" }, { status: 400 });
       }
-      const deniedTarget = crossCompanyResponse(actor, requestedCompanyId);
-      if (deniedTarget) return deniedTarget;
       const targetCompany = await prisma.company.findUnique({
         where: { id: requestedCompanyId },
         select: { id: true },
