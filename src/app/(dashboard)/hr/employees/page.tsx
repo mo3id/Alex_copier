@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition, useMemo, Suspense } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, useMemo, Suspense } from "react";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import { useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -89,7 +89,14 @@ function EmployeesContent() {
   //
   // `loading` already starts true, so only the reload path flips it on; doing it
   // here instead would set state synchronously inside the mount effect.
+  //
+  // Request sequencing: `reqRef` discards STALE responses. When the company
+  // tab (or filters) change, a slower in-flight request must not overwrite the
+  // result of a newer one — that race made data flicker / disappear. Only the
+  // latest request is allowed to setState.
+  const reqRef = useRef(0);
   const fetchData = useCallback((companyId = companyFilter) => {
+    const reqId = ++reqRef.current;
     const employeesUrl = companyId
       ? `/api/hr/employees?companyId=${encodeURIComponent(companyId)}`
       : "/api/hr/employees?companyId=all";
@@ -99,16 +106,24 @@ function EmployeesContent() {
       fetch("/api/companies"),
     ])
       .then(async ([empRes, jtRes, compRes]) => {
-        if (empRes.ok) setEmployees(await empRes.json());
-        if (jtRes.ok) setJobTitles(await jtRes.json());
-        if (compRes.ok) setCompanies(await compRes.json());
+        // Parse bodies first; ignore everything if a newer request started.
+        const [empData, jtData, compData] = await Promise.all([
+          empRes.ok ? empRes.json() : null,
+          jtRes.ok ? jtRes.json() : null,
+          compRes.ok ? compRes.json() : null,
+        ]);
+        if (reqId !== reqRef.current) return; // stale response — discard
+        if (empRes.ok && Array.isArray(empData)) setEmployees(empData);
+        if (jtRes.ok && Array.isArray(jtData)) setJobTitles(jtData);
+        if (compRes.ok && Array.isArray(compData)) setCompanies(compData);
       })
       .catch((err: unknown) => {
+        if (reqId !== reqRef.current) return; // stale failure — ignore
         console.error("Error loading employees:", err);
         toastError(t("hr.employees.toastLoadFailed"));
       })
       .finally(() => {
-        setLoading(false);
+        if (reqId === reqRef.current) setLoading(false);
       });
   }, [companyFilter, t, toastError]);
 
