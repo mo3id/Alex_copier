@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from "react";
 import { CheckCircle2, XCircle, Info, X, AlertTriangle, ClipboardCopy, Send, ChevronLeft } from "lucide-react";
 import { useI18n } from "@/i18n/context";
@@ -235,11 +235,18 @@ export default function UIProvider({ children }: { children: ReactNode }) {
     };
   }, [push]);
 
-  const toastApi: ToastApi = {
-    success: (message) => push("success", message),
-    error: (message, info) => push("error", message, info),
-    info: (message) => push("info", message),
-  };
+  // Memoized so consumers (`useToast`, hooks keying off `toastError`) get a
+  // referentially stable API. Otherwise a fresh `toastApi` every render would
+  // recreate callbacks (e.g. `useCallback(..., [toastError])`) and re-fire
+  // effects → refetch loops / flickering data on company-tab filters.
+  const toastApi: ToastApi = useMemo(
+    () => ({
+      success: (message: string) => push("success", message),
+      error: (message: string, info?: ClientErrorInfo) => push("error", message, info),
+      info: (message: string) => push("info", message),
+    }),
+    [push],
+  );
 
   const confirm = useCallback(
     (options: ConfirmOptions) =>
