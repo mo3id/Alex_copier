@@ -83,8 +83,24 @@ npx prisma migrate deploy
 
 قبل اختبار المسارات الجديدة أونلاين. Vercel ينشر الكود ويعيد توليد الـ client تلقائياً؛ لكنه لا يطبّق Prisma migrations تلقائياً.
 
+## تقوية إضافية ضد أخطاء 500 مشابهة
+بعد تطبيق الـ migration، تم تقوية المسارات المرتبطة بالخزينة ضد الحالات التي قد تظل تظهر كـ 500:
+
+- إنشاء الخزينة الافتراضية `MAIN` أصبح `upsert`، فلا يفشل عند إنشاء خزينة متزامنة من أكثر من طلب (unique constraint على `companyId + code`).
+- ترقيم الإذن `nextVoucherNumber()` يأخذ advisory lock داخل الـ transaction، فلا يتكرر رقم الإذن تحت ضغط الطلبات المتزامنة.
+- قيم `partyType` و`voucherType` و`reason` تُتحقق قبل تمريرها لـ Prisma، فأي payload غير صالح يرجع `400` بدل خطأ تحقق Prisma إلى `500`.
+- `treasuryId` يُتحقق أنه يخص الشركة المختارة وأنه نشط قبل الحفظ في دفع العملاء/الموردين والمصروفات والتسويات، فيرجع `400 TREASURY_INVALID` بدل خطأ FK أو 500.
+- `TreasuryError` في مسار التسويات يُترجم الآن إلى status/code واضحين بدل أن يمر عبر معالج الأخطاء العام.
+- أخطاء تحقق Prisma نفسها تُحوّل الآن إلى `VALIDATION_FAILED` في `src/lib/api-errors.ts`.
+
 ## ملفات مرتبطة
 - `src/app/api/suppliers/[id]/payments/route.ts`
+- `src/app/api/customers/[id]/payments/route.ts`
+- `src/app/api/expenses/route.ts`
+- `src/app/api/settlements/[id]/route.ts`
+- `src/app/api/treasury/transactions/route.ts`
+- `src/app/api/treasury/transactions/[id]/route.ts`
 - `src/lib/treasury.ts`
+- `src/lib/api-errors.ts`
 - `prisma/schema.prisma`
 - `prisma/migrations/20261129200000_treasury_module/migration.sql`

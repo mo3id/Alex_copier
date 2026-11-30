@@ -36,18 +36,9 @@ export async function ensureDefaultTreasury(tx: PrismaTx, companyId: string) {
   });
   if (firstActive) return firstActive;
 
-  const existingMain = await tx.treasury.findUnique({
+  return tx.treasury.upsert({
     where: { companyId_code: { companyId, code: "MAIN" } },
-  });
-  if (existingMain) {
-    return tx.treasury.update({
-      where: { id: existingMain.id },
-      data: { isActive: true, isDefault: true },
-    });
-  }
-
-  return tx.treasury.create({
-    data: {
+    create: {
       companyId,
       code: "MAIN",
       name: "الخزينة الرئيسية",
@@ -59,7 +50,28 @@ export async function ensureDefaultTreasury(tx: PrismaTx, companyId: string) {
       isDefault: true,
       isActive: true,
     },
+    update: { isActive: true, isDefault: true },
   });
+}
+
+export async function validateTreasuryForCompany(
+  tx: PrismaTx,
+  treasuryId: string | null,
+  companyId: string | null,
+) {
+  if (!treasuryId) return null;
+  if (!companyId) {
+    throw new TreasuryError("يجب تحديد الشركة لاستخدام هذه الخزينة", "TREASURY_COMPANY_REQUIRED", 400);
+  }
+
+  const treasury = await tx.treasury.findFirst({
+    where: { id: treasuryId, companyId, isActive: true },
+    select: { id: true },
+  });
+  if (!treasury) {
+    throw new TreasuryError("الخزينة المختارة غير صالحة لهذه الشركة", "TREASURY_INVALID", 400);
+  }
+  return treasury.id;
 }
 
 /**
@@ -76,6 +88,11 @@ export async function nextVoucherNumber(
     voucherType === "RECEIPT" ? "RCV" : voucherType === "PAYMENT" ? "PAY" : "TRF";
   const year = date.getFullYear();
   const base = `${prefix}-${year}-`;
+  const lockKey = `treasury-voucher:${companyId}:${voucherType}:${year}`;
+
+  if (typeof tx.$queryRaw === "function") {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+  }
 
   const latest = await tx.treasuryTransaction.findFirst({
     where: {

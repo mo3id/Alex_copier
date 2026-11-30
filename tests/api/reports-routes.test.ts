@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
     product: { findMany: vi.fn() },
     investorDistributionCycle: { findMany: vi.fn() },
     serviceRequest: { aggregate: vi.fn(), count: vi.fn() },
+    treasury: { findMany: vi.fn() },
+    treasuryTransaction: { aggregate: vi.fn() },
   },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
@@ -57,6 +59,8 @@ function allPrismaMocks() {
     ...Object.values(mocks.prisma.product),
     ...Object.values(mocks.prisma.investorDistributionCycle),
     ...Object.values(mocks.prisma.serviceRequest),
+    ...Object.values(mocks.prisma.treasury),
+    ...Object.values(mocks.prisma.treasuryTransaction),
   ];
 }
 
@@ -76,6 +80,8 @@ beforeEach(() => {
   mocks.prisma.investorDistributionCycle.findMany.mockResolvedValue([]);
   mocks.prisma.serviceRequest.aggregate.mockResolvedValue({ _count: { _all: 0 }, _avg: { customerRating: null } });
   mocks.prisma.serviceRequest.count.mockResolvedValue(0);
+  mocks.prisma.treasury.findMany.mockResolvedValue([]);
+  mocks.prisma.treasuryTransaction.aggregate.mockResolvedValue({ _sum: { amount: null } });
 });
 
 describe("report routes — auth", () => {
@@ -116,15 +122,18 @@ describe("report routes — envelope", () => {
       .mockResolvedValueOnce({ _sum: { amount: 120 } });
     mocks.prisma.expense.aggregate.mockResolvedValue({ _sum: { amount: 300 } });
 
-    const res = await cash();
+    const res = await cash(new Request("http://localhost/api/reports/cash"));
     const body = await res.json();
     expect(body).toEqual({
-      summary: { totalCollected: 500, totalPendingVerification: 120, totalExpenses: 300, netCash: 200 },
+      summary: {
+        totalCollected: 500, totalPendingVerification: 120, totalExpenses: 300, netCash: 200,
+        treasuryBalance: 0, treasuryIn: 0, treasuryOut: 0, treasuries: [],
+      },
     });
   });
 
   it("sums settlements in the database instead of reading every row", async () => {
-    await cash();
+    await cash(new Request("http://localhost/api/reports/cash"));
     expect(mocks.prisma.settlement.aggregate).toHaveBeenCalledWith(
       expect.objectContaining({ where: { status: "VERIFIED", direction: "ADDITION" } }),
     );
@@ -155,7 +164,7 @@ describe("report routes — each report only loads its own tables", () => {
   });
 
   it("the cash report never touches contracts, machines or products", async () => {
-    await cash();
+    await cash(new Request("http://localhost/api/reports/cash"));
     expect(mocks.prisma.settlement.aggregate).toHaveBeenCalled();
     for (const mock of [
       ...Object.values(mocks.prisma.contract),

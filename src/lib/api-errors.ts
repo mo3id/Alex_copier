@@ -65,6 +65,10 @@ export function apiError(code: string, options?: ApiErrorOptions): NextResponse 
 }
 
 function codeFromError(error: unknown): string {
+  if (error && typeof error === "object") {
+    const name = (error as { name?: unknown }).name;
+    if (name === "PrismaClientValidationError") return "VALIDATION_FAILED";
+  }
   if (error && typeof error === "object" && "code" in error) {
     const code = (error as { code?: unknown }).code;
     if (typeof code === "string" && code.trim()) return code.trim();

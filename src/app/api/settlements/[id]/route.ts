@@ -4,7 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifySettlementVerified } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
-import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
+import {
+  ensureDefaultTreasury,
+  postTreasuryTransaction,
+  TreasuryError,
+  validateTreasuryForCompany,
+} from "@/lib/treasury";
 
 async function GET__raw(
   request: Request,
@@ -37,7 +42,7 @@ async function GET__raw(
     }
 
     return NextResponse.json(settlement);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch settlement" }, { status: 500 });
   }
 }
@@ -133,9 +138,11 @@ async function PUT__raw(
 
       if (verifyingNow && (body.postToTreasury === true || typeof body.treasuryId === "string")) {
         const targetTreasuryId =
-          typeof body.treasuryId === "string" && body.treasuryId
-            ? body.treasuryId
-            : (await ensureDefaultTreasury(tx, updated.companyId)).id;
+          (await validateTreasuryForCompany(
+            tx,
+            typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null,
+            updated.companyId,
+          )) || (await ensureDefaultTreasury(tx, updated.companyId)).id;
 
         await tx.settlement.update({
           where: { id: updated.id },
@@ -172,6 +179,9 @@ async function PUT__raw(
 
     return NextResponse.json(settlement);
   } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json({ error: "Failed to update settlement" }, { status: traceError("[settlements:PUT] update failed", error) });
   }
 }

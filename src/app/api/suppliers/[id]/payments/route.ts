@@ -2,7 +2,12 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
-import { ensureDefaultTreasury, postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
+import {
+  ensureDefaultTreasury,
+  postTreasuryTransaction,
+  TreasuryError,
+  validateTreasuryForCompany,
+} from "@/lib/treasury";
 
 async function GET__raw(
   _request: Request,
@@ -74,6 +79,8 @@ async function POST__raw(
     const payment = await prisma.$transaction(async (tx) => {
       let resolvedTreasuryId: string | null =
         typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+
+      resolvedTreasuryId = await validateTreasuryForCompany(tx, resolvedTreasuryId, resolvedCompanyId || null);
 
       if (!skipTreasury && resolvedCompanyId && !resolvedTreasuryId && method !== "CREDIT") {
         const def = await ensureDefaultTreasury(tx, resolvedCompanyId);

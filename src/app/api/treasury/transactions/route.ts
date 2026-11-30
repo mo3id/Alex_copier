@@ -14,6 +14,9 @@ import {
 } from "@/lib/treasury";
 import type { TreasuryPartyType, TreasuryVoucherType } from "@/generated/prisma/client";
 
+const PARTY_TYPES = ["CUSTOMER", "SUPPLIER", "EXPENSE", "ENGINEER", "EMPLOYEE", "SETTLEMENT", "WORKSHOP", "OTHER"] as const;
+const VOUCHER_TYPES = ["RECEIPT", "PAYMENT", "TRANSFER"] as const;
+
 async function GET__raw(request: Request) {
   const user = await requirePageAccess("treasury");
   if (!user) {
@@ -30,6 +33,9 @@ async function GET__raw(request: Request) {
   const voucherType = searchParams.get("voucherType");
   const direction = searchParams.get("direction");
   const partyType = searchParams.get("partyType");
+  if (partyType && !PARTY_TYPES.includes(partyType as TreasuryPartyType)) {
+    return NextResponse.json({ error: "نوع الطرف غير صالح", code: "INVALID_PARTY_TYPE" }, { status: 400 });
+  }
   const search = searchParams.get("search")?.trim();
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
@@ -131,7 +137,7 @@ async function POST__raw(request: Request) {
     }
 
     const voucherType = body.voucherType as TreasuryVoucherType;
-    if (!["RECEIPT", "PAYMENT", "TRANSFER"].includes(voucherType)) {
+    if (!VOUCHER_TYPES.includes(voucherType)) {
       return NextResponse.json({ error: "نوع الإذن غير صالح", code: "INVALID_VOUCHER_TYPE" }, { status: 400 });
     }
 
@@ -166,7 +172,11 @@ async function POST__raw(request: Request) {
     }
 
     const direction = voucherType === "RECEIPT" ? "IN" : "OUT";
-    const partyType = (body.partyType || "OTHER") as TreasuryPartyType;
+    const requestedPartyType = body.partyType || "OTHER";
+    if (!PARTY_TYPES.includes(requestedPartyType)) {
+      return NextResponse.json({ error: "نوع الطرف غير صالح", code: "INVALID_PARTY_TYPE" }, { status: 400 });
+    }
+    const partyType = requestedPartyType as TreasuryPartyType;
     const status = body.status === "PENDING" ? "PENDING" : "POSTED";
 
     const created = await prisma.$transaction((tx) =>

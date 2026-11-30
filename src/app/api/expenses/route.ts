@@ -3,7 +3,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
-import { ensureDefaultTreasury, postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
+import {
+  ensureDefaultTreasury,
+  postTreasuryTransaction,
+  TreasuryError,
+  validateTreasuryForCompany,
+} from "@/lib/treasury";
 
 async function GET__raw() {
   try {
@@ -25,7 +30,7 @@ async function GET__raw() {
       orderBy: { createdAt: "desc" },
     });
     return NextResponse.json(expenses);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch expenses" }, { status: 500 });
   }
 }
@@ -68,6 +73,8 @@ async function POST__raw(request: Request) {
       const skipTreasury = body.skipTreasury === true;
       let resolvedTreasuryId: string | null =
         typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+
+      resolvedTreasuryId = await validateTreasuryForCompany(tx, resolvedTreasuryId, companyId);
 
       if (!skipTreasury && !resolvedTreasuryId) {
         const def = await ensureDefaultTreasury(tx, companyId);

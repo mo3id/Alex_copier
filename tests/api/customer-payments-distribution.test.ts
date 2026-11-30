@@ -16,6 +16,17 @@ const mocks = vi.hoisted(() => {
       findMany: vi.fn(),
       update: vi.fn(),
     },
+    treasury: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      upsert: vi.fn(),
+      update: vi.fn(),
+      create: vi.fn(),
+    },
+    treasuryTransaction: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
+    },
   };
   return {
     prisma: {
@@ -84,6 +95,18 @@ describe("customer payment auto-distribution", () => {
     mocks.tx.customer.update.mockResolvedValue({});
     mocks.tx.salesOrder.update.mockResolvedValue({});
     mocks.tx.customerLedger.upsert.mockResolvedValue({});
+    mocks.tx.treasury.findFirst.mockResolvedValue(null);
+    const treasury = {
+      id: "tr1", companyId: "co1", isActive: true, currency: "EGP", type: "CASH",
+      currentBalance: 0, allowNegative: true,
+    };
+    mocks.tx.treasury.findUnique.mockResolvedValue(treasury);
+    mocks.tx.treasury.upsert.mockResolvedValue(treasury);
+    mocks.tx.treasury.update.mockResolvedValue({ currentBalance: 0 });
+    mocks.tx.treasuryTransaction.findFirst.mockResolvedValue(null);
+    mocks.tx.treasuryTransaction.create.mockImplementation(async (args: { data: object }) => ({
+      id: "tx1", ...args.data,
+    }));
   });
 
   it("distributes payment FIFO across unpaid orders and updates paidAmount", async () => {
@@ -107,6 +130,10 @@ describe("customer payment auto-distribution", () => {
   });
 
   it("distributes across all customer orders regardless of selected company", async () => {
+    mocks.tx.treasury.findUnique.mockResolvedValue({
+      id: "tr1", companyId: "co2", isActive: true, currency: "EGP", type: "CASH",
+      currentBalance: 0, allowNegative: true,
+    });
     mocks.tx.salesOrder.findMany.mockResolvedValue([
       { id: "o1", total: 800, paidAmount: 0, companyId: "co1" },
       { id: "o2", total: 200, paidAmount: 0, companyId: "co1" },
@@ -124,6 +151,10 @@ describe("customer payment auto-distribution", () => {
   });
 
   it("attributes the payment to the first order's company when none selected", async () => {
+    mocks.tx.treasury.findUnique.mockResolvedValue({
+      id: "tr1", companyId: "co9", isActive: true, currency: "EGP", type: "CASH",
+      currentBalance: 0, allowNegative: true,
+    });
     mocks.tx.salesOrder.findMany.mockResolvedValue([
       { id: "o1", total: 800, paidAmount: 0, companyId: "co9" },
     ]);

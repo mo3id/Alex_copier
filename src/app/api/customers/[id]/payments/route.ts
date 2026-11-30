@@ -8,6 +8,7 @@ import {
   ensureDefaultTreasury,
   postTreasuryTransaction,
   TreasuryError,
+  validateTreasuryForCompany,
 } from "@/lib/treasury";
 
 async function denyForeignCustomer(
@@ -114,6 +115,8 @@ async function POST__raw(
       const skipTreasury = body.skipTreasury === true;
       let resolvedTreasuryId: string | null =
         typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+
+      resolvedTreasuryId = await validateTreasuryForCompany(tx, resolvedTreasuryId, resolvedCompanyId || null);
 
       if (!skipTreasury && resolvedCompanyId && !resolvedTreasuryId) {
         const def = await ensureDefaultTreasury(tx, resolvedCompanyId);

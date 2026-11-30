@@ -15,6 +15,18 @@ const mocks = vi.hoisted(() => ({
     expenseCategory: {
       findUnique: vi.fn(),
     },
+    treasury: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      upsert: vi.fn(),
+      update: vi.fn(),
+      create: vi.fn(),
+    },
+    treasuryTransaction: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
+    },
+    $transaction: vi.fn(),
   },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
@@ -125,6 +137,19 @@ describe("POST /api/expenses", () => {
     mocks.requirePageAccess.mockResolvedValue(gm);
     mocks.prisma.company.findUnique.mockResolvedValue({ id: "cmp_1" });
     mocks.prisma.expense.create.mockResolvedValue(createdExpense);
+    mocks.prisma.$transaction.mockImplementation(async (cb: (tx: typeof mocks.prisma) => Promise<unknown>) => cb(mocks.prisma));
+    mocks.prisma.treasury.findFirst.mockResolvedValue(null);
+    const treasury = {
+      id: "tr1", companyId: "cmp_1", isActive: true, currency: "EGP", type: "CASH",
+      currentBalance: 0, allowNegative: true,
+    };
+    mocks.prisma.treasury.findUnique.mockResolvedValue(treasury);
+    mocks.prisma.treasury.upsert.mockResolvedValue(treasury);
+    mocks.prisma.treasury.update.mockResolvedValue({ currentBalance: 0 });
+    mocks.prisma.treasuryTransaction.findFirst.mockResolvedValue(null);
+    mocks.prisma.treasuryTransaction.create.mockImplementation(async (args: { data: object }) => ({
+      id: "tx1", ...args.data,
+    }));
   });
 
   it("returns 401 when unauthenticated and 403 without finance access", async () => {

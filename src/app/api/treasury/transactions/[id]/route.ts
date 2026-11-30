@@ -72,8 +72,11 @@ async function POST__raw(
     }
 
     if (action === "reverse") {
+      if (body.reason !== undefined && typeof body.reason !== "string") {
+        return NextResponse.json({ error: "سبب الإلغاء يجب أن يكون نصاً", code: "INVALID_REASON" }, { status: 400 });
+      }
       const reversal = await prisma.$transaction((tx) =>
-        reverseTreasuryTransaction(tx, id, actor.id, body.reason),
+        reverseTreasuryTransaction(tx, id, actor.id, body.reason?.trim()),
       );
       return NextResponse.json(reversal, { status: 201 });
     }
