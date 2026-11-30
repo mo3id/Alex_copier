@@ -165,7 +165,29 @@ export async function removeTradeInItems(
     ...legacyProductIds,
   ];
   await tx.tradeInItem.deleteMany({ where: { salesOrderId: orderId } });
-  if (productIds.length > 0) {
-    await tx.product.deleteMany({ where: { id: { in: [...new Set(productIds)] } } });
+  if (productIds.length === 0) return;
+
+  const uniqueIds = [...new Set(productIds)];
+  const [returns, movements, resaleItems] = await Promise.all([
+    tx.returnTransaction?.findMany?.({
+      where: { productId: { in: uniqueIds } },
+      select: { id: true },
+      take: 1,
+    }) ?? [],
+    tx.stockMovement?.findMany?.({
+      where: { productId: { in: uniqueIds }, referenceId: { not: orderId } },
+      select: { id: true },
+      take: 1,
+    }) ?? [],
+    tx.salesOrderItem?.findMany?.({
+      where: { tradeInProductId: { in: uniqueIds }, salesOrderId: { not: orderId } },
+      select: { id: true },
+      take: 1,
+    }) ?? [],
+  ]);
+
+  const usedLater = returns.length > 0 || movements.length > 0 || resaleItems.length > 0;
+  if (!usedLater) {
+    await tx.product.deleteMany({ where: { id: { in: uniqueIds } } });
   }
 }

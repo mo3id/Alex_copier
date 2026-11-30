@@ -19,13 +19,49 @@ export function availableCredit(remainingDebt: number): number {
 }
 
 export const CREDIT_USED_PREFIX = "خصم من رصيد تحت الحساب";
+export const INTERCOMPANY_PAYMENT_PREFIX = "[IC]";
+export const INTERCOMPANY_UPFRONT_NOTE = "دفع مبدئي مع فاتورة بيع";
 
 export function creditUsedNote(orderId: string): string {
   return `${CREDIT_USED_PREFIX} — ${orderId}`;
 }
 
+export function isInterCompanyPaymentNote(notes: string | null | undefined): boolean {
+  return Boolean(notes && notes.trimStart().startsWith(INTERCOMPANY_PAYMENT_PREFIX));
+}
+
 export function isCreditUsedNote(notes: string | null | undefined): boolean {
-  return Boolean(notes && notes.startsWith(CREDIT_USED_PREFIX));
+  if (!notes) return false;
+  const trimmed = notes.trim();
+  return trimmed.startsWith(CREDIT_USED_PREFIX) || isInterCompanyPaymentNote(trimmed);
+}
+
+export function interCompanyPaymentNote(invoiceNumber: string, orderId: string, label: string): string {
+  return `${INTERCOMPANY_PAYMENT_PREFIX} ${invoiceNumber} — ${orderId} — ${label}`;
+}
+
+export function interCompanyOrderIdFromNotes(notes: string | null | undefined): string | null {
+  if (!isInterCompanyPaymentNote(notes)) return null;
+  const parts = (notes || "").split("—");
+  const orderId = parts[1]?.trim() || "";
+  return /^[A-Za-z0-9_-]{6,}$/.test(orderId) ? orderId : null;
+}
+
+export const SALES_ORDER_PAYMENT_PREFIX = "[SO]";
+
+export function salesPaymentNote(orderId: string, label: string): string {
+  return `${SALES_ORDER_PAYMENT_PREFIX} ${orderId} — ${label}`;
+}
+
+export function salesPaymentWhere(orderId: string) {
+  return {
+    OR: [
+      { notes: { contains: `${SALES_ORDER_PAYMENT_PREFIX} ${orderId}` } },
+      { notes: creditUsedNote(orderId) },
+      { notes: `دفع مبدئي مع فاتورة بيع ${orderId}` },
+      { notes: `دفع لفاتورة بيع ${orderId}` },
+    ],
+  };
 }
 
 /**

@@ -2,7 +2,8 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
-import { recalculatePaymentStatus } from "@/lib/payment-status";
+import { recalculatePaymentStatus, getEffectiveTotal } from "@/lib/payment-status";
+import { salesPaymentNote } from "@/lib/customer-credit";
 import { traceError } from "@/lib/prisma-errors";
 
 /**
@@ -26,7 +27,7 @@ async function POST__raw(
 
     const { id: orderId } = await params;
     const body = await request.json();
-    const { amount, paymentDate, notes, companyId } = body;
+    const { amount, paymentDate, notes } = body;
 
     const paymentAmount = Number(amount);
     if (!paymentAmount || paymentAmount <= 0) {
@@ -45,6 +46,7 @@ async function POST__raw(
         companyId: true,
         total: true,
         paidAmount: true,
+        tradeInTotal: true,
         paymentMethod: true,
       },
     });
@@ -56,23 +58,20 @@ async function POST__raw(
       );
     }
 
-    const remainingBalance = order.total - order.paidAmount;
+    const effectiveTotal = await getEffectiveTotal(prisma, orderId, order.total);
+    const remainingBalance = effectiveTotal - order.paidAmount - (order.tradeInTotal || 0);
     if (paymentAmount > remainingBalance + 0.01) {
       return NextResponse.json(
-        { error: `المبلغ المدفوع (${paymentAmount}) يتجاوز المتبقي (${remainingBalance.toFixed(2)})`, code: "OVERPAYMENT" },
+        { error: `المبلغ المدفوع (${paymentAmount}) يتجاوز المتبقي (${Math.max(0, remainingBalance).toFixed(2)})`, code: "OVERPAYMENT" },
         { status: 400 }
       );
     }
 
     const paymentDateTime = paymentDate ? new Date(paymentDate) : new Date();
-    const targetCompanyId = companyId || order.companyId;
-
-    if (companyId) {
-      const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
-      if (!company) {
-        return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
-      }
+    if (!Number.isFinite(paymentDateTime.getTime())) {
+      return NextResponse.json({ error: "تاريخ الدفع غير صالح", code: "INVALID_PAYMENT_DATE" }, { status: 400 });
     }
+    const targetCompanyId = order.companyId;
 
     const result = await prisma.$transaction(async (tx) => {
       // Create customer payment record
@@ -82,7 +81,7 @@ async function POST__raw(
           companyId: targetCompanyId,
           amount: paymentAmount,
           paymentDate: paymentDateTime,
-          notes: notes || `دفع لفاتورة بيع ${orderId}`,
+          notes: notes || salesPaymentNote(orderId, "دفع"),
         },
       });
 

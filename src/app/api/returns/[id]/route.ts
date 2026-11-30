@@ -75,6 +75,16 @@ async function PUT__raw(
       if (!["PENDING", "APPROVED", "REJECTED", "COMPLETED"].includes(status)) {
         return NextResponse.json({ error: "حالة غير صالحة" }, { status: 400 });
       }
+      const allowed =
+        status === existing.status ||
+        (existing.status === "PENDING" && ["APPROVED", "REJECTED"].includes(status)) ||
+        (existing.status === "APPROVED" && ["COMPLETED", "REJECTED"].includes(status));
+      if (!allowed) {
+        return NextResponse.json(
+          { error: "انتقال حالة المرتجع غير مسموح", code: "INVALID_STATUS_TRANSITION" },
+          { status: 400 }
+        );
+      }
 
       if (status === "REJECTED" && existing.status === "APPROVED") {
         await prisma.$transaction(async (tx) => {
@@ -125,6 +135,16 @@ async function PUT__raw(
               update: { balance: { increment: existing.total } },
               create: { customerId: existing.customerId, companyId: existing.companyId, balance: existing.total },
             });
+            if (existing.type === "SALE_RETURN") {
+              const debtBefore = await tx.customer.findUnique({
+                where: { id: existing.customerId },
+                select: { remainingDebt: true },
+              });
+              await tx.customer.update({
+                where: { id: existing.customerId },
+                data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) + existing.total },
+              });
+            }
           }
 
           // Reverse the auto ADDITION settlement created for a purchase return and
@@ -190,6 +210,14 @@ async function PUT__raw(
                 where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
                 update: { balance: { decrement: existing.total } },
                 create: { customerId: existing.customerId, companyId: existing.companyId, balance: -existing.total },
+              });
+              const debtBefore = await tx.customer.findUnique({
+                where: { id: existing.customerId },
+                select: { remainingDebt: true },
+              });
+              await tx.customer.update({
+                where: { id: existing.customerId },
+                data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - existing.total },
               });
             }
           });
@@ -355,6 +383,16 @@ async function DELETE__raw(
             update: { balance: { increment: existing.total } },
             create: { customerId: existing.customerId, companyId: existing.companyId, balance: existing.total },
           });
+          if (existing.type === "SALE_RETURN") {
+            const debtBefore = await tx.customer.findUnique({
+              where: { id: existing.customerId },
+              select: { remainingDebt: true },
+            });
+            await tx.customer.update({
+              where: { id: existing.customerId },
+              data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) + existing.total },
+            });
+          }
         }
 
         if (existing.type === "PURCHASE_RETURN" && existing.purchaseOrderId && existing.companyId) {

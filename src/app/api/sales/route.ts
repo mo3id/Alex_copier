@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
-import { computeCreditSplit, creditUsedNote } from "@/lib/customer-credit";
+import { computeCreditSplit, creditUsedNote, salesPaymentNote } from "@/lib/customer-credit";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 
 import {
@@ -49,7 +49,15 @@ async function GET__raw() {
         orderBy: { createdAt: "desc" },
       }),
       prisma.interCompanyInvoice.findMany({
-        select: { salesOrderId: true, fromCompanyId: true, toCompanyId: true, total: true },
+        select: {
+          salesOrderId: true,
+          fromCompanyId: true,
+          toCompanyId: true,
+          total: true,
+          invoiceNumber: true,
+          internalPaymentMethod: true,
+          internalPaidAmount: true,
+        },
       }),
     ]);
     const interMap = new Map(invoices
@@ -60,7 +68,14 @@ async function GET__raw() {
       return {
         ...s,
         isIntercompany: Boolean(invoice),
-        ...(invoice ? { interCompanyFromCompanyId: invoice.fromCompanyId, interCompanyToCompanyId: invoice.toCompanyId, interCompanyTotal: invoice.total } : {}),
+        ...(invoice ? {
+          interCompanyFromCompanyId: invoice.fromCompanyId,
+          interCompanyToCompanyId: invoice.toCompanyId,
+          interCompanyTotal: invoice.total,
+          interCompanyInvoiceNumber: invoice.invoiceNumber,
+          internalPaymentMethod: invoice.internalPaymentMethod,
+          internalPaidAmount: invoice.internalPaidAmount,
+        } : {}),
       };
     });
     return NextResponse.json(data);
@@ -88,7 +103,7 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "تاريخ الطلب غير صالح", code: "INVALID_ORDER_DATE" }, { status: 400 });
     }
 
-    const resolvedTaxRate = raw.isTaxInvoice ? 14 : Number(raw.taxRate) || 0;
+    const resolvedTaxRate = raw.isTaxInvoice ? 14 : Math.max(0, Number(raw.taxRate) || 0);
     const engineerId = typeof raw.engineerId === "string" && raw.engineerId.trim() ? raw.engineerId : null;
     if (items.some((item: { productId?: string; quantity?: number; unitPrice?: number }) => !item.productId || !Number.isInteger(item.quantity) || (item.quantity ?? 0) <= 0 || !Number.isFinite(item.unitPrice) || (item.unitPrice ?? -1) < 0)) {
       return NextResponse.json({ error: "بنود البيع غير صالحة", code: "INVALID_SALE_ITEMS" }, { status: 400 });
@@ -160,9 +175,9 @@ async function POST__raw(request: Request) {
     }
     const productIds = items.map((item: { productId: string }) => item.productId);
     const distinctProducts = new Set(productIds);
-    const foundProducts = await prisma.product.count({ where: { id: { in: productIds } } });
+    const foundProducts = await prisma.product.count({ where: { id: { in: productIds }, companyId } });
     if (foundProducts !== distinctProducts.size) {
-      return NextResponse.json({ error: "منتج غير موجود في سجل المنتجات", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
+      return NextResponse.json({ error: "منتج غير موجود في سجل المنتجات لهذه الشركة", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
     }
 
     const warehouse = await prisma.warehouse.findFirst({
@@ -312,7 +327,7 @@ async function POST__raw(request: Request) {
             companyId,
             amount: creditSplit.creditUsed,
             paymentDate: new Date(raw.orderDate),
-            notes: creditUsedNote(order.id),
+            notes: salesPaymentNote(order.id, creditUsedNote(order.id)),
           },
         });
       }
@@ -324,7 +339,7 @@ async function POST__raw(request: Request) {
             companyId,
             amount: creditSplit.cashUpfront,
             paymentDate: new Date(raw.orderDate),
-            notes: `دفع مبدئي مع فاتورة بيع ${order.id}`,
+            notes: salesPaymentNote(order.id, "دفع مبدئي"),
           },
         });
       }

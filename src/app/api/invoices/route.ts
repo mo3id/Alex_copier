@@ -78,14 +78,15 @@ async function GET__raw(request: Request) {
 
       // T1/T2/T3: payment split, customer account, source warehouse
       const paidAmount = Number(order.paidAmount) || 0;
-      const dueAmount = Math.max(0, Number(order.total) - paidAmount);
+      const tradeInTotal = Number(order.tradeInTotal) || 0;
+      const dueAmount = Math.max(0, Number(order.total) - tradeInTotal - paidAmount);
       const [mainWarehouse, lastPayment] = await Promise.all([
         prisma.warehouse.findFirst({
           where: { companyId: order.companyId, isMain: true },
           select: { name: true },
         }),
         prisma.customerPayment.findFirst({
-          where: { customerId: order.customerId },
+          where: { customerId: order.customerId, companyId: order.companyId },
           orderBy: { paymentDate: "desc" },
           select: { amount: true, paymentDate: true },
         }),

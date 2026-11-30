@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
-import { computeCreditSplit, creditUsedNote } from "@/lib/customer-credit";
+import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere } from "@/lib/customer-credit";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 
 import {
@@ -22,6 +22,25 @@ import {
   removeTradeInItems,
   tradeInCreditTotal,
 } from "@/lib/trade-in-items";
+
+async function isInterCompanyOrder(tx: typeof prisma, id: string) {
+  if (!tx.interCompanyInvoice || typeof tx.interCompanyInvoice.findFirst !== "function") return false;
+  const invoice = await tx.interCompanyInvoice.findFirst({
+    where: { salesOrderId: id },
+    select: { id: true },
+  });
+  return Boolean(invoice);
+}
+
+function interCompanyGuardResponse() {
+  return NextResponse.json(
+    {
+      error: "هذه فاتورة بيع داخلي؛ عدّلها من تبويب البيع الداخلي أو المشتريات.",
+      code: "INTERCOMPANY_USE_DEDICATED_ROUTE",
+    },
+    { status: 409 }
+  );
+}
 
 async function GET__raw(
   request: Request,
@@ -56,7 +75,7 @@ async function GET__raw(
     }
 
     return NextResponse.json(sale);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch sales order" }, { status: 500 });
   }
 }
@@ -72,6 +91,7 @@ async function PUT__raw(
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
     }
     const { id } = await params;
+    if (await isInterCompanyOrder(prisma, id)) return interCompanyGuardResponse();
     const body = await request.json();
     const { items, installments, tradeIns: rawTradeIns, ...raw } = body;
 
@@ -110,13 +130,17 @@ async function PUT__raw(
       return NextResponse.json({ error: "لا يمكن تعديل فاتورة لها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" }, { status: 400 });
     }
 
-    const resolvedTaxRate = raw.isTaxInvoice ? 14 : Number(raw.taxRate) || 0;
+    const resolvedTaxRate = raw.isTaxInvoice ? 14 : Math.max(0, Number(raw.taxRate) || 0);
     const companyId = String(raw.companyId).trim();
     const customerId = String(raw.customerId).trim();
     const orderType = String(raw.orderType).trim() as "MACHINE_SALE" | "SPARE_PART_SALE";
     const paymentMethod = sanitizePaymentMethod(raw.paymentMethod);
     if (!paymentMethod) {
       return NextResponse.json({ error: "طريقة الدفع غير صالحة (كاش أو أجل فقط)", code: "INVALID_PAYMENT_METHOD" }, { status: 400 });
+    }
+    const orderDate = new Date(raw.orderDate ?? existing.orderDate);
+    if (!Number.isFinite(orderDate.getTime())) {
+      return NextResponse.json({ error: "تاريخ الطلب غير صالح", code: "INVALID_ORDER_DATE" }, { status: 400 });
     }
     const notes = raw.notes ? String(raw.notes) : null;
     const engineerId = typeof raw.engineerId === "string" && raw.engineerId.trim() ? raw.engineerId : null;
@@ -142,9 +166,9 @@ async function PUT__raw(
     }
     const productIds = items.map((item: { productId: string }) => item.productId);
     const distinctProducts = new Set(productIds);
-    const foundProducts = await prisma.product.count({ where: { id: { in: productIds } } });
+    const foundProducts = await prisma.product.count({ where: { id: { in: productIds }, companyId } });
     if (foundProducts !== distinctProducts.size) {
-      return NextResponse.json({ error: "منتج غير موجود في سجل المنتجات", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
+      return NextResponse.json({ error: "منتج غير موجود في سجل المنتجات لهذه الشركة", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
     }
 
     const subtotal = items.reduce(
@@ -259,7 +283,7 @@ async function PUT__raw(
         });
       }
       await tx.customerPayment.deleteMany({
-        where: { customerId: existing.customerId, notes: { contains: id } },
+        where: { customerId: existing.customerId, ...salesPaymentWhere(id) },
       });
 
       // 5) Deduct new stock
@@ -309,6 +333,7 @@ async function PUT__raw(
           customerId,
           engineerId,
           categoryId: typeof raw.categoryId === "string" && raw.categoryId ? raw.categoryId : null,
+          orderDate,
           orderType,
           paymentMethod,
           notes,
@@ -344,7 +369,7 @@ async function PUT__raw(
       }
 
       // Record how the invoice was covered so the statement shows it clearly.
-      const paymentEffectiveDate = raw.orderDate ? new Date(raw.orderDate) : existing.orderDate;
+      const paymentEffectiveDate = orderDate;
       if (creditSplit.creditUsed > 0) {
         await tx.customerPayment.create({
           data: {
@@ -352,7 +377,7 @@ async function PUT__raw(
             companyId,
             amount: creditSplit.creditUsed,
             paymentDate: paymentEffectiveDate,
-            notes: creditUsedNote(id),
+            notes: salesPaymentNote(id, creditUsedNote(id)),
           },
         });
       }
@@ -363,7 +388,7 @@ async function PUT__raw(
             companyId,
             amount: creditSplit.cashUpfront,
             paymentDate: paymentEffectiveDate,
-            notes: `دفع مبدئي مع فاتورة بيع ${id}`,
+            notes: salesPaymentNote(id, "دفع مبدئي"),
           },
         });
       }
@@ -464,6 +489,7 @@ async function DELETE__raw(
     }
 
     const { id } = await params;
+    if (await isInterCompanyOrder(prisma, id)) return interCompanyGuardResponse();
 
     const existing = await prisma.salesOrder.findUnique({
       where: { id },
@@ -528,7 +554,7 @@ async function DELETE__raw(
         });
       }
       await tx.customerPayment.deleteMany({
-        where: { customerId: existing.customerId, notes: { contains: existing.id } },
+        where: { customerId: existing.customerId, ...salesPaymentWhere(existing.id) },
       });
 
       // Reverse stock movements for this order FIRST. Trade-in products must

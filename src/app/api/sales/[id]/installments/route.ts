@@ -25,9 +25,12 @@ async function POST__raw(
 
     const { id: orderId } = await params;
     const body = await request.json();
-    const { installmentIds, paidDate } = body;
+    const { installmentIds: rawInstallmentIds, paidDate } = body;
+    const installmentIds = Array.isArray(rawInstallmentIds)
+      ? [...new Set(rawInstallmentIds.map((value: unknown) => String(value)))]
+      : [];
 
-    if (!Array.isArray(installmentIds) || installmentIds.length === 0) {
+    if (installmentIds.length === 0) {
       return NextResponse.json(
         { error: "اختر أقساطًا للدفع", code: "INSTALLMENT_IDS_REQUIRED" },
         { status: 400 }
@@ -48,12 +51,30 @@ async function POST__raw(
     }
 
     const paymentDateTime = paidDate ? new Date(paidDate) : new Date();
+    if (!Number.isFinite(paymentDateTime.getTime())) {
+      return NextResponse.json(
+        { error: "تاريخ الدفع غير صالح", code: "INVALID_PAYMENT_DATE" },
+        { status: 400 }
+      );
+    }
 
     const result = await prisma.$transaction(async (tx) => {
-      // Mark installments as paid
-      await tx.installment.updateMany({
+      const payableInstallments = await tx.installment.findMany({
         where: {
           id: { in: installmentIds },
+          salesOrderId: orderId,
+          status: { not: "PAID" },
+        },
+        select: { id: true, amount: true },
+      });
+
+      if (payableInstallments.length === 0) {
+        throw new Error("NO_PENDING_INSTALLMENTS");
+      }
+
+      await tx.installment.updateMany({
+        where: {
+          id: { in: payableInstallments.map((inst) => inst.id) },
           salesOrderId: orderId,
         },
         data: {
@@ -62,16 +83,7 @@ async function POST__raw(
         },
       });
 
-      // Calculate total amount of paid installments
-      const paidInstallments = await tx.installment.findMany({
-        where: {
-          id: { in: installmentIds },
-          salesOrderId: orderId,
-        },
-        select: { amount: true },
-      });
-
-      const paidAmount = paidInstallments.reduce((sum, inst) => sum + inst.amount, 0);
+      const paidAmount = payableInstallments.reduce((sum, inst) => sum + Number(inst.amount), 0);
 
       // Fetch order for customer/company info
       const orderInfo = await tx.salesOrder.findUnique({
@@ -132,6 +144,12 @@ async function POST__raw(
       order: updatedOrder,
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "NO_PENDING_INSTALLMENTS") {
+      return NextResponse.json(
+        { error: "هذه الأقساط مسددة بالفعل", code: "NO_PENDING_INSTALLMENTS" },
+        { status: 400 }
+      );
+    }
     console.error("Installment payment error:", error);
     return NextResponse.json(
       { error: "Failed to record installment payment" },

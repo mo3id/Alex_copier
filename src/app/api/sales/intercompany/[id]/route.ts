@@ -3,7 +3,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
-import { computeCreditSplit, creditUsedNote } from "@/lib/customer-credit";
+import {
+  computeCreditSplit,
+  creditUsedNote,
+  interCompanyPaymentNote,
+  INTERCOMPANY_UPFRONT_NOTE,
+} from "@/lib/customer-credit";
 
 import {
   STOCK_BLOCKED,
@@ -13,6 +18,10 @@ import {
   deductStockForSale,
 } from "@/lib/stock-movement-helper";
 import { getInventoryPolicy } from "@/lib/services/inventory/inventory-settings-service";
+
+function uniqueSuffix(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
+}
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -89,7 +98,8 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       if (
         !item.productId || !Number.isInteger(item.quantity) || item.quantity <= 0 ||
         !Number.isFinite(item.internalPrice) || item.internalPrice < 0 ||
-        !Number.isFinite(item.customerPrice) || item.customerPrice < 0
+        !Number.isFinite(item.customerPrice) || item.customerPrice < 0 ||
+        !Number.isFinite(Number(item.costPrice ?? 0)) || Number(item.costPrice ?? 0) < 0
       ) {
         return NextResponse.json({ error: "بنود البيع الداخلي غير صالحة", code: "INVALID_INTERCOMPANY_ITEMS" }, { status: 400 });
       }
@@ -117,25 +127,33 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
     }
     const productIds = items.map((item: InterItem) => item.productId);
     const distinctProducts = new Set(productIds);
-    const foundProducts = await prisma.product.count({ where: { id: { in: productIds } } });
+    const foundProducts = await prisma.product.count({ where: { id: { in: productIds }, companyId: fromCompanyId } });
     if (foundProducts !== distinctProducts.size) {
-      return NextResponse.json({ error: "منتج غير موجود في سجل المنتجات", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
+      return NextResponse.json({ error: "منتج غير موجود في سجل منتجات شركة المصدر", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
     }
 
-    const resolvedTaxRate = isTaxInvoice ? 14 : Number(taxRate) || 0;
-    const orderDiscount = Number(discount) || 0;
-    const _discountType = (discountType === "PERCENTAGE" ? "PERCENTAGE" : "FIXED") as "FIXED" | "PERCENTAGE";
-    const internalPaidAmount = Number(body.internalPaidAmount) || 0;
+    const resolvedTaxRate = Math.max(0, isTaxInvoice ? 14 : Number(taxRate) || 0);
+    const resolvedDiscountType = (discountType === "PERCENTAGE" ? "PERCENTAGE" : "FIXED") as "FIXED" | "PERCENTAGE";
+    const requestedInternalPaid = Number(body.internalPaidAmount);
+    const internalPaidAmount = Number.isFinite(requestedInternalPaid) ? Math.max(0, requestedInternalPaid) : 0;
     const internalPaymentMethod = String(body.internalPaymentMethod || "CREDIT");
     const paid = Number(paidAmount) || 0;
 
     const subtotal = (items as InterItem[]).reduce((s, it) => s + it.customerPrice * it.quantity, 0);
-    const discountValue = _discountType === "PERCENTAGE" ? (subtotal * orderDiscount) / 100 : orderDiscount;
-    const totalNoTax = Math.max(subtotal - discountValue, 0);
-    const taxVal = isTaxInvoice ? (totalNoTax * resolvedTaxRate) / 100 : 0;
-    const total = totalNoTax + taxVal;
-    const internalTotal = (items as InterItem[]).reduce((s, it) => s + it.internalPrice * it.quantity, 0);
-    const costTotal = (items as InterItem[]).reduce((s, it) => s + (it.costPrice || 0) * it.quantity, 0);
+    const requestedDiscount = Math.max(0, Number(discount) || 0);
+    const orderDiscount = resolvedDiscountType === "PERCENTAGE"
+      ? subtotal * Math.min(requestedDiscount, 100) / 100
+      : Math.min(requestedDiscount, subtotal);
+    const taxable = Math.max(0, subtotal - orderDiscount);
+    const total = Math.round((taxable + taxable * resolvedTaxRate / 100) * 100) / 100;
+    const internalTotal = Math.round((items as InterItem[]).reduce(
+      (s, it) => s + it.internalPrice * it.quantity,
+      0
+    ) * 100) / 100;
+    const costTotal = Math.round((items as InterItem[]).reduce(
+      (s, it) => s + (Number(it.costPrice) || 0) * it.quantity,
+      0
+    ) * 100) / 100;
 
     // Hoisted out of the transaction so the response can tell the client which
     // items this edit left below zero in the source warehouse.
@@ -166,12 +184,34 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       }
 
       const existingCustomer = await tx.customer.findUnique({ where: { id: existing.customerId! } });
-      // The original forward logic added: totalDebt += unpaid and
-      // remainingDebt += unpaid + creditUsed (see POST). Reverse the same way.
-      const existingCreditUsed = existing.creditUsed ?? 0;
-      const origUnpaid = existing.paymentMethod !== "CASH"
-        ? Math.max(0, existing.total - existing.paidAmount - existingCreditUsed)
-        : 0;
+
+      // Only the payments created by this internal invoice may be reversed.
+      // Later manual payments against the same order stay on the statement and
+      // are re-consumed as under-account credit by computeCreditSplit below.
+      const icPaymentWhere = {
+        customerId: existing.customerId!,
+        OR: [
+          { notes: { contains: `[IC] ${invoice.invoiceNumber}` } },
+          { notes: creditUsedNote(orderId) },
+          { notes: `${INTERCOMPANY_UPFRONT_NOTE} ${orderId}` },
+        ],
+      };
+      const icPayments = await tx.customerPayment.findMany({
+        where: icPaymentWhere,
+        select: { amount: true },
+      });
+      const icPaidAmount = icPayments.reduce(
+        (sum, payment) => sum + Math.max(0, Number(payment.amount) || 0),
+        0,
+      );
+
+      // Original forward logic added: totalDebt += unpaid and
+      // remainingDebt += unpaid + creditUsed. Derive `unpaid` from the internal
+      // payments only, so manual payments made after the invoice are not undone.
+      const existingCreditUsed = Math.max(0, Number(existing.creditUsed) || 0);
+      const origUnpaid = existing.paymentMethod === "CASH"
+        ? 0
+        : Math.max(0, Number(existing.total) - icPaidAmount);
       const origDelta = origUnpaid + existingCreditUsed;
 
       // ══════════ REVERSAL ══════════
@@ -196,10 +236,8 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
         });
       }
 
-      // احذف صفوف الدفع المرتبطة بالفاتورة (خصم رصيد تحت الحساب / دفع مبدئي)
-      await tx.customerPayment.deleteMany({
-        where: { customerId: existing.customerId!, notes: { contains: orderId } },
-      });
+      // احذف صفوف الدفع التي أنشأها هذا البيع الداخلي فقط؛ دفوعات العميل اللاحقة تبقى
+      await tx.customerPayment.deleteMany({ where: icPaymentWhere });
 
       // حذف القيود المحاسبية للشركتين
       await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
@@ -268,7 +306,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
           paymentMethod,
           notes,
           discount: orderDiscount,
-          discountType: _discountType,
+          discountType: resolvedDiscountType,
           taxRate: resolvedTaxRate,
           isTaxInvoice: Boolean(isTaxInvoice),
           total,
@@ -409,7 +447,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
             companyId: toCompanyId,
             amount: split.creditUsed,
             paymentDate: new Date(),
-            notes: creditUsedNote(orderId),
+            notes: interCompanyPaymentNote(invoice.invoiceNumber, orderId, creditUsedNote(orderId)),
           },
         });
       }
@@ -420,7 +458,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
             companyId: toCompanyId,
             amount: split.cashUpfront,
             paymentDate: new Date(),
-            notes: `دفع مبدئي مع فاتورة بيع ${orderId}`,
+            notes: interCompanyPaymentNote(invoice.invoiceNumber, orderId, "دفع مبدئي"),
           },
         });
       }
@@ -429,7 +467,8 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
 
       // القيود المحاسبية لشركة المصدر
       const srcAccounts = await getCompanyAccounts(tx, fromCompanyId);
-      const srcEntryNumber = `JE-IC-${Date.now()}-1`;
+      const suffix = uniqueSuffix();
+      const srcEntryNumber = `JE-IC-${suffix}-1`;
       if (internalTotal > 0) {
         const srcCash = internalPaymentMethod === "CASH" ? internalTotal : Math.min(internalPaidAmount, internalTotal);
         const srcReceivable = internalTotal - srcCash;
@@ -459,7 +498,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
 
       // القيود المحاسبية لشركة الوجهة
       const tgtAccounts = await getCompanyAccounts(tx, toCompanyId);
-      const tgtEntryNumber = `JE-IC-${Date.now()}-2`;
+      const tgtEntryNumber = `JE-IC-${suffix}-2`;
       const tgtCash = split.paidAmount;
       const tgtReceivable = total - tgtCash;
       await tx.journalEntry.create({

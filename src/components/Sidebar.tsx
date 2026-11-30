@@ -29,6 +29,7 @@ import {
   RotateCcw,
   PieChart,
   Bell,
+  BookOpen,
   LogOut,
   Menu,
   X,
@@ -70,6 +71,7 @@ const navGroups: NavGroup[] = [
     items: [
       { key: "navigation.dashboard", href: "/", icon: LayoutDashboard, page: "dashboard" },
       { key: "navigation.notifications", href: "/notifications", icon: Bell },
+      { key: "navigation.guides", href: "/guides", icon: BookOpen },
     ],
   },
   {

@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation";
 
 const pageTitles: Record<string, string> = {
   "/": "dashboard.title",
+  "/guides": "navigation.guides",
   "/machines": "machines.title",
   "/customers": "customers.title",
   "/engineers": "engineers.title",

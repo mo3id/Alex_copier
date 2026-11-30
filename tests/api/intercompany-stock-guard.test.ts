@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
     stockMovement: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     salesOrderItem: { create: vi.fn(), deleteMany: vi.fn() },
     customerLedger: { upsert: vi.fn() },
-    customerPayment: { create: vi.fn(), deleteMany: vi.fn() },
+    customerPayment: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     returnTransaction: { findMany: vi.fn() },
     journalEntry: { create: vi.fn(), deleteMany: vi.fn() },
     installment: { deleteMany: vi.fn() },
@@ -160,6 +160,7 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     mocks.db.salesOrderItem.create.mockResolvedValue({});
     mocks.db.salesOrder.update.mockResolvedValue({});
     mocks.db.journalEntry.deleteMany.mockResolvedValue({});
+    mocks.db.customerPayment.findMany.mockResolvedValue([]);
     mocks.db.customerPayment.deleteMany.mockResolvedValue({});
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc" });
 
@@ -169,6 +170,7 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     );
 
     expect(res.status).toBe(200);
+    expect(mocks.db.customer.update).not.toHaveBeenCalled();
   });
 
   it("PUT reversal restores source and target to their pre-transfer balances", async () => {
@@ -206,6 +208,7 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     mocks.db.salesOrderItem.create.mockResolvedValue({});
     mocks.db.salesOrder.update.mockResolvedValue({});
     mocks.db.journalEntry.deleteMany.mockResolvedValue({});
+    mocks.db.customerPayment.findMany.mockResolvedValue([]);
     mocks.db.customerPayment.deleteMany.mockResolvedValue({});
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc" });
 
@@ -258,5 +261,66 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     const body = await res.json();
     expect(body.code).toBe("INSUFFICIENT_STOCK");
     expect(mocks.db.salesOrder.update).not.toHaveBeenCalled();
+  });
+
+  it("POST rejects a negative costPrice", async () => {
+    const res = await POST(
+      jsonReq("http://localhost/api/sales/intercompany", "POST", {
+        ...baseBody,
+        items: [{ ...baseBody.items[0], costPrice: -5 }],
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("PUT clamps a negative internalPaidAmount to zero", async () => {
+    const res = await PUT(
+      jsonReq("http://localhost/api/sales/intercompany/o1", "PUT", {
+        ...baseBody,
+        internalPaidAmount: -10,
+      }),
+      { params: Promise.resolve({ id: "o1" }) },
+    );
+    expect(res.status).toBe(200);
+    const update = mocks.db.interCompanyInvoice.update.mock.calls[0][0];
+    expect(update.data.internalPaidAmount).toBe(0);
+  });
+
+  it("PUT reverses under-account credit without double-counting it", async () => {
+    mocks.db.salesOrder.findUnique.mockResolvedValue({
+      id: "o1",
+      customerId: "c1",
+      companyId: "t2",
+      paymentMethod: "CREDIT",
+      total: 100,
+      paidAmount: 30,
+      creditUsed: 30,
+      items: [],
+      installments: [],
+    });
+    mocks.db.interCompanyInvoice.findFirst.mockResolvedValue({ id: "ic1", total: 80 });
+    mocks.db.warehouse.findMany.mockResolvedValue([
+      { id: "src", companyId: "f1", isMain: true },
+      { id: "tgt", companyId: "t2", isMain: true },
+    ]);
+    mocks.db.stockMovement.findMany.mockResolvedValue([]);
+    mocks.db.warehouseInventory.findUnique
+      .mockResolvedValueOnce({ quantity: 0 })
+      .mockResolvedValueOnce({ quantity: 2 });
+    mocks.db.customerPayment.findMany.mockResolvedValue([
+      { id: "pay1", amount: 30, notes: "[IC] IC-1 — o1 — خصم من رصيد تحت الحساب" },
+    ]);
+
+    const res = await PUT(
+      jsonReq("http://localhost/api/sales/intercompany/o1", "PUT", {
+        ...baseBody,
+        paymentMethod: "CREDIT",
+      }),
+      { params: Promise.resolve({ id: "o1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    const reversal = mocks.db.customer.update.mock.calls[0][0];
+    expect(reversal.data.remainingDebt).toBe(-100);
   });
 });

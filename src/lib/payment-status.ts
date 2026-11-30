@@ -54,8 +54,11 @@ export async function computePaymentStatus(
   const effectiveTotal = await getEffectiveTotal(tx, orderId, order.total);
   const covered = Math.min(effectiveTotal, order.paidAmount + (order.tradeInTotal || 0));
 
-  // If fully paid
-  if (covered >= effectiveTotal && effectiveTotal > 0) {
+  if (effectiveTotal <= 0) {
+    return "PAID";
+  }
+
+  if (covered >= effectiveTotal) {
     return "PAID";
   }
 

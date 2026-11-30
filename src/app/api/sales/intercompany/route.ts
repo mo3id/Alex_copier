@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
-import { computeCreditSplit, creditUsedNote } from "@/lib/customer-credit";
+import {
+  computeCreditSplit,
+  creditUsedNote,
+  interCompanyPaymentNote,
+} from "@/lib/customer-credit";
 
 import {
   STOCK_BLOCKED,
@@ -51,10 +55,14 @@ async function getCompanyAccounts(tx: PrismaTx, companyId: string): Promise<Acco
   };
 }
 
+function uniqueSuffix(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
+}
+
 function makeInvoiceNumber(): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `IC-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${Date.now().toString().slice(-5)}`;
+  return `IC-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${uniqueSuffix()}`;
 }
 
 async function POST__raw(request: Request) {
@@ -94,7 +102,8 @@ async function POST__raw(request: Request) {
       if (
         !item.productId || !Number.isInteger(item.quantity) || item.quantity <= 0 ||
         !Number.isFinite(item.internalPrice) || item.internalPrice < 0 ||
-        !Number.isFinite(item.customerPrice) || item.customerPrice < 0
+        !Number.isFinite(item.customerPrice) || item.customerPrice < 0 ||
+        !Number.isFinite(Number(item.costPrice ?? 0)) || Number(item.costPrice ?? 0) < 0
       ) {
         return NextResponse.json({ error: "بنود البيع الداخلي غير صالحة", code: "INVALID_INTERCOMPANY_ITEMS" }, { status: 400 });
       }
@@ -122,15 +131,15 @@ async function POST__raw(request: Request) {
     }
     const productIds = items.map((item: InterItem) => item.productId);
     const distinctProducts = new Set(productIds);
-    const foundProducts = await prisma.product.count({ where: { id: { in: productIds } } });
+    const foundProducts = await prisma.product.count({ where: { id: { in: productIds }, companyId: fromCompanyId } });
     if (foundProducts !== distinctProducts.size) {
-      return NextResponse.json({ error: "منتج غير موجود في سجل المنتجات", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
+      return NextResponse.json({ error: "منتج غير موجود في سجل منتجات شركة المصدر", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
     }
 
-    const resolvedTaxRate = isTaxInvoice ? 14 : Number(taxRate) || 0;
-    const orderDiscount = Number(discount) || 0;
-    const _discountType = (discountType === "PERCENTAGE" ? "PERCENTAGE" : "FIXED") as "FIXED" | "PERCENTAGE";
-    const internalPaidAmount = Number(body.internalPaidAmount) || 0;
+    const resolvedTaxRate = Math.max(0, isTaxInvoice ? 14 : Number(taxRate) || 0);
+    const resolvedDiscountType = (discountType === "PERCENTAGE" ? "PERCENTAGE" : "FIXED") as "FIXED" | "PERCENTAGE";
+    const requestedInternalPaid = Number(body.internalPaidAmount);
+    const internalPaidAmount = Number.isFinite(requestedInternalPaid) ? Math.max(0, requestedInternalPaid) : 0;
     const internalPaymentMethod = String(body.internalPaymentMethod || "CREDIT");
     const paid = Number(paidAmount) || 0;
 
@@ -138,17 +147,21 @@ async function POST__raw(request: Request) {
       (sum, item) => sum + item.quantity * item.customerPrice,
       0
     );
+    const requestedDiscount = Math.max(0, Number(discount) || 0);
+    const orderDiscount = resolvedDiscountType === "PERCENTAGE"
+      ? subtotal * Math.min(requestedDiscount, 100) / 100
+      : Math.min(requestedDiscount, subtotal);
     const taxable = Math.max(0, subtotal - orderDiscount);
-    const total = Math.round((taxable + taxable * Math.max(0, resolvedTaxRate) / 100) * 100) / 100;
+    const total = Math.round((taxable + taxable * resolvedTaxRate / 100) * 100) / 100;
 
-    const internalTotal = (items as InterItem[]).reduce(
+    const internalTotal = Math.round((items as InterItem[]).reduce(
       (sum, item) => sum + item.quantity * item.internalPrice,
       0
-    );
-    const costTotal = (items as InterItem[]).reduce(
+    ) * 100) / 100;
+    const costTotal = Math.round((items as InterItem[]).reduce(
       (sum, item) => sum + item.quantity * (Number(item.costPrice) || 0),
       0
-    );
+    ) * 100) / 100;
 
     // لا يمكن أن يتجاوز المبلغ المدفوع الإجمالي؛ ويُخصم رصيد تحت الحساب أولاً
     const split = computeCreditSplit(total, customer?.remainingDebt ?? 0, paid, paymentMethod);
@@ -156,6 +169,7 @@ async function POST__raw(request: Request) {
     // Hoisted out of the transaction so the response can tell the client which
     // items went below zero in the source warehouse.
     let acceptedShortfalls: StockShortfall[] = [];
+    const invoiceNumber = makeInvoiceNumber();
 
     const result = await prisma.$transaction(async (tx: PrismaTx) => {
       const warehouses = await tx.warehouse.findMany({
@@ -179,7 +193,7 @@ async function POST__raw(request: Request) {
           paymentMethod,
           notes,
           discount: orderDiscount,
-          discountType: _discountType,
+          discountType: resolvedDiscountType,
           taxRate: resolvedTaxRate,
           isTaxInvoice: Boolean(isTaxInvoice),
           total,
@@ -196,7 +210,7 @@ async function POST__raw(request: Request) {
         data: {
           fromCompanyId,
           toCompanyId,
-          invoiceNumber: makeInvoiceNumber(),
+          invoiceNumber,
           total: internalTotal,
           invoiceDate: new Date(),
           notes: notes || null,
@@ -314,7 +328,7 @@ async function POST__raw(request: Request) {
             companyId: toCompanyId,
             amount: split.creditUsed,
             paymentDate: new Date(),
-            notes: creditUsedNote(order.id),
+            notes: interCompanyPaymentNote(invoiceNumber, order.id, creditUsedNote(order.id)),
           },
         });
       }
@@ -325,7 +339,7 @@ async function POST__raw(request: Request) {
             companyId: toCompanyId,
             amount: split.cashUpfront,
             paymentDate: new Date(),
-            notes: `دفع مبدئي مع فاتورة بيع ${order.id}`,
+            notes: interCompanyPaymentNote(invoiceNumber, order.id, "دفع مبدئي"),
           },
         });
       }
@@ -334,7 +348,8 @@ async function POST__raw(request: Request) {
 
       // القيود المحاسبية لشركة المصدر (البيع الداخلي)
       const srcAccounts = await getCompanyAccounts(tx, fromCompanyId);
-      const srcEntryNumber = `JE-IC-${Date.now()}-1`;
+      const suffix = uniqueSuffix();
+      const srcEntryNumber = `JE-IC-${suffix}-1`;
       if (internalTotal > 0) {
         const srcCash = internalPaymentMethod === "CASH" ? internalTotal : Math.min(internalPaidAmount, internalTotal);
         const srcReceivable = internalTotal - srcCash;
@@ -364,7 +379,7 @@ async function POST__raw(request: Request) {
 
       // القيود المحاسبية لشركة الوجهة (شراء + بيع للعميل)
       const tgtAccounts = await getCompanyAccounts(tx, toCompanyId);
-      const tgtEntryNumber = `JE-IC-${Date.now()}-2`;
+      const tgtEntryNumber = `JE-IC-${suffix}-2`;
       const tgtCash = split.paidAmount;
       const tgtReceivable = total - tgtCash;
       await tx.journalEntry.create({

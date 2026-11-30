@@ -73,6 +73,7 @@ interface SalesOrder {
   tradeInTotal: number; isIntercompany?: boolean; paidAmount?: number;
   tradeInItems?: TradeInOrderItem[];
   interCompanyFromCompanyId?: string; interCompanyToCompanyId?: string; interCompanyTotal?: number;
+  interCompanyInvoiceNumber?: string; internalPaymentMethod?: string; internalPaidAmount?: number;
 }
 interface TradeInOrderItem {
   id: string;
@@ -567,9 +568,9 @@ export default function SalesPage() {
         categoryId: order.salesCategory?.id || order.categoryId || "",
         orderType: order.orderType,
         paymentMethod: order.paymentMethod,
-        internalPaymentMethod: "CREDIT",
+        internalPaymentMethod: inter.internalPaymentMethod || "CREDIT",
         paidAmount: String(order.paidAmount),
-        internalPaidAmount: "",
+        internalPaidAmount: String(inter.internalPaidAmount ?? ""),
         isTaxInvoice: order.taxRate > 0,
         taxRate: String(order.taxRate),
         discount: String(order.discount),
@@ -916,7 +917,7 @@ export default function SalesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => { setFormMode("regular"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("sales.addOrder")}</button>
           <button onClick={() => { setFormMode("tradeIn"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600"><RotateCcw size={16} />إضافة فاتورة استبدال</button>
-          <button onClick={() => setShowInterForm(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
+          <button onClick={() => { setEditingId(null); setFormMode("regular"); setInterForm({ fromCompanyId: "", toCompanyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "SPARE_PART_SALE", paymentMethod: "CREDIT", internalPaymentMethod: "CREDIT", paidAmount: "", internalPaidAmount: "", isTaxInvoice: false, taxRate: "0", discount: "", notes: "" }); setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]); setShowInterForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
           <Link href="/sales/categories" className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"><Tags size={16} />{t("sales.salesCategories")}</Link>
         </div>
       </div>
@@ -1833,9 +1834,11 @@ export default function SalesPage() {
                               {expandedId === order.id ? t("sales.hide") : `${order.items.length} ${t("sales.items")}`}
                             </button>
                           )}
-                          <button onClick={() => handleDelete(order.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
-                            <Trash2 size={14} />
-                          </button>
+                          {!order.isIntercompany && (
+                            <button onClick={() => handleDelete(order.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

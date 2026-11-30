@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import { getEffectiveTotal, recalculatePaymentStatus } from "./payment-status";
-import { isCreditUsedNote } from "./customer-credit";
+import { interCompanyOrderIdFromNotes, isCreditUsedNote } from "./customer-credit";
 
 /**
  * Customer payments are just money movements: there is no persisted
@@ -37,6 +37,10 @@ export function linkedOrderIdFromNotes(notes: string | null | undefined): string
   const trimmed = notes.trim();
   if (!trimmed) return null;
 
+  const interCompanyOrderId = interCompanyOrderIdFromNotes(trimmed);
+  if (interCompanyOrderId) {
+    return interCompanyOrderId;
+  }
   if (isCreditUsedNote(trimmed)) {
     return trimmed.split("—").pop()?.trim() || null;
   }
