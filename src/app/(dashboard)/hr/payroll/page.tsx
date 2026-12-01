@@ -197,6 +197,7 @@ interface Employee {
   fullName: string;
   fullNameAr: string | null;
   baseSalary: number;
+  status?: string;
 }
 
 interface AccountRef {
@@ -330,10 +331,12 @@ export default function ComprehensivePayrollPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const employeeSelectOptions = useMemo(
     () =>
-      employees.map((emp) => ({
-        value: emp.id,
-        label: `${emp.code} - ${emp.fullNameAr || emp.fullName} (الأساسي: ${(emp.baseSalary || 0).toLocaleString()} ج.م)`,
-      })),
+      employees
+        .filter((emp) => !emp.status || emp.status === "ACTIVE")
+        .map((emp) => ({
+          value: emp.id,
+          label: `${emp.code} - ${emp.fullNameAr || emp.fullName} (الأساسي: ${(emp.baseSalary || 0).toLocaleString()} ج.م)`,
+        })),
     [employees],
   );
 
@@ -2379,22 +2382,29 @@ export default function ComprehensivePayrollPage() {
               placeholder="مثال: 1500"
               className="w-full border rounded-lg p-2.5 text-sm"
             />
+            {(() => {
+              const emp = employees.find((e) => e.id === advEmployeeId);
+              const pct = settings?.maxAdvancePercentOfSalary;
+              if (!emp || !pct) return null;
+              const max = (emp.baseSalary * pct) / 100;
+              return (
+                <p className="text-[11px] text-gray-500 mt-1">
+                  الحد الأقصى المسموح: {max.toLocaleString()} ج.م ({pct}% من الراتب الأساسي)
+                </p>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">شهر الخصم من المرتب *</label>
-              <select
-                value={advMonth}
-                onChange={(e) => setAdvMonth(parseInt(e.target.value))}
-                className="w-full border rounded-lg p-2.5 text-sm"
-              >
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={m}>
-                    شهر {m}
-                  </option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(advMonth)}
+                onChange={(v) => setAdvMonth(parseInt(v))}
+                options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `شهر ${i + 1}` }))}
+                placeholder="الشهر"
+                searchPlaceholder="ابحث..."
+              />
             </div>
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">سنة الخصم *</label>
