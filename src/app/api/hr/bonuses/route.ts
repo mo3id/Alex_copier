@@ -9,6 +9,7 @@ import {
   getBonuses,
 } from "@/lib/services/hr/bonus-penalty-service";
 import { errorMessage } from "@/lib/prisma-errors";
+import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { enumFilter } from "@/lib/enum-filter";
 import { ADVANCE_STATUSES } from "@/lib/hr/hr-statuses";
 import {
@@ -88,12 +89,15 @@ async function POST__raw(request: Request) {
         targetMonth: parseInt(body.targetMonth),
         targetYear: parseInt(body.targetYear),
         reason: body.reason,
+        force: body.force === true,
       }
     );
 
     return NextResponse.json(bonus, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/bonuses error:", error);
+    const warning = ruleWarningResponse(error);
+    if (warning) return warning;
     return NextResponse.json({ error: errorMessage(error, "Failed to create bonus") }, { status: 400 });
   }
 }
