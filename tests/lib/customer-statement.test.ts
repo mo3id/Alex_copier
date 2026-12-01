@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
     customerPayment: { findMany: vi.fn() },
     returnTransaction: { findMany: vi.fn() },
     settlement: { findMany: vi.fn() },
+    treasuryTransaction: { findMany: vi.fn() },
   };
   return { db };
 });
@@ -71,6 +72,7 @@ function reset() {
   mocks.db.customerPayment.findMany.mockReset();
   mocks.db.returnTransaction.findMany.mockReset();
   mocks.db.settlement.findMany.mockReset();
+  mocks.db.treasuryTransaction.findMany.mockReset();
 }
 
 function seed(s: {
@@ -79,12 +81,14 @@ function seed(s: {
   payments?: ReturnType<typeof payment>[];
   returns?: ReturnType<typeof ret>[];
   settlements?: ReturnType<typeof settlement>[];
+  treasuryTxs?: Array<Record<string, unknown>>;
 }) {
   mocks.db.customer.findUnique.mockResolvedValue(s.findUnique ?? null);
   mocks.db.salesOrder.findMany.mockResolvedValue(s.sales ?? []);
   mocks.db.customerPayment.findMany.mockResolvedValue(s.payments ?? []);
   mocks.db.returnTransaction.findMany.mockResolvedValue(s.returns ?? []);
   mocks.db.settlement.findMany.mockResolvedValue(s.settlements ?? []);
+  mocks.db.treasuryTransaction.findMany.mockResolvedValue(s.treasuryTxs ?? []);
 }
 
 describe("customer-statement", () => {
@@ -265,5 +269,31 @@ describe("customer-statement", () => {
     const s = await buildCustomerStatement("cust-1");
     expect(s?.closingBalance).toBe(-500);
     expect(s?.creditBalance).toBe(500);
+  });
+
+  it("shows treasury cash payout to customer as a finalized debit movement", async () => {
+    seed({
+      findUnique: customer({ totalDebt: 10000, remainingDebt: -200 }),
+      sales: [sale("so-1", 10000)],
+      payments: [payment("p-1", 10500)],
+      treasuryTxs: [
+        {
+          id: "ttx-1",
+          voucherNumber: "PAY-2026-0001",
+          voucherType: "PAYMENT",
+          amount: 300,
+          transactionDate: D("2026-01-15"),
+          createdAt: D("2026-01-15"),
+          description: "رد فائض للعميل",
+          reversedTransactionId: null,
+        },
+      ],
+    });
+
+    const s = await buildCustomerStatement("cust-1");
+    expect(s?.openingBalance).toBe(0);
+    expect(s?.closingBalance).toBe(-200);
+    expect(s?.creditBalance).toBe(200);
+    expect(s?.rows.some((r) => r.ref === "PAY-2026-0001" && r.debit === 300)).toBe(true);
   });
 });

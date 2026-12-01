@@ -30,22 +30,61 @@ async function GET__raw() {
           select: { id: true, supplierId: true, companyId: true, purchaseOrderId: true, amount: true, paymentDate: true, paymentMethod: true, docNumber: true, notes: true, createdAt: true },
           orderBy: { paymentDate: "desc" },
         },
+        treasuryTransactions: {
+          where: { partyType: "SUPPLIER", status: "POSTED" },
+          select: {
+            id: true,
+            supplierId: true,
+            companyId: true,
+            voucherType: true,
+            voucherNumber: true,
+            amount: true,
+            transactionDate: true,
+            description: true,
+            reversedTransactionId: true,
+            createdAt: true,
+          },
+          orderBy: { transactionDate: "desc" },
+        },
       },
       orderBy: { createdAt: "desc" },
     });
 
     const enriched = suppliers.map((s) => {
+      const reversedIds = new Set(
+        (s.treasuryTransactions ?? [])
+          .map((t) => t.reversedTransactionId)
+          .filter((id): id is string => Boolean(id)),
+      );
+      const treasuryReceipts = (s.treasuryTransactions ?? [])
+        .filter((t) => t.voucherType === "RECEIPT" && !t.reversedTransactionId && !reversedIds.has(t.id))
+        .map((t) => ({
+          id: `treasury-${t.id}`,
+          supplierId: s.id,
+          companyId: t.companyId,
+          purchaseOrderId: null,
+          amount: -t.amount,
+          paymentDate: t.transactionDate,
+          paymentMethod: "RECEIPT",
+          docNumber: t.voucherNumber,
+          notes: `استلام نقدية من المورد: ${t.description}`,
+          createdAt: t.createdAt,
+        }));
+      const mergedPayments = [...s.payments, ...treasuryReceipts].sort(
+        (a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime(),
+      );
       const totalPurchases = s.purchaseOrders.reduce((sum, o) => sum + (o.total || 0), 0);
-      const totalPayments = s.payments.reduce((sum, p) => sum + (p.amount || 0), 0);
+      const totalPayments = mergedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
       const returnsTotal = s.returns.reduce((sum, r) => sum + (r.total || 0), 0);
       const balance = totalPurchases - totalPayments;
       const ordersCount = s.purchaseOrders.length;
-      const paymentsCount = s.payments.length;
+      const paymentsCount = mergedPayments.length;
       const lastOrderDate = s.purchaseOrders[0]?.orderDate || s.purchaseOrders[0]?.createdAt || null;
-      const lastPayment = s.payments[0] || null;
+      const lastPayment = mergedPayments.find((p) => p.amount > 0) || null;
 
       return {
         ...s,
+        payments: mergedPayments,
         totalPurchases,
         totalPayments,
         returnsTotal,

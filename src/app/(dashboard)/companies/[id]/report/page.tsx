@@ -99,11 +99,36 @@ interface ReportData {
     netCash: number;
     settlementsVerified: number;
     cashFromSales: number;
+    treasuryReceipts?: number;
     expenses: number;
     cashForPurchases: number;
     salariesPaid: number;
     advancesDisbursed: number;
     loansDisbursed: number;
+    treasuryPayments?: number;
+  };
+  treasury?: {
+    ownBalance: number;
+    totalIn: number;
+    totalOut: number;
+    netFlow: number;
+    transactions?: Array<{
+      id: string;
+      voucherNumber: string;
+      voucherType: string;
+      direction: "IN" | "OUT";
+      amount: number;
+      transactionDate: string;
+      description: string;
+      partyType: string;
+      expenseId?: string | null;
+      settlementId?: string | null;
+      customer?: { name: string } | null;
+      supplier?: { name: string } | null;
+      employee?: { fullName: string; fullNameAr: string | null } | null;
+      investor?: { name: string } | null;
+      contract?: { contractNumber: string } | null;
+    }>;
   };
   customerDebt: {
     total: number;
@@ -247,7 +272,7 @@ const moneyFormatter = new Intl.NumberFormat("ar-EG", {
 
 type LedgerEntry = {
   id: string;
-  kind: "SALE" | "PURCHASE" | "EXPENSE" | "SETTLEMENT" | "SALE_RETURN" | "PURCHASE_RETURN";
+  kind: "SALE" | "PURCHASE" | "EXPENSE" | "SETTLEMENT" | "SALE_RETURN" | "PURCHASE_RETURN" | "TREASURY";
   direction: "IN" | "OUT";
   date: string;
   label: string;
@@ -376,7 +401,7 @@ export default function CompanyReportPage() {
   };
 
   const { refresh, refreshing } = useAutoRefresh(fetchReport, [
-    "sales", "purchases", "settlements", "expenses", "returns", "companies",
+    "sales", "purchases", "settlements", "expenses", "returns", "companies", "treasury",
   ]);
 
   // Mount goes through `refresh`, the same entry point the RefreshButton and
@@ -473,6 +498,25 @@ export default function CompanyReportPage() {
         label: saleReturn ? t("reports.salesReturn") : t("reports.purchaseReturn"),
         detail: r.customer?.name || r.supplier?.name || r.reason || "—",
         amount: r.total || 0,
+      });
+    }
+    for (const tx of report.treasury?.transactions ?? []) {
+      if (tx.expenseId || tx.settlementId) continue;
+      const party =
+        tx.customer?.name ||
+        tx.supplier?.name ||
+        tx.employee?.fullNameAr ||
+        tx.employee?.fullName ||
+        tx.investor?.name ||
+        (tx.contract ? `عقد ${tx.contract.contractNumber}` : "");
+      rows.push({
+        id: `treasury-${tx.id}`,
+        kind: "TREASURY",
+        direction: tx.direction,
+        date: tx.transactionDate,
+        label: tx.direction === "IN" ? "إذن استلام خزينة" : "إذن صرف خزينة",
+        detail: [tx.voucherNumber, party, tx.description].filter(Boolean).join(" — "),
+        amount: tx.amount || 0,
       });
     }
 
@@ -688,6 +732,12 @@ export default function CompanyReportPage() {
                       <td className="px-5 py-2 text-sm text-gray-600">نقد من المبيعات</td>
                       <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.cashFromSales)}</td>
                     </tr>
+                    {(report.cashPosition.treasuryReceipts ?? 0) > 0 && (
+                      <tr className="border-b border-gray-100">
+                        <td className="px-5 py-2 text-sm text-gray-600">متحصلات خزينة أخرى (عقود/عملاء/أخرى)</td>
+                        <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.treasuryReceipts ?? 0)}</td>
+                      </tr>
+                    )}
                     <tr className="border-b border-gray-100">
                       <td className="px-5 py-2 text-sm font-semibold text-gray-700">اجمالي الداخل</td>
                       <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.cashIn)}</td>
@@ -721,6 +771,12 @@ export default function CompanyReportPage() {
                       <tr className="border-b border-gray-100">
                         <td className="px-5 py-2 text-sm text-gray-600">{t("reports.hr.loans")}</td>
                         <td className="px-5 py-2 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-report.cashPosition.loansDisbursed)}</td>
+                      </tr>
+                    )}
+                    {(report.cashPosition.treasuryPayments ?? 0) > 0 && (
+                      <tr className="border-b border-gray-100">
+                        <td className="px-5 py-2 text-sm text-gray-600">صرف خزينة (موردون / عملاء / مستثمرون / رواتب)</td>
+                        <td className="px-5 py-2 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-(report.cashPosition.treasuryPayments ?? 0))}</td>
                       </tr>
                     )}
                     <tr className="border-b border-gray-100">
@@ -1074,6 +1130,7 @@ const LEDGER_BADGE: Record<LedgerEntry["kind"], { cls: string; labelKey: string 
   SETTLEMENT: { cls: "bg-purple-100 text-purple-700", labelKey: "navigation.settlements" },
   SALE_RETURN: { cls: "bg-red-100 text-red-700", labelKey: "reports.salesReturn" },
   PURCHASE_RETURN: { cls: "bg-emerald-100 text-emerald-700", labelKey: "reports.purchaseReturn" },
+  TREASURY: { cls: "bg-sky-100 text-sky-700", labelKey: "navigation.treasury" },
 };
 
 function LedgerTable({ ledger, t }: { ledger: LedgerEntry[]; t: (key: string) => string }) {
@@ -1134,7 +1191,7 @@ function LedgerTable({ ledger, t }: { ledger: LedgerEntry[]; t: (key: string) =>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.cls}`}>
-                        {t(badge.labelKey)}
+                        {row.kind === "TREASURY" ? row.label : t(badge.labelKey)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-700">{row.detail}</td>

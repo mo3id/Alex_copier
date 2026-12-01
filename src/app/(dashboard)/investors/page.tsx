@@ -49,6 +49,18 @@ interface InvestorDistributionItem {
   } | null;
 }
 
+interface InvestorTreasuryTx {
+  id: string;
+  voucherNumber: string;
+  voucherType: "RECEIPT" | "PAYMENT" | "TRANSFER";
+  direction: "IN" | "OUT";
+  amount: number;
+  transactionDate: string;
+  description: string;
+  reversedTransactionId?: string | null;
+  treasury?: { id: string; name: string } | null;
+}
+
 interface Investor {
   id: string;
   name: string;
@@ -61,6 +73,7 @@ interface Investor {
   isActive: boolean;
   createdAt: string;
   distributions?: InvestorDistributionItem[];
+  treasuryTransactions?: InvestorTreasuryTx[];
 }
 
 const emptyForm = {
@@ -527,6 +540,42 @@ export default function InvestorsPage() {
                   </div>
                 </div>
               ) : null}
+
+              {!viewLoading && viewingInvestor.treasuryTransactions && viewingInvestor.treasuryTransactions.length > 0 ? (() => {
+                const reversedIds = new Set(
+                  viewingInvestor.treasuryTransactions
+                    .map((t) => t.reversedTransactionId)
+                    .filter((id): id is string => Boolean(id)),
+                );
+                const activeTxs = viewingInvestor.treasuryTransactions.filter(
+                  (t) => !t.reversedTransactionId && !reversedIds.has(t.id),
+                );
+                if (activeTxs.length === 0) return null;
+                return (
+                  <div className="rounded-xl border border-slate-200">
+                    <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+                      حركات الخزينة للمستثمر ({activeTxs.length})
+                    </div>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
+                      {activeTxs.map((tx) => (
+                        <div key={tx.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-800 truncate">{tx.description}</div>
+                            <div className="text-[11px] text-slate-500">
+                              <span dir="ltr">{tx.voucherNumber}</span> • {new Date(tx.transactionDate).toLocaleDateString("ar-EG")}
+                              {tx.treasury?.name ? ` • ${tx.treasury.name}` : ""}
+                            </div>
+                          </div>
+                          <span className={`shrink-0 font-bold ${tx.direction === "OUT" ? "text-rose-700" : "text-emerald-700"}`}>
+                            {tx.direction === "OUT" ? "صرف " : "استلام "}
+                            {money(tx.amount)} ج.م
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })() : null}
 
               <div className="flex justify-end gap-2 pt-2">
                 {canEdit && (

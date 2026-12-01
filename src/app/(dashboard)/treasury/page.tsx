@@ -612,7 +612,16 @@ export default function TreasuryPage() {
       }
       setVoucherModal(null);
       await fetchData();
-      notifyDataChanged(["treasury", "expenses", "settlements"]);
+      notifyDataChanged([
+        "treasury",
+        "expenses",
+        "settlements",
+        "customers",
+        "suppliers",
+        "investors",
+        "contracts",
+        "hr",
+      ]);
       toastSuccess("تم حفظ وترحيل الإذن بنجاح");
     } catch {
       setErrorMsg("حدث خطأ أثناء الاتصال بالخادم");
@@ -777,6 +786,8 @@ export default function TreasuryPage() {
     voucherModal === "RECEIPT"
       ? [
           { value: "CUSTOMER", label: "عميل", hint: "تحصيل يخصم المديونية", icon: Users, tone: "emerald" },
+          { value: "SUPPLIER", label: "مورد", hint: "استرداد نقدية من مورد", icon: Truck, tone: "sky" },
+          { value: "INVESTOR", label: "مستثمر", hint: "إيداع / تمويل من مستثمر", icon: TrendingUp, tone: "amber" },
           { value: "MAINTENANCE_CONTRACT", label: "عقود صيانة", hint: "تحصيل من عقد صيانة", icon: Wrench, tone: "sky" },
           { value: "RENTAL", label: "إيجارات", hint: "تحصيل من عقد إيجار", icon: Home, tone: "amber" },
           { value: "OTHER", label: "أخرى", hint: "إيراد أو جهة أخرى", icon: MoreHorizontal, tone: "slate" },
@@ -787,7 +798,89 @@ export default function TreasuryPage() {
           { value: "EMPLOYEE", label: "سلف ورواتب", hint: "راتب / سلفة / قرض", icon: Wallet, tone: "violet" },
           { value: "INVESTOR", label: "مستثمرون", hint: "صرف للمستثمر", icon: TrendingUp, tone: "amber" },
           { value: "EXPENSE", label: "مصروفات", hint: "يُسجل في المصروفات", icon: Receipt, tone: "rose" },
+          { value: "OTHER", label: "أخرى", hint: "صرف عام من الخزينة", icon: MoreHorizontal, tone: "slate" },
         ];
+
+  const impactList = useMemo<string[]>(() => {
+    if (!voucherModal) return [];
+    const isReceipt = voucherModal === "RECEIPT";
+    switch (formPartyType) {
+      case "CUSTOMER":
+        return isReceipt
+          ? [
+              "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام (RCV) في دفتر الخزينة.",
+              "سداد فواتير البيع الآجلة غير المسددة للعميل داخل الشركة المختارة (الأقدم أولاً).",
+              "تخفيض مديونية العميل وإضافة الدفعة في كشف حساب العميل ورابط الكشف العام.",
+              "تحديث التدفقات النقدية وتقارير الشركة المالية وتقارير النقدية.",
+            ]
+          : [
+              "خصم المبلغ من رصيد الخزينة المختارة وتسجيل إذن صرف (PAY) في دفتر الخزينة.",
+              "زيادة رصيد/مديونية العميل داخل الشركة وتسجيل الحركة في كشف حساب العميل.",
+              "تحديث الموقف النقدي والتقارير المالية للشركة المختارة وتقرير النقدية.",
+            ];
+      case "SUPPLIER":
+        return isReceipt
+          ? [
+              "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام (RCV) من المورد.",
+              "إضافة حركة استلام نقدية في كشف حساب المورد وتعديل رصيده المستحق.",
+              "تحديث الموقف النقدي والتقارير المالية للشركة وتقرير النقدية.",
+            ]
+          : [
+              "خصم المبلغ من رصيد الخزينة المختارة وتسجيل إذن صرف (PAY) للمورد.",
+              "إنشاء سجل سداد مورد ينعكس تلقائياً في أرصدة الموردين وكشف حساب المورد.",
+              "تحديث الموقف النقدي والتقارير المالية للشركة وتقرير النقدية.",
+            ];
+      case "EMPLOYEE":
+        if (formEmployeePaymentKind === "ADVANCE") {
+          return [
+            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) مرتبط بالسلفة.",
+            "تحديث حالة السلفة في الموارد البشرية إلى (مصروفة) ومنع تكرار صرفها.",
+            "الظهور في قسم السلف والموقف النقدي بالتقرير المالي للشركة.",
+          ];
+        }
+        if (formEmployeePaymentKind === "LOAN") {
+          return [
+            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) مرتبط بالقرض.",
+            "تحويل حالة القرض في الموارد البشرية إلى (جارٍ الاستقطاع) وتسجيل الصرف.",
+            "الظهور في قسم القروض والموقف النقدي بالتقرير المالي للشركة.",
+          ];
+        }
+        return [
+          "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف راتب (PAY) للموظف.",
+          "الظهور في سجل الخزينة والموقف النقدي بالتقرير المالي للشركة.",
+        ];
+      case "INVESTOR":
+        return isReceipt
+          ? [
+              "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام (RCV) مرتبط بالمستثمر.",
+              "ظهور الحركة في تفاصيل المستثمر بصفحة المستثمرين والتقرير المالي للشركة.",
+            ]
+          : [
+              "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) مرتبط بالمستثمر.",
+              "ظهور الحركة في تفاصيل المستثمر بصفحة المستثمرين والموقف النقدي للشركة.",
+            ];
+      case "MAINTENANCE_CONTRACT":
+      case "RENTAL":
+        return [
+          "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام (RCV) مرتبط بالعقد.",
+          "زيادة المبلغ المحصّل من العقد وتحديث المتبقي في العقود وتقرير العقود.",
+          "تحديث الموقف النقدي والتقرير المالي للشركة وتقرير النقدية.",
+        ];
+      case "EXPENSE":
+        return [
+          "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY).",
+          "إنشاء سجل مصروف تلقائياً في وحدة المصروفات بالفئة المختارة.",
+          "تحديث قائمة الدخل (صافي الربح) والموقف النقدي والتقارير المالية للشركة.",
+        ];
+      default:
+        return [
+          isReceipt
+            ? "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام عام (RCV)."
+            : "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف عام (PAY).",
+          "تحديث الموقف النقدي بالتقرير المالي للشركة وتقرير النقدية.",
+        ];
+    }
+  }, [voucherModal, formPartyType, formEmployeePaymentKind]);
 
   const partyToneClasses: Record<string, string> = {
     emerald: "border-emerald-200 bg-emerald-50 text-emerald-800",
@@ -1158,11 +1251,7 @@ export default function TreasuryPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">نوع الجهة</label>
-                <div
-                  className={`grid gap-2 ${
-                    voucherModal === "RECEIPT" ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-5"
-                  }`}
-                >
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {partyCards.map((card) => {
                     const Icon = card.icon;
                     const active = formPartyType === card.value;
@@ -1260,7 +1349,9 @@ export default function TreasuryPage() {
                     }}
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
-                    سيتم تسجيل الدفعة كمدفوعات مورد وتحديث مستحقاته.
+                    {voucherModal === "RECEIPT"
+                      ? "سيتم تسجيل استلام النقدية من المورد وإظهاره في كشف حساب المورد وتعديل رصيده."
+                      : "سيتم تسجيل الدفعة كمدفوعات مورد وتحديث مستحقاته وكشف حسابه."}
                   </p>
                 </div>
               )}
@@ -1435,7 +1526,11 @@ export default function TreasuryPage() {
                       toastSuccess("تمت إضافة المستثمر واختياره بنجاح");
                     }}
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">يتم ربط الصرف بسجل المستثمر.</p>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {voucherModal === "RECEIPT"
+                      ? "يتم ربط الاستلام بسجل المستثمر وإظهاره في تفاصيل المستثمر والتقرير المالي."
+                      : "يتم ربط الصرف بسجل المستثمر وإظهاره في صفحة المستثمرين وتفاصيله."}
+                  </p>
                 </div>
               )}
 
@@ -1692,6 +1787,17 @@ export default function TreasuryPage() {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
+
+              {impactList.length > 0 && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-900">
+                  <div className="mb-1 font-bold text-sky-950">الأماكن التي سيؤثر عليها هذا الإذن تلقائياً:</div>
+                  <ul className="list-disc space-y-1 ps-4 text-[11px] leading-relaxed">
+                    {impactList.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button

@@ -194,17 +194,19 @@ async function POST__raw(request: Request) {
         );
       }
 
-      const result = await prisma.$transaction((tx) =>
-        postTreasuryTransfer(tx, {
-          companyId,
-          fromTreasuryId: body.fromTreasuryId,
-          toTreasuryId: body.toTreasuryId,
-          amount: Number(body.amount),
-          transactionDate: txDate,
-          description: body.description,
-          createdBy: actor.id,
-          allowNegativeOverride,
-        }),
+      const result = await prisma.$transaction(
+        (tx) =>
+          postTreasuryTransfer(tx, {
+            companyId,
+            fromTreasuryId: body.fromTreasuryId,
+            toTreasuryId: body.toTreasuryId,
+            amount: Number(body.amount),
+            transactionDate: txDate,
+            description: body.description,
+            createdBy: actor.id,
+            allowNegativeOverride,
+          }),
+        { timeout: 20000 },
       );
       return NextResponse.json(result, { status: 201 });
     }
@@ -231,30 +233,32 @@ async function POST__raw(request: Request) {
     }
     const employeePaymentKind = (rawEmployeePaymentKind || null) as TreasuryEmployeePaymentKind | null;
 
-    const created = await prisma.$transaction((tx) =>
-      postTreasuryTransaction(tx, {
-        companyId,
-        treasuryId: body.treasuryId || null,
-        direction,
-        voucherType,
-        amount: Number(body.amount),
-        transactionDate: txDate,
-        description: body.description,
-        partyType,
-        customerId: body.customerId || null,
-        supplierId: body.supplierId || null,
-        employeeId: body.employeeId || null,
-        employeePaymentKind,
-        advanceId: body.advanceId || null,
-        loanId: body.loanId || null,
-        investorId: body.investorId || null,
-        contractId: body.contractId || null,
-        expenseCategoryId: body.expenseCategoryId || null,
-        expenseCategoryName: body.expenseCategoryName || null,
-        status,
-        createdBy: actor.id,
-        allowNegativeOverride,
-      }),
+    const created = await prisma.$transaction(
+      (tx) =>
+        postTreasuryTransaction(tx, {
+          companyId,
+          treasuryId: body.treasuryId || null,
+          direction,
+          voucherType,
+          amount: Number(body.amount),
+          transactionDate: txDate,
+          description: body.description,
+          partyType,
+          customerId: body.customerId || null,
+          supplierId: body.supplierId || null,
+          employeeId: body.employeeId || null,
+          employeePaymentKind,
+          advanceId: body.advanceId || null,
+          loanId: body.loanId || null,
+          investorId: body.investorId || null,
+          contractId: body.contractId || null,
+          expenseCategoryId: body.expenseCategoryId || null,
+          expenseCategoryName: body.expenseCategoryName || null,
+          status,
+          createdBy: actor.id,
+          allowNegativeOverride,
+        }),
+      { timeout: 20000 },
     );
 
     return NextResponse.json(created, { status: 201 });

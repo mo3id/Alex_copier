@@ -40,6 +40,22 @@ async function GET__raw(
           orderBy: { paymentDate: "desc" },
           include: { company: { select: { id: true, name: true } } },
         },
+        treasuryTransactions: {
+          where: { partyType: "SUPPLIER", status: "POSTED" },
+          select: {
+            id: true,
+            companyId: true,
+            voucherType: true,
+            voucherNumber: true,
+            amount: true,
+            transactionDate: true,
+            description: true,
+            reversedTransactionId: true,
+            createdAt: true,
+            company: { select: { id: true, name: true } },
+          },
+          orderBy: { transactionDate: "desc" },
+        },
       },
     });
 
@@ -47,24 +63,49 @@ async function GET__raw(
       return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
     }
 
+    const reversedIds = new Set(
+      (supplier.treasuryTransactions ?? [])
+        .map((t) => t.reversedTransactionId)
+        .filter((tid): tid is string => Boolean(tid)),
+    );
+    const treasuryReceipts = (supplier.treasuryTransactions ?? [])
+      .filter((t) => t.voucherType === "RECEIPT" && !t.reversedTransactionId && !reversedIds.has(t.id))
+      .map((t) => ({
+        id: `treasury-${t.id}`,
+        supplierId: supplier.id,
+        companyId: t.companyId,
+        purchaseOrderId: null,
+        amount: -t.amount,
+        paymentDate: t.transactionDate,
+        paymentMethod: "RECEIPT",
+        docNumber: t.voucherNumber,
+        notes: `استلام نقدية من المورد: ${t.description}`,
+        createdAt: t.createdAt,
+        company: t.company,
+      }));
+    const mergedPayments = [...supplier.payments, ...treasuryReceipts].sort(
+      (a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime(),
+    );
+
     const totalPurchases = supplier.purchaseOrders
       .filter((o) => o.status !== "DRAFT" && o.status !== "CANCELLED")
       .reduce((sum, o) => sum + (o.total || 0), 0);
-    const totalPayments = supplier.payments.reduce((sum, p) => sum + (p.amount || 0), 0);
+    const totalPayments = mergedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
     const returnsTotal = supplier.returns
       .filter((r) => r.status === "APPROVED" || r.status === "COMPLETED")
       .reduce((sum, r) => sum + (r.total || 0), 0);
     const balance = totalPurchases - totalPayments;
-    const lastPayment = supplier.payments[0] || null;
+    const lastPayment = mergedPayments.find((p) => p.amount > 0) || null;
 
     return NextResponse.json({
       ...supplier,
+      payments: mergedPayments,
       totalPurchases,
       totalPayments,
       returnsTotal,
       balance,
       ordersCount: supplier.purchaseOrders.length,
-      paymentsCount: supplier.payments.length,
+      paymentsCount: mergedPayments.length,
       lastPaymentDate: lastPayment ? lastPayment.paymentDate : null,
       lastPaymentAmount: lastPayment ? lastPayment.amount : 0,
     });

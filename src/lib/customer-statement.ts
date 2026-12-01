@@ -50,7 +50,8 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
   });
   if (!customer) return null;
 
-  const [salesOrders, payments, returns, settlements] = await Promise.all([
+  const treasuryTxFinder = prisma.treasuryTransaction?.findMany;
+  const [salesOrders, payments, returns, settlements, treasuryCustomerTxs] = await Promise.all([
     prisma.salesOrder.findMany({
       where: { customerId },
       select: {
@@ -88,6 +89,27 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
       },
       orderBy: { createdAt: "asc" },
     }),
+    typeof treasuryTxFinder === "function"
+      ? treasuryTxFinder({
+          where: {
+            customerId,
+            partyType: "CUSTOMER",
+            status: "POSTED",
+            settlementId: null,
+          },
+          select: {
+            id: true,
+            voucherNumber: true,
+            voucherType: true,
+            amount: true,
+            transactionDate: true,
+            createdAt: true,
+            description: true,
+            reversedTransactionId: true,
+          },
+          orderBy: { createdAt: "asc" },
+        })
+      : Promise.resolve([]),
   ]);
 
   interface Movement extends StatementRow {
@@ -187,6 +209,33 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
       balance: 0,
       sort: s.createdAt.getTime(),
       finalized: s.status === "VERIFIED",
+    });
+  }
+
+  // Treasury cash disbursements paid directly to the customer (e.g. refunding
+  // credit balances) increase remainingDebt without a CustomerPayment row.
+  // Exclude any reversed original/counter pair so cancelled vouchers cancel out.
+  const reversedCustomerTxIds = new Set(
+    treasuryCustomerTxs
+      .map((t) => t.reversedTransactionId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  for (const t of treasuryCustomerTxs) {
+    if (t.voucherType !== "PAYMENT") continue;
+    if (t.reversedTransactionId || reversedCustomerTxIds.has(t.id)) continue;
+    const when = t.transactionDate ?? t.createdAt;
+    moves.push({
+      id: `treasury-${t.id}`,
+      type: "SETTLEMENT",
+      date: when.toISOString(),
+      ref: t.voucherNumber,
+      description: `صرف نقدية من الخزينة: ${t.description}`,
+      debit: t.amount,
+      credit: 0,
+      amount: t.amount,
+      balance: 0,
+      sort: when.getTime(),
+      finalized: true,
     });
   }
 

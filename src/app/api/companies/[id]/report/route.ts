@@ -88,7 +88,19 @@ async function GET__raw(
         }
       : {};
 
-    const [salesOrders, purchaseOrders, expenses, settlements, returnTransactions] =
+    const txDateFilter = from || to
+      ? {
+          transactionDate: {
+            ...(from ? { gte: from } : {}),
+            ...(to ? { lte: to } : {}),
+          },
+        }
+      : {};
+
+    const treasuryFinder = prisma.treasury?.findMany;
+    const treasuryTxFinder = prisma.treasuryTransaction?.findMany;
+
+    const [salesOrders, purchaseOrders, expenses, settlements, returnTransactions, treasuries, treasuryTxs] =
       await Promise.all([
         prisma.salesOrder.findMany({
           where: { companyId: id, ...orderDateFilter },
@@ -123,6 +135,49 @@ async function GET__raw(
           include: { product: true, customer: true, supplier: true },
           orderBy: { createdAt: "desc" },
         }),
+        typeof treasuryFinder === "function"
+          ? treasuryFinder({
+              where: { companyId: id, isActive: true },
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                type: true,
+                currency: true,
+                currentBalance: true,
+              },
+              orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+            })
+          : Promise.resolve([]),
+        typeof treasuryTxFinder === "function"
+          ? treasuryTxFinder({
+              where: { companyId: id, status: "POSTED", ...txDateFilter },
+              select: {
+                id: true,
+                voucherNumber: true,
+                voucherType: true,
+                direction: true,
+                amount: true,
+                transactionDate: true,
+                description: true,
+                partyType: true,
+                employeePaymentKind: true,
+                expenseId: true,
+                customerPaymentId: true,
+                supplierPaymentId: true,
+                settlementId: true,
+                advanceId: true,
+                loanId: true,
+                reversedTransactionId: true,
+                customer: { select: { name: true } },
+                supplier: { select: { name: true } },
+                employee: { select: { fullName: true, fullNameAr: true } },
+                investor: { select: { name: true } },
+                contract: { select: { contractNumber: true } },
+              },
+              orderBy: { transactionDate: "desc" },
+            })
+          : Promise.resolve([]),
       ]);
 
     // ─────────────────────────────────────────────────────────
@@ -503,12 +558,76 @@ async function GET__raw(
       payrollCost;
 
     // ─────────────────────────────────────────────────────────
-    // CASH POSITION (الموقف النقدي)
-    // in: verified settlements + cash from sales (+ any payment); out: expenses + cash purchases
-    // + the money that went out to the staff (salaries paid, advances and loans handed over)
+    // TREASURY CASH MOVEMENTS (أذون الخزينة غير المحسوبة في البنود الأخرى)
+    // Exclude reversed pairs, internal transfers, and records already counted
+    // under Settlements, Expenses, Advances, or Loans to prevent double-counting.
     // ─────────────────────────────────────────────────────────
-    const cashIn = totalSettlements + cashFromSales;
-    const cashOut = totalExpenses + cashForPurchases + salariesPaid + advancesDisbursed + loansDisbursed;
+    const reversedTreasuryIds = new Set(
+      treasuryTxs
+        .map((t) => t.reversedTransactionId)
+        .filter((tid): tid is string => Boolean(tid)),
+    );
+    const activeTreasuryTxs = treasuryTxs.filter(
+      (t) =>
+        !t.reversedTransactionId &&
+        !reversedTreasuryIds.has(t.id) &&
+        t.voucherType !== "TRANSFER",
+    );
+
+    const creditOrdersPaidTotal = creditOrders.reduce(
+      (sum, o) => sum + (o.paidAmount || 0),
+      0,
+    );
+    const customerTreasuryReceipts = activeTreasuryTxs
+      .filter((t) => t.voucherType === "RECEIPT" && t.partyType === "CUSTOMER" && !t.settlementId)
+      .reduce((sum, t) => sum + (t.amount || 0), 0);
+    const nonCustomerTreasuryReceipts = activeTreasuryTxs
+      .filter((t) => t.voucherType === "RECEIPT" && t.partyType !== "CUSTOMER" && !t.settlementId)
+      .reduce((sum, t) => sum + (t.amount || 0), 0);
+    const unappliedCustomerReceipts = Math.max(0, customerTreasuryReceipts - creditOrdersPaidTotal);
+    const treasuryReceipts = round2(nonCustomerTreasuryReceipts + unappliedCustomerReceipts);
+
+    const treasuryPayments = round2(
+      activeTreasuryTxs
+        .filter(
+          (t) =>
+            t.voucherType === "PAYMENT" &&
+            !t.expenseId &&
+            !t.settlementId &&
+            !t.advanceId &&
+            !t.loanId,
+        )
+        .reduce((sum, t) => sum + (t.amount || 0), 0),
+    );
+
+    const treasuryTotalIn = round2(
+      activeTreasuryTxs
+        .filter((t) => t.direction === "IN")
+        .reduce((sum, t) => sum + (t.amount || 0), 0),
+    );
+    const treasuryTotalOut = round2(
+      activeTreasuryTxs
+        .filter((t) => t.direction === "OUT")
+        .reduce((sum, t) => sum + (t.amount || 0), 0),
+    );
+    const treasuryOwnBalance = round2(
+      treasuries.reduce((sum, tr) => sum + (tr.currentBalance || 0), 0),
+    );
+
+    // ─────────────────────────────────────────────────────────
+    // CASH POSITION (الموقف النقدي)
+    // in: verified settlements + cash from sales + other direct treasury receipts
+    // out: expenses + cash purchases + staff payouts + direct treasury payouts
+    //      (supplier payments, customer refunds, investor payouts, direct salaries)
+    // ─────────────────────────────────────────────────────────
+    const cashIn = totalSettlements + cashFromSales + treasuryReceipts;
+    const cashOut =
+      totalExpenses +
+      cashForPurchases +
+      salariesPaid +
+      advancesDisbursed +
+      loansDisbursed +
+      treasuryPayments;
     const netCash = cashIn - cashOut;
 
     // ─────────────────────────────────────────────────────────
@@ -592,11 +711,21 @@ async function GET__raw(
         netCash,
         settlementsVerified: totalSettlements,
         cashFromSales,
+        treasuryReceipts,
         expenses: totalExpenses,
         cashForPurchases,
         salariesPaid,
         advancesDisbursed,
         loansDisbursed,
+        treasuryPayments,
+      },
+      treasury: {
+        ownBalance: treasuryOwnBalance,
+        totalIn: treasuryTotalIn,
+        totalOut: treasuryTotalOut,
+        netFlow: round2(treasuryTotalIn - treasuryTotalOut),
+        treasuries,
+        transactions: activeTreasuryTxs,
       },
       hr: {
         headcount,

@@ -358,4 +358,134 @@ describe("treasury voucher party modules", () => {
       }),
     );
   });
+
+  it("uses $executeRaw (not void $queryRaw) for advisory voucher locks", async () => {
+    const executeRaw = vi.fn().mockResolvedValue(1);
+    const queryRaw = vi.fn();
+    const txWithRaw = {
+      ...mocks.tx,
+      $executeRaw: executeRaw,
+      $queryRaw: queryRaw,
+    };
+
+    await postTreasuryTransaction(
+      txWithRaw as never,
+      baseInput({ partyType: "OTHER", description: "lock check" }),
+    );
+
+    expect(executeRaw).toHaveBeenCalledTimes(1);
+    expect(queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("posts a supplier receipt (refund) after verifying company ownership", async () => {
+    mocks.tx.supplier.findUnique.mockResolvedValue({
+      id: "sup-1",
+      companyId: COMPANY,
+    });
+
+    await postTreasuryTransaction(
+      mocks.tx as never,
+      baseInput({
+        direction: "IN",
+        voucherType: "RECEIPT",
+        partyType: "SUPPLIER",
+        supplierId: "sup-1",
+      }),
+    );
+
+    expect(mocks.tx.supplierPayment.create).not.toHaveBeenCalled();
+    expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          voucherType: "RECEIPT",
+          direction: "IN",
+          partyType: "SUPPLIER",
+          supplierId: "sup-1",
+        }),
+      }),
+    );
+  });
+
+  it("posts an investor receipt after verifying active company membership", async () => {
+    await postTreasuryTransaction(
+      mocks.tx as never,
+      baseInput({
+        direction: "IN",
+        voucherType: "RECEIPT",
+        partyType: "INVESTOR",
+        investorId: "inv-1",
+      }),
+    );
+
+    expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          voucherType: "RECEIPT",
+          direction: "IN",
+          partyType: "INVESTOR",
+          investorId: "inv-1",
+        }),
+      }),
+    );
+  });
+
+  it("updates customer debt, ledger, payment, and orders on customer receipt", async () => {
+    mocks.tx.customer.findUnique.mockResolvedValue({
+      id: "cust-1",
+      remainingDebt: 1500,
+    });
+    mocks.tx.salesOrder.findMany.mockResolvedValue([
+      { id: "so-1", total: 1000, paidAmount: 200, companyId: COMPANY },
+    ]);
+    mocks.tx.customerPayment.create.mockResolvedValue({ id: "cp-1" });
+
+    await postTreasuryTransaction(
+      mocks.tx as never,
+      baseInput({
+        direction: "IN",
+        voucherType: "RECEIPT",
+        partyType: "CUSTOMER",
+        customerId: "cust-1",
+        amount: 500,
+      }),
+    );
+
+    expect(mocks.tx.customer.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "cust-1" },
+        data: expect.objectContaining({ remainingDebt: 1000 }),
+      }),
+    );
+    expect(mocks.tx.customerLedger.upsert).toHaveBeenCalled();
+    expect(mocks.tx.customerPayment.create).toHaveBeenCalled();
+    expect(mocks.tx.salesOrder.update).toHaveBeenCalled();
+  });
+
+  it("increases customer debt and ledger on customer cash payout", async () => {
+    mocks.tx.customer.findUnique.mockResolvedValue({
+      id: "cust-1",
+      remainingDebt: -500,
+    });
+
+    await postTreasuryTransaction(
+      mocks.tx as never,
+      baseInput({
+        direction: "OUT",
+        voucherType: "PAYMENT",
+        partyType: "CUSTOMER",
+        customerId: "cust-1",
+        amount: 300,
+      }),
+    );
+
+    expect(mocks.tx.customer.update).toHaveBeenCalledWith({
+      where: { id: "cust-1" },
+      data: { remainingDebt: -200 },
+    });
+    expect(mocks.tx.customerLedger.upsert).toHaveBeenCalledWith({
+      where: { customerId_companyId: { customerId: "cust-1", companyId: COMPANY } },
+      update: { balance: { increment: 300 } },
+      create: { customerId: "cust-1", companyId: COMPANY, balance: 300 },
+    });
+  });
 });

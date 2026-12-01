@@ -116,6 +116,36 @@ describe("buildSupplierStatement", () => {
     expect(st.lastPaymentAmount).toBe(3000);
   });
 
+  it("accounts for supplier cash receipts (refunds) in balance and entries", () => {
+    const orders = [order("po1", "sup1", 10000)];
+    const payments = [
+      {
+        id: "pay1",
+        supplierId: "sup1",
+        amount: 6000,
+        paymentDate: "2026-03-01",
+        docNumber: "PAY-2026-0001",
+        notes: "دفعة للمورد",
+      },
+      {
+        id: "treasury-rcv1",
+        supplierId: "sup1",
+        amount: -1500,
+        paymentDate: "2026-03-05",
+        paymentMethod: "RECEIPT",
+        docNumber: "RCV-2026-0001",
+        notes: "استلام نقدية من المورد",
+      },
+    ];
+    const st = buildSupplierStatement("sup1", orders, [], undefined, payments);
+    expect(st.totalPurchases).toBe(10000);
+    expect(st.totalPaid).toBe(4500);
+    expect(st.balance).toBe(5500);
+    const receiptEntry = st.entries.find((e) => e.docNumber === "RCV-2026-0001");
+    expect(receiptEntry?.kind).toBe("RECEIPT");
+    expect(receiptEntry?.credit).toBe(1500);
+  });
+
   it("integrates new payments seamlessly into jumla ledger suppliers", () => {
     const extraPayments = [
       {

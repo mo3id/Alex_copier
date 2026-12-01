@@ -193,21 +193,25 @@ export function buildSupplierStatement(
 
     if (extraList.length > 0) {
       for (const p of extraList) {
+        const isReceipt = p.paymentMethod === "RECEIPT" || p.amount < 0;
+        const absAmt = Math.abs(p.amount);
         running -= p.amount;
         extraPaid += p.amount;
-        latestPaymentDate = new Date(p.paymentDate).toISOString().slice(0, 10);
-        latestPaymentAmount = p.amount;
+        if (!isReceipt) {
+          latestPaymentDate = new Date(p.paymentDate).toISOString().slice(0, 10);
+          latestPaymentAmount = p.amount;
+        }
         entries.push({
-          kind: "PAYMENT",
+          kind: isReceipt ? "RECEIPT" : "PAYMENT",
           id: p.id,
           date: new Date(p.paymentDate).toISOString().slice(0, 10),
           docNumber: p.docNumber || "—",
-          docType: p.notes?.includes("صرف") ? "صرف نقدية" : "كاش",
-          label: p.notes || "سداد دفعة نقدية للمورد",
-          debit: p.amount,
-          credit: 0,
+          docType: isReceipt ? "استلام نقدية" : p.notes?.includes("صرف") ? "صرف نقدية" : "كاش",
+          label: p.notes || (isReceipt ? "استلام نقدية من المورد" : "سداد دفعة نقدية للمورد"),
+          debit: isReceipt ? 0 : absAmt,
+          credit: isReceipt ? absAmt : 0,
           runningBalance: running,
-          amount: -p.amount,
+          amount: isReceipt ? absAmt : -absAmt,
           status: "COMPLETED",
         });
       }
@@ -271,17 +275,21 @@ export function buildSupplierStatement(
       credit: 0,
       status: r.status,
     })),
-    ...payments.map((p) => ({
-      kind: "PAYMENT" as const,
-      id: p.id,
-      date: typeof p.paymentDate === "string" ? p.paymentDate : new Date(p.paymentDate).toISOString(),
-      docNumber: p.docNumber || "—",
-      docType: p.notes?.includes("صرف") ? "صرف نقدية" : "كاش",
-      label: p.notes || "سداد دفعة نقدية للمورد",
-      debit: p.amount || 0,
-      credit: 0,
-      status: "COMPLETED",
-    })),
+    ...payments.map((p) => {
+      const isReceipt = p.paymentMethod === "RECEIPT" || p.amount < 0;
+      const absAmt = Math.abs(p.amount || 0);
+      return {
+        kind: (isReceipt ? "RECEIPT" : "PAYMENT") as "RECEIPT" | "PAYMENT",
+        id: p.id,
+        date: typeof p.paymentDate === "string" ? p.paymentDate : new Date(p.paymentDate).toISOString(),
+        docNumber: p.docNumber || "—",
+        docType: isReceipt ? "استلام نقدية" : p.notes?.includes("صرف") ? "صرف نقدية" : "كاش",
+        label: p.notes || (isReceipt ? "استلام نقدية من المورد" : "سداد دفعة نقدية للمورد"),
+        debit: isReceipt ? 0 : absAmt,
+        credit: isReceipt ? absAmt : 0,
+        status: "COMPLETED",
+      };
+    }),
   ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   let currentRun = 0;

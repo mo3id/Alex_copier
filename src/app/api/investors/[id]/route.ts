@@ -31,6 +31,21 @@ async function GET__raw(
           include: { cycle: { select: { id: true, cycleDate: true, notes: true } } },
           orderBy: { createdAt: "desc" },
         },
+        treasuryTransactions: {
+          where: { status: "POSTED" },
+          select: {
+            id: true,
+            voucherNumber: true,
+            voucherType: true,
+            direction: true,
+            amount: true,
+            transactionDate: true,
+            description: true,
+            reversedTransactionId: true,
+            treasury: { select: { id: true, name: true } },
+          },
+          orderBy: { transactionDate: "desc" },
+        },
       },
     });
 

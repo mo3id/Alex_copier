@@ -114,8 +114,10 @@ export async function nextVoucherNumber(
   const base = `${prefix}-${year}-`;
   const lockKey = `treasury-voucher:${companyId}:${voucherType}:${year}`;
 
-  if (typeof tx.$queryRaw === "function") {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+  if (typeof tx.$executeRaw === "function") {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
+  } else if (typeof tx.$queryRaw === "function") {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)::text`;
   }
 
   const latest = await tx.treasuryTransaction.findFirst({
@@ -257,9 +259,6 @@ export async function postTreasuryTransaction(
   const partyType: TreasuryPartyType = input.partyType ?? "OTHER";
 
   if (!input.skipSideEffects) {
-    if (partyType === "INVESTOR" && input.voucherType !== "PAYMENT") {
-      throw new TreasuryError("دفعة المستثمر يجب أن تكون إذن صرف", "INVESTOR_PAYMENT_ONLY", 400);
-    }
     if (partyType === "EMPLOYEE" && input.voucherType !== "PAYMENT") {
       throw new TreasuryError("مدفوعات الموظفين يجب أن تكون إذن صرف", "EMPLOYEE_PAYMENT_ONLY", 400);
     }
@@ -360,7 +359,7 @@ export async function postTreasuryTransaction(
           update: { balance: { increment: amount } },
           create: { customerId: input.customerId, companyId: input.companyId, balance: amount },
         });
-      } else if (input.voucherType === "PAYMENT" && partyType === "SUPPLIER") {
+      } else if (partyType === "SUPPLIER") {
         if (!input.supplierId) {
           throw new TreasuryError("يجب تحديد المورد", "SUPPLIER_REQUIRED", 400);
         }
@@ -375,19 +374,21 @@ export async function postTreasuryTransaction(
           throw new TreasuryError("المورد لا يتبع الشركة المختارة", "SUPPLIER_COMPANY_MISMATCH", 400);
         }
 
-        const sp = await tx.supplierPayment.create({
-          data: {
-            supplierId: input.supplierId,
-            companyId: input.companyId,
-            treasuryId: treasury.id,
-            amount,
-            paymentDate: txDate,
-            paymentMethod: treasury.type === "BANK" ? "BANK" : "CASH",
-            docNumber: voucherNumber,
-            notes: description,
-          },
-        });
-        supplierPaymentId = sp.id;
+        if (input.voucherType === "PAYMENT") {
+          const sp = await tx.supplierPayment.create({
+            data: {
+              supplierId: input.supplierId,
+              companyId: input.companyId,
+              treasuryId: treasury.id,
+              amount,
+              paymentDate: txDate,
+              paymentMethod: treasury.type === "BANK" ? "BANK" : "CASH",
+              docNumber: voucherNumber,
+              notes: description,
+            },
+          });
+          supplierPaymentId = sp.id;
+        }
       } else if (input.voucherType === "PAYMENT" && partyType === "EMPLOYEE") {
         if (!input.employeeId) {
           throw new TreasuryError("يجب تحديد الموظف", "EMPLOYEE_REQUIRED", 400);
@@ -484,7 +485,7 @@ export async function postTreasuryTransaction(
             },
           });
         }
-      } else if (input.voucherType === "PAYMENT" && partyType === "INVESTOR") {
+      } else if (partyType === "INVESTOR") {
         if (!input.investorId) {
           throw new TreasuryError("يجب تحديد المستثمر", "INVESTOR_REQUIRED", 400);
         }
