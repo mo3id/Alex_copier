@@ -21,9 +21,9 @@ import {
   employeeNotInCompanyResponse,
   findEmployeeForActor,
   findEmployeeInCompany,
+  hrCompanyListFilter,
   scopedRecord,
 } from "@/lib/services/hr/company-scope";
-import { companyScopeFilter } from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -41,7 +41,7 @@ async function GET__raw(request: Request) {
     const status = enumFilter(searchParams.get("status"), ADVANCE_STATUSES);
     const summaryOnly = searchParams.get("summaryOnly");
 
-    const scopeCompanyId = companyScopeFilter(actor, searchParams.get("companyId"));
+    const scopeCompanyId = hrCompanyListFilter(actor, searchParams.get("companyId"));
 
     if (employeeId && summaryOnly === "true") {
       if (scopeCompanyId) {

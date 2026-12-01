@@ -109,7 +109,7 @@ export async function rejectBonus(bonusId: string, rejectedBy: string, reason?: 
 }
 
 export async function getBonuses(
-  companyId: string | null,
+  companyId: string | { in: string[] } | null | undefined,
   filters: { employeeId?: string; month?: number; year?: number; status?: AdvanceStatus }
 ) {
   const where: Prisma.EmployeeBonusWhereInput = companyId ? { companyId } : {};
@@ -206,7 +206,7 @@ export async function rejectPenalty(penaltyId: string, rejectedBy: string, reaso
 }
 
 export async function getPenalties(
-  companyId: string | null,
+  companyId: string | { in: string[] } | null | undefined,
   filters: { employeeId?: string; month?: number; year?: number; status?: AdvanceStatus }
 ) {
   const where: Prisma.EmployeePenaltyWhereInput = companyId ? { companyId } : {};

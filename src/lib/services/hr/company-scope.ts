@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
-  canActOnCompany,
   canViewCompanyReport,
+  companyScopeFilter,
   isGroupLevelActor,
   reportCompanyIds,
   type CompanyScopedActor,
@@ -13,33 +13,48 @@ import {
  *
  * Every employee belongs to exactly one company (`Employee.companyId` is
  * NOT NULL), and every HR record — advance, loan, bonus, penalty, payroll
- * run — belongs to a company too. Without a check, a request could name one
- * company and an employee of another, and the record would land in the wrong
- * company's books. These helpers make "the employee's company" the thing the
- * request is measured against, instead of trusting whatever the body says.
+ * run — belongs to a company too.
  *
- * Who may touch which company is decided by the shared rules in
- * `@/lib/company-scope`: a group-level user (the general manager) works
- * across the group, a company-scoped user stays inside their own company.
+ * Actors may work across:
+ * 1. All companies when `isGroupLevelActor(actor)` (GENERAL_MANAGER / no home company);
+ * 2. All companies explicitly granted via `UserCompanyAccess` (`companyAccessIds`);
+ * 3. Their single home `companyId` when no explicit grants exist.
  */
 
 export type { CompanyScopedActor };
 
 /**
- * 403 when the actor is tied to a company and this is not it. Returns null
- * when the request may go ahead.
+ * 403 when the record belongs to a company outside the actor's allowed HR scope.
  */
 export function crossCompanyResponse(
   actor: CompanyScopedActor,
   companyId: string | null | undefined
 ): NextResponse | null {
-  if (!canActOnCompany(actor, companyId)) {
+  if (!canActOnEmployeeCompany(actor, companyId)) {
     return NextResponse.json(
       { error: "هذا السجل يخص شركة أخرى", code: "CROSS_COMPANY" },
       { status: 403 },
     );
   }
   return null;
+}
+
+/**
+ * Resolves the Prisma companyId filter for HR list queries (`employees`,
+ * `advances`, `loans`, `bonuses`, `penalties`, `payroll`) respecting `UserCompanyAccess`.
+ */
+export function hrCompanyListFilter(
+  actor: CompanyScopedActor,
+  requestedCompanyId?: string | null
+): string | { in: string[] } | undefined {
+  const req = requestedCompanyId?.trim() || null;
+  if (!req || req === "all") {
+    const allowed = reportCompanyIds(actor);
+    if (!allowed) return undefined;
+    return allowed.length === 1 ? allowed[0] : { in: allowed };
+  }
+  if (canViewCompanyReport(actor, req)) return req;
+  return companyScopeFilter(actor, req) ?? undefined;
 }
 
 /**
@@ -97,7 +112,10 @@ export function resolveEmployeeCompanyId(
  * "the employee belongs to another company", because the caller must not be
  * able to tell the two apart.
  */
-export async function findEmployeeInCompany(employeeId: string, companyId: string) {
+export async function findEmployeeInCompany(
+  employeeId: string,
+  companyId: string | { in: string[] }
+) {
   return prisma.employee.findFirst({
     where: { id: employeeId, companyId },
     select: {
@@ -116,9 +134,9 @@ export async function findEmployeeInCompany(employeeId: string, companyId: strin
  * Looks an employee up for an actor that may work on several companies.
  *
  * The employee's own company decides whether the actor may act on them: a
- * company-scoped user only reaches their own employees, a group-level user
- * (the general manager) reaches every employee. Returns null when the
- * employee does not exist or is out of the actor's reach.
+ * company-scoped user reaches their own company (plus any `UserCompanyAccess`
+ * companies), a group-level user (the general manager) reaches every employee.
+ * Returns null when the employee does not exist or is out of the actor's reach.
  */
 export async function findEmployeeForActor(
   actor: CompanyScopedActor,
@@ -137,7 +155,7 @@ export async function findEmployeeForActor(
     },
   });
   if (!employee) return null;
-  if (!canActOnCompany(actor, employee.companyId)) return null;
+  if (!canActOnEmployeeCompany(actor, employee.companyId)) return null;
   return employee;
 }
 

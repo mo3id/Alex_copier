@@ -11,8 +11,12 @@ import {
 } from "@/lib/services/hr/payroll-service";
 import { errorMessage } from "@/lib/prisma-errors";
 import { Prisma } from "@/generated/prisma/client";
-import { scopedRecord, crossCompanyResponse } from "@/lib/services/hr/company-scope";
-import { companyScopeFilter, resolveCompanyId } from "@/lib/company-scope";
+import {
+  scopedRecord,
+  crossCompanyResponse,
+  hrCompanyListFilter,
+  resolveEmployeeCompanyId,
+} from "@/lib/services/hr/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -67,7 +71,7 @@ async function GET__raw(request: Request) {
     }
 
     const where: Prisma.PayrollRunWhereInput = {};
-    const scopeCompanyId = companyScopeFilter(actor, searchParams.get("companyId"));
+    const scopeCompanyId = hrCompanyListFilter(actor, searchParams.get("companyId"));
     if (scopeCompanyId) where.companyId = scopeCompanyId;
     if (monthStr && yearStr) {
       where.Period = {
@@ -107,7 +111,7 @@ async function POST__raw(request: Request) {
     const { action, companyId: requestedCompanyId, month, year, runId } = body;
     // A company-scoped user always acts on their own company; a group-level
     // user names the company they work on.
-    const companyId = resolveCompanyId(actor, requestedCompanyId);
+    const companyId = resolveEmployeeCompanyId(actor, requestedCompanyId);
     const actorId = actor.id;
 
     if (!companyId) {

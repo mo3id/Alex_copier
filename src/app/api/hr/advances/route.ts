@@ -17,9 +17,9 @@ import {
   employeeNotInCompanyResponse,
   findEmployeeForActor,
   findEmployeeInCompany,
+  hrCompanyListFilter,
   scopedRecord,
 } from "@/lib/services/hr/company-scope";
-import { companyScopeFilter } from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -38,7 +38,7 @@ async function GET__raw(request: Request) {
     const month = searchParams.get("month");
     const year = searchParams.get("year");
 
-    const scopeCompanyId = companyScopeFilter(actor, searchParams.get("companyId"));
+    const scopeCompanyId = hrCompanyListFilter(actor, searchParams.get("companyId"));
     const where: Prisma.EmployeeAdvanceWhereInput = {};
     if (scopeCompanyId) where.companyId = scopeCompanyId;
     if (employeeId) {

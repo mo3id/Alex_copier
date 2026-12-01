@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
 import { errorMessage } from "@/lib/prisma-errors";
 import { formatEgyptDateISO, getEgyptMonth, getEgyptYear } from "@/lib/datetime";
 import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
+import SearchableSelect from "@/components/SearchableSelect";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -327,6 +328,14 @@ export default function ComprehensivePayrollPage() {
 
   // Common: Employees for Dropdowns
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const employeeSelectOptions = useMemo(
+    () =>
+      employees.map((emp) => ({
+        value: emp.id,
+        label: `${emp.code} - ${emp.fullNameAr || emp.fullName} (الأساسي: ${(emp.baseSalary || 0).toLocaleString()} ج.م)`,
+      })),
+    [employees],
+  );
 
   // ─────────────────────────────────────────────
   // DATA FETCHING
@@ -546,6 +555,10 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   const handleRequestAdvance = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!advEmployeeId) {
+      toastError("يرجى اختيار الموظف أولاً");
+      return;
+    }
     try {
       const res = await fetch("/api/hr/advances", {
         method: "POST",
@@ -623,6 +636,10 @@ export default function ComprehensivePayrollPage() {
 
   const handleCreateLoan = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!loanEmployeeId) {
+      toastError("يرجى اختيار الموظف أولاً");
+      return;
+    }
     try {
       const res = await fetch("/api/hr/loans", {
         method: "POST",
@@ -820,6 +837,10 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   const handleCreateBonus = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!bonusEmployeeId) {
+      toastError("يرجى اختيار الموظف أولاً");
+      return;
+    }
     try {
       const res = await fetch("/api/hr/bonuses", {
         method: "POST",
@@ -876,6 +897,10 @@ export default function ComprehensivePayrollPage() {
 
   const handleCreatePenalty = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!penaltyEmployeeId) {
+      toastError("يرجى اختيار الموظف أولاً");
+      return;
+    }
     try {
       const res = await fetch("/api/hr/penalties", {
         method: "POST",
@@ -2333,19 +2358,14 @@ export default function ComprehensivePayrollPage() {
         <form onSubmit={handleRequestAdvance} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
-            <select
+            <SearchableSelect
               value={advEmployeeId}
-              onChange={(e) => setAdvEmployeeId(e.target.value)}
+              onChange={setAdvEmployeeId}
+              options={employeeSelectOptions}
+              placeholder="-- اختر الموظف --"
+              searchPlaceholder="ابحث باسم الموظف أو الكود..."
               required
-              className="w-full border rounded-lg p-2.5 text-sm"
-            >
-              <option value="">-- اختر الموظف --</option>
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.code} - {emp.fullNameAr || emp.fullName} (الأساسي: {emp.baseSalary} ج.م)
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div>
@@ -2427,19 +2447,14 @@ export default function ComprehensivePayrollPage() {
         <form onSubmit={handleCreateLoan} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
-            <select
+            <SearchableSelect
               value={loanEmployeeId}
-              onChange={(e) => setLoanEmployeeId(e.target.value)}
+              onChange={setLoanEmployeeId}
+              options={employeeSelectOptions}
+              placeholder="-- اختر الموظف --"
+              searchPlaceholder="ابحث باسم الموظف أو الكود..."
               required
-              className="w-full border rounded-lg p-2.5 text-sm"
-            >
-              <option value="">-- اختر الموظف --</option>
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.code} - {emp.fullNameAr || emp.fullName} (الأساسي: {emp.baseSalary} ج.م)
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -2729,19 +2744,14 @@ export default function ComprehensivePayrollPage() {
         <form onSubmit={handleCreateBonus} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
-            <select
+            <SearchableSelect
               value={bonusEmployeeId}
-              onChange={(e) => setBonusEmployeeId(e.target.value)}
+              onChange={setBonusEmployeeId}
+              options={employeeSelectOptions}
+              placeholder="-- اختر الموظف --"
+              searchPlaceholder="ابحث باسم الموظف أو الكود..."
               required
-              className="w-full border rounded-lg p-2.5 text-sm"
-            >
-              <option value="">-- اختر الموظف --</option>
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.code} - {emp.fullNameAr || emp.fullName} (الأساسي: {emp.baseSalary} ج.م)
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div>
@@ -2865,19 +2875,14 @@ export default function ComprehensivePayrollPage() {
         <form onSubmit={handleCreatePenalty} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
-            <select
+            <SearchableSelect
               value={penaltyEmployeeId}
-              onChange={(e) => setPenaltyEmployeeId(e.target.value)}
+              onChange={setPenaltyEmployeeId}
+              options={employeeSelectOptions}
+              placeholder="-- اختر الموظف --"
+              searchPlaceholder="ابحث باسم الموظف أو الكود..."
               required
-              className="w-full border rounded-lg p-2.5 text-sm"
-            >
-              <option value="">-- اختر الموظف --</option>
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.code} - {emp.fullNameAr || emp.fullName} (الأساسي: {emp.baseSalary} ج.م)
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div>
