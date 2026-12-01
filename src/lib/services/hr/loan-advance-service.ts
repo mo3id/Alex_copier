@@ -45,6 +45,9 @@ export async function requestAdvance(input: RequestAdvanceInput) {
   if (employee.status !== "ACTIVE") throw new Error("الموظف ليس على رأس العمل");
 
   const settings = await getCompanyHrSettings(input.companyId);
+  if (!employee.baseSalary || employee.baseSalary <= 0) {
+    throw new Error("لا يمكن تسجيل سلفة: الراتب الأساسي للموظف غير محدد (صفر). حدّد راتبه من صفحة الموظفين أولاً");
+  }
   const maxAllowed = (employee.baseSalary * settings.maxAdvancePercentOfSalary) / 100;
 
   if (input.amount > maxAllowed) {
