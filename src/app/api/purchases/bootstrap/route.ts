@@ -31,7 +31,7 @@ async function GET__raw() {
   const mayView = (page: Page) => canViewPage(actor.permissions, page);
   const selfEngineerId = actor.role === "ENGINEER" ? await ownEngineerId(actor.id) : null;
 
-  const [feed, suppliers, companies, customers, engineers, products] = await Promise.all([
+  const [feed, suppliers, companies, customers, engineers, products, treasuries] = await Promise.all([
     getPurchasesFeed(),
     mayView("suppliers")
       ? prisma.supplier.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } })
@@ -62,10 +62,18 @@ async function GET__raw() {
       },
       orderBy: { name: "asc" },
     }),
+    // Treasuries for the shipping payment picker; without treasury access the default treasury is used.
+    mayView("treasury")
+      ? prisma.treasury.findMany({
+          where: { isActive: true },
+          select: { id: true, name: true, companyId: true, isDefault: true },
+          orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+        })
+      : Promise.resolve([]),
   ]);
 
   return NextResponse.json(
-    { ...feed, suppliers, companies, customers, engineers, products },
+    { ...feed, suppliers, companies, customers, engineers, products, treasuries },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
