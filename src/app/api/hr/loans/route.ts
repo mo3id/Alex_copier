@@ -13,6 +13,7 @@ import {
   getEmployeeLoanSummary,
 } from "@/lib/services/hr/loan-advance-service";
 import { errorMessage } from "@/lib/prisma-errors";
+import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
 import { ADVANCE_STATUSES } from "@/lib/hr/hr-statuses";
@@ -124,12 +125,15 @@ async function POST__raw(request: Request) {
         installmentCount: parseInt(body.installmentCount),
         startDate: new Date(body.startDate),
         reason: body.reason || "طلب قرض موظف",
+        force: body.force === true,
       }
     );
 
     return NextResponse.json(loan, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/loans error:", error);
+    const warning = ruleWarningResponse(error);
+    if (warning) return warning;
     return NextResponse.json({ error: errorMessage(error, "Failed to create loan") }, { status: 400 });
   }
 }
