@@ -50,6 +50,12 @@ export async function ensureDefaultTreasury(tx: PrismaTx, companyId: string) {
   });
   if (firstActive) return firstActive;
 
+  const sharedActive = await tx.treasury.findFirst({
+    where: { companyId: null, isActive: true },
+    orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+  });
+  if (sharedActive) return sharedActive;
+
   return tx.treasury.upsert({
     where: { companyId_code: { companyId, code: "MAIN" } },
     create: {
@@ -79,7 +85,11 @@ export async function validateTreasuryForCompany(
   }
 
   const treasury = await tx.treasury.findFirst({
-    where: { id: treasuryId, companyId, isActive: true },
+    where: {
+      id: treasuryId,
+      isActive: true,
+      OR: [{ companyId }, { companyId: null }],
+    },
     select: { id: true },
   });
   if (!treasury) {
@@ -234,7 +244,7 @@ export async function postTreasuryTransaction(
   if (!treasury) {
     throw new TreasuryError("الخزينة غير موجودة", "TREASURY_NOT_FOUND", 404);
   }
-  if (treasury.companyId !== input.companyId) {
+  if (treasury.companyId !== null && treasury.companyId !== input.companyId) {
     throw new TreasuryError("الخزينة المختارة لا تتبع هذه الشركة", "TREASURY_COMPANY_MISMATCH", 400);
   }
   if (!treasury.isActive) {
@@ -655,8 +665,11 @@ export async function postTreasuryTransfer(
   if (!fromT || !toT) {
     throw new TreasuryError("إحدى الخزائن غير موجودة", "TREASURY_NOT_FOUND", 404);
   }
-  if (fromT.companyId !== input.companyId || toT.companyId !== input.companyId) {
-    throw new TreasuryError("التحويل مسموح فقط بين خزائن نفس الشركة", "CROSS_COMPANY_TRANSFER_FORBIDDEN", 400);
+  if (
+    (fromT.companyId !== null && fromT.companyId !== input.companyId) ||
+    (toT.companyId !== null && toT.companyId !== input.companyId)
+  ) {
+    throw new TreasuryError("التحويل مسموح فقط بين خزائن نفس الشركة أو الخزينة العامة", "CROSS_COMPANY_TRANSFER_FORBIDDEN", 400);
   }
 
   const transferGroupId = randomUUID();

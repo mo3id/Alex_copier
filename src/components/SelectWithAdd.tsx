@@ -9,7 +9,7 @@ import { notifyDataChanged, type DataEntity } from "@/lib/data-events";
 export interface QuickAddField {
   key: string;
   label: string;
-  type?: "text" | "number" | "select" | "email" | "textarea";
+  type?: "text" | "number" | "select" | "email" | "textarea" | "date" | "hidden";
   required?: boolean;
   options?: { value: string; label: string }[];
   placeholder?: string;
@@ -236,7 +236,9 @@ export default function SelectWithAdd({
 
             {/* Form Fields Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {quickAddFields.map((field) => {
+              {quickAddFields
+                .filter((field) => field.type !== "hidden")
+                .map((field) => {
                 const isFull = field.colSpan === 2 || field.type === "textarea" || field.colSpan === undefined;
                 return (
                   <div key={field.key} className={isFull ? "sm:col-span-2 space-y-1" : "space-y-1"}>

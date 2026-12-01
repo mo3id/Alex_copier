@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { withApiErrors } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
-import { canActOnCompany } from "@/lib/company-scope";
+import { canActOnCompany, isGroupLevelActor } from "@/lib/company-scope";
 
 async function PATCH__raw(
   request: Request,
@@ -22,7 +22,9 @@ async function PATCH__raw(
   if (!existing) {
     return NextResponse.json({ error: "الخزينة غير موجودة", code: "TREASURY_NOT_FOUND" }, { status: 404 });
   }
-  if (!canActOnCompany(actor, existing.companyId)) {
+  const allowed =
+    existing.companyId === null ? isGroupLevelActor(actor) : canActOnCompany(actor, existing.companyId);
+  if (!allowed) {
     return NextResponse.json(
       { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
       { status: 403 },
@@ -60,7 +62,7 @@ async function PATCH__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const actor = await requireAction("treasury", "delete");
@@ -80,15 +82,20 @@ async function DELETE__raw(
   if (!existing) {
     return NextResponse.json({ error: "الخزينة غير موجودة", code: "TREASURY_NOT_FOUND" }, { status: 404 });
   }
-  if (!canActOnCompany(actor, existing.companyId)) {
+  const allowed =
+    existing.companyId === null ? isGroupLevelActor(actor) : canActOnCompany(actor, existing.companyId);
+  if (!allowed) {
     return NextResponse.json(
       { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
       { status: 403 },
     );
   }
 
-  if (existing._count.transactions > 0) {
-    // Soft-deactivate instead of deleting when transactions exist
+  const { searchParams } = new URL(request.url);
+  const force = searchParams.get("force") === "true";
+
+  if (existing._count.transactions > 0 && !force) {
+    // Soft-deactivate instead of deleting when transactions exist unless force=true is passed
     const deactivated = await prisma.treasury.update({
       where: { id },
       data: { isActive: false, isDefault: false },
@@ -97,7 +104,7 @@ async function DELETE__raw(
   }
 
   await prisma.treasury.delete({ where: { id } });
-  return NextResponse.json({ deleted: true });
+  return NextResponse.json({ deleted: true, deletedTransactions: existing._count.transactions });
 }
 
 export const PATCH = withApiErrors(PATCH__raw);

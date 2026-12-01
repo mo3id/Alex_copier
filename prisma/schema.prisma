@@ -1509,7 +1509,7 @@ enum TreasuryEmployeePaymentKind {
 
 model Treasury {
   id             String       @id @default(cuid())
-  companyId      String
+  companyId      String?
   code           String
   name           String
   type           TreasuryType @default(CASH)
@@ -1523,7 +1523,7 @@ model Treasury {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  company          Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company          Company?              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   transactions     TreasuryTransaction[]
   expenses         Expense[]
   customerPayments CustomerPayment[]

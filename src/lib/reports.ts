@@ -180,8 +180,8 @@ export interface CashPosition {
     type: string;
     currency: string;
     currentBalance: number;
-    companyId: string;
-    company?: { id: string; name: string; nameAr: string | null };
+    companyId: string | null;
+    company?: { id: string; name: string; nameAr: string | null } | null;
   }[];
 }
 

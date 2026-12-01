@@ -5,9 +5,8 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import {
   canActOnCompany,
   companyScopeFilter,
-  resolveCompanyId,
+  isGroupLevelActor,
 } from "@/lib/company-scope";
-import { ensureDefaultTreasury } from "@/lib/treasury";
 
 async function GET__raw(request: Request) {
   const user = await requirePageAccess("treasury");
@@ -20,32 +19,33 @@ async function GET__raw(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const requestedCompanyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId")?.trim() || null;
+  if (requestedCompanyId && !canActOnCompany(user, requestedCompanyId)) {
+    return NextResponse.json(
+      { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
+      { status: 403 },
+    );
+  }
   const scopedCompanyId = companyScopeFilter(user, requestedCompanyId);
   const includeInactive = searchParams.get("includeInactive") === "true";
+  const includeShared = searchParams.get("includeShared") === "true";
 
-  // Ensure each accessible company has a default main treasury ready to use.
-  const companies = await prisma.company.findMany({
-    where: scopedCompanyId ? { id: scopedCompanyId } : { isActive: true },
-    select: { id: true },
-  });
-
-  await prisma.$transaction(async (tx) => {
-    for (const c of companies) {
-      await ensureDefaultTreasury(tx, c.id);
-    }
-  });
+  const where = {
+    ...(scopedCompanyId
+      ? includeShared
+        ? { OR: [{ companyId: scopedCompanyId }, { companyId: null }] }
+        : { companyId: scopedCompanyId }
+      : {}),
+    ...(includeInactive ? {} : { isActive: true }),
+  };
 
   const treasuries = await prisma.treasury.findMany({
-    where: {
-      ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
-      ...(includeInactive ? {} : { isActive: true }),
-    },
+    where,
     include: {
       company: { select: { id: true, name: true, nameAr: true } },
       _count: { select: { transactions: true } },
     },
-    orderBy: [{ companyId: "asc" }, { isDefault: "desc" }, { createdAt: "asc" }],
+    orderBy: [{ isDefault: "desc" }, { companyId: "asc" }, { createdAt: "asc" }],
   });
 
   return NextResponse.json(treasuries);
@@ -62,7 +62,31 @@ async function POST__raw(request: Request) {
   }
 
   const body = await request.json();
-  const companyId = resolveCompanyId(actor, typeof body.companyId === "string" ? body.companyId : null);
+  const groupActor = isGroupLevelActor(actor);
+  const rawCompanyId =
+    typeof body.companyId === "string" && body.companyId.trim() ? body.companyId.trim() : null;
+
+  // Shared group treasury (companyId = null) is allowed only for group-level actors.
+  // Company-scoped actors default to their own company when companyId is omitted,
+  // and receive 403 if they explicitly try to create a treasury for another company.
+  let companyId: string | null = rawCompanyId;
+  if (rawCompanyId) {
+    if (!canActOnCompany(actor, rawCompanyId)) {
+      return NextResponse.json(
+        { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
+        { status: 403 },
+      );
+    }
+  } else if (!groupActor) {
+    companyId = actor.companyId ?? null;
+    if (!companyId) {
+      return NextResponse.json(
+        { error: "الشركة واسم الخزينة مطلوبان", code: "TREASURY_FIELDS_REQUIRED" },
+        { status: 400 },
+      );
+    }
+  }
+
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
   const type = ["CASH", "BANK", "CUSTODY"].includes(body.type) ? body.type : "CASH";
@@ -72,28 +96,36 @@ async function POST__raw(request: Request) {
   const isDefault = Boolean(body.isDefault);
   const notes = typeof body.notes === "string" ? body.notes.trim() || null : null;
 
-  if (!companyId || !name) {
+  if (!name) {
     return NextResponse.json(
-      { error: "الشركة واسم الخزينة مطلوبان", code: "TREASURY_FIELDS_REQUIRED" },
+      { error: "اسم الخزينة مطلوب", code: "TREASURY_FIELDS_REQUIRED" },
       { status: 400 },
-    );
-  }
-  if (!canActOnCompany(actor, companyId)) {
-    return NextResponse.json(
-      { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
-      { status: 403 },
     );
   }
   if (!Number.isFinite(openingBalance)) {
     return NextResponse.json({ error: "الرصيد الافتتاحي غير صالح", code: "INVALID_BALANCE" }, { status: 400 });
   }
 
-  const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
-  if (!company) {
-    return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
+  if (companyId) {
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
+    if (!company) {
+      return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
+    }
   }
 
-  const finalCode = code || `${type}-${Date.now().toString().slice(-4)}`;
+  const finalCode =
+    code || `${type}-${Date.now().toString().slice(-4)}-${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
+
+  const existingCode = await prisma.treasury.findFirst({
+    where: { companyId, code: finalCode },
+    select: { id: true },
+  });
+  if (existingCode) {
+    return NextResponse.json(
+      { error: "يوجد خزينة بنفس الكود مسبقاً", code: "DUPLICATE_TREASURY_CODE" },
+      { status: 409 },
+    );
+  }
 
   const created = await prisma.$transaction(async (tx) => {
     if (isDefault) {

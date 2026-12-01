@@ -20,7 +20,8 @@ export type DataEntity =
   | "trade-ins"
   | "workshop"
   | "payments"
-  | "treasury";
+  | "treasury"
+  | "hr";
 
 const EVENT_NAME = "erp:data-changed";
 

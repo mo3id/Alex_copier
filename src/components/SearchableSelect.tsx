@@ -167,7 +167,7 @@ export default function SearchableSelect({
         floatingRef.current = el;
         refs.setFloating(el);
       }}
-      style={{ ...floatingStyles, zIndex: 60 }}
+      style={{ ...floatingStyles, zIndex: 80 }}
       className={`overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl ${dropdownClassName}`}
     >
       <div className="border-b border-gray-100 p-2">
