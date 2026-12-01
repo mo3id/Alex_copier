@@ -26,6 +26,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { usePermissions } from "@/components/PermissionsProvider";
+import { previewPurchaseTotals } from "@/lib/purchase-pricing";
 
 interface Supplier { id: string; name: string; }
 interface Company { id: string; name: string; }
@@ -39,6 +40,7 @@ interface PurchaseOrder {
   id: string; companyId: string; supplierId: string; status: string; total: number; notes: string | null;
   orderDate: string; createdAt: string; supplier: Supplier; company?: Company; items: PurchaseItem[];
   paymentMethod?: string; paymentStatus?: string; paidAmount?: number; invoiceNumber?: string | null;
+  discountType?: string | null; discountValue?: number; discountAmount?: number; shippingCost?: number; shippingTreasuryId?: string | null; paymentTreasuryId?: string | null;
 }
 interface ItemRow { productId: string; quantity: string; unitPrice: string; }
 
@@ -67,6 +69,7 @@ interface PurchasesBootstrap {
   products: Product[];
   customers: Customer[];
   engineers: { id: string; name: string }[];
+  treasuries?: { id: string; name: string; companyId: string | null }[];
 }
 interface InterForm {
   fromCompanyId: string; toCompanyId: string; customerId: string; engineerId: string; orderType: string; paymentMethod: string;
@@ -117,7 +120,7 @@ export default function PurchasesPage() {
   const canDeleteOrder = canAct("purchases", "delete");
   const canEditIntercompany = canAct("sales", "edit");
   const confirmAction = useConfirm();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [intercompanyInvoices, setIntercompanyInvoices] = useState<InterCompanyInvoice[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -133,7 +136,8 @@ export default function PurchasesPage() {
   const [supplierFilter, setSupplierFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "" });
+  const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
+  const [treasuries, setTreasuries] = useState<{ id: string; name: string; companyId: string | null }[]>([]);
   const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "" }]);
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
@@ -185,6 +189,7 @@ export default function PurchasesPage() {
       setEngineers(Array.isArray(data.engineers) ? data.engineers : []);
       setCustomers(Array.isArray(data.customers) ? data.customers : []);
       setProducts(Array.isArray(data.products) ? data.products : []);
+      setTreasuries(Array.isArray(data.treasuries) ? data.treasuries : []);
     } catch {
       // apiFetch already published the network error; never leak a rejection.
     } finally {
@@ -200,7 +205,7 @@ export default function PurchasesPage() {
 
   const openCreateOrder = () => {
     setEditingId(null);
-    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "" });
+    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
     setItemRows([{ productId: "", quantity: "", unitPrice: "" }]);
     setPriceHistory({});
     setPriceHistoryLoading({});
@@ -372,7 +377,8 @@ export default function PurchasesPage() {
       items.push({ productId: row.productId, quantity, unitPrice });
     }
     if (items.length === 0) { toastError(t("purchases.addItemsFirst")); return; }
-    const computedTotal = items.reduce((s, it) => s + it.quantity * it.unitPrice, 0);
+    if (invoicePricing.error) { toastError(invoicePricing.error); return; }
+    const computedTotal = invoicePricing.netTotal;
     const paidAmountPayload =
       form.paymentMethod === "CASH"
         ? computedTotal
@@ -384,7 +390,7 @@ export default function PurchasesPage() {
         ? new Date(`${form.orderDate}T12:00:00.000Z`).toISOString()
         : new Date().toISOString();
       if (!editingId && !submitIdempotencyRef.current) submitIdempotencyRef.current = globalThis.crypto.randomUUID();
-      const payload = { ...form, invoiceNumber: form.invoiceNumber.trim() || undefined, orderDate: orderDateIso, paidAmount: paidAmountPayload, items, ...(editingId ? {} : { clientRequestId: submitIdempotencyRef.current }) };
+      const payload = { ...form, invoiceNumber: form.invoiceNumber.trim() || undefined, orderDate: orderDateIso, paidAmount: paidAmountPayload, items, discountType: invoicePricing.discountType, discountValue: invoicePricing.discountValue, shippingCost: invoicePricing.shippingCost, shippingTreasuryId: form.shippingTreasuryId || null, paymentTreasuryId: form.paymentTreasuryId || null, ...(editingId ? {} : { clientRequestId: submitIdempotencyRef.current }) };
       const url = editingId ? `/api/purchases/${editingId}` : "/api/purchases";
       const method = editingId ? "PUT" : "POST";
       const { response, data } = await apiFetch<PurchaseOrder>(url, {
@@ -396,6 +402,9 @@ export default function PurchasesPage() {
       });
       if (!response.ok) { toastError(apiErrorMessage(data as { code?: string; error?: string }, t)); return; }
       toastSuccess(editingId ? t("common.updatedSuccessfully") : t("common.addedSuccessfully"));
+      // Non-blocking warnings (e.g. missing chart of accounts, negative treasury): the invoice is already saved.
+      const savedWarnings = (data as { warnings?: unknown } | null)?.warnings;
+      if (Array.isArray(savedWarnings)) savedWarnings.forEach((w) => { if (typeof w === "string") toastInfo(w); });
       saved = true;
     } catch {
       // apiFetch published the network error; keep the form open for a retry.
@@ -411,7 +420,7 @@ export default function PurchasesPage() {
 
   const resetOrderForm = () => {
     submitIdempotencyRef.current = null;
-    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "" });
+    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
     setItemRows([{ productId: "", quantity: "", unitPrice: "" }]);
     setEditingId(null);
     setShowForm(false);
@@ -442,8 +451,12 @@ export default function PurchasesPage() {
       .map((product) => ({ value: product.id, label: product.name }));
   }, [products, form.companyId, itemRows]);
 
+  // Discount (from the supplier) and shipping (paid by the company) on top of the items subtotal.
+  const invoicePricing = previewPurchaseTotals({ subtotal: orderTotals.grandTotal, discountType: form.discountType, discountValue: form.discountValue, shippingCost: form.shippingCost });
+
+
   const livePurchaseTotals = useMemo(() => {
-    const total = orderTotals.grandTotal;
+    const total = invoicePricing.netTotal;
     const isCredit = form.paymentMethod !== "CASH";
     const paidInput = isCredit
       ? form.paidAmount === "" ? 0 : parseFloat(form.paidAmount) || 0
@@ -458,7 +471,7 @@ export default function PurchasesPage() {
       isOverpaid,
       isCredit,
     };
-  }, [orderTotals.grandTotal, form.paymentMethod, form.paidAmount]);
+  }, [invoicePricing.netTotal, form.paymentMethod, form.paidAmount]);
 
   const livePurchaseIcTotals = useMemo(() => {
     const customerSubtotal = interRows.reduce((sum, row) => {
@@ -522,6 +535,11 @@ export default function PurchasesPage() {
       orderDate: (order.orderDate || order.createdAt || "").slice(0, 10),
       paymentMethod: pm,
       paidAmount: pm === "CASH" ? "" : String(order.paidAmount ?? ""),
+      discountType: order.discountType || "AMOUNT",
+      discountValue: order.discountValue ? String(order.discountValue) : "",
+      shippingCost: order.shippingCost ? String(order.shippingCost) : "",
+      shippingTreasuryId: order.shippingTreasuryId || "",
+      paymentTreasuryId: order.paymentTreasuryId || "",
     });
     setItemRows(
       order.items.length > 0
@@ -805,6 +823,21 @@ export default function PurchasesPage() {
               )}
             </div>
 
+            {livePurchaseTotals.paid > 0 && treasuries.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-700">الخزينة التي يُصرف منها المدفوع للمورد</label>
+                <SearchableSelect
+                  value={form.paymentTreasuryId}
+                  onChange={(v) => setForm((f) => ({ ...f, paymentTreasuryId: v }))}
+                  options={treasuries
+                    .filter((tr) => !form.companyId || tr.companyId === null || tr.companyId === form.companyId)
+                    .map((tr) => ({ value: tr.id, label: tr.name }))}
+                  placeholder="الخزينة الافتراضية إن تُركت فارغة"
+                />
+                <p className="text-xs text-slate-500">الدفعة تسجَّل كحركة صرف حقيقية من الخزينة وفي كشف المورد.</p>
+              </div>
+            )}
+
             {form.paymentMethod !== "CASH" && (
               <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5 text-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center sm:text-start">
@@ -944,6 +977,68 @@ export default function PurchasesPage() {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
               <span className="text-sm font-medium text-sky-700">{t("purchases.itemsCount")}: {orderTotals.itemsCount}</span>
               <span className="text-base font-bold text-sky-800">{t("purchases.grandTotal")}: {orderTotals.grandTotal.toLocaleString()} ج.م</span>
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium text-slate-700">خصم على الفاتورة (من المورد)</label>
+                  <div className="inline-flex overflow-hidden rounded-lg border border-amber-300 text-xs font-semibold">
+                    {(["AMOUNT", "PERCENT"] as const).map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, discountType: type }))}
+                        className={`px-3 py-1 ${form.discountType === type ? "bg-amber-500 text-white" : "bg-white text-amber-800"}`}
+                      >
+                        {type === "AMOUNT" ? "مبلغ" : "نسبة %"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder={form.discountType === "PERCENT" ? "نسبة الخصم %" : "قيمة الخصم"}
+                  value={form.discountValue}
+                  onChange={(e) => setForm((f) => ({ ...f, discountValue: e.target.value }))}
+                  className={inputClass}
+                />
+                <p className="text-xs text-amber-800">يخفض إجمالي الفاتورة ورصيد المورد، ولا يسجل حركة خزينة.</p>
+                {invoicePricing.discountAmount > 0 && (
+                  <p className="text-xs font-bold text-amber-900">قيمة الخصم: {invoicePricing.discountAmount.toLocaleString("ar-EG")} ج.م</p>
+                )}
+              </div>
+              <div className="space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
+                <label className="block text-sm font-medium text-slate-700">مصاريف نقل (تدفعها الشركة)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="مبلغ واحد للفاتورة كلها"
+                  value={form.shippingCost}
+                  onChange={(e) => setForm((f) => ({ ...f, shippingCost: e.target.value }))}
+                  className={inputClass}
+                />
+                {invoicePricing.shippingCost > 0 && treasuries.length > 0 && (
+                  <SearchableSelect
+                    value={form.shippingTreasuryId}
+                    onChange={(v) => setForm((f) => ({ ...f, shippingTreasuryId: v }))}
+                    options={treasuries
+                      .filter((tr) => !form.companyId || tr.companyId === null || tr.companyId === form.companyId)
+                      .map((tr) => ({ value: tr.id, label: tr.name }))}
+                    placeholder="الخزينة التي تدفع منها (الافتراضية إن تُركت فارغة)"
+                  />
+                )}
+                <p className="text-xs text-indigo-800">تضاف لتكلفة الفاتورة ولا تغيّر رصيد المورد، وتخرج من الخزينة.</p>
+              </div>
+            </div>
+            {invoicePricing.error && <p className="mt-2 text-xs font-medium text-red-600">{invoicePricing.error}</p>}
+            <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-3 text-sm sm:grid-cols-4">
+              <div><span className="block text-xs text-slate-500">إجمالي البنود</span><b>{invoicePricing.subtotal.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">الخصم</span><b className="text-amber-700">- {invoicePricing.discountAmount.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">صافي الفاتورة (للمورد)</span><b>{invoicePricing.netTotal.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">التكلفة الكلية (+ النقل {invoicePricing.shippingCost.toLocaleString("ar-EG")})</span><b className="text-indigo-700">{invoicePricing.totalCost.toLocaleString("ar-EG")}</b></div>
             </div>
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
@@ -1215,6 +1310,14 @@ export default function PurchasesPage() {
                 })()}
               </div>
             </div>
+            {((viewingOrder.discountAmount ?? 0) > 0 || (viewingOrder.shippingCost ?? 0) > 0) && (
+              <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-4">
+                <div><span className="block text-xs text-gray-500">الخصم</span><b className="text-amber-700">{(viewingOrder.discountAmount ?? 0).toLocaleString("ar-EG")} ج.م</b></div>
+                <div><span className="block text-xs text-gray-500">صافي الفاتورة (للمورد)</span><b>{(viewingOrder.total ?? 0).toLocaleString("ar-EG")} ج.م</b></div>
+                <div><span className="block text-xs text-gray-500">مصاريف النقل (من الخزينة)</span><b>{(viewingOrder.shippingCost ?? 0).toLocaleString("ar-EG")} ج.م</b></div>
+                <div><span className="block text-xs text-gray-500">التكلفة الكلية</span><b className="text-indigo-700">{((viewingOrder.total ?? 0) + (viewingOrder.shippingCost ?? 0)).toLocaleString("ar-EG")} ج.م</b></div>
+              </div>
+            )}
             <div className="overflow-x-auto rounded-lg border border-gray-200">
               <table className="w-full min-w-[560px]">
                 <thead className="bg-gray-50">
