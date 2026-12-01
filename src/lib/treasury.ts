@@ -210,6 +210,7 @@ export interface PostTreasuryTxInput {
   expenseId?: string | null;
   customerPaymentId?: string | null;
   supplierPaymentId?: string | null;
+  purchaseOrderId?: string | null;
   settlementId?: string | null;
   workshopBookId?: string | null;
   transferGroupId?: string | null;
@@ -614,6 +615,7 @@ export async function postTreasuryTransaction(
       expenseId,
       customerPaymentId,
       supplierPaymentId,
+      purchaseOrderId: input.purchaseOrderId ?? null,
       settlementId: input.settlementId ?? null,
       workshopBookId: input.workshopBookId ?? null,
       transferGroupId: input.transferGroupId ?? null,
