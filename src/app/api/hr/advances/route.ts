@@ -89,8 +89,17 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
 
-    if (!body.employeeId || !body.amount || !body.deductMonth || !body.deductYear) {
-      return NextResponse.json({ error: "Missing required advance fields" }, { status: 400 });
+    const amount = Number(body.amount);
+    const deductMonth = Number(body.deductMonth);
+    const deductYear = Number(body.deductYear);
+    if (!body.employeeId) {
+      return NextResponse.json({ error: "يرجى اختيار الموظف", code: "EMPLOYEE_REQUIRED" }, { status: 400 });
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return NextResponse.json({ error: "يرجى إدخال مبلغ سلفة صحيح أكبر من صفر", code: "INVALID_AMOUNT" }, { status: 400 });
+    }
+    if (!Number.isInteger(deductMonth) || deductMonth < 1 || deductMonth > 12 || !Number.isInteger(deductYear) || deductYear < 2000 || deductYear > 2100) {
+      return NextResponse.json({ error: "شهر أو سنة الخصم غير صحيحة", code: "INVALID_PERIOD" }, { status: 400 });
     }
 
     // The advance belongs to the employee, so the employee's company is the
@@ -105,10 +114,10 @@ async function POST__raw(request: Request) {
     const advance = await requestAdvance({
       companyId,
       employeeId: body.employeeId,
-      amount: parseFloat(body.amount),
-      deductMonth: parseInt(body.deductMonth),
-      deductYear: parseInt(body.deductYear),
-      reason: body.reason || "طلب سلفة موظف",
+      amount,
+      deductMonth,
+      deductYear,
+      reason: String(body.reason ?? "").trim() || "طلب سلفة موظف",
     });
 
     return NextResponse.json(advance, { status: 201 });
