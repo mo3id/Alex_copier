@@ -12,6 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCompanyHrSettings } from "./hr-settings-service";
 import { addMonths, startOfMonth } from "date-fns";
+import { assertOrOverride, withOverrideNote } from "./rule-warning";
 
 export interface RequestAdvanceInput {
   companyId: string;
@@ -21,6 +22,8 @@ export interface RequestAdvanceInput {
   deductYear: number;
   reason: string;
   requestDate?: Date;
+  /** Continue even if business-rule warnings were raised (recorded in reason). */
+  force?: boolean;
 }
 
 export interface CreateLoanInput {
@@ -30,6 +33,7 @@ export interface CreateLoanInput {
   installmentCount: number;
   startDate: Date;
   reason: string;
+  force?: boolean;
 }
 
 // ───────────────────────────────────────────────
@@ -42,21 +46,24 @@ export async function requestAdvance(input: RequestAdvanceInput) {
   });
 
   if (!employee) throw new Error("الموظف غير موجود");
-  if (employee.status !== "ACTIVE") throw new Error("الموظف ليس على رأس العمل");
+  if (!Number.isFinite(input.amount) || input.amount <= 0) throw new Error("يرجى إدخال مبلغ سلفة صحيح أكبر من صفر");
+
+  const warnings: string[] = [];
+  if (employee.status !== "ACTIVE") warnings.push("الموظف ليس على رأس العمل");
 
   const settings = await getCompanyHrSettings(input.companyId);
   if (!employee.baseSalary || employee.baseSalary <= 0) {
-    throw new Error("لا يمكن تسجيل سلفة: الراتب الأساسي للموظف غير محدد (صفر). حدّد راتبه من صفحة الموظفين أولاً");
+    warnings.push("الراتب الأساسي للموظف غير محدد (صفر) فلم يتم التحقق من الحد الأقصى للسلفة");
+  } else {
+    const maxAllowed = (employee.baseSalary * settings.maxAdvancePercentOfSalary) / 100;
+    if (input.amount > maxAllowed) {
+      warnings.push(
+        `المبلغ المطلوب (${input.amount.toLocaleString()} ج.م) يتجاوز الحد الأقصى للسلفة المسموح به (${settings.maxAdvancePercentOfSalary}% من الراتب الأساسي = ${maxAllowed.toLocaleString()} ج.م)`
+      );
+    }
   }
-  const maxAllowed = (employee.baseSalary * settings.maxAdvancePercentOfSalary) / 100;
 
-  if (input.amount > maxAllowed) {
-    throw new Error(
-      `المبلغ المطلوب (${input.amount.toLocaleString()} ج.م) يتجاوز الحد الأقصى للسلفة المسموح به (${settings.maxAdvancePercentOfSalary}% من الراتب الأساسي = ${maxAllowed.toLocaleString()} ج.م)`
-    );
-  }
-
-  // Check if an advance is already requested or approved for the same month/year
+  // Another advance already requested or approved for the same month/year
   const existing = await prisma.employeeAdvance.findFirst({
     where: {
       employeeId: input.employeeId,
@@ -65,10 +72,11 @@ export async function requestAdvance(input: RequestAdvanceInput) {
       status: { in: ["PENDING", "APPROVED", "DEDUCTING"] },
     },
   });
-
   if (existing) {
-    throw new Error(`يوجد سلفة أخرى مسجلة لنفس الموظف لشهر ${input.deductMonth}/${input.deductYear}`);
+    warnings.push(`يوجد سلفة أخرى مسجلة لنفس الموظف لشهر ${input.deductMonth}/${input.deductYear}`);
   }
+
+  assertOrOverride(warnings, input.force);
 
   return prisma.employeeAdvance.create({
     data: {
@@ -78,7 +86,7 @@ export async function requestAdvance(input: RequestAdvanceInput) {
       requestDate: input.requestDate || new Date(),
       deductMonth: input.deductMonth,
       deductYear: input.deductYear,
-      reason: input.reason,
+      reason: withOverrideNote(input.reason, warnings),
       status: "PENDING",
     },
     include: { Employee: true },
@@ -206,33 +214,36 @@ export async function createLoan(input: CreateLoanInput) {
   });
 
   if (!employee) throw new Error("الموظف غير موجود");
-  if (employee.status !== "ACTIVE") throw new Error("الموظف ليس على رأس العمل");
-  if (input.installmentCount <= 0) throw new Error("عدد الأقساط يجب أن يكون أكبر من صفر");
-  if (input.totalAmount <= 0) throw new Error("مبلغ القرض يجب أن يكون أكبر من صفر");
+  if (!Number.isInteger(input.installmentCount) || input.installmentCount <= 0) throw new Error("عدد الأقساط يجب أن يكون أكبر من صفر");
+  if (!Number.isFinite(input.totalAmount) || input.totalAmount <= 0) throw new Error("مبلغ القرض يجب أن يكون أكبر من صفر");
+  if (Number.isNaN(new Date(input.startDate).getTime())) throw new Error("تاريخ بداية القرض غير صحيح");
+
+  const warnings: string[] = [];
+  if (employee.status !== "ACTIVE") warnings.push("الموظف ليس على رأس العمل");
 
   const settings = await getCompanyHrSettings(input.companyId);
 
-  // Check active loans limit
   const activeLoans = await prisma.employeeLoan.count({
     where: {
       employeeId: input.employeeId,
       status: { in: ["APPROVED", "DEDUCTING"] },
     },
   });
-
   if (activeLoans >= settings.maxActiveLoansPerEmployee) {
-    throw new Error(
+    warnings.push(
       `الموظف لديه بالفعل (${activeLoans}) قرض نشط. الحد الأقصى للقروض المتزامنة هو (${settings.maxActiveLoansPerEmployee})`
     );
   }
 
-  // Check maximum loan multiplier
   const maxLoanAllowed = employee.baseSalary * settings.maxLoanSalaryMultiple;
   if (input.totalAmount > maxLoanAllowed) {
-    throw new Error(
+    warnings.push(
       `مبلغ القرض (${input.totalAmount.toLocaleString()} ج.م) يتجاوز الحد المسموح به (${settings.maxLoanSalaryMultiple} أضعاف الراتب الأساسي = ${maxLoanAllowed.toLocaleString()} ج.م)`
     );
   }
+
+  assertOrOverride(warnings, input.force);
+  const loanReason = withOverrideNote(input.reason, warnings);
 
   const installmentData = calculateInstallments(input.totalAmount, input.installmentCount, input.startDate);
   const baseMonthly = installmentData[0]?.amount || 0;
@@ -246,7 +257,7 @@ export async function createLoan(input: CreateLoanInput) {
         installmentCount: input.installmentCount,
         monthlyAmount: baseMonthly,
         startDate: input.startDate,
-        reason: input.reason,
+        reason: loanReason,
         status: "PENDING",
       },
     });
