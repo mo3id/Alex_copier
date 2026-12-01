@@ -2,7 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
-import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
+import { employeeCrossCompanyResponse } from "@/lib/services/hr/company-scope";
 
 async function GET__raw(
   _request: Request,
@@ -36,7 +36,7 @@ async function GET__raw(
       return NextResponse.json({ error: "الموظف غير موجود" }, { status: 404 });
     }
 
-    const denied = crossCompanyResponse(actor, employee.companyId);
+    const denied = employeeCrossCompanyResponse(actor, employee.companyId);
     if (denied) return denied;
 
     return NextResponse.json(employee);
@@ -68,7 +68,7 @@ async function PUT__raw(
       return NextResponse.json({ error: "الموظف غير موجود" }, { status: 404 });
     }
 
-    const denied = crossCompanyResponse(actor, existing.companyId);
+    const denied = employeeCrossCompanyResponse(actor, existing.companyId);
     if (denied) return denied;
 
     let companyId = existing.companyId;
@@ -77,12 +77,14 @@ async function PUT__raw(
       if (!requestedCompanyId) {
         return NextResponse.json({ error: "الشركة مطلوبة", code: "COMPANY_REQUIRED" }, { status: 400 });
       }
-      const targetCompany = await prisma.company.findUnique({
-        where: { id: requestedCompanyId },
-        select: { id: true },
-      });
-      if (!targetCompany) {
-        return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
+      if (requestedCompanyId !== existing.companyId) {
+        const targetCompany = await prisma.company.findUnique({
+          where: { id: requestedCompanyId },
+          select: { id: true },
+        });
+        if (!targetCompany) {
+          return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
+        }
       }
       companyId = requestedCompanyId;
     }
@@ -90,21 +92,9 @@ async function PUT__raw(
     const nullable = (v: unknown, fallback: string | null | undefined) =>
       v === undefined ? fallback : v === "" || v === null ? null : String(v);
 
-    const newBaseSalary = body.baseSalary !== undefined ? parseFloat(body.baseSalary) : existing.baseSalary;
-
-    // Track salary history if baseSalary changed
-    if (newBaseSalary !== existing.baseSalary) {
-      await prisma.employeeSalaryHistory.create({
-        data: {
-          employeeId: id,
-          oldBaseSalary: existing.baseSalary,
-          newBaseSalary,
-          effectiveDate: new Date(),
-          reason: body.salaryChangeReason || "تعديل الراتب الأساسي",
-          changedBy: actor.id,
-        },
-      });
-    }
+    const parsedSalary =
+      body.baseSalary !== undefined ? parseFloat(String(body.baseSalary)) : existing.baseSalary;
+    const newBaseSalary = Number.isFinite(parsedSalary) ? parsedSalary : existing.baseSalary;
 
     const updated = await prisma.employee.update({
       where: { id },
@@ -134,15 +124,34 @@ async function PUT__raw(
       },
     });
 
-    await prisma.approvalLog.create({
-      data: {
-        userId: actor.id,
-        action: "UPDATE",
-        entityType: "Employee",
-        entityId: id,
-        notes: `Updated employee ${updated.fullName} (${updated.code})`,
-      },
-    });
+    const logNote =
+      companyId !== existing.companyId
+        ? `Updated employee ${updated.fullName} (${updated.code}) and moved company`
+        : `Updated employee ${updated.fullName} (${updated.code})`;
+
+    await Promise.all([
+      newBaseSalary !== existing.baseSalary
+        ? prisma.employeeSalaryHistory.create({
+            data: {
+              employeeId: id,
+              oldBaseSalary: existing.baseSalary,
+              newBaseSalary,
+              effectiveDate: new Date(),
+              reason: body.salaryChangeReason || "تعديل الراتب الأساسي",
+              changedBy: actor.id,
+            },
+          })
+        : Promise.resolve(),
+      prisma.approvalLog.create({
+        data: {
+          userId: actor.id,
+          action: "UPDATE",
+          entityType: "Employee",
+          entityId: id,
+          notes: logNote,
+        },
+      }),
+    ]);
 
     return NextResponse.json(updated);
   } catch (error) {
@@ -172,7 +181,7 @@ async function DELETE__raw(
       return NextResponse.json({ error: "الموظف غير موجود" }, { status: 404 });
     }
 
-    const denied = crossCompanyResponse(actor, existing.companyId);
+    const denied = employeeCrossCompanyResponse(actor, existing.companyId);
     if (denied) return denied;
 
     await prisma.employee.delete({ where: { id } });

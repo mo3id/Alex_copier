@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
+import {
+  canActOnCompany,
+  canViewCompanyReport,
+  isGroupLevelActor,
+  reportCompanyIds,
+  type CompanyScopedActor,
+} from "@/lib/company-scope";
 
 /**
  * Company scoping for the HR module.
@@ -34,6 +40,55 @@ export function crossCompanyResponse(
     );
   }
   return null;
+}
+
+/**
+ * Employees list respects explicit multi-company grants (`UserCompanyAccess`),
+ * so accounts such as group accountants or multi-company HR managers see
+ * employees across all granted companies and must also be able to create,
+ * view, update, transfer, and remove those employees.
+ */
+export function canActOnEmployeeCompany(
+  actor: CompanyScopedActor,
+  companyId: string | null | undefined
+): boolean {
+  if (!companyId) return true;
+  if (isGroupLevelActor(actor)) return true;
+  return canViewCompanyReport(actor, companyId);
+}
+
+/**
+ * 403 when an employee belongs to a company outside the actor's allowed
+ * home company / `UserCompanyAccess` companies.
+ */
+export function employeeCrossCompanyResponse(
+  actor: CompanyScopedActor,
+  companyId: string | null | undefined
+): NextResponse | null {
+  if (!canActOnEmployeeCompany(actor, companyId)) {
+    return NextResponse.json(
+      { error: "هذا السجل يخص شركة أخرى", code: "CROSS_COMPANY" },
+      { status: 403 },
+    );
+  }
+  return null;
+}
+
+/**
+ * Resolves the target companyId when creating an employee, allowing multi-company
+ * actors (e.g. via `UserCompanyAccess`) to choose any of their granted companies.
+ */
+export function resolveEmployeeCompanyId(
+  actor: CompanyScopedActor,
+  requested?: string | null
+): string | null {
+  const trimmed = requested?.trim() || null;
+  if (isGroupLevelActor(actor)) return trimmed || actor.companyId || null;
+
+  const allowed = reportCompanyIds(actor);
+  if (allowed === null) return trimmed || actor.companyId || null;
+  if (trimmed && allowed.includes(trimmed)) return trimmed;
+  return allowed[0] ?? actor.companyId ?? trimmed ?? null;
 }
 
 /**

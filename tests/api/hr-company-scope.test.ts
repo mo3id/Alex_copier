@@ -1,4 +1,4 @@
-﻿import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Company scoping inside the HR module.
@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       findMany: vi.fn(),
+      create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
@@ -479,5 +480,157 @@ describe("HR API — company scoping", () => {
     expect(mocks.db.employee.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ companyId: { in: ["c1", "c2", "c3"] } }) }),
     );
+  });
+
+  it("allows an actor with UserCompanyAccess to edit and move an employee between granted companies", async () => {
+    const scopedAccountant = {
+      id: "user-hatem",
+      role: "ACCOUNTANT",
+      companyId: "c1",
+      companyAccessIds: ["c1", "c2", "c3"],
+    };
+    mocks.requireAuth.mockResolvedValue(scopedAccountant);
+    mocks.requireAction.mockResolvedValue(scopedAccountant);
+    mocks.db.employee.findUnique.mockResolvedValue({
+      id: "emp-c2",
+      companyId: "c2",
+      fullName: "Before",
+      code: "EMP-010",
+      baseSalary: 3000,
+    });
+    mocks.db.company.findUnique.mockResolvedValue({ id: "c3" });
+    mocks.db.employee.update.mockResolvedValue({
+      id: "emp-c2",
+      companyId: "c3",
+      fullName: "After",
+      code: "EMP-010",
+    });
+
+    const res = await employeeById.PUT(
+      POST({ fullName: "After", companyId: "c3", baseSalary: 3000 }),
+      params("emp-c2"),
+    );
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).companyId).toBe("c3");
+    expect(mocks.db.company.findUnique).toHaveBeenCalledWith({
+      where: { id: "c3" },
+      select: { id: true },
+    });
+    expect(mocks.db.employee.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ companyId: "c3" }) }),
+    );
+  });
+
+  it("skips target company DB lookup when editing an employee in the same company", async () => {
+    const scopedAccountant = {
+      id: "user-hatem",
+      role: "ACCOUNTANT",
+      companyId: "c1",
+      companyAccessIds: ["c1", "c2", "c3"],
+    };
+    mocks.requireAuth.mockResolvedValue(scopedAccountant);
+    mocks.requireAction.mockResolvedValue(scopedAccountant);
+    mocks.db.employee.findUnique.mockResolvedValue({
+      id: "emp-c2",
+      companyId: "c2",
+      fullName: "Before",
+      code: "EMP-010",
+      baseSalary: 3000,
+    });
+    mocks.db.employee.update.mockResolvedValue({
+      id: "emp-c2",
+      companyId: "c2",
+      fullName: "After",
+      code: "EMP-010",
+    });
+
+    const res = await employeeById.PUT(
+      POST({ fullName: "After", companyId: "c2", baseSalary: 3000 }),
+      params("emp-c2"),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mocks.db.company.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("refuses editing an employee outside the actor's UserCompanyAccess companies", async () => {
+    const scopedAccountant = {
+      id: "user-limited",
+      role: "ACCOUNTANT",
+      companyId: "c1",
+      companyAccessIds: ["c1", "c2"],
+    };
+    mocks.requireAuth.mockResolvedValue(scopedAccountant);
+    mocks.requireAction.mockResolvedValue(scopedAccountant);
+    mocks.db.employee.findUnique.mockResolvedValue({
+      id: "emp-c3",
+      companyId: "c3",
+      fullName: "Protected",
+    });
+
+    const res = await employeeById.PUT(POST({ fullName: "Hacked" }), params("emp-c3"));
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("CROSS_COMPANY");
+    expect(mocks.db.employee.update).not.toHaveBeenCalled();
+  });
+
+  it("allows an actor with UserCompanyAccess to create an employee in a granted company", async () => {
+    const scopedAccountant = {
+      id: "user-hatem",
+      role: "ACCOUNTANT",
+      companyId: "c1",
+      companyAccessIds: ["c1", "c2", "c3"],
+    };
+    mocks.requireAuth.mockResolvedValue(scopedAccountant);
+    mocks.requireAction.mockResolvedValue(scopedAccountant);
+    mocks.db.employee.findUnique.mockResolvedValue(null);
+    mocks.db.employee.create.mockResolvedValue({
+      id: "emp-new",
+      code: "EMP-099",
+      fullName: "New Emp",
+      companyId: "c2",
+    });
+
+    const res = await employees.POST(
+      POST({
+        code: "EMP-099",
+        fullName: "New Emp",
+        hireDate: "2026-12-01",
+        companyId: "c2",
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(mocks.db.employee.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ companyId: "c2" }),
+      }),
+    );
+  });
+
+  it("refuses creating an employee in a company outside UserCompanyAccess", async () => {
+    const scopedAccountant = {
+      id: "user-hatem",
+      role: "ACCOUNTANT",
+      companyId: "c1",
+      companyAccessIds: ["c1", "c2"],
+    };
+    mocks.requireAuth.mockResolvedValue(scopedAccountant);
+    mocks.requireAction.mockResolvedValue(scopedAccountant);
+
+    const res = await employees.POST(
+      POST({
+        code: "EMP-100",
+        fullName: "Blocked Emp",
+        hireDate: "2026-12-01",
+        companyId: "c9",
+      }),
+    );
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("CROSS_COMPANY");
+    expect(mocks.db.employee.create).not.toHaveBeenCalled();
   });
 });

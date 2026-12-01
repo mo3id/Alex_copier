@@ -5,7 +5,15 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
 import { EMPLOYMENT_STATUSES } from "@/lib/hr/hr-statuses";
-import { canViewCompanyReport, companyScopeFilter, reportCompanyIds, resolveCompanyId } from "@/lib/company-scope";
+import {
+  canViewCompanyReport,
+  companyScopeFilter,
+  reportCompanyIds,
+} from "@/lib/company-scope";
+import {
+  employeeCrossCompanyResponse,
+  resolveEmployeeCompanyId,
+} from "@/lib/services/hr/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -27,11 +35,11 @@ async function GET__raw(request: Request) {
     const requestedCompanyId = searchParams.get("companyId");
     let scopeCompanyId: string | { in: string[] } | undefined;
 
-    if (requestedCompanyId === "all") {
+    if (!requestedCompanyId || requestedCompanyId === "all") {
       const allowed = reportCompanyIds(actor);
       if (allowed && allowed.length === 1) scopeCompanyId = allowed[0];
       else if (allowed) scopeCompanyId = { in: allowed };
-    } else if (requestedCompanyId && canViewCompanyReport(actor, requestedCompanyId)) {
+    } else if (canViewCompanyReport(actor, requestedCompanyId)) {
       scopeCompanyId = requestedCompanyId;
     } else {
       const fallback = companyScopeFilter(actor, requestedCompanyId);
@@ -100,7 +108,12 @@ async function POST__raw(request: Request) {
       notes,
     } = body;
 
-    const companyId = resolveCompanyId(actor, body.companyId);
+    const requestedCompanyId = typeof body.companyId === "string" ? body.companyId.trim() : body.companyId;
+    if (requestedCompanyId) {
+      const denied = employeeCrossCompanyResponse(actor, requestedCompanyId);
+      if (denied) return denied;
+    }
+    const companyId = resolveEmployeeCompanyId(actor, requestedCompanyId);
 
     if (!code || !fullName || !hireDate || !companyId) {
       return NextResponse.json(

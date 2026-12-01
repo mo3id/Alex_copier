@@ -52,6 +52,7 @@ function EmployeesContent() {
   const [companies, setCompanies] = useState<Company[]>([]);
   
   const [loading, setLoading] = useState(true);
+  const [fetchingEmployees, setFetchingEmployees] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
@@ -82,61 +83,65 @@ function EmployeesContent() {
     notes: "",
   });
 
-  // A promise chain rather than `async`/`await`: the mount effect calls this, and
-  // a direct async call from an effect body is a second synchronous render pass
-  // (the `setState`-in-effect rule). Here every state change lands in a
-  // callback, so the first paint happens once.
+  // Promise chains rather than `async`/`await`: the mount/filter effects call
+  // these directly, avoiding synchronous `setState`-in-effect passes while
+  // letting click/submit handlers toggle `fetchingEmployees`.
   //
-  // `loading` already starts true, so only the reload path flips it on; doing it
-  // here instead would set state synchronously inside the mount effect.
-  //
-  // Request sequencing: `reqRef` discards STALE responses. When the company
-  // tab (or filters) change, a slower in-flight request must not overwrite the
-  // result of a newer one — that race made data flicker / disappear. Only the
-  // latest request is allowed to setState.
+  // Request sequencing: `reqRef` discards stale responses so rapid company
+  // tab switches can never overwrite newer results.
   const reqRef = useRef(0);
-  const fetchData = useCallback((companyId = companyFilter) => {
+  const fetchEmployees = useCallback((companyId: string) => {
     const reqId = ++reqRef.current;
     const employeesUrl = companyId
       ? `/api/hr/employees?companyId=${encodeURIComponent(companyId)}`
       : "/api/hr/employees?companyId=all";
-    Promise.all([
-      fetch(employeesUrl),
-      fetch("/api/hr/job-titles"),
-      fetch("/api/companies"),
-    ])
-      .then(async ([empRes, jtRes, compRes]) => {
-        // Parse bodies first; ignore everything if a newer request started.
-        const [empData, jtData, compData] = await Promise.all([
-          empRes.ok ? empRes.json() : null,
-          jtRes.ok ? jtRes.json() : null,
-          compRes.ok ? compRes.json() : null,
-        ]);
-        if (reqId !== reqRef.current) return; // stale response — discard
+    fetch(employeesUrl)
+      .then(async (empRes) => {
+        const empData = empRes.ok ? await empRes.json() : null;
+        if (reqId !== reqRef.current) return;
         if (empRes.ok && Array.isArray(empData)) setEmployees(empData);
-        if (jtRes.ok && Array.isArray(jtData)) setJobTitles(jtData);
-        if (compRes.ok && Array.isArray(compData)) setCompanies(compData);
       })
       .catch((err: unknown) => {
-        if (reqId !== reqRef.current) return; // stale failure — ignore
+        if (reqId !== reqRef.current) return;
         console.error("Error loading employees:", err);
         toastError(t("hr.employees.toastLoadFailed"));
       })
       .finally(() => {
-        if (reqId === reqRef.current) setLoading(false);
+        if (reqId === reqRef.current) {
+          setLoading(false);
+          setFetchingEmployees(false);
+        }
       });
-  }, [companyFilter, t, toastError]);
+  }, [t, toastError]);
 
-  // Refetches after a save or a delete, where the list should show its spinner
-  // again.
-  const reload = (companyId?: string) => {
-    setLoading(true);
-    fetchData(companyId);
+  const fetchLookups = useCallback(() => {
+    Promise.all([fetch("/api/hr/job-titles"), fetch("/api/companies")])
+      .then(async ([jtRes, compRes]) => {
+        const [jtData, compData] = await Promise.all([
+          jtRes.ok ? jtRes.json() : null,
+          compRes.ok ? compRes.json() : null,
+        ]);
+        if (jtRes.ok && Array.isArray(jtData)) setJobTitles(jtData);
+        if (compRes.ok && Array.isArray(compData)) setCompanies(compData);
+      })
+      .catch((err: unknown) => {
+        console.error("Error loading employee lookups:", err);
+      });
+  }, []);
+
+  const refreshAll = () => {
+    setFetchingEmployees(true);
+    fetchLookups();
+    fetchEmployees(companyFilter);
   };
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    fetchLookups();
+  }, [fetchLookups]);
+
+  useEffect(() => {
+    fetchEmployees(companyFilter);
+  }, [companyFilter, fetchEmployees]);
 
   const openAddModal = () => {
     setEditingEmployee(null);
@@ -156,7 +161,7 @@ function EmployeesContent() {
       baseSalary: "0",
       jobTitleId: jobTitles[0]?.id || "",
       shiftId: "",
-      companyId: companies[0]?.id || "",
+      companyId: companyFilter || companies[0]?.id || "",
       notes: "",
     });
     setShowModal(true);
@@ -223,9 +228,17 @@ function EmployeesContent() {
           editingEmployee && data.companyId && data.companyId !== editingEmployee.companyId
             ? data.companyId
             : undefined;
-        if (movedCompanyId) setCompanyFilter(movedCompanyId);
         setShowModal(false);
-        reload(movedCompanyId ?? companyFilter);
+        const shouldSwitchTab = Boolean(
+          movedCompanyId && companyFilter && companyFilter !== movedCompanyId,
+        );
+        setFetchingEmployees(true);
+        if (shouldSwitchTab && movedCompanyId) {
+          setPage(1);
+          setCompanyFilter(movedCompanyId);
+        } else {
+          fetchEmployees(companyFilter);
+        }
       } catch (err) {
         setFormError(errorMessage(err, t("hr.employees.toastUnexpected")));
       }
@@ -243,11 +256,25 @@ function EmployeesContent() {
       const res = await fetch(`/api/hr/employees/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error(t("hr.employees.toastDeleteFailed"));
       toastSuccess(t("hr.employees.toastDeleted"));
-      reload();
+      setFetchingEmployees(true);
+      fetchEmployees(companyFilter);
     } catch (err) {
       toastError(errorMessage(err, t("hr.employees.toastDeleteError")));
     }
   };
+
+  const companyNameMap = useMemo(
+    () => new Map(companies.map((c) => [c.id, c.name])),
+    [companies],
+  );
+
+  const availableJobTitles = useMemo(() => {
+    const currentJobTitle = editingEmployee?.JobTitle;
+    if (!currentJobTitle || jobTitles.some((j) => j.id === currentJobTitle.id)) {
+      return jobTitles;
+    }
+    return [...jobTitles, currentJobTitle];
+  }, [editingEmployee, jobTitles]);
 
   const filtered = employees.filter((emp) => {
     const matchesSearch =
@@ -292,7 +319,7 @@ function EmployeesContent() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <RefreshButton onRefresh={fetchData} refreshing={loading} />
+          <RefreshButton onRefresh={refreshAll} refreshing={loading || fetchingEmployees} />
           <ExportButton
             filename="employees_export"
             getExport={() => ({
@@ -330,7 +357,12 @@ function EmployeesContent() {
       <CompanyTabs
         companies={companies}
         value={companyFilter}
-        onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+        onChange={(v) => {
+          if (v === companyFilter) return;
+          setFetchingEmployees(true);
+          setCompanyFilter(v);
+          setPage(1);
+        }}
         loading={loading}
       />
 
@@ -370,11 +402,11 @@ function EmployeesContent() {
                 <th className="p-3 font-semibold text-center">{t("hr.employees.thActions")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className={`divide-y divide-gray-100 transition-opacity ${fetchingEmployees ? "opacity-60" : ""}`}>
               {paginated.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="p-8 text-center text-gray-500">
-                    {t("hr.employees.noMatch")}
+                    {fetchingEmployees ? t("common.loading") : t("hr.employees.noMatch")}
                   </td>
                 </tr>
               ) : (
@@ -394,7 +426,7 @@ function EmployeesContent() {
                     </td>
                     <td className="p-3">
                       <div className="text-gray-900 font-medium">
-                        {companies.find((c) => c.id === emp.companyId)?.name || "-"}
+                        {companyNameMap.get(emp.companyId) || "-"}
                       </div>
                     </td>
                     <td className="p-3">
@@ -589,7 +621,7 @@ function EmployeesContent() {
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">{t("hr.employees.noTitle")}</option>
-                  {jobTitles.map((j) => (
+                  {availableJobTitles.map((j) => (
                     <option key={j.id} value={j.id}>
                       {j.titleAr || j.title}
                     </option>

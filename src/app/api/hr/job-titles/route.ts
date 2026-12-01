@@ -3,7 +3,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { Prisma } from "@/generated/prisma/client";
-import { companyScopeFilter, resolveCompanyId } from "@/lib/company-scope";
+import {
+  canViewCompanyReport,
+  companyScopeFilter,
+  reportCompanyIds,
+  resolveCompanyId,
+} from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -18,8 +23,18 @@ async function GET__raw(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const where: Prisma.JobTitleWhereInput = {};
-    const scopeCompanyId = companyScopeFilter(actor, searchParams.get("companyId"));
-    if (scopeCompanyId) where.companyId = scopeCompanyId;
+    const requestedCompanyId = searchParams.get("companyId");
+    const allowed = reportCompanyIds(actor);
+
+    if (!requestedCompanyId || requestedCompanyId === "all") {
+      if (allowed && allowed.length === 1) where.companyId = allowed[0];
+      else if (allowed) where.companyId = { in: allowed };
+    } else if (canViewCompanyReport(actor, requestedCompanyId)) {
+      where.companyId = requestedCompanyId;
+    } else {
+      const scopeCompanyId = companyScopeFilter(actor, requestedCompanyId);
+      if (scopeCompanyId) where.companyId = scopeCompanyId;
+    }
 
     const titles = await prisma.jobTitle.findMany({
       where,
