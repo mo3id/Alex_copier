@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/prisma-errors";
 import { formatEgyptDateISO, getEgyptMonth, getEgyptYear } from "@/lib/datetime";
 import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
+import RuleWarningBanner from "@/components/RuleWarningBanner";
 import SearchableSelect from "@/components/SearchableSelect";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
@@ -267,6 +268,8 @@ export default function ComprehensivePayrollPage() {
   const [loadingLoans, setLoadingLoans] = useState(false);
   const [loansSubTab, setLoansSubTab] = useState<"advances" | "loans">("advances");
 
+  const [ruleWarn, setRuleWarn] = useState<{ kind: "advance" | "loan" | "bonus" | "penalty"; messages: string[] } | null>(null);
+  const [ruleBusy, setRuleBusy] = useState(false);
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [advEmployeeId, setAdvEmployeeId] = useState("");
   const [advAmount, setAdvAmount] = useState("");
@@ -398,7 +401,7 @@ export default function ComprehensivePayrollPage() {
       setLoadingSettings(true);
       const res = await fetch("/api/hr/settings");
       if (res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         setSettings(data.settings);
         setAccounts(data.accounts || []);
         setMappingValidation(data.mappingValidation);
@@ -456,7 +459,7 @@ export default function ComprehensivePayrollPage() {
           }),
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "فشل احتساب مسير الرواتب");
 
         toastSuccess("تم احتساب مسير الرواتب بنجاح");
@@ -481,7 +484,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "approve", runId }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل اعتماد الكشف");
 
       toastSuccess("تم اعتماد كشف الرواتب بنجاح");
@@ -505,7 +508,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "lock", runId }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل قفل الكشف");
 
       toastSuccess("تم قفل كشف الرواتب وتوليد القيد المحاسبي بنجاح!");
@@ -529,7 +532,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "disburse", runId }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل صرف الرواتب");
 
       toastSuccess("تم صرف رواتب الكشف وتوليد القيد النقدي بنجاح");
@@ -556,17 +559,19 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   // ADVANCES & LOANS ACTIONS
   // ─────────────────────────────────────────────
-  const handleRequestAdvance = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRequestAdvance = async (e?: React.FormEvent, force = false) => {
+    e?.preventDefault();
     if (!advEmployeeId) {
       toastError("يرجى اختيار الموظف أولاً");
       return;
     }
+    setRuleBusy(true);
     try {
       const res = await fetch("/api/hr/advances", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(force ? { force: true } : {}),
           employeeId: advEmployeeId,
           amount: parseFloat(advAmount),
           deductMonth: Number(advMonth),
@@ -574,9 +579,14 @@ export default function ComprehensivePayrollPage() {
           reason: advReason,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data?.code === "RULE_WARNING") {
+        setRuleWarn({ kind: "advance", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "فشل تسجيل طلب السلفة");
 
+      setRuleWarn(null);
       toastSuccess("تم تسجيل طلب السلفة بنجاح");
       setShowAdvanceModal(false);
       setAdvAmount("");
@@ -584,6 +594,8 @@ export default function ComprehensivePayrollPage() {
       fetchLoansAndAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+    } finally {
+      setRuleBusy(false);
     }
   };
 
@@ -603,7 +615,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, action }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} السلفة`);
 
       toastSuccess(`تم ${actionLabel} السلفة بنجاح`);
@@ -627,7 +639,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: adv.id, action: "repay" }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل تسجيل سداد السلفة");
 
       toastSuccess(`تم تسجيل سداد السلفة (${adv.amount.toLocaleString()} ج.م) نقداً بنجاح وإغلاقها`);
@@ -637,17 +649,19 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handleCreateLoan = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateLoan = async (e?: React.FormEvent, force = false) => {
+    e?.preventDefault();
     if (!loanEmployeeId) {
       toastError("يرجى اختيار الموظف أولاً");
       return;
     }
+    setRuleBusy(true);
     try {
       const res = await fetch("/api/hr/loans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(force ? { force: true } : {}),
           employeeId: loanEmployeeId,
           totalAmount: parseFloat(loanAmount),
           installmentCount: parseInt(loanCount),
@@ -655,9 +669,14 @@ export default function ComprehensivePayrollPage() {
           reason: loanReason,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data?.code === "RULE_WARNING") {
+        setRuleWarn({ kind: "loan", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "فشل إنشاء القرض");
 
+      setRuleWarn(null);
       toastSuccess("تم إنشاء القرض وتوليد جدول الأقساط أوتوماتيكياً بنجاح");
       setShowLoanModal(false);
       setLoanAmount("");
@@ -665,6 +684,8 @@ export default function ComprehensivePayrollPage() {
       fetchLoansAndAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+    } finally {
+      setRuleBusy(false);
     }
   };
 
@@ -682,7 +703,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ loanId, action }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} القرض`);
 
       toastSuccess(`تم ${actionLabel} القرض بنجاح`);
@@ -706,7 +727,7 @@ export default function ComprehensivePayrollPage() {
           reason: postponeReason,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل تأجيل القسط");
 
       toastSuccess("تم تأجيل القسط وإضافة قسط بديل في نهاية الجدول بنجاح");
@@ -740,7 +761,7 @@ export default function ComprehensivePayrollPage() {
           installmentId,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل السداد المبكر");
 
       toastSuccess("تم سداد القسط بنجاح");
@@ -780,7 +801,7 @@ export default function ComprehensivePayrollPage() {
           installmentId: nextInst.id,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل سداد القسط");
 
       toastSuccess(`تم سداد القسط رقم ${nextInst.installmentNo} (${nextInst.amount.toLocaleString()} ج.م) بنجاح`);
@@ -820,7 +841,7 @@ export default function ComprehensivePayrollPage() {
           loanId: loan.id,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل سداد كامل القرض");
 
       toastSuccess(`تم سداد كامل المتبقي من القرض (${remainingAmount.toLocaleString()} ج.م) وإغلاقه بنجاح`);
@@ -838,17 +859,19 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   // BONUSES & PENALTIES ACTIONS
   // ─────────────────────────────────────────────
-  const handleCreateBonus = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateBonus = async (e?: React.FormEvent, force = false) => {
+    e?.preventDefault();
     if (!bonusEmployeeId) {
       toastError("يرجى اختيار الموظف أولاً");
       return;
     }
+    setRuleBusy(true);
     try {
       const res = await fetch("/api/hr/bonuses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(force ? { force: true } : {}),
           employeeId: bonusEmployeeId,
           title: bonusTitle,
           bonusType,
@@ -860,9 +883,14 @@ export default function ComprehensivePayrollPage() {
           reason: bonusReason,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data?.code === "RULE_WARNING") {
+        setRuleWarn({ kind: "bonus", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "فشل تسجيل المكافأة");
 
+      setRuleWarn(null);
       toastSuccess("تم تسجيل المكافأة بنجاح");
       setShowBonusModal(false);
       setBonusTitle("");
@@ -871,6 +899,8 @@ export default function ComprehensivePayrollPage() {
       fetchBonusesAndPenalties();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+    } finally {
+      setRuleBusy(false);
     }
   };
 
@@ -888,7 +918,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, action }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} المكافأة`);
 
       toastSuccess(`تم ${actionLabel} المكافأة بنجاح`);
@@ -898,17 +928,19 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handleCreatePenalty = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreatePenalty = async (e?: React.FormEvent, force = false) => {
+    e?.preventDefault();
     if (!penaltyEmployeeId) {
       toastError("يرجى اختيار الموظف أولاً");
       return;
     }
+    setRuleBusy(true);
     try {
       const res = await fetch("/api/hr/penalties", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          ...(force ? { force: true } : {}),
           employeeId: penaltyEmployeeId,
           title: penaltyTitle,
           penaltyType,
@@ -920,9 +952,14 @@ export default function ComprehensivePayrollPage() {
           reason: penaltyReason,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data?.code === "RULE_WARNING") {
+        setRuleWarn({ kind: "penalty", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "فشل تسجيل الجزاء");
 
+      setRuleWarn(null);
       toastSuccess("تم تسجيل الجزاء بنجاح");
       setShowPenaltyModal(false);
       setPenaltyTitle("");
@@ -931,6 +968,8 @@ export default function ComprehensivePayrollPage() {
       fetchBonusesAndPenalties();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+    } finally {
+      setRuleBusy(false);
     }
   };
 
@@ -948,7 +987,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, action }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} الجزاء`);
 
       toastSuccess(`تم ${actionLabel} الجزاء بنجاح`);
@@ -972,7 +1011,7 @@ export default function ComprehensivePayrollPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل حفظ الإعدادات");
 
       toastSuccess("تم تحديث سياسات وإعدادات الـ HR والربط المحاسبي بنجاح");
@@ -2355,10 +2394,16 @@ export default function ComprehensivePayrollPage() {
       {/* ───────────────────────────────────────────── */}
       <FormModal
         open={showAdvanceModal}
-        onClose={() => setShowAdvanceModal(false)}
+        onClose={() => { setShowAdvanceModal(false); setRuleWarn(null); }}
         title="طلب سلفة موظف جديدة"
       >
-        <form onSubmit={handleRequestAdvance} className="space-y-4">
+        <form onSubmit={(e) => handleRequestAdvance(e)} className="space-y-4">
+          <RuleWarningBanner
+            messages={ruleWarn?.kind === "advance" ? ruleWarn.messages : []}
+            busy={ruleBusy}
+            onContinue={() => handleRequestAdvance(undefined, true)}
+            onDismiss={() => setRuleWarn(null)}
+          />
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
             <SearchableSelect
@@ -2451,10 +2496,16 @@ export default function ComprehensivePayrollPage() {
       {/* ───────────────────────────────────────────── */}
       <FormModal
         open={showLoanModal}
-        onClose={() => setShowLoanModal(false)}
+        onClose={() => { setShowLoanModal(false); setRuleWarn(null); }}
         title="إنشاء قرض مجدول وتوليد الأقساط"
       >
-        <form onSubmit={handleCreateLoan} className="space-y-4">
+        <form onSubmit={(e) => handleCreateLoan(e)} className="space-y-4">
+          <RuleWarningBanner
+            messages={ruleWarn?.kind === "loan" ? ruleWarn.messages : []}
+            busy={ruleBusy}
+            onContinue={() => handleCreateLoan(undefined, true)}
+            onDismiss={() => setRuleWarn(null)}
+          />
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
             <SearchableSelect
@@ -2748,10 +2799,16 @@ export default function ComprehensivePayrollPage() {
       {/* ───────────────────────────────────────────── */}
       <FormModal
         open={showBonusModal}
-        onClose={() => setShowBonusModal(false)}
+        onClose={() => { setShowBonusModal(false); setRuleWarn(null); }}
         title="إضافة مكافأة أو حافز لموظف"
       >
-        <form onSubmit={handleCreateBonus} className="space-y-4">
+        <form onSubmit={(e) => handleCreateBonus(e)} className="space-y-4">
+          <RuleWarningBanner
+            messages={ruleWarn?.kind === "bonus" ? ruleWarn.messages : []}
+            busy={ruleBusy}
+            onContinue={() => handleCreateBonus(undefined, true)}
+            onDismiss={() => setRuleWarn(null)}
+          />
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
             <SearchableSelect
@@ -2879,10 +2936,16 @@ export default function ComprehensivePayrollPage() {
       {/* ───────────────────────────────────────────── */}
       <FormModal
         open={showPenaltyModal}
-        onClose={() => setShowPenaltyModal(false)}
+        onClose={() => { setShowPenaltyModal(false); setRuleWarn(null); }}
         title="تسجيل جزاء أو خصم إداري لموظف"
       >
-        <form onSubmit={handleCreatePenalty} className="space-y-4">
+        <form onSubmit={(e) => handleCreatePenalty(e)} className="space-y-4">
+          <RuleWarningBanner
+            messages={ruleWarn?.kind === "penalty" ? ruleWarn.messages : []}
+            busy={ruleBusy}
+            onContinue={() => handleCreatePenalty(undefined, true)}
+            onDismiss={() => setRuleWarn(null)}
+          />
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
             <SearchableSelect
