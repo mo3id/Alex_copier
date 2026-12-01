@@ -895,12 +895,21 @@ model PurchaseOrder {
   paymentMethod   PaymentMethod       @default(CREDIT)
   paymentStatus   PaymentStatus       @default(PENDING)
   paidAmount      Float               @default(0)
+  // Invoice-level discount from the supplier. `total` is already net of it.
+  discountType    String?
+  discountValue   Float               @default(0)
+  discountAmount  Float               @default(0)
+  // Company-paid transport cost: not part of `total` (supplier balance), added to the invoice cost.
+  shippingCost       Float            @default(0)
+  shippingTreasuryId String?
+  paymentTreasuryId  String?
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
   company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
   supplier  Supplier            @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   items     PurchaseOrderItem[]
+  treasuryTransactions TreasuryTransaction[]
   invoices  PurchaseInvoice[]
   returns   ReturnTransaction[]
   movements StockMovement[]
@@ -1560,6 +1569,7 @@ model TreasuryTransaction {
   expenseId             String?             @unique
   customerPaymentId     String?             @unique
   supplierPaymentId     String?             @unique
+  purchaseOrderId       String?
   settlementId          String?             @unique
   workshopBookId        String?
   transferGroupId       String?
@@ -1583,6 +1593,7 @@ model TreasuryTransaction {
   expense         Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   customerPayment CustomerPayment? @relation(fields: [customerPaymentId], references: [id], onDelete: SetNull)
   supplierPayment SupplierPayment? @relation(fields: [supplierPaymentId], references: [id], onDelete: SetNull)
+  purchaseOrder   PurchaseOrder?   @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
   settlement      Settlement?      @relation(fields: [settlementId], references: [id], onDelete: SetNull)
   createdByUser   User             @relation("TreasuryTxCreatedBy", fields: [createdBy], references: [id])
   postedByUser    User?            @relation("TreasuryTxPostedBy", fields: [postedBy], references: [id])
@@ -1597,6 +1608,7 @@ model TreasuryTransaction {
   @@index([contractId])
   @@index([advanceId])
   @@index([loanId])
+  @@index([purchaseOrderId])
 }
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
