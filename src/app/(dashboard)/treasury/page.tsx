@@ -185,11 +185,11 @@ export default function TreasuryPage() {
   const canAdd = canAct("treasury", "add");
   const canEdit = canAct("treasury", "edit");
   const canDelete = canAct("treasury", "delete");
-  const isGroupManager = roleKey === "GENERAL_MANAGER";
 
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [allTreasuries, setAllTreasuries] = useState<TreasuryItem[]>([]);
+  const isGroupManager = roleKey === "GENERAL_MANAGER" || allTreasuries.some((tr) => tr.companyId === null);
   const [transactions, setTransactions] = useState<TreasuryTxItem[]>([]);
   const [summary, setSummary] = useState({ totalIn: 0, totalOut: 0, netFlow: 0 });
   const [loading, setLoading] = useState(true);

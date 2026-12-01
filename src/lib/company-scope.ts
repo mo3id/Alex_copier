@@ -113,3 +113,116 @@ export function canViewCompanyReport(
   const ids = reportCompanyIds(actor);
   return ids === null || ids.includes(companyId);
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+// Multi-company Treasury scope (respects explicit UserCompanyAccess grants)
+// ───────────────────────────────────────────────────────────────────────────
+
+export function canAccessSharedTreasury(actor: CompanyScopedActor): boolean {
+  if (isGroupLevelActor(actor)) return true;
+  const granted = (actor.companyAccessIds ?? []).filter(
+    (id): id is string => typeof id === "string" && id.length > 0
+  );
+  return new Set(granted).size > 1;
+}
+
+export function canActInTreasuryCompany(
+  actor: CompanyScopedActor,
+  companyId: string | null | undefined
+): boolean {
+  if (!companyId) return canAccessSharedTreasury(actor);
+  if (isGroupLevelActor(actor)) return true;
+  const granted = reportCompanyIds(actor);
+  return granted === null || granted.includes(companyId);
+}
+
+export type TreasuryScopeResult =
+  | { forbidden: true }
+  | { forbidden: false; companyIds: string[] | null; singleCompanyId: string | null; includeShared: boolean };
+
+/**
+ * Resolves which companies an actor may list in Treasury endpoints.
+ * - Group-level actor: `null` (all) or the single requested company.
+ * - Multi-company granted actor (`UserCompanyAccess`): granted company IDs (or
+ *   the requested one if granted, `403` otherwise) + shared group treasuries.
+ * - Single-company actor with no explicit grants: always locked to `actor.companyId`.
+ */
+export function resolveTreasuryListScope(
+  actor: CompanyScopedActor,
+  requestedCompanyId?: string | null,
+  includeSharedParam = false
+): TreasuryScopeResult {
+  const req = requestedCompanyId?.trim() || null;
+
+  if (isGroupLevelActor(actor)) {
+    return {
+      forbidden: false,
+      companyIds: req ? [req] : null,
+      singleCompanyId: req,
+      includeShared: !req || includeSharedParam,
+    };
+  }
+
+  const explicit = Array.from(
+    new Set(
+      (actor.companyAccessIds ?? []).filter(
+        (id): id is string => typeof id === "string" && id.length > 0
+      )
+    )
+  );
+
+  if (explicit.length > 0) {
+    if (req) {
+      if (!explicit.includes(req)) {
+        return { forbidden: true };
+      }
+      return {
+        forbidden: false,
+        companyIds: [req],
+        singleCompanyId: req,
+        includeShared: includeSharedParam,
+      };
+    }
+    return {
+      forbidden: false,
+      companyIds: explicit,
+      singleCompanyId: explicit.length === 1 ? explicit[0] : null,
+      includeShared: explicit.length > 1 || includeSharedParam,
+    };
+  }
+
+  const own = actor.companyId ?? null;
+  return {
+    forbidden: false,
+    companyIds: own ? [own] : null,
+    singleCompanyId: own,
+    includeShared: includeSharedParam,
+  };
+}
+
+/**
+ * Resolves the target company for a single-company Treasury write or lookup
+ * (party-options, voucher creation, transfer). Honors explicit `UserCompanyAccess`
+ * grants when present while keeping single-company actors inside their company.
+ */
+export function resolveTreasuryTargetCompany(
+  actor: CompanyScopedActor,
+  requestedCompanyId?: string | null
+): string | null {
+  const req = requestedCompanyId?.trim() || null;
+  if (isGroupLevelActor(actor)) {
+    return req || actor.companyId || null;
+  }
+  const explicit = Array.from(
+    new Set(
+      (actor.companyAccessIds ?? []).filter(
+        (id): id is string => typeof id === "string" && id.length > 0
+      )
+    )
+  );
+  if (explicit.length > 0) {
+    if (req) return explicit.includes(req) ? req : req; // caller checks canActInTreasuryCompany
+    return actor.companyId && explicit.includes(actor.companyId) ? actor.companyId : explicit[0];
+  }
+  return actor.companyId ?? req ?? null;
+}

@@ -3,9 +3,9 @@ import { withApiErrors } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
-  canActOnCompany,
-  companyScopeFilter,
-  resolveCompanyId,
+  canActInTreasuryCompany,
+  resolveTreasuryListScope,
+  resolveTreasuryTargetCompany,
 } from "@/lib/company-scope";
 import {
   TreasuryError,
@@ -45,7 +45,13 @@ async function GET__raw(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const scopedCompanyId = companyScopeFilter(user, searchParams.get("companyId"));
+  const scope = resolveTreasuryListScope(user, searchParams.get("companyId"));
+  if (scope.forbidden) {
+    return NextResponse.json(
+      { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
+      { status: 403 },
+    );
+  }
   const treasuryId = searchParams.get("treasuryId");
   const voucherType = searchParams.get("voucherType");
   const direction = searchParams.get("direction");
@@ -64,7 +70,11 @@ async function GET__raw(request: Request) {
     : null;
 
   const where: Record<string, unknown> = {
-    ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
+    ...(scope.companyIds
+      ? scope.companyIds.length === 1
+        ? { companyId: scope.companyIds[0] }
+        : { companyId: { in: scope.companyIds } }
+      : {}),
     ...(treasuryId ? { treasuryId } : {}),
     ...(voucherType && ["RECEIPT", "PAYMENT", "TRANSFER"].includes(voucherType) ? { voucherType } : {}),
     ...(direction && ["IN", "OUT"].includes(direction) ? { direction } : {}),
@@ -146,7 +156,10 @@ async function POST__raw(request: Request) {
 
   try {
     const body = await request.json();
-    const companyId = resolveCompanyId(actor, typeof body.companyId === "string" ? body.companyId : null);
+    const companyId = resolveTreasuryTargetCompany(
+      actor,
+      typeof body.companyId === "string" ? body.companyId : null,
+    );
 
     if (!companyId) {
       return NextResponse.json(
@@ -154,7 +167,7 @@ async function POST__raw(request: Request) {
         { status: 400 },
       );
     }
-    if (!canActOnCompany(actor, companyId)) {
+    if (!canActInTreasuryCompany(actor, companyId)) {
       return NextResponse.json(
         { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
         { status: 403 },

@@ -185,8 +185,23 @@ export interface CashPosition {
   }[];
 }
 
-export async function loadCashPosition(companyId?: string | null): Promise<CashPosition> {
-  const companyFilter = companyId ? { companyId } : {};
+export async function loadCashPosition(
+  companyScope?: string | string[] | null,
+  includeShared = false,
+): Promise<CashPosition> {
+  const companyFilter = Array.isArray(companyScope)
+    ? companyScope.length === 1
+      ? { companyId: companyScope[0] }
+      : { companyId: { in: companyScope } }
+    : companyScope
+      ? { companyId: companyScope }
+      : {};
+  const treasuryWhere =
+    Array.isArray(companyScope) && includeShared
+      ? { OR: [companyFilter, { companyId: null }], isActive: true }
+      : companyScope && includeShared
+        ? { OR: [companyFilter, { companyId: null }], isActive: true }
+        : { ...companyFilter, isActive: true };
 
   // Summed in the database rather than by reading every settlement row.
   // SUBTRACTION rows (e.g. sale returns) reduce cash, so they are netted out.
@@ -206,7 +221,7 @@ export async function loadCashPosition(companyId?: string | null): Promise<CashP
     prisma.settlement.aggregate({ _sum: { amount: true }, where: { ...companyFilter, status: "INITIAL", direction: "SUBTRACTION" } }),
     prisma.expense.aggregate({ _sum: { amount: true }, where: companyFilter }),
     prisma.treasury.findMany({
-      where: { ...companyFilter, isActive: true },
+      where: treasuryWhere,
       select: {
         id: true,
         name: true,

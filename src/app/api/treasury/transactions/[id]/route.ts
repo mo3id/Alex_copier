@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { withApiErrors } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
-import { canActOnCompany } from "@/lib/company-scope";
+import { canActInTreasuryCompany } from "@/lib/company-scope";
 import { TreasuryError, reverseTreasuryTransaction } from "@/lib/treasury";
 
 async function GET__raw(
@@ -49,7 +49,7 @@ async function GET__raw(
   if (!tx) {
     return NextResponse.json({ error: "الحركة غير موجودة", code: "NOT_FOUND" }, { status: 404 });
   }
-  if (!canActOnCompany(user, tx.companyId)) {
+  if (!canActInTreasuryCompany(user, tx.companyId)) {
     return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
   }
 
@@ -81,7 +81,7 @@ async function POST__raw(
     if (!existing) {
       return NextResponse.json({ error: "الحركة غير موجودة", code: "NOT_FOUND" }, { status: 404 });
     }
-    if (!canActOnCompany(actor, existing.companyId)) {
+    if (!canActInTreasuryCompany(actor, existing.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
 

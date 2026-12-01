@@ -3,9 +3,9 @@ import { withApiErrors } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
-  canActOnCompany,
-  companyScopeFilter,
-  isGroupLevelActor,
+  canAccessSharedTreasury,
+  canActInTreasuryCompany,
+  resolveTreasuryListScope,
 } from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
@@ -20,22 +20,33 @@ async function GET__raw(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const requestedCompanyId = searchParams.get("companyId")?.trim() || null;
-  if (requestedCompanyId && !canActOnCompany(user, requestedCompanyId)) {
+  const includeInactive = searchParams.get("includeInactive") === "true";
+  const includeShared = searchParams.get("includeShared") === "true";
+
+  const scope = resolveTreasuryListScope(user, requestedCompanyId, includeShared);
+  if (scope.forbidden) {
     return NextResponse.json(
       { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
       { status: 403 },
     );
   }
-  const scopedCompanyId = companyScopeFilter(user, requestedCompanyId);
-  const includeInactive = searchParams.get("includeInactive") === "true";
-  const includeShared = searchParams.get("includeShared") === "true";
+
+  const companyFilter =
+    scope.companyIds === null
+      ? null
+      : scope.companyIds.length === 1
+        ? scope.companyIds[0]
+        : { in: scope.companyIds };
+
+  const companyWhere =
+    companyFilter === null
+      ? {}
+      : scope.includeShared
+        ? { OR: [{ companyId: companyFilter }, { companyId: null }] }
+        : { companyId: companyFilter };
 
   const where = {
-    ...(scopedCompanyId
-      ? includeShared
-        ? { OR: [{ companyId: scopedCompanyId }, { companyId: null }] }
-        : { companyId: scopedCompanyId }
-      : {}),
+    ...companyWhere,
     ...(includeInactive ? {} : { isActive: true }),
   };
 
@@ -62,22 +73,18 @@ async function POST__raw(request: Request) {
   }
 
   const body = await request.json();
-  const groupActor = isGroupLevelActor(actor);
   const rawCompanyId =
     typeof body.companyId === "string" && body.companyId.trim() ? body.companyId.trim() : null;
 
-  // Shared group treasury (companyId = null) is allowed only for group-level actors.
-  // Company-scoped actors default to their own company when companyId is omitted,
-  // and receive 403 if they explicitly try to create a treasury for another company.
   let companyId: string | null = rawCompanyId;
   if (rawCompanyId) {
-    if (!canActOnCompany(actor, rawCompanyId)) {
+    if (!canActInTreasuryCompany(actor, rawCompanyId)) {
       return NextResponse.json(
         { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
         { status: 403 },
       );
     }
-  } else if (!groupActor) {
+  } else if (!canAccessSharedTreasury(actor)) {
     companyId = actor.companyId ?? null;
     if (!companyId) {
       return NextResponse.json(

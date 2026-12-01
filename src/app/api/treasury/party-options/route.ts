@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { withApiErrors } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
-import { canActOnCompany, companyScopeFilter } from "@/lib/company-scope";
+import { canActInTreasuryCompany, resolveTreasuryListScope } from "@/lib/company-scope";
 
 const MAINTENANCE_TYPES = [
   "MAINTENANCE",
@@ -24,14 +24,21 @@ async function GET__raw(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const companyId = companyScopeFilter(user, searchParams.get("companyId"));
+  const scope = resolveTreasuryListScope(user, searchParams.get("companyId"));
+  if (scope.forbidden) {
+    return NextResponse.json(
+      { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
+      { status: 403 },
+    );
+  }
+  const companyId = scope.singleCompanyId;
   if (!companyId) {
     return NextResponse.json(
       { error: "يجب تحديد الشركة", code: "COMPANY_REQUIRED" },
       { status: 400 },
     );
   }
-  if (!canActOnCompany(user, companyId)) {
+  if (!canActInTreasuryCompany(user, companyId)) {
     return NextResponse.json(
       { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
       { status: 403 },

@@ -244,4 +244,59 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
       }),
     ).resolves.toEqual({ outTx: { id: "tx-out" }, inTx: { id: "tx-in" } });
   });
+
+  it("lets an accountant with explicit companyAccessIds see all granted companies plus shared treasuries", async () => {
+    const multiCompanyAccountant = {
+      id: "user-hatem",
+      role: "ACCOUNTANT",
+      companyId: "company1",
+      companyAccessIds: ["company1", "company2", "company3"],
+    };
+    mocks.requirePageAccess.mockResolvedValue(multiCompanyAccountant);
+    mocks.prisma.treasury.findMany.mockResolvedValue([]);
+
+    const resAll = await getTreasuries(new Request("http://localhost/api/treasury"));
+    expect(resAll.status).toBe(200);
+    expect(mocks.prisma.treasury.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { companyId: { in: ["company1", "company2", "company3"] } },
+            { companyId: null },
+          ],
+          isActive: true,
+        },
+      }),
+    );
+
+    const resC3 = await getTreasuries(new Request("http://localhost/api/treasury?companyId=company3"));
+    expect(resC3.status).toBe(200);
+    expect(mocks.prisma.treasury.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          companyId: "company3",
+          isActive: true,
+        },
+      }),
+    );
+
+    mocks.requireAction.mockResolvedValue(multiCompanyAccountant);
+    mocks.prisma.company.findUnique.mockResolvedValue({ id: "company3" });
+    mocks.prisma.treasury.findFirst.mockResolvedValue(null);
+    mocks.tx.treasury.create.mockResolvedValue({ id: "tr-c3-new", companyId: "company3" });
+
+    const resCreate = await createTreasury(
+      new Request("http://localhost/api/treasury", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId: "company3", name: "خزينة القطاعي" }),
+      }),
+    );
+    expect(resCreate.status).toBe(201);
+    expect(mocks.tx.treasury.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ companyId: "company3" }),
+      }),
+    );
+  });
 });

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { withApiErrors } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
-import { canActOnCompany, isGroupLevelActor } from "@/lib/company-scope";
+import { canAccessSharedTreasury, canActInTreasuryCompany } from "@/lib/company-scope";
 
 async function PATCH__raw(
   request: Request,
@@ -23,7 +23,7 @@ async function PATCH__raw(
     return NextResponse.json({ error: "الخزينة غير موجودة", code: "TREASURY_NOT_FOUND" }, { status: 404 });
   }
   const allowed =
-    existing.companyId === null ? isGroupLevelActor(actor) : canActOnCompany(actor, existing.companyId);
+    existing.companyId === null ? canAccessSharedTreasury(actor) : canActInTreasuryCompany(actor, existing.companyId);
   if (!allowed) {
     return NextResponse.json(
       { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
@@ -83,7 +83,7 @@ async function DELETE__raw(
     return NextResponse.json({ error: "الخزينة غير موجودة", code: "TREASURY_NOT_FOUND" }, { status: 404 });
   }
   const allowed =
-    existing.companyId === null ? isGroupLevelActor(actor) : canActOnCompany(actor, existing.companyId);
+    existing.companyId === null ? canAccessSharedTreasury(actor) : canActInTreasuryCompany(actor, existing.companyId);
   if (!allowed) {
     return NextResponse.json(
       { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },

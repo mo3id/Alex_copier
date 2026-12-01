@@ -1,7 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
-import { companyScopeFilter } from "@/lib/company-scope";
+import { resolveTreasuryListScope } from "@/lib/company-scope";
 import { loadCashPosition } from "@/lib/reports";
 
 async function GET__raw(request: Request) {
@@ -15,8 +15,14 @@ async function GET__raw(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const companyId = companyScopeFilter(user, searchParams.get("companyId"));
-  const summary = await loadCashPosition(companyId);
+  const scope = resolveTreasuryListScope(user, searchParams.get("companyId"));
+  if (scope.forbidden) {
+    return NextResponse.json(
+      { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },
+      { status: 403 },
+    );
+  }
+  const summary = await loadCashPosition(scope.companyIds, scope.includeShared);
   return NextResponse.json({ summary });
 }
 

@@ -32,16 +32,25 @@ async function main() {
     data: { name: "خزينة شركة القطاعي", isDefault: true, isActive: true },
   });
 
-  // Ensure the shared main treasury for all companies exists
+  // Ensure the shared main treasury for all companies exists with updated name
   const existingGroup = await prisma.treasury.findFirst({
     where: { companyId: null, code: "GROUP-MAIN" },
   });
-  if (!existingGroup) {
+  if (existingGroup) {
+    await prisma.treasury.update({
+      where: { id: existingGroup.id },
+      data: {
+        name: "الخزينة الرئيسية لكل الشركات (م. رضا المدير)",
+        isDefault: true,
+        isActive: true,
+      },
+    });
+  } else {
     await prisma.treasury.create({
       data: {
         companyId: null,
         code: "GROUP-MAIN",
-        name: "الخزينة الرئيسية لكل الشركات",
+        name: "الخزينة الرئيسية لكل الشركات (م. رضا المدير)",
         type: "CASH",
         currency: "EGP",
         openingBalance: 0,
