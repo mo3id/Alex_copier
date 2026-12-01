@@ -13,6 +13,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { moneyFormatter } from "@/components/reports/format";
+import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -32,6 +33,8 @@ import {
   Wrench,
   Home,
   MoreHorizontal,
+  CheckCircle2,
+  Sparkles,
 } from "lucide-react";
 
 interface TreasuryItem {
@@ -232,6 +235,11 @@ export default function TreasuryPage() {
   const [formAmount, setFormAmount] = useState("");
   const [formDate, setFormDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [formDescription, setFormDescription] = useState("");
+  const [partyBalanceState, setPartyBalanceState] = useState<{
+    key: string;
+    data: PartyBalanceSummary;
+  } | null>(null);
+  const [partyBalanceFetchingKey, setPartyBalanceFetchingKey] = useState<string | null>(null);
 
   // Transfer form state
   const [trFromId, setTrFromId] = useState("");
@@ -281,6 +289,74 @@ export default function TreasuryPage() {
       cancelled = true;
     };
   }, [voucherModal, formCompanyId]);
+
+  const selectedPartyId = useMemo(() => {
+    if (!voucherModal) return "";
+    if (formPartyType === "CUSTOMER") return formCustomerId;
+    if (formPartyType === "SUPPLIER") return formSupplierId;
+    if (formPartyType === "EMPLOYEE") return formEmployeeId;
+    if (formPartyType === "INVESTOR") return formInvestorId;
+    if (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") return formContractId;
+    return "";
+  }, [
+    voucherModal,
+    formPartyType,
+    formCustomerId,
+    formSupplierId,
+    formEmployeeId,
+    formInvestorId,
+    formContractId,
+  ]);
+
+  const currentPartyBalanceKey =
+    voucherModal && formCompanyId && selectedPartyId
+      ? `${formCompanyId}:${formPartyType}:${selectedPartyId}:${voucherModal}`
+      : "";
+
+  useEffect(() => {
+    if (!currentPartyBalanceKey || !voucherModal || !formCompanyId || !selectedPartyId) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+    const key = currentPartyBalanceKey;
+    const qs = new URLSearchParams({
+      companyId: formCompanyId,
+      partyType: formPartyType,
+      partyId: selectedPartyId,
+      voucherType: voucherModal,
+    });
+
+    fetch(`/api/treasury/party-balance?${qs.toString()}`, {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then(async (res) => (res.ok ? ((await res.json()) as PartyBalanceSummary) : null))
+      .then((data) => {
+        if (!cancelled && data) {
+          setPartyBalanceState({ key, data });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) {
+          setPartyBalanceFetchingKey((prev) => (prev === key ? null : prev));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [currentPartyBalanceKey, voucherModal, formCompanyId, formPartyType, selectedPartyId]);
+
+  const activePartyBalance =
+    currentPartyBalanceKey && partyBalanceState?.key === currentPartyBalanceKey
+      ? partyBalanceState.data
+      : null;
+  const isPartyBalanceLoading =
+    Boolean(currentPartyBalanceKey) &&
+    !activePartyBalance &&
+    partyBalanceFetchingKey === currentPartyBalanceKey;
 
   const fetchData = useCallback(async () => {
     const seq = ++fetchSeqRef.current;
@@ -485,6 +561,14 @@ export default function TreasuryPage() {
     setAddTreasuryModal(true);
   };
 
+  const markPartyLoading = (partyType: string, partyId: string) => {
+    setPartyBalanceFetchingKey(
+      voucherModal && formCompanyId && partyId
+        ? `${formCompanyId}:${partyType}:${partyId}:${voucherModal}`
+        : null,
+    );
+  };
+
   const selectParty = (partyType: string) => {
     setFormPartyType(partyType);
     setFormCustomerId("");
@@ -497,6 +581,7 @@ export default function TreasuryPage() {
     setFormContractId("");
     setFormExpenseCategoryId("");
     setFormAmount("");
+    setPartyBalanceFetchingKey(null);
   };
 
   const selectAdvance = (advanceId: string) => {
@@ -513,6 +598,7 @@ export default function TreasuryPage() {
 
   const selectContract = (contractId: string) => {
     setFormContractId(contractId);
+    markPartyLoading(formPartyType, contractId);
     const contract = partyOptions.contracts.find((item) => item.id === contractId);
     if (contract) {
       setFormAmount(String(Math.max(Number(contract.value) - Number(contract.amountPaid), 0)));
@@ -1280,7 +1366,10 @@ export default function TreasuryPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-600">العميل</label>
                   <SelectWithAdd
                     value={formCustomerId}
-                    onChange={setFormCustomerId}
+                    onChange={(val) => {
+                      setFormCustomerId(val);
+                      markPartyLoading("CUSTOMER", val);
+                    }}
                     options={customers.map((c) => ({ value: c.id, label: c.name }))}
                     placeholder="اختر العميل..."
                     required
@@ -1323,7 +1412,10 @@ export default function TreasuryPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-600">المورد</label>
                   <SelectWithAdd
                     value={formSupplierId}
-                    onChange={setFormSupplierId}
+                    onChange={(val) => {
+                      setFormSupplierId(val);
+                      markPartyLoading("SUPPLIER", val);
+                    }}
                     options={formSuppliers.map((s) => ({ value: s.id, label: s.name }))}
                     placeholder="اختر المورد..."
                     required
@@ -1367,6 +1459,7 @@ export default function TreasuryPage() {
                         setFormAdvanceId("");
                         setFormLoanId("");
                         setFormAmount("");
+                        markPartyLoading("EMPLOYEE", value);
                       }}
                       options={partyOptions.employees.map((employee) => ({
                         value: employee.id,
@@ -1492,7 +1585,10 @@ export default function TreasuryPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-600">المستثمر</label>
                   <SelectWithAdd
                     value={formInvestorId}
-                    onChange={setFormInvestorId}
+                    onChange={(val) => {
+                      setFormInvestorId(val);
+                      markPartyLoading("INVESTOR", val);
+                    }}
                     options={partyOptions.investors.map((investor) => ({
                       value: investor.id,
                       label: investor.name,
@@ -1722,6 +1818,96 @@ export default function TreasuryPage() {
                 <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
                   حركة عامة بدون ربط بموديول آخر. استخدمها فقط للإيرادات أو المصروفات التي لا تندرج تحت أي بند أعلاه.
                 </p>
+              )}
+
+              {currentPartyBalanceKey && (isPartyBalanceLoading || activePartyBalance) && (
+                <div
+                  className={`rounded-xl border p-3 text-xs transition ${
+                    activePartyBalance?.standing === "RECEIVABLE"
+                      ? "border-amber-200 bg-amber-50/80 text-amber-950"
+                      : activePartyBalance?.standing === "PAYABLE"
+                        ? "border-sky-200 bg-sky-50/80 text-sky-950"
+                        : activePartyBalance?.standing === "SETTLED"
+                          ? "border-emerald-200 bg-emerald-50/80 text-emerald-950"
+                          : "border-slate-200 bg-slate-50 text-slate-800"
+                  }`}
+                >
+                  {isPartyBalanceLoading ? (
+                    <div className="flex items-center gap-2 py-1 text-slate-600">
+                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
+                      <span>جاري فحص موقف الحساب والأرصدة...</span>
+                    </div>
+                  ) : activePartyBalance ? (
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          {activePartyBalance.standing === "SETTLED" ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                          ) : (
+                            <Wallet className="h-4 w-4 shrink-0 opacity-80" />
+                          )}
+                          <div>
+                            <span className="me-1.5 inline-block rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold">
+                              {activePartyBalance.standing === "RECEIVABLE"
+                                ? "عليه للشركة"
+                                : activePartyBalance.standing === "PAYABLE"
+                                  ? "له عند الشركة"
+                                  : activePartyBalance.standing === "SETTLED"
+                                    ? "حساب متزن"
+                                    : "ملخص الحساب"}
+                            </span>
+                            <span className="font-bold">{activePartyBalance.headline}</span>
+                          </div>
+                        </div>
+                        {activePartyBalance.suggestedAmount &&
+                          activePartyBalance.suggestedAmount > 0 &&
+                          !amountLocked && (
+                            <button
+                              type="button"
+                              onClick={() => setFormAmount(String(activePartyBalance.suggestedAmount))}
+                              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-sm ring-1 ring-slate-300/70 transition hover:bg-slate-100"
+                            >
+                              <Sparkles className="h-3 w-3 text-sky-600" />
+                              {activePartyBalance.suggestedLabel || "تعبئة المبلغ"} (
+                              {moneyFormatter(activePartyBalance.suggestedAmount, locale)})
+                            </button>
+                          )}
+                      </div>
+
+                      {activePartyBalance.subheadline && (
+                        <p className="text-[11px] opacity-85">{activePartyBalance.subheadline}</p>
+                      )}
+
+                      {activePartyBalance.metrics.length > 0 && (
+                        <div className="grid grid-cols-2 gap-2 pt-0.5 sm:grid-cols-3 lg:grid-cols-4">
+                          {activePartyBalance.metrics.map((metric) => (
+                            <div
+                              key={metric.label}
+                              className="rounded-lg bg-white/75 px-2.5 py-1.5 ring-1 ring-black/5"
+                            >
+                              <div className="text-[10px] text-slate-500">{metric.label}</div>
+                              <div
+                                className={`mt-0.5 text-[11px] font-bold ${
+                                  metric.tone === "warning"
+                                    ? "text-amber-700"
+                                    : metric.tone === "positive"
+                                      ? "text-emerald-700"
+                                      : metric.tone === "info"
+                                        ? "text-sky-700"
+                                        : metric.tone === "negative"
+                                          ? "text-rose-700"
+                                          : "text-slate-900"
+                                }`}
+                              >
+                                {metric.value}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
