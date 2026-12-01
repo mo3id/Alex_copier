@@ -7,6 +7,7 @@
 import { prisma } from "@/lib/prisma";
 import { AdvanceStatus, Prisma } from "@/generated/prisma/client";
 import { getCompanyHrSettings } from "./hr-settings-service";
+import { assertOrOverride, withOverrideNote } from "./rule-warning";
 
 export interface CreateBonusInput {
   companyId: string;
@@ -19,6 +20,7 @@ export interface CreateBonusInput {
   targetMonth: number;
   targetYear: number;
   reason?: string;
+  force?: boolean;
 }
 
 export interface CreatePenaltyInput {
@@ -32,6 +34,7 @@ export interface CreatePenaltyInput {
   targetMonth: number;
   targetYear: number;
   reason: string;
+  force?: boolean;
 }
 
 // ───────────────────────────────────────────────
@@ -44,7 +47,8 @@ export async function createBonus(input: CreateBonusInput) {
   });
 
   if (!employee) throw new Error("الموظف غير موجود");
-  if (employee.status !== "ACTIVE") throw new Error("الموظف ليس على رأس العمل");
+  const warnings: string[] = [];
+  if (employee.status !== "ACTIVE") warnings.push("الموظف ليس على رأس العمل");
 
   let calculatedAmount = input.amount || 0;
 
@@ -59,6 +63,8 @@ export async function createBonus(input: CreateBonusInput) {
     }
   }
 
+  assertOrOverride(warnings, input.force);
+
   return prisma.employeeBonus.create({
     data: {
       companyId: input.companyId,
@@ -70,7 +76,7 @@ export async function createBonus(input: CreateBonusInput) {
       amount: calculatedAmount,
       targetMonth: input.targetMonth,
       targetYear: input.targetYear,
-      reason: input.reason || null,
+      reason: warnings.length ? withOverrideNote(input.reason, warnings) : input.reason || null,
       status: "PENDING",
     },
     include: { Employee: true },
@@ -139,7 +145,8 @@ export async function createPenalty(input: CreatePenaltyInput) {
   });
 
   if (!employee) throw new Error("الموظف غير موجود");
-  if (employee.status !== "ACTIVE") throw new Error("الموظف ليس على رأس العمل");
+  const warnings: string[] = [];
+  if (employee.status !== "ACTIVE") warnings.push("الموظف ليس على رأس العمل");
 
   let calculatedAmount = input.amount || 0;
 
@@ -156,6 +163,8 @@ export async function createPenalty(input: CreatePenaltyInput) {
     }
   }
 
+  assertOrOverride(warnings, input.force);
+
   return prisma.employeePenalty.create({
     data: {
       companyId: input.companyId,
@@ -167,7 +176,7 @@ export async function createPenalty(input: CreatePenaltyInput) {
       amount: calculatedAmount,
       targetMonth: input.targetMonth,
       targetYear: input.targetYear,
-      reason: input.reason,
+      reason: withOverrideNote(input.reason, warnings),
       status: "PENDING",
     },
     include: { Employee: true },
