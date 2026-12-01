@@ -45,7 +45,13 @@ async function POST__raw(request: Request) {
         action: payload.action,
         details: payload.details,
         userId: actor?.id,
-        userPhone: typeof (actor as any)?.phone === "string" ? (actor as any).phone : undefined,
+        userPhone:
+          typeof actor === "object" &&
+          actor !== null &&
+          "phone" in actor &&
+          typeof actor.phone === "string"
+            ? actor.phone
+            : undefined,
       },
     });
     return NextResponse.json({ id: report.id }, { status: 201 });

@@ -553,6 +553,7 @@ model Investor {
 
   company       Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
   distributions InvestorDistribution[]
+  treasuryTransactions TreasuryTransaction[]
 
   @@index([companyId])
 }
@@ -1146,6 +1147,7 @@ model Contract {
   customer Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
   machines ContractMachine[]
   visits   Visit[]
+  treasuryTransactions TreasuryTransaction[]
   // Set when the customer swaps the machine out; the contract itself survives.
   machineReplacements MachineReplacement[]
 }
@@ -1491,9 +1493,18 @@ enum TreasuryPartyType {
   EXPENSE
   ENGINEER
   EMPLOYEE
+  INVESTOR
+  MAINTENANCE_CONTRACT
+  RENTAL
   SETTLEMENT
   WORKSHOP
   OTHER
+}
+
+enum TreasuryEmployeePaymentKind {
+  SALARY
+  ADVANCE
+  LOAN
 }
 
 model Treasury {
@@ -1539,6 +1550,12 @@ model TreasuryTransaction {
   partyType             TreasuryPartyType   @default(OTHER)
   customerId            String?
   supplierId            String?
+  employeeId            String?
+  employeePaymentKind   TreasuryEmployeePaymentKind?
+  advanceId             String?
+  loanId                String?
+  investorId            String?
+  contractId            String?
   expenseCategoryId     String?
   expenseId             String?             @unique
   customerPaymentId     String?             @unique
@@ -1557,6 +1574,11 @@ model TreasuryTransaction {
   treasury        Treasury         @relation(fields: [treasuryId], references: [id], onDelete: Cascade)
   customer        Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
   supplier        Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  employee        Employee?        @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  advance         EmployeeAdvance? @relation(fields: [advanceId], references: [id], onDelete: SetNull)
+  loan            EmployeeLoan?    @relation(fields: [loanId], references: [id], onDelete: SetNull)
+  investor        Investor?        @relation(fields: [investorId], references: [id], onDelete: SetNull)
+  contract        Contract?        @relation(fields: [contractId], references: [id], onDelete: SetNull)
   expenseCategory ExpenseCategory? @relation(fields: [expenseCategoryId], references: [id], onDelete: SetNull)
   expense         Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   customerPayment CustomerPayment? @relation(fields: [customerPaymentId], references: [id], onDelete: SetNull)
@@ -1570,6 +1592,11 @@ model TreasuryTransaction {
   @@index([companyId, transactionDate])
   @@index([customerId])
   @@index([supplierId])
+  @@index([employeeId])
+  @@index([investorId])
+  @@index([contractId])
+  @@index([advanceId])
+  @@index([loanId])
 }
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
@@ -1962,6 +1989,7 @@ model Employee {
   Penalties        EmployeePenalty[]
   PayrollItems     PayrollItem[]
   TraineeInfo      TraineeInfo?
+  treasuryTransactions TreasuryTransaction[]
 
   @@index([companyId, status])
 }
@@ -2083,6 +2111,7 @@ model EmployeeAdvance {
   Company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
   Employee    Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   PayrollItem PayrollItem? @relation(fields: [payrollItemId], references: [id])
+  treasuryTransactions TreasuryTransaction[]
 
   @@index([companyId, status])
   @@index([employeeId, status])
@@ -2110,6 +2139,7 @@ model EmployeeLoan {
   Company      Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   Employee     Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   Installments LoanInstallment[]
+  treasuryTransactions TreasuryTransaction[]
 
   @@index([companyId, status])
   @@index([employeeId, status])

@@ -19,6 +19,14 @@ import {
   Landmark,
   AlertTriangle,
   X,
+  Users,
+  Truck,
+  Wallet,
+  TrendingUp,
+  Receipt,
+  Wrench,
+  Home,
+  MoreHorizontal,
 } from "lucide-react";
 
 interface TreasuryItem {
@@ -56,6 +64,18 @@ interface TreasuryTxItem {
   company?: { id: string; name: string; nameAr: string | null };
   customer?: { id: string; name: string } | null;
   supplier?: { id: string; name: string } | null;
+  employee?: { id: string; code: string; fullName: string; fullNameAr: string | null } | null;
+  advance?: { id: string; amount: number; status: string } | null;
+  loan?: { id: string; totalAmount: number; status: string } | null;
+  investor?: { id: string; name: string } | null;
+  contract?: {
+    id: string;
+    contractNumber: string;
+    contractType: string;
+    value: number;
+    amountPaid: number;
+  } | null;
+  employeePaymentKind?: "SALARY" | "ADVANCE" | "LOAN" | null;
   expenseCategory?: { id: string; name: string } | null;
   createdByUser?: { id: string; name: string } | null;
 }
@@ -66,15 +86,84 @@ interface SimpleOption {
   companyId?: string;
 }
 
+interface PartyOptions {
+  employees: Array<{
+    id: string;
+    code: string;
+    fullName: string;
+    fullNameAr: string | null;
+    companyId: string;
+    status: string;
+  }>;
+  investors: Array<{ id: string; name: string; companyId: string | null }>;
+  contracts: Array<{
+    id: string;
+    contractNumber: string;
+    contractType: string;
+    status: string;
+    startDate: string;
+    endDate: string;
+    value: number;
+    amountPaid: number;
+    customer: { id: string; name: string } | null;
+  }>;
+  advances: Array<{
+    id: string;
+    employeeId: string;
+    amount: number;
+    status: string;
+    requestDate: string;
+    disbursedAt: string | null;
+    Employee: { id: string; code: string; fullName: string; fullNameAr: string | null };
+  }>;
+  loans: Array<{
+    id: string;
+    employeeId: string;
+    totalAmount: number;
+    monthlyAmount: number;
+    installmentCount: number;
+    status: string;
+    startDate: string;
+    disbursedAt: string | null;
+    Employee: { id: string; code: string; fullName: string; fullNameAr: string | null };
+  }>;
+}
+
+const EMPTY_PARTY_OPTIONS: PartyOptions = {
+  employees: [],
+  investors: [],
+  contracts: [],
+  advances: [],
+  loans: [],
+};
+
+const MAINTENANCE_CONTRACT_TYPES = new Set([
+  "MAINTENANCE",
+  "MAINTENANCE_ONLY",
+  "MAINTENANCE_AND_PARTS",
+  "MAINTENANCE_AND_PRINTING",
+  "VISIT",
+  "WARRANTY",
+]);
+
 const PARTY_LABELS: Record<string, string> = {
   CUSTOMER: "عميل",
   SUPPLIER: "مورد",
   EXPENSE: "مصروف",
   ENGINEER: "مهندس",
   EMPLOYEE: "موظف",
+  INVESTOR: "مستثمر",
+  MAINTENANCE_CONTRACT: "عقد صيانة",
+  RENTAL: "عقد إيجار",
   SETTLEMENT: "تسوية",
   WORKSHOP: "ورشة",
   OTHER: "أخرى",
+};
+
+const EMPLOYEE_PAYMENT_KIND_LABELS: Record<string, string> = {
+  SALARY: "راتب",
+  ADVANCE: "سلفة",
+  LOAN: "قرض",
 };
 
 const TREASURY_TYPE_LABELS: Record<string, string> = {
@@ -107,6 +196,7 @@ export default function TreasuryPage() {
   const [customers, setCustomers] = useState<SimpleOption[]>([]);
   const [suppliers, setSuppliers] = useState<SimpleOption[]>([]);
   const [expenseCategories, setExpenseCategories] = useState<SimpleOption[]>([]);
+  const [partyOptions, setPartyOptions] = useState<PartyOptions>(EMPTY_PARTY_OPTIONS);
 
   // Modals
   const [voucherModal, setVoucherModal] = useState<null | "RECEIPT" | "PAYMENT">(null);
@@ -122,6 +212,12 @@ export default function TreasuryPage() {
   const [formPartyType, setFormPartyType] = useState("OTHER");
   const [formCustomerId, setFormCustomerId] = useState("");
   const [formSupplierId, setFormSupplierId] = useState("");
+  const [formEmployeeId, setFormEmployeeId] = useState("");
+  const [formEmployeePaymentKind, setFormEmployeePaymentKind] = useState<"SALARY" | "ADVANCE" | "LOAN">("SALARY");
+  const [formAdvanceId, setFormAdvanceId] = useState("");
+  const [formLoanId, setFormLoanId] = useState("");
+  const [formInvestorId, setFormInvestorId] = useState("");
+  const [formContractId, setFormContractId] = useState("");
   const [formExpenseCategoryId, setFormExpenseCategoryId] = useState("");
   const [formAmount, setFormAmount] = useState("");
   const [formDate, setFormDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -157,6 +253,24 @@ export default function TreasuryPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!voucherModal || !formCompanyId) return;
+
+    let cancelled = false;
+    fetch(`/api/treasury/party-options?companyId=${encodeURIComponent(formCompanyId)}`)
+      .then(async (res) => (res.ok ? res.json() : EMPTY_PARTY_OPTIONS))
+      .then((data) => {
+        if (!cancelled) setPartyOptions(data && typeof data === "object" ? data : EMPTY_PARTY_OPTIONS);
+      })
+      .catch(() => {
+        if (!cancelled) setPartyOptions(EMPTY_PARTY_OPTIONS);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [voucherModal, formCompanyId]);
 
   const fetchData = useCallback(async () => {
     try {
@@ -221,15 +335,78 @@ export default function TreasuryPage() {
     [expenseCategories, formCompanyId],
   );
 
+  const maintenanceContracts = useMemo(
+    () => partyOptions.contracts.filter((c) => MAINTENANCE_CONTRACT_TYPES.has(c.contractType)),
+    [partyOptions.contracts],
+  );
+
+  const rentalContracts = useMemo(
+    () => partyOptions.contracts.filter((c) => c.contractType === "RENTAL"),
+    [partyOptions.contracts],
+  );
+
+  const employeeAdvances = useMemo(
+    () => partyOptions.advances.filter((a) => a.employeeId === formEmployeeId),
+    [partyOptions.advances, formEmployeeId],
+  );
+
+  const employeeLoans = useMemo(
+    () => partyOptions.loans.filter((l) => l.employeeId === formEmployeeId),
+    [partyOptions.loans, formEmployeeId],
+  );
+
+  const selectedContract = useMemo(
+    () => partyOptions.contracts.find((c) => c.id === formContractId) ?? null,
+    [partyOptions.contracts, formContractId],
+  );
+
+  const contractRemaining = selectedContract
+    ? Math.max(Number(selectedContract.value) - Number(selectedContract.amountPaid), 0)
+    : 0;
+
+  const amountLocked =
+    formPartyType === "EMPLOYEE" &&
+    ((formEmployeePaymentKind === "ADVANCE" && Boolean(formAdvanceId)) ||
+      (formEmployeePaymentKind === "LOAN" && Boolean(formLoanId)));
+
+  const employeeOptionLabel = (employee: { code: string; fullName: string; fullNameAr: string | null }) =>
+    `${employee.fullNameAr || employee.fullName} (${employee.code})`;
+
+  const contractOptionLabel = (contract: (typeof partyOptions.contracts)[number]) =>
+    `${contract.contractNumber} - ${contract.customer?.name || "بدون عميل"} (${contract.contractType})`;
+
+  const partyDisplayName = (tx: TreasuryTxItem) => {
+    if (tx.employee) {
+      const base = tx.employee.fullNameAr || tx.employee.fullName;
+      const kind = tx.employeePaymentKind ? ` - ${EMPLOYEE_PAYMENT_KIND_LABELS[tx.employeePaymentKind]}` : "";
+      return `${base}${kind}`;
+    }
+    if (tx.investor) return tx.investor.name;
+    if (tx.contract) return `عقد ${tx.contract.contractNumber}`;
+    return (
+      tx.customer?.name ||
+      tx.supplier?.name ||
+      tx.expenseCategory?.name ||
+      PARTY_LABELS[tx.partyType] ||
+      tx.partyType
+    );
+  };
+
   const openVoucherModal = (type: "RECEIPT" | "PAYMENT") => {
     const defaultComp = companyId || companies[0]?.id || treasuries[0]?.companyId || "";
     const compTreasuries = treasuries.filter((tr) => tr.companyId === defaultComp);
     const defTr = compTreasuries.find((tr) => tr.isDefault) || compTreasuries[0];
     setFormCompanyId(defaultComp);
     setFormTreasuryId(defTr?.id || "");
-    setFormPartyType(type === "RECEIPT" ? "CUSTOMER" : "EXPENSE");
+    setFormPartyType(type === "RECEIPT" ? "CUSTOMER" : "SUPPLIER");
     setFormCustomerId("");
     setFormSupplierId("");
+    setFormEmployeeId("");
+    setFormEmployeePaymentKind("SALARY");
+    setFormAdvanceId("");
+    setFormLoanId("");
+    setFormInvestorId("");
+    setFormContractId("");
     setFormExpenseCategoryId("");
     setFormAmount("");
     setFormDate(new Date().toISOString().slice(0, 10));
@@ -263,10 +440,81 @@ export default function TreasuryPage() {
     setAddTreasuryModal(true);
   };
 
+  const selectParty = (partyType: string) => {
+    setFormPartyType(partyType);
+    setFormCustomerId("");
+    setFormSupplierId("");
+    setFormEmployeeId("");
+    setFormEmployeePaymentKind("SALARY");
+    setFormAdvanceId("");
+    setFormLoanId("");
+    setFormInvestorId("");
+    setFormContractId("");
+    setFormExpenseCategoryId("");
+    setFormAmount("");
+  };
+
+  const selectAdvance = (advanceId: string) => {
+    setFormAdvanceId(advanceId);
+    const advance = partyOptions.advances.find((item) => item.id === advanceId);
+    setFormAmount(advance ? String(advance.amount) : "");
+  };
+
+  const selectLoan = (loanId: string) => {
+    setFormLoanId(loanId);
+    const loan = partyOptions.loans.find((item) => item.id === loanId);
+    setFormAmount(loan ? String(loan.totalAmount) : "");
+  };
+
+  const selectContract = (contractId: string) => {
+    setFormContractId(contractId);
+    const contract = partyOptions.contracts.find((item) => item.id === contractId);
+    if (contract) {
+      setFormAmount(String(Math.max(Number(contract.value) - Number(contract.amountPaid), 0)));
+    }
+  };
+
   const handleVoucherSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!voucherModal) return;
     setErrorMsg("");
+
+    if (formPartyType === "EMPLOYEE" && !formEmployeeId) {
+      setErrorMsg("اختر الموظف أولاً");
+      return;
+    }
+    if (
+      formPartyType === "EMPLOYEE" &&
+      formEmployeePaymentKind === "ADVANCE" &&
+      !formAdvanceId
+    ) {
+      setErrorMsg("اختر السلفة المعتمدة أولاً");
+      return;
+    }
+    if (formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN" && !formLoanId) {
+      setErrorMsg("اختر القرض المعتمد أولاً");
+      return;
+    }
+    if (formPartyType === "INVESTOR" && !formInvestorId) {
+      setErrorMsg("اختر المستثمر أولاً");
+      return;
+    }
+    if (
+      (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") &&
+      !formContractId
+    ) {
+      setErrorMsg("اختر العقد أولاً");
+      return;
+    }
+    if (
+      selectedContract &&
+      (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") &&
+      Number(formAmount) > contractRemaining
+    ) {
+      setErrorMsg("المبلغ أكبر من المتبقي على العقد");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/treasury/transactions", {
@@ -279,6 +527,21 @@ export default function TreasuryPage() {
           partyType: formPartyType,
           customerId: formPartyType === "CUSTOMER" ? formCustomerId || undefined : undefined,
           supplierId: formPartyType === "SUPPLIER" ? formSupplierId || undefined : undefined,
+          employeeId: formPartyType === "EMPLOYEE" ? formEmployeeId || undefined : undefined,
+          employeePaymentKind: formPartyType === "EMPLOYEE" ? formEmployeePaymentKind : undefined,
+          advanceId:
+            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "ADVANCE"
+              ? formAdvanceId || undefined
+              : undefined,
+          loanId:
+            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN"
+              ? formLoanId || undefined
+              : undefined,
+          investorId: formPartyType === "INVESTOR" ? formInvestorId || undefined : undefined,
+          contractId:
+            formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL"
+              ? formContractId || undefined
+              : undefined,
           expenseCategoryId: formPartyType === "EXPENSE" ? formExpenseCategoryId || undefined : undefined,
           amount: Number(formAmount),
           transactionDate: formDate,
@@ -414,6 +677,31 @@ export default function TreasuryPage() {
     selectedFormTreasury &&
     amountNum > 0 &&
     selectedFormTreasury.currentBalance < amountNum;
+
+  const partyCards =
+    voucherModal === "RECEIPT"
+      ? [
+          { value: "CUSTOMER", label: "عميل", hint: "تحصيل يخصم المديونية", icon: Users, tone: "emerald" },
+          { value: "MAINTENANCE_CONTRACT", label: "عقود صيانة", hint: "تحصيل من عقد صيانة", icon: Wrench, tone: "sky" },
+          { value: "RENTAL", label: "إيجارات", hint: "تحصيل من عقد إيجار", icon: Home, tone: "amber" },
+          { value: "OTHER", label: "أخرى", hint: "إيراد أو جهة أخرى", icon: MoreHorizontal, tone: "slate" },
+        ]
+      : [
+          { value: "SUPPLIER", label: "موردون", hint: "دفعة لمورد", icon: Truck, tone: "sky" },
+          { value: "CUSTOMER", label: "عملاء", hint: "رد مبلغ لعميل", icon: Users, tone: "emerald" },
+          { value: "EMPLOYEE", label: "سلف ورواتب", hint: "راتب / سلفة / قرض", icon: Wallet, tone: "violet" },
+          { value: "INVESTOR", label: "مستثمرون", hint: "صرف للمستثمر", icon: TrendingUp, tone: "amber" },
+          { value: "EXPENSE", label: "مصروفات", hint: "يُسجل في المصروفات", icon: Receipt, tone: "rose" },
+        ];
+
+  const partyToneClasses: Record<string, string> = {
+    emerald: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    sky: "border-sky-200 bg-sky-50 text-sky-800",
+    amber: "border-amber-200 bg-amber-50 text-amber-800",
+    violet: "border-violet-200 bg-violet-50 text-violet-800",
+    rose: "border-rose-200 bg-rose-50 text-rose-800",
+    slate: "border-slate-200 bg-slate-50 text-slate-700",
+  };
 
   return (
     <div className="space-y-6">
@@ -603,12 +891,7 @@ export default function TreasuryPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {transactions.map((tx) => {
-                  const partyName =
-                    tx.customer?.name ||
-                    tx.supplier?.name ||
-                    tx.expenseCategory?.name ||
-                    PARTY_LABELS[tx.partyType] ||
-                    tx.partyType;
+                  const partyName = partyDisplayName(tx);
                   return (
                     <tr key={tx.id} className="hover:bg-slate-50/70">
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-800">
@@ -685,7 +968,7 @@ export default function TreasuryPage() {
       {/* Receipt / Payment Modal */}
       {voucherModal && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">
                 {voucherModal === "RECEIPT" ? t("treasury.receiptVoucher") : t("treasury.paymentVoucher")}
@@ -711,6 +994,14 @@ export default function TreasuryPage() {
                       const compTr = treasuries.filter((tr) => tr.companyId === cid);
                       const def = compTr.find((tr) => tr.isDefault) || compTr[0];
                       setFormTreasuryId(def?.id || "");
+                      setFormCustomerId("");
+                      setFormSupplierId("");
+                      setFormEmployeeId("");
+                      setFormAdvanceId("");
+                      setFormLoanId("");
+                      setFormInvestorId("");
+                      setFormContractId("");
+                      setFormExpenseCategoryId("");
                     }}
                     required
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
@@ -751,25 +1042,32 @@ export default function TreasuryPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">نوع الجهة</label>
-                <select
-                  value={formPartyType}
-                  onChange={(e) => setFormPartyType(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                <div
+                  className={`grid gap-2 ${
+                    voucherModal === "RECEIPT" ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-5"
+                  }`}
                 >
-                  {voucherModal === "RECEIPT" ? (
-                    <>
-                      <option value="CUSTOMER">تحصيل من عميل (يخصم من المديونية تلقائياً)</option>
-                      <option value="OTHER">إيراد / جهة أخرى</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="EXPENSE">مصروف (يُسجل في المصروفات تلقائياً)</option>
-                      <option value="SUPPLIER">دفعة لمورد (يُسجل في مدفوعات الموردين)</option>
-                      <option value="CUSTOMER">رد مبلغ لعميل</option>
-                      <option value="OTHER">صرف آخر</option>
-                    </>
-                  )}
-                </select>
+                  {partyCards.map((card) => {
+                    const Icon = card.icon;
+                    const active = formPartyType === card.value;
+                    return (
+                      <button
+                        key={card.value}
+                        type="button"
+                        onClick={() => selectParty(card.value)}
+                        className={`rounded-xl border p-2.5 text-start transition ${
+                          active
+                            ? `${partyToneClasses[card.tone]} ring-2 ring-current/20`
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Icon className="mb-1 h-4 w-4" />
+                        <span className="block text-xs font-semibold">{card.label}</span>
+                        <span className="mt-0.5 block text-[10px] leading-tight opacity-70">{card.hint}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {formPartyType === "CUSTOMER" && (
@@ -788,6 +1086,11 @@ export default function TreasuryPage() {
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    {voucherModal === "RECEIPT"
+                      ? "سيتم خصم المبلغ من مديونية العميل تلقائياً."
+                      : "سيتم رد المبلغ وتحديث رصيد العميل/الخزينة حسب الاتجاه."}
+                  </p>
                 </div>
               )}
 
@@ -807,6 +1110,180 @@ export default function TreasuryPage() {
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    سيتم تسجيل الدفعة كمدفوعات مورد وتحديث مستحقاته.
+                  </p>
+                </div>
+              )}
+
+              {formPartyType === "EMPLOYEE" && (
+                <div className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/50 p-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">الموظف</label>
+                    <select
+                      value={formEmployeeId}
+                      onChange={(e) => {
+                        setFormEmployeeId(e.target.value);
+                        setFormAdvanceId("");
+                        setFormLoanId("");
+                        setFormAmount("");
+                      }}
+                      required
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    >
+                      <option value="">اختر الموظف...</option>
+                      {partyOptions.employees.map((employee) => (
+                        <option key={employee.id} value={employee.id}>
+                          {employeeOptionLabel(employee)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">نوع الدفعة</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(["SALARY", "ADVANCE", "LOAN"] as const).map((kind) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          onClick={() => {
+                            setFormEmployeePaymentKind(kind);
+                            setFormAdvanceId("");
+                            setFormLoanId("");
+                            setFormAmount("");
+                          }}
+                          className={`rounded-xl border px-2 py-1.5 text-xs font-semibold ${
+                            formEmployeePaymentKind === kind
+                              ? "border-violet-300 bg-violet-100 text-violet-800"
+                              : "border-slate-200 bg-white text-slate-600"
+                          }`}
+                        >
+                          {EMPLOYEE_PAYMENT_KIND_LABELS[kind]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {formEmployeePaymentKind === "SALARY" && (
+                    <p className="text-[11px] leading-relaxed text-slate-600">
+                      يسجل صرف راتب ويخصم من الخزينة فقط، لأن استحقاق الراتب مسجل مسبقاً في الرواتب.
+                    </p>
+                  )}
+
+                  {formEmployeePaymentKind === "ADVANCE" && (
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600">السلفة المعتمدة</label>
+                      <select
+                        value={formAdvanceId}
+                        onChange={(e) => selectAdvance(e.target.value)}
+                        required
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      >
+                        <option value="">اختر السلفة...</option>
+                        {employeeAdvances.map((advance) => (
+                          <option key={advance.id} value={advance.id}>
+                            {moneyFormatter(advance.amount, locale)} - {advance.requestDate.slice(0, 10)}
+                          </option>
+                        ))}
+                      </select>
+                      {formEmployeeId && employeeAdvances.length === 0 && (
+                        <p className="mt-1 text-[11px] text-amber-700">لا توجد سلف معتمدة غير مصروفة لهذا الموظف.</p>
+                      )}
+                    </div>
+                  )}
+
+                  {formEmployeePaymentKind === "LOAN" && (
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600">القرض المعتمد</label>
+                      <select
+                        value={formLoanId}
+                        onChange={(e) => selectLoan(e.target.value)}
+                        required
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      >
+                        <option value="">اختر القرض...</option>
+                        {employeeLoans.map((loan) => (
+                          <option key={loan.id} value={loan.id}>
+                            {moneyFormatter(loan.totalAmount, locale)} - {loan.installmentCount} قسط
+                          </option>
+                        ))}
+                      </select>
+                      {formEmployeeId && employeeLoans.length === 0 && (
+                        <p className="mt-1 text-[11px] text-amber-700">لا توجد قروض معتمدة غير مصروفة لهذا الموظف.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {formPartyType === "INVESTOR" && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">المستثمر</label>
+                  <select
+                    value={formInvestorId}
+                    onChange={(e) => setFormInvestorId(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <option value="">اختر المستثمر...</option>
+                    {partyOptions.investors.map((investor) => (
+                      <option key={investor.id} value={investor.id}>
+                        {investor.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-500">يتم ربط الصرف بسجل المستثمر.</p>
+                </div>
+              )}
+
+              {formPartyType === "MAINTENANCE_CONTRACT" && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">عقد الصيانة</label>
+                  <select
+                    value={formContractId}
+                    onChange={(e) => selectContract(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <option value="">اختر العقد...</option>
+                    {maintenanceContracts.map((contract) => (
+                      <option key={contract.id} value={contract.id}>
+                        {contractOptionLabel(contract)}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedContract && (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      إجمالي العقد: {moneyFormatter(selectedContract.value, locale)} — المتبقي:{" "}
+                      {moneyFormatter(contractRemaining, locale)}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {formPartyType === "RENTAL" && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">عقد الإيجار</label>
+                  <select
+                    value={formContractId}
+                    onChange={(e) => selectContract(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  >
+                    <option value="">اختر العقد...</option>
+                    {rentalContracts.map((contract) => (
+                      <option key={contract.id} value={contract.id}>
+                        {contractOptionLabel(contract)}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedContract && (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      إجمالي العقد: {moneyFormatter(selectedContract.value, locale)} — المتبقي:{" "}
+                      {moneyFormatter(contractRemaining, locale)}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -825,7 +1302,14 @@ export default function TreasuryPage() {
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[11px] text-slate-500">يُسجل المصروف تلقائياً في وحدة المصروفات.</p>
                 </div>
+              )}
+
+              {formPartyType === "OTHER" && (
+                <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
+                  حركة عامة بدون ربط بموديول آخر. استخدمها فقط للإيرادات أو المصروفات التي لا تندرج تحت أي بند أعلاه.
+                </p>
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -835,11 +1319,31 @@ export default function TreasuryPage() {
                     type="number"
                     step="0.01"
                     min="0.01"
+                    max={
+                      selectedContract &&
+                      (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL")
+                        ? contractRemaining || undefined
+                        : undefined
+                    }
                     required
+                    readOnly={amountLocked}
                     value={formAmount}
-                    onChange={(e) => setFormAmount(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    onChange={(e) => {
+                      if (!amountLocked) setFormAmount(e.target.value);
+                    }}
+                    className={`w-full rounded-xl border border-slate-200 px-3 py-2 text-sm ${
+                      amountLocked ? "bg-slate-50 text-slate-500" : ""
+                    }`}
                   />
+                  {amountLocked && (
+                    <p className="mt-1 text-[11px] text-slate-500">المبلغ ثابت بقيمة السلفة/القرض ويجب أن يطابقها.</p>
+                  )}
+                  {selectedContract &&
+                    (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") && (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        الحد الأقصى: {moneyFormatter(contractRemaining, locale)}
+                      </p>
+                    )}
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.date")}</label>
@@ -1168,12 +1672,7 @@ export default function TreasuryPage() {
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>التاريخ: {new Date(printTx.transactionDate).toLocaleDateString("ar-EG")}</div>
                 <div>
-                  الجهة:{" "}
-                  {printTx.customer?.name ||
-                    printTx.supplier?.name ||
-                    printTx.expenseCategory?.name ||
-                    PARTY_LABELS[printTx.partyType] ||
-                    printTx.partyType}
+                  الجهة: {partyDisplayName(printTx)}
                 </div>
               </div>
               <div className="rounded-lg bg-slate-50 p-3">

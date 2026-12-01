@@ -149,7 +149,11 @@ async function PUT__raw(
 
     const companyId = typeof data.companyId === "string" && data.companyId ? data.companyId : existing.companyId;
     const supplierId = typeof data.supplierId === "string" && data.supplierId ? data.supplierId : existing.supplierId;
-    const finalInvoiceNumber = invoiceNumber !== undefined ? invoiceNumber : ((existing as any).invoiceNumber || "");
+    const existingInvoiceNumber =
+      "invoiceNumber" in existing && typeof existing.invoiceNumber === "string"
+        ? existing.invoiceNumber
+        : "";
+    const finalInvoiceNumber = invoiceNumber !== undefined ? invoiceNumber : existingInvoiceNumber;
     if (finalInvoiceNumber) {
       const duplicate = await prisma.purchaseOrder.findFirst({
         where: { id: { not: id }, companyId, supplierId, invoiceNumber: finalInvoiceNumber, status: { not: "CANCELLED" } },
@@ -261,8 +265,9 @@ async function PUT__raw(
 
     return NextResponse.json(po);
   } catch (error: unknown) {
-    if (error && typeof error === "object" && "code" in error && (error as any).code === "P2002") {
-      const target = String((error as any).meta?.target || "");
+    const prismaError = error as { code?: string; meta?: { target?: string | string[] } } | null;
+    if (prismaError?.code === "P2002") {
+      const target = String(prismaError.meta?.target || "");
       if (target.includes("invoiceNumber")) {
         return NextResponse.json({ error: "رقم بيان/فاتورة المورد مسجل بالفعل لهذا المورد", code: "DUPLICATE_PURCHASE_INVOICE" }, { status: 409 });
       }

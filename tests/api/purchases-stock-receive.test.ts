@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => {
     supplier: { findUnique: vi.fn() },
     product: { count: vi.fn(), update: vi.fn() },
     warehouse: { findFirst: vi.fn(), create: vi.fn() },
-    warehouseInventory: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), create: vi.fn() },
+    warehouseInventory: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn(), update: vi.fn(), create: vi.fn() },
     stockMovement: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     supplierPayment: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
     $transaction: vi.fn(),
@@ -37,7 +37,9 @@ describe("purchases stock receive (Phase 1)", () => {
     vi.clearAllMocks();
     mocks.requirePageAccess.mockResolvedValue(gm);
     mocks.db.$transaction.mockImplementation(async (cb: (tx: typeof mocks.db) => Promise<unknown>) => cb(mocks.db));
-    mocks.db.product.count.mockResolvedValue(1);
+    mocks.db.product.count.mockReset().mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    mocks.db.warehouseInventory.findMany.mockResolvedValue([]);
+    mocks.db.warehouseInventory.findUnique.mockResolvedValue(null);
     mocks.db.company.findUnique.mockResolvedValue({ id: "c1" });
     mocks.db.supplier.findUnique.mockResolvedValue({ id: "s1", name: "مورد" });
     mocks.db.supplierPayment.findUnique.mockResolvedValue(null);
@@ -96,8 +98,8 @@ describe("purchases stock receive (Phase 1)", () => {
     expect(created.data.movementType).toBe("PURCHASE_IN");
     expect(created.data.purchaseOrderId).toBe("po1");
     expect(created.data.quantity).toBe(2);
-    const upserted = mocks.db.warehouseInventory.upsert.mock.calls[0][0];
-    expect(upserted.update.quantity).toBe(2);
+    const createdInventory = mocks.db.warehouseInventory.create.mock.calls[0][0];
+    expect(createdInventory.data.quantity).toBe(2);
   });
 
   it("PUT CONFIRMED -> RECEIVED stocks in", async () => {

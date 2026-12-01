@@ -1,0 +1,361 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => {
+  const tx = {
+    treasury: { findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+    treasuryTransaction: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
+    employee: { findUnique: vi.fn() },
+    employeeAdvance: { findUnique: vi.fn(), update: vi.fn() },
+    employeeLoan: { findUnique: vi.fn(), update: vi.fn() },
+    investor: { findUnique: vi.fn() },
+    contract: { findUnique: vi.fn(), update: vi.fn() },
+    expense: { create: vi.fn(), deleteMany: vi.fn() },
+    expenseCategory: { findUnique: vi.fn() },
+    customer: { findUnique: vi.fn(), update: vi.fn() },
+    customerLedger: { upsert: vi.fn() },
+    customerPayment: { create: vi.fn(), deleteMany: vi.fn() },
+    supplier: { findUnique: vi.fn() },
+    supplierPayment: { create: vi.fn(), deleteMany: vi.fn() },
+    salesOrder: { findMany: vi.fn(), update: vi.fn() },
+  };
+  return {
+    prisma: { $transaction: vi.fn() },
+    getEffectiveTotal: vi.fn(),
+    recalculatePaymentStatus: vi.fn(),
+    tx,
+  };
+});
+
+vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
+vi.mock("@/lib/payment-status", () => ({
+  getEffectiveTotal: mocks.getEffectiveTotal,
+  recalculatePaymentStatus: mocks.recalculatePaymentStatus,
+}));
+
+import { postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+
+const COMPANY = "company-1";
+const ACTOR = "user-1";
+const TREASURY = {
+  id: "treasury-1",
+  companyId: COMPANY,
+  isActive: true,
+  currency: "EGP",
+  type: "CASH",
+  currentBalance: 10000,
+  allowNegative: true,
+};
+
+function baseInput(overrides: Record<string, unknown> = {}) {
+  return {
+    companyId: COMPANY,
+    treasuryId: TREASURY.id,
+    direction: "OUT" as const,
+    voucherType: "PAYMENT" as const,
+    amount: 500,
+    description: "test voucher",
+    createdBy: ACTOR,
+    ...overrides,
+  };
+}
+
+describe("treasury voucher party modules", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(mocks.tx.treasury.findUnique).mockResolvedValue(TREASURY);
+    vi.mocked(mocks.tx.treasury.update).mockResolvedValue({ currentBalance: 9500 });
+    vi.mocked(mocks.tx.treasuryTransaction.findFirst).mockResolvedValue(null);
+    vi.mocked(mocks.tx.treasuryTransaction.create).mockImplementation(async (args: { data: object }) => ({
+      id: "tx-1",
+      ...args.data,
+    }));
+    vi.mocked(mocks.tx.employee.findUnique).mockResolvedValue({ id: "emp-1", companyId: COMPANY });
+    vi.mocked(mocks.tx.employeeAdvance.update).mockResolvedValue({});
+    vi.mocked(mocks.tx.employeeLoan.update).mockResolvedValue({});
+    vi.mocked(mocks.tx.investor.findUnique).mockResolvedValue({
+      id: "inv-1",
+      companyId: COMPANY,
+      isActive: true,
+    });
+    vi.mocked(mocks.tx.contract.update).mockResolvedValue({});
+    vi.mocked(mocks.getEffectiveTotal).mockImplementation(async (_tx, _id, total) => total);
+    vi.mocked(mocks.recalculatePaymentStatus).mockResolvedValue(undefined);
+  });
+
+  it("disburses an approved employee advance and stores the party links", async () => {
+    mocks.tx.employeeAdvance.findUnique.mockResolvedValue({
+      id: "adv-1",
+      companyId: COMPANY,
+      employeeId: "emp-1",
+      amount: 500,
+      status: "APPROVED",
+      disbursedAt: null,
+    });
+
+    await postTreasuryTransaction(
+      mocks.tx as never,
+      baseInput({
+        partyType: "EMPLOYEE",
+        employeeId: "emp-1",
+        employeePaymentKind: "ADVANCE",
+        advanceId: "adv-1",
+      }),
+    );
+
+    expect(mocks.tx.employeeAdvance.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "adv-1" },
+        data: expect.objectContaining({
+          disbursedBy: ACTOR,
+          disbursementMethod: "CASH",
+        }),
+      }),
+    );
+    expect(mocks.getEffectiveTotal).not.toHaveBeenCalled();
+    expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          partyType: "EMPLOYEE",
+          employeeId: "emp-1",
+          employeePaymentKind: "ADVANCE",
+          advanceId: "adv-1",
+        }),
+      }),
+    );
+  });
+
+  it("does not keep party links that do not match the selected party", async () => {
+    await postTreasuryTransaction(
+      mocks.tx as never,
+      baseInput({
+        partyType: "EMPLOYEE",
+        employeeId: "emp-1",
+        employeePaymentKind: "SALARY",
+        advanceId: "adv-other",
+        contractId: "contract-other",
+      }),
+    );
+
+    expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          employeeId: "emp-1",
+          employeePaymentKind: "SALARY",
+          advanceId: null,
+          contractId: null,
+        }),
+      }),
+    );
+  });
+
+  it("rejects an advance voucher whose amount differs from the approved advance", async () => {
+    mocks.tx.employeeAdvance.findUnique.mockResolvedValue({
+      id: "adv-1",
+      companyId: COMPANY,
+      employeeId: "emp-1",
+      amount: 700,
+      status: "APPROVED",
+      disbursedAt: null,
+    });
+
+    await expect(
+      postTreasuryTransaction(
+        mocks.tx as never,
+        baseInput({
+          partyType: "EMPLOYEE",
+          employeeId: "emp-1",
+          employeePaymentKind: "ADVANCE",
+          advanceId: "adv-1",
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "ADVANCE_AMOUNT_MISMATCH" });
+
+    expect(mocks.tx.employeeAdvance.update).not.toHaveBeenCalled();
+    expect(mocks.tx.treasuryTransaction.create).not.toHaveBeenCalled();
+  });
+
+  it("disburses an approved loan and moves it to deducting status", async () => {
+    mocks.tx.employeeLoan.findUnique.mockResolvedValue({
+      id: "loan-1",
+      companyId: COMPANY,
+      employeeId: "emp-1",
+      totalAmount: 500,
+      status: "APPROVED",
+      disbursedAt: null,
+    });
+
+    await postTreasuryTransaction(
+      mocks.tx as never,
+      baseInput({
+        partyType: "EMPLOYEE",
+        employeeId: "emp-1",
+        employeePaymentKind: "LOAN",
+        loanId: "loan-1",
+      }),
+    );
+
+    expect(mocks.tx.employeeLoan.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "loan-1" },
+        data: expect.objectContaining({ status: "DEDUCTING" }),
+      }),
+    );
+  });
+
+  it("rejects an investor payment from another company", async () => {
+    mocks.tx.investor.findUnique.mockResolvedValue({
+      id: "inv-1",
+      companyId: "other-company",
+      isActive: true,
+    });
+
+    await expect(
+      postTreasuryTransaction(
+        mocks.tx as never,
+        baseInput({ partyType: "INVESTOR", investorId: "inv-1" }),
+      ),
+    ).rejects.toMatchObject({ code: "INVESTOR_COMPANY_MISMATCH" });
+  });
+
+  it("records a maintenance contract receipt and increases amountPaid", async () => {
+    mocks.tx.contract.findUnique.mockResolvedValue({
+      id: "contract-1",
+      contractNumber: "MT-001",
+      contractType: "MAINTENANCE",
+      value: 5000,
+      amountPaid: 1000,
+    });
+
+    await postTreasuryTransaction(
+      mocks.tx as never,
+      baseInput({
+        direction: "IN",
+        voucherType: "RECEIPT",
+        partyType: "MAINTENANCE_CONTRACT",
+        contractId: "contract-1",
+      }),
+    );
+
+    expect(mocks.tx.contract.update).toHaveBeenCalledWith({
+      where: { id: "contract-1" },
+      data: { amountPaid: { increment: 500 } },
+    });
+  });
+
+  it("rejects a rental collection against a maintenance contract", async () => {
+    mocks.tx.contract.findUnique.mockResolvedValue({
+      id: "contract-1",
+      contractNumber: "MT-001",
+      contractType: "MAINTENANCE",
+      value: 5000,
+      amountPaid: 1000,
+    });
+
+    await expect(
+      postTreasuryTransaction(
+        mocks.tx as never,
+        baseInput({
+          direction: "IN",
+          voucherType: "RECEIPT",
+          partyType: "RENTAL",
+          contractId: "contract-1",
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "CONTRACT_TYPE_MISMATCH" });
+  });
+
+  it("rejects a contract collection above the remaining balance", async () => {
+    mocks.tx.contract.findUnique.mockResolvedValue({
+      id: "contract-1",
+      contractNumber: "MT-001",
+      contractType: "MAINTENANCE",
+      value: 5000,
+      amountPaid: 4800,
+    });
+
+    await expect(
+      postTreasuryTransaction(
+        mocks.tx as never,
+        baseInput({
+          direction: "IN",
+          voucherType: "RECEIPT",
+          partyType: "MAINTENANCE_CONTRACT",
+          contractId: "contract-1",
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "CONTRACT_OVERPAYMENT" });
+  });
+
+  it("requires contract receipts to use a receipt voucher", async () => {
+    await expect(
+      postTreasuryTransaction(
+        mocks.tx as never,
+        baseInput({ partyType: "MAINTENANCE_CONTRACT", contractId: "contract-1" }),
+      ),
+    ).rejects.toMatchObject({ code: "CONTRACT_RECEIPT_ONLY" });
+  });
+
+  it("requires employee payments to use a payment voucher", async () => {
+    await expect(
+      postTreasuryTransaction(
+        mocks.tx as never,
+        baseInput({
+          direction: "IN",
+          voucherType: "RECEIPT",
+          partyType: "EMPLOYEE",
+          employeeId: "emp-1",
+          employeePaymentKind: "SALARY",
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "EMPLOYEE_PAYMENT_ONLY" });
+  });
+
+  it("reversal resets the linked advance disbursement", async () => {
+    mocks.tx.treasuryTransaction.findUnique
+      .mockResolvedValueOnce({
+        id: "tx-original",
+        companyId: COMPANY,
+        treasuryId: TREASURY.id,
+        direction: "OUT",
+        voucherType: "PAYMENT",
+        status: "POSTED",
+        amount: 500,
+        voucherNumber: "PAY-2026-0001",
+        expenseId: null,
+        supplierPaymentId: null,
+        customerPaymentId: null,
+        customerId: null,
+        partyType: "EMPLOYEE",
+        supplierId: null,
+        employeeId: "emp-1",
+        employeePaymentKind: "ADVANCE",
+        advanceId: "adv-1",
+        loanId: null,
+        investorId: null,
+        contractId: null,
+        expenseCategoryId: null,
+      })
+      .mockResolvedValueOnce(null);
+    mocks.tx.employeeAdvance.update.mockResolvedValue({});
+
+    await reverseTreasuryTransaction(mocks.tx as never, "tx-original", ACTOR, "خطأ إدخال");
+
+    expect(mocks.tx.employeeAdvance.update).toHaveBeenCalledWith({
+      where: { id: "adv-1" },
+      data: {
+        disbursedBy: null,
+        disbursedAt: null,
+        disbursementMethod: null,
+        treasuryAccountId: null,
+      },
+    });
+    expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          reversedTransactionId: "tx-original",
+          advanceId: "adv-1",
+        }),
+      }),
+    );
+  });
+});

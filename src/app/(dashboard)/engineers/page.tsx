@@ -369,7 +369,7 @@ export default function EngineersPage() {
             <input type="text" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">"Ø±Ù‚Ù… Ø§Ù„ØªÙ„ÙŠÙÙˆÙ†"</label>
+            <label className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
             <input type="tel" dir="ltr" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="01xxxxxxxxx" />
           </div>
           <div className="space-y-1.5">
@@ -430,7 +430,7 @@ export default function EngineersPage() {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-sm mb-4">
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "â€”"}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">"Ø±Ù‚Ù… Ø§Ù„ØªÙ„ÙŠÙÙˆÙ†"</span><span className="mt-1 block font-medium text-slate-800"><span dir="ltr">{selected.user?.phone || selected.phone || "â€”"}</span></span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800"><span dir="ltr">{selected.user?.phone || selected.phone || "â€”"}</span></span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.baseSalary")}</span><span className="mt-1 block font-medium text-slate-800">{selected.baseSalary.toLocaleString()}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.transportAllowance")}</span><span className="mt-1 block font-medium text-slate-800">{selected.transportAllowance.toLocaleString()}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.commissionRate")}</span><span className="mt-1 block font-medium text-slate-800">{selected.commissionRate}%</span></div>
@@ -561,7 +561,7 @@ export default function EngineersPage() {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("engineers.name")}</th>
-                <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">"Ø±Ù‚Ù… Ø§Ù„ØªÙ„ÙŠÙÙˆÙ†"</th>
+                <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("engineers.baseSalary")}</th>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("engineers.transportAllowance")}</th>

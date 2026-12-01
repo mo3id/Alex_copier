@@ -75,7 +75,7 @@ function putRequest(id: string, body: object) {
 
 const validPayload = {
   name: "محمد أحمد",
-  email: "mohamed@alex-copier.com",
+  phone: "01012345678",
   password: "secret123",
   role: "SALES_EMPLOYEE",
 };
@@ -134,7 +134,7 @@ describe("POST /api/users (create account)", () => {
     mocks.prisma.user.create.mockResolvedValue({
       id: "new_1",
       name: validPayload.name,
-      email: validPayload.email,
+      phone: validPayload.phone,
       role: "SALES_EMPLOYEE",
       companyId: null,
       isActive: true,
@@ -145,7 +145,7 @@ describe("POST /api/users (create account)", () => {
     const data = await res.json();
 
     expect(res.status).toBe(201);
-    expect(data.email).toBe(validPayload.email);
+    expect(data.phone).toBe(validPayload.phone);
     expect(data.passwordHash).toBeUndefined();
 
     const createArg = mocks.prisma.user.create.mock.calls[0][0];
@@ -154,14 +154,14 @@ describe("POST /api/users (create account)", () => {
     expect(JSON.stringify(data)).not.toContain("passwordHash");
   });
 
-  it("normalizes email to lowercase", async () => {
+  it("normalizes phone by removing formatting", async () => {
     mocks.prisma.user.create.mockResolvedValue({ id: "n2" });
-    await POST(postRequest({ ...validPayload, email: "  MOHAMED@Alex-Copier.COM " }));
-    expect(mocks.prisma.user.create.mock.calls[0][0].data.email).toBe("mohamed@alex-copier.com");
+    await POST(postRequest({ ...validPayload, phone: "  (010) 1234-5678 " }));
+    expect(mocks.prisma.user.create.mock.calls[0][0].data.phone).toBe("01012345678");
   });
 
   it("rejects missing required fields with Arabic message", async () => {
-    for (const key of ["name", "email", "password"]) {
+    for (const key of ["name", "phone", "password"]) {
       const body: Record<string, unknown> = { ...validPayload };
       delete body[key];
       const res = await POST(postRequest(body));
@@ -172,10 +172,10 @@ describe("POST /api/users (create account)", () => {
     expect(mocks.prisma.user.create).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid email format", async () => {
-    const res = await POST(postRequest({ ...validPayload, email: "not-an-email" }));
+  it("rejects invalid phone format", async () => {
+    const res = await POST(postRequest({ ...validPayload, phone: "123" }));
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain("البريد الإلكتروني");
+    expect((await res.json()).error).toContain("التليفون");
   });
 
   it("rejects passwords shorter than 6 characters", async () => {
@@ -202,13 +202,13 @@ describe("POST /api/users (create account)", () => {
       "SALES_EMPLOYEE",
     ]) {
       mocks.prisma.user.create.mockClear();
-      const res = await POST(postRequest({ ...validPayload, email: `r-${role}@x.com`, role }));
+      const res = await POST(postRequest({ ...validPayload, phone: `01012345${String(role.length).padStart(3, "0")}`, role }));
       expect(res.status).toBe(201);
       expect(mocks.prisma.user.create.mock.calls[0][0].data.role).toBe(role);
     }
   });
 
-  it("returns 409 when the email already exists", async () => {
+  it("returns 409 when the phone already exists", async () => {
     mocks.prisma.user.findUnique.mockResolvedValue({ id: "existing" });
     const res = await POST(postRequest(validPayload));
     expect(res.status).toBe(409);
@@ -310,11 +310,11 @@ describe("PUT /api/users/[id] (update account)", () => {
     expect(mocks.prisma.user.update).not.toHaveBeenCalled();
   });
 
-  it("prevents assigning an email that belongs to another user", async () => {
+  it("prevents assigning a phone that belongs to another user", async () => {
     mocks.prisma.user.findUnique
-      .mockResolvedValueOnce({ id: targetId, name: "علي", email: "ali@x.com", passwordHash: "h", role: "ENGINEER", companyId: null, isActive: true })
-      .mockResolvedValueOnce({ id: "someone_else", email: "taken@x.com" });
-    const res = await callPut(targetId, { email: "taken@x.com" });
+      .mockResolvedValueOnce({ id: targetId, name: "علي", phone: "01011111111", passwordHash: "h", role: "ENGINEER", companyId: null, isActive: true })
+      .mockResolvedValueOnce({ id: "someone_else", phone: "01022222222" });
+    const res = await callPut(targetId, { phone: "01022222222" });
     expect(res.status).toBe(409);
   });
 

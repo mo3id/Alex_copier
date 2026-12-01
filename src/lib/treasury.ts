@@ -2,11 +2,25 @@ import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveTotal, recalculatePaymentStatus } from "@/lib/payment-status";
 import type {
+  TreasuryEmployeePaymentKind,
   TreasuryPartyType,
   TreasuryTxDirection,
   TreasuryTxStatus,
   TreasuryVoucherType,
 } from "@/generated/prisma/client";
+
+const MAINTENANCE_CONTRACT_TYPES = new Set([
+  "MAINTENANCE",
+  "MAINTENANCE_ONLY",
+  "MAINTENANCE_AND_PARTS",
+  "MAINTENANCE_AND_PRINTING",
+  "VISIT",
+  "WARRANTY",
+]);
+
+export function isMaintenanceContractType(contractType: string): boolean {
+  return MAINTENANCE_CONTRACT_TYPES.has(contractType);
+}
 
 export type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -173,6 +187,12 @@ export interface PostTreasuryTxInput {
   partyType?: TreasuryPartyType;
   customerId?: string | null;
   supplierId?: string | null;
+  employeeId?: string | null;
+  employeePaymentKind?: TreasuryEmployeePaymentKind | null;
+  advanceId?: string | null;
+  loanId?: string | null;
+  investorId?: string | null;
+  contractId?: string | null;
   expenseCategoryId?: string | null;
   expenseCategoryName?: string | null;
   expenseId?: string | null;
@@ -226,6 +246,21 @@ export async function postTreasuryTransaction(
   const voucherNumber = await nextVoucherNumber(tx, input.companyId, input.voucherType, txDate);
   const partyType: TreasuryPartyType = input.partyType ?? "OTHER";
 
+  if (!input.skipSideEffects) {
+    if (partyType === "INVESTOR" && input.voucherType !== "PAYMENT") {
+      throw new TreasuryError("دفعة المستثمر يجب أن تكون إذن صرف", "INVESTOR_PAYMENT_ONLY", 400);
+    }
+    if (partyType === "EMPLOYEE" && input.voucherType !== "PAYMENT") {
+      throw new TreasuryError("مدفوعات الموظفين يجب أن تكون إذن صرف", "EMPLOYEE_PAYMENT_ONLY", 400);
+    }
+    if (
+      (partyType === "MAINTENANCE_CONTRACT" || partyType === "RENTAL") &&
+      input.voucherType !== "RECEIPT"
+    ) {
+      throw new TreasuryError("تحصيل العقود يجب أن يكون إذن استلام", "CONTRACT_RECEIPT_ONLY", 400);
+    }
+  }
+
   let balanceAfter: number | null = null;
   let expenseId = input.expenseId ?? null;
   let customerPaymentId = input.customerPaymentId ?? null;
@@ -254,7 +289,10 @@ export async function postTreasuryTransaction(
     balanceAfter = updatedTreasury.currentBalance;
 
     if (!input.skipSideEffects) {
-      if (input.voucherType === "RECEIPT" && partyType === "CUSTOMER" && input.customerId) {
+      if (input.voucherType === "RECEIPT" && partyType === "CUSTOMER") {
+        if (!input.customerId) {
+          throw new TreasuryError("يجب تحديد العميل", "CUSTOMER_REQUIRED", 400);
+        }
         const customer = await tx.customer.findUnique({
           where: { id: input.customerId },
           select: { id: true, remainingDebt: true },
@@ -290,7 +328,10 @@ export async function postTreasuryTransaction(
           },
         });
         customerPaymentId = payment.id;
-      } else if (input.voucherType === "PAYMENT" && partyType === "CUSTOMER" && input.customerId) {
+      } else if (input.voucherType === "PAYMENT" && partyType === "CUSTOMER") {
+        if (!input.customerId) {
+          throw new TreasuryError("يجب تحديد العميل", "CUSTOMER_REQUIRED", 400);
+        }
         const customer = await tx.customer.findUnique({
           where: { id: input.customerId },
           select: { id: true, remainingDebt: true },
@@ -309,7 +350,10 @@ export async function postTreasuryTransaction(
           update: { balance: { increment: amount } },
           create: { customerId: input.customerId, companyId: input.companyId, balance: amount },
         });
-      } else if (input.voucherType === "PAYMENT" && partyType === "SUPPLIER" && input.supplierId) {
+      } else if (input.voucherType === "PAYMENT" && partyType === "SUPPLIER") {
+        if (!input.supplierId) {
+          throw new TreasuryError("يجب تحديد المورد", "SUPPLIER_REQUIRED", 400);
+        }
         const supplier = await tx.supplier.findUnique({
           where: { id: input.supplierId },
           select: { id: true, companyId: true },
@@ -334,6 +378,159 @@ export async function postTreasuryTransaction(
           },
         });
         supplierPaymentId = sp.id;
+      } else if (input.voucherType === "PAYMENT" && partyType === "EMPLOYEE") {
+        if (!input.employeeId) {
+          throw new TreasuryError("يجب تحديد الموظف", "EMPLOYEE_REQUIRED", 400);
+        }
+        const employee = await tx.employee.findUnique({
+          where: { id: input.employeeId },
+          select: { id: true, companyId: true },
+        });
+        if (!employee) {
+          throw new TreasuryError("الموظف غير موجود", "EMPLOYEE_NOT_FOUND", 404);
+        }
+        if (employee.companyId !== input.companyId) {
+          throw new TreasuryError("الموظف لا يتبع الشركة المختارة", "EMPLOYEE_COMPANY_MISMATCH", 400);
+        }
+
+        const paymentKind: TreasuryEmployeePaymentKind = input.employeePaymentKind ?? "SALARY";
+        if (paymentKind === "ADVANCE") {
+          if (!input.advanceId) {
+            throw new TreasuryError("يجب تحديد السلفة", "ADVANCE_REQUIRED", 400);
+          }
+          const advance = await tx.employeeAdvance.findUnique({
+            where: { id: input.advanceId },
+            select: {
+              id: true,
+              companyId: true,
+              employeeId: true,
+              amount: true,
+              status: true,
+              disbursedAt: true,
+            },
+          });
+          if (!advance) {
+            throw new TreasuryError("السلفة غير موجودة", "ADVANCE_NOT_FOUND", 404);
+          }
+          if (advance.companyId !== input.companyId || advance.employeeId !== input.employeeId) {
+            throw new TreasuryError("السلفة لا تخص الموظف أو الشركة المختارة", "ADVANCE_MISMATCH", 400);
+          }
+          if (advance.status !== "APPROVED" || advance.disbursedAt) {
+            throw new TreasuryError("السلفة يجب أن تكون معتمدة وغير مصروفة", "ADVANCE_NOT_DISBURSABLE", 400);
+          }
+          if (Math.abs(advance.amount - amount) > 0.005) {
+            throw new TreasuryError(
+              `مبلغ الإذن يجب أن يساوي مبلغ السلفة (${advance.amount.toFixed(2)})`,
+              "ADVANCE_AMOUNT_MISMATCH",
+              400,
+            );
+          }
+          await tx.employeeAdvance.update({
+            where: { id: advance.id },
+            data: {
+              disbursedBy: input.createdBy,
+              disbursedAt: txDate,
+              disbursementMethod: treasury.type === "BANK" ? "BANK" : "CASH",
+            },
+          });
+        } else if (paymentKind === "LOAN") {
+          if (!input.loanId) {
+            throw new TreasuryError("يجب تحديد القرض", "LOAN_REQUIRED", 400);
+          }
+          const loan = await tx.employeeLoan.findUnique({
+            where: { id: input.loanId },
+            select: {
+              id: true,
+              companyId: true,
+              employeeId: true,
+              totalAmount: true,
+              status: true,
+              disbursedAt: true,
+            },
+          });
+          if (!loan) {
+            throw new TreasuryError("القرض غير موجود", "LOAN_NOT_FOUND", 404);
+          }
+          if (loan.companyId !== input.companyId || loan.employeeId !== input.employeeId) {
+            throw new TreasuryError("القرض لا يخص الموظف أو الشركة المختارة", "LOAN_MISMATCH", 400);
+          }
+          if (loan.status !== "APPROVED" || loan.disbursedAt) {
+            throw new TreasuryError("القرض يجب أن يكون معتمداً وغير مصروف", "LOAN_NOT_DISBURSABLE", 400);
+          }
+          if (Math.abs(loan.totalAmount - amount) > 0.005) {
+            throw new TreasuryError(
+              `مبلغ الإذن يجب أن يساوي إجمالي القرض (${loan.totalAmount.toFixed(2)})`,
+              "LOAN_AMOUNT_MISMATCH",
+              400,
+            );
+          }
+          await tx.employeeLoan.update({
+            where: { id: loan.id },
+            data: {
+              disbursedBy: input.createdBy,
+              disbursedAt: txDate,
+              disbursementMethod: treasury.type === "BANK" ? "BANK" : "CASH",
+              status: "DEDUCTING",
+            },
+          });
+        }
+      } else if (input.voucherType === "PAYMENT" && partyType === "INVESTOR") {
+        if (!input.investorId) {
+          throw new TreasuryError("يجب تحديد المستثمر", "INVESTOR_REQUIRED", 400);
+        }
+        const investor = await tx.investor.findUnique({
+          where: { id: input.investorId },
+          select: { id: true, companyId: true, isActive: true },
+        });
+        if (!investor) {
+          throw new TreasuryError("المستثمر غير موجود", "INVESTOR_NOT_FOUND", 404);
+        }
+        if (investor.companyId !== input.companyId) {
+          throw new TreasuryError("المستثمر لا يتبع الشركة المختارة", "INVESTOR_COMPANY_MISMATCH", 400);
+        }
+        if (!investor.isActive) {
+          throw new TreasuryError("المستثمر غير نشط", "INVESTOR_INACTIVE", 400);
+        }
+      } else if (
+        input.voucherType === "RECEIPT" &&
+        (partyType === "MAINTENANCE_CONTRACT" || partyType === "RENTAL")
+      ) {
+        if (!input.contractId) {
+          throw new TreasuryError("يجب تحديد العقد", "CONTRACT_REQUIRED", 400);
+        }
+        const contract = await tx.contract.findUnique({
+          where: { id: input.contractId },
+          select: {
+            id: true,
+            contractNumber: true,
+            contractType: true,
+            value: true,
+            amountPaid: true,
+          },
+        });
+        if (!contract) {
+          throw new TreasuryError("العقد غير موجود", "CONTRACT_NOT_FOUND", 404);
+        }
+        if (
+          (partyType === "MAINTENANCE_CONTRACT" && !isMaintenanceContractType(contract.contractType)) ||
+          (partyType === "RENTAL" && contract.contractType !== "RENTAL")
+        ) {
+          throw new TreasuryError("نوع العقد لا يطابق نوع التحصيل المختار", "CONTRACT_TYPE_MISMATCH", 400);
+        }
+
+        const remaining = Number(contract.value) - Number(contract.amountPaid);
+        if (amount - remaining > 0.005) {
+          throw new TreasuryError(
+            `المبلغ أكبر من المتبقي على العقد ${contract.contractNumber} (${Math.max(remaining, 0).toFixed(2)})`,
+            "CONTRACT_OVERPAYMENT",
+            400,
+          );
+        }
+
+        await tx.contract.update({
+          where: { id: contract.id },
+          data: { amountPaid: { increment: amount } },
+        });
       } else if (input.voucherType === "PAYMENT" && partyType === "EXPENSE") {
         let categoryName = input.expenseCategoryName?.trim() || "مصروفات خزينة";
         let resolvedCategoryId: string | null = null;
@@ -369,6 +566,17 @@ export async function postTreasuryTransaction(
     }
   }
 
+  const employeePaymentKind =
+    partyType === "EMPLOYEE" ? input.employeePaymentKind ?? "SALARY" : null;
+  const linkedAdvanceId =
+    partyType === "EMPLOYEE" && employeePaymentKind === "ADVANCE" ? input.advanceId ?? null : null;
+  const linkedLoanId =
+    partyType === "EMPLOYEE" && employeePaymentKind === "LOAN" ? input.loanId ?? null : null;
+  const linkedContractId =
+    partyType === "MAINTENANCE_CONTRACT" || partyType === "RENTAL"
+      ? input.contractId ?? null
+      : null;
+
   return tx.treasuryTransaction.create({
     data: {
       voucherNumber,
@@ -383,9 +591,15 @@ export async function postTreasuryTransaction(
       transactionDate: txDate,
       description,
       partyType,
-      customerId: input.customerId ?? null,
-      supplierId: input.supplierId ?? null,
-      expenseCategoryId: input.expenseCategoryId ?? null,
+      customerId: partyType === "CUSTOMER" ? input.customerId ?? null : null,
+      supplierId: partyType === "SUPPLIER" ? input.supplierId ?? null : null,
+      employeeId: partyType === "EMPLOYEE" ? input.employeeId ?? null : null,
+      employeePaymentKind,
+      advanceId: linkedAdvanceId,
+      loanId: linkedLoanId,
+      investorId: partyType === "INVESTOR" ? input.investorId ?? null : null,
+      contractId: linkedContractId,
+      expenseCategoryId: partyType === "EXPENSE" ? input.expenseCategoryId ?? null : null,
       expenseId,
       customerPaymentId,
       supplierPaymentId,
@@ -402,6 +616,11 @@ export async function postTreasuryTransaction(
       company: { select: { id: true, name: true, nameAr: true } },
       customer: { select: { id: true, name: true } },
       supplier: { select: { id: true, name: true } },
+      employee: { select: { id: true, code: true, fullName: true, fullNameAr: true } },
+      advance: { select: { id: true, amount: true, status: true } },
+      loan: { select: { id: true, totalAmount: true, status: true } },
+      investor: { select: { id: true, name: true } },
+      contract: { select: { id: true, contractNumber: true, contractType: true, value: true, amountPaid: true } },
       expenseCategory: { select: { id: true, name: true } },
       createdByUser: { select: { id: true, name: true } },
     },
@@ -477,7 +696,8 @@ export async function postTreasuryTransfer(
 
 /**
  * Reverses a POSTED treasury transaction by creating a counter-entry and
- * reverting any linked operational record (Expense, SupplierPayment, Customer).
+ * reverting any linked operational record (Expense, SupplierPayment, Customer,
+ * employee advance/loan disbursement, or contract collection).
  */
 export async function reverseTreasuryTransaction(
   tx: PrismaTx,
@@ -549,6 +769,42 @@ export async function reverseTreasuryTransaction(
     });
   }
 
+  if (original.advanceId && original.employeePaymentKind === "ADVANCE") {
+    await tx.employeeAdvance.update({
+      where: { id: original.advanceId },
+      data: {
+        disbursedBy: null,
+        disbursedAt: null,
+        disbursementMethod: null,
+        treasuryAccountId: null,
+      },
+    });
+  }
+
+  if (original.loanId && original.employeePaymentKind === "LOAN") {
+    await tx.employeeLoan.update({
+      where: { id: original.loanId },
+      data: {
+        disbursedBy: null,
+        disbursedAt: null,
+        disbursementMethod: null,
+        treasuryAccountId: null,
+        status: "APPROVED",
+      },
+    });
+  }
+
+  if (
+    original.contractId &&
+    original.voucherType === "RECEIPT" &&
+    (original.partyType === "MAINTENANCE_CONTRACT" || original.partyType === "RENTAL")
+  ) {
+    await tx.contract.update({
+      where: { id: original.contractId },
+      data: { amountPaid: { decrement: original.amount } },
+    });
+  }
+
   return postTreasuryTransaction(tx, {
     companyId: original.companyId,
     treasuryId: original.treasuryId,
@@ -560,6 +816,12 @@ export async function reverseTreasuryTransaction(
     partyType: original.partyType,
     customerId: original.customerId,
     supplierId: original.supplierId,
+    employeeId: original.employeeId,
+    employeePaymentKind: original.employeePaymentKind,
+    advanceId: original.advanceId,
+    loanId: original.loanId,
+    investorId: original.investorId,
+    contractId: original.contractId,
     expenseCategoryId: original.expenseCategoryId,
     reversedTransactionId: original.id,
     createdBy: actorId,

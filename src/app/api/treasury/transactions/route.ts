@@ -12,9 +12,26 @@ import {
   postTreasuryTransaction,
   postTreasuryTransfer,
 } from "@/lib/treasury";
-import type { TreasuryPartyType, TreasuryVoucherType } from "@/generated/prisma/client";
+import type {
+  TreasuryEmployeePaymentKind,
+  TreasuryPartyType,
+  TreasuryVoucherType,
+} from "@/generated/prisma/client";
 
-const PARTY_TYPES = ["CUSTOMER", "SUPPLIER", "EXPENSE", "ENGINEER", "EMPLOYEE", "SETTLEMENT", "WORKSHOP", "OTHER"] as const;
+const PARTY_TYPES = [
+  "CUSTOMER",
+  "SUPPLIER",
+  "EXPENSE",
+  "ENGINEER",
+  "EMPLOYEE",
+  "INVESTOR",
+  "MAINTENANCE_CONTRACT",
+  "RENTAL",
+  "SETTLEMENT",
+  "WORKSHOP",
+  "OTHER",
+] as const;
+const EMPLOYEE_PAYMENT_KINDS = ["SALARY", "ADVANCE", "LOAN"] as const;
 const VOUCHER_TYPES = ["RECEIPT", "PAYMENT", "TRANSFER"] as const;
 
 async function GET__raw(request: Request) {
@@ -67,6 +84,9 @@ async function GET__raw(request: Request) {
             { description: { contains: search, mode: "insensitive" } },
             { customer: { name: { contains: search, mode: "insensitive" } } },
             { supplier: { name: { contains: search, mode: "insensitive" } } },
+            { employee: { OR: [{ fullName: { contains: search, mode: "insensitive" } }, { fullNameAr: { contains: search, mode: "insensitive" } }] } },
+            { investor: { name: { contains: search, mode: "insensitive" } } },
+            { contract: { contractNumber: { contains: search, mode: "insensitive" } } },
           ],
         }
       : {}),
@@ -80,6 +100,11 @@ async function GET__raw(request: Request) {
         company: { select: { id: true, name: true, nameAr: true } },
         customer: { select: { id: true, name: true } },
         supplier: { select: { id: true, name: true } },
+        employee: { select: { id: true, code: true, fullName: true, fullNameAr: true } },
+        advance: { select: { id: true, amount: true, status: true } },
+        loan: { select: { id: true, totalAmount: true, status: true } },
+        investor: { select: { id: true, name: true } },
+        contract: { select: { id: true, contractNumber: true, contractType: true, value: true, amountPaid: true } },
         expenseCategory: { select: { id: true, name: true } },
         createdByUser: { select: { id: true, name: true } },
       },
@@ -179,6 +204,20 @@ async function POST__raw(request: Request) {
     const partyType = requestedPartyType as TreasuryPartyType;
     const status = body.status === "PENDING" ? "PENDING" : "POSTED";
 
+    const rawEmployeePaymentKind = body.employeePaymentKind;
+    if (
+      rawEmployeePaymentKind !== undefined &&
+      rawEmployeePaymentKind !== null &&
+      rawEmployeePaymentKind !== "" &&
+      !EMPLOYEE_PAYMENT_KINDS.includes(rawEmployeePaymentKind)
+    ) {
+      return NextResponse.json(
+        { error: "نوع مدفوعات الموظف غير صالح", code: "INVALID_EMPLOYEE_PAYMENT_KIND" },
+        { status: 400 },
+      );
+    }
+    const employeePaymentKind = (rawEmployeePaymentKind || null) as TreasuryEmployeePaymentKind | null;
+
     const created = await prisma.$transaction((tx) =>
       postTreasuryTransaction(tx, {
         companyId,
@@ -191,6 +230,12 @@ async function POST__raw(request: Request) {
         partyType,
         customerId: body.customerId || null,
         supplierId: body.supplierId || null,
+        employeeId: body.employeeId || null,
+        employeePaymentKind,
+        advanceId: body.advanceId || null,
+        loanId: body.loanId || null,
+        investorId: body.investorId || null,
+        contractId: body.contractId || null,
         expenseCategoryId: body.expenseCategoryId || null,
         expenseCategoryName: body.expenseCategoryName || null,
         status,

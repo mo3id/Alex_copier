@@ -196,8 +196,9 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(purchaseOrder, { status: 201 });
   } catch (error) {
-    if (error && typeof error === "object" && "code" in error && (error as any).code === "P2002") {
-      const target = String((error as any).meta?.target || "");
+    const prismaError = error as { code?: string; meta?: { target?: string | string[] } } | null;
+    if (prismaError?.code === "P2002") {
+      const target = String(prismaError.meta?.target || "");
       if (target.includes("clientRequestId")) {
         const body = await request.clone().json().catch(() => null);
         const companyId = typeof body?.companyId === "string" ? body.companyId : "";
