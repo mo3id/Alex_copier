@@ -1,3 +1,4 @@
+import { round2 } from "@/lib/purchase-pricing";
 import type { PrismaTx } from "@/lib/treasury";
 
 export const PURCHASE_JE_REF = "PurchaseOrder";
@@ -48,11 +49,11 @@ export async function syncPurchaseJournal(tx: PrismaTx, po: PurchaseJournalPo): 
   const net = Number(po.total) || 0;
   const shipping = Number(po.shippingCost) || 0;
   const paid = Math.max(0, Math.min(Number(po.paidAmount) || 0, net));
-  const owed = Math.round((net - paid) * 100) / 100;
-  const debitTotal = Math.round((net + shipping) * 100) / 100;
+  const owed = round2(net - paid);
+  const debitTotal = round2(net + shipping);
   if (debitTotal <= 0) return [];
 
-  const cashOut = Math.round((paid + shipping) * 100) / 100;
+  const cashOut = round2(paid + shipping);
   const ref = po.invoiceNumber ? `#${po.invoiceNumber}` : `#${po.id.slice(0, 8)}`;
   const discountNote = (po.discountAmount || 0) > 0 ? ` — خصم ${po.discountAmount}` : "";
   await tx.journalEntry.create({

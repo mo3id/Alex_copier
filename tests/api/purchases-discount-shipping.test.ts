@@ -104,6 +104,7 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     (entry()?.items ?? []).filter((i: any) => i.accountId === `acc-${code}`).reduce((n: number, i: any) => n + i[side], 0);
 
   it("amount discount + shipping + partial payment: payment and shipping are treasury OUT, discount is not", async () => {
+    mocks.state.treasuries.get("t1").currentBalance = 20000;
     const res = await POST(req("http://x/api/purchases", "POST", {
       ...base, paymentMethod: "CREDIT", paidAmount: 10000, discountType: "AMOUNT", discountValue: 5500, shippingCost: 1200,
     }));
@@ -119,7 +120,7 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(pay).toMatchObject({ partyType: "SUPPLIER", supplierId: "sup1", purchaseOrderId: "po1", supplierPaymentId: mocks.state.payments[0].id });
     expect(outs.find((t) => t.amount === 1200)).toMatchObject({ partyType: "OTHER", supplierId: null, supplierPaymentId: null });
     // treasury reduced by payment + shipping only (discount adds nothing)
-    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(10000 - 10000 - 1200);
+    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(20000 - 10000 - 1200);
     // supplier balance = net total - payments = 12,000 (shipping not included)
     expect(po.total - po.paidAmount).toBe(12000);
     // journal entry balances: Dr inventory 23,200 = Cr cash 11,200 + Cr payables 12,000
@@ -167,6 +168,17 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(treasuryOut()).toHaveLength(2);
   });
 
+  it("shipping alone can drive the treasury negative: warns without blocking", async () => {
+    const res = await POST(req("http://x/api/purchases", "POST", {
+      ...base, paymentMethod: "CREDIT", paidAmount: 0, shippingCost: 15000,
+    }));
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.warnings.some((w: string) => w.includes("مصاريف نقل") && w.includes("بالسالب"))).toBe(true);
+    expect(treasuryOut()).toHaveLength(1);
+    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(-5000);
+  });
+
   it("rejects a discount larger than the invoice", async () => {
     const res = await POST(req("http://x/api/purchases", "POST", { ...base, discountType: "AMOUNT", discountValue: 30000 }));
     expect(res.status).toBe(400);
@@ -198,6 +210,26 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(mocks.state.journals).toHaveLength(0);
   });
 
+  it("cancelling an invoice reverses its payment and shipping vouchers and deletes the journal", async () => {
+    await POST(req("http://x/api/purchases", "POST", {
+      ...base, paymentMethod: "CREDIT", paidAmount: 1000, shippingCost: 1200,
+    }));
+    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(10000 - 1000 - 1200);
+    mocks.db.purchaseOrder.findUnique.mockImplementation(async ({ where }: any) => {
+      const row = mocks.state.po.get(where.id);
+      return row ? { ...row, items: [{ productId: "p1", quantity: 55, unitPrice: 500 }] } : null;
+    });
+    const res = await PUT(req("http://x/api/purchases/po1", "PUT", { status: "CANCELLED" }), params);
+    expect(res.status).toBe(200);
+    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(10000);
+    const activeOut = mocks.state.txs.filter(
+      (t) => t.direction === "OUT" && !mocks.state.txs.some((r) => r.reversedTransactionId === t.id),
+    );
+    expect(activeOut).toHaveLength(0);
+    expect(mocks.state.payments).toHaveLength(0);
+    expect(mocks.state.journals).toHaveLength(0);
+  });
+
   it("legacy payment (no treasury) keeps old behaviour on edit: no surprise treasury movement", async () => {
     mocks.state.po.set("po1", { id: "po1", companyId: "co1", supplierId: "sup1", status: "RECEIVED", total: 5000, paidAmount: 5000, paymentMethod: "CASH", invoiceNumber: null, orderDate: new Date("2026-01-01"), shippingCost: 0, items: [] });
     mocks.state.payments.push({ id: "spL", purchaseOrderId: "po1", supplierId: "sup1", amount: 5000, treasuryId: null });
@@ -210,5 +242,21 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(mocks.state.txs).toHaveLength(0);
     expect(mocks.state.treasuries.get("t1").currentBalance).toBe(10000);
     expect(mocks.state.payments[0].id).toBe("spL");
+  });
+
+  it("legacy payment converts to a real treasury movement only when a treasury is explicitly picked", async () => {
+    mocks.state.po.set("po1", { id: "po1", companyId: "co1", supplierId: "sup1", status: "RECEIVED", total: 5000, paidAmount: 5000, paymentMethod: "CASH", invoiceNumber: null, orderDate: new Date("2026-01-01"), shippingCost: 0, items: [] });
+    mocks.state.payments.push({ id: "spL", purchaseOrderId: "po1", supplierId: "sup1", amount: 5000, treasuryId: null });
+    mocks.db.purchaseOrder.findUnique.mockImplementation(async ({ where }: any) => {
+      const row = mocks.state.po.get(where.id);
+      return row ? { ...row, items: [{ productId: "p1", quantity: 10, unitPrice: 500 }] } : null;
+    });
+    const res = await PUT(req("http://x/api/purchases/po1", "PUT", { paymentTreasuryId: "t1" }), params);
+    expect(res.status).toBe(200);
+    expect(mocks.state.txs).toHaveLength(1);
+    expect(mocks.state.txs[0]).toMatchObject({ amount: 5000, treasuryId: "t1", partyType: "SUPPLIER" });
+    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(5000);
+    expect(mocks.state.payments).toHaveLength(1);
+    expect(mocks.state.payments[0]).toMatchObject({ amount: 5000, treasuryId: "t1" });
   });
 });

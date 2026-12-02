@@ -70,8 +70,9 @@ export async function syncPurchasePayment(
   const existingSp = await tx.supplierPayment.findUnique({ where: { purchaseOrderId: po.id } }).catch(() => null);
   const live = await activePaymentTxs(tx, po.id);
 
-  // Legacy payment (no treasury movement): keep the old behaviour untouched.
-  if (existingSp && !existingSp.treasuryId && live.length === 0) {
+  // Legacy payment (no treasury movement): keep the old behaviour unless the user
+  // explicitly picks a treasury, which converts it into a real movement.
+  if (existingSp && !existingSp.treasuryId && !po.paymentTreasuryId && live.length === 0) {
     if (wanted <= 0) await tx.supplierPayment.delete({ where: { id: existingSp.id } });
     else await tx.supplierPayment.update({ where: { id: existingSp.id }, data: spData });
     return { treasuryId: null, warnings };

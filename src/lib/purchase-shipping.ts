@@ -35,7 +35,8 @@ export async function syncPurchaseShipping(
     shippingTreasuryId: string | null;
   },
   actorId: string,
-): Promise<string | null> {
+): Promise<{ treasuryId: string | null; warnings: string[] }> {
+  const warnings: string[] = [];
   const wanted = po.status === "CANCELLED" || po.status === "DRAFT" ? 0 : Number(po.shippingCost) || 0;
 
   const active = await tx.treasuryTransaction.findMany({
@@ -60,14 +61,14 @@ export async function syncPurchaseShipping(
     Math.abs(liveActive[0].amount - wanted) < 0.005 &&
     liveActive[0].treasuryId === treasuryId
   ) {
-    return treasuryId;
+    return { treasuryId, warnings };
   }
   for (const row of liveActive) {
     await reverseTreasuryTransaction(tx, row.id, actorId, "تعديل مصاريف نقل فاتورة الشراء");
   }
-  if (wanted <= 0 || !treasuryId) return treasuryId;
+  if (wanted <= 0 || !treasuryId) return { treasuryId, warnings };
 
-  await postTreasuryTransaction(tx, {
+  const posted = await postTreasuryTransaction(tx, {
     companyId: po.companyId,
     treasuryId,
     direction: "OUT",
@@ -81,5 +82,8 @@ export async function syncPurchaseShipping(
     skipSideEffects: true,
     allowNegativeOverride: true,
   });
-  return treasuryId;
+  if (typeof posted?.balanceAfter === "number" && posted.balanceAfter < 0) {
+    warnings.push("تنبيه: رصيد الخزينة أصبح بالسالب بعد صرف مصاريف نقل الفاتورة.");
+  }
+  return { treasuryId, warnings };
 }

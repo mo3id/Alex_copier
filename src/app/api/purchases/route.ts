@@ -230,7 +230,7 @@ async function POST__raw(request: Request) {
 
       // مصاريف النقل: تدفعها الشركة من الخزينة، ولا تمس رصيد المورد.
       if (pricing.shippingCost > 0) {
-        const usedTreasuryId = await syncPurchaseShipping(
+        const shipping = await syncPurchaseShipping(
           tx,
           {
             id: created.id,
@@ -243,8 +243,9 @@ async function POST__raw(request: Request) {
           },
           actor.id,
         );
-        if (usedTreasuryId && usedTreasuryId !== shippingTreasuryId) {
-          await tx.purchaseOrder.update({ where: { id: created.id }, data: { shippingTreasuryId: usedTreasuryId } });
+        warnings.push(...shipping.warnings);
+        if (shipping.treasuryId && shipping.treasuryId !== shippingTreasuryId) {
+          await tx.purchaseOrder.update({ where: { id: created.id }, data: { shippingTreasuryId: shipping.treasuryId } });
         }
       }
 
@@ -268,7 +269,8 @@ async function POST__raw(request: Request) {
       });
     }, { maxWait: 10000, timeout: 60000 });
 
-    return NextResponse.json(warnings.length ? { ...purchaseOrder, warnings } : purchaseOrder, { status: 201 });
+    const uniqueWarnings = [...new Set(warnings)];
+    return NextResponse.json(uniqueWarnings.length ? { ...purchaseOrder, warnings: uniqueWarnings } : purchaseOrder, { status: 201 });
   } catch (error) {
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });

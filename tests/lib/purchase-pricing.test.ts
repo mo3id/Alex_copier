@@ -14,6 +14,16 @@ describe("computePurchaseTotals", () => {
   it("no discount and no shipping leaves totals unchanged", () => {
     expect(computePurchaseTotals({ subtotal: 100 })).toMatchObject({ discountType: null, discountAmount: 0, netTotal: 100, totalCost: 100 });
   });
+  it("allows a discount equal to the subtotal (fixed and 100%)", () => {
+    expect(computePurchaseTotals({ subtotal: 100, discountType: "AMOUNT", discountValue: 100 }))
+      .toMatchObject({ discountAmount: 100, netTotal: 0, totalCost: 0 });
+    expect(computePurchaseTotals({ subtotal: 100, discountType: "PERCENT", discountValue: 100 }))
+      .toMatchObject({ discountAmount: 100, netTotal: 0, totalCost: 0 });
+  });
+  it("rounds subtotal, discount, shipping, and total to two decimals", () => {
+    const t = computePurchaseTotals({ subtotal: 10.005, discountType: "PERCENT", discountValue: 33.333, shippingCost: 0.005 });
+    expect(t).toMatchObject({ subtotal: 10.01, discountAmount: 3.34, netTotal: 6.67, shippingCost: 0.01, totalCost: 6.68 });
+  });
   it("rejects bad values", () => {
     expect(() => computePurchaseTotals({ subtotal: 100, discountType: "AMOUNT", discountValue: 101 })).toThrow(PurchasePricingError);
     expect(() => computePurchaseTotals({ subtotal: 100, discountType: "PERCENT", discountValue: 101 })).toThrow(PurchasePricingError);

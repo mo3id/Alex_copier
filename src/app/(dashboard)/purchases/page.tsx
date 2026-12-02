@@ -473,6 +473,16 @@ export default function PurchasesPage() {
     };
   }, [invoicePricing.netTotal, form.paymentMethod, form.paidAmount]);
 
+  const viewingTotals = useMemo(() => {
+    if (!viewingOrder) return previewPurchaseTotals({ subtotal: 0 });
+    return previewPurchaseTotals({
+      subtotal: (viewingOrder.total ?? 0) + (viewingOrder.discountAmount ?? 0),
+      discountType: "AMOUNT",
+      discountValue: viewingOrder.discountAmount ?? 0,
+      shippingCost: viewingOrder.shippingCost ?? 0,
+    });
+  }, [viewingOrder]);
+
   const livePurchaseIcTotals = useMemo(() => {
     const customerSubtotal = interRows.reduce((sum, row) => {
       const q = parseFloat(row.quantity) || 0;
@@ -522,6 +532,9 @@ export default function PurchasesPage() {
   }, [interRows, interForm.discount, interForm.isTaxInvoice, interForm.taxRate, interForm.paymentMethod, interForm.paidAmount, interForm.internalPaymentMethod, interForm.internalPaidAmount]);
 
   const editingReceived = editingId ? orders.find((o) => o.id === editingId)?.status === "RECEIVED" : false;
+  const editingLegacyPayment = editingId
+    ? orders.some((o) => o.id === editingId && (o.paidAmount ?? 0) > 0 && !o.paymentTreasuryId)
+    : false;
 
   const openEditOrder = (order: PurchaseOrder) => {
     setEditingId(order.id);
@@ -834,7 +847,11 @@ export default function PurchasesPage() {
                     .map((tr) => ({ value: tr.id, label: tr.name }))}
                   placeholder="الخزينة الافتراضية إن تُركت فارغة"
                 />
-                <p className="text-xs text-slate-500">الدفعة تسجَّل كحركة صرف حقيقية من الخزينة وفي كشف المورد.</p>
+                <p className="text-xs text-slate-500">
+                  {editingLegacyPayment
+                    ? "هذه دفعة قديمة بدون خزينة. اتركها فارغة للحفاظ على السلوك القديم، أو اختر خزينة لتحويلها إلى حركة صرف حقيقية."
+                    : "الدفعة تسجَّل كحركة صرف حقيقية من الخزينة وفي كشف المورد."}
+                </p>
               </div>
             )}
 
@@ -1034,11 +1051,14 @@ export default function PurchasesPage() {
               </div>
             </div>
             {invoicePricing.error && <p className="mt-2 text-xs font-medium text-red-600">{invoicePricing.error}</p>}
-            <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-3 text-sm sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-3 text-sm sm:grid-cols-4 lg:grid-cols-7">
               <div><span className="block text-xs text-slate-500">إجمالي البنود</span><b>{invoicePricing.subtotal.toLocaleString("ar-EG")}</b></div>
               <div><span className="block text-xs text-slate-500">الخصم</span><b className="text-amber-700">- {invoicePricing.discountAmount.toLocaleString("ar-EG")}</b></div>
               <div><span className="block text-xs text-slate-500">صافي الفاتورة (للمورد)</span><b>{invoicePricing.netTotal.toLocaleString("ar-EG")}</b></div>
-              <div><span className="block text-xs text-slate-500">التكلفة الكلية (+ النقل {invoicePricing.shippingCost.toLocaleString("ar-EG")})</span><b className="text-indigo-700">{invoicePricing.totalCost.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">مصاريف النقل</span><b>{invoicePricing.shippingCost.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">التكلفة الكلية</span><b className="text-indigo-700">{invoicePricing.totalCost.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">المدفوع للمورد</span><b className="text-emerald-700">{livePurchaseTotals.paid.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">المتبقي للمورد</span><b className="text-purple-800">{livePurchaseTotals.remaining.toLocaleString("ar-EG")}</b></div>
             </div>
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
@@ -1299,8 +1319,8 @@ export default function PurchasesPage() {
                 <p className="text-xs text-gray-500">حالة السداد</p>
                 {(() => {
                   const pm = viewingOrder.paymentMethod || "CREDIT";
-                  const paid = Number(viewingOrder.paidAmount ?? (pm === "CASH" ? viewingOrder.total : 0));
-                  const due = Math.max(0, (viewingOrder.total || 0) - paid);
+                  const paid = Number(viewingOrder.paidAmount ?? (pm === "CASH" ? viewingTotals.netTotal : 0));
+                  const due = Math.max(0, viewingTotals.netTotal - paid);
                   return (
                     <p className={`text-sm font-semibold ${due <= 0 ? "text-emerald-700" : "text-amber-700"}`}>
                       {due <= 0 ? "مدفوع بالكامل" : `آجل — متبقي ${due.toLocaleString("ar-EG")} ج.م`}
@@ -1312,10 +1332,10 @@ export default function PurchasesPage() {
             </div>
             {((viewingOrder.discountAmount ?? 0) > 0 || (viewingOrder.shippingCost ?? 0) > 0) && (
               <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-4">
-                <div><span className="block text-xs text-gray-500">الخصم</span><b className="text-amber-700">{(viewingOrder.discountAmount ?? 0).toLocaleString("ar-EG")} ج.م</b></div>
-                <div><span className="block text-xs text-gray-500">صافي الفاتورة (للمورد)</span><b>{(viewingOrder.total ?? 0).toLocaleString("ar-EG")} ج.م</b></div>
-                <div><span className="block text-xs text-gray-500">مصاريف النقل (من الخزينة)</span><b>{(viewingOrder.shippingCost ?? 0).toLocaleString("ar-EG")} ج.م</b></div>
-                <div><span className="block text-xs text-gray-500">التكلفة الكلية</span><b className="text-indigo-700">{((viewingOrder.total ?? 0) + (viewingOrder.shippingCost ?? 0)).toLocaleString("ar-EG")} ج.م</b></div>
+                <div><span className="block text-xs text-gray-500">الخصم</span><b className="text-amber-700">{viewingTotals.discountAmount.toLocaleString("ar-EG")} ج.م</b></div>
+                <div><span className="block text-xs text-gray-500">صافي الفاتورة (للمورد)</span><b>{viewingTotals.netTotal.toLocaleString("ar-EG")} ج.م</b></div>
+                <div><span className="block text-xs text-gray-500">مصاريف النقل (من الخزينة)</span><b>{viewingTotals.shippingCost.toLocaleString("ar-EG")} ج.م</b></div>
+                <div><span className="block text-xs text-gray-500">التكلفة الكلية</span><b className="text-indigo-700">{viewingTotals.totalCost.toLocaleString("ar-EG")} ج.م</b></div>
               </div>
             )}
             <div className="overflow-x-auto rounded-lg border border-gray-200">
@@ -1341,12 +1361,12 @@ export default function PurchasesPage() {
                 <tfoot className="bg-slate-50">
                   <tr>
                     <td colSpan={3} className="px-3 py-2 text-end text-sm font-medium text-slate-700">{t("purchases.total")}</td>
-                    <td className="px-3 py-2 text-sm font-bold text-slate-900">{viewingOrder.total.toLocaleString("ar-EG")} ج.م</td>
+                    <td className="px-3 py-2 text-sm font-bold text-slate-900">{viewingTotals.netTotal.toLocaleString("ar-EG")} ج.م</td>
                   </tr>
                   {(() => {
                     const pm = viewingOrder.paymentMethod || "CREDIT";
-                    const paid = Number(viewingOrder.paidAmount ?? (pm === "CASH" ? viewingOrder.total : 0));
-                    const due = Math.max(0, (viewingOrder.total || 0) - paid);
+                    const paid = Number(viewingOrder.paidAmount ?? (pm === "CASH" ? viewingTotals.netTotal : 0));
+                    const due = Math.max(0, viewingTotals.netTotal - paid);
                     return (
                       <>
                         <tr>

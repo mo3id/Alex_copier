@@ -6,6 +6,7 @@ import { canViewPage } from "@/lib/permissions-server";
 import type { Page } from "@/lib/permissions";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { getPurchasesFeed } from "@/lib/purchases-feed";
+import { resolveTreasuryListScope } from "@/lib/company-scope";
 
 /**
  * One request for everything the purchase invoice form needs.
@@ -30,6 +31,7 @@ async function GET__raw() {
 
   const mayView = (page: Page) => canViewPage(actor.permissions, page);
   const selfEngineerId = actor.role === "ENGINEER" ? await ownEngineerId(actor.id) : null;
+  const treasuryScope = mayView("treasury") ? resolveTreasuryListScope(actor, null, true) : null;
 
   const [feed, suppliers, companies, customers, engineers, products, treasuries] = await Promise.all([
     getPurchasesFeed(),
@@ -62,10 +64,20 @@ async function GET__raw() {
       },
       orderBy: { name: "asc" },
     }),
-    // Treasuries for the shipping payment picker; without treasury access the default treasury is used.
-    mayView("treasury")
+    // Treasuries for the payment/shipping pickers; without treasury access the default treasury is used.
+    treasuryScope && !treasuryScope.forbidden
       ? prisma.treasury.findMany({
-          where: { isActive: true },
+          where: {
+            isActive: true,
+            ...(treasuryScope.companyIds
+              ? {
+                  OR: [
+                    { companyId: { in: treasuryScope.companyIds } },
+                    ...(treasuryScope.includeShared ? [{ companyId: null }] : []),
+                  ],
+                }
+              : {}),
+          },
           select: { id: true, name: true, companyId: true, isDefault: true },
           orderBy: [{ isDefault: "desc" }, { name: "asc" }],
         })

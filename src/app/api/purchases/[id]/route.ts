@@ -262,7 +262,7 @@ async function PUT__raw(
       // مصاريف النقل تتبع الفاتورة: تتغير/تنعكس في الخزينة مع تعديلها أو إلغائها.
       const shippingInvolved = (updated.shippingCost ?? 0) > 0 || (existing.shippingCost ?? 0) > 0;
       if (shippingInvolved && (pricing || data.status !== undefined || data.shippingTreasuryId !== undefined || data.companyId !== undefined)) {
-        const usedTreasuryId = await syncPurchaseShipping(
+        const shipping = await syncPurchaseShipping(
           tx,
           {
             id: updated.id,
@@ -275,8 +275,9 @@ async function PUT__raw(
           },
           actor.id,
         );
-        if (updated.shippingCost > 0 && usedTreasuryId && usedTreasuryId !== updated.shippingTreasuryId) {
-          await tx.purchaseOrder.update({ where: { id }, data: { shippingTreasuryId: usedTreasuryId } });
+        warnings.push(...shipping.warnings);
+        if (updated.shippingCost > 0 && shipping.treasuryId && shipping.treasuryId !== updated.shippingTreasuryId) {
+          await tx.purchaseOrder.update({ where: { id }, data: { shippingTreasuryId: shipping.treasuryId } });
         }
       }
 
@@ -328,7 +329,8 @@ async function PUT__raw(
       });
     }, { maxWait: 10000, timeout: 60000 });
 
-    return NextResponse.json(warnings.length ? { ...po, warnings } : po);
+    const uniqueWarnings = [...new Set(warnings)];
+    return NextResponse.json(uniqueWarnings.length ? { ...po, warnings: uniqueWarnings } : po);
   } catch (error: unknown) {
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
