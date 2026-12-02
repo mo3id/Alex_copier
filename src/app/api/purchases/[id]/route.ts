@@ -5,10 +5,13 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { findOrCreateMainWarehouse, receivePurchaseIntoStock, reversePurchaseFromStock, syncPurchaseStockAfterEdit } from "@/lib/stock-movement-helper";
 import { normalizePurchaseItems } from "@/lib/purchase-items";
 import { traceError } from "@/lib/prisma-errors";
+import { computePurchaseTotals, PurchasePricingError } from "@/lib/purchase-pricing";
+import { reversePurchaseShipping, syncPurchaseShipping } from "@/lib/purchase-shipping";
+import { reversePurchasePayment, syncPurchasePayment } from "@/lib/purchase-payment";
+import { deletePurchaseJournal, syncPurchaseJournal } from "@/lib/purchase-journal";
+import { TreasuryError } from "@/lib/treasury";
 
 const PAYMENT_METHOD_VALUES = new Set(["CASH", "CREDIT", "INSTALLMENT", "MIXED"]);
-
-type PurchaseTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 function normalizePurchasePayment(input: {
   paymentMethod?: unknown;
@@ -37,28 +40,6 @@ function normalizePurchasePayment(input: {
   else if (paidAmount > 0) paymentStatus = "PARTIAL";
   else paymentStatus = "PENDING";
   return { paymentMethod, paymentStatus, paidAmount };
-}
-
-async function syncPurchasePayment(tx: PurchaseTx, po: { id: string; supplierId: string; companyId: string; orderDate: Date | string | null; total: number; paymentMethod: string; paidAmount: number; status: string }) {
-  const existing = await tx.supplierPayment.findUnique({ where: { purchaseOrderId: po.id } }).catch(() => null);
-  const active = po.status !== "CANCELLED" && po.status !== "DRAFT";
-  const amount = active ? Math.max(0, Math.min(Number(po.paidAmount) || 0, Number(po.total) || 0)) : 0;
-  if (amount <= 0) {
-    if (existing) await tx.supplierPayment.delete({ where: { id: existing.id } });
-    return;
-  }
-  const data = {
-    supplierId: po.supplierId,
-    companyId: po.companyId || null,
-    purchaseOrderId: po.id,
-    amount,
-    paymentDate: po.orderDate ? new Date(po.orderDate) : new Date(),
-    paymentMethod: po.paymentMethod === "CASH" ? "كاش" : "دفعة مع فاتورة شراء",
-    docNumber: `PO-${po.id.slice(0, 8)}`,
-    notes: po.paymentMethod === "CASH" ? `سداد نقدي مع فاتورة شراء #${po.id.slice(0, 8)}` : `دفعة مع فاتورة شراء #${po.id.slice(0, 8)}`,
-  };
-  if (existing) await tx.supplierPayment.update({ where: { id: existing.id }, data });
-  else await tx.supplierPayment.create({ data });
 }
 
 async function GET__raw(
@@ -99,7 +80,7 @@ async function PUT__raw(
     const { id } = await params;
     const existing = await prisma.purchaseOrder.findUnique({
       where: { id },
-      select: { id: true, companyId: true, supplierId: true, status: true, total: true, orderDate: true, paymentMethod: true, paymentStatus: true, paidAmount: true, items: { select: { productId: true, quantity: true, unitPrice: true } } },
+      select: { id: true, companyId: true, supplierId: true, invoiceNumber: true, status: true, total: true, discountType: true, discountValue: true, shippingCost: true, shippingTreasuryId: true, paymentTreasuryId: true, discountAmount: true, orderDate: true, paymentMethod: true, paymentStatus: true, paidAmount: true, items: { select: { productId: true, quantity: true, unitPrice: true } } },
     });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -167,9 +148,38 @@ async function PUT__raw(
       return NextResponse.json({ error: "الشركة مطلوبة عند استلام أمر الشراء", code: "COMPANY_REQUIRED_FOR_RECEIVE" }, { status: 400 });
     }
 
-    const total = normalizedItems
-      ? normalizedItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
-      : undefined;
+    const pricingTouched =
+      normalizedItems !== null ||
+      data.discountType !== undefined ||
+      data.discountValue !== undefined ||
+      data.shippingCost !== undefined;
+    let pricing: ReturnType<typeof computePurchaseTotals> | null = null;
+    if (pricingTouched) {
+      const subtotal = (normalizedItems ?? existing.items).reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+      try {
+        pricing = computePurchaseTotals({
+          subtotal,
+          discountType: data.discountType !== undefined ? data.discountType : existing.discountType,
+          discountValue: data.discountValue !== undefined ? data.discountValue : existing.discountValue,
+          shippingCost: data.shippingCost !== undefined ? data.shippingCost : existing.shippingCost,
+        });
+      } catch (e) {
+        if (e instanceof PurchasePricingError) {
+          return NextResponse.json({ error: e.message, code: e.code }, { status: 400 });
+        }
+        throw e;
+      }
+    }
+    const total = pricing ? pricing.netTotal : undefined;
+    const shippingTreasuryId =
+      data.shippingTreasuryId !== undefined
+        ? (typeof data.shippingTreasuryId === "string" && data.shippingTreasuryId ? data.shippingTreasuryId : null)
+        : existing.shippingTreasuryId;
+    const paymentTreasuryId =
+      data.paymentTreasuryId !== undefined
+        ? (typeof data.paymentTreasuryId === "string" && data.paymentTreasuryId ? data.paymentTreasuryId : null)
+        : existing.paymentTreasuryId;
+    const warnings: string[] = [];
 
     const paymentProvided = rawPaymentMethod !== undefined || rawPaidAmount !== undefined || total !== undefined;
     const payment = paymentProvided || !existing.paymentMethod
@@ -196,6 +206,16 @@ async function PUT__raw(
           ...(data.orderDate !== undefined ? { orderDate: data.orderDate } : {}),
           ...(data.notes !== undefined ? { notes: data.notes } : {}),
           ...(total !== undefined ? { total } : {}),
+          ...(pricing
+            ? {
+                discountType: pricing.discountType,
+                discountValue: pricing.discountValue,
+                discountAmount: pricing.discountAmount,
+                shippingCost: pricing.shippingCost,
+              }
+            : {}),
+          ...(data.shippingTreasuryId !== undefined ? { shippingTreasuryId } : {}),
+          ...(data.paymentTreasuryId !== undefined ? { paymentTreasuryId } : {}),
           ...(payment ? { paymentMethod: payment.paymentMethod, paymentStatus: payment.paymentStatus, paidAmount: payment.paidAmount } : {}),
           ...(normalizedItems
             ? {
@@ -218,16 +238,48 @@ async function PUT__raw(
         },
       });
 
-      await syncPurchasePayment(tx, {
-        id: updated.id,
-        supplierId: updated.supplierId,
-        companyId: updated.companyId,
-        orderDate: updated.orderDate,
-        total: updated.total,
-        paymentMethod: updated.paymentMethod || "CREDIT",
-        paidAmount: updated.paidAmount ?? 0,
-        status: updated.status,
-      });
+      const paid = await syncPurchasePayment(
+        tx,
+        {
+          id: updated.id,
+          supplierId: updated.supplierId,
+          companyId: updated.companyId,
+          orderDate: updated.orderDate,
+          invoiceNumber: updated.invoiceNumber,
+          total: updated.total,
+          paymentMethod: updated.paymentMethod || "CREDIT",
+          paidAmount: updated.paidAmount ?? 0,
+          status: updated.status,
+          paymentTreasuryId,
+        },
+        actor.id,
+      );
+      warnings.push(...paid.warnings);
+      if (paid.treasuryId && paid.treasuryId !== updated.paymentTreasuryId) {
+        await tx.purchaseOrder.update({ where: { id }, data: { paymentTreasuryId: paid.treasuryId } });
+      }
+
+      // مصاريف النقل تتبع الفاتورة: تتغير/تنعكس في الخزينة مع تعديلها أو إلغائها.
+      const shippingInvolved = (updated.shippingCost ?? 0) > 0 || (existing.shippingCost ?? 0) > 0;
+      if (shippingInvolved && (pricing || data.status !== undefined || data.shippingTreasuryId !== undefined || data.companyId !== undefined)) {
+        const shipping = await syncPurchaseShipping(
+          tx,
+          {
+            id: updated.id,
+            companyId: updated.companyId,
+            status: updated.status,
+            orderDate: updated.orderDate,
+            invoiceNumber: updated.invoiceNumber,
+            shippingCost: updated.shippingCost,
+            shippingTreasuryId: updated.shippingTreasuryId,
+          },
+          actor.id,
+        );
+        warnings.push(...shipping.warnings);
+        if (updated.shippingCost > 0 && shipping.treasuryId && shipping.treasuryId !== updated.shippingTreasuryId) {
+          await tx.purchaseOrder.update({ where: { id }, data: { shippingTreasuryId: shipping.treasuryId } });
+        }
+      }
 
       if (wasReceived && becomesReceived) {
         // The order is already in stock: apply only the difference between the
@@ -257,14 +309,32 @@ async function PUT__raw(
         await reversePurchaseFromStock(tx, id);
       }
 
+      warnings.push(
+        ...(await syncPurchaseJournal(tx, {
+          id: updated.id,
+          companyId: updated.companyId,
+          orderDate: updated.orderDate,
+          invoiceNumber: updated.invoiceNumber,
+          status: updated.status,
+          total: updated.total,
+          discountAmount: updated.discountAmount ?? 0,
+          shippingCost: updated.shippingCost ?? 0,
+          paidAmount: updated.paidAmount ?? 0,
+        })),
+      );
+
       return tx.purchaseOrder.findUnique({
         where: { id },
         include: { supplier: true, company: true, items: { include: { product: true } }, invoices: true },
       });
     }, { maxWait: 10000, timeout: 60000 });
 
-    return NextResponse.json(po);
+    const uniqueWarnings = [...new Set(warnings)];
+    return NextResponse.json(uniqueWarnings.length ? { ...po, warnings: uniqueWarnings } : po);
   } catch (error: unknown) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const prismaError = error as { code?: string; meta?: { target?: string | string[] } } | null;
     if (prismaError?.code === "P2002") {
       const target = String(prismaError.meta?.target || "");
@@ -296,13 +366,19 @@ async function DELETE__raw(
       if (existing.status === "RECEIVED") {
         await reversePurchaseFromStock(tx, id);
       }
+      await reversePurchasePayment(tx, id, actor.id, "حذف فاتورة الشراء");
       await tx.supplierPayment.deleteMany({ where: { purchaseOrderId: id } });
+      await reversePurchaseShipping(tx, id, actor.id, "حذف فاتورة الشراء");
+      await deletePurchaseJournal(tx, id);
       await tx.purchaseOrder.delete({ where: { id } });
     }, { maxWait: 10000, timeout: 60000 });
     return NextResponse.json({ message: "Deleted" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     if (error instanceof Error && error.message.startsWith("INSUFFICIENT_STOCK")) {
       return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لهذا التعديل — لا يسمح بتعديل سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });

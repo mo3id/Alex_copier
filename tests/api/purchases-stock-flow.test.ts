@@ -8,8 +8,17 @@ const mocks = vi.hoisted(() => {
     warehouse: { findFirst: vi.fn(), create: vi.fn() },
     warehouseInventory: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), create: vi.fn(), upsert: vi.fn() },
     stockMovement: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
-    supplierPayment: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
+    supplierPayment: { findUnique: vi.fn(), create: vi.fn(async () => ({ id: "sp1" })), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
     purchaseOrder: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    account: { findFirst: vi.fn(async () => null) },
+    journalEntry: { create: vi.fn(), deleteMany: vi.fn() },
+    treasury: {
+      findFirst: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 0, allowNegative: true, type: "CASH" })),
+      findUnique: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 0, allowNegative: true, type: "CASH" })),
+      update: vi.fn(async () => ({ currentBalance: 0 })),
+      upsert: vi.fn(),
+    },
+    treasuryTransaction: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null), findFirst: vi.fn(async () => null), create: vi.fn(async () => ({ id: "tx1" })) },
     $transaction: vi.fn(),
   };
   return { db, requireAuth: vi.fn(), requirePageAccess: vi.fn(), requireAction: vi.fn() };

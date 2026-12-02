@@ -37,6 +37,7 @@ export interface PurchaseOrderLite {
   paymentMethod?: string | null;
   paymentStatus?: string | null;
   paidAmount?: number | null;
+  discountAmount?: number | null;
   items?: Array<{
     id?: string;
     quantity: number;
@@ -258,7 +259,7 @@ export function buildSupplierStatement(
         date: o.orderDate || o.createdAt,
         docNumber: o.id.slice(0, 8),
         docType: "فاتورة مشتريات",
-        label: `${o.notes || `فاتورة شراء #${o.id.slice(0, 8)}`} (${payTag})`,
+        label: `${o.notes || `فاتورة شراء #${o.id.slice(0, 8)}`} (${payTag})${(o.discountAmount || 0) > 0 ? ` — بعد خصم ${o.discountAmount}` : ""}`,
         debit: 0,
         credit: o.total || 0,
         status: o.status,

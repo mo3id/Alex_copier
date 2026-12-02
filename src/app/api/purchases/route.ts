@@ -6,6 +6,11 @@ import { findOrCreateMainWarehouse, receivePurchaseIntoStock } from "@/lib/stock
 import { normalizePurchaseItems } from "@/lib/purchase-items";
 import { traceError } from "@/lib/prisma-errors";
 import { getPurchasesFeed } from "@/lib/purchases-feed";
+import { computePurchaseTotals, PurchasePricingError } from "@/lib/purchase-pricing";
+import { syncPurchaseShipping } from "@/lib/purchase-shipping";
+import { syncPurchasePayment } from "@/lib/purchase-payment";
+import { syncPurchaseJournal } from "@/lib/purchase-journal";
+import { TreasuryError } from "@/lib/treasury";
 
 async function GET__raw() {
   try {
@@ -74,10 +79,31 @@ async function POST__raw(request: Request) {
       );
     }
 
-    const total = (normalizedItems ?? []).reduce(
+    const subtotal = (normalizedItems ?? []).reduce(
       (sum, item) => sum + item.quantity * item.unitPrice,
       0
     );
+    let pricing;
+    try {
+      pricing = computePurchaseTotals({
+        subtotal,
+        discountType: data.discountType,
+        discountValue: data.discountValue,
+        shippingCost: data.shippingCost,
+      });
+    } catch (e) {
+      if (e instanceof PurchasePricingError) {
+        return NextResponse.json({ error: e.message, code: e.code }, { status: 400 });
+      }
+      throw e;
+    }
+    // total = net of discount (supplier balance). Shipping is company-paid and kept apart.
+    const total = pricing.netTotal;
+    const shippingTreasuryId =
+      typeof data.shippingTreasuryId === "string" && data.shippingTreasuryId ? data.shippingTreasuryId : null;
+    const paymentTreasuryId =
+      typeof data.paymentTreasuryId === "string" && data.paymentTreasuryId ? data.paymentTreasuryId : null;
+    const warnings: string[] = [];
 
     const companyId = typeof data.companyId === "string" ? data.companyId : "";
     const supplierId = typeof data.supplierId === "string" ? data.supplierId : "";
@@ -135,6 +161,12 @@ async function POST__raw(request: Request) {
           orderDate: data.orderDate,
           notes: data.notes ?? null,
           total,
+          discountType: pricing.discountType,
+          discountValue: pricing.discountValue,
+          discountAmount: pricing.discountAmount,
+          shippingCost: pricing.shippingCost,
+          shippingTreasuryId,
+          paymentTreasuryId,
           paymentMethod: payment.paymentMethod,
           paymentStatus: payment.paymentStatus,
           paidAmount: payment.paidAmount,
@@ -158,20 +190,28 @@ async function POST__raw(request: Request) {
         },
       });
 
-      // دفعة مرتبطة بالفاتورة (نقدًا أو دفعة مقدمة) — تظهر في تقارير الموردين وتسوية الأرصدة.
+      // دفعة مرتبطة بالفاتورة: سند صرف حقيقي من الخزينة + دفعة مورد (تظهر في كشف المورد).
       if (created.paidAmount > 0) {
-        await tx.supplierPayment.create({
-          data: {
+        const paid = await syncPurchasePayment(
+          tx,
+          {
+            id: created.id,
             supplierId: created.supplierId,
-            companyId: created.companyId || null,
-            purchaseOrderId: created.id,
-            amount: created.paidAmount,
-            paymentDate: created.orderDate ? new Date(created.orderDate) : new Date(),
-            paymentMethod: created.paymentMethod === "CASH" ? "كاش" : "دفعة مع فاتورة شراء",
-            docNumber: `PO-${created.id.slice(0, 8)}`,
-            notes: created.paymentMethod === "CASH" ? `سداد نقدي مع فاتورة شراء #${created.id.slice(0, 8)}` : `دفعة مع فاتورة شراء #${created.id.slice(0, 8)}`,
+            companyId: created.companyId,
+            orderDate: created.orderDate,
+            invoiceNumber: created.invoiceNumber,
+            total: created.total,
+            paymentMethod: created.paymentMethod || "CASH",
+            paidAmount: created.paidAmount,
+            status: created.status,
+            paymentTreasuryId,
           },
-        });
+          actor.id,
+        );
+        warnings.push(...paid.warnings);
+        if (paid.treasuryId && paid.treasuryId !== paymentTreasuryId) {
+          await tx.purchaseOrder.update({ where: { id: created.id }, data: { paymentTreasuryId: paid.treasuryId } });
+        }
       }
 
       // استلام فوري عند الإنشاء: أدخل البضاعة للمخزون مرتبطة بأمر الشراء الحقيقي.
@@ -188,14 +228,53 @@ async function POST__raw(request: Request) {
         });
       }
 
+      // مصاريف النقل: تدفعها الشركة من الخزينة، ولا تمس رصيد المورد.
+      if (pricing.shippingCost > 0) {
+        const shipping = await syncPurchaseShipping(
+          tx,
+          {
+            id: created.id,
+            companyId: created.companyId,
+            status: created.status,
+            orderDate: created.orderDate,
+            invoiceNumber: created.invoiceNumber,
+            shippingCost: pricing.shippingCost,
+            shippingTreasuryId,
+          },
+          actor.id,
+        );
+        warnings.push(...shipping.warnings);
+        if (shipping.treasuryId && shipping.treasuryId !== shippingTreasuryId) {
+          await tx.purchaseOrder.update({ where: { id: created.id }, data: { shippingTreasuryId: shipping.treasuryId } });
+        }
+      }
+
+      warnings.push(
+        ...(await syncPurchaseJournal(tx, {
+          id: created.id,
+          companyId: created.companyId,
+          orderDate: created.orderDate,
+          invoiceNumber: created.invoiceNumber,
+          status: created.status,
+          total: created.total,
+          discountAmount: pricing.discountAmount,
+          shippingCost: pricing.shippingCost,
+          paidAmount: created.paidAmount,
+        })),
+      );
+
       return tx.purchaseOrder.findUnique({
         where: { id: created.id },
         include: { supplier: true, company: true, items: { include: { product: true } }, invoices: true },
       });
     }, { maxWait: 10000, timeout: 60000 });
 
-    return NextResponse.json(purchaseOrder, { status: 201 });
+    const uniqueWarnings = [...new Set(warnings)];
+    return NextResponse.json(uniqueWarnings.length ? { ...purchaseOrder, warnings: uniqueWarnings } : purchaseOrder, { status: 201 });
   } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const prismaError = error as { code?: string; meta?: { target?: string | string[] } } | null;
     if (prismaError?.code === "P2002") {
       const target = String(prismaError.meta?.target || "");
