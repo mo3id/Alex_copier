@@ -920,7 +920,7 @@ export async function reverseTreasuryTransaction(
     if (original.voucherType === "PAYMENT") {
       if (advance && (advance.status === "COMPLETED" || advance.payrollItemId)) {
         throw new TreasuryError(
-          "لا يمكن عكس صرف سلفة تم سدادها أو خصمها في مسير الرواتب",
+          "لا يمكن عكس صرف سلفة تم سدادها أو خصمها في كشف الرواتب",
           "ADVANCE_ALREADY_SETTLED",
           409,
         );
@@ -941,7 +941,7 @@ export async function reverseTreasuryTransaction(
     } else if (original.voucherType === "RECEIPT") {
       if (advance?.payrollItemId) {
         throw new TreasuryError(
-          "لا يمكن عكس سداد سلفة مخصومة ضمن مسير رواتب مقفل",
+          "لا يمكن عكس سداد سلفة مخصومة ضمن كشف رواتب مقفل",
           "ADVANCE_ALREADY_SETTLED",
           409,
         );

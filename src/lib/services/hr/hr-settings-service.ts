@@ -177,7 +177,6 @@ export async function validatePayrollAccountMapping(companyId: string): Promise<
   if (!settings.salariesPayableAccountId) missing.push("حساب مستحقات العاملين/الرواتب الدائنة (Salaries Payable)");
   if (!settings.treasuryAccountId) missing.push("حساب الخزينة / البنك (Treasury/Bank)");
   if (!settings.advancesAccountId) missing.push("حساب سلف الموظفين (Advances)");
-  if (!settings.loansAccountId) missing.push("حساب قروض الموظفين (Loans)");
   if (settings.insuranceEnabled && !settings.socialInsuranceAccountId) {
     missing.push("حساب الهيئة القومية للتأمينات الاجتماعية (Social Insurance Authority)");
   }

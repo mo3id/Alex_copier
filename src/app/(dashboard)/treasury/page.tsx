@@ -216,12 +216,9 @@ export default function TreasuryPage() {
   const [formCustomerId, setFormCustomerId] = useState("");
   const [formSupplierId, setFormSupplierId] = useState("");
   const [formEmployeeId, setFormEmployeeId] = useState("");
-  const [formEmployeePaymentKind, setFormEmployeePaymentKind] = useState<"SALARY" | "ADVANCE" | "LOAN">("SALARY");
-  const [formLoanId, setFormLoanId] = useState("");
+  const [formEmployeePaymentKind, setFormEmployeePaymentKind] = useState<"SALARY" | "ADVANCE">("SALARY");
   const [formDeductMonth, setFormDeductMonth] = useState(() => String(new Date().getMonth() + 1));
   const [formDeductYear, setFormDeductYear] = useState(() => String(new Date().getFullYear()));
-  const [formLoanInstallmentCount, setFormLoanInstallmentCount] = useState("6");
-  const [formLoanStartDate, setFormLoanStartDate] = useState(() => new Date().toISOString().slice(0, 10));
   const voucherRequestIdRef = useRef<string | null>(null);
   const [formInvestorId, setFormInvestorId] = useState("");
   const [formContractId, setFormContractId] = useState("");
@@ -443,11 +440,6 @@ export default function TreasuryPage() {
     [partyOptions.contracts],
   );
 
-  const employeeLoans = useMemo(
-    () => partyOptions.loans.filter((l) => l.employeeId === formEmployeeId),
-    [partyOptions.loans, formEmployeeId],
-  );
-
   const selectedContract = useMemo(
     () => partyOptions.contracts.find((c) => c.id === formContractId) ?? null,
     [partyOptions.contracts, formContractId],
@@ -456,11 +448,6 @@ export default function TreasuryPage() {
   const contractRemaining = selectedContract
     ? Math.max(Number(selectedContract.value) - Number(selectedContract.amountPaid), 0)
     : 0;
-
-  const amountLocked =
-    formPartyType === "EMPLOYEE" &&
-    formEmployeePaymentKind === "LOAN" &&
-    Boolean(formLoanId);
 
   const employeeOptionLabel = (employee: { code: string; fullName: string; fullNameAr: string | null }) =>
     `${employee.fullNameAr || employee.fullName} (${employee.code})`;
@@ -513,11 +500,8 @@ export default function TreasuryPage() {
     setFormSupplierId("");
     setFormEmployeeId("");
     setFormEmployeePaymentKind("SALARY");
-    setFormLoanId("");
     setFormDeductMonth(String(now.getMonth() + 1));
     setFormDeductYear(String(now.getFullYear()));
-    setFormLoanInstallmentCount("6");
-    setFormLoanStartDate(todayIso);
     setFormInvestorId("");
     setFormContractId("");
     setFormExpenseCategoryId("");
@@ -570,18 +554,11 @@ export default function TreasuryPage() {
     setFormSupplierId("");
     setFormEmployeeId("");
     setFormEmployeePaymentKind("SALARY");
-    setFormLoanId("");
     setFormInvestorId("");
     setFormContractId("");
     setFormExpenseCategoryId("");
     setFormAmount("");
     setPartyBalanceFetchingKey(null);
-  };
-
-  const selectLoan = (loanId: string) => {
-    setFormLoanId(loanId);
-    const loan = partyOptions.loans.find((item) => item.id === loanId);
-    setFormAmount(loan ? String(loan.totalAmount) : "");
   };
 
   const selectContract = (contractId: string) => {
@@ -619,17 +596,6 @@ export default function TreasuryPage() {
       (!Number.isFinite(Number(formAmount)) || Number(formAmount) <= 0)
     ) {
       setErrorMsg("أدخل مبلغاً صحيحاً أكبر من صفر");
-      return;
-    }
-    if (
-      formPartyType === "EMPLOYEE" &&
-      formEmployeePaymentKind === "LOAN" &&
-      !formLoanId &&
-      (!Number.isInteger(Number(formLoanInstallmentCount)) ||
-        Number(formLoanInstallmentCount) < 1 ||
-        Number(formLoanInstallmentCount) > 120)
-    ) {
-      setErrorMsg("أدخل عدد أقساط صحيحاً (من 1 إلى 120 قسط)");
       return;
     }
     if (formPartyType === "INVESTOR" && !formInvestorId) {
@@ -677,18 +643,6 @@ export default function TreasuryPage() {
           deductYear:
             formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "ADVANCE"
               ? Number(formDeductYear)
-              : undefined,
-          loanId:
-            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN"
-              ? formLoanId || undefined
-              : undefined,
-          installmentCount:
-            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN" && !formLoanId
-              ? Number(formLoanInstallmentCount)
-              : undefined,
-          loanStartDate:
-            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN" && !formLoanId
-              ? formLoanStartDate || formDate
               : undefined,
           investorId: formPartyType === "INVESTOR" ? formInvestorId || undefined : undefined,
           contractId:
@@ -905,7 +859,7 @@ export default function TreasuryPage() {
       : [
           { value: "SUPPLIER", label: "موردون", hint: "دفعة لمورد", icon: Truck, tone: "sky" },
           { value: "CUSTOMER", label: "عملاء", hint: "رد مبلغ لعميل", icon: Users, tone: "emerald" },
-          { value: "EMPLOYEE", label: "سلف ورواتب", hint: "راتب / سلفة / قرض", icon: Wallet, tone: "violet" },
+          { value: "EMPLOYEE", label: "سلف ورواتب", hint: "راتب / سلفة", icon: Wallet, tone: "violet" },
           { value: "INVESTOR", label: "مستثمرون", hint: "صرف للمستثمر", icon: TrendingUp, tone: "amber" },
           { value: "EXPENSE", label: "مصروفات", hint: "يُسجل في المصروفات", icon: Receipt, tone: "rose" },
           { value: "OTHER", label: "أخرى", hint: "صرف عام من الخزينة", icon: MoreHorizontal, tone: "slate" },
@@ -946,13 +900,6 @@ export default function TreasuryPage() {
             "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) — يُسمح بالرصيد السالب.",
             "تسجيل السلفة مباشرة على الموظف كسلفة مصروفة ونشطة دون الحاجة لأي موافقة.",
             "ظهور نفس السلفة تلقائياً في صفحة الرواتب للخصم في شهر الاستحقاق وفي التقارير.",
-          ];
-        }
-        if (formEmployeePaymentKind === "LOAN") {
-          return [
-            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) — يُسمح بالرصيد السالب.",
-            "إنشاء القرض وجدول أقساطه وتفعيله مباشرة (أو صرف القرض المختار) دون موافقات.",
-            "ظهور القرض والأقساط تلقائياً في صفحة الرواتب وحسابات الموظف والتقرير المالي.",
           ];
         }
         return [
@@ -1317,7 +1264,6 @@ export default function TreasuryPage() {
                       setFormCustomerId("");
                       setFormSupplierId("");
                       setFormEmployeeId("");
-                      setFormLoanId("");
                       setFormInvestorId("");
                       setFormContractId("");
                       setFormExpenseCategoryId("");
@@ -1479,7 +1425,6 @@ export default function TreasuryPage() {
                       value={formEmployeeId}
                       onChange={(value) => {
                         setFormEmployeeId(value);
-                        setFormLoanId("");
                         setFormAmount("");
                         markPartyLoading("EMPLOYEE", value);
                       }}
@@ -1521,7 +1466,6 @@ export default function TreasuryPage() {
                             : [newEmp, ...prev.employees],
                         }));
                         setFormEmployeeId(newEmp.id);
-                        setFormLoanId("");
                         setFormAmount("");
                         toastSuccess("تمت إضافة الموظف واختياره بنجاح");
                       }}
@@ -1530,14 +1474,13 @@ export default function TreasuryPage() {
 
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">نوع الدفعة</label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(["SALARY", "ADVANCE", "LOAN"] as const).map((kind) => (
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["SALARY", "ADVANCE"] as const).map((kind) => (
                         <button
                           key={kind}
                           type="button"
                           onClick={() => {
                             setFormEmployeePaymentKind(kind);
-                            setFormLoanId("");
                             setFormAmount("");
                           }}
                           className={`rounded-xl border px-2 py-1.5 text-xs font-semibold ${
@@ -1589,65 +1532,6 @@ export default function TreasuryPage() {
                       </div>
                       <p className="text-[11px] leading-relaxed text-slate-600">
                         تُنشأ السلفة وتُصرف مباشرة للموظف بدون موافقات مسبقة، وتظهر تلقائياً في صفحة الرواتب.
-                      </p>
-                    </div>
-                  )}
-
-                  {formEmployeePaymentKind === "LOAN" && (
-                    <div className="space-y-2">
-                      {employeeLoans.length > 0 && (
-                        <div>
-                          <label className="mb-1 block text-xs font-semibold text-slate-600">
-                            ربط بقرض مسجل مسبقاً (اختياري)
-                          </label>
-                          <select
-                            value={formLoanId}
-                            onChange={(e) => selectLoan(e.target.value)}
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-                          >
-                            <option value="">-- إنشاء قرض جديد وصرفه مباشرة --</option>
-                            {employeeLoans.map((loan) => (
-                              <option key={loan.id} value={loan.id}>
-                                {moneyFormatter(loan.totalAmount, locale)} - {loan.installmentCount} قسط
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                      {!formLoanId && (
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <label className="mb-1 block text-[11px] font-semibold text-slate-600">عدد الأقساط الشهرية</label>
-                            <input
-                              type="number"
-                              min={1}
-                              max={120}
-                              value={formLoanInstallmentCount}
-                              onChange={(e) => setFormLoanInstallmentCount(e.target.value)}
-                              required
-                              className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[11px] font-semibold text-slate-600">تاريخ أول قسط</label>
-                            <input
-                              type="date"
-                              value={formLoanStartDate}
-                              onChange={(e) => setFormLoanStartDate(e.target.value)}
-                              required
-                              className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                            />
-                          </div>
-                        </div>
-                      )}
-                      {!formLoanId && Number(formAmount) > 0 && Number(formLoanInstallmentCount) > 0 && (
-                        <p className="rounded-lg bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-violet-800">
-                          القسط الشهري التقديري:{" "}
-                          {moneyFormatter(Number(formAmount) / Number(formLoanInstallmentCount), locale)} / شهر
-                        </p>
-                      )}
-                      <p className="text-[11px] leading-relaxed text-slate-600">
-                        يُنشأ القرض ويُصرف مباشرة من الخزينة وتُجدول أقساطه في مسير الرواتب دون انتظار موافقة.
                       </p>
                     </div>
                   )}
@@ -1934,8 +1818,7 @@ export default function TreasuryPage() {
                           </div>
                         </div>
                         {activePartyBalance.suggestedAmount &&
-                          activePartyBalance.suggestedAmount > 0 &&
-                          !amountLocked && (
+                          activePartyBalance.suggestedAmount > 0 && (
                             <button
                               type="button"
                               onClick={() => setFormAmount(String(activePartyBalance.suggestedAmount))}
@@ -1998,18 +1881,10 @@ export default function TreasuryPage() {
                         : undefined
                     }
                     required
-                    readOnly={amountLocked}
                     value={formAmount}
-                    onChange={(e) => {
-                      if (!amountLocked) setFormAmount(e.target.value);
-                    }}
-                    className={`w-full rounded-xl border border-slate-200 px-3 py-2 text-sm ${
-                      amountLocked ? "bg-slate-50 text-slate-500" : ""
-                    }`}
+                    onChange={(e) => setFormAmount(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
-                  {amountLocked && (
-                    <p className="mt-1 text-[11px] text-slate-500">المبلغ ثابت بقيمة السلفة/القرض ويجب أن يطابقها.</p>
-                  )}
                   {selectedContract &&
                     (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") && (
                       <p className="mt-1 text-[11px] text-slate-500">

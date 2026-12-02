@@ -34,6 +34,10 @@ import {
   Building,
   Info,
   Printer,
+  Pencil,
+  Trash2,
+  XCircle,
+  Search,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────
@@ -122,52 +126,50 @@ interface PayrollItem {
   Employee: HREmployeeRef;
 }
 
-/** GET /api/hr/advances -> Employee includes Department. */
+/** GET /api/hr/advances -> Employee includes Department, JobTitle, PayrollItem, TreasuryTransactions. */
+interface AdvanceTreasuryTx {
+  id: string;
+  voucherNumber: string;
+  direction: string;
+  voucherType: string;
+  amount: number;
+  status: string;
+  transactionDate: string;
+  balanceAfter: number | null;
+  description: string;
+  treasuryId: string;
+  reversedTransactionId?: string | null;
+  treasury?: { id: string; name: string; type: string } | null;
+}
+
 interface Advance {
   id: string;
+  companyId?: string;
   employeeId: string;
   amount: number;
   status: string;
+  requestDate?: string | null;
   deductMonth: number | null;
   deductYear: number | null;
   reason: string;
   approvedAt: string | null;
   disbursedAt: string | null;
   disbursementMethod: string | null;
+  treasuryAccountId?: string | null;
   payrollItemId: string | null;
   createdAt: string;
-  Employee: HREmployeeRef & { Department: HRDepartmentRef | null };
-}
-
-/** GET /api/hr/loans -> EmployeeLoan with nested Installments. */
-interface Loan {
-  id: string;
-  employeeId: string;
-  totalAmount: number;
-  monthlyAmount: number;
-  installmentCount: number;
-  startDate: string;
-  status: string;
-  reason: string;
-  approvedAt: string | null;
-  disbursedAt: string | null;
-  disbursementMethod: string | null;
-  createdAt: string;
-  Employee: HREmployeeRef & { Department?: HRDepartmentRef | null };
-  Installments: LoanInstallment[];
-}
-
-interface LoanInstallment {
-  id: string;
-  installmentNo: number;
-  amount: number;
-  dueDate: string;
-  paidDate: string | null;
-  paidMonth?: number | null;
-  paidYear?: number | null;
-  payrollItemId?: string | null;
-  status: string;
-  postponedReason: string | null;
+  Employee: HREmployeeRef & {
+    companyId?: string;
+    Department: HRDepartmentRef | null;
+    JobTitle?: { title: string; titleAr: string | null } | null;
+  };
+  Company?: { id: string; name: string; nameAr: string | null } | null;
+  PayrollItem?: {
+    id: string;
+    payrollRunId: string;
+    PayrollRun?: { id: string; Period?: { month: number; year: number } | null } | null;
+  } | null;
+  treasuryTransactions?: AdvanceTreasuryTx[];
 }
 
 interface Bonus {
@@ -364,11 +366,11 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
               <th>الحوافز</th>
               <th>غياب/تأخير</th>
               <th>جزاءات</th>
-              <th>سلف/أقساط</th>
+              <th>السلف</th>
               <th>تأمين</th>
               <th>ضريبة</th>
               <th>الصافي</th>
-              <th>المتبقي سلف/قرض بعد الشهر</th>
+              <th>المتبقي سلف بعد الشهر</th>
             </tr>
           </thead>
           <tbody>${rows || emptyRow}</tbody>
@@ -453,13 +455,16 @@ export default function ComprehensivePayrollPage() {
   const [calcYear, setCalcYear] = useState<number>(getEgyptYear());
 
   // ─────────────────────────────────────────────
-  // 2. ADVANCES & LOANS STATE
+  // 2. ADVANCES STATE
   // ─────────────────────────────────────────────
   const [advances, setAdvances] = useState<Advance[]>([]);
-  const [loans, setLoans] = useState<Loan[]>([]);
-  const [loadingLoans, setLoadingLoans] = useState(false);
+  const [loadingAdvances, setLoadingAdvances] = useState(false);
+  const [advSearch, setAdvSearch] = useState("");
+  const [advStatusFilter, setAdvStatusFilter] = useState<string>("ALL");
+  const [advPage, setAdvPage] = useState(1);
+  const [selectedAdvanceDetails, setSelectedAdvanceDetails] = useState<Advance | null>(null);
 
-  const [ruleWarn, setRuleWarn] = useState<{ kind: "advance" | "loan" | "bonus" | "penalty"; messages: string[] } | null>(null);
+  const [ruleWarn, setRuleWarn] = useState<{ kind: "advance" | "bonus" | "penalty"; messages: string[] } | null>(null);
   const [ruleBusy, setRuleBusy] = useState(false);
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [advEmployeeId, setAdvEmployeeId] = useState("");
@@ -467,26 +472,13 @@ export default function ComprehensivePayrollPage() {
   const [advAmount, setAdvAmount] = useState("");
   const [advMonth, setAdvMonth] = useState<number>(getEgyptMonth());
   const [advYear, setAdvYear] = useState<number>(getEgyptYear());
+  const [advRequestDate, setAdvRequestDate] = useState<string>(formatEgyptDateISO(new Date()));
   const [advReason, setAdvReason] = useState("");
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
 
-  const [showLoanModal, setShowLoanModal] = useState(false);
-  const [loanEmployeeId, setLoanEmployeeId] = useState("");
-  const [loanTreasuryId, setLoanTreasuryId] = useState("");
-  const [loanAmount, setLoanAmount] = useState("");
-  const [loanCount, setLoanCount] = useState("6");
-  const [loanStartDate, setLoanStartDate] = useState(formatEgyptDateISO(new Date()));
-  const [loanReason, setLoanReason] = useState("");
-
   const advRequestIdRef = useRef<string | null>(null);
-  const loanRequestIdRef = useRef<string | null>(null);
   const bonusRequestIdRef = useRef<string | null>(null);
   const penaltyRequestIdRef = useRef<string | null>(null);
-
-  const [selectedLoanForInstallments, setSelectedLoanForInstallments] = useState<Loan | null>(null);
-  const [showPostponeModal, setShowPostponeModal] = useState(false);
-  const [postponeInstallmentId, setPostponeInstallmentId] = useState<string | null>(null);
-  const [postponeReason, setPostponeReason] = useState("");
 
   // ─────────────────────────────────────────────
   // 3. BONUSES & PENALTIES STATE
@@ -566,11 +558,18 @@ export default function ComprehensivePayrollPage() {
     return cid ? treasuries.filter((tr) => tr.companyId === cid || tr.companyId === null) : treasuries;
   }, [employees, treasuries, advEmployeeId]);
 
-  const loanTreasuryOptions = useMemo(() => {
-    const emp = employees.find((e) => e.id === loanEmployeeId);
-    const cid = emp?.companyId;
-    return cid ? treasuries.filter((tr) => tr.companyId === cid || tr.companyId === null) : treasuries;
-  }, [employees, treasuries, loanEmployeeId]);
+  const filteredAdvances = useMemo(() => {
+    const q = advSearch.trim().toLowerCase();
+    return advances.filter((adv) => {
+      if (advStatusFilter !== "ALL" && adv.status !== advStatusFilter) return false;
+      if (!q) return true;
+      const empNameAr = adv.Employee?.fullNameAr?.toLowerCase() || "";
+      const empName = adv.Employee?.fullName?.toLowerCase() || "";
+      const empCode = adv.Employee?.code?.toLowerCase() || "";
+      const reason = adv.reason?.toLowerCase() || "";
+      return empNameAr.includes(q) || empName.includes(q) || empCode.includes(q) || reason.includes(q);
+    });
+  }, [advances, advSearch, advStatusFilter]);
 
   // ─────────────────────────────────────────────
   // DATA FETCHING
@@ -593,16 +592,14 @@ export default function ComprehensivePayrollPage() {
   // Refetches behind the spinner, after a mutation or a tab switch.
   const reloadRuns = () => fetchRuns(true);
 
-  const fetchLoansAndAdvances = useCallback(async () => {
+  const fetchAdvances = useCallback(async () => {
     try {
-      setLoadingLoans(true);
-      const [advRes, loansRes, trRes] = await Promise.all([
+      setLoadingAdvances(true);
+      const [advRes, trRes] = await Promise.all([
         fetch("/api/hr/advances", { cache: "no-store" }),
-        fetch("/api/hr/loans", { cache: "no-store" }),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
       ]);
       if (advRes.ok) setAdvances(await advRes.json());
-      if (loansRes.ok) setLoans(await loansRes.json());
       if (trRes.ok) {
         const trData = await trRes.json();
         if (Array.isArray(trData)) setTreasuries(trData);
@@ -610,7 +607,7 @@ export default function ComprehensivePayrollPage() {
     } catch {
       toastError("فشل تحميل بيانات السلف");
     } finally {
-      setLoadingLoans(false);
+      setLoadingAdvances(false);
     }
   }, [toastError]);
 
@@ -652,7 +649,7 @@ export default function ComprehensivePayrollPage() {
   const switchTab = (tab: typeof activeTab) => {
     setActiveTab(tab);
     if (tab === "runs") void reloadRuns();
-    if (tab === "loans") void fetchLoansAndAdvances();
+    if (tab === "loans") void fetchAdvances();
     if (tab === "bonuses") void fetchBonusesAndPenalties();
     if (tab === "settings") void fetchSettings();
   };
@@ -686,11 +683,11 @@ export default function ComprehensivePayrollPage() {
 
   const refreshActiveHrData = useCallback(async () => {
     if (activeTab === "loans") {
-      await fetchLoansAndAdvances();
+      await fetchAdvances();
     } else if (activeTab === "runs") {
       await fetchRuns(false);
     }
-  }, [activeTab, fetchLoansAndAdvances, fetchRuns]);
+  }, [activeTab, fetchAdvances, fetchRuns]);
 
   useAutoRefresh(refreshActiveHrData, ["hr", "treasury"]);
 
@@ -728,7 +725,7 @@ export default function ComprehensivePayrollPage() {
     const ok = await confirmAction({
       title: "قفل كشف الرواتب",
       message:
-        "سيتم قفل الكشف نهائياً (استحقاق)، وتحديث السلف والأقساط كمدفوعة، وتوليد القيد المحاسبي المتوازن في شجرة الحسابات. الصرف النقدي يتم بخطوة منفصلة بعد القفل. هل تريد المتابعة؟",
+        "سيتم قفل الكشف نهائياً (استحقاق)، وتحديث السلف المجدولة كمدفوعة، وتوليد القيد المحاسبي المتوازن في شجرة الحسابات. الصرف النقدي يتم بخطوة منفصلة بعد القفل. هل تريد المتابعة؟",
     });
     if (!ok) return;
 
@@ -868,24 +865,43 @@ export default function ComprehensivePayrollPage() {
     try {
       const detail = await fetchRunDetailById(runId);
       if (!detail) {
-        toastError("??? ??? ??? ??? ????");
+        toastError("تعذر جلب تفاصيل كشف الرواتب");
         return;
       }
       openPrintWindow(buildPayrollPrintHtml([detail]));
     } catch (err) {
-      toastError(errorMessage(err, "??? ??? ???? ??? ????"));
+      toastError(errorMessage(err, "حدث خطأ أثناء تجهيز الطباعة"));
     } finally {
       setPrintingPayroll(false);
     }
   };
 
-  // ADVANCES & LOANS ACTIONS
+  // ADVANCES CRUD ACTIONS
   // ─────────────────────────────────────────────
+  const openAddAdvanceModal = () => {
+    advRequestIdRef.current = null;
+    setEditingAdvanceId(null);
+    setAdvEmployeeId("");
+    setAdvTreasuryId("");
+    setAdvAmount("");
+    setAdvMonth(getEgyptMonth());
+    setAdvYear(getEgyptYear());
+    setAdvRequestDate(formatEgyptDateISO(new Date()));
+    setAdvReason("");
+    setRuleWarn(null);
+    setShowAdvanceModal(true);
+  };
+
   const handleRequestAdvance = async (e?: React.FormEvent, force = false) => {
     e?.preventDefault();
     if (ruleBusy) return;
     if (!advEmployeeId) {
-      toastError("??? ??? ??? ????");
+      toastError("يرجى اختيار الموظف أولاً");
+      return;
+    }
+    const parsedAmount = parseFloat(advAmount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      toastError("يرجى إدخال مبلغ سلفة صحيح أكبر من صفر");
       return;
     }
     if (!editingAdvanceId && !advRequestIdRef.current) {
@@ -900,75 +916,92 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify(
           isEdit
             ? {
+                ...(force ? { force: true } : {}),
                 id: editingAdvanceId,
-                amount: parseFloat(advAmount),
+                employeeId: advEmployeeId,
+                treasuryId: advTreasuryId || undefined,
+                amount: parsedAmount,
                 deductMonth: Number(advMonth),
                 deductYear: Number(advYear),
+                requestDate: advRequestDate || undefined,
                 reason: advReason,
               }
             : {
                 ...(force ? { force: true } : {}),
                 employeeId: advEmployeeId,
                 treasuryId: advTreasuryId || undefined,
-                amount: parseFloat(advAmount),
+                amount: parsedAmount,
                 deductMonth: Number(advMonth),
                 deductYear: Number(advYear),
+                requestDate: advRequestDate || undefined,
                 reason: advReason,
                 clientRequestId: advRequestIdRef.current,
-              }
+              },
         ),
       });
       const data = await res.json().catch(() => ({}));
-      if (!isEdit && res.status === 409 && data?.code === "RULE_WARNING") {
-        setRuleWarn({ kind: "advance", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "??? ??? ????"] });
+      if (res.status === 409 && data?.code === "RULE_WARNING") {
+        setRuleWarn({
+          kind: "advance",
+          messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"],
+        });
         return;
       }
-      if (!res.ok) throw new Error(data.error || (isEdit ? "??? ???? ???" : "??? ???? ??? ???"));
+      if (!res.ok) throw new Error(data.error || (isEdit ? "فشل تعديل السلفة" : "فشل تسجيل السلفة"));
 
       advRequestIdRef.current = null;
       setRuleWarn(null);
-      toastSuccess(isEdit ? "?? ???? ??? ????" : "?? ???? ??? ??? ?? ???? ????");
+      toastSuccess(isEdit ? "تم تعديل السلفة وتحديث الخزينة بنجاح" : "تم تسجيل السلفة وصرفها من الخزينة بنجاح");
       setShowAdvanceModal(false);
       setEditingAdvanceId(null);
+      setAdvEmployeeId("");
+      setAdvTreasuryId("");
       setAdvAmount("");
       setAdvReason("");
       notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
+      fetchAdvances();
     } catch (err) {
-      toastError(errorMessage(err, "??? ??? ??? ????"));
+      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
     } finally {
       setRuleBusy(false);
     }
   };
 
   const handleEditAdvance = (adv: Advance) => {
+    advRequestIdRef.current = null;
     setEditingAdvanceId(adv.id);
     setAdvEmployeeId(adv.employeeId);
+    setAdvTreasuryId(adv.treasuryAccountId || pickDefaultTreasuryId(adv.employeeId));
     setAdvAmount(String(adv.amount ?? ""));
     setAdvMonth(Number(adv.deductMonth || getEgyptMonth()));
     setAdvYear(Number(adv.deductYear || getEgyptYear()));
+    const rawDate = adv.requestDate || adv.disbursedAt || adv.createdAt;
+    setAdvRequestDate(rawDate ? formatEgyptDateISO(new Date(rawDate)) : formatEgyptDateISO(new Date()));
     setAdvReason(adv.reason || "");
     setRuleWarn(null);
     setShowAdvanceModal(true);
   };
 
   const handleDeleteAdvance = async (adv: Advance) => {
+    const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || "الموظف";
     const ok = await confirmAction({
-      title: "??? ???",
-      message: "?? ??? ???? ?? ??? ??? ???? ?? ??? ???? ?? ??? ????.",
-      confirmText: "???",
-      cancelText: "????",
+      title: "حذف السلفة",
+      message: adv.disbursedAt
+        ? `هل أنت متأكد من حذف السلفة بمبلغ (${adv.amount.toLocaleString()} ج.م) للموظف (${empName})؟\n\nسيتم عكس أثر الصرف في الخزينة تلقائياً وحذف سجل السلفة نهائياً.`
+        : `هل أنت متأكد من حذف السلفة للموظف (${empName})؟ لا يمكن التراجع عن الحذف.`,
+      confirmLabel: "حذف",
     });
     if (!ok) return;
     try {
       const res = await fetch(`/api/hr/advances?id=${encodeURIComponent(adv.id)}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "??? ??? ???");
-      toastSuccess("?? ??? ??? ????");
+      if (!res.ok) throw new Error(data.error || "فشل حذف السلفة");
+      toastSuccess("تم حذف السلفة وعكس أثرها من الخزينة بنجاح");
+      if (selectedAdvanceDetails?.id === adv.id) setSelectedAdvanceDetails(null);
       notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
+      fetchAdvances();
     } catch (err) {
-      toastError(errorMessage(err, "??? ??? ???? ??? ???"));
+      toastError(errorMessage(err, "حدث خطأ أثناء حذف السلفة"));
     }
   };
 
@@ -1001,7 +1034,7 @@ export default function ComprehensivePayrollPage() {
 
       toastSuccess(`تم ${actionLabel} السلفة بنجاح`);
       notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
+      fetchAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
     }
@@ -1026,231 +1059,9 @@ export default function ComprehensivePayrollPage() {
 
       toastSuccess(`تم تسجيل سداد السلفة (${adv.amount.toLocaleString()} ج.م) نقداً وتوريده للخزينة بنجاح`);
       notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
+      fetchAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ أثناء سداد السلفة"));
-    }
-  };
-
-  const handleCreateLoan = async (e?: React.FormEvent, force = false) => {
-    e?.preventDefault();
-    if (ruleBusy) return;
-    if (!loanEmployeeId) {
-      toastError("يرجى اختيار الموظف أولاً");
-      return;
-    }
-    if (!loanRequestIdRef.current) {
-      loanRequestIdRef.current = globalThis.crypto.randomUUID();
-    }
-    setRuleBusy(true);
-    try {
-      const res = await fetch("/api/hr/loans", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(force ? { force: true } : {}),
-          employeeId: loanEmployeeId,
-          treasuryId: loanTreasuryId || undefined,
-          totalAmount: parseFloat(loanAmount),
-          installmentCount: parseInt(loanCount),
-          startDate: loanStartDate,
-          reason: loanReason,
-          clientRequestId: loanRequestIdRef.current,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 409 && data?.code === "RULE_WARNING") {
-        setRuleWarn({ kind: "loan", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
-        return;
-      }
-      if (!res.ok) throw new Error(data.error || "فشل إنشاء القرض");
-
-      loanRequestIdRef.current = null;
-      setRuleWarn(null);
-      toastSuccess("تم إنشاء القرض وصرفه من الخزينة وجدولة الأقساط بنجاح");
-      setShowLoanModal(false);
-      setLoanAmount("");
-      setLoanReason("");
-      notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
-    } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
-    } finally {
-      setRuleBusy(false);
-    }
-  };
-
-  const handleLoanAction = async (loanId: string, action: "disburse" | "cancel") => {
-    const actionLabel = action === "cancel" ? "إلغاء وعكس" : "تفعيل وصرف";
-    const ok = await confirmAction({
-      title: `${actionLabel} القرض`,
-      message:
-        action === "cancel"
-          ? "هل أنت متأكد من إلغاء هذا القرض؟ سيتم عكس أثره من الخزينة وإلغاء الأقساط غير المسددة."
-          : `هل أنت متأكد من رغبتك في ${actionLabel} هذا القرض؟`,
-    });
-    if (!ok) return;
-
-    try {
-      const res = await fetch("/api/hr/loans", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ loanId, action }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} القرض`);
-
-      toastSuccess(`تم ${actionLabel} القرض بنجاح`);
-      notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
-    } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
-    }
-  };
-
-  const handlePostponeInstallment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!postponeInstallmentId) return;
-
-    try {
-      const res = await fetch("/api/hr/loans", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "postponeInstallment",
-          installmentId: postponeInstallmentId,
-          reason: postponeReason,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل تأجيل القسط");
-
-      toastSuccess("تم تأجيل القسط وإضافة قسط بديل في نهاية الجدول بنجاح");
-      setShowPostponeModal(false);
-      setPostponeReason("");
-      fetchLoansAndAdvances();
-      if (selectedLoanForInstallments) {
-        // Refresh open loan modal
-        const refreshedLoans: Loan[] = await (await fetch("/api/hr/loans")).json();
-        const updatedLoan = refreshedLoans.find((l) => l.id === selectedLoanForInstallments.id);
-        if (updatedLoan) setSelectedLoanForInstallments(updatedLoan);
-      }
-    } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
-    }
-  };
-
-  const handleEarlyPayoffInstallment = async (installmentId: string) => {
-    const ok = await confirmAction({
-      title: "سداد مبكر للقسط",
-      message: "هل تريد تأكيد سداد هذا القسط مقدماً وإغلاقه؟",
-    });
-    if (!ok) return;
-
-    try {
-      const res = await fetch("/api/hr/loans", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "earlyPayoffInstallment",
-          installmentId,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل السداد المبكر");
-
-      toastSuccess("تم سداد القسط بنجاح وتوريد المبلغ للخزينة");
-      notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
-      if (selectedLoanForInstallments) {
-        const refreshedLoans: Loan[] = await (await fetch("/api/hr/loans")).json();
-        const updatedLoan = refreshedLoans.find((l) => l.id === selectedLoanForInstallments.id);
-        if (updatedLoan) setSelectedLoanForInstallments(updatedLoan);
-      }
-    } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
-    }
-  };
-
-  const handlePayNextInstallment = async (loan: Loan) => {
-    const nextInst = loan.Installments?.filter((i) => i.status === "PENDING_PAY")
-      .sort((a, b) => a.installmentNo - b.installmentNo)[0];
-
-    if (!nextInst) {
-      toastError("لا توجد أقساط متبقية بانتظار السداد في هذا القرض");
-      return;
-    }
-
-    const empName = loan.Employee?.fullNameAr || loan.Employee?.fullName || "الموظف";
-    const ok = await confirmAction({
-      title: `سداد القسط رقم ${nextInst.installmentNo} نقداً`,
-      message: `هل تريد تسجيل سداد القسط رقم (${nextInst.installmentNo}) بمبلغ (${nextInst.amount.toLocaleString()} ج.م) للموظف (${empName}) نقداً الآن؟\n\nسيتم إغلاق القسط فوراً ولن يتم خصمه من الراتب القادم.`,
-    });
-    if (!ok) return;
-
-    try {
-      const res = await fetch("/api/hr/loans", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "earlyPayoffInstallment",
-          installmentId: nextInst.id,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل سداد القسط");
-
-      toastSuccess(`تم سداد القسط رقم ${nextInst.installmentNo} (${nextInst.amount.toLocaleString()} ج.م) وتوريده للخزينة بنجاح`);
-      notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
-      if (selectedLoanForInstallments) {
-        const refreshedLoans: Loan[] = await (await fetch("/api/hr/loans")).json();
-        const updatedLoan = refreshedLoans.find((l) => l.id === selectedLoanForInstallments.id);
-        if (updatedLoan) setSelectedLoanForInstallments(updatedLoan);
-      }
-    } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ أثناء سداد القسط"));
-    }
-  };
-
-  const handleEarlyPayoffLoan = async (loan: Loan) => {
-    const pendingInsts = loan.Installments?.filter((i) => i.status === "PENDING_PAY") || [];
-    const remainingAmount = pendingInsts.reduce((sum, i) => sum + i.amount, 0);
-
-    if (pendingInsts.length === 0 || remainingAmount <= 0) {
-      toastError("القرض مسدد بالكامل مسبقاً ولا توجد مبالغ متبقية");
-      return;
-    }
-
-    const empName = loan.Employee?.fullNameAr || loan.Employee?.fullName || "الموظف";
-    const ok = await confirmAction({
-      title: "سداد كامل المبلغ المتبقي من القرض",
-      message: `هل تريد تأكيد سداد كامل المتبقي من القرض (${remainingAmount.toLocaleString()} ج.م) لعدد (${pendingInsts.length}) قسط متبقي للموظف (${empName})؟\n\nسيتم إغلاق القرض وجميع أقساطه نهائياً وإيقاف أي استقطاعات مستقبلية له.`,
-    });
-    if (!ok) return;
-
-    try {
-      const res = await fetch("/api/hr/loans", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "earlyPayoffLoan",
-          loanId: loan.id,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل سداد كامل القرض");
-
-      toastSuccess(`تم سداد كامل المتبقي من القرض (${remainingAmount.toLocaleString()} ج.م) وتوريده للخزينة بنجاح`);
-      notifyDataChanged(["hr", "treasury"]);
-      fetchLoansAndAdvances();
-      if (selectedLoanForInstallments) {
-        const refreshedLoans: Loan[] = await (await fetch("/api/hr/loans")).json();
-        const updatedLoan = refreshedLoans.find((l) => l.id === selectedLoanForInstallments.id);
-        if (updatedLoan) setSelectedLoanForInstallments(updatedLoan);
-      }
-    } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ أثناء سداد كامل القرض"));
     }
   };
 
@@ -1441,7 +1252,7 @@ export default function ComprehensivePayrollPage() {
             إدارة الرواتب والسلف والحوافز
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            منظومة مالية متكاملة لاحتساب الأجور، الخصومات التلقائية، السلف، الأقساط، والقيود المحاسبية.
+            منظومة مالية متكاملة لاحتساب الأجور، الخصومات التلقائية، السلف، والقيود المحاسبية.
           </p>
         </div>
 
@@ -1588,7 +1399,7 @@ export default function ComprehensivePayrollPage() {
                               onClick={() => handlePrintRunRow(r.id)}
                               disabled={printingPayroll}
                               className="p-1.5 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
-                              title="???? ??? ?????"
+                              title="طباعة كشف الرواتب"
                             >
                               <Printer size={18} />
                             </button>
@@ -1635,7 +1446,7 @@ export default function ComprehensivePayrollPage() {
       )}
 
       {/* ───────────────────────────────────────────── */}
-      {/* TAB 2: LOANS & ADVANCES                       */}
+      {/* TAB 2: ADVANCES (السلف)                       */}
       {/* ───────────────────────────────────────────── */}
       {activeTab === "loans" && (
         <div className="space-y-6">
@@ -1645,16 +1456,12 @@ export default function ComprehensivePayrollPage() {
                 <Coins size={20} className="text-blue-600" />
                 السلف
               </h2>
-              <p className="text-xs text-gray-500 mt-1">تسجيل ومتابعة سلف الموظفين وخصمها من الرواتب.</p>
+              <p className="text-xs text-gray-500 mt-1">تسجيل ومتابعة سلف الموظفين وربطها المباشر بالخزينة وكشوف الرواتب.</p>
             </div>
             <div className="flex items-center gap-2">
-              <RefreshButton onRefresh={fetchLoansAndAdvances} refreshing={loadingLoans} />
+              <RefreshButton onRefresh={fetchAdvances} refreshing={loadingAdvances} />
               <button
-                onClick={() => {
-                  advRequestIdRef.current = null;
-                  setRuleWarn(null);
-                  setShowAdvanceModal(true);
-                }}
+                onClick={openAddAdvanceModal}
                 className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg text-sm shadow-sm"
               >
                 <Plus size={16} />
@@ -1673,19 +1480,6 @@ export default function ComprehensivePayrollPage() {
             const completedAdvancesSum = advances.filter((a) => a.status === "COMPLETED").reduce((s, a) => s + (a.amount || 0), 0);
             const cancelledAdvancesSum = advances.filter((a) => a.status === "REJECTED").reduce((s, a) => s + (a.amount || 0), 0);
 
-            const nonRejectedLoans = loans.filter((l) => l.status !== "REJECTED");
-            const totalLoansSum = nonRejectedLoans.reduce((s, l) => s + (l.totalAmount || 0), 0);
-            let totalLoansPaidSum = 0;
-            let totalLoansRemainingSum = 0;
-            let activeLoansCount = 0;
-            for (const l of nonRejectedLoans) {
-              if (l.status === "DEDUCTING" || l.status === "APPROVED") activeLoansCount++;
-              for (const inst of (l.Installments || [])) {
-                if (inst.status === "PAID") totalLoansPaidSum += inst.amount;
-                else if (inst.status === "PENDING_PAY") totalLoansRemainingSum += inst.amount;
-              }
-            }
-
             return (
               <div className="space-y-4">
                 {/* GUIDANCE BANNER */}
@@ -1697,7 +1491,7 @@ export default function ComprehensivePayrollPage() {
                     <div className="space-y-1.5 text-xs text-gray-700 w-full">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <h4 className="font-bold text-sm text-gray-900 flex items-center gap-2">
-                          <span>دليل المحاسب والمدير المالي: آلية السلف الموحدة مع الخزينة</span>
+                          <span>آلية السلف الموحدة مع الخزينة والرواتب</span>
                           <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-[11px] font-semibold">تنفيذ فوري بدون موافقات</span>
                         </h4>
                       </div>
@@ -1708,16 +1502,16 @@ export default function ComprehensivePayrollPage() {
                             1. تسجيل وصرف فوري + خصم آلي من الراتب
                           </p>
                           <p className="text-gray-600 text-[11px] leading-relaxed">
-                            أي سلفة أو قرض يتم تسجيله من هنا أو من <b>الخزينة</b> يُصرف مباشرة ويُسجل في نفس اللحظة، ويُخصم تلقائياً عند قفل كشف الرواتب الشهري لتتحول حالته إلى <b>«مسددة بالمرتب»</b>.
+                            أي سلفة يتم تسجيلها من هنا أو من <b>الخزينة</b> تُصرف مباشرة وتُسجل في نفس اللحظة، ويتم خصمها تلقائياً عند قفل كشف الرواتب الشهري لتتحول حالتها إلى <b>«مسددة بالمرتب»</b>.
                           </p>
                         </div>
                         <div className="bg-white/85 p-3 rounded-lg border border-emerald-100 shadow-2xs">
                           <p className="font-bold text-emerald-900 flex items-center gap-1.5 mb-1 text-xs">
                             <Wallet size={14} className="text-emerald-600" />
-                            2. السداد النقدي المباشر للخزينة
+                            2. السداد النقدي المباشر أو التعديل والإلغاء
                           </p>
                           <p className="text-gray-600 text-[11px] leading-relaxed">
-                            إذا سدد الموظف كاش، اضغط زر <b>«سداد نقدي مباشر»</b> أو <b>«سداد قسط»</b> أو <b>«سداد كامل القرض»</b> لإغلاق المستحق وتوريد النقدية للخزينة فورياً دون خصمه من الراتب.
+                            يمكنك عرض تفاصيل السلفة أو تعديلها أو حذفها مع تحديث رصيد الخزينة آلياً قبل قفل الراتب، أو الضغط على <b>«سداد نقدي مباشر»</b> لتوريدها للخزينة وإغلاقها فورياً.
                           </p>
                         </div>
                       </div>
@@ -1726,212 +1520,313 @@ export default function ComprehensivePayrollPage() {
                 </div>
 
                 {/* KPI CARDS */}
-                {
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-500">إجمالي السلف النشطة والمسددة</span>
-                        <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Coins size={16} /></div>
-                      </div>
-                      <p className="text-xl font-bold text-gray-900 mt-2">{totalAdvancesSum.toLocaleString()} ج.م</p>
-                      <span className="text-[11px] text-gray-500">{nonRejectedAdvances.length} سلفة فعالة</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-500">إجمالي السلف النشطة والمسددة</span>
+                      <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Coins size={16} /></div>
                     </div>
-
-                    <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-500">سلف مجدولة للخصم</span>
-                        <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><Calendar size={16} /></div>
-                      </div>
-                      <p className="text-xl font-bold text-indigo-700 mt-2">{activeAdvancesSum.toLocaleString()} ج.م</p>
-                      <span className="text-[11px] text-indigo-600 font-medium">{activeAdvancesCount} نشطة للخصم من الراتب</span>
-                    </div>
-
-                    <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-500">سلف مسددة ومغلقة</span>
-                        <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><CheckCircle2 size={16} /></div>
-                      </div>
-                      <p className="text-xl font-bold text-emerald-700 mt-2">{completedAdvancesSum.toLocaleString()} ج.م</p>
-                      <span className="text-[11px] text-emerald-600 font-medium">{completedAdvancesCount} مسددة بالمرتب أو نقداً</span>
-                    </div>
-
-                    <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-500">سلف ملغاة / معكوسة</span>
-                        <div className="p-2 bg-rose-50 text-rose-600 rounded-lg"><Clock size={16} /></div>
-                      </div>
-                      <p className="text-xl font-bold text-rose-700 mt-2">{cancelledAdvancesSum.toLocaleString()} ج.م</p>
-                      <span className="text-[11px] text-rose-600 font-medium">لا تُخصم من الراتب</span>
-                    </div>
+                    <p className="text-xl font-bold text-gray-900 mt-2">{totalAdvancesSum.toLocaleString()} ج.م</p>
+                    <span className="text-[11px] text-gray-500">{nonRejectedAdvances.length} سلفة فعالة</span>
                   </div>
-                }
+
+                  <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-500">سلف مجدولة للخصم</span>
+                      <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><Calendar size={16} /></div>
+                    </div>
+                    <p className="text-xl font-bold text-indigo-700 mt-2">{activeAdvancesSum.toLocaleString()} ج.م</p>
+                    <span className="text-[11px] text-indigo-600 font-medium">{activeAdvancesCount} نشطة للخصم من الراتب</span>
+                  </div>
+
+                  <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-500">سلف مسددة ومغلقة</span>
+                      <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><CheckCircle2 size={16} /></div>
+                    </div>
+                    <p className="text-xl font-bold text-emerald-700 mt-2">{completedAdvancesSum.toLocaleString()} ج.م</p>
+                    <span className="text-[11px] text-emerald-600 font-medium">{completedAdvancesCount} مسددة بالمرتب أو نقداً</span>
+                  </div>
+
+                  <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-500">سلف ملغاة / معكوسة</span>
+                      <div className="p-2 bg-rose-50 text-rose-600 rounded-lg"><Clock size={16} /></div>
+                    </div>
+                    <p className="text-xl font-bold text-rose-700 mt-2">{cancelledAdvancesSum.toLocaleString()} ج.م</p>
+                    <span className="text-[11px] text-rose-600 font-medium">لا تُخصم من الراتب</span>
+                  </div>
+                </div>
               </div>
             );
           })()}
 
-          {/* ADVANCES SUBTAB TABLE */}
-          {loansSubTab === "advances" && (
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-              <table className="w-full text-sm">
+          {/* FILTERS BAR */}
+          <div className="bg-white rounded-xl p-3 border border-gray-100 shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={advSearch}
+                onChange={(e) => {
+                  setAdvSearch(e.target.value);
+                  setAdvPage(1);
+                }}
+                placeholder="ابحث باسم الموظف أو الكود أو سبب السلفة..."
+                className="w-full ps-9 pe-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {[
+                { key: "ALL", label: "الكل" },
+                { key: "APPROVED", label: "نشطة للخصم" },
+                { key: "COMPLETED", label: "مسددة" },
+                { key: "REJECTED", label: "ملغاة" },
+              ].map((st) => (
+                <button
+                  key={st.key}
+                  type="button"
+                  onClick={() => {
+                    setAdvStatusFilter(st.key);
+                    setAdvPage(1);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    advStatusFilter === st.key
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* ADVANCES TABLE */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[920px] text-sm">
                 <thead className="bg-gray-50 text-gray-700 border-b border-gray-200">
                   <tr>
                     <th className="p-3 text-start">الموظف</th>
                     <th className="p-3 text-start">مبلغ السلفة</th>
-                    <th className="p-3 text-start">شهر الخصم المستهدف</th>
+                    <th className="p-3 text-start">شهر الخصم وتاريخ السلفة</th>
                     <th className="p-3 text-start">السبب والملاحظات</th>
                     <th className="p-3 text-start">حالة السلفة والجدولة</th>
-                    <th className="p-3 text-start">حالة الصرف</th>
+                    <th className="p-3 text-start">حالة الصرف والخزينة</th>
                     <th className="p-3 text-center">الإجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {advances.length === 0 ? (
+                  {filteredAdvances.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="p-8 text-center text-gray-500">
-                        لا توجد سلف مسجلة حالياً.
+                        {advances.length === 0
+                          ? "لا توجد سلف مسجلة حالياً."
+                          : "لا توجد سلف مطابقة لمعايير البحث."}
                       </td>
                     </tr>
                   ) : (
-                    advances.map((adv) => (
-                      <tr key={adv.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="p-3 font-bold text-gray-900">
-                          <div>
-                            <span>{adv.Employee?.fullNameAr || adv.Employee?.fullName}</span>
-                            <span className="text-xs text-gray-500 block font-normal">
-                              كود: {adv.Employee?.code} {adv.Employee?.Department ? `• ${adv.Employee.Department.nameAr || adv.Employee.Department.name}` : ""}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="p-3 font-extrabold text-blue-700">{adv.amount.toLocaleString()} ج.م</td>
-                        <td className="p-3 font-semibold text-gray-800">
-                          <span className="inline-flex items-center gap-1">
-                            <Calendar size={13} className="text-gray-500" />
-                            شهر {adv.deductMonth} / {adv.deductYear}
-                          </span>
-                        </td>
-                        <td className="p-3 text-gray-600 max-w-xs truncate" title={adv.reason}>{adv.reason}</td>
-                        <td className="p-3">
-                          {adv.status === "PENDING" && (
-                            <span className="px-2.5 py-1 rounded-md text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200 inline-flex items-center gap-1">
-                              <Clock size={12} />
-                              سجل قديم غير مصروف
-                            </span>
-                          )}
-                          {adv.status === "APPROVED" && (
-                            <span className="px-2.5 py-1 rounded-md text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200 inline-flex items-center gap-1">
-                              <Clock size={12} />
-                              نشطة (مجدولة للخصم بالمرتب)
-                            </span>
-                          )}
-                          {adv.status === "REJECTED" && (
-                            <span className="px-2.5 py-1 rounded-md text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">
-                              ملغاة
-                            </span>
-                          )}
-                          {adv.status === "COMPLETED" && (
-                            <div className="flex flex-col gap-0.5">
-                              <span className="px-2.5 py-1 rounded-md text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 inline-flex items-center gap-1 w-fit">
-                                <CheckCircle2 size={12} />
-                                مسددة ومغلقة
-                              </span>
-                              <span className="text-[11px] text-gray-500">
-                                {adv.payrollItemId ? "تم الخصم بمسير الراتب" : "تم السداد نقداً للخزينة"}
-                              </span>
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          {adv.disbursedAt ? (
-                            <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-flex items-center gap-1">
-                              <CheckCircle2 size={11} />
-                              تم الصرف ({new Date(adv.disbursedAt).toLocaleDateString("ar-EG")})
-                            </span>
-                          ) : (
-                            <span className="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded border border-gray-200">
-                              لم تُصرف بعد
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3 text-center">
-                          <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                            {adv.status === "PENDING" && (
-                              <>
-                                <button
-                                  onClick={() => handleAdvanceAction(adv.id, "disburse")}
-                                  className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-2xs"
-                                >
-                                  تفعيل وصرف
-                                </button>
-                                <button
-                                  onClick={() => handleAdvanceAction(adv.id, "cancel")}
-                                  className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
-                                >
-                                  إلغاء
-                                </button>
-                              </>
-                            )}
+                    filteredAdvances
+                      .slice((advPage - 1) * PAGE_SIZE, advPage * PAGE_SIZE)
+                      .map((adv) => {
+                        const activePayoutTx = adv.treasuryTransactions?.find(
+                          (tx) => tx.voucherType === "PAYMENT" && tx.status === "POSTED",
+                        );
+                        const canEditAdv =
+                          adv.status !== "COMPLETED" &&
+                          adv.status !== "REJECTED" &&
+                          !adv.payrollItemId;
+                        const canDeleteAdv =
+                          adv.status !== "COMPLETED" && !adv.payrollItemId;
 
-                            {adv.status === "APPROVED" && (
-                              <>
-                                {!adv.disbursedAt && (
+                        return (
+                          <tr key={adv.id} className="hover:bg-gray-50 transition-colors">
+                            <td className="p-3 font-bold text-gray-900">
+                              <div>
+                                <span>{adv.Employee?.fullNameAr || adv.Employee?.fullName}</span>
+                                <span className="text-xs text-gray-500 block font-normal">
+                                  كود: {adv.Employee?.code}{" "}
+                                  {adv.Employee?.Department
+                                    ? `• ${adv.Employee.Department.nameAr || adv.Employee.Department.name}`
+                                    : ""}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="p-3 font-extrabold text-blue-700">{adv.amount.toLocaleString()} ج.م</td>
+                            <td className="p-3 font-semibold text-gray-800">
+                              <div className="space-y-0.5">
+                                <span className="inline-flex items-center gap-1">
+                                  <Calendar size={13} className="text-gray-500" />
+                                  خصم شهر {adv.deductMonth} / {adv.deductYear}
+                                </span>
+                                <span className="block text-[11px] font-normal text-gray-500">
+                                  التاريخ:{" "}
+                                  {new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG")}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="p-3 text-gray-600 max-w-xs truncate" title={adv.reason}>
+                              {adv.reason}
+                            </td>
+                            <td className="p-3">
+                              {adv.status === "PENDING" && (
+                                <span className="px-2.5 py-1 rounded-md text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200 inline-flex items-center gap-1">
+                                  <Clock size={12} />
+                                  غير مصروفة
+                                </span>
+                              )}
+                              {(adv.status === "APPROVED" || adv.status === "DEDUCTING") && (
+                                <span className="px-2.5 py-1 rounded-md text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200 inline-flex items-center gap-1">
+                                  <Clock size={12} />
+                                  نشطة (مجدولة للخصم بالمرتب)
+                                </span>
+                              )}
+                              {adv.status === "REJECTED" && (
+                                <span className="px-2.5 py-1 rounded-md text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">
+                                  ملغاة
+                                </span>
+                              )}
+                              {adv.status === "COMPLETED" && (
+                                <div className="flex flex-col gap-0.5">
+                                  <span className="px-2.5 py-1 rounded-md text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 inline-flex items-center gap-1 w-fit">
+                                    <CheckCircle2 size={12} />
+                                    مسددة ومغلقة
+                                  </span>
+                                  <span className="text-[11px] text-gray-500">
+                                    {adv.payrollItemId ? "تم الخصم بكشف الراتب" : "تم السداد نقداً للخزينة"}
+                                  </span>
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-3">
+                              {adv.disbursedAt ? (
+                                <div className="space-y-0.5">
+                                  <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-flex items-center gap-1">
+                                    <CheckCircle2 size={11} />
+                                    تم الصرف ({new Date(adv.disbursedAt).toLocaleDateString("ar-EG")})
+                                  </span>
+                                  {activePayoutTx?.treasury?.name && (
+                                    <span className="block text-[11px] text-gray-500">
+                                      {activePayoutTx.treasury.name} • {activePayoutTx.voucherNumber}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded border border-gray-200">
+                                  لم تُصرف بعد
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3 text-center">
+                              <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedAdvanceDetails(adv)}
+                                  className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold inline-flex items-center gap-1"
+                                  title="عرض تفاصيل السلفة وسندات الخزينة"
+                                >
+                                  <Eye size={14} />
+                                </button>
+
+                                {canEditAdv && (
                                   <button
+                                    type="button"
+                                    onClick={() => handleEditAdvance(adv)}
+                                    className="px-2 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-xs font-semibold inline-flex items-center gap-1"
+                                    title="تعديل السلفة"
+                                  >
+                                    <Pencil size={12} />
+                                    تعديل
+                                  </button>
+                                )}
+
+                                {adv.status === "PENDING" && (
+                                  <button
+                                    type="button"
                                     onClick={() => handleAdvanceAction(adv.id, "disburse")}
                                     className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-2xs"
                                   >
-                                    صرف من الخزينة
+                                    تفعيل وصرف
                                   </button>
                                 )}
-                                <button
-                                  onClick={() => handleRepayAdvance(adv)}
-                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold inline-flex items-center gap-1 shadow-2xs"
-                                  title="تسجيل سداد نقدي كاش وإغلاق السلفة دون خصمها من الراتب"
-                                >
-                                  <Wallet size={13} />
-                                  سداد نقدي مباشر
-                                </button>
-                                {!adv.payrollItemId && (
-                                  <button
-                                    onClick={() => handleAdvanceAction(adv.id, "cancel")}
-                                    className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
-                                  >
-                                    إلغاء
-                                  </button>
-                                )}
-                              </>
-                            )}
 
-                            {adv.status !== "COMPLETED" && !adv.payrollItemId && !adv.disbursedAt && (
-                              <button
-                                onClick={() => handleEditAdvance(adv)}
-                                className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-xs font-semibold"
-                              >
-                                ????
-                              </button>
-                            )}
-                            {adv.status !== "COMPLETED" && !adv.payrollItemId && !adv.disbursedAt && (
-                              <button
-                                onClick={() => handleDeleteAdvance(adv)}
-                                className="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs font-semibold"
-                              >
-                                ???
-                              </button>
-                            )}
-                            {adv.status === "COMPLETED" && (
-                              <span className="text-xs text-emerald-600 font-bold inline-flex items-center gap-1">
-                                <CheckCircle2 size={14} />
-                                مسددة بالكامل
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))
+                                {(adv.status === "APPROVED" || adv.status === "DEDUCTING") && (
+                                  <>
+                                    {!adv.disbursedAt && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleAdvanceAction(adv.id, "disburse")}
+                                        className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-2xs"
+                                      >
+                                        صرف من الخزينة
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRepayAdvance(adv)}
+                                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold inline-flex items-center gap-1 shadow-2xs"
+                                      title="تسجيل سداد نقدي كاش وإغلاق السلفة دون خصمها من الراتب"
+                                    >
+                                      <Wallet size={13} />
+                                      سداد نقدي
+                                    </button>
+                                  </>
+                                )}
+
+                                {!adv.payrollItemId &&
+                                  (adv.status === "PENDING" ||
+                                    adv.status === "APPROVED" ||
+                                    adv.status === "DEDUCTING") && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAdvanceAction(adv.id, "cancel")}
+                                      className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-semibold inline-flex items-center gap-1"
+                                      title="إلغاء السلفة وعكس أثرها"
+                                    >
+                                      <XCircle size={12} />
+                                      إلغاء
+                                    </button>
+                                  )}
+
+                                {canDeleteAdv && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteAdvance(adv)}
+                                    className="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs font-semibold inline-flex items-center gap-1"
+                                    title="حذف السلفة نهائياً"
+                                  >
+                                    <Trash2 size={12} />
+                                    حذف
+                                  </button>
+                                )}
+
+                                {adv.status === "COMPLETED" && (
+                                  <span className="text-xs text-emerald-600 font-bold inline-flex items-center gap-1">
+                                    <CheckCircle2 size={14} />
+                                    مسددة
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
                   )}
                 </tbody>
               </table>
             </div>
-          )}
 
+            {filteredAdvances.length > PAGE_SIZE && (
+              <div className="p-3 border-t border-gray-100 flex justify-end">
+                <Pagination
+                  currentPage={advPage}
+                  totalPages={Math.ceil(filteredAdvances.length / PAGE_SIZE)}
+                  onPageChange={setAdvPage}
+                />
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -2018,7 +1913,7 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 font-medium">شهر {b.targetMonth} / {b.targetYear}</td>
                         <td className="p-3">
                           {b.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم</span>}
-                          {b.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">نشطة للإدراج بالمسير</span>}
+                          {b.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">نشطة للإدراج بكشف الرواتب</span>}
                           {b.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">تم الصرف بالمرتب</span>}
                           {b.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغاة</span>}
                         </td>
@@ -2079,7 +1974,7 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 font-medium">شهر {p.targetMonth} / {p.targetYear}</td>
                         <td className="p-3">
                           {p.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم</span>}
-                          {p.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">نشط للخصم بالمسير</span>}
+                          {p.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">نشط للخصم بكشف الرواتب</span>}
                           {p.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">تم الخصم بالمرتب</span>}
                           {p.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغي</span>}
                         </td>
@@ -2130,7 +2025,7 @@ export default function ComprehensivePayrollPage() {
                 <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
                   <AlertOctagon className="text-amber-600 shrink-0 mt-0.5" size={20} />
                   <div>
-                    <h4 className="font-bold text-amber-900 text-sm">تنبيه الربط المحاسبي (مطلوب قبل قفل أي مسير):</h4>
+                    <h4 className="font-bold text-amber-900 text-sm">تنبيه الربط المحاسبي (مطلوب قبل قفل أي كشف رواتب):</h4>
                     <ul className="mt-1 list-disc list-inside text-xs text-amber-800 space-y-0.5">
                       {mappingValidation.missingAccounts.map((m: string, i: number) => (
                         <li key={i}>{m}</li>
@@ -2208,24 +2103,6 @@ export default function ComprehensivePayrollPage() {
                     <select
                       value={settings.advancesAccountId || ""}
                       onChange={(e) => setSettings({ ...settings, advancesAccountId: e.target.value || null })}
-                      className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="">-- اختر الحساب من شجرة الحسابات --</option>
-                      {accounts.map((acc) => (
-                        <option key={acc.id} value={acc.id}>
-                          {acc.code} - {acc.name} ({acc.accountType})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      حساب قروض الموظفين (Loans Clearing) *
-                    </label>
-                    <select
-                      value={settings.loansAccountId || ""}
-                      onChange={(e) => setSettings({ ...settings, loansAccountId: e.target.value || null })}
                       className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
                     >
                       <option value="">-- اختر الحساب من شجرة الحسابات --</option>
@@ -2344,7 +2221,7 @@ export default function ComprehensivePayrollPage() {
                 </div>
               </div>
 
-              {/* Loans and Advances Caps */}
+              {/* Advances Caps */}
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-4">
                 <h3 className="font-bold text-gray-900 text-base flex items-center gap-2 border-b pb-3">
                   <Coins className="text-amber-600" size={18} />
@@ -2357,25 +2234,6 @@ export default function ComprehensivePayrollPage() {
                       type="number"
                       value={settings.maxAdvancePercentOfSalary}
                       onChange={(e) => setSettings({ ...settings, maxAdvancePercentOfSalary: parseFloat(e.target.value) || 50 })}
-                      className="w-full border rounded-lg p-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">الحد الأقصى للقروض المتزامنة</label>
-                    <input
-                      type="number"
-                      value={settings.maxActiveLoansPerEmployee}
-                      onChange={(e) => setSettings({ ...settings, maxActiveLoansPerEmployee: parseInt(e.target.value) || 1 })}
-                      className="w-full border rounded-lg p-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">الحد الأقصى للقرض (مضاعف الراتب)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={settings.maxLoanSalaryMultiple}
-                      onChange={(e) => setSettings({ ...settings, maxLoanSalaryMultiple: parseFloat(e.target.value) || 3 })}
                       className="w-full border rounded-lg p-2 text-sm"
                     />
                   </div>
@@ -2459,7 +2317,7 @@ export default function ComprehensivePayrollPage() {
       <FormModal
         open={showCalcModal}
         onClose={() => setShowCalcModal(false)}
-        title="احتساب مسير رواتب شهري جديد"
+        title="احتساب كشف رواتب شهري جديد"
       >
         <form onSubmit={handleCalculatePayroll} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -2494,10 +2352,9 @@ export default function ComprehensivePayrollPage() {
               سيقوم النظام آلياً بـ:
             </p>
             <p>1. قراءة سجلات الحضور والبصمات لحساب ساعات العمل والإضافي والغياب والتأخير.</p>
-            <p>2. إدراج كافة أقساط القروض المستحقة في هذا الشهر وخصمها من المرتب.</p>
-            <p>3. إدراج السلف المعتمدة المجدول خصمها في هذا الشهر.</p>
-            <p>4. إضافة الحوافز المعتمدة واستقطاع الجزاءات الإدارية الصادرة.</p>
-            <p>5. احتساب حصص التأمينات الاجتماعية وضريبة كسب العمل.</p>
+            <p>2. إدراج السلف المجدول خصمها في هذا الشهر واستقطاعها من المرتب.</p>
+            <p>3. إضافة الحوافز المعتمدة واستقطاع الجزاءات الإدارية الصادرة.</p>
+            <p>4. احتساب حصص التأمينات الاجتماعية وضريبة كسب العمل.</p>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -2537,25 +2394,25 @@ export default function ComprehensivePayrollPage() {
         <FormModal
           open={true}
           onClose={() => setSelectedRunDetails(null)}
-          title={`??? ??? - ${companyName ? companyName + " - " : ""}${selectedRunDetails.Period?.month} / ${selectedRunDetails.Period?.year}`}
+          title={`تفاصيل كشف الرواتب - ${companyName ? companyName + " - " : ""}${selectedRunDetails.Period?.month} / ${selectedRunDetails.Period?.year}`}
         >
           <div className="space-y-4 max-h-[75vh] overflow-y-auto p-1">
             <div className="flex flex-col sm:flex-row gap-2 sm:items-end sm:justify-between bg-white border border-gray-200 rounded-xl p-3">
               <div className="flex-1 min-w-[220px]">
-                <label className="block text-xs font-semibold text-gray-600 mb-1">??? ??? ????</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">تصفية حسب الشركة للطباعة</label>
                 <select
                   value={printCompanyId}
                   onChange={(e) => setPrintCompanyId(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
                 >
                   <option value={selectedRunDetails.companyId}>
-                    {companyName || "??? ????"}
+                    {companyName || "الشركة الحالية"}
                   </option>
                   {uniqueCompanies.filter((c) => c.id !== selectedRunDetails.companyId).map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                   {uniqueCompanies.length > 1 && (
-                    <option value="__all__">?? ???? ???? (?? ??? ?? ??? ???)</option>
+                    <option value="__all__">كل الشركات معاً (كشف مستقل لكل شركة)</option>
                   )}
                 </select>
               </div>
@@ -2566,25 +2423,25 @@ export default function ComprehensivePayrollPage() {
                 className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
               >
                 <Printer size={16} />
-                {printingPayroll ? "??? ??? ????..." : "???? ??? ?????"}
+                {printingPayroll ? "جاري تجهيز الطباعة..." : "طباعة كشف الرواتب"}
               </button>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-gray-50 p-3 rounded-xl border border-gray-200 text-xs">
               <div>
-                <span className="text-gray-500">??? ????:</span>
-                <p className="font-extrabold text-emerald-600 text-sm">{fmt(selectedRunDetails.totalGross)} ?.?</p>
+                <span className="text-gray-500">إجمالي الأجور:</span>
+                <p className="font-extrabold text-emerald-600 text-sm">{fmt(selectedRunDetails.totalGross)} ج.م</p>
               </div>
               <div>
-                <span className="text-gray-500">??? ???????:</span>
-                <p className="font-extrabold text-rose-600 text-sm">{fmt(selectedRunDetails.totalDeductions)} ?.?</p>
+                <span className="text-gray-500">إجمالي الخصومات:</span>
+                <p className="font-extrabold text-rose-600 text-sm">{fmt(selectedRunDetails.totalDeductions)} ج.م</p>
               </div>
               <div>
-                <span className="text-gray-500">??? ????:</span>
-                <p className="font-extrabold text-blue-700 text-sm">{fmt(selectedRunDetails.totalNet)} ?.?</p>
+                <span className="text-gray-500">إجمالي الصافي:</span>
+                <p className="font-extrabold text-blue-700 text-sm">{fmt(selectedRunDetails.totalNet)} ج.م</p>
               </div>
               <div>
-                <span className="text-gray-500">???:</span>
+                <span className="text-gray-500">الحالة:</span>
                 <p className="font-bold text-gray-800 text-sm">{payrollStatusLabel(selectedRunDetails.status)}</p>
               </div>
             </div>
@@ -2593,18 +2450,18 @@ export default function ComprehensivePayrollPage() {
               <table className="w-full text-xs min-w-[980px]">
                 <thead className="bg-gray-100 text-gray-700 border-b">
                   <tr>
-                    <th className="p-2 text-start">???</th>
-                    <th className="p-2 text-start">????</th>
-                    <th className="p-2 text-start">????</th>
-                    <th className="p-2 text-start">????</th>
-                    <th className="p-2 text-start">????</th>
-                    <th className="p-2 text-start">???/????</th>
-                    <th className="p-2 text-start">???</th>
-                    <th className="p-2 text-start">???/????</th>
-                    <th className="p-2 text-start">????</th>
-                    <th className="p-2 text-start">????</th>
-                    <th className="p-2 text-start">???</th>
-                    <th className="p-2 text-start">???? ???/??? ??? ????</th>
+                    <th className="p-2 text-start">الموظف</th>
+                    <th className="p-2 text-start">الأساسي</th>
+                    <th className="p-2 text-start">البدلات</th>
+                    <th className="p-2 text-start">الإضافي</th>
+                    <th className="p-2 text-start">الحوافز</th>
+                    <th className="p-2 text-start">غياب/تأخير</th>
+                    <th className="p-2 text-start">جزاءات</th>
+                    <th className="p-2 text-start">السلف</th>
+                    <th className="p-2 text-start">تأمين</th>
+                    <th className="p-2 text-start">ضريبة</th>
+                    <th className="p-2 text-start">الصافي</th>
+                    <th className="p-2 text-start">المتبقي سلف بعد الشهر</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -2625,8 +2482,8 @@ export default function ComprehensivePayrollPage() {
                       <td className="p-2 text-rose-600 font-bold">-{fmt(Number(item.advancesAmount || 0) + Number(item.loansAmount || 0))}</td>
                       <td className="p-2 text-gray-600">-{fmt(item.employeeInsuranceAmount)}</td>
                       <td className="p-2 text-gray-600">-{fmt(item.taxAmount)}</td>
-                      <td className="p-2 font-black text-blue-700 text-sm">{fmt(item.netSalary)} ?.?</td>
-                      <td className="p-2 font-semibold text-amber-700">{fmt(remaining)} ?.?</td>
+                      <td className="p-2 font-black text-blue-700 text-sm">{fmt(item.netSalary)} ج.م</td>
+                      <td className="p-2 font-semibold text-amber-700">{fmt(remaining)} ج.م</td>
                     </tr>
                     );
                   })}
@@ -2642,14 +2499,14 @@ export default function ComprehensivePayrollPage() {
                 className="inline-flex items-center gap-2 px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
               >
                 <Printer size={14} />
-                ???? ??? ?????
+                طباعة كشف الرواتب
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedRunDetails(null)}
                 className="px-4 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg text-xs font-semibold"
               >
-                ????
+                إغلاق
               </button>
             </div>
           </div>
@@ -2712,28 +2569,41 @@ export default function ComprehensivePayrollPage() {
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">مبلغ السلفة (ج.م) *</label>
-            <input
-              type="number"
-              step="0.01"
-              value={advAmount}
-              onChange={(e) => setAdvAmount(e.target.value)}
-              required
-              placeholder="مثال: 1500"
-              className="w-full border rounded-lg p-2.5 text-sm"
-            />
-            {(() => {
-              const emp = employees.find((e) => e.id === advEmployeeId);
-              const pct = settings?.maxAdvancePercentOfSalary;
-              if (!emp || !pct) return null;
-              const max = (emp.baseSalary * pct) / 100;
-              return (
-                <p className="text-[11px] text-gray-500 mt-1">
-                  الحد الأقصى المسموح: {max.toLocaleString()} ج.م ({pct}% من الراتب الأساسي)
-                </p>
-              );
-            })()}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">مبلغ السلفة (ج.م) *</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={advAmount}
+                onChange={(e) => setAdvAmount(e.target.value)}
+                required
+                placeholder="مثال: 1500"
+                className="w-full border rounded-lg p-2.5 text-sm"
+              />
+              {(() => {
+                const emp = employees.find((e) => e.id === advEmployeeId);
+                const pct = settings?.maxAdvancePercentOfSalary;
+                if (!emp || !pct) return null;
+                const max = (emp.baseSalary * pct) / 100;
+                return (
+                  <p className="text-[11px] text-gray-500 mt-1">
+                    الحد الأقصى المسموح: {max.toLocaleString()} ج.م ({pct}% من الراتب الأساسي)
+                  </p>
+                );
+              })()}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">تاريخ السلفة والصرف *</label>
+              <input
+                type="date"
+                value={advRequestDate}
+                onChange={(e) => setAdvRequestDate(e.target.value)}
+                required
+                className="w-full border rounded-lg p-2.5 text-sm"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -2789,287 +2659,131 @@ export default function ComprehensivePayrollPage() {
       </FormModal>
 
       {/* ───────────────────────────────────────────── */}
-      {/* MODAL 4: CREATE SCHEDULED LOAN                */}
+      {/* MODAL 4: VIEW ADVANCE DETAILS                 */}
       {/* ───────────────────────────────────────────── */}
-      <FormModal
-        open={showLoanModal}
-        onClose={() => {
-          setShowLoanModal(false);
-          setRuleWarn(null);
-          loanRequestIdRef.current = null;
-        }}
-        title="إنشاء وصرف قرض مجدول مباشرة"
-      >
-        <form onSubmit={(e) => handleCreateLoan(e)} className="space-y-4">
-          <RuleWarningBanner
-            messages={ruleWarn?.kind === "loan" ? ruleWarn.messages : []}
-            busy={ruleBusy}
-            onContinue={() => handleCreateLoan(undefined, true)}
-            onDismiss={() => setRuleWarn(null)}
-          />
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
-            <SearchableSelect
-              value={loanEmployeeId}
-              onChange={(empId) => {
-                setLoanEmployeeId(empId);
-                setLoanTreasuryId(pickDefaultTreasuryId(empId));
-              }}
-              options={employeeSelectOptions}
-              placeholder="-- اختر الموظف --"
-              searchPlaceholder="ابحث باسم الموظف أو الكود..."
-              required
-            />
-          </div>
-
-          {loanTreasuryOptions.length > 0 && (
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">الخزينة المصروف منها *</label>
-              <select
-                value={loanTreasuryId}
-                onChange={(e) => setLoanTreasuryId(e.target.value)}
-                className="w-full border rounded-lg p-2.5 text-sm bg-white"
-              >
-                <option value="">الخزينة الافتراضية للشركة</option>
-                {loanTreasuryOptions.map((tr) => (
-                  <option key={tr.id} value={tr.id}>
-                    {tr.name} ({tr.currentBalance.toLocaleString()} ج.م)
-                  </option>
-                ))}
-              </select>
-              <p className="text-[11px] text-gray-500 mt-1">
-                يُصرف القرض فوراً من الخزينة ويُسمح بالرصيد السالب عند الحاجة.
-              </p>
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">إجمالي مبلغ القرض (ج.م) *</label>
-              <input
-                type="number"
-                step="0.01"
-                value={loanAmount}
-                onChange={(e) => setLoanAmount(e.target.value)}
-                required
-                placeholder="مثال: 12000"
-                className="w-full border rounded-lg p-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">عدد الأقساط الشهرية *</label>
-              <input
-                type="number"
-                min="1"
-                max="60"
-                value={loanCount}
-                onChange={(e) => setLoanCount(e.target.value)}
-                required
-                className="w-full border rounded-lg p-2.5 text-sm"
-              />
-            </div>
-          </div>
-
-          {loanAmount && loanCount && Number(loanCount) > 0 && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center justify-between">
-              <span>القسط الشهري المتوقع:</span>
-              <span className="font-extrabold text-sm">
-                {(parseFloat(loanAmount) / parseInt(loanCount)).toFixed(2)} ج.م / شهر
-              </span>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">تاريخ استحقاق أول قسط *</label>
-            <input
-              type="date"
-              value={loanStartDate}
-              onChange={(e) => setLoanStartDate(e.target.value)}
-              required
-              className="w-full border rounded-lg p-2.5 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">السبب / الملاحظات</label>
-            <input
-              type="text"
-              value={loanReason}
-              onChange={(e) => setLoanReason(e.target.value)}
-              placeholder="مثال: قرض زواج / تجهيز"
-              className="w-full border rounded-lg p-2.5 text-sm"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowLoanModal(false)}
-              className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              disabled={ruleBusy}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold shadow-sm"
-            >
-              {ruleBusy ? "جاري الإنشاء والصرف..." : "إنشاء وصرف القرض"}
-            </button>
-          </div>
-        </form>
-      </FormModal>
-
-      {/* ───────────────────────────────────────────── */}
-      {/* MODAL 5: VIEW LOAN INSTALLMENTS SCHEDULE      */}
-      {/* ───────────────────────────────────────────── */}
-      {selectedLoanForInstallments && (() => {
-        const paidInstallments = selectedLoanForInstallments.Installments?.filter((i) => i.status === "PAID") || [];
-        const pendingInstallments = selectedLoanForInstallments.Installments?.filter((i) => i.status === "PENDING_PAY") || [];
-        const paidSum = paidInstallments.reduce((sum, i) => sum + i.amount, 0);
-        const remainingSum = pendingInstallments.reduce((sum, i) => sum + i.amount, 0);
-
+      {selectedAdvanceDetails && (() => {
+        const adv = selectedAdvanceDetails;
+        const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || "-";
+        const companyName = adv.Company?.nameAr || adv.Company?.name || "";
+        const linkedPeriod = adv.PayrollItem?.PayrollRun?.Period;
+        const statusMap: Record<string, string> = {
+          PENDING: "غير مصروفة",
+          APPROVED: "نشطة ومجدولة للخصم",
+          DEDUCTING: "قيد الخصم",
+          COMPLETED: adv.payrollItemId ? "مسددة بكشف الراتب" : "مسددة نقداً",
+          REJECTED: "ملغاة",
+        };
         return (
           <FormModal
             open={true}
-            onClose={() => setSelectedLoanForInstallments(null)}
-            title={`جدول أقساط وسداد قرض: ${selectedLoanForInstallments.Employee?.fullNameAr || selectedLoanForInstallments.Employee?.fullName}`}
+            onClose={() => setSelectedAdvanceDetails(null)}
+            title={`تفاصيل السلفة: ${empName}`}
           >
-            <div className="space-y-4 max-h-[75vh] overflow-y-auto p-1">
-              {/* TOP SUMMARY CARDS */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-200">
-                  <span className="text-gray-500 block text-[11px]">إجمالي القرض</span>
-                  <span className="font-extrabold text-blue-700 text-sm">
-                    {selectedLoanForInstallments.totalAmount.toLocaleString()} ج.م
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
+                <div>
+                  <span className="text-gray-500 block">الموظف</span>
+                  <span className="font-bold text-gray-900">{empName}</span>
+                  <span className="block text-[11px] text-gray-500">كود: {adv.Employee?.code}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">المبلغ</span>
+                  <span className="font-extrabold text-blue-700 text-sm">{adv.amount.toLocaleString()} ج.م</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">الحالة</span>
+                  <span className="font-bold text-gray-800">{statusMap[adv.status] || adv.status}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">شهر الخصم المستهدف</span>
+                  <span className="font-semibold text-gray-800">شهر {adv.deductMonth} / {adv.deductYear}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">تاريخ السلفة</span>
+                  <span className="font-semibold text-gray-800">
+                    {new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG")}
                   </span>
                 </div>
-                <div className="bg-gray-50 p-2.5 rounded-lg border border-gray-200">
-                  <span className="text-gray-500 block text-[11px]">عدد الأقساط</span>
-                  <span className="font-bold text-gray-800 text-sm">
-                    {paidInstallments.length} / {selectedLoanForInstallments.installmentCount}
+                <div>
+                  <span className="text-gray-500 block">تاريخ الصرف</span>
+                  <span className="font-semibold text-gray-800">
+                    {adv.disbursedAt ? new Date(adv.disbursedAt).toLocaleDateString("ar-EG") : "لم تُصرف بعد"}
                   </span>
                 </div>
-                <div className="bg-emerald-50/70 p-2.5 rounded-lg border border-emerald-200">
-                  <span className="text-emerald-700 block text-[11px] font-semibold">المسدد حتى الآن</span>
-                  <span className="font-extrabold text-emerald-800 text-sm">
-                    {paidSum.toLocaleString()} ج.م
-                  </span>
-                </div>
-                <div className="bg-amber-50/70 p-2.5 rounded-lg border border-amber-200">
-                  <span className="text-amber-700 block text-[11px] font-semibold">المتبقي للتحصيل</span>
-                  <span className="font-extrabold text-amber-800 text-sm">
-                    {remainingSum.toLocaleString()} ج.م
-                  </span>
-                </div>
-              </div>
-
-              {/* EARLY PAYOFF ACTION BANNER */}
-              {remainingSum > 0 && (
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-emerald-50 border border-emerald-200 p-3 rounded-xl shadow-2xs">
+                {companyName && (
                   <div>
-                    <h5 className="font-bold text-xs text-emerald-900 flex items-center gap-1.5">
-                      <Wallet size={15} className="text-emerald-600" />
-                      سداد كامل المبلغ المتبقي نقداً
-                    </h5>
-                    <p className="text-[11px] text-emerald-700 mt-0.5 leading-relaxed">
-                      يمكنك سداد جميع الأقساط المتبقية ({pendingInstallments.length} قسط بمجموع {remainingSum.toLocaleString()} ج.م) دفعة واحدة نقداً وإغلاق القرض نهائياً.
-                    </p>
+                    <span className="text-gray-500 block">الشركة</span>
+                    <span className="font-semibold text-gray-800">{companyName}</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleEarlyPayoffLoan(selectedLoanForInstallments)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors shrink-0"
-                  >
-                    <CheckCircle2 size={15} />
-                    سداد كامل المتبقي ({remainingSum.toLocaleString()} ج.م)
-                  </button>
-                </div>
-              )}
-
-              {/* INSTALLMENTS TABLE */}
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <table className="w-full text-xs">
-                  <thead className="bg-gray-100 border-b border-gray-200">
-                    <tr>
-                      <th className="p-2.5 text-start">#</th>
-                      <th className="p-2.5 text-start">تاريخ الاستحقاق</th>
-                      <th className="p-2.5 text-start">مبلغ القسط</th>
-                      <th className="p-2.5 text-start">حالة وطريقة السداد</th>
-                      <th className="p-2.5 text-center">إجراءات القسط</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {selectedLoanForInstallments.Installments?.map((inst) => (
-                      <tr key={inst.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="p-2.5 font-bold text-gray-800">قسط {inst.installmentNo}</td>
-                        <td className="p-2.5 text-gray-700">
-                          {new Date(inst.dueDate).toLocaleDateString("ar-EG")}
-                        </td>
-                        <td className="p-2.5 font-extrabold text-blue-700">{inst.amount.toLocaleString()} ج.م</td>
-                        <td className="p-2.5">
-                          {inst.status === "PENDING_PAY" && (
-                            <span className="px-2 py-0.5 rounded text-[11px] bg-amber-50 text-amber-700 font-bold border border-amber-200 inline-flex items-center gap-1">
-                              <Clock size={11} />
-                              بانتظار الخصم بالمرتب
-                            </span>
-                          )}
-                          {inst.status === "PAID" && (
-                            <span className="px-2 py-0.5 rounded text-[11px] bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 inline-flex items-center gap-1">
-                              <CheckCircle2 size={11} />
-                              {inst.payrollItemId
-                                ? `مسدد بمسير الراتب (شهر ${inst.paidMonth || ""}/${inst.paidYear || ""})`
-                                : `مسدد نقداً (${inst.paidDate ? new Date(inst.paidDate).toLocaleDateString("ar-EG") : "مباشر"})`}
-                            </span>
-                          )}
-                          {inst.status === "POSTPONED" && (
-                            <span className="px-2 py-0.5 rounded text-[11px] bg-purple-50 text-purple-700 font-bold border border-purple-200">
-                              مؤجل: {inst.postponedReason || "بطلب الإدارة"}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-2.5 text-center">
-                          {inst.status === "PENDING_PAY" && (
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => handleEarlyPayoffInstallment(inst.id)}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold shadow-2xs inline-flex items-center gap-1"
-                                title="تسجيل سداد نقدي كاش لهذا القسط الآن"
-                              >
-                                <DollarSign size={12} />
-                                سداد نقدي الآن
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPostponeInstallmentId(inst.id);
-                                  setShowPostponeModal(true);
-                                }}
-                                className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded text-[11px] font-bold border border-purple-200"
-                                title="تأجيل القسط وترحيله لنهاية الجدول"
-                              >
-                                تأجيل
-                              </button>
-                            </div>
-                          )}
-                          {inst.status === "PAID" && (
-                            <span className="text-emerald-600 font-bold text-xs inline-flex items-center gap-1">
-                              <CheckCircle2 size={13} />
-                              مسدد
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                )}
+                {adv.Employee?.Department && (
+                  <div>
+                    <span className="text-gray-500 block">القسم</span>
+                    <span className="font-semibold text-gray-800">{adv.Employee.Department.nameAr || adv.Employee.Department.name}</span>
+                  </div>
+                )}
+                {linkedPeriod && (
+                  <div>
+                    <span className="text-gray-500 block">كشف الراتب المخصوم به</span>
+                    <span className="font-bold text-emerald-700">شهر {linkedPeriod.month} / {linkedPeriod.year}</span>
+                  </div>
+                )}
               </div>
 
-              <div className="flex justify-end pt-2">
+              <div className="bg-white p-3 rounded-xl border border-gray-200">
+                <span className="text-gray-500 block mb-1 font-semibold">السبب والملاحظات</span>
+                <p className="text-gray-800 leading-relaxed">{adv.reason || "—"}</p>
+              </div>
+
+              <div className="space-y-2">
+                <h5 className="font-bold text-gray-800">سندات وحركات الخزينة المرتبطة</h5>
+                {adv.treasuryTransactions && adv.treasuryTransactions.length > 0 ? (
+                  <div className="border border-gray-200 rounded-lg overflow-hidden">
+                    <table className="w-full text-xs">
+                      <thead className="bg-gray-100 text-gray-700 border-b">
+                        <tr>
+                          <th className="p-2 text-start">رقم السند</th>
+                          <th className="p-2 text-start">النوع</th>
+                          <th className="p-2 text-start">الخزينة</th>
+                          <th className="p-2 text-start">المبلغ</th>
+                          <th className="p-2 text-start">التاريخ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {adv.treasuryTransactions.map((tx) => (
+                          <tr key={tx.id}>
+                            <td className="p-2 font-mono font-semibold text-gray-800">{tx.voucherNumber}</td>
+                            <td className="p-2">
+                              {tx.reversedTransactionId
+                                ? "سند عكس"
+                                : tx.voucherType === "PAYMENT"
+                                  ? "إذن صرف سلفة"
+                                  : "إذن استلام سداد"}
+                            </td>
+                            <td className="p-2">{tx.treasury?.name || "—"}</td>
+                            <td className={`p-2 font-bold ${tx.direction === "OUT" ? "text-rose-600" : "text-emerald-600"}`}>
+                              {tx.direction === "OUT" ? "-" : "+"}
+                              {tx.amount.toLocaleString()} ج.م
+                            </td>
+                            <td className="p-2 text-gray-600">
+                              {new Date(tx.transactionDate).toLocaleDateString("ar-EG")}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-gray-500 bg-gray-50 p-3 rounded-lg border border-gray-100">
+                    لا توجد حركات خزينة مرتبطة بهذه السلفة.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedLoanForInstallments(null)}
+                  onClick={() => setSelectedAdvanceDetails(null)}
                   className="px-4 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg text-xs font-semibold"
                 >
                   إغلاق
@@ -3079,46 +2793,6 @@ export default function ComprehensivePayrollPage() {
           </FormModal>
         );
       })()}
-      {/* ───────────────────────────────────────────── */}
-      {/* MODAL 6: POSTPONE INSTALLMENT                 */}
-      {/* ───────────────────────────────────────────── */}
-      <FormModal
-        open={showPostponeModal}
-        onClose={() => setShowPostponeModal(false)}
-        title="تأجيل قسط القرض وإعادة الجدولة"
-      >
-        <form onSubmit={handlePostponeInstallment} className="space-y-4">
-          <p className="text-xs text-gray-600">
-            سيتم وسم هذا القسط كمؤجل (POSTPONED)، وإضافة قسط جديد بنفس القيمة في نهاية جدول القرض تلقائياً دون اختلال إجمالي القرض.
-          </p>
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">سبب التأجيل *</label>
-            <input
-              type="text"
-              value={postponeReason}
-              onChange={(e) => setPostponeReason(e.target.value)}
-              required
-              placeholder="مثال: بناء على طلب الموظف لظروف عائلية"
-              className="w-full border rounded-lg p-2.5 text-sm"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowPostponeModal(false)}
-              className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-semibold shadow-sm"
-            >
-              تأكيد التأجيل وإضافة القسط البديل
-            </button>
-          </div>
-        </form>
-      </FormModal>
 
       {/* ───────────────────────────────────────────── */}
       {/* MODAL 7: ADD BONUS MODAL                      */}

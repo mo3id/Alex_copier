@@ -125,7 +125,7 @@ export async function rejectBonus(bonusId: string, rejectedBy: string, reason?: 
   const bonus = await prisma.employeeBonus.findUnique({ where: { id: bonusId } });
   if (!bonus) throw new Error("الحافز غير موجود");
   if (bonus.status === "COMPLETED" || bonus.payrollItemId) {
-    throw new Error("لا يمكن إلغاء حافز تم صرفه بالفعل في مسير الرواتب");
+    throw new Error("لا يمكن إلغاء حافز تم صرفه بالفعل في كشف الرواتب");
   }
   if (bonus.status === "REJECTED") {
     throw new Error("الحافز ملغى بالفعل");
@@ -248,7 +248,7 @@ export async function rejectPenalty(penaltyId: string, rejectedBy: string, reaso
   const penalty = await prisma.employeePenalty.findUnique({ where: { id: penaltyId } });
   if (!penalty) throw new Error("الجزاء غير موجود");
   if (penalty.status === "COMPLETED" || penalty.payrollItemId) {
-    throw new Error("لا يمكن إلغاء جزاء تم خصمه بالفعل في مسير الرواتب");
+    throw new Error("لا يمكن إلغاء جزاء تم خصمه بالفعل في كشف الرواتب");
   }
   if (penalty.status === "REJECTED") {
     throw new Error("الجزاء ملغى بالفعل");

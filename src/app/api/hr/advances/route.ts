@@ -68,8 +68,40 @@ async function GET__raw(request: Request) {
             fullName: true,
             fullNameAr: true,
             baseSalary: true,
+            companyId: true,
             Department: { select: { name: true, nameAr: true } },
+            JobTitle: { select: { title: true, titleAr: true } },
           },
+        },
+        Company: { select: { id: true, name: true, nameAr: true } },
+        PayrollItem: {
+          select: {
+            id: true,
+            payrollRunId: true,
+            PayrollRun: {
+              select: {
+                id: true,
+                Period: { select: { month: true, year: true } },
+              },
+            },
+          },
+        },
+        treasuryTransactions: {
+          select: {
+            id: true,
+            voucherNumber: true,
+            direction: true,
+            voucherType: true,
+            amount: true,
+            status: true,
+            transactionDate: true,
+            balanceAfter: true,
+            description: true,
+            treasuryId: true,
+            reversedTransactionId: true,
+            treasury: { select: { id: true, name: true, type: true } },
+          },
+          orderBy: { createdAt: "desc" },
         },
       },
     });
@@ -204,24 +236,49 @@ async function PUT__raw(request: Request) {
       );
     }
     const body = await request.json();
-    const { id, amount, reason, deductMonth, deductYear, requestDate } = body;
+    const {
+      id,
+      employeeId,
+      treasuryId,
+      amount,
+      reason,
+      deductMonth,
+      deductYear,
+      requestDate,
+      force,
+    } = body;
     if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
 
-    const scoped = await scopedRecord(actor, "??????", () =>
-      prisma.employeeAdvance.findUnique({ where: { id }, select: { id: true, companyId: true } })
+    const scoped = await scopedRecord(actor, "السلفة", () =>
+      prisma.employeeAdvance.findUnique({ where: { id }, select: { id: true, companyId: true } }),
     );
     if ("response" in scoped) return scoped.response;
 
+    if (employeeId) {
+      const emp = await findEmployeeForActor(actor, String(employeeId));
+      if (!emp || emp.companyId !== scoped.record.companyId) {
+        return employeeNotInCompanyResponse();
+      }
+    }
+
     const result = await updateAdvance(id, actor.id, {
+      employeeId: employeeId ? String(employeeId) : undefined,
+      treasuryId: treasuryId !== undefined ? (typeof treasuryId === "string" && treasuryId ? treasuryId : null) : undefined,
       amount: amount !== undefined ? Number(amount) : undefined,
       reason: reason !== undefined ? String(reason) : undefined,
       deductMonth: deductMonth !== undefined ? Number(deductMonth) : undefined,
       deductYear: deductYear !== undefined ? Number(deductYear) : undefined,
       requestDate: requestDate ? new Date(requestDate) : undefined,
+      force: force === true,
     });
     return NextResponse.json(result);
   } catch (error) {
     console.error("PUT /api/hr/advances error:", error);
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    const warning = ruleWarningResponse(error);
+    if (warning) return warning;
     return NextResponse.json({ error: errorMessage(error, "Failed to update advance") }, { status: 400 });
   }
 }
@@ -240,8 +297,8 @@ async function DELETE__raw(request: Request) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
 
-    const scoped = await scopedRecord(actor, "??????", () =>
-      prisma.employeeAdvance.findUnique({ where: { id }, select: { id: true, companyId: true } })
+    const scoped = await scopedRecord(actor, "السلفة", () =>
+      prisma.employeeAdvance.findUnique({ where: { id }, select: { id: true, companyId: true } }),
     );
     if ("response" in scoped) return scoped.response;
 
@@ -249,6 +306,9 @@ async function DELETE__raw(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("DELETE /api/hr/advances error:", error);
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json({ error: errorMessage(error, "Failed to delete advance") }, { status: 400 });
   }
 }

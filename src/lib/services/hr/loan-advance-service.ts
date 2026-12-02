@@ -247,7 +247,7 @@ export async function cancelAdvance(advanceId: string, actorId: string, reason?:
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("السلفة غير موجودة");
       if (advance.status === "COMPLETED" || advance.payrollItemId) {
-        throw new Error("لا يمكن إلغاء سلفة مسددة أو مخصومة في مسير الرواتب");
+        throw new Error("لا يمكن إلغاء سلفة مسددة أو مخصومة في كشف الرواتب");
       }
       if (advance.status === "REJECTED") {
         throw new Error("السلفة ملغاة بالفعل");
@@ -349,59 +349,296 @@ export async function repayAdvance(
 }
 
 // ───────────────────────────────────────────────
+const ADVANCE_RICH_INCLUDE = {
+  Employee: {
+    select: {
+      id: true,
+      code: true,
+      fullName: true,
+      fullNameAr: true,
+      baseSalary: true,
+      companyId: true,
+      Department: { select: { name: true, nameAr: true } },
+      JobTitle: { select: { title: true, titleAr: true } },
+    },
+  },
+  Company: { select: { id: true, name: true, nameAr: true } },
+  PayrollItem: {
+    select: {
+      id: true,
+      payrollRunId: true,
+      PayrollRun: {
+        select: {
+          id: true,
+          Period: { select: { month: true, year: true } },
+        },
+      },
+    },
+  },
+  treasuryTransactions: {
+    select: {
+      id: true,
+      voucherNumber: true,
+      direction: true,
+      voucherType: true,
+      amount: true,
+      status: true,
+      transactionDate: true,
+      balanceAfter: true,
+      description: true,
+      treasuryId: true,
+      reversedTransactionId: true,
+      treasury: { select: { id: true, name: true, type: true } },
+    },
+    orderBy: { createdAt: "desc" as const },
+  },
+};
+
+export interface UpdateAdvanceInput {
+  employeeId?: string;
+  treasuryId?: string | null;
+  amount?: number;
+  reason?: string;
+  deductMonth?: number;
+  deductYear?: number;
+  requestDate?: Date | null;
+  force?: boolean;
+}
+
 export async function updateAdvance(
   advanceId: string,
   actorId: string,
-  data: { amount?: number; reason?: string; deductMonth?: number; deductYear?: number; requestDate?: Date | null },
+  data: UpdateAdvanceInput,
 ) {
-  return prisma.$transaction(async (tx) => {
-    const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
-    if (!advance) throw new Error("?????? ??? ??????");
-    if (advance.payrollItemId) throw new Error("?? ???? ????? ???? ?? ????? ?? ??? ???????");
-    if (advance.status === "COMPLETED") throw new Error("?? ???? ????? ???? ??????");
-    if (advance.disbursedAt) throw new Error("?? ???? ????? ???? ?? ????? ??????. ?? ???????? ?? ?????? ??? ??????.");
+  const existing = await prisma.employeeAdvance.findUnique({ where: { id: advanceId } });
+  if (!existing) throw new Error("السلفة غير موجودة");
+  if (existing.payrollItemId) throw new Error("لا يمكن تعديل سلفة تم خصمها في كشف الرواتب");
+  if (existing.status === "COMPLETED") throw new Error("لا يمكن تعديل سلفة مسددة ومغلقة");
+  if (existing.status === "REJECTED") throw new Error("لا يمكن تعديل سلفة ملغاة");
 
-    const posted = await tx.treasuryTransaction.count({ where: { advanceId, status: "POSTED" } });
-    if (posted > 0) throw new Error("?? ???? ????? ???? ??? ????? ????? ?????");
+  const nextEmployeeId = data.employeeId ? String(data.employeeId).trim() : existing.employeeId;
+  const amount = data.amount !== undefined ? Number(data.amount) : existing.amount;
+  const deductMonth = data.deductMonth !== undefined ? Number(data.deductMonth) : existing.deductMonth;
+  const deductYear = data.deductYear !== undefined ? Number(data.deductYear) : existing.deductYear;
+  const nextRequestDate = data.requestDate ? new Date(data.requestDate) : existing.requestDate;
 
-    const amount = data.amount !== undefined ? Number(data.amount) : advance.amount;
-    const deductMonthRaw = data.deductMonth !== undefined ? Number(data.deductMonth) : advance.deductMonth;
-    const deductYearRaw = data.deductYear !== undefined ? Number(data.deductYear) : advance.deductYear;
-    if (!Number.isFinite(amount) || amount <= 0) throw new Error("???? ?????? ??? ?????");
-    if (deductMonthRaw == null || deductYearRaw == null || !Number.isInteger(deductMonthRaw) || deductMonthRaw < 1 || deductMonthRaw > 12 || !Number.isInteger(deductYearRaw) || deductYearRaw < 2000 || deductYearRaw > 2100) {
-      throw new Error("??? ?? ??? ????? ??? ?????");
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error("يرجى إدخال مبلغ سلفة صحيح أكبر من صفر");
+  }
+  if (
+    deductMonth == null ||
+    deductYear == null ||
+    !Number.isInteger(deductMonth) ||
+    deductMonth < 1 ||
+    deductMonth > 12 ||
+    !Number.isInteger(deductYear) ||
+    deductYear < 2000 ||
+    deductYear > 2100
+  ) {
+    throw new Error("شهر أو سنة الخصم غير صحيحة");
+  }
+  if (Number.isNaN(nextRequestDate.getTime())) {
+    throw new Error("تاريخ السلفة غير صحيح");
+  }
+
+  const employee = await prisma.employee.findUnique({ where: { id: nextEmployeeId } });
+  if (!employee) throw new Error("الموظف غير موجود");
+  if (employee.companyId !== existing.companyId) {
+    throw new Error("الموظف المختار لا يتبع نفس الشركة");
+  }
+
+  const rawReason = data.reason !== undefined ? String(data.reason).trim() : existing.reason;
+  const cleanReason = rawReason || "سلفة موظف";
+
+  const warnings: string[] = [];
+  const checkCaps =
+    Math.abs(amount - existing.amount) > 0.005 ||
+    nextEmployeeId !== existing.employeeId ||
+    deductMonth !== existing.deductMonth ||
+    deductYear !== existing.deductYear;
+
+  if (checkCaps) {
+    if (employee.status !== "ACTIVE") warnings.push("الموظف ليس على رأس العمل");
+    const settings = await getCompanyHrSettings(existing.companyId);
+    if (!employee.baseSalary || employee.baseSalary <= 0) {
+      warnings.push("الراتب الأساسي للموظف غير محدد (صفر) فلم يتم التحقق من الحد الأقصى للسلفة");
+    } else {
+      const maxAllowed = (employee.baseSalary * settings.maxAdvancePercentOfSalary) / 100;
+      if (amount > maxAllowed) {
+        warnings.push(
+          `المبلغ المطلوب (${amount.toLocaleString()} ج.م) يتجاوز الحد الأقصى للسلفة المسموح به (${settings.maxAdvancePercentOfSalary}% من الراتب الأساسي = ${maxAllowed.toLocaleString()} ج.م)`,
+        );
+      }
     }
-    const deductMonth = deductMonthRaw;
-    const deductYear = deductYearRaw;
 
-    return tx.employeeAdvance.update({
-      where: { id: advanceId },
-      data: {
-        amount,
-        reason: data.reason !== undefined ? String(data.reason).trim() : advance.reason,
+    const duplicate = await prisma.employeeAdvance.findFirst({
+      where: {
+        id: { not: advanceId },
+        employeeId: nextEmployeeId,
         deductMonth,
         deductYear,
-        requestDate: data.requestDate !== undefined ? (data.requestDate ?? advance.requestDate) : advance.requestDate,
+        status: { in: ["PENDING", "APPROVED", "DEDUCTING"] },
       },
-      include: { Employee: true },
     });
-  });
+    if (duplicate) {
+      warnings.push(`يوجد سلفة أخرى مسجلة لنفس الموظف لشهر ${deductMonth}/${deductYear}`);
+    }
+    assertOrOverride(warnings, data.force);
+  }
+
+  const finalReason = withOverrideNote(cleanReason, warnings) || "سلفة موظف";
+
+  return prisma.$transaction(
+    async (tx) => {
+      const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
+      if (!advance) throw new Error("السلفة غير موجودة");
+      if (advance.payrollItemId) throw new Error("لا يمكن تعديل سلفة تم خصمها في كشف الرواتب");
+      if (advance.status === "COMPLETED") throw new Error("لا يمكن تعديل سلفة مسددة ومغلقة");
+      if (advance.status === "REJECTED") throw new Error("لا يمكن تعديل سلفة ملغاة");
+
+      const relatedTxs = await tx.treasuryTransaction.findMany({
+        where: { advanceId, status: "POSTED" },
+        select: {
+          id: true,
+          treasuryId: true,
+          voucherType: true,
+          amount: true,
+          employeeId: true,
+          reversedTransactionId: true,
+        },
+      });
+      const reversedIds = new Set(
+        relatedTxs.map((t) => t.reversedTransactionId).filter((id): id is string => Boolean(id)),
+      );
+      const activeReceipt = relatedTxs.find(
+        (t) => t.voucherType === "RECEIPT" && !t.reversedTransactionId && !reversedIds.has(t.id),
+      );
+      if (activeReceipt) {
+        throw new Error("لا يمكن تعديل سلفة تم تسجيل سداد نقدي لها");
+      }
+
+      const activePayout = relatedTxs.find(
+        (t) => t.voucherType === "PAYMENT" && !t.reversedTransactionId && !reversedIds.has(t.id),
+      );
+
+      if (!activePayout) {
+        await tx.employeeAdvance.update({
+          where: { id: advanceId },
+          data: {
+            employeeId: nextEmployeeId,
+            amount,
+            reason: finalReason,
+            deductMonth,
+            deductYear,
+            requestDate: nextRequestDate,
+            ...(data.treasuryId !== undefined ? { treasuryAccountId: data.treasuryId || null } : {}),
+          },
+        });
+      } else {
+        const nextTreasuryId =
+          data.treasuryId !== undefined && data.treasuryId
+            ? data.treasuryId
+            : activePayout.treasuryId;
+        const needsFinancialRepost =
+          Math.abs(activePayout.amount - amount) > 0.005 ||
+          nextTreasuryId !== activePayout.treasuryId ||
+          nextEmployeeId !== activePayout.employeeId;
+
+        if (!needsFinancialRepost) {
+          await tx.employeeAdvance.update({
+            where: { id: advanceId },
+            data: {
+              reason: finalReason,
+              deductMonth,
+              deductYear,
+              requestDate: nextRequestDate,
+            },
+          });
+          await tx.treasuryTransaction.update({
+            where: { id: activePayout.id },
+            data: {
+              description: finalReason,
+              transactionDate: nextRequestDate,
+            },
+          });
+        } else {
+          await reverseTreasuryTransaction(tx, activePayout.id, actorId, "تعديل بيانات السلفة");
+          await tx.employeeAdvance.update({
+            where: { id: advanceId },
+            data: {
+              employeeId: nextEmployeeId,
+              amount,
+              reason: finalReason,
+              deductMonth,
+              deductYear,
+              requestDate: nextRequestDate,
+              status: "APPROVED",
+              approvedBy: advance.approvedBy ?? actorId,
+              approvedAt: advance.approvedAt ?? new Date(),
+            },
+          });
+          await postTreasuryTransaction(tx, {
+            companyId: advance.companyId,
+            treasuryId: nextTreasuryId,
+            direction: "OUT",
+            voucherType: "PAYMENT",
+            amount,
+            transactionDate: nextRequestDate,
+            description: finalReason,
+            partyType: "EMPLOYEE",
+            employeeId: nextEmployeeId,
+            employeePaymentKind: "ADVANCE",
+            advanceId: advance.id,
+            createdBy: actorId,
+            allowNegativeOverride: true,
+          });
+        }
+      }
+
+      return tx.employeeAdvance.findUniqueOrThrow({
+        where: { id: advanceId },
+        include: ADVANCE_RICH_INCLUDE,
+      });
+    },
+    { timeout: 20000 },
+  );
 }
 
 export async function deleteAdvance(advanceId: string, actorId: string) {
-  return prisma.$transaction(async (tx) => {
-    const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
-    if (!advance) throw new Error("?????? ??? ??????");
-    if (advance.payrollItemId) throw new Error("?? ???? ??? ???? ?? ????? ?? ??? ???????");
-    if (advance.status === "COMPLETED") throw new Error("?? ???? ??? ???? ??????");
+  return prisma.$transaction(
+    async (tx) => {
+      const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
+      if (!advance) throw new Error("السلفة غير موجودة");
+      if (advance.payrollItemId) throw new Error("لا يمكن حذف سلفة تم خصمها في كشف الرواتب");
+      if (advance.status === "COMPLETED") throw new Error("لا يمكن حذف سلفة مسددة ومغلقة");
 
-    const posted = await tx.treasuryTransaction.count({ where: { advanceId, status: "POSTED" } });
-    if (posted > 0) throw new Error("?? ???? ??? ???? ??? ????? ????? ?????. ?? ???????? ?????.");
+      const relatedTxs = await tx.treasuryTransaction.findMany({
+        where: { advanceId, status: "POSTED" },
+        select: { id: true, voucherType: true, reversedTransactionId: true },
+      });
+      const reversedIds = new Set(
+        relatedTxs.map((t) => t.reversedTransactionId).filter((id): id is string => Boolean(id)),
+      );
+      const activeReceipt = relatedTxs.find(
+        (t) => t.voucherType === "RECEIPT" && !t.reversedTransactionId && !reversedIds.has(t.id),
+      );
+      if (activeReceipt) {
+        throw new Error("لا يمكن حذف سلفة تم تسجيل سداد نقدي لها");
+      }
 
-    await tx.treasuryTransaction.deleteMany({ where: { advanceId, status: { not: "POSTED" } } });
-    await tx.employeeAdvance.delete({ where: { id: advanceId } });
-    return { ok: true, id: advanceId };
-  });
+      const activePayouts = relatedTxs.filter(
+        (t) => t.voucherType === "PAYMENT" && !t.reversedTransactionId && !reversedIds.has(t.id),
+      );
+      for (const payout of activePayouts) {
+        await reverseTreasuryTransaction(tx, payout.id, actorId, "حذف سلفة موظف");
+      }
+
+      await tx.treasuryTransaction.deleteMany({ where: { advanceId, status: { not: "POSTED" } } });
+      await tx.employeeAdvance.delete({ where: { id: advanceId } });
+      return { ok: true, id: advanceId };
+    },
+    { timeout: 20000 },
+  );
 }
 
 // LOANS & INSTALLMENTS (القروض المجدولة والأقساط)

@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => {
       findUnique: vi.fn(),
       findMany: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
+      deleteMany: vi.fn(),
     },
     employee: { findUnique: vi.fn() },
     employeeAdvance: {
@@ -17,6 +19,7 @@ const mocks = vi.hoisted(() => {
       create: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
+      delete: vi.fn(),
     },
     employeeLoan: {
       findUnique: vi.fn(),
@@ -126,6 +129,8 @@ import {
   earlyPayoffLoan,
   cancelAdvance,
   cancelLoan,
+  updateAdvance,
+  deleteAdvance,
 } from "@/lib/services/hr/loan-advance-service";
 import { createBonus, createPenalty, rejectBonus, rejectPenalty } from "@/lib/services/hr/bonus-penalty-service";
 import { calculatePayrollRun, lockPayrollRun } from "@/lib/services/hr/payroll-service";
@@ -552,7 +557,183 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
       });
 
       await expect(rejectPenalty("pen-1", ACTOR)).rejects.toThrow(
-        "لا يمكن إلغاء جزاء تم خصمه بالفعل في مسير الرواتب",
+        "لا يمكن إلغاء جزاء تم خصمه بالفعل في كشف الرواتب",
+      );
+    });
+  });
+
+  describe("Advances full CRUD (update & delete with atomic treasury sync)", () => {
+    it("updates schedule/reason on a disbursed advance without creating duplicate treasury payouts", async () => {
+      const existingAdv = {
+        id: "adv-crud-1",
+        companyId: COMPANY,
+        employeeId: EMP,
+        amount: 1000,
+        deductMonth: 12,
+        deductYear: 2026,
+        requestDate: new Date("2026-12-01"),
+        reason: "سلفة قديمة",
+        status: "APPROVED",
+        payrollItemId: null,
+        disbursedAt: new Date("2026-12-01"),
+      };
+      mocks.db.employeeAdvance.findUnique.mockResolvedValue(existingAdv);
+      mocks.db.employeeAdvance.findFirst.mockResolvedValue(null);
+      mocks.tx.employeeAdvance.findUnique.mockResolvedValue(existingAdv);
+      mocks.tx.treasuryTransaction.findMany.mockResolvedValue([
+        {
+          id: "tx-pay-crud",
+          treasuryId: TREASURY.id,
+          voucherType: "PAYMENT",
+          amount: 1000,
+          employeeId: EMP,
+          reversedTransactionId: null,
+        },
+      ]);
+      mocks.tx.employeeAdvance.update.mockResolvedValue({ ...existingAdv, deductMonth: 1, deductYear: 2027, reason: "سلفة محدثة" });
+      mocks.tx.treasuryTransaction.update.mockResolvedValue({ id: "tx-pay-crud" });
+      mocks.tx.employeeAdvance.findUniqueOrThrow.mockResolvedValue({
+        ...existingAdv,
+        deductMonth: 1,
+        deductYear: 2027,
+        reason: "سلفة محدثة",
+      });
+
+      const updated = await updateAdvance("adv-crud-1", ACTOR, {
+        deductMonth: 1,
+        deductYear: 2027,
+        reason: "سلفة محدثة",
+      });
+
+      expect(updated.deductMonth).toBe(1);
+      expect(updated.deductYear).toBe(2027);
+      expect(mocks.tx.treasuryTransaction.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "tx-pay-crud" },
+          data: expect.objectContaining({ description: "سلفة محدثة" }),
+        }),
+      );
+      expect(mocks.tx.treasuryTransaction.create).not.toHaveBeenCalled();
+    });
+
+    it("updates advance amount by atomically reversing old treasury payout and posting new payout", async () => {
+      const existingAdv = {
+        id: "adv-crud-2",
+        companyId: COMPANY,
+        employeeId: EMP,
+        amount: 1000,
+        deductMonth: 12,
+        deductYear: 2026,
+        requestDate: new Date("2026-12-01"),
+        reason: "سلفة",
+        status: "APPROVED",
+        payrollItemId: null,
+        disbursedAt: new Date("2026-12-01"),
+      };
+      mocks.db.employeeAdvance.findUnique.mockResolvedValue(existingAdv);
+      mocks.db.employeeAdvance.findFirst.mockResolvedValue(null);
+      mocks.tx.employeeAdvance.findUnique
+        .mockResolvedValueOnce(existingAdv) // updateAdvance check
+        .mockResolvedValueOnce({ id: "adv-crud-2", status: "APPROVED", payrollItemId: null, reason: "سلفة" }) // inside reverseTreasuryTransaction
+        .mockResolvedValueOnce({ id: "adv-crud-2", companyId: COMPANY, employeeId: EMP, amount: 1500, status: "APPROVED", disbursedAt: null, approvedBy: ACTOR, approvedAt: new Date() }); // inside postTreasuryTransaction
+      mocks.tx.treasuryTransaction.findMany.mockResolvedValue([
+        {
+          id: "tx-pay-2",
+          treasuryId: TREASURY.id,
+          voucherType: "PAYMENT",
+          amount: 1000,
+          employeeId: EMP,
+          reversedTransactionId: null,
+        },
+      ]);
+      mocks.tx.treasuryTransaction.findUnique
+        .mockResolvedValueOnce({
+          id: "tx-pay-2",
+          companyId: COMPANY,
+          treasuryId: TREASURY.id,
+          direction: "OUT",
+          voucherType: "PAYMENT",
+          status: "POSTED",
+          amount: 1000,
+          voucherNumber: "PAY-2026-0002",
+          partyType: "EMPLOYEE",
+          employeeId: EMP,
+          employeePaymentKind: "ADVANCE",
+          advanceId: "adv-crud-2",
+          loanId: null,
+        })
+        .mockResolvedValueOnce(null);
+      mocks.tx.employeeAdvance.update.mockResolvedValue({ ...existingAdv, amount: 1500 });
+      mocks.tx.employeeAdvance.findUniqueOrThrow.mockResolvedValue({ ...existingAdv, amount: 1500 });
+
+      const updated = await updateAdvance("adv-crud-2", ACTOR, { amount: 1500 });
+
+      expect(updated.amount).toBe(1500);
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { currentBalance: { increment: 1000 } } }),
+      );
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { currentBalance: { increment: -1500 } } }),
+      );
+    });
+
+    it("deletes a disbursed advance by reversing its active treasury payout first", async () => {
+      mocks.tx.employeeAdvance.findUnique
+        .mockResolvedValueOnce({
+          id: "adv-del-1",
+          companyId: COMPANY,
+          employeeId: EMP,
+          status: "APPROVED",
+          payrollItemId: null,
+        })
+        .mockResolvedValueOnce({
+          id: "adv-del-1",
+          status: "APPROVED",
+          payrollItemId: null,
+          reason: "سلفة",
+        });
+      mocks.tx.treasuryTransaction.findMany.mockResolvedValue([
+        { id: "tx-pay-del", voucherType: "PAYMENT", reversedTransactionId: null },
+      ]);
+      mocks.tx.treasuryTransaction.findUnique
+        .mockResolvedValueOnce({
+          id: "tx-pay-del",
+          companyId: COMPANY,
+          treasuryId: TREASURY.id,
+          direction: "OUT",
+          voucherType: "PAYMENT",
+          status: "POSTED",
+          amount: 800,
+          voucherNumber: "PAY-2026-0003",
+          partyType: "EMPLOYEE",
+          employeeId: EMP,
+          employeePaymentKind: "ADVANCE",
+          advanceId: "adv-del-1",
+          loanId: null,
+        })
+        .mockResolvedValueOnce(null);
+      mocks.tx.employeeAdvance.update.mockResolvedValue({ id: "adv-del-1", status: "REJECTED" });
+      mocks.tx.treasuryTransaction.deleteMany.mockResolvedValue({ count: 0 });
+      mocks.tx.employeeAdvance.delete.mockResolvedValue({ id: "adv-del-1" });
+
+      const res = await deleteAdvance("adv-del-1", ACTOR);
+
+      expect(res).toEqual({ ok: true, id: "adv-del-1" });
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { currentBalance: { increment: 800 } } }),
+      );
+      expect(mocks.tx.employeeAdvance.delete).toHaveBeenCalledWith({ where: { id: "adv-del-1" } });
+    });
+
+    it("blocks deleting an advance already deducted in payroll", async () => {
+      mocks.tx.employeeAdvance.findUnique.mockResolvedValue({
+        id: "adv-locked",
+        status: "COMPLETED",
+        payrollItemId: "pi-1",
+      });
+
+      await expect(deleteAdvance("adv-locked", ACTOR)).rejects.toThrow(
+        "لا يمكن حذف سلفة تم خصمها في كشف الرواتب",
       );
     });
   });
