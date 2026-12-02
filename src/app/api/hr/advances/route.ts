@@ -9,6 +9,8 @@ import {
   rejectAdvance,
   cancelAdvance,
   repayAdvance,
+  updateAdvance,
+  deleteAdvance,
 } from "@/lib/services/hr/loan-advance-service";
 import { TreasuryError } from "@/lib/treasury";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -191,6 +193,68 @@ async function PATCH__raw(request: Request) {
   }
 }
 
+async function PUT__raw(request: Request) {
+  try {
+    const actor = await requireAction("hrPayroll", "edit");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+    const body = await request.json();
+    const { id, amount, reason, deductMonth, deductYear, requestDate } = body;
+    if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+
+    const scoped = await scopedRecord(actor, "??????", () =>
+      prisma.employeeAdvance.findUnique({ where: { id }, select: { id: true, companyId: true } })
+    );
+    if ("response" in scoped) return scoped.response;
+
+    const result = await updateAdvance(id, actor.id, {
+      amount: amount !== undefined ? Number(amount) : undefined,
+      reason: reason !== undefined ? String(reason) : undefined,
+      deductMonth: deductMonth !== undefined ? Number(deductMonth) : undefined,
+      deductYear: deductYear !== undefined ? Number(deductYear) : undefined,
+      requestDate: requestDate ? new Date(requestDate) : undefined,
+    });
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error("PUT /api/hr/advances error:", error);
+    return NextResponse.json({ error: errorMessage(error, "Failed to update advance") }, { status: 400 });
+  }
+}
+
+async function DELETE__raw(request: Request) {
+  try {
+    const actor = await requireAction("hrPayroll", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+    if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+
+    const scoped = await scopedRecord(actor, "??????", () =>
+      prisma.employeeAdvance.findUnique({ where: { id }, select: { id: true, companyId: true } })
+    );
+    if ("response" in scoped) return scoped.response;
+
+    const result = await deleteAdvance(id, actor.id);
+    return NextResponse.json(result);
+  } catch (error) {
+    console.error("DELETE /api/hr/advances error:", error);
+    return NextResponse.json({ error: errorMessage(error, "Failed to delete advance") }, { status: 400 });
+  }
+}
+
 export const GET = withApiErrors(GET__raw);
 export const POST = withApiErrors(POST__raw);
 export const PATCH = withApiErrors(PATCH__raw);
+export const PUT = withApiErrors(PUT__raw);
+export const DELETE = withApiErrors(DELETE__raw);

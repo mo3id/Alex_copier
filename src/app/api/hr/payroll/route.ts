@@ -85,6 +85,7 @@ async function GET__raw(request: Request) {
       orderBy: [{ createdAt: "desc" }],
       include: {
         Period: true,
+        Company: { select: { id: true, name: true, nameAr: true } },
         _count: { select: { Items: true } },
       },
     });

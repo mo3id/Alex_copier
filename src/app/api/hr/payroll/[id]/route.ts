@@ -21,7 +21,6 @@ async function GET__raw(
 
     const { id } = await params;
 
-    // The run must belong to the actor's company before it is read.
     const scoped = await scopedRecord(actor, "كشف الرواتب", () =>
       prisma.payrollRun.findUnique({ where: { id }, select: { id: true, companyId: true } }),
     );
@@ -31,6 +30,7 @@ async function GET__raw(
       where: { id },
       include: {
         Period: true,
+        Company: { select: { id: true, name: true, nameAr: true } },
         Items: {
           include: {
             Employee: {
@@ -55,7 +55,56 @@ async function GET__raw(
       return NextResponse.json({ error: "كشف الرواتب غير موجود" }, { status: 404 });
     }
 
-    return NextResponse.json(run);
+    // Compute remaining advance/loan balance AFTER this month for each employee.
+    // "After this month" = outstanding amounts that remain once this run's deductions
+    // are applied. If the run already deducted (COMPLETED/locked payroll items), the
+    // DB state already reflects it; otherwise subtract this run's deducted amounts.
+    const employeeIds = run.Items.map((i) => i.employeeId);
+    const [pendingInstallments, pendingAdvances] = employeeIds.length
+      ? await Promise.all([
+          prisma.loanInstallment.findMany({
+            where: {
+              status: "PENDING_PAY",
+              Loan: { companyId: run.companyId, employeeId: { in: employeeIds } },
+            },
+            select: { amount: true, Loan: { select: { employeeId: true } } },
+          }),
+          prisma.employeeAdvance.findMany({
+            where: {
+              companyId: run.companyId,
+              employeeId: { in: employeeIds },
+              status: { in: ["APPROVED", "DEDUCTING"] },
+              payrollItemId: null,
+            },
+            select: { amount: true, employeeId: true },
+          }),
+        ])
+      : [[], []];
+
+    const remainingByEmployee: Record<string, number> = {};
+    for (const empId of employeeIds) remainingByEmployee[empId] = 0;
+    for (const inst of pendingInstallments) {
+      const empId = inst.Loan.employeeId;
+      remainingByEmployee[empId] = (remainingByEmployee[empId] || 0) + inst.amount;
+    }
+    for (const adv of pendingAdvances) {
+      remainingByEmployee[adv.employeeId] = (remainingByEmployee[adv.employeeId] || 0) + adv.amount;
+    }
+
+    const isApplied = run.status === "LOCKED";
+    const itemsWithRemaining = run.Items.map((item) => {
+      const pending = remainingByEmployee[item.employeeId] || 0;
+      // For non-locked runs, this month's deductions are not yet applied to records,
+      // so subtract them to show "remaining after this month".
+      const deductedThisRun = (item.advancesAmount || 0) + (item.loansAmount || 0);
+      const remaining = isApplied ? pending : Math.max(0, pending - deductedThisRun);
+      return {
+        ...item,
+        remainingAdvanceLoanBalance: Math.max(0, Math.round(remaining * 100) / 100),
+      };
+    });
+
+    return NextResponse.json({ ...run, Items: itemsWithRemaining });
   } catch (error) {
     console.error("GET /api/hr/payroll/[id] error:", error);
     return NextResponse.json({ error: errorMessage(error, "Failed to fetch payroll run details") }, { status: 500 });
