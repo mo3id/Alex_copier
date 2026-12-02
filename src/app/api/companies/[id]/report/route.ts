@@ -502,18 +502,23 @@ async function GET__raw(
     const sumBy = <T extends Record<string, unknown>>(rows: T[], pick: (row: T) => number) =>
       round2(rows.reduce((sum, row) => sum + (pick(row) || 0), 0));
 
-    const advancesTotal = sumBy(employeeAdvances, (a) => a.amount);
+    const activeAdvances = employeeAdvances.filter((a) => a.status !== "REJECTED");
+    const activeLoans = employeeLoans.filter((l) => l.status !== "REJECTED");
+    const activeBonuses = employeeBonuses.filter((b) => b.status !== "REJECTED");
+    const activePenalties = employeePenalties.filter((p) => p.status !== "REJECTED");
+
+    const advancesTotal = sumBy(activeAdvances, (a) => a.amount);
     const advancesPending = sumBy(
-      employeeAdvances.filter((a) => a.status === "PENDING" || a.status === "APPROVED"),
+      activeAdvances.filter((a) => (a.status === "PENDING" || a.status === "APPROVED") && !a.payrollItemId),
       (a) => a.amount,
     );
-    const loansTotal = sumBy(employeeLoans, (l) => l.totalAmount);
+    const loansTotal = sumBy(activeLoans, (l) => l.totalAmount);
     const loansOutstanding = sumBy(
-      employeeLoans.filter((l) => l.status === "APPROVED" || l.status === "DEDUCTING"),
+      activeLoans.filter((l) => l.status === "APPROVED" || l.status === "DEDUCTING"),
       (l) => l.totalAmount,
     );
-    const bonusesTotal = sumBy(employeeBonuses, (b) => b.amount);
-    const penaltiesTotal = sumBy(employeePenalties, (p) => p.amount);
+    const bonusesTotal = sumBy(activeBonuses, (b) => b.amount);
+    const penaltiesTotal = sumBy(activePenalties, (p) => p.amount);
 
     // Money that actually left the company for staff, inside the range.
     const disbursedOn = (value: Date | null) => {

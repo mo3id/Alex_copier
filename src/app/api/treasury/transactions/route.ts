@@ -184,7 +184,33 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "تاريخ الحركة غير صالح", code: "INVALID_DATE" }, { status: 400 });
     }
 
-    const allowNegativeOverride = Boolean(body.allowNegativeOverride);
+    const allowNegativeOverride = Boolean(body.allowNegativeOverride) || body.partyType === "EMPLOYEE";
+    const clientRequestId =
+      typeof body.clientRequestId === "string" && body.clientRequestId.trim()
+        ? body.clientRequestId.trim().slice(0, 120)
+        : null;
+
+    let loanStartDate: Date | null = null;
+    if (body.loanStartDate) {
+      const parsedLoanStart = new Date(body.loanStartDate);
+      if (Number.isNaN(parsedLoanStart.getTime())) {
+        return NextResponse.json({ error: "تاريخ بداية القرض غير صالح", code: "INVALID_DATE" }, { status: 400 });
+      }
+      loanStartDate = parsedLoanStart;
+    }
+
+    const deductMonth =
+      body.deductMonth !== undefined && body.deductMonth !== null && body.deductMonth !== ""
+        ? Number(body.deductMonth)
+        : null;
+    const deductYear =
+      body.deductYear !== undefined && body.deductYear !== null && body.deductYear !== ""
+        ? Number(body.deductYear)
+        : null;
+    const installmentCount =
+      body.installmentCount !== undefined && body.installmentCount !== null && body.installmentCount !== ""
+        ? Number(body.installmentCount)
+        : null;
 
     if (voucherType === "TRANSFER") {
       if (!body.fromTreasuryId || !body.toTreasuryId) {
@@ -250,10 +276,15 @@ async function POST__raw(request: Request) {
           employeePaymentKind,
           advanceId: body.advanceId || null,
           loanId: body.loanId || null,
+          deductMonth,
+          deductYear,
+          installmentCount,
+          loanStartDate,
           investorId: body.investorId || null,
           contractId: body.contractId || null,
           expenseCategoryId: body.expenseCategoryId || null,
           expenseCategoryName: body.expenseCategoryName || null,
+          clientRequestId,
           status,
           createdBy: actor.id,
           allowNegativeOverride,

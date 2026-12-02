@@ -45,7 +45,7 @@ async function GET__raw(request: Request) {
     );
   }
 
-  const [employees, investors, contracts, advances, loans] = await Promise.all([
+  const [employees, investors, contracts, loans] = await Promise.all([
     prisma.employee.findMany({
       where: { companyId },
       select: {
@@ -84,20 +84,6 @@ async function GET__raw(request: Request) {
       orderBy: { createdAt: "desc" },
       take: 500,
     }),
-    prisma.employeeAdvance.findMany({
-      where: { companyId, status: "APPROVED", disbursedAt: null },
-      select: {
-        id: true,
-        employeeId: true,
-        amount: true,
-        status: true,
-        requestDate: true,
-        disbursedAt: true,
-        Employee: { select: { id: true, code: true, fullName: true, fullNameAr: true } },
-      },
-      orderBy: { requestDate: "desc" },
-      take: 500,
-    }),
     prisma.employeeLoan.findMany({
       where: { companyId, status: "APPROVED", disbursedAt: null },
       select: {
@@ -120,7 +106,6 @@ async function GET__raw(request: Request) {
     employees,
     investors,
     contracts,
-    advances,
     loans,
   });
 }

@@ -1,0 +1,657 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => {
+  const tx = {
+    treasury: { findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+    treasuryTransaction: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+    },
+    employee: { findUnique: vi.fn() },
+    employeeAdvance: {
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    employeeLoan: {
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
+    loanInstallment: {
+      createMany: vi.fn(),
+      count: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    employeeBonus: { updateMany: vi.fn() },
+    employeePenalty: { updateMany: vi.fn() },
+    payrollRun: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn() },
+    payrollItem: { create: vi.fn(), deleteMany: vi.fn() },
+    payrollItemComponent: { createMany: vi.fn(), deleteMany: vi.fn() },
+    journalEntry: { create: vi.fn() },
+    approvalLog: { create: vi.fn() },
+    expense: { deleteMany: vi.fn() },
+    supplierPayment: { deleteMany: vi.fn() },
+    customerPayment: { deleteMany: vi.fn() },
+    customer: { update: vi.fn() },
+    customerLedger: { upsert: vi.fn() },
+    contract: { update: vi.fn() },
+  };
+
+  const db = {
+    treasury: { findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+    treasuryTransaction: {
+      findFirst: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+    },
+    payrollPeriod: { findUnique: vi.fn(), create: vi.fn() },
+    payrollRun: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn() },
+    dailyAttendanceRecord: { findMany: vi.fn() },
+    employeeBonus: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    employeePenalty: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    employeeAdvance: {
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    employeeLoan: {
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      count: vi.fn(),
+      findMany: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
+    loanInstallment: {
+      createMany: vi.fn(),
+      count: vi.fn(),
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    employee: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+    },
+    $transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
+  };
+
+  return {
+    db,
+    tx,
+    getCompanyHrSettings: vi.fn(),
+    validatePayrollAccountMapping: vi.fn(),
+  };
+});
+
+vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
+vi.mock("@/lib/services/hr/hr-settings-service", () => ({
+  getCompanyHrSettings: mocks.getCompanyHrSettings,
+  validatePayrollAccountMapping: mocks.validatePayrollAccountMapping,
+  DEFAULT_TAX_BRACKETS: [{ minAnnual: 0, maxAnnual: Infinity, rate: 0 }],
+}));
+
+import {
+  requestAdvance,
+  createLoan,
+  repayAdvance,
+  earlyPayoffInstallment,
+  earlyPayoffLoan,
+  cancelAdvance,
+  cancelLoan,
+} from "@/lib/services/hr/loan-advance-service";
+import { createBonus, createPenalty, rejectBonus, rejectPenalty } from "@/lib/services/hr/bonus-penalty-service";
+import { calculatePayrollRun, lockPayrollRun } from "@/lib/services/hr/payroll-service";
+
+const COMPANY = "comp-1";
+const EMP = "emp-1";
+const ACTOR = "user-1";
+const TREASURY = {
+  id: "tr-1",
+  companyId: COMPANY,
+  isActive: true,
+  currency: "EGP",
+  type: "CASH",
+  currentBalance: 500,
+  allowNegative: false,
+};
+
+describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getCompanyHrSettings.mockResolvedValue({
+      companyId: COMPANY,
+      standardWorkingDays: 30,
+      dailyWorkingHours: 8,
+      overtimeWeekdayRate: 1.5,
+      overtimeWeekendRate: 2,
+      absenceDeductionMultiplier: 1,
+      lateGraceMinutes: 15,
+      maxAdvancePercentOfSalary: 50,
+      maxActiveLoansPerEmployee: 1,
+      maxLoanSalaryMultiple: 3,
+      insuranceEnabled: false,
+      taxEnabled: false,
+      taxPersonalExemption: 20000,
+      taxBrackets: [{ minAnnual: 0, maxAnnual: Infinity, rate: 0 }],
+    });
+
+    mocks.db.employee.findUnique.mockResolvedValue({
+      id: EMP,
+      companyId: COMPANY,
+      status: "ACTIVE",
+      baseSalary: 10000,
+    });
+    mocks.tx.employee.findUnique.mockResolvedValue({
+      id: EMP,
+      companyId: COMPANY,
+    });
+    mocks.tx.treasury.findUnique.mockResolvedValue(TREASURY);
+    mocks.tx.treasury.findFirst.mockResolvedValue(TREASURY);
+    mocks.tx.treasury.update.mockResolvedValue({ currentBalance: -1500 });
+    mocks.tx.treasuryTransaction.findFirst.mockResolvedValue(null);
+    mocks.tx.treasuryTransaction.findUnique.mockResolvedValue(null);
+    mocks.tx.treasuryTransaction.findMany.mockResolvedValue([]);
+    mocks.tx.treasuryTransaction.create.mockImplementation(async (args: { data: object }) => ({
+      id: "tx-new",
+      ...args.data,
+    }));
+  });
+
+  describe("No approval workflow & immediate Treasury posting", () => {
+    it("creates an advance from Payroll immediately as APPROVED and disburses from Treasury (allowing negative balance)", async () => {
+      mocks.db.employeeAdvance.findFirst.mockResolvedValue(null);
+      mocks.tx.employeeAdvance.create.mockResolvedValue({ id: "adv-1" });
+      mocks.tx.employeeAdvance.findUnique.mockResolvedValue({
+        id: "adv-1",
+        companyId: COMPANY,
+        employeeId: EMP,
+        amount: 2000,
+        status: "APPROVED",
+        disbursedAt: null,
+        approvedBy: ACTOR,
+        approvedAt: new Date(),
+      });
+      mocks.tx.employeeAdvance.update.mockResolvedValue({ id: "adv-1" });
+      mocks.tx.employeeAdvance.findUniqueOrThrow.mockResolvedValue({
+        id: "adv-1",
+        status: "APPROVED",
+        amount: 2000,
+        treasuryAccountId: TREASURY.id,
+      });
+
+      const result = await requestAdvance({
+        companyId: COMPANY,
+        employeeId: EMP,
+        amount: 2000,
+        deductMonth: 12,
+        deductYear: 2026,
+        reason: "سلفة طارئة",
+        actorId: ACTOR,
+        treasuryId: TREASURY.id,
+      });
+
+      expect(result.status).toBe("APPROVED");
+      expect(mocks.tx.employeeAdvance.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: "APPROVED",
+            approvedBy: ACTOR,
+          }),
+        }),
+      );
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: TREASURY.id },
+          data: { currentBalance: { increment: -2000 } },
+        }),
+      );
+      expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            partyType: "EMPLOYEE",
+            employeeId: EMP,
+            employeePaymentKind: "ADVANCE",
+            advanceId: "adv-1",
+          }),
+        }),
+      );
+    });
+
+    it("prevents duplicate advance creation on idempotent clientRequestId replay", async () => {
+      mocks.db.employeeAdvance.findUnique.mockResolvedValueOnce({
+        id: "adv-existing",
+        status: "APPROVED",
+        amount: 1000,
+      });
+
+      const result = await requestAdvance({
+        companyId: COMPANY,
+        employeeId: EMP,
+        amount: 1000,
+        deductMonth: 12,
+        deductYear: 2026,
+        reason: "سلفة",
+        actorId: ACTOR,
+        clientRequestId: "dup-key-1",
+      });
+
+      expect(result.id).toBe("adv-existing");
+      expect(mocks.db.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("creates a loan immediately as DEDUCTING with installments and disburses from Treasury (allowing negative)", async () => {
+      mocks.db.employeeLoan.count.mockResolvedValue(0);
+      mocks.tx.employeeLoan.create.mockResolvedValue({ id: "loan-1" });
+      mocks.tx.employeeLoan.findUnique.mockResolvedValue({
+        id: "loan-1",
+        companyId: COMPANY,
+        employeeId: EMP,
+        totalAmount: 6000,
+        status: "APPROVED",
+        disbursedAt: null,
+        approvedBy: ACTOR,
+        approvedAt: new Date(),
+      });
+      mocks.tx.employeeLoan.update.mockResolvedValue({ id: "loan-1", status: "DEDUCTING" });
+      mocks.tx.loanInstallment.createMany.mockResolvedValue({ count: 6 });
+      mocks.tx.employeeLoan.findUniqueOrThrow.mockResolvedValue({
+        id: "loan-1",
+        status: "DEDUCTING",
+        totalAmount: 6000,
+        treasuryAccountId: TREASURY.id,
+        Installments: [],
+      });
+
+      const loan = await createLoan({
+        companyId: COMPANY,
+        employeeId: EMP,
+        totalAmount: 6000,
+        installmentCount: 6,
+        startDate: new Date("2026-12-01"),
+        reason: "قرض شخصي",
+        actorId: ACTOR,
+        treasuryId: TREASURY.id,
+      });
+
+      expect(loan.status).toBe("DEDUCTING");
+      expect(mocks.tx.loanInstallment.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.arrayContaining([
+            expect.objectContaining({ installmentNo: 1, amount: 1000, status: "PENDING_PAY" }),
+          ]),
+        }),
+      );
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { currentBalance: { increment: -6000 } },
+        }),
+      );
+      expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            partyType: "EMPLOYEE",
+            employeeId: EMP,
+            employeePaymentKind: "LOAN",
+            loanId: "loan-1",
+          }),
+        }),
+      );
+    });
+
+    it("creates bonuses and penalties directly as APPROVED without pending approval", async () => {
+      mocks.db.employeeBonus.create.mockImplementation(async (args: { data: object }) => ({
+        id: "bon-1",
+        ...args.data,
+      }));
+      mocks.db.employeePenalty.create.mockImplementation(async (args: { data: object }) => ({
+        id: "pen-1",
+        ...args.data,
+      }));
+
+      const bonus = await createBonus({
+        companyId: COMPANY,
+        employeeId: EMP,
+        title: "حافز أداء",
+        calcType: "FIXED_AMOUNT",
+        amount: 500,
+        targetMonth: 12,
+        targetYear: 2026,
+        actorId: ACTOR,
+      });
+      const penalty = await createPenalty({
+        companyId: COMPANY,
+        employeeId: EMP,
+        title: "خصم إداري",
+        calcType: "FIXED_AMOUNT",
+        amount: 200,
+        targetMonth: 12,
+        targetYear: 2026,
+        reason: "تأخير",
+        actorId: ACTOR,
+      });
+
+      expect(bonus.status).toBe("APPROVED");
+      expect(bonus.approvedBy).toBe(ACTOR);
+      expect(penalty.status).toBe("APPROVED");
+      expect(penalty.approvedBy).toBe(ACTOR);
+    });
+  });
+
+  describe("Cash Repayments & Cancellations", () => {
+    it("repayAdvance closes advance as COMPLETED and posts a RECEIPT to Treasury", async () => {
+      mocks.tx.employeeAdvance.findUnique.mockResolvedValue({
+        id: "adv-1",
+        companyId: COMPANY,
+        employeeId: EMP,
+        amount: 1500,
+        status: "APPROVED",
+        disbursedAt: new Date("2026-12-01"),
+        disbursedBy: ACTOR,
+        approvedBy: ACTOR,
+        approvedAt: new Date("2026-12-01"),
+        treasuryAccountId: TREASURY.id,
+        reason: "سلفة",
+      });
+      mocks.tx.employeeAdvance.update.mockResolvedValue({
+        id: "adv-1",
+        status: "COMPLETED",
+      });
+
+      const res = await repayAdvance("adv-1", ACTOR, "كاش");
+
+      expect(res.status).toBe("COMPLETED");
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { currentBalance: { increment: 1500 } },
+        }),
+      );
+      expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            voucherType: "RECEIPT",
+            direction: "IN",
+            partyType: "EMPLOYEE",
+            employeePaymentKind: "ADVANCE",
+            advanceId: "adv-1",
+          }),
+        }),
+      );
+    });
+
+    it("earlyPayoffInstallment marks installment PAID, completes loan on last installment, and posts Treasury RECEIPT", async () => {
+      mocks.db.loanInstallment.findUnique.mockResolvedValue({
+        id: "inst-2",
+        loanId: "loan-1",
+        installmentNo: 2,
+        amount: 1000,
+        status: "PENDING_PAY",
+        Loan: {
+          id: "loan-1",
+          companyId: COMPANY,
+          employeeId: EMP,
+          disbursedAt: new Date("2026-11-01"),
+          treasuryAccountId: TREASURY.id,
+          Installments: [
+            { id: "inst-1", status: "PAID", amount: 1000 },
+            { id: "inst-2", status: "PENDING_PAY", amount: 1000 },
+          ],
+        },
+      });
+      mocks.tx.loanInstallment.update.mockResolvedValue({ id: "inst-2", status: "PAID" });
+      mocks.tx.employeeLoan.update.mockResolvedValue({ id: "loan-1", status: "COMPLETED" });
+
+      await earlyPayoffInstallment("inst-2", ACTOR);
+
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { currentBalance: { increment: 1000 } } }),
+      );
+      expect(mocks.tx.employeeLoan.update).toHaveBeenCalledWith({
+        where: { id: "loan-1" },
+        data: { status: "COMPLETED" },
+      });
+    });
+
+    it("earlyPayoffLoan closes remaining installments and posts single Treasury RECEIPT", async () => {
+      mocks.db.employeeLoan.findUnique.mockResolvedValue({
+        id: "loan-1",
+        companyId: COMPANY,
+        employeeId: EMP,
+        disbursedAt: new Date("2026-11-01"),
+        treasuryAccountId: TREASURY.id,
+        Installments: [
+          { id: "inst-2", status: "PENDING_PAY", amount: 1500 },
+          { id: "inst-3", status: "PENDING_PAY", amount: 1500 },
+        ],
+      });
+      mocks.tx.loanInstallment.updateMany.mockResolvedValue({ count: 2 });
+      mocks.tx.employeeLoan.update.mockResolvedValue({ id: "loan-1", status: "COMPLETED" });
+
+      await earlyPayoffLoan("loan-1", ACTOR);
+
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { currentBalance: { increment: 3000 } } }),
+      );
+      expect(mocks.tx.treasuryTransaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            voucherType: "RECEIPT",
+            direction: "IN",
+            amount: 3000,
+            loanId: "loan-1",
+          }),
+        }),
+      );
+    });
+
+    it("cancelAdvance reverses the Treasury payout and cancels the advance", async () => {
+      mocks.tx.employeeAdvance.findUnique
+        .mockResolvedValueOnce({
+          id: "adv-1",
+          companyId: COMPANY,
+          employeeId: EMP,
+          status: "APPROVED",
+          payrollItemId: null,
+          reason: "سلفة",
+        })
+        .mockResolvedValueOnce({
+          id: "adv-1",
+          status: "APPROVED",
+          payrollItemId: null,
+          reason: "سلفة",
+        });
+      mocks.tx.treasuryTransaction.findMany.mockResolvedValue([
+        { id: "tx-pay-1", voucherType: "PAYMENT", reversedTransactionId: null },
+      ]);
+      mocks.tx.treasuryTransaction.findUnique
+        .mockResolvedValueOnce({
+          id: "tx-pay-1",
+          companyId: COMPANY,
+          treasuryId: TREASURY.id,
+          direction: "OUT",
+          voucherType: "PAYMENT",
+          status: "POSTED",
+          amount: 1000,
+          voucherNumber: "PAY-2026-0001",
+          partyType: "EMPLOYEE",
+          employeeId: EMP,
+          employeePaymentKind: "ADVANCE",
+          advanceId: "adv-1",
+          loanId: null,
+        })
+        .mockResolvedValueOnce(null);
+      mocks.tx.employeeAdvance.update.mockResolvedValue({ id: "adv-1", status: "REJECTED" });
+      mocks.tx.employeeAdvance.findUniqueOrThrow.mockResolvedValue({
+        id: "adv-1",
+        status: "REJECTED",
+      });
+
+      const cancelled = await cancelAdvance("adv-1", ACTOR, "إدخال خاطئ");
+
+      expect(cancelled.status).toBe("REJECTED");
+      expect(mocks.tx.treasury.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { currentBalance: { increment: 1000 } } }),
+      );
+    });
+
+    it("cancelLoan blocks cancellation if any installment is already PAID", async () => {
+      mocks.tx.employeeLoan.findUnique.mockResolvedValue({
+        id: "loan-1",
+        status: "DEDUCTING",
+        Installments: [{ id: "inst-1", status: "PAID", payrollItemId: null }],
+      });
+
+      await expect(cancelLoan("loan-1", ACTOR)).rejects.toThrow(
+        "لا يمكن إلغاء قرض تم سداد أو خصم أحد أقساطه",
+      );
+    });
+
+    it("allows cancelling an unlocked bonus/penalty, but blocks once COMPLETED in payroll", async () => {
+      mocks.db.employeeBonus.findUnique.mockResolvedValueOnce({
+        id: "bon-1",
+        status: "APPROVED",
+        payrollItemId: null,
+        reason: "حافز",
+      });
+      mocks.db.employeeBonus.update.mockResolvedValueOnce({ id: "bon-1", status: "REJECTED" });
+
+      const res = await rejectBonus("bon-1", ACTOR, "خطأ");
+      expect(res.status).toBe("REJECTED");
+
+      mocks.db.employeePenalty.findUnique.mockResolvedValueOnce({
+        id: "pen-1",
+        status: "COMPLETED",
+        payrollItemId: "pi-1",
+      });
+
+      await expect(rejectPenalty("pen-1", ACTOR)).rejects.toThrow(
+        "لا يمكن إلغاء جزاء تم خصمه بالفعل في مسير الرواتب",
+      );
+    });
+  });
+
+  describe("Direct Payroll Run without approval step", () => {
+    it("calculates directly to APPROVED and locks directly without separate approval", async () => {
+      const period = {
+        id: "per-1",
+        month: 12,
+        year: 2026,
+        startDate: new Date("2026-12-01"),
+        endDate: new Date("2026-12-31"),
+      };
+      mocks.db.payrollPeriod.findUnique.mockResolvedValue(period);
+      mocks.db.payrollRun.findUnique.mockResolvedValue(null);
+      mocks.db.employee.findMany.mockResolvedValue([
+        { id: EMP, baseSalary: 10000, SalaryComponents: [] },
+      ]);
+      mocks.db.dailyAttendanceRecord.findMany.mockResolvedValue([]);
+      mocks.db.loanInstallment.findMany.mockResolvedValue([
+        { id: "inst-1", amount: 1000, Loan: { employeeId: EMP } },
+      ]);
+      mocks.db.employeeAdvance.findMany.mockResolvedValue([
+        { id: "adv-1", employeeId: EMP, amount: 2000 },
+      ]);
+      mocks.db.employeeBonus.findMany.mockResolvedValue([]);
+      mocks.db.employeePenalty.findMany.mockResolvedValue([]);
+      mocks.tx.payrollRun.create.mockResolvedValue({ id: "run-1" });
+      mocks.tx.payrollItem.create.mockResolvedValue({ id: "pi-1" });
+      mocks.tx.payrollRun.findUnique.mockResolvedValue({
+        id: "run-1",
+        status: "APPROVED",
+        totalGross: 10000,
+        totalDeductions: 3000,
+        totalNet: 7000,
+      });
+
+      const calcRun = await calculatePayrollRun({
+        companyId: COMPANY,
+        month: 12,
+        year: 2026,
+        actorId: ACTOR,
+      });
+
+      expect(calcRun?.status).toBe("APPROVED");
+      expect(mocks.db.loanInstallment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            Loan: { companyId: COMPANY, status: { in: ["APPROVED", "DEDUCTING"] } },
+          }),
+        }),
+      );
+
+      // Now lock directly even if status was CALCULATED (e.g. legacy run)
+      mocks.db.payrollRun.findUnique.mockResolvedValueOnce({
+        id: "run-1",
+        companyId: COMPANY,
+        status: "CALCULATED",
+        totalGross: 10000,
+        totalDeductions: 3000,
+        totalNet: 7000,
+        totalAdvances: 2000,
+        totalLoanInstallments: 1000,
+        totalCompanyInsurance: 0,
+        totalEmployeeInsurance: 0,
+        totalTax: 0,
+        totalPenalties: 0,
+        totalAbsenceDeductions: 0,
+        totalLateDeductions: 0,
+        Period: period,
+        Items: [{ id: "pi-1", employeeId: EMP }],
+      });
+      mocks.validatePayrollAccountMapping.mockResolvedValue({
+        isValid: true,
+        missingAccounts: [],
+        accountIds: {
+          payrollExpense: "acc-exp",
+          salariesPayable: "acc-pay",
+          treasury: "acc-tr",
+          advances: "acc-adv",
+          loans: "acc-loan",
+        },
+      });
+      mocks.tx.payrollRun.update.mockResolvedValue({ id: "run-1", status: "LOCKED" });
+      mocks.tx.loanInstallment.findMany.mockResolvedValue([{ id: "inst-1", loanId: "loan-1" }]);
+      mocks.tx.loanInstallment.count.mockResolvedValue(0);
+      mocks.tx.journalEntry.create.mockResolvedValue({ id: "je-1" });
+
+      const locked = await lockPayrollRun("run-1", ACTOR);
+      expect(locked.run.status).toBe("LOCKED");
+      expect(mocks.tx.employeeAdvance.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: "COMPLETED", payrollItemId: "pi-1" },
+        }),
+      );
+      expect(mocks.tx.employeeLoan.update).toHaveBeenCalledWith({
+        where: { id: "loan-1" },
+        data: { status: "COMPLETED" },
+      });
+    });
+  });
+});

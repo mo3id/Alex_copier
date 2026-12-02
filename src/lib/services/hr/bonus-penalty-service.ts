@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { AdvanceStatus, Prisma } from "@/generated/prisma/client";
 import { getCompanyHrSettings } from "./hr-settings-service";
 import { assertOrOverride, withOverrideNote } from "./rule-warning";
+import { idempotentRecordId } from "@/lib/treasury";
 
 export interface CreateBonusInput {
   companyId: string;
@@ -20,6 +21,8 @@ export interface CreateBonusInput {
   targetMonth: number;
   targetYear: number;
   reason?: string;
+  actorId?: string;
+  clientRequestId?: string | null;
   force?: boolean;
 }
 
@@ -34,6 +37,8 @@ export interface CreatePenaltyInput {
   targetMonth: number;
   targetYear: number;
   reason: string;
+  actorId?: string;
+  clientRequestId?: string | null;
   force?: boolean;
 }
 
@@ -42,6 +47,20 @@ export interface CreatePenaltyInput {
 // ───────────────────────────────────────────────
 
 export async function createBonus(input: CreateBonusInput) {
+  const clientRequestId =
+    typeof input.clientRequestId === "string" && input.clientRequestId.trim()
+      ? input.clientRequestId.trim().slice(0, 120)
+      : null;
+  const bonusId = clientRequestId ? idempotentRecordId("bon", input.companyId, clientRequestId) : undefined;
+
+  if (bonusId) {
+    const existing = await prisma.employeeBonus.findUnique({
+      where: { id: bonusId },
+      include: { Employee: true },
+    });
+    if (existing) return existing;
+  }
+
   const employee = await prisma.employee.findUnique({
     where: { id: input.employeeId },
   });
@@ -67,6 +86,7 @@ export async function createBonus(input: CreateBonusInput) {
 
   return prisma.employeeBonus.create({
     data: {
+      ...(bonusId ? { id: bonusId } : {}),
       companyId: input.companyId,
       employeeId: input.employeeId,
       title: input.title,
@@ -77,7 +97,9 @@ export async function createBonus(input: CreateBonusInput) {
       targetMonth: input.targetMonth,
       targetYear: input.targetYear,
       reason: warnings.length ? withOverrideNote(input.reason, warnings) : input.reason || null,
-      status: "PENDING",
+      status: "APPROVED",
+      approvedBy: input.actorId ?? null,
+      approvedAt: new Date(),
     },
     include: { Employee: true },
   });
@@ -86,7 +108,8 @@ export async function createBonus(input: CreateBonusInput) {
 export async function approveBonus(bonusId: string, approvedBy: string) {
   const bonus = await prisma.employeeBonus.findUnique({ where: { id: bonusId } });
   if (!bonus) throw new Error("الحافز غير موجود");
-  if (bonus.status !== "PENDING") throw new Error("لا يمكن اعتماد حافز غير معلق");
+  if (bonus.status === "APPROVED") return bonus;
+  if (bonus.status !== "PENDING") throw new Error("لا يمكن تفعيل حافز منتهي أو ملغى");
 
   return prisma.employeeBonus.update({
     where: { id: bonusId },
@@ -101,7 +124,12 @@ export async function approveBonus(bonusId: string, approvedBy: string) {
 export async function rejectBonus(bonusId: string, rejectedBy: string, reason?: string) {
   const bonus = await prisma.employeeBonus.findUnique({ where: { id: bonusId } });
   if (!bonus) throw new Error("الحافز غير موجود");
-  if (bonus.status !== "PENDING") throw new Error("لا يمكن رفض حافز تمت مراجعته مسبقاً");
+  if (bonus.status === "COMPLETED" || bonus.payrollItemId) {
+    throw new Error("لا يمكن إلغاء حافز تم صرفه بالفعل في مسير الرواتب");
+  }
+  if (bonus.status === "REJECTED") {
+    throw new Error("الحافز ملغى بالفعل");
+  }
 
   return prisma.employeeBonus.update({
     where: { id: bonusId },
@@ -109,7 +137,7 @@ export async function rejectBonus(bonusId: string, rejectedBy: string, reason?: 
       status: "REJECTED",
       approvedBy: rejectedBy,
       approvedAt: new Date(),
-      reason: reason ? `${bonus.reason || ""} [سبب الرفض: ${reason}]`.trim() : bonus.reason,
+      reason: reason ? `${bonus.reason || ""} [ملغى: ${reason}]`.trim() : bonus.reason,
     },
   });
 }
@@ -140,6 +168,20 @@ export async function getBonuses(
 // ───────────────────────────────────────────────
 
 export async function createPenalty(input: CreatePenaltyInput) {
+  const clientRequestId =
+    typeof input.clientRequestId === "string" && input.clientRequestId.trim()
+      ? input.clientRequestId.trim().slice(0, 120)
+      : null;
+  const penaltyId = clientRequestId ? idempotentRecordId("pen", input.companyId, clientRequestId) : undefined;
+
+  if (penaltyId) {
+    const existing = await prisma.employeePenalty.findUnique({
+      where: { id: penaltyId },
+      include: { Employee: true },
+    });
+    if (existing) return existing;
+  }
+
   const employee = await prisma.employee.findUnique({
     where: { id: input.employeeId },
   });
@@ -167,6 +209,7 @@ export async function createPenalty(input: CreatePenaltyInput) {
 
   return prisma.employeePenalty.create({
     data: {
+      ...(penaltyId ? { id: penaltyId } : {}),
       companyId: input.companyId,
       employeeId: input.employeeId,
       title: input.title,
@@ -177,7 +220,9 @@ export async function createPenalty(input: CreatePenaltyInput) {
       targetMonth: input.targetMonth,
       targetYear: input.targetYear,
       reason: withOverrideNote(input.reason, warnings),
-      status: "PENDING",
+      status: "APPROVED",
+      approvedBy: input.actorId ?? null,
+      approvedAt: new Date(),
     },
     include: { Employee: true },
   });
@@ -186,7 +231,8 @@ export async function createPenalty(input: CreatePenaltyInput) {
 export async function approvePenalty(penaltyId: string, approvedBy: string) {
   const penalty = await prisma.employeePenalty.findUnique({ where: { id: penaltyId } });
   if (!penalty) throw new Error("الجزاء غير موجود");
-  if (penalty.status !== "PENDING") throw new Error("لا يمكن اعتماد جزاء غير معلق");
+  if (penalty.status === "APPROVED") return penalty;
+  if (penalty.status !== "PENDING") throw new Error("لا يمكن تفعيل جزاء منتهي أو ملغى");
 
   return prisma.employeePenalty.update({
     where: { id: penaltyId },
@@ -201,7 +247,12 @@ export async function approvePenalty(penaltyId: string, approvedBy: string) {
 export async function rejectPenalty(penaltyId: string, rejectedBy: string, reason?: string) {
   const penalty = await prisma.employeePenalty.findUnique({ where: { id: penaltyId } });
   if (!penalty) throw new Error("الجزاء غير موجود");
-  if (penalty.status !== "PENDING") throw new Error("لا يمكن إلغاء أو رفض جزاء تمت مراجعته مسبقاً");
+  if (penalty.status === "COMPLETED" || penalty.payrollItemId) {
+    throw new Error("لا يمكن إلغاء جزاء تم خصمه بالفعل في مسير الرواتب");
+  }
+  if (penalty.status === "REJECTED") {
+    throw new Error("الجزاء ملغى بالفعل");
+  }
 
   return prisma.employeePenalty.update({
     where: { id: penaltyId },
@@ -209,7 +260,7 @@ export async function rejectPenalty(penaltyId: string, rejectedBy: string, reaso
       status: "REJECTED",
       approvedBy: rejectedBy,
       approvedAt: new Date(),
-      reason: reason ? `${penalty.reason} [سبب الرفض: ${reason}]` : penalty.reason,
+      reason: reason ? `${penalty.reason} [ملغى: ${reason}]` : penalty.reason,
     },
   });
 }

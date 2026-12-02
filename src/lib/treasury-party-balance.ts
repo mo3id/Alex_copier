@@ -313,7 +313,7 @@ export async function getTreasuryPartyBalance(params: {
           status: true,
           disbursedAt: true,
           Installments: {
-            where: { status: { in: ["PENDING_PAY", "POSTPONED"] } },
+            where: { status: "PENDING_PAY" },
             select: { amount: true },
           },
         },

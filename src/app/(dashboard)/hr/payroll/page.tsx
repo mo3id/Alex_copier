@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -12,6 +12,8 @@ import SearchableSelect from "@/components/SearchableSelect";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
+import { notifyDataChanged } from "@/lib/data-events";
 import {
   Banknote,
   Calculator,
@@ -31,7 +33,6 @@ import {
   TrendingUp,
   Building,
   Info,
-  ShieldCheck,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────
@@ -199,6 +200,16 @@ interface Employee {
   fullNameAr: string | null;
   baseSalary: number;
   status?: string;
+  companyId?: string;
+}
+
+interface TreasuryOption {
+  id: string;
+  companyId: string | null;
+  name: string;
+  type: string;
+  currentBalance: number;
+  isDefault: boolean;
 }
 
 interface AccountRef {
@@ -272,6 +283,7 @@ export default function ComprehensivePayrollPage() {
   const [ruleBusy, setRuleBusy] = useState(false);
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [advEmployeeId, setAdvEmployeeId] = useState("");
+  const [advTreasuryId, setAdvTreasuryId] = useState("");
   const [advAmount, setAdvAmount] = useState("");
   const [advMonth, setAdvMonth] = useState<number>(getEgyptMonth());
   const [advYear, setAdvYear] = useState<number>(getEgyptYear());
@@ -279,10 +291,16 @@ export default function ComprehensivePayrollPage() {
 
   const [showLoanModal, setShowLoanModal] = useState(false);
   const [loanEmployeeId, setLoanEmployeeId] = useState("");
+  const [loanTreasuryId, setLoanTreasuryId] = useState("");
   const [loanAmount, setLoanAmount] = useState("");
   const [loanCount, setLoanCount] = useState("6");
   const [loanStartDate, setLoanStartDate] = useState(formatEgyptDateISO(new Date()));
   const [loanReason, setLoanReason] = useState("");
+
+  const advRequestIdRef = useRef<string | null>(null);
+  const loanRequestIdRef = useRef<string | null>(null);
+  const bonusRequestIdRef = useRef<string | null>(null);
+  const penaltyRequestIdRef = useRef<string | null>(null);
 
   const [selectedLoanForInstallments, setSelectedLoanForInstallments] = useState<Loan | null>(null);
   const [showPostponeModal, setShowPostponeModal] = useState(false);
@@ -330,8 +348,9 @@ export default function ComprehensivePayrollPage() {
   const [loadingSettings, setLoadingSettings] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
-  // Common: Employees for Dropdowns
+  // Common: Employees & Treasuries for Dropdowns
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
   const employeeSelectOptions = useMemo(
     () =>
       employees
@@ -343,13 +362,42 @@ export default function ComprehensivePayrollPage() {
     [employees],
   );
 
+  const pickDefaultTreasuryId = useCallback(
+    (empId: string) => {
+      const emp = employees.find((e) => e.id === empId);
+      const cid = emp?.companyId;
+      const matching = cid
+        ? treasuries.filter((tr) => tr.companyId === cid || tr.companyId === null)
+        : treasuries;
+      const chosen =
+        (cid ? matching.find((tr) => tr.companyId === cid && tr.isDefault) : undefined) ||
+        (cid ? matching.find((tr) => tr.companyId === cid) : undefined) ||
+        matching.find((tr) => tr.isDefault) ||
+        matching[0];
+      return chosen?.id || "";
+    },
+    [employees, treasuries],
+  );
+
+  const advTreasuryOptions = useMemo(() => {
+    const emp = employees.find((e) => e.id === advEmployeeId);
+    const cid = emp?.companyId;
+    return cid ? treasuries.filter((tr) => tr.companyId === cid || tr.companyId === null) : treasuries;
+  }, [employees, treasuries, advEmployeeId]);
+
+  const loanTreasuryOptions = useMemo(() => {
+    const emp = employees.find((e) => e.id === loanEmployeeId);
+    const cid = emp?.companyId;
+    return cid ? treasuries.filter((tr) => tr.companyId === cid || tr.companyId === null) : treasuries;
+  }, [employees, treasuries, loanEmployeeId]);
+
   // ─────────────────────────────────────────────
   // DATA FETCHING
   // ─────────────────────────────────────────────
   // `raiseSpinner` is false for the initial load: `loadingRuns` already starts
   // true, and raising it from inside the mount effect would be a synchronous
   // setState there. Later loads go through `reloadRuns`.
-  const fetchRuns = async (raiseSpinner = true) => {
+  const fetchRuns = useCallback(async (raiseSpinner = true) => {
     try {
       if (raiseSpinner) setLoadingRuns(true);
       const res = await fetch("/api/hr/payroll");
@@ -359,26 +407,31 @@ export default function ComprehensivePayrollPage() {
     } finally {
       setLoadingRuns(false);
     }
-  };
+  }, [toastError]);
 
   // Refetches behind the spinner, after a mutation or a tab switch.
   const reloadRuns = () => fetchRuns(true);
 
-  const fetchLoansAndAdvances = async () => {
+  const fetchLoansAndAdvances = useCallback(async () => {
     try {
       setLoadingLoans(true);
-      const [advRes, loansRes] = await Promise.all([
-        fetch("/api/hr/advances"),
-        fetch("/api/hr/loans"),
+      const [advRes, loansRes, trRes] = await Promise.all([
+        fetch("/api/hr/advances", { cache: "no-store" }),
+        fetch("/api/hr/loans", { cache: "no-store" }),
+        fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
       ]);
       if (advRes.ok) setAdvances(await advRes.json());
       if (loansRes.ok) setLoans(await loansRes.json());
+      if (trRes.ok) {
+        const trData = await trRes.json();
+        if (Array.isArray(trData)) setTreasuries(trData);
+      }
     } catch {
       toastError("فشل تحميل بيانات السلف والقروض");
     } finally {
       setLoadingLoans(false);
     }
-  };
+  }, [toastError]);
 
   const fetchBonusesAndPenalties = async () => {
     try {
@@ -429,10 +482,18 @@ export default function ComprehensivePayrollPage() {
   // every state change happens in a callback instead, so the first paint is
   // not followed by a cascading render.
   useEffect(() => {
-    Promise.all([fetch("/api/hr/employees"), fetch("/api/hr/payroll")])
-      .then(async ([empRes, runRes]) => {
+    Promise.all([
+      fetch("/api/hr/employees"),
+      fetch("/api/hr/payroll"),
+      fetch("/api/treasury?includeShared=true"),
+    ])
+      .then(async ([empRes, runRes, trRes]) => {
         if (empRes.ok) setEmployees(await empRes.json());
         if (runRes.ok) setRuns(await runRes.json());
+        if (trRes.ok) {
+          const trData = await trRes.json();
+          if (Array.isArray(trData)) setTreasuries(trData);
+        }
       })
       .catch(() => {
         toastError("فشل تحميل بيانات الرواتب");
@@ -441,6 +502,16 @@ export default function ComprehensivePayrollPage() {
         setLoadingRuns(false);
       });
   }, [toastError]);
+
+  const refreshActiveHrData = useCallback(async () => {
+    if (activeTab === "loans") {
+      await fetchLoansAndAdvances();
+    } else if (activeTab === "runs") {
+      await fetchRuns(false);
+    }
+  }, [activeTab, fetchLoansAndAdvances, fetchRuns]);
+
+  useAutoRefresh(refreshActiveHrData, ["hr", "treasury"]);
 
   // ─────────────────────────────────────────────
   // RUNS ACTIONS
@@ -464,34 +535,12 @@ export default function ComprehensivePayrollPage() {
 
         toastSuccess("تم احتساب مسير الرواتب بنجاح");
         setShowCalcModal(false);
+        notifyDataChanged(["hr", "treasury"]);
         fetchRuns();
       } catch (err) {
         toastError(errorMessage(err, "حدث خطأ غير متوقع"));
       }
     });
-  };
-
-  const handleApproveRun = async (runId: string) => {
-    const ok = await confirmAction({
-      title: "اعتماد كشف الرواتب",
-      message: "هل أنت متأكد من رغبتك في اعتماد هذا الكشف المالي للمراجعة؟",
-    });
-    if (!ok) return;
-
-    try {
-      const res = await fetch("/api/hr/payroll", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "approve", runId }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل اعتماد الكشف");
-
-      toastSuccess("تم اعتماد كشف الرواتب بنجاح");
-      fetchRuns();
-    } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
-    }
   };
 
   const handleLockRun = async (runId: string) => {
@@ -512,6 +561,7 @@ export default function ComprehensivePayrollPage() {
       if (!res.ok) throw new Error(data.error || "فشل قفل الكشف");
 
       toastSuccess("تم قفل كشف الرواتب وتوليد القيد المحاسبي بنجاح!");
+      notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -536,6 +586,7 @@ export default function ComprehensivePayrollPage() {
       if (!res.ok) throw new Error(data.error || "فشل صرف الرواتب");
 
       toastSuccess("تم صرف رواتب الكشف وتوليد القيد النقدي بنجاح");
+      notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -561,9 +612,13 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   const handleRequestAdvance = async (e?: React.FormEvent, force = false) => {
     e?.preventDefault();
+    if (ruleBusy) return;
     if (!advEmployeeId) {
       toastError("يرجى اختيار الموظف أولاً");
       return;
+    }
+    if (!advRequestIdRef.current) {
+      advRequestIdRef.current = globalThis.crypto.randomUUID();
     }
     setRuleBusy(true);
     try {
@@ -573,10 +628,12 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({
           ...(force ? { force: true } : {}),
           employeeId: advEmployeeId,
+          treasuryId: advTreasuryId || undefined,
           amount: parseFloat(advAmount),
           deductMonth: Number(advMonth),
           deductYear: Number(advYear),
           reason: advReason,
+          clientRequestId: advRequestIdRef.current,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -584,13 +641,15 @@ export default function ComprehensivePayrollPage() {
         setRuleWarn({ kind: "advance", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
         return;
       }
-      if (!res.ok) throw new Error(data.error || "فشل تسجيل طلب السلفة");
+      if (!res.ok) throw new Error(data.error || "فشل تسجيل وصرف السلفة");
 
+      advRequestIdRef.current = null;
       setRuleWarn(null);
-      toastSuccess("تم تسجيل طلب السلفة بنجاح");
+      toastSuccess("تم تسجيل السلفة وصرفها من الخزينة بنجاح");
       setShowAdvanceModal(false);
       setAdvAmount("");
       setAdvReason("");
+      notifyDataChanged(["hr", "treasury"]);
       fetchLoansAndAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -599,13 +658,21 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handleAdvanceAction = async (id: string, action: "approve" | "reject" | "disburse" | "repay") => {
-    const actionLabel = action === "approve" ? "اعتماد" : action === "reject" ? "رفض" : action === "disburse" ? "صرف" : "سداد نقدي مباشر لـ";
+  const handleAdvanceAction = async (id: string, action: "disburse" | "cancel" | "repay") => {
+    const actionLabel =
+      action === "disburse"
+        ? "تفعيل وصرف"
+        : action === "cancel"
+          ? "إلغاء وعكس"
+          : "سداد نقدي مباشر لـ";
     const ok = await confirmAction({
       title: `${actionLabel} السلفة`,
-      message: action === "repay"
-        ? "هل أنت متأكد من تسجيل سداد نقدي مباشر لهذه السلفة؟ سيتم إغلاقها فورياً وتجنب خصمها من الراتب."
-        : `هل أنت متأكد من رغبتك في ${actionLabel} هذه السلفة؟`,
+      message:
+        action === "repay"
+          ? "هل أنت متأكد من تسجيل سداد نقدي مباشر لهذه السلفة؟ سيتم إغلاقها فورياً وتوريد المبلغ للخزينة وتجنب خصمها من الراتب."
+          : action === "cancel"
+            ? "هل أنت متأكد من إلغاء هذه السلفة؟ سيتم عكس أثرها من الخزينة تلقائياً ولن تُخصم من الراتب."
+            : `هل أنت متأكد من رغبتك في ${actionLabel} هذه السلفة؟`,
     });
     if (!ok) return;
 
@@ -619,6 +686,7 @@ export default function ComprehensivePayrollPage() {
       if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} السلفة`);
 
       toastSuccess(`تم ${actionLabel} السلفة بنجاح`);
+      notifyDataChanged(["hr", "treasury"]);
       fetchLoansAndAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -629,7 +697,7 @@ export default function ComprehensivePayrollPage() {
     const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || "الموظف";
     const ok = await confirmAction({
       title: "تسجيل سداد نقدي مباشر للسلفة",
-      message: `هل أنت متأكد من تسجيل سداد نقدي مباشر للسلفة بمبلغ (${adv.amount.toLocaleString()} ج.م) للموظف (${empName})؟\n\nسيتم إغلاق السلفة واعتبارها مسددة بالكامل فورياً، ولن يتم خصمها من مسير الراتب الشهري لشهر ${adv.deductMonth}/${adv.deductYear}.`,
+      message: `هل أنت متأكد من تسجيل سداد نقدي مباشر للسلفة بمبلغ (${adv.amount.toLocaleString()} ج.م) للموظف (${empName})؟\n\nسيتم توريد المبلغ للخزينة وإغلاق السلفة فورياً، ولن يتم خصمها من مسير الراتب الشهري لشهر ${adv.deductMonth}/${adv.deductYear}.`,
     });
     if (!ok) return;
 
@@ -642,7 +710,8 @@ export default function ComprehensivePayrollPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل تسجيل سداد السلفة");
 
-      toastSuccess(`تم تسجيل سداد السلفة (${adv.amount.toLocaleString()} ج.م) نقداً بنجاح وإغلاقها`);
+      toastSuccess(`تم تسجيل سداد السلفة (${adv.amount.toLocaleString()} ج.م) نقداً وتوريده للخزينة بنجاح`);
+      notifyDataChanged(["hr", "treasury"]);
       fetchLoansAndAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ أثناء سداد السلفة"));
@@ -651,9 +720,13 @@ export default function ComprehensivePayrollPage() {
 
   const handleCreateLoan = async (e?: React.FormEvent, force = false) => {
     e?.preventDefault();
+    if (ruleBusy) return;
     if (!loanEmployeeId) {
       toastError("يرجى اختيار الموظف أولاً");
       return;
+    }
+    if (!loanRequestIdRef.current) {
+      loanRequestIdRef.current = globalThis.crypto.randomUUID();
     }
     setRuleBusy(true);
     try {
@@ -663,10 +736,12 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({
           ...(force ? { force: true } : {}),
           employeeId: loanEmployeeId,
+          treasuryId: loanTreasuryId || undefined,
           totalAmount: parseFloat(loanAmount),
           installmentCount: parseInt(loanCount),
           startDate: loanStartDate,
           reason: loanReason,
+          clientRequestId: loanRequestIdRef.current,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -676,11 +751,13 @@ export default function ComprehensivePayrollPage() {
       }
       if (!res.ok) throw new Error(data.error || "فشل إنشاء القرض");
 
+      loanRequestIdRef.current = null;
       setRuleWarn(null);
-      toastSuccess("تم إنشاء القرض وتوليد جدول الأقساط أوتوماتيكياً بنجاح");
+      toastSuccess("تم إنشاء القرض وصرفه من الخزينة وجدولة الأقساط بنجاح");
       setShowLoanModal(false);
       setLoanAmount("");
       setLoanReason("");
+      notifyDataChanged(["hr", "treasury"]);
       fetchLoansAndAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -689,11 +766,14 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handleLoanAction = async (loanId: string, action: "approve" | "reject" | "disburse") => {
-    const actionLabel = action === "approve" ? "اعتماد" : action === "reject" ? "رفض" : "صرف";
+  const handleLoanAction = async (loanId: string, action: "disburse" | "cancel") => {
+    const actionLabel = action === "cancel" ? "إلغاء وعكس" : "تفعيل وصرف";
     const ok = await confirmAction({
       title: `${actionLabel} القرض`,
-      message: `هل أنت متأكد من رغبتك في ${actionLabel} هذا القرض؟`,
+      message:
+        action === "cancel"
+          ? "هل أنت متأكد من إلغاء هذا القرض؟ سيتم عكس أثره من الخزينة وإلغاء الأقساط غير المسددة."
+          : `هل أنت متأكد من رغبتك في ${actionLabel} هذا القرض؟`,
     });
     if (!ok) return;
 
@@ -707,6 +787,7 @@ export default function ComprehensivePayrollPage() {
       if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} القرض`);
 
       toastSuccess(`تم ${actionLabel} القرض بنجاح`);
+      notifyDataChanged(["hr", "treasury"]);
       fetchLoansAndAdvances();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -764,7 +845,8 @@ export default function ComprehensivePayrollPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل السداد المبكر");
 
-      toastSuccess("تم سداد القسط بنجاح");
+      toastSuccess("تم سداد القسط بنجاح وتوريد المبلغ للخزينة");
+      notifyDataChanged(["hr", "treasury"]);
       fetchLoansAndAdvances();
       if (selectedLoanForInstallments) {
         const refreshedLoans: Loan[] = await (await fetch("/api/hr/loans")).json();
@@ -804,7 +886,8 @@ export default function ComprehensivePayrollPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل سداد القسط");
 
-      toastSuccess(`تم سداد القسط رقم ${nextInst.installmentNo} (${nextInst.amount.toLocaleString()} ج.م) بنجاح`);
+      toastSuccess(`تم سداد القسط رقم ${nextInst.installmentNo} (${nextInst.amount.toLocaleString()} ج.م) وتوريده للخزينة بنجاح`);
+      notifyDataChanged(["hr", "treasury"]);
       fetchLoansAndAdvances();
       if (selectedLoanForInstallments) {
         const refreshedLoans: Loan[] = await (await fetch("/api/hr/loans")).json();
@@ -844,7 +927,8 @@ export default function ComprehensivePayrollPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل سداد كامل القرض");
 
-      toastSuccess(`تم سداد كامل المتبقي من القرض (${remainingAmount.toLocaleString()} ج.م) وإغلاقه بنجاح`);
+      toastSuccess(`تم سداد كامل المتبقي من القرض (${remainingAmount.toLocaleString()} ج.م) وتوريده للخزينة بنجاح`);
+      notifyDataChanged(["hr", "treasury"]);
       fetchLoansAndAdvances();
       if (selectedLoanForInstallments) {
         const refreshedLoans: Loan[] = await (await fetch("/api/hr/loans")).json();
@@ -861,9 +945,13 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   const handleCreateBonus = async (e?: React.FormEvent, force = false) => {
     e?.preventDefault();
+    if (ruleBusy) return;
     if (!bonusEmployeeId) {
       toastError("يرجى اختيار الموظف أولاً");
       return;
+    }
+    if (!bonusRequestIdRef.current) {
+      bonusRequestIdRef.current = globalThis.crypto.randomUUID();
     }
     setRuleBusy(true);
     try {
@@ -881,6 +969,7 @@ export default function ComprehensivePayrollPage() {
           targetMonth: Number(bonusMonth),
           targetYear: Number(bonusYear),
           reason: bonusReason,
+          clientRequestId: bonusRequestIdRef.current,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -890,8 +979,9 @@ export default function ComprehensivePayrollPage() {
       }
       if (!res.ok) throw new Error(data.error || "فشل تسجيل المكافأة");
 
+      bonusRequestIdRef.current = null;
       setRuleWarn(null);
-      toastSuccess("تم تسجيل المكافأة بنجاح");
+      toastSuccess("تم تسجيل وتفعيل المكافأة مباشرة بنجاح");
       setShowBonusModal(false);
       setBonusTitle("");
       setBonusAmount("");
@@ -904,11 +994,10 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handleBonusAction = async (id: string, action: "approve" | "reject") => {
-    const actionLabel = action === "approve" ? "اعتماد" : "رفض";
+  const handleBonusAction = async (id: string, action: "cancel") => {
     const ok = await confirmAction({
-      title: `${actionLabel} المكافأة`,
-      message: `هل أنت متأكد من رغبتك في ${actionLabel} هذه المكافأة؟`,
+      title: "إلغاء المكافأة",
+      message: "هل أنت متأكد من إلغاء هذه المكافأة؟ لن تُحتسب في مسير الرواتب.",
     });
     if (!ok) return;
 
@@ -919,9 +1008,9 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ id, action }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} المكافأة`);
+      if (!res.ok) throw new Error(data.error || "فشل إلغاء المكافأة");
 
-      toastSuccess(`تم ${actionLabel} المكافأة بنجاح`);
+      toastSuccess("تم إلغاء المكافأة بنجاح");
       fetchBonusesAndPenalties();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -930,9 +1019,13 @@ export default function ComprehensivePayrollPage() {
 
   const handleCreatePenalty = async (e?: React.FormEvent, force = false) => {
     e?.preventDefault();
+    if (ruleBusy) return;
     if (!penaltyEmployeeId) {
       toastError("يرجى اختيار الموظف أولاً");
       return;
+    }
+    if (!penaltyRequestIdRef.current) {
+      penaltyRequestIdRef.current = globalThis.crypto.randomUUID();
     }
     setRuleBusy(true);
     try {
@@ -950,6 +1043,7 @@ export default function ComprehensivePayrollPage() {
           targetMonth: Number(penaltyMonth),
           targetYear: Number(penaltyYear),
           reason: penaltyReason,
+          clientRequestId: penaltyRequestIdRef.current,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -959,8 +1053,9 @@ export default function ComprehensivePayrollPage() {
       }
       if (!res.ok) throw new Error(data.error || "فشل تسجيل الجزاء");
 
+      penaltyRequestIdRef.current = null;
       setRuleWarn(null);
-      toastSuccess("تم تسجيل الجزاء بنجاح");
+      toastSuccess("تم تسجيل وتفعيل الجزاء مباشرة بنجاح");
       setShowPenaltyModal(false);
       setPenaltyTitle("");
       setPenaltyAmount("");
@@ -973,11 +1068,10 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const handlePenaltyAction = async (id: string, action: "approve" | "reject") => {
-    const actionLabel = action === "approve" ? "اعتماد" : "إلغاء";
+  const handlePenaltyAction = async (id: string, action: "cancel") => {
     const ok = await confirmAction({
-      title: `${actionLabel} الجزاء`,
-      message: `هل أنت متأكد من رغبتك في ${actionLabel} هذا الجزاء؟`,
+      title: "إلغاء الجزاء",
+      message: "هل أنت متأكد من إلغاء هذا الجزاء؟ لن يُخصم في مسير الرواتب.",
     });
     if (!ok) return;
 
@@ -988,9 +1082,9 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ id, action }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} الجزاء`);
+      if (!res.ok) throw new Error(data.error || "فشل إلغاء الجزاء");
 
-      toastSuccess(`تم ${actionLabel} الجزاء بنجاح`);
+      toastSuccess("تم إلغاء الجزاء بنجاح");
       fetchBonusesAndPenalties();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -1150,14 +1244,9 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 font-semibold text-rose-600">{r.totalDeductions.toLocaleString("en-US")} ج.م</td>
                         <td className="p-3 font-extrabold text-blue-700">{r.totalNet.toLocaleString("en-US")} ج.م</td>
                         <td className="p-3">
-                          {r.status === "CALCULATED" && (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              محسوب (Draft)
-                            </span>
-                          )}
-                          {r.status === "APPROVED" && (
+                          {(r.status === "CALCULATED" || r.status === "APPROVED") && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                              معتمد (Approved)
+                              محسوب وجاهز للقفل
                             </span>
                           )}
                           {r.status === "LOCKED" && (
@@ -1176,27 +1265,19 @@ export default function ComprehensivePayrollPage() {
                           <div className="flex items-center justify-center gap-2">
                             <button
                               onClick={() => handleViewRunDetails(r.id)}
-                              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors title='عرض المفردات'"
+                              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                              title="عرض المفردات"
                             >
                               <Eye size={18} />
                             </button>
 
-                            {r.status === "CALCULATED" && (
-                              <button
-                                onClick={() => handleApproveRun(r.id)}
-                                className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
-                              >
-                                اعتماد
-                              </button>
-                            )}
-
-                            {r.status === "APPROVED" && (
+                            {(r.status === "CALCULATED" || r.status === "APPROVED") && (
                               <button
                                 onClick={() => handleLockRun(r.id)}
                                 className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"
                               >
                                 <Lock size={13} />
-                                قفل
+                                قفل وترحيل
                               </button>
                             )}
 
@@ -1261,15 +1342,23 @@ export default function ComprehensivePayrollPage() {
               <RefreshButton onRefresh={fetchLoansAndAdvances} refreshing={loadingLoans} />
               {loansSubTab === "advances" ? (
                 <button
-                  onClick={() => setShowAdvanceModal(true)}
+                  onClick={() => {
+                    advRequestIdRef.current = null;
+                    setRuleWarn(null);
+                    setShowAdvanceModal(true);
+                  }}
                   className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg text-sm shadow-sm"
                 >
                   <Plus size={16} />
-                  طلب سلفة جديدة
+                  تسجيل سلفة جديدة
                 </button>
               ) : (
                 <button
-                  onClick={() => setShowLoanModal(true)}
+                  onClick={() => {
+                    loanRequestIdRef.current = null;
+                    setRuleWarn(null);
+                    setShowLoanModal(true);
+                  }}
                   className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2 rounded-lg text-sm shadow-sm"
                 >
                   <Plus size={16} />
@@ -1281,18 +1370,20 @@ export default function ComprehensivePayrollPage() {
 
           {/* STATS & GUIDANCE BANNER */}
           {(() => {
-            const totalAdvancesSum = advances.reduce((s, a) => s + (a.amount || 0), 0);
-            const pendingAdvancesCount = advances.filter((a) => a.status === "PENDING").length;
-            const pendingAdvancesSum = advances.filter((a) => a.status === "PENDING").reduce((s, a) => s + (a.amount || 0), 0);
-            const activeAdvancesCount = advances.filter((a) => a.status === "APPROVED").length;
-            const activeAdvancesSum = advances.filter((a) => a.status === "APPROVED").reduce((s, a) => s + (a.amount || 0), 0);
+            const nonRejectedAdvances = advances.filter((a) => a.status !== "REJECTED");
+            const totalAdvancesSum = nonRejectedAdvances.reduce((s, a) => s + (a.amount || 0), 0);
+            const activeAdvancesCount = advances.filter((a) => a.status === "APPROVED" || a.status === "DEDUCTING").length;
+            const activeAdvancesSum = advances.filter((a) => a.status === "APPROVED" || a.status === "DEDUCTING").reduce((s, a) => s + (a.amount || 0), 0);
+            const completedAdvancesCount = advances.filter((a) => a.status === "COMPLETED").length;
             const completedAdvancesSum = advances.filter((a) => a.status === "COMPLETED").reduce((s, a) => s + (a.amount || 0), 0);
+            const cancelledAdvancesSum = advances.filter((a) => a.status === "REJECTED").reduce((s, a) => s + (a.amount || 0), 0);
 
-            const totalLoansSum = loans.reduce((s, l) => s + (l.totalAmount || 0), 0);
+            const nonRejectedLoans = loans.filter((l) => l.status !== "REJECTED");
+            const totalLoansSum = nonRejectedLoans.reduce((s, l) => s + (l.totalAmount || 0), 0);
             let totalLoansPaidSum = 0;
             let totalLoansRemainingSum = 0;
             let activeLoansCount = 0;
-            for (const l of loans) {
+            for (const l of nonRejectedLoans) {
               if (l.status === "DEDUCTING" || l.status === "APPROVED") activeLoansCount++;
               for (const inst of (l.Installments || [])) {
                 if (inst.status === "PAID") totalLoansPaidSum += inst.amount;
@@ -1311,27 +1402,27 @@ export default function ComprehensivePayrollPage() {
                     <div className="space-y-1.5 text-xs text-gray-700 w-full">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <h4 className="font-bold text-sm text-gray-900 flex items-center gap-2">
-                          <span>دليل المحاسب والمدير المالي: آلية سداد السلف والأقساط</span>
-                          <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-[11px] font-semibold">مضبوطة حسابياً وآلياً</span>
+                          <span>دليل المحاسب والمدير المالي: آلية السلف والقروض الموحدة مع الخزينة</span>
+                          <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-[11px] font-semibold">تنفيذ فوري بدون موافقات</span>
                         </h4>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                         <div className="bg-white/85 p-3 rounded-lg border border-blue-100 shadow-2xs">
                           <p className="font-bold text-blue-900 flex items-center gap-1.5 mb-1 text-xs">
                             <Calendar size={14} className="text-blue-600" />
-                            1. الخصم التلقائي الشهري من الراتب
+                            1. تسجيل وصرف فوري + خصم آلي من الراتب
                           </p>
                           <p className="text-gray-600 text-[11px] leading-relaxed">
-                            عند اعتماد وإغلاق <b>مسير الرواتب الشهري</b>، يقوم النظام أوتوماتيكياً بخصم السلف المعتمدة للشهر المحدد وأقساط القروض المستحقة من صافي راتب الموظف وتتحول فوراً إلى <b>«مسددة بالمرتب»</b> دون أي تدخل يدوي.
+                            أي سلفة أو قرض يتم تسجيله من هنا أو من <b>الخزينة</b> يُصرف مباشرة ويُسجل في نفس اللحظة، ويُخصم تلقائياً عند قفل مسير الرواتب الشهري لتتحول حالته إلى <b>«مسددة بالمرتب»</b>.
                           </p>
                         </div>
                         <div className="bg-white/85 p-3 rounded-lg border border-emerald-100 shadow-2xs">
                           <p className="font-bold text-emerald-900 flex items-center gap-1.5 mb-1 text-xs">
                             <Wallet size={14} className="text-emerald-600" />
-                            2. السداد النقدي المباشر (خارج مسير الراتب)
+                            2. السداد النقدي المباشر للخزينة
                           </p>
                           <p className="text-gray-600 text-[11px] leading-relaxed">
-                            إذا سدد الموظف كاش للخزينة، اضغط زر <b>«سداد نقدي مباشر»</b> أو <b>«سداد قسط»</b> أو <b>«سداد كامل القرض»</b> لإغلاق المستحق فورياً ولن يتم خصمه مطلقاً في مسير الرواتب القادم.
+                            إذا سدد الموظف كاش، اضغط زر <b>«سداد نقدي مباشر»</b> أو <b>«سداد قسط»</b> أو <b>«سداد كامل القرض»</b> لإغلاق المستحق وتوريد النقدية للخزينة فورياً دون خصمه من الراتب.
                           </p>
                         </div>
                       </div>
@@ -1344,20 +1435,11 @@ export default function ComprehensivePayrollPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-500">إجمالي مبالغ السلف</span>
+                        <span className="text-xs font-semibold text-gray-500">إجمالي السلف النشطة والمسددة</span>
                         <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Coins size={16} /></div>
                       </div>
                       <p className="text-xl font-bold text-gray-900 mt-2">{totalAdvancesSum.toLocaleString()} ج.م</p>
-                      <span className="text-[11px] text-gray-500">{advances.length} طلب سلفة مسجل</span>
-                    </div>
-
-                    <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-gray-500">سلف قيد المراجعة</span>
-                        <div className="p-2 bg-amber-50 text-amber-600 rounded-lg"><Clock size={16} /></div>
-                      </div>
-                      <p className="text-xl font-bold text-amber-700 mt-2">{pendingAdvancesSum.toLocaleString()} ج.م</p>
-                      <span className="text-[11px] text-amber-600 font-medium">{pendingAdvancesCount} بانتظار الاعتماد</span>
+                      <span className="text-[11px] text-gray-500">{nonRejectedAdvances.length} سلفة فعالة</span>
                     </div>
 
                     <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
@@ -1366,7 +1448,7 @@ export default function ComprehensivePayrollPage() {
                         <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><Calendar size={16} /></div>
                       </div>
                       <p className="text-xl font-bold text-indigo-700 mt-2">{activeAdvancesSum.toLocaleString()} ج.م</p>
-                      <span className="text-[11px] text-indigo-600 font-medium">{activeAdvancesCount} معتمدة ونشطة</span>
+                      <span className="text-[11px] text-indigo-600 font-medium">{activeAdvancesCount} نشطة للخصم من الراتب</span>
                     </div>
 
                     <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
@@ -1375,7 +1457,16 @@ export default function ComprehensivePayrollPage() {
                         <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><CheckCircle2 size={16} /></div>
                       </div>
                       <p className="text-xl font-bold text-emerald-700 mt-2">{completedAdvancesSum.toLocaleString()} ج.م</p>
-                      <span className="text-[11px] text-emerald-600 font-medium">سواء بالمرتب أو نقداً</span>
+                      <span className="text-[11px] text-emerald-600 font-medium">{completedAdvancesCount} مسددة بالمرتب أو نقداً</span>
+                    </div>
+
+                    <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-gray-500">سلف ملغاة / معكوسة</span>
+                        <div className="p-2 bg-rose-50 text-rose-600 rounded-lg"><Clock size={16} /></div>
+                      </div>
+                      <p className="text-xl font-bold text-rose-700 mt-2">{cancelledAdvancesSum.toLocaleString()} ج.م</p>
+                      <span className="text-[11px] text-rose-600 font-medium">لا تُخصم من الراتب</span>
                     </div>
                   </div>
                 ) : (
@@ -1466,18 +1557,18 @@ export default function ComprehensivePayrollPage() {
                           {adv.status === "PENDING" && (
                             <span className="px-2.5 py-1 rounded-md text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200 inline-flex items-center gap-1">
                               <Clock size={12} />
-                              معلقة بانتظار الاعتماد
+                              سجل قديم غير مصروف
                             </span>
                           )}
                           {adv.status === "APPROVED" && (
                             <span className="px-2.5 py-1 rounded-md text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200 inline-flex items-center gap-1">
                               <Clock size={12} />
-                              معتمدة (مجدولة للخصم بالمرتب)
+                              نشطة (مجدولة للخصم بالمرتب)
                             </span>
                           )}
                           {adv.status === "REJECTED" && (
                             <span className="px-2.5 py-1 rounded-md text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">
-                              مرفوضة
+                              ملغاة
                             </span>
                           )}
                           {adv.status === "COMPLETED" && (
@@ -1509,16 +1600,16 @@ export default function ComprehensivePayrollPage() {
                             {adv.status === "PENDING" && (
                               <>
                                 <button
-                                  onClick={() => handleAdvanceAction(adv.id, "approve")}
-                                  className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold shadow-2xs"
+                                  onClick={() => handleAdvanceAction(adv.id, "disburse")}
+                                  className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-2xs"
                                 >
-                                  اعتماد
+                                  تفعيل وصرف
                                 </button>
                                 <button
-                                  onClick={() => handleAdvanceAction(adv.id, "reject")}
+                                  onClick={() => handleAdvanceAction(adv.id, "cancel")}
                                   className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
                                 >
-                                  رفض
+                                  إلغاء
                                 </button>
                               </>
                             )}
@@ -1530,7 +1621,7 @@ export default function ComprehensivePayrollPage() {
                                     onClick={() => handleAdvanceAction(adv.id, "disburse")}
                                     className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-2xs"
                                   >
-                                    تأكيد الصرف
+                                    صرف من الخزينة
                                   </button>
                                 )}
                                 <button
@@ -1541,6 +1632,14 @@ export default function ComprehensivePayrollPage() {
                                   <Wallet size={13} />
                                   سداد نقدي مباشر
                                 </button>
+                                {!adv.payrollItemId && (
+                                  <button
+                                    onClick={() => handleAdvanceAction(adv.id, "cancel")}
+                                    className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
+                                  >
+                                    إلغاء
+                                  </button>
+                                )}
                               </>
                             )}
 
@@ -1622,11 +1721,11 @@ export default function ComprehensivePayrollPage() {
                             )}
                           </td>
                           <td className="p-3">
-                            {loan.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">معلق</span>}
-                            {loan.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">معتمد بانتظار الصرف</span>}
+                            {loan.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم غير مصروف</span>}
+                            {loan.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">بانتظار الصرف</span>}
                             {loan.status === "DEDUCTING" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">تحت الخصم النشط</span>}
                             {loan.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-700 font-bold border border-gray-300">مسدد بالكامل</span>}
-                            {loan.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">مرفوض</span>}
+                            {loan.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغى</span>}
                           </td>
                           <td className="p-3 text-center">
                             <div className="flex items-center justify-center gap-1.5 flex-wrap">
@@ -1639,29 +1738,12 @@ export default function ComprehensivePayrollPage() {
                                 الأقساط
                               </button>
 
-                              {loan.status === "PENDING" && (
-                                <>
-                                  <button
-                                    onClick={() => handleLoanAction(loan.id, "approve")}
-                                    className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-semibold"
-                                  >
-                                    اعتماد
-                                  </button>
-                                  <button
-                                    onClick={() => handleLoanAction(loan.id, "reject")}
-                                    className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
-                                  >
-                                    رفض
-                                  </button>
-                                </>
-                              )}
-
-                              {loan.status === "APPROVED" && !loan.disbursedAt && (
+                              {(loan.status === "PENDING" || (loan.status === "APPROVED" && !loan.disbursedAt)) && (
                                 <button
                                   onClick={() => handleLoanAction(loan.id, "disburse")}
                                   className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold"
                                 >
-                                  صرف
+                                  صرف من الخزينة
                                 </button>
                               )}
 
@@ -1684,6 +1766,15 @@ export default function ComprehensivePayrollPage() {
                                     سداد كامل القرض
                                   </button>
                                 </>
+                              )}
+
+                              {loan.status !== "COMPLETED" && loan.status !== "REJECTED" && paidInstallments.length === 0 && (
+                                <button
+                                  onClick={() => handleLoanAction(loan.id, "cancel")}
+                                  className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
+                                >
+                                  إلغاء
+                                </button>
                               )}
 
                               {loan.status === "COMPLETED" && (
@@ -1787,27 +1878,19 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 font-bold text-emerald-600">+{b.amount.toLocaleString()} ج.م</td>
                         <td className="p-3 font-medium">شهر {b.targetMonth} / {b.targetYear}</td>
                         <td className="p-3">
-                          {b.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">معلقة</span>}
-                          {b.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">معتمدة للإدراج بالمسير</span>}
+                          {b.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم</span>}
+                          {b.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">نشطة للإدراج بالمسير</span>}
                           {b.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">تم الصرف بالمرتب</span>}
-                          {b.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">مرفوضة</span>}
+                          {b.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغاة</span>}
                         </td>
                         <td className="p-3 text-center">
-                          {b.status === "PENDING" && (
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                onClick={() => handleBonusAction(b.id, "approve")}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold"
-                              >
-                                اعتماد
-                              </button>
-                              <button
-                                onClick={() => handleBonusAction(b.id, "reject")}
-                                className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
-                              >
-                                رفض
-                              </button>
-                            </div>
+                          {(b.status === "PENDING" || b.status === "APPROVED") && (
+                            <button
+                              onClick={() => handleBonusAction(b.id, "cancel")}
+                              className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
+                            >
+                              إلغاء
+                            </button>
                           )}
                         </td>
                       </tr>
@@ -1856,27 +1939,19 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 font-bold text-rose-600">-{p.amount.toLocaleString()} ج.م</td>
                         <td className="p-3 font-medium">شهر {p.targetMonth} / {p.targetYear}</td>
                         <td className="p-3">
-                          {p.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">معلق</span>}
-                          {p.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">معتمد للخصم</span>}
+                          {p.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم</span>}
+                          {p.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">نشط للخصم بالمسير</span>}
                           {p.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">تم الخصم بالمرتب</span>}
                           {p.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغي</span>}
                         </td>
                         <td className="p-3 text-center">
-                          {p.status === "PENDING" && (
-                            <div className="flex items-center justify-center gap-1">
-                              <button
-                                onClick={() => handlePenaltyAction(p.id, "approve")}
-                                className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded text-xs font-semibold"
-                              >
-                                اعتماد الخصم
-                              </button>
-                              <button
-                                onClick={() => handlePenaltyAction(p.id, "reject")}
-                                className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-semibold"
-                              >
-                                إلغاء
-                              </button>
-                            </div>
+                          {(p.status === "PENDING" || p.status === "APPROVED") && (
+                            <button
+                              onClick={() => handlePenaltyAction(p.id, "cancel")}
+                              className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-semibold"
+                            >
+                              إلغاء
+                            </button>
                           )}
                         </td>
                       </tr>
@@ -2394,8 +2469,12 @@ export default function ComprehensivePayrollPage() {
       {/* ───────────────────────────────────────────── */}
       <FormModal
         open={showAdvanceModal}
-        onClose={() => { setShowAdvanceModal(false); setRuleWarn(null); }}
-        title="طلب سلفة موظف جديدة"
+        onClose={() => {
+          setShowAdvanceModal(false);
+          setRuleWarn(null);
+          advRequestIdRef.current = null;
+        }}
+        title="تسجيل وصرف سلفة موظف مباشرة"
       >
         <form onSubmit={(e) => handleRequestAdvance(e)} className="space-y-4">
           <RuleWarningBanner
@@ -2408,13 +2487,37 @@ export default function ComprehensivePayrollPage() {
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
             <SearchableSelect
               value={advEmployeeId}
-              onChange={setAdvEmployeeId}
+              onChange={(empId) => {
+                setAdvEmployeeId(empId);
+                setAdvTreasuryId(pickDefaultTreasuryId(empId));
+              }}
               options={employeeSelectOptions}
               placeholder="-- اختر الموظف --"
               searchPlaceholder="ابحث باسم الموظف أو الكود..."
               required
             />
           </div>
+
+          {advTreasuryOptions.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">الخزينة المصروف منها *</label>
+              <select
+                value={advTreasuryId}
+                onChange={(e) => setAdvTreasuryId(e.target.value)}
+                className="w-full border rounded-lg p-2.5 text-sm bg-white"
+              >
+                <option value="">الخزينة الافتراضية للشركة</option>
+                {advTreasuryOptions.map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.name} ({tr.currentBalance.toLocaleString()} ج.م)
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-gray-500 mt-1">
+                يُسمح بالصرف حتى لو كان رصيد الخزينة غير كافٍ (يصبح بالسالب).
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">مبلغ السلفة (ج.م) *</label>
@@ -2483,9 +2586,10 @@ export default function ComprehensivePayrollPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm"
+              disabled={ruleBusy}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold shadow-sm"
             >
-              تسجيل السلفة
+              {ruleBusy ? "جاري الحفظ والصرف..." : "تسجيل وصرف السلفة"}
             </button>
           </div>
         </form>
@@ -2496,8 +2600,12 @@ export default function ComprehensivePayrollPage() {
       {/* ───────────────────────────────────────────── */}
       <FormModal
         open={showLoanModal}
-        onClose={() => { setShowLoanModal(false); setRuleWarn(null); }}
-        title="إنشاء قرض مجدول وتوليد الأقساط"
+        onClose={() => {
+          setShowLoanModal(false);
+          setRuleWarn(null);
+          loanRequestIdRef.current = null;
+        }}
+        title="إنشاء وصرف قرض مجدول مباشرة"
       >
         <form onSubmit={(e) => handleCreateLoan(e)} className="space-y-4">
           <RuleWarningBanner
@@ -2510,13 +2618,37 @@ export default function ComprehensivePayrollPage() {
             <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
             <SearchableSelect
               value={loanEmployeeId}
-              onChange={setLoanEmployeeId}
+              onChange={(empId) => {
+                setLoanEmployeeId(empId);
+                setLoanTreasuryId(pickDefaultTreasuryId(empId));
+              }}
               options={employeeSelectOptions}
               placeholder="-- اختر الموظف --"
               searchPlaceholder="ابحث باسم الموظف أو الكود..."
               required
             />
           </div>
+
+          {loanTreasuryOptions.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">الخزينة المصروف منها *</label>
+              <select
+                value={loanTreasuryId}
+                onChange={(e) => setLoanTreasuryId(e.target.value)}
+                className="w-full border rounded-lg p-2.5 text-sm bg-white"
+              >
+                <option value="">الخزينة الافتراضية للشركة</option>
+                {loanTreasuryOptions.map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.name} ({tr.currentBalance.toLocaleString()} ج.م)
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-gray-500 mt-1">
+                يُصرف القرض فوراً من الخزينة ويُسمح بالرصيد السالب عند الحاجة.
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -2586,9 +2718,10 @@ export default function ComprehensivePayrollPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm"
+              disabled={ruleBusy}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold shadow-sm"
             >
-              توليد القرض والأقساط
+              {ruleBusy ? "جاري الإنشاء والصرف..." : "إنشاء وصرف القرض"}
             </button>
           </div>
         </form>
@@ -2923,9 +3056,10 @@ export default function ComprehensivePayrollPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm"
+              disabled={ruleBusy}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold shadow-sm"
             >
-              تسجيل المكافأة
+              {ruleBusy ? "جاري الحفظ..." : "تسجيل المكافأة"}
             </button>
           </div>
         </form>
@@ -3061,9 +3195,10 @@ export default function ComprehensivePayrollPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-sm font-semibold shadow-sm"
+              disabled={ruleBusy}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold shadow-sm"
             >
-              تسجيل الجزاء
+              {ruleBusy ? "جاري الحفظ..." : "تسجيل الجزاء"}
             </button>
           </div>
         </form>

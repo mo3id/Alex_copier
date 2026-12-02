@@ -115,15 +115,6 @@ interface PartyOptions {
     amountPaid: number;
     customer: { id: string; name: string } | null;
   }>;
-  advances: Array<{
-    id: string;
-    employeeId: string;
-    amount: number;
-    status: string;
-    requestDate: string;
-    disbursedAt: string | null;
-    Employee: { id: string; code: string; fullName: string; fullNameAr: string | null };
-  }>;
   loans: Array<{
     id: string;
     employeeId: string;
@@ -141,7 +132,6 @@ const EMPTY_PARTY_OPTIONS: PartyOptions = {
   employees: [],
   investors: [],
   contracts: [],
-  advances: [],
   loans: [],
 };
 
@@ -227,8 +217,12 @@ export default function TreasuryPage() {
   const [formSupplierId, setFormSupplierId] = useState("");
   const [formEmployeeId, setFormEmployeeId] = useState("");
   const [formEmployeePaymentKind, setFormEmployeePaymentKind] = useState<"SALARY" | "ADVANCE" | "LOAN">("SALARY");
-  const [formAdvanceId, setFormAdvanceId] = useState("");
   const [formLoanId, setFormLoanId] = useState("");
+  const [formDeductMonth, setFormDeductMonth] = useState(() => String(new Date().getMonth() + 1));
+  const [formDeductYear, setFormDeductYear] = useState(() => String(new Date().getFullYear()));
+  const [formLoanInstallmentCount, setFormLoanInstallmentCount] = useState("6");
+  const [formLoanStartDate, setFormLoanStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const voucherRequestIdRef = useRef<string | null>(null);
   const [formInvestorId, setFormInvestorId] = useState("");
   const [formContractId, setFormContractId] = useState("");
   const [formExpenseCategoryId, setFormExpenseCategoryId] = useState("");
@@ -395,7 +389,7 @@ export default function TreasuryPage() {
     }
   }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate]);
 
-  const { refresh, refreshing } = useAutoRefresh(fetchData, ["treasury", "expenses", "settlements"]);
+  const { refresh, refreshing } = useAutoRefresh(fetchData, ["treasury", "expenses", "settlements", "hr"]);
 
   useEffect(() => {
     fetchData();
@@ -449,11 +443,6 @@ export default function TreasuryPage() {
     [partyOptions.contracts],
   );
 
-  const employeeAdvances = useMemo(
-    () => partyOptions.advances.filter((a) => a.employeeId === formEmployeeId),
-    [partyOptions.advances, formEmployeeId],
-  );
-
   const employeeLoans = useMemo(
     () => partyOptions.loans.filter((l) => l.employeeId === formEmployeeId),
     [partyOptions.loans, formEmployeeId],
@@ -470,8 +459,8 @@ export default function TreasuryPage() {
 
   const amountLocked =
     formPartyType === "EMPLOYEE" &&
-    ((formEmployeePaymentKind === "ADVANCE" && Boolean(formAdvanceId)) ||
-      (formEmployeePaymentKind === "LOAN" && Boolean(formLoanId)));
+    formEmployeePaymentKind === "LOAN" &&
+    Boolean(formLoanId);
 
   const employeeOptionLabel = (employee: { code: string; fullName: string; fullNameAr: string | null }) =>
     `${employee.fullNameAr || employee.fullName} (${employee.code})`;
@@ -514,6 +503,9 @@ export default function TreasuryPage() {
     const defaultComp =
       companyId || companies[0]?.id || allTreasuries.find((tr) => tr.companyId)?.companyId || "";
     const defTr = pickDefaultTreasuryForCompany(defaultComp);
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    voucherRequestIdRef.current = null;
     setFormCompanyId(defaultComp);
     setFormTreasuryId(defTr?.id || "");
     setFormPartyType(type === "RECEIPT" ? "CUSTOMER" : "SUPPLIER");
@@ -521,13 +513,16 @@ export default function TreasuryPage() {
     setFormSupplierId("");
     setFormEmployeeId("");
     setFormEmployeePaymentKind("SALARY");
-    setFormAdvanceId("");
     setFormLoanId("");
+    setFormDeductMonth(String(now.getMonth() + 1));
+    setFormDeductYear(String(now.getFullYear()));
+    setFormLoanInstallmentCount("6");
+    setFormLoanStartDate(todayIso);
     setFormInvestorId("");
     setFormContractId("");
     setFormExpenseCategoryId("");
     setFormAmount("");
-    setFormDate(new Date().toISOString().slice(0, 10));
+    setFormDate(todayIso);
     setFormDescription("");
     setErrorMsg("");
     setVoucherModal(type);
@@ -575,19 +570,12 @@ export default function TreasuryPage() {
     setFormSupplierId("");
     setFormEmployeeId("");
     setFormEmployeePaymentKind("SALARY");
-    setFormAdvanceId("");
     setFormLoanId("");
     setFormInvestorId("");
     setFormContractId("");
     setFormExpenseCategoryId("");
     setFormAmount("");
     setPartyBalanceFetchingKey(null);
-  };
-
-  const selectAdvance = (advanceId: string) => {
-    setFormAdvanceId(advanceId);
-    const advance = partyOptions.advances.find((item) => item.id === advanceId);
-    setFormAmount(advance ? String(advance.amount) : "");
   };
 
   const selectLoan = (loanId: string) => {
@@ -607,7 +595,7 @@ export default function TreasuryPage() {
 
   const handleVoucherSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!voucherModal) return;
+    if (!voucherModal || submitting) return;
     setErrorMsg("");
 
     if (!formTreasuryId) {
@@ -628,14 +616,20 @@ export default function TreasuryPage() {
     }
     if (
       formPartyType === "EMPLOYEE" &&
-      formEmployeePaymentKind === "ADVANCE" &&
-      !formAdvanceId
+      (!Number.isFinite(Number(formAmount)) || Number(formAmount) <= 0)
     ) {
-      setErrorMsg("اختر السلفة المعتمدة أولاً");
+      setErrorMsg("أدخل مبلغاً صحيحاً أكبر من صفر");
       return;
     }
-    if (formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN" && !formLoanId) {
-      setErrorMsg("اختر القرض المعتمد أولاً");
+    if (
+      formPartyType === "EMPLOYEE" &&
+      formEmployeePaymentKind === "LOAN" &&
+      !formLoanId &&
+      (!Number.isInteger(Number(formLoanInstallmentCount)) ||
+        Number(formLoanInstallmentCount) < 1 ||
+        Number(formLoanInstallmentCount) > 120)
+    ) {
+      setErrorMsg("أدخل عدد أقساط صحيحاً (من 1 إلى 120 قسط)");
       return;
     }
     if (formPartyType === "INVESTOR" && !formInvestorId) {
@@ -658,6 +652,10 @@ export default function TreasuryPage() {
       return;
     }
 
+    if (!voucherRequestIdRef.current) {
+      voucherRequestIdRef.current = globalThis.crypto.randomUUID();
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/treasury/transactions", {
@@ -672,13 +670,25 @@ export default function TreasuryPage() {
           supplierId: formPartyType === "SUPPLIER" ? formSupplierId || undefined : undefined,
           employeeId: formPartyType === "EMPLOYEE" ? formEmployeeId || undefined : undefined,
           employeePaymentKind: formPartyType === "EMPLOYEE" ? formEmployeePaymentKind : undefined,
-          advanceId:
+          deductMonth:
             formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "ADVANCE"
-              ? formAdvanceId || undefined
+              ? Number(formDeductMonth)
+              : undefined,
+          deductYear:
+            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "ADVANCE"
+              ? Number(formDeductYear)
               : undefined,
           loanId:
             formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN"
               ? formLoanId || undefined
+              : undefined,
+          installmentCount:
+            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN" && !formLoanId
+              ? Number(formLoanInstallmentCount)
+              : undefined,
+          loanStartDate:
+            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "LOAN" && !formLoanId
+              ? formLoanStartDate || formDate
               : undefined,
           investorId: formPartyType === "INVESTOR" ? formInvestorId || undefined : undefined,
           contractId:
@@ -689,6 +699,8 @@ export default function TreasuryPage() {
           amount: Number(formAmount),
           transactionDate: formDate,
           description: formDescription,
+          allowNegativeOverride: formPartyType === "EMPLOYEE",
+          clientRequestId: voucherRequestIdRef.current,
         }),
       });
       const data = await res.json();
@@ -696,6 +708,7 @@ export default function TreasuryPage() {
         setErrorMsg(data.error || "تعذر حفظ الإذن");
         return;
       }
+      voucherRequestIdRef.current = null;
       setVoucherModal(null);
       await fetchData();
       notifyDataChanged([
@@ -830,6 +843,17 @@ export default function TreasuryPage() {
         return;
       }
       await fetchData();
+      notifyDataChanged([
+        "treasury",
+        "hr",
+        "expenses",
+        "settlements",
+        "customers",
+        "suppliers",
+        "contracts",
+        "investors",
+      ]);
+      toastSuccess("تم عكس الإذن بنجاح");
     } catch {
       alert("حدث خطأ أثناء عكس الإذن");
     }
@@ -919,16 +943,16 @@ export default function TreasuryPage() {
       case "EMPLOYEE":
         if (formEmployeePaymentKind === "ADVANCE") {
           return [
-            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) مرتبط بالسلفة.",
-            "تحديث حالة السلفة في الموارد البشرية إلى (مصروفة) ومنع تكرار صرفها.",
-            "الظهور في قسم السلف والموقف النقدي بالتقرير المالي للشركة.",
+            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) — يُسمح بالرصيد السالب.",
+            "تسجيل السلفة مباشرة على الموظف كسلفة مصروفة ونشطة دون الحاجة لأي موافقة.",
+            "ظهور نفس السلفة تلقائياً في صفحة الرواتب للخصم في شهر الاستحقاق وفي التقارير.",
           ];
         }
         if (formEmployeePaymentKind === "LOAN") {
           return [
-            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) مرتبط بالقرض.",
-            "تحويل حالة القرض في الموارد البشرية إلى (جارٍ الاستقطاع) وتسجيل الصرف.",
-            "الظهور في قسم القروض والموقف النقدي بالتقرير المالي للشركة.",
+            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) — يُسمح بالرصيد السالب.",
+            "إنشاء القرض وجدول أقساطه وتفعيله مباشرة (أو صرف القرض المختار) دون موافقات.",
+            "ظهور القرض والأقساط تلقائياً في صفحة الرواتب وحسابات الموظف والتقرير المالي.",
           ];
         }
         return [
@@ -1293,7 +1317,6 @@ export default function TreasuryPage() {
                       setFormCustomerId("");
                       setFormSupplierId("");
                       setFormEmployeeId("");
-                      setFormAdvanceId("");
                       setFormLoanId("");
                       setFormInvestorId("");
                       setFormContractId("");
@@ -1456,7 +1479,6 @@ export default function TreasuryPage() {
                       value={formEmployeeId}
                       onChange={(value) => {
                         setFormEmployeeId(value);
-                        setFormAdvanceId("");
                         setFormLoanId("");
                         setFormAmount("");
                         markPartyLoading("EMPLOYEE", value);
@@ -1499,7 +1521,6 @@ export default function TreasuryPage() {
                             : [newEmp, ...prev.employees],
                         }));
                         setFormEmployeeId(newEmp.id);
-                        setFormAdvanceId("");
                         setFormLoanId("");
                         setFormAmount("");
                         toastSuccess("تمت إضافة الموظف واختياره بنجاح");
@@ -1516,7 +1537,6 @@ export default function TreasuryPage() {
                           type="button"
                           onClick={() => {
                             setFormEmployeePaymentKind(kind);
-                            setFormAdvanceId("");
                             setFormLoanId("");
                             setFormAmount("");
                           }}
@@ -1539,42 +1559,96 @@ export default function TreasuryPage() {
                   )}
 
                   {formEmployeePaymentKind === "ADVANCE" && (
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-600">السلفة المعتمدة</label>
-                      <SearchableSelect
-                        value={formAdvanceId}
-                        onChange={selectAdvance}
-                        options={employeeAdvances.map((advance) => ({
-                          value: advance.id,
-                          label: `${moneyFormatter(advance.amount, locale)} - ${advance.requestDate.slice(0, 10)}`,
-                        }))}
-                        placeholder="اختر السلفة..."
-                        searchPlaceholder="ابحث عن سلفة..."
-                        required
-                      />
-                      {formEmployeeId && employeeAdvances.length === 0 && (
-                        <p className="mt-1 text-[11px] text-amber-700">لا توجد سلف معتمدة غير مصروفة لهذا الموظف.</p>
-                      )}
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-slate-600">شهر الخصم من الراتب</label>
+                          <select
+                            value={formDeductMonth}
+                            onChange={(e) => setFormDeductMonth(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          >
+                            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                              <option key={m} value={String(m)}>
+                                شهر {m}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold text-slate-600">سنة الخصم</label>
+                          <input
+                            type="number"
+                            min={2000}
+                            max={2100}
+                            value={formDeductYear}
+                            onChange={(e) => setFormDeductYear(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                        </div>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-slate-600">
+                        تُنشأ السلفة وتُصرف مباشرة للموظف بدون موافقات مسبقة، وتظهر تلقائياً في صفحة الرواتب.
+                      </p>
                     </div>
                   )}
 
                   {formEmployeePaymentKind === "LOAN" && (
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-600">القرض المعتمد</label>
-                      <SearchableSelect
-                        value={formLoanId}
-                        onChange={selectLoan}
-                        options={employeeLoans.map((loan) => ({
-                          value: loan.id,
-                          label: `${moneyFormatter(loan.totalAmount, locale)} - ${loan.installmentCount} قسط`,
-                        }))}
-                        placeholder="اختر القرض..."
-                        searchPlaceholder="ابحث عن قرض..."
-                        required
-                      />
-                      {formEmployeeId && employeeLoans.length === 0 && (
-                        <p className="mt-1 text-[11px] text-amber-700">لا توجد قروض معتمدة غير مصروفة لهذا الموظف.</p>
+                    <div className="space-y-2">
+                      {employeeLoans.length > 0 && (
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-slate-600">
+                            ربط بقرض مسجل مسبقاً (اختياري)
+                          </label>
+                          <select
+                            value={formLoanId}
+                            onChange={(e) => selectLoan(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                          >
+                            <option value="">-- إنشاء قرض جديد وصرفه مباشرة --</option>
+                            {employeeLoans.map((loan) => (
+                              <option key={loan.id} value={loan.id}>
+                                {moneyFormatter(loan.totalAmount, locale)} - {loan.installmentCount} قسط
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       )}
+                      {!formLoanId && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="mb-1 block text-[11px] font-semibold text-slate-600">عدد الأقساط الشهرية</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={120}
+                              value={formLoanInstallmentCount}
+                              onChange={(e) => setFormLoanInstallmentCount(e.target.value)}
+                              required
+                              className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-semibold text-slate-600">تاريخ أول قسط</label>
+                            <input
+                              type="date"
+                              value={formLoanStartDate}
+                              onChange={(e) => setFormLoanStartDate(e.target.value)}
+                              required
+                              className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                        </div>
+                      )}
+                      {!formLoanId && Number(formAmount) > 0 && Number(formLoanInstallmentCount) > 0 && (
+                        <p className="rounded-lg bg-white/80 px-2.5 py-1.5 text-[11px] font-semibold text-violet-800">
+                          القسط الشهري التقديري:{" "}
+                          {moneyFormatter(Number(formAmount) / Number(formLoanInstallmentCount), locale)} / شهر
+                        </p>
+                      )}
+                      <p className="text-[11px] leading-relaxed text-slate-600">
+                        يُنشأ القرض ويُصرف مباشرة من الخزينة وتُجدول أقساطه في مسير الرواتب دون انتظار موافقة.
+                      </p>
                     </div>
                   )}
                 </div>

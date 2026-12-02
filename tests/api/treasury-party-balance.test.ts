@@ -178,6 +178,16 @@ describe("GET /api/treasury/party-balance", () => {
     expect(body.suggestedAmount).toBe(6500);
     expect(body.headline).toContain("6,500");
     expect(body.headline).toContain("3,500");
+    expect(mocks.db.employeeLoan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          Installments: {
+            where: { status: "PENDING_PAY" },
+            select: { amount: true },
+          },
+        }),
+      }),
+    );
   });
 
   it("reports investor unpaid distributed profits", async () => {

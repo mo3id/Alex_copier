@@ -89,6 +89,8 @@ async function POST__raw(request: Request) {
         targetMonth: parseInt(body.targetMonth),
         targetYear: parseInt(body.targetYear),
         reason: body.reason,
+        actorId: actor.id,
+        clientRequestId: typeof body.clientRequestId === "string" ? body.clientRequestId : null,
         force: body.force === true,
       }
     );
@@ -124,7 +126,7 @@ async function PATCH__raw(request: Request) {
     let result;
     if (action === "approve") {
       result = await approvePenalty(id, actor.id);
-    } else if (action === "reject") {
+    } else if (action === "reject" || action === "cancel") {
       result = await rejectPenalty(id, actor.id, reason);
     } else {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });

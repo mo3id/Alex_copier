@@ -7,11 +7,13 @@ import {
   approveLoan,
   disburseLoan,
   rejectLoan,
+  cancelLoan,
   postponeInstallment,
   earlyPayoffInstallment,
   earlyPayoffLoan,
   getEmployeeLoanSummary,
 } from "@/lib/services/hr/loan-advance-service";
+import { TreasuryError } from "@/lib/treasury";
 import { errorMessage } from "@/lib/prisma-errors";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
@@ -125,6 +127,10 @@ async function POST__raw(request: Request) {
         installmentCount: parseInt(body.installmentCount),
         startDate: new Date(body.startDate),
         reason: body.reason || "طلب قرض موظف",
+        actorId: actor.id,
+        treasuryId: typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null,
+        transactionDate: body.transactionDate ? new Date(body.transactionDate) : undefined,
+        clientRequestId: typeof body.clientRequestId === "string" ? body.clientRequestId : null,
         force: body.force === true,
       }
     );
@@ -132,6 +138,9 @@ async function POST__raw(request: Request) {
     return NextResponse.json(loan, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/loans error:", error);
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const warning = ruleWarningResponse(error);
     if (warning) return warning;
     return NextResponse.json({ error: errorMessage(error, "Failed to create loan") }, { status: 400 });
@@ -150,7 +159,7 @@ async function PATCH__raw(request: Request) {
     }
 
     const body = await request.json();
-    const { action, id, installmentId, loanId, reason, disbursementMethod, treasuryAccountId } = body;
+    const { action, id, installmentId, loanId, reason, disbursementMethod, treasuryAccountId, treasuryId, clientRequestId } = body;
 
     const targetLoanId = id || loanId;
     if (targetLoanId) {
@@ -168,13 +177,20 @@ async function PATCH__raw(request: Request) {
     }
 
     let result;
+    const repaymentOpts = {
+      treasuryId: typeof (treasuryId || treasuryAccountId) === "string" ? treasuryId || treasuryAccountId : null,
+      clientRequestId: typeof clientRequestId === "string" ? clientRequestId : null,
+    };
 
     if (action === "approve") {
       if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
       result = await approveLoan(targetLoanId, actor.id);
     } else if (action === "disburse") {
       if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
-      result = await disburseLoan(targetLoanId, actor.id, disbursementMethod, treasuryAccountId);
+      result = await disburseLoan(targetLoanId, actor.id, disbursementMethod, treasuryId || treasuryAccountId);
+    } else if (action === "cancel") {
+      if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
+      result = await cancelLoan(targetLoanId, actor.id, reason);
     } else if (action === "reject") {
       if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
       result = await rejectLoan(targetLoanId, actor.id, reason);
@@ -183,10 +199,10 @@ async function PATCH__raw(request: Request) {
       result = await postponeInstallment(installmentId, actor.id, reason || "تأجيل بطلب الإدارة");
     } else if (action === "earlyPayoffInstallment") {
       if (!installmentId) return NextResponse.json({ error: "installmentId required" }, { status: 400 });
-      result = await earlyPayoffInstallment(installmentId, actor.id);
+      result = await earlyPayoffInstallment(installmentId, actor.id, new Date(), repaymentOpts);
     } else if (action === "earlyPayoffLoan") {
       if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
-      result = await earlyPayoffLoan(targetLoanId, actor.id);
+      result = await earlyPayoffLoan(targetLoanId, actor.id, new Date(), repaymentOpts);
     } else {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
@@ -194,6 +210,9 @@ async function PATCH__raw(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("PATCH /api/hr/loans error:", error);
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json({ error: errorMessage(error, "Failed to update loan") }, { status: 400 });
   }
 }

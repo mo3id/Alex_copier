@@ -1,6 +1,7 @@
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveTotal, recalculatePaymentStatus } from "@/lib/payment-status";
+import { calculateInstallments } from "@/lib/hr/installments";
 import type {
   TreasuryEmployeePaymentKind,
   TreasuryPartyType,
@@ -23,6 +24,25 @@ export function isMaintenanceContractType(contractType: string): boolean {
 }
 
 export type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+export function idempotentRecordId(prefix: string, companyId: string, key: string): string {
+  const digest = createHash("sha256").update(`${companyId}:${key}`).digest("hex");
+  return `${prefix}_${digest}`;
+}
+
+const TREASURY_TX_INCLUDE = {
+  treasury: { select: { id: true, name: true, code: true, type: true, currency: true, currentBalance: true } },
+  company: { select: { id: true, name: true, nameAr: true } },
+  customer: { select: { id: true, name: true } },
+  supplier: { select: { id: true, name: true } },
+  employee: { select: { id: true, code: true, fullName: true, fullNameAr: true } },
+  advance: { select: { id: true, amount: true, status: true } },
+  loan: { select: { id: true, totalAmount: true, status: true } },
+  investor: { select: { id: true, name: true } },
+  contract: { select: { id: true, contractNumber: true, contractType: true, value: true, amountPaid: true } },
+  expenseCategory: { select: { id: true, name: true } },
+  createdByUser: { select: { id: true, name: true } },
+} as const;
 
 export class TreasuryError extends Error {
   code: string;
@@ -203,6 +223,10 @@ export interface PostTreasuryTxInput {
   employeePaymentKind?: TreasuryEmployeePaymentKind | null;
   advanceId?: string | null;
   loanId?: string | null;
+  deductMonth?: number | null;
+  deductYear?: number | null;
+  installmentCount?: number | null;
+  loanStartDate?: Date | null;
   investorId?: string | null;
   contractId?: string | null;
   expenseCategoryId?: string | null;
@@ -215,6 +239,7 @@ export interface PostTreasuryTxInput {
   workshopBookId?: string | null;
   transferGroupId?: string | null;
   reversedTransactionId?: string | null;
+  clientRequestId?: string | null;
   status?: TreasuryTxStatus;
   createdBy: string;
   skipSideEffects?: boolean;
@@ -238,6 +263,28 @@ export async function postTreasuryTransaction(
   const description = input.description?.trim();
   if (!description) {
     throw new TreasuryError("البيان / الوصف مطلوب", "DESCRIPTION_REQUIRED", 400);
+  }
+
+  const clientRequestId =
+    typeof input.clientRequestId === "string" && input.clientRequestId.trim()
+      ? input.clientRequestId.trim().slice(0, 120)
+      : null;
+  const txId = clientRequestId ? idempotentRecordId("tx", input.companyId, clientRequestId) : null;
+
+  if (txId) {
+    const idempLockKey = `treasury-idemp:${input.companyId}:${clientRequestId}`;
+    if (typeof tx.$executeRaw === "function") {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${idempLockKey})::bigint)`;
+    } else if (typeof tx.$queryRaw === "function") {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${idempLockKey})::bigint)::text`;
+    }
+    const existingTx = await tx.treasuryTransaction.findUnique({
+      where: { id: txId },
+      include: TREASURY_TX_INCLUDE,
+    });
+    if (existingTx) {
+      return existingTx;
+    }
   }
 
   const treasury = input.treasuryId
@@ -275,13 +322,18 @@ export async function postTreasuryTransaction(
   let expenseId = input.expenseId ?? null;
   let customerPaymentId = input.customerPaymentId ?? null;
   let supplierPaymentId = input.supplierPaymentId ?? null;
+  let autoAdvanceId: string | null = null;
+  let autoLoanId: string | null = null;
 
   if (status === "POSTED") {
     const delta = input.direction === "IN" ? amount : -amount;
+    const allowNegativeForTx =
+      treasury.allowNegative ||
+      Boolean(input.allowNegativeOverride) ||
+      partyType === "EMPLOYEE";
     if (
       input.direction === "OUT" &&
-      !treasury.allowNegative &&
-      !input.allowNegativeOverride &&
+      !allowNegativeForTx &&
       treasury.currentBalance < amount
     ) {
       throw new TreasuryError(
@@ -407,84 +459,166 @@ export async function postTreasuryTransaction(
 
         const paymentKind: TreasuryEmployeePaymentKind = input.employeePaymentKind ?? "SALARY";
         if (paymentKind === "ADVANCE") {
-          if (!input.advanceId) {
-            throw new TreasuryError("يجب تحديد السلفة", "ADVANCE_REQUIRED", 400);
+          if (input.advanceId) {
+            const advance = await tx.employeeAdvance.findUnique({
+              where: { id: input.advanceId },
+              select: {
+                id: true,
+                companyId: true,
+                employeeId: true,
+                amount: true,
+                status: true,
+                disbursedAt: true,
+                approvedBy: true,
+                approvedAt: true,
+              },
+            });
+            if (!advance) {
+              throw new TreasuryError("السلفة غير موجودة", "ADVANCE_NOT_FOUND", 404);
+            }
+            if (advance.companyId !== input.companyId || advance.employeeId !== input.employeeId) {
+              throw new TreasuryError("السلفة لا تخص الموظف أو الشركة المختارة", "ADVANCE_MISMATCH", 400);
+            }
+            if (advance.status === "REJECTED" || advance.status === "COMPLETED" || advance.disbursedAt) {
+              throw new TreasuryError("السلفة مصروفة أو مغلقة بالفعل", "ADVANCE_NOT_DISBURSABLE", 400);
+            }
+            if (Math.abs(advance.amount - amount) > 0.005) {
+              throw new TreasuryError(
+                `مبلغ الإذن يجب أن يساوي مبلغ السلفة (${advance.amount.toFixed(2)})`,
+                "ADVANCE_AMOUNT_MISMATCH",
+                400,
+              );
+            }
+            await tx.employeeAdvance.update({
+              where: { id: advance.id },
+              data: {
+                status: "APPROVED",
+                approvedBy: advance.approvedBy ?? input.createdBy,
+                approvedAt: advance.approvedAt ?? txDate,
+                disbursedBy: input.createdBy,
+                disbursedAt: txDate,
+                disbursementMethod: treasury.type === "BANK" ? "BANK" : "CASH",
+                treasuryAccountId: treasury.id,
+              },
+            });
+            autoAdvanceId = advance.id;
+          } else {
+            const deductMonth = input.deductMonth ?? txDate.getMonth() + 1;
+            const deductYear = input.deductYear ?? txDate.getFullYear();
+            if (!Number.isInteger(deductMonth) || deductMonth < 1 || deductMonth > 12 || !Number.isInteger(deductYear) || deductYear < 2000 || deductYear > 2100) {
+              throw new TreasuryError("شهر أو سنة الخصم غير صحيحة", "INVALID_PERIOD", 400);
+            }
+            const created = await tx.employeeAdvance.create({
+              data: {
+                ...(clientRequestId
+                  ? { id: idempotentRecordId("adv", input.companyId, clientRequestId) }
+                  : {}),
+                companyId: input.companyId,
+                employeeId: input.employeeId,
+                amount,
+                requestDate: txDate,
+                deductMonth,
+                deductYear,
+                reason: description,
+                status: "APPROVED",
+                approvedBy: input.createdBy,
+                approvedAt: txDate,
+                disbursedBy: input.createdBy,
+                disbursedAt: txDate,
+                disbursementMethod: treasury.type === "BANK" ? "BANK" : "CASH",
+                treasuryAccountId: treasury.id,
+              },
+              select: { id: true },
+            });
+            autoAdvanceId = created.id;
           }
-          const advance = await tx.employeeAdvance.findUnique({
-            where: { id: input.advanceId },
-            select: {
-              id: true,
-              companyId: true,
-              employeeId: true,
-              amount: true,
-              status: true,
-              disbursedAt: true,
-            },
-          });
-          if (!advance) {
-            throw new TreasuryError("السلفة غير موجودة", "ADVANCE_NOT_FOUND", 404);
-          }
-          if (advance.companyId !== input.companyId || advance.employeeId !== input.employeeId) {
-            throw new TreasuryError("السلفة لا تخص الموظف أو الشركة المختارة", "ADVANCE_MISMATCH", 400);
-          }
-          if (advance.status !== "APPROVED" || advance.disbursedAt) {
-            throw new TreasuryError("السلفة يجب أن تكون معتمدة وغير مصروفة", "ADVANCE_NOT_DISBURSABLE", 400);
-          }
-          if (Math.abs(advance.amount - amount) > 0.005) {
-            throw new TreasuryError(
-              `مبلغ الإذن يجب أن يساوي مبلغ السلفة (${advance.amount.toFixed(2)})`,
-              "ADVANCE_AMOUNT_MISMATCH",
-              400,
-            );
-          }
-          await tx.employeeAdvance.update({
-            where: { id: advance.id },
-            data: {
-              disbursedBy: input.createdBy,
-              disbursedAt: txDate,
-              disbursementMethod: treasury.type === "BANK" ? "BANK" : "CASH",
-            },
-          });
         } else if (paymentKind === "LOAN") {
-          if (!input.loanId) {
-            throw new TreasuryError("يجب تحديد القرض", "LOAN_REQUIRED", 400);
+          if (input.loanId) {
+            const loan = await tx.employeeLoan.findUnique({
+              where: { id: input.loanId },
+              select: {
+                id: true,
+                companyId: true,
+                employeeId: true,
+                totalAmount: true,
+                status: true,
+                disbursedAt: true,
+                approvedBy: true,
+                approvedAt: true,
+              },
+            });
+            if (!loan) {
+              throw new TreasuryError("القرض غير موجود", "LOAN_NOT_FOUND", 404);
+            }
+            if (loan.companyId !== input.companyId || loan.employeeId !== input.employeeId) {
+              throw new TreasuryError("القرض لا يخص الموظف أو الشركة المختارة", "LOAN_MISMATCH", 400);
+            }
+            if (loan.status === "REJECTED" || loan.status === "COMPLETED" || loan.disbursedAt) {
+              throw new TreasuryError("القرض مصروف أو مغلق بالفعل", "LOAN_NOT_DISBURSABLE", 400);
+            }
+            if (Math.abs(loan.totalAmount - amount) > 0.005) {
+              throw new TreasuryError(
+                `مبلغ الإذن يجب أن يساوي إجمالي القرض (${loan.totalAmount.toFixed(2)})`,
+                "LOAN_AMOUNT_MISMATCH",
+                400,
+              );
+            }
+            await tx.employeeLoan.update({
+              where: { id: loan.id },
+              data: {
+                approvedBy: loan.approvedBy ?? input.createdBy,
+                approvedAt: loan.approvedAt ?? txDate,
+                disbursedBy: input.createdBy,
+                disbursedAt: txDate,
+                disbursementMethod: treasury.type === "BANK" ? "BANK" : "CASH",
+                treasuryAccountId: treasury.id,
+                status: "DEDUCTING",
+              },
+            });
+            autoLoanId = loan.id;
+          } else {
+            const installmentCount = input.installmentCount ?? 1;
+            if (!Number.isInteger(installmentCount) || installmentCount < 1 || installmentCount > 120) {
+              throw new TreasuryError("عدد الأقساط يجب أن يكون رقماً صحيحاً بين 1 و 120", "INVALID_INSTALLMENT_COUNT", 400);
+            }
+            const startDate = input.loanStartDate ?? txDate;
+            if (Number.isNaN(startDate.getTime())) {
+              throw new TreasuryError("تاريخ بداية القرض غير صحيح", "INVALID_DATE", 400);
+            }
+            const installmentData = calculateInstallments(amount, installmentCount, startDate);
+            const createdLoan = await tx.employeeLoan.create({
+              data: {
+                ...(clientRequestId
+                  ? { id: idempotentRecordId("loan", input.companyId, clientRequestId) }
+                  : {}),
+                companyId: input.companyId,
+                employeeId: input.employeeId,
+                totalAmount: amount,
+                installmentCount,
+                monthlyAmount: installmentData[0]?.amount ?? amount,
+                startDate,
+                reason: description,
+                status: "DEDUCTING",
+                approvedBy: input.createdBy,
+                approvedAt: txDate,
+                disbursedBy: input.createdBy,
+                disbursedAt: txDate,
+                disbursementMethod: treasury.type === "BANK" ? "BANK" : "CASH",
+                treasuryAccountId: treasury.id,
+              },
+              select: { id: true },
+            });
+            await tx.loanInstallment.createMany({
+              data: installmentData.map((inst) => ({
+                loanId: createdLoan.id,
+                installmentNo: inst.installmentNo,
+                amount: inst.amount,
+                dueDate: inst.dueDate,
+                status: inst.status,
+              })),
+            });
+            autoLoanId = createdLoan.id;
           }
-          const loan = await tx.employeeLoan.findUnique({
-            where: { id: input.loanId },
-            select: {
-              id: true,
-              companyId: true,
-              employeeId: true,
-              totalAmount: true,
-              status: true,
-              disbursedAt: true,
-            },
-          });
-          if (!loan) {
-            throw new TreasuryError("القرض غير موجود", "LOAN_NOT_FOUND", 404);
-          }
-          if (loan.companyId !== input.companyId || loan.employeeId !== input.employeeId) {
-            throw new TreasuryError("القرض لا يخص الموظف أو الشركة المختارة", "LOAN_MISMATCH", 400);
-          }
-          if (loan.status !== "APPROVED" || loan.disbursedAt) {
-            throw new TreasuryError("القرض يجب أن يكون معتمداً وغير مصروف", "LOAN_NOT_DISBURSABLE", 400);
-          }
-          if (Math.abs(loan.totalAmount - amount) > 0.005) {
-            throw new TreasuryError(
-              `مبلغ الإذن يجب أن يساوي إجمالي القرض (${loan.totalAmount.toFixed(2)})`,
-              "LOAN_AMOUNT_MISMATCH",
-              400,
-            );
-          }
-          await tx.employeeLoan.update({
-            where: { id: loan.id },
-            data: {
-              disbursedBy: input.createdBy,
-              disbursedAt: txDate,
-              disbursementMethod: treasury.type === "BANK" ? "BANK" : "CASH",
-              status: "DEDUCTING",
-            },
-          });
         }
       } else if (partyType === "INVESTOR") {
         if (!input.investorId) {
@@ -581,9 +715,13 @@ export async function postTreasuryTransaction(
   const employeePaymentKind =
     partyType === "EMPLOYEE" ? input.employeePaymentKind ?? "SALARY" : null;
   const linkedAdvanceId =
-    partyType === "EMPLOYEE" && employeePaymentKind === "ADVANCE" ? input.advanceId ?? null : null;
+    partyType === "EMPLOYEE" && employeePaymentKind === "ADVANCE"
+      ? autoAdvanceId ?? input.advanceId ?? null
+      : null;
   const linkedLoanId =
-    partyType === "EMPLOYEE" && employeePaymentKind === "LOAN" ? input.loanId ?? null : null;
+    partyType === "EMPLOYEE" && employeePaymentKind === "LOAN"
+      ? autoLoanId ?? input.loanId ?? null
+      : null;
   const linkedContractId =
     partyType === "MAINTENANCE_CONTRACT" || partyType === "RENTAL"
       ? input.contractId ?? null
@@ -591,6 +729,7 @@ export async function postTreasuryTransaction(
 
   return tx.treasuryTransaction.create({
     data: {
+      ...(txId ? { id: txId } : {}),
       voucherNumber,
       companyId: input.companyId,
       treasuryId: treasury.id,
@@ -624,19 +763,7 @@ export async function postTreasuryTransaction(
       postedBy: status === "POSTED" ? input.createdBy : null,
       postedAt: status === "POSTED" ? new Date() : null,
     },
-    include: {
-      treasury: { select: { id: true, name: true, code: true, type: true, currency: true, currentBalance: true } },
-      company: { select: { id: true, name: true, nameAr: true } },
-      customer: { select: { id: true, name: true } },
-      supplier: { select: { id: true, name: true } },
-      employee: { select: { id: true, code: true, fullName: true, fullNameAr: true } },
-      advance: { select: { id: true, amount: true, status: true } },
-      loan: { select: { id: true, totalAmount: true, status: true } },
-      investor: { select: { id: true, name: true } },
-      contract: { select: { id: true, contractNumber: true, contractType: true, value: true, amountPaid: true } },
-      expenseCategory: { select: { id: true, name: true } },
-      createdByUser: { select: { id: true, name: true } },
-    },
+    include: TREASURY_TX_INCLUDE,
   });
 }
 
@@ -786,26 +913,80 @@ export async function reverseTreasuryTransaction(
   }
 
   if (original.advanceId && original.employeePaymentKind === "ADVANCE") {
-    await tx.employeeAdvance.update({
+    const advance = await tx.employeeAdvance.findUnique({
       where: { id: original.advanceId },
-      data: {
-        disbursedBy: null,
-        disbursedAt: null,
-        disbursementMethod: null,
-        treasuryAccountId: null,
-      },
+      select: { id: true, status: true, payrollItemId: true, reason: true },
     });
+    if (original.voucherType === "PAYMENT") {
+      if (advance && (advance.status === "COMPLETED" || advance.payrollItemId)) {
+        throw new TreasuryError(
+          "لا يمكن عكس صرف سلفة تم سدادها أو خصمها في مسير الرواتب",
+          "ADVANCE_ALREADY_SETTLED",
+          409,
+        );
+      }
+      await tx.employeeAdvance.update({
+        where: { id: original.advanceId },
+        data: {
+          status: "REJECTED",
+          disbursedBy: null,
+          disbursedAt: null,
+          disbursementMethod: null,
+          treasuryAccountId: null,
+          ...(reason?.trim() && advance
+            ? { reason: `${advance.reason} [ملغاة: ${reason.trim()}]` }
+            : {}),
+        },
+      });
+    } else if (original.voucherType === "RECEIPT") {
+      if (advance?.payrollItemId) {
+        throw new TreasuryError(
+          "لا يمكن عكس سداد سلفة مخصومة ضمن مسير رواتب مقفل",
+          "ADVANCE_ALREADY_SETTLED",
+          409,
+        );
+      }
+      await tx.employeeAdvance.update({
+        where: { id: original.advanceId },
+        data: {
+          status: "APPROVED",
+          ...(reason?.trim() && advance
+            ? { reason: `${advance.reason} [عكس سداد: ${reason.trim()}]` }
+            : {}),
+        },
+      });
+    }
   }
 
   if (original.loanId && original.employeePaymentKind === "LOAN") {
+    if (original.voucherType === "RECEIPT") {
+      throw new TreasuryError(
+        "لا يمكن عكس سند سداد قرض مباشرة من الخزينة للحفاظ على سلامة جدول الأقساط",
+        "LOAN_REPAYMENT_REVERSAL_BLOCKED",
+        409,
+      );
+    }
+    const paidInstallments =
+      typeof tx.loanInstallment?.count === "function"
+        ? await tx.loanInstallment.count({
+            where: { loanId: original.loanId, status: "PAID" },
+          })
+        : 0;
+    if (paidInstallments > 0) {
+      throw new TreasuryError(
+        "لا يمكن عكس صرف قرض تم سداد أو خصم أحد أقساطه",
+        "LOAN_HAS_PAID_INSTALLMENTS",
+        409,
+      );
+    }
     await tx.employeeLoan.update({
       where: { id: original.loanId },
       data: {
+        status: "REJECTED",
         disbursedBy: null,
         disbursedAt: null,
         disbursementMethod: null,
         treasuryAccountId: null,
-        status: "APPROVED",
       },
     });
   }

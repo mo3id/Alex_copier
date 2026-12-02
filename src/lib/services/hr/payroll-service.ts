@@ -111,12 +111,12 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
     },
   });
 
-  // 6. Load due Loan Installments for the period
+  // 6. Load due Loan Installments for the period (exclude cancelled/rejected loans)
   const loanInstallments = await prisma.loanInstallment.findMany({
     where: {
       status: "PENDING_PAY",
       dueDate: { lte: periodEnd },
-      Loan: { companyId },
+      Loan: { companyId, status: { in: ["APPROVED", "DEDUCTING"] } },
     },
     include: { Loan: { select: { employeeId: true } } },
   });
@@ -355,7 +355,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
       await tx.payrollRun.update({
         where: { id: runId },
         data: {
-          status: "CALCULATED",
+          status: "APPROVED",
           totalGross,
           totalDeductions,
           totalNet,
@@ -374,6 +374,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
           employeeCount: calculatedItems.length,
           calculatedAt: new Date(),
           calculatedBy: actorId || null,
+          approvedAt: new Date(),
+          approvedBy: actorId || null,
         },
       });
     } else {
@@ -381,7 +383,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         data: {
           periodId: period.id,
           companyId,
-          status: "CALCULATED",
+          status: "APPROVED",
           totalGross,
           totalDeductions,
           totalNet,
@@ -400,6 +402,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
           employeeCount: calculatedItems.length,
           calculatedAt: new Date(),
           calculatedBy: actorId || null,
+          approvedAt: new Date(),
+          approvedBy: actorId || null,
         },
       });
       runId = createdRun.id;
@@ -498,8 +502,11 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
   });
 
   if (!run) throw new Error("كشف الرواتب غير موجود");
-  if (run.status !== "APPROVED") {
-    throw new Error("يجب اعتماد كشف الرواتب أولاً قبل القفل والصرف النهائي");
+  if (run.status === "LOCKED") {
+    throw new Error("كشف الرواتب مقفل بالفعل");
+  }
+  if (!["DRAFT", "CALCULATED", "APPROVED"].includes(run.status)) {
+    throw new Error("حالة كشف الرواتب لا تسمح بالقفل");
   }
 
   // 1. Strict Accounting Mapping Validation (Zero hardcoding)
@@ -519,6 +526,8 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
       where: { id: runId },
       data: {
         status: "LOCKED",
+        approvedBy: run.approvedBy || actorId || null,
+        approvedAt: run.approvedAt || new Date(),
         lockedBy: actorId || null,
         lockedAt: new Date(),
       },
@@ -545,7 +554,7 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
         where: {
           status: "PENDING_PAY",
           dueDate: { lte: run.Period.endDate },
-          Loan: { employeeId: item.employeeId, companyId: run.companyId },
+          Loan: { employeeId: item.employeeId, companyId: run.companyId, status: { in: ["APPROVED", "DEDUCTING"] } },
         },
       });
 

@@ -7,8 +7,10 @@ import {
   approveAdvance,
   disburseAdvance,
   rejectAdvance,
+  cancelAdvance,
   repayAdvance,
 } from "@/lib/services/hr/loan-advance-service";
+import { TreasuryError } from "@/lib/treasury";
 import { errorMessage } from "@/lib/prisma-errors";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
@@ -119,12 +121,19 @@ async function POST__raw(request: Request) {
       deductMonth,
       deductYear,
       reason: String(body.reason ?? "").trim() || "طلب سلفة موظف",
+      actorId: actor.id,
+      treasuryId: typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null,
+      requestDate: body.requestDate ? new Date(body.requestDate) : undefined,
+      clientRequestId: typeof body.clientRequestId === "string" ? body.clientRequestId : null,
       force: body.force === true,
     });
 
     return NextResponse.json(advance, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/advances error:", error);
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     const warning = ruleWarningResponse(error);
     if (warning) return warning;
     return NextResponse.json({ error: errorMessage(error, "Failed to request advance") }, { status: 400 });
@@ -143,7 +152,7 @@ async function PATCH__raw(request: Request) {
     }
 
     const body = await request.json();
-    const { id, action, reason, notes, disbursementMethod, treasuryAccountId } = body;
+    const { id, action, reason, notes, disbursementMethod, treasuryAccountId, treasuryId, clientRequestId } = body;
 
     if (!id || !action) {
       return NextResponse.json({ error: "id and action are required" }, { status: 400 });
@@ -158,11 +167,16 @@ async function PATCH__raw(request: Request) {
     if (action === "approve") {
       result = await approveAdvance(id, actor.id);
     } else if (action === "disburse") {
-      result = await disburseAdvance(id, actor.id, disbursementMethod, treasuryAccountId);
+      result = await disburseAdvance(id, actor.id, disbursementMethod, treasuryId || treasuryAccountId);
+    } else if (action === "cancel") {
+      result = await cancelAdvance(id, actor.id, reason);
     } else if (action === "reject") {
       result = await rejectAdvance(id, actor.id, reason);
     } else if (action === "repay" || action === "earlyPayoff") {
-      result = await repayAdvance(id, actor.id, reason || notes);
+      result = await repayAdvance(id, actor.id, reason || notes, {
+        treasuryId: typeof (treasuryId || treasuryAccountId) === "string" ? treasuryId || treasuryAccountId : null,
+        clientRequestId: typeof clientRequestId === "string" ? clientRequestId : null,
+      });
     } else {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
@@ -170,6 +184,9 @@ async function PATCH__raw(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("PATCH /api/hr/advances error:", error);
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json({ error: errorMessage(error, "Failed to update advance") }, { status: 400 });
   }
 }
