@@ -7,7 +7,7 @@ Instructions from the source prompt are tracked here. No live data was changed; 
 | Done | ID | Scope | Verification |
 |---|---|---|---|
 | [x] | T1 | N3-01: sales customer dropdown filters by selected company | 2026-12-03: sales now filters by customer ledger company IDs; focused test, TypeScript, lint, full suite (95 files / 1,944 tests), and production build pass. |
-| [ ] | T2 | QA-02 and N3-02: customer header count; inline customer inherits selected company and is selected | Pending |
+| [x] | T2 | QA-02 and N3-02: customer header count; inline customer inherits selected company and is selected | 2026-12-03: header sums company tabs without adding the all-customers tab twice; quick add now sends selected company through hidden companyId, auto-selects the created customer, and API persists its company ledger. 13 focused tests and TypeScript pass. |
 | [ ] | T3 | N3-03: refresh affected lists after mutations | Pending |
 | [ ] | T4 | QA-05: separate COGS and expenses; shipping counted once | Pending regression check |
 | [ ] | T5 | QA-06: active contract value source and report | Pending source/data mapping review |

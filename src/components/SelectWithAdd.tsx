@@ -5,6 +5,7 @@ import { Plus, X, Loader2 } from "lucide-react";
 import SearchableSelect from "./SearchableSelect";
 import { useI18n } from "@/i18n/context";
 import { notifyDataChanged, type DataEntity } from "@/lib/data-events";
+import { buildQuickAddPayload } from "@/lib/quick-add-payload";
 
 export interface QuickAddField {
   key: string;
@@ -119,16 +120,7 @@ export default function SelectWithAdd({
     setSaving(true);
     setError("");
     try {
-      const body: Record<string, unknown> = {};
-      for (const field of quickAddFields) {
-        const val = quickAddForm[field.key];
-        if (val === undefined) continue;
-        if (field.type === "number") {
-          body[field.key] = val === "" || val === null ? null : Number(val);
-        } else {
-          body[field.key] = val === "" ? null : val;
-        }
-      }
+      const body = buildQuickAddPayload(quickAddFields, quickAddForm);
 
       const res = await fetch(quickAddEndpoint, {
         method: "POST",

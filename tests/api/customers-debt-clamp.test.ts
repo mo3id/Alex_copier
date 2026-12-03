@@ -80,6 +80,24 @@ describe("customers debt clamping", () => {
     expect(arg.data.remainingDebt).toBe(350);
   });
 
+  it("POST creates a ledger when an inline customer is assigned to a company", async () => {
+    mocks.prisma.company.findUnique.mockResolvedValue({ id: "company-a" });
+    mocks.prisma.customer.create.mockResolvedValue({ ...baseCustomer, id: "new-customer" });
+    mocks.prisma.customer.findUnique.mockResolvedValue({ ...baseCustomer, id: "new-customer", ledgers: [{ companyId: "company-a", balance: 0 }] });
+
+    const res = await POST(jsonRequest("http://localhost/api/customers", "POST", {
+      name: "Inline customer",
+      companyId: "company-a",
+    }));
+
+    expect(res.status).toBe(201);
+    expect(mocks.prisma.customerLedger.upsert).toHaveBeenCalledWith({
+      where: { customerId_companyId: { customerId: "new-customer", companyId: "company-a" } },
+      update: {},
+      create: { customerId: "new-customer", companyId: "company-a", balance: 0 },
+    });
+  });
+
   it("PUT clamps negative remainingDebt and totalDebt to zero", async () => {
     mocks.prisma.customer.update.mockResolvedValue({ ...baseCustomer });
 

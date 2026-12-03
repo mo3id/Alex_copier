@@ -1011,8 +1011,10 @@ export default function SalesPage() {
               ).map((c) => ({ value: c.id, label: c.name }))}
               placeholder={t("sales.selectCustomer")}
               required
+              quickAddDefaults={{ companyId: form.companyId }}
               quickAddTitle="إضافة عميل جديد"
               quickAddFields={[
+                { key: "companyId", label: "", type: "hidden" },
                 { key: "name", label: "اسم العميل", required: true },
                 { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx" },
                 { key: "email", label: "البريد الإلكتروني", type: "email" },

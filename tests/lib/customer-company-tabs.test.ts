@@ -55,6 +55,6 @@ describe("customer company tabs", () => {
   it("sums the displayed company tabs for the header count", () => {
     const tabs = ["", "a", "b", NO_COMPANY_TAB];
     const counts = countCustomersByCompanyTab(customers, tabs);
-    expect(sumCustomerCompanyTabs(counts, tabs)).toBe(7);
+    expect(sumCustomerCompanyTabs(counts, tabs)).toBe(4);
   });
 });

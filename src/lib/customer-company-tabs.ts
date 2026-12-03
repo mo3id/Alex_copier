@@ -44,5 +44,6 @@ export function countCustomersByCompanyTab<T extends CustomerWithCompanyLedgers>
 }
 
 export function sumCustomerCompanyTabs(counts: Record<string, number>, tabs: string[]): number {
-  return tabs.reduce((total, tab) => total + (counts[tab] ?? 0), 0);
+  // The empty tab is the aggregate "all customers" filter, not a company tab.
+  return tabs.reduce((total, tab) => total + (tab ? counts[tab] ?? 0 : 0), 0);
 }
