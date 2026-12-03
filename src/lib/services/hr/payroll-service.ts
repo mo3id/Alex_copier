@@ -14,6 +14,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKETS } from "./hr-settings-service";
 import { PayrollItemFlag } from "@/generated/prisma/client";
+import { canLockPayrollRun } from "@/lib/payroll-status";
 
 export interface CalculatePayrollOptions {
   companyId: string;
@@ -544,11 +545,8 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
   });
 
   if (!run) throw new Error("كشف الرواتب غير موجود");
-  if (run.status === "LOCKED") {
-    throw new Error("كشف الرواتب مقفل بالفعل");
-  }
-  if (!["DRAFT", "CALCULATED", "APPROVED"].includes(run.status)) {
-    throw new Error("حالة كشف الرواتب لا تسمح بالقفل");
+  if (!canLockPayrollRun(run.status)) {
+    throw new Error("?? ???? ??? ??? ??????? ??? ??????? ?? ???????");
   }
 
   // 1. Strict Accounting Mapping Validation (Zero hardcoding)

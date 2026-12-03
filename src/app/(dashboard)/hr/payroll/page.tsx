@@ -14,7 +14,7 @@ import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { payrollStatusLabel } from "@/lib/payroll-status";
+import { canLockPayrollRun, payrollStatusLabel, sumDisbursedPayrollNet } from "@/lib/payroll-status";
 import {
   Banknote,
   Calculator,
@@ -1333,7 +1333,7 @@ export default function ComprehensivePayrollPage() {
               { label: "الموظفون المشمولون", value: runs.reduce((sum, r) => sum + (r.employeeCount || 0), 0).toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
               { label: "الموظفون النشطون", value: employees.filter((employee) => employee.status === "ACTIVE").length.toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
               { label: "إجمالي الأجور المحتسبة", value: `${runs.reduce((sum, r) => sum + (r.totalGross || 0), 0).toLocaleString("en-US")} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
-              { label: "صافي المستحقات المصروفة", value: `${runs.reduce((sum, r) => sum + (r.totalNet || 0), 0).toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
+              { label: "صافي المستحقات المصروفة", value: `${sumDisbursedPayrollNet(runs).toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
             ]}
           />
 
@@ -1369,7 +1369,7 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 font-semibold text-rose-600">{r.totalDeductions.toLocaleString("en-US")} ج.م</td>
                         <td className="p-3 font-extrabold text-blue-700">{r.totalNet.toLocaleString("en-US")} ج.م</td>
                         <td className="p-3">
-                          {(r.status === "CALCULATED" || r.status === "APPROVED") && (
+                          {canLockPayrollRun(r.status) && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                               {payrollStatusLabel(r.status)}
                             </span>
@@ -1404,7 +1404,7 @@ export default function ComprehensivePayrollPage() {
                               <Printer size={18} />
                             </button>
 
-                            {(r.status === "CALCULATED" || r.status === "APPROVED") && (
+                            {canLockPayrollRun(r.status) && (
                               <button
                                 onClick={() => handleLockRun(r.id)}
                                 className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"

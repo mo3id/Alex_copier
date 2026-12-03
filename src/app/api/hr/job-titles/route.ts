@@ -9,6 +9,7 @@ import {
   reportCompanyIds,
   resolveCompanyId,
 } from "@/lib/company-scope";
+import { dedupeJobTitles } from "@/lib/hr-department-summary";
 
 async function GET__raw(request: Request) {
   try {
@@ -44,7 +45,7 @@ async function GET__raw(request: Request) {
       },
     });
 
-    return NextResponse.json(titles);
+    return NextResponse.json(dedupeJobTitles(titles));
   } catch (error) {
     console.error("GET /api/hr/job-titles error:", error);
     return NextResponse.json({ error: "Failed to fetch job titles" }, { status: 500 });

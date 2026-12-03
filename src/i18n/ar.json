@@ -2018,6 +2018,7 @@
       "jobTitleArPlaceholder": "مهندس صيانة أول",
       "jobDeptLabel": "القسم التابع له",
       "noDept": "بدون قسم (عام)",
+      "noDepartment": "بدون قسم",
       "saveJob": "حفظ المسمى"
     },
     "leaves": {

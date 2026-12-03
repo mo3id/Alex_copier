@@ -10,6 +10,7 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useToast } from "@/components/UIProvider";
+import { dedupeJobTitles, summarizeDepartmentEmployeeCounts } from "@/lib/hr-department-summary";
 import { Building2, Plus, Briefcase, Users } from "lucide-react";
 
 interface Department {
@@ -33,6 +34,7 @@ export default function DepartmentsPage() {
   const { success: toastSuccess, error: toastError } = useToast();
 
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [noDepartmentCount, setNoDepartmentCount] = useState(0);
   const [jobTitles, setJobTitles] = useState<JobTitle[]>([]);
   const [loading, setLoading] = useState(true);
   const [deptPage, setDeptPage] = useState(1);
@@ -56,10 +58,14 @@ export default function DepartmentsPage() {
   // `loading` already starts true, so only the reload path flips it on; doing it
   // here instead would set state synchronously inside the mount effect.
   const fetchData = useCallback(() => {
-    Promise.all([fetch("/api/hr/departments"), fetch("/api/hr/job-titles")])
+    Promise.all([fetch("/api/hr/departments", { cache: "no-store" }), fetch("/api/hr/job-titles", { cache: "no-store" })])
       .then(async ([dRes, jRes]) => {
-        if (dRes.ok) setDepartments(await dRes.json());
-        if (jRes.ok) setJobTitles(await jRes.json());
+        if (dRes.ok) {
+          const departmentData = await dRes.json();
+          setDepartments(Array.isArray(departmentData) ? departmentData : departmentData.departments ?? []);
+          setNoDepartmentCount(Array.isArray(departmentData) ? 0 : Number(departmentData.noDepartmentCount) || 0);
+        }
+        if (jRes.ok) setJobTitles(dedupeJobTitles(await jRes.json()));
       })
       .catch((err: unknown) => {
         console.error("Error loading departments & job titles:", err);
@@ -140,9 +146,16 @@ export default function DepartmentsPage() {
     });
   };
 
-  const deptTotalPages = Math.max(1, Math.ceil(departments.length / PAGE_SIZE));
+  const departmentCounts = summarizeDepartmentEmployeeCounts(
+    departments.map((department) => department._count?.Employees || 0),
+    noDepartmentCount,
+  );
+  const displayDepartments: Department[] = noDepartmentCount > 0
+    ? [...departments, { id: "__no_department__", code: "—", name: t("hr.departments.noDepartment"), _count: { Employees: noDepartmentCount } }]
+    : departments;
+  const deptTotalPages = Math.max(1, Math.ceil(displayDepartments.length / PAGE_SIZE));
   const deptSafePage = Math.min(deptPage, deptTotalPages);
-  const pagedDepts = departments.slice((deptSafePage - 1) * PAGE_SIZE, deptSafePage * PAGE_SIZE);
+  const pagedDepts = displayDepartments.slice((deptSafePage - 1) * PAGE_SIZE, deptSafePage * PAGE_SIZE);
 
   const jobTotalPages = Math.max(1, Math.ceil(jobTitles.length / PAGE_SIZE));
   const jobSafePage = Math.min(jobPage, jobTotalPages);
@@ -187,7 +200,7 @@ export default function DepartmentsPage() {
         stats={[
           { label: t("hr.departments.statDepartments"), value: departments.length.toLocaleString("en-US"), icon: <Building2 size={18} />, tone: "sky" },
           { label: t("hr.departments.statJobTitles"), value: jobTitles.length.toLocaleString("en-US"), icon: <Briefcase size={18} />, tone: "green" },
-          { label: t("hr.departments.statEmployees"), value: departments.reduce((sum, d) => sum + (d._count?.Employees || 0), 0).toLocaleString("en-US"), icon: <Users size={18} />, tone: "purple" },
+          { label: t("hr.departments.statEmployees"), value: departmentCounts.total.toLocaleString("en-US"), icon: <Users size={18} />, tone: "purple" },
         ]}
       />
 
@@ -208,7 +221,7 @@ export default function DepartmentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {departments.length === 0 ? (
+                {displayDepartments.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="p-6 text-center text-gray-500">
                       {t("hr.departments.noDepts")}
@@ -237,7 +250,7 @@ export default function DepartmentsPage() {
             currentPage={deptSafePage}
             totalPages={deptTotalPages}
             onPageChange={setDeptPage}
-            totalItems={departments.length}
+            totalItems={displayDepartments.length}
             pageSize={PAGE_SIZE}
           />
         </div>

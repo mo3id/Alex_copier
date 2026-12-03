@@ -21,15 +21,18 @@ async function GET__raw(request: Request) {
     const scopeCompanyId = companyScopeFilter(actor, searchParams.get("companyId"));
     if (scopeCompanyId) where.companyId = scopeCompanyId;
 
-    const departments = await prisma.department.findMany({
-      where,
-      orderBy: { name: "asc" },
-      include: {
-        _count: { select: { Employees: true } },
-      },
-    });
+    const [departments, noDepartmentCount] = await Promise.all([
+      prisma.department.findMany({
+        where,
+        orderBy: { name: "asc" },
+        include: {
+          _count: { select: { Employees: true } },
+        },
+      }),
+      prisma.employee.count({ where: { departmentId: null, ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}) } }),
+    ]);
 
-    return NextResponse.json(departments);
+    return NextResponse.json({ departments, noDepartmentCount });
   } catch (error) {
     console.error("GET /api/hr/departments error:", error);
     return NextResponse.json({ error: "Failed to fetch departments" }, { status: 500 });

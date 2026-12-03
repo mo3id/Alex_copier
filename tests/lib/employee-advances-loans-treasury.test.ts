@@ -210,6 +210,20 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
   });
 
   describe("No approval workflow & immediate Treasury posting", () => {
+    it("does not allow a draft payroll run to be locked", async () => {
+      mocks.db.payrollRun.findUnique.mockResolvedValue({
+        id: "run-draft",
+        companyId: COMPANY,
+        status: "DRAFT",
+        Period: { month: 3, year: 2026 },
+        Items: [],
+      });
+
+      await expect(lockPayrollRun("run-draft", ACTOR)).rejects.toThrow();
+      expect(mocks.validatePayrollAccountMapping).not.toHaveBeenCalled();
+      expect(mocks.db.payrollRun.update).not.toHaveBeenCalled();
+    });
+
     it("creates an advance from Payroll immediately as APPROVED and disburses from Treasury (allowing negative balance)", async () => {
       mocks.db.employeeAdvance.findFirst.mockResolvedValue(null);
       mocks.db.employeeAdvanceSchedule.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
