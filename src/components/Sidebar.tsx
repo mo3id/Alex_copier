@@ -169,6 +169,7 @@ export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const { mobileOpen, setMobileOpen } = useSidebar();
   const [isDesktop, setIsDesktop] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   /** Which collapsible groups the user has opened; unset means the group default. */
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const pathname = usePathname();
@@ -183,6 +184,19 @@ export default function Sidebar() {
     updateDesktopState();
     mediaQuery.addEventListener("change", updateDesktopState);
     return () => mediaQuery.removeEventListener("change", updateDesktopState);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/notifications?limit=1")
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => {
+        if (active) setNotificationsEnabled(Boolean(payload && !payload.disabled));
+      })
+      .catch(() => {
+        if (active) setNotificationsEnabled(false);
+      });
+    return () => { active = false; };
   }, []);
 
   const isCollapsed = isDesktop && collapsed;
@@ -268,6 +282,7 @@ export default function Sidebar() {
           // flashes on every page load for users who should see far less.
           if (!ready) return null;
           const items = group.items.filter((item) => {
+            if (item.href === "/notifications" && !notificationsEnabled) return false;
             if (item.adminOnly) return isRolesAdmin;
             return !item.page || can(item.page);
           });

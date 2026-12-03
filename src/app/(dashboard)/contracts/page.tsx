@@ -21,6 +21,7 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { sumActiveContractValue } from "@/lib/contract-metrics";
 
 const CONTRACT_TYPE_OPTIONS = [
   { value: "ARCHIVE", label: "ارشيف" },
@@ -265,7 +266,7 @@ export default function ContractsPage() {
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const activeContracts = filtered.filter((c) => c.status === "ACTIVE");
-  const activeValue = activeContracts.reduce((sum, c) => sum + (c.value || 0), 0);
+  const activeValue = sumActiveContractValue(activeContracts);
   const today = new Date();
   const soon = new Date();
   soon.setDate(soon.getDate() + 30);

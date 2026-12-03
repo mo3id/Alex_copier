@@ -1,0 +1,22 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+function leafKeys(value: unknown, prefix = ""): string[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [prefix];
+  return Object.entries(value).flatMap(([key, child]) =>
+    leafKeys(child, prefix ? `${prefix}.${key}` : key),
+  );
+}
+
+const ar = JSON.parse(readFileSync(resolve(process.cwd(), "src/i18n/ar.json"), "utf8"));
+const en = JSON.parse(readFileSync(resolve(process.cwd(), "src/i18n/en.json"), "utf8"));
+
+describe("i18n dictionary parity", () => {
+  it("keeps the Arabic and English key sets in sync", () => {
+    const arKeys = leafKeys(ar).sort();
+    const enKeys = leafKeys(en).sort();
+    expect(arKeys.filter((key) => !enKeys.includes(key))).toEqual([]);
+    expect(enKeys.filter((key) => !arKeys.includes(key))).toEqual([]);
+  });
+});

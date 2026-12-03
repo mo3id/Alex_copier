@@ -60,6 +60,7 @@ export default function FinancePage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Expense | null>(null);
   const [formError, setFormError] = useState("");
+  const [invalidRowIndex, setInvalidRowIndex] = useState<number | null>(null);
   const [companyId, setCompanyId] = useState("");
   const [search, setSearch] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
@@ -254,6 +255,7 @@ export default function FinancePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError("");
+    setInvalidRowIndex(null);
 
     if (!companyId) {
       setFormError(t("finance.selectCompany"));
@@ -278,6 +280,7 @@ export default function FinancePage() {
         row.amount <= 0
     );
     if (invalidIndex >= 0) {
+      setInvalidRowIndex(invalidIndex);
       setFormError(`${t("finance.invalidRow")} ${invalidIndex + 1}`);
       return;
     }
@@ -388,10 +391,10 @@ export default function FinancePage() {
           title={editingId ? t("finance.editExpense") : t("finance.addMultiple")}
           wide
         >
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="flex items-start gap-2.5 rounded-xl border border-sky-100 bg-sky-50/70 px-3.5 py-3 text-xs leading-relaxed text-sky-800">
               <Receipt size={16} className="mt-0.5 shrink-0" />
-              <span>{t("finance.batchHint")}</span>
+              <span>{editingId ? "تعديل بيانات المصروف المسجل" : t("finance.batchHint")}</span>
             </div>
 
             <div className="space-y-1.5">
@@ -401,7 +404,8 @@ export default function FinancePage() {
               <select
                 value={companyId}
                 onChange={(e) => changeCompany(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                disabled={Boolean(editingId)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
                 required
               >
                 <option value="">{t("finance.selectCompany")}</option>
@@ -463,6 +467,9 @@ export default function FinancePage() {
                         notifyDataChanged(["expenses"]);
                       }}
                     />
+                    {invalidRowIndex === index && !row.categoryId && !row.category.trim() && (
+                      <p className="text-xs text-red-600 md:col-span-3" role="alert">{t("common.required")}</p>
+                    )}
                     <input
                       type="number"
                       value={row.amount}
@@ -474,6 +481,9 @@ export default function FinancePage() {
                       min="0"
                       step="0.01"
                     />
+                    {invalidRowIndex === index && (!Number.isFinite(Number(row.amount)) || Number(row.amount) <= 0) && (
+                      <p className="text-xs text-red-600" role="alert">{t("finance.invalidRow")}</p>
+                    )}
                     <textarea
                       value={row.description}
                       onChange={(e) => patchRow(row.key, { description: e.target.value })}
@@ -483,6 +493,9 @@ export default function FinancePage() {
                       rows={2}
                       required
                     />
+                    {invalidRowIndex === index && !row.description.trim() && (
+                      <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>
+                    )}
                   </div>
                 </div>
               ))}

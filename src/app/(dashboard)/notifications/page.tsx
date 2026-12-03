@@ -140,6 +140,10 @@ export default function NotificationsPage() {
   const { refresh, refreshing } = useAutoRefresh(fetchNotifications, ["notifications"]);
 
   useEffect(() => {
+    if (!loading && disabled) router.replace("/");
+  }, [disabled, loading, router]);
+
+  useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(() => {
       if (cancelled) return;
@@ -180,6 +184,8 @@ export default function NotificationsPage() {
   };
 
   const hasActiveFilters = statusFilter !== "" || typeFilter !== "" || categoryFilter !== "";
+
+  if (disabled) return null;
 
   return (
     <div dir={dir}>

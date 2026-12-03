@@ -15,8 +15,17 @@ async function PUT__raw(
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
     }
     const { id } = await params;
-    const existing = await prisma.expense.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.expense.findUnique({
+      where: { id },
+      select: { id: true, treasuryTransaction: { select: { id: true } } },
+    });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (existing.treasuryTransaction) {
+      return NextResponse.json(
+        { error: "لا يمكن تعديل هذا المصروف منفرداً لأنه مرتبط بسند خزينة. عدّل السند من صفحة الخزينة.", code: "EXPENSE_LINKED_TO_VOUCHER" },
+        { status: 409 },
+      );
+    }
 
     const body = await request.json();
     const companyId = typeof body.companyId === "string" ? body.companyId : "";

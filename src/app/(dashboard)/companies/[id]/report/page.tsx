@@ -86,6 +86,7 @@ interface ReportData {
   incomeStatement: {
     salesRevenue: number;
     purchasesCost: number;
+    purchaseShippingCost: number;
     salesReturns: number;
     purchaseReturns: number;
     expenses: number;
@@ -685,6 +686,12 @@ export default function CompanyReportPage() {
                       <td className="px-5 py-3 text-sm text-gray-600">تكلفة المشتريات</td>
                       <td className="px-5 py-3 text-sm font-bold text-blue-700 text-end">{moneyFormatter.format(-report.incomeStatement.purchasesCost)}</td>
                     </tr>
+                    {report.incomeStatement.purchaseShippingCost > 0 && (
+                      <tr className="border-b border-gray-100">
+                        <td className="px-5 py-3 text-sm text-gray-600">شحن المشتريات (ضمن تكلفة البضاعة)</td>
+                        <td className="px-5 py-3 text-sm font-bold text-blue-700 text-end">{moneyFormatter.format(-report.incomeStatement.purchaseShippingCost)}</td>
+                      </tr>
+                    )}
                     {report.incomeStatement.salesReturns > 0 && (
                       <tr className="border-b border-gray-100">
                         <td className="px-5 py-3 text-sm text-gray-600">مرتجعات المبيعات</td>

@@ -22,6 +22,21 @@ export interface PurchaseTotals {
   totalCost: number;
 }
 
+export interface PurchaseForCosting {
+  status: string;
+  total: number;
+  shippingCost?: number | null;
+}
+
+/** Inventory cost includes invoice goods plus separately paid shipping, once. */
+export function purchaseCostOfGoodsSold(orders: PurchaseForCosting[]): number {
+  return round2(
+    orders
+      .filter((order) => order.status !== "DRAFT" && order.status !== "CANCELLED")
+      .reduce((sum, order) => sum + (Number(order.total) || 0) + (Number(order.shippingCost) || 0), 0),
+  );
+}
+
 export class PurchasePricingError extends Error {
   constructor(message: string, public code: string) {
     super(message);

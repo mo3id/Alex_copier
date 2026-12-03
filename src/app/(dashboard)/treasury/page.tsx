@@ -222,6 +222,12 @@ export default function TreasuryPage() {
   const [editDesc, setEditDesc] = useState("");
   const [editTreasuryId, setEditTreasuryId] = useState("");
   const [editAudits, setEditAudits] = useState<TreasuryAuditItem[]>([]);
+  const [reverseTx, setReverseTx] = useState<TreasuryTxItem | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
+  const [reverseError, setReverseError] = useState("");
+  const [deleteTx, setDeleteTx] = useState<TreasuryTxItem | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteError, setDeleteError] = useState("");
 
   // Reference lists for modals
   const [customers, setCustomers] = useState<SimpleOption[]>([]);
@@ -859,29 +865,38 @@ export default function TreasuryPage() {
     }
   };
 
-  const handleReverse = async (tx: TreasuryTxItem) => {
-    const reason = window.prompt(`تأكيد عكس السند ${tx.voucherNumber} — أدخل سبب العكس (إجباري):`);
-    if (reason === null) return;
-    if (!reason.trim()) { toastError("سبب العكس مطلوب"); return; }
-    const ok = await confirmAction({
-      title: "تأكيد عكس السند",
-      message: `هل أنت متأكد من عكس السند ${tx.voucherNumber}؟ سيتم إنشاء سند عكسي وتعديل رصيد الخزينة والحسابات المرتبطة. السبب: ${reason.trim()}`,
-      confirmLabel: "تأكيد العكس",
-    });
-    if (!ok) return;
+  const handleReverse = (tx: TreasuryTxItem) => {
+    setReverseTx(tx);
+    setReverseReason("");
+    setReverseError("");
+  };
+
+  const submitReverseTx = async () => {
+    if (!reverseTx) return;
+    if (!reverseReason.trim()) {
+      setReverseError("سبب العكس مطلوب");
+      return;
+    }
+    setReverseError("");
     try {
-      const res = await fetch(`/api/treasury/transactions/${tx.id}`, {
+      const res = await fetch(`/api/treasury/transactions/${reverseTx.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reverse", reason: reason.trim() }),
+        body: JSON.stringify({ action: "reverse", reason: reverseReason.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) { toastError(data.error || "تعذر عكس السند"); return; }
+      if (!res.ok) {
+        setReverseError(data.error || "تعذر عكس السند");
+        return;
+      }
+      setReverseTx(null);
       fetchData();
       const trRes = await fetch(isGroupManager ? "/api/treasury?companyId=all" : `/api/treasury?companyId=${encodeURIComponent(companyId)}`);
       if (trRes.ok) { const d = await trRes.json(); setAllTreasuries(Array.isArray(d) ? d : []); }
       toastSuccess("تم عكس السند بنجاح");
-    } catch { toastError("حدث خطأ أثناء الاتصال بالخادم"); }
+    } catch {
+      setReverseError("حدث خطأ أثناء الاتصال بالخادم");
+    }
   };
 
   const openEditTx = async (tx: TreasuryTxItem) => {
@@ -918,29 +933,38 @@ export default function TreasuryPage() {
     } catch { alert("حدث خطأ أثناء تعديل السند"); }
   };
 
-  const handleDeleteTx = async (tx: TreasuryTxItem) => {
-    const reason = window.prompt(`سبب حذف السند ${tx.voucherNumber}:`);
-    if (reason === null) return;
-    if (!reason.trim()) { alert("سبب الحذف مطلوب"); return; }
-    const ok = await confirmAction({
-      title: "حذف السند",
-      message: `هل تريد حذف السند ${tx.voucherNumber}؟ سيتم عكس أثره المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً، مع حفظ السبب والمنفذ في سجل التدقيق.`,
-      confirmLabel: "حذف",
-    });
-    if (!ok) return;
+  const handleDeleteTx = (tx: TreasuryTxItem) => {
+    setDeleteTx(tx);
+    setDeleteReason("");
+    setDeleteError("");
+  };
+
+  const submitDeleteTx = async () => {
+    if (!deleteTx) return;
+    if (!deleteReason.trim()) {
+      setDeleteError("سبب الحذف مطلوب");
+      return;
+    }
+    setDeleteError("");
     try {
-      const res = await fetch(`/api/treasury/transactions/${tx.id}`, {
+      const res = await fetch(`/api/treasury/transactions/${deleteTx.id}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason: deleteReason.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) { alert(data.error || "تعذر حذف السند"); return; }
+      if (!res.ok) {
+        setDeleteError(data.error || "تعذر حذف السند");
+        return;
+      }
+      setDeleteTx(null);
       fetchData();
       const trRes = await fetch(isGroupManager ? "/api/treasury?companyId=all" : `/api/treasury?companyId=${encodeURIComponent(companyId)}`);
       if (trRes.ok) { const d = await trRes.json(); setAllTreasuries(Array.isArray(d) ? d : []); }
       toastSuccess("تم حذف السند بنجاح");
-    } catch { alert("حدث خطأ أثناء حذف السند"); }
+    } catch {
+      setDeleteError("حدث خطأ أثناء حذف السند");
+    }
   };
 
   const getExport = useCallback(
@@ -1141,10 +1165,14 @@ export default function TreasuryPage() {
       )}
 
       {/* KPI Cards */}
-      <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-sky-50 p-4 text-sky-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalBalance")}</div>
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{moneyFormatter(totalBalance, locale)}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-violet-800 shadow-sm">
+          <div className="text-xs font-medium opacity-80">الرصيد الافتتاحي</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{moneyFormatter(treasuries.reduce((sum, treasury) => sum + (treasury.openingBalance || 0), 0), locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-emerald-50 p-4 text-emerald-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalIn")}</div>
@@ -1188,7 +1216,7 @@ export default function TreasuryPage() {
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Landmark className="h-4 w-4 shrink-0 text-sky-600" />
-                    <span className="truncate font-bold text-slate-900">{tr.name}</span>
+                    <bdi dir="auto" className="truncate font-bold text-slate-900">{tr.name}</bdi>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {tr.isDefault && (
@@ -2405,6 +2433,66 @@ export default function TreasuryPage() {
           </div>
         </div>
       )}
+      {reverseTx && (
+        <div role="dialog" aria-modal="true" aria-label={`تأكيد عكس السند ${reverseTx.voucherNumber}`} className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">تأكيد عكس السند {reverseTx.voucherNumber}</h2>
+              <button type="button" onClick={() => setReverseTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+            </div>
+            <p className="text-sm text-slate-600">
+              سيتم إنشاء سند عكسي وتعديل رصيد الخزينة والحسابات المرتبطة{reverseTx.voucherType === "TRANSFER" ? " (وطرفي التحويل معاً)" : ""}.
+            </p>
+            {reverseError && <div className="rounded-xl bg-rose-50 p-2.5 text-xs font-medium text-rose-700">{reverseError}</div>}
+            <div>
+              <label htmlFor="reverse-reason" className="mb-1 block text-xs font-semibold text-slate-700">سبب العكس (إجباري)</label>
+              <textarea
+                id="reverse-reason"
+                value={reverseReason}
+                onChange={(e) => setReverseReason(e.target.value)}
+                rows={3}
+                placeholder="اكتب سبب عكس السند..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setReverseTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>
+              <button type="button" onClick={submitReverseTx} className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">تأكيد العكس</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTx && (
+        <div role="dialog" aria-modal="true" aria-label={`حذف السند ${deleteTx.voucherNumber}`} className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">حذف السند {deleteTx.voucherNumber}</h2>
+              <button type="button" onClick={() => setDeleteTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+            </div>
+            <p className="text-sm text-slate-600">
+              سيتم عكس الأثر المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً، مع حفظ السبب والمنفذ في سجل التدقيق.
+            </p>
+            {deleteError && <div className="rounded-xl bg-rose-50 p-2.5 text-xs font-medium text-rose-700">{deleteError}</div>}
+            <div>
+              <label htmlFor="delete-reason" className="mb-1 block text-xs font-semibold text-slate-700">سبب الحذف (إجباري)</label>
+              <textarea
+                id="delete-reason"
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                rows={3}
+                placeholder="اكتب سبب حذف السند..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDeleteTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>
+              <button type="button" onClick={submitDeleteTx} className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">تأكيد الحذف</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Printable Voucher Modal */}
       {printTx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

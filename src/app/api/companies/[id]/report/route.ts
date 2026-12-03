@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAnyPage } from "@/lib/auth-helpers";
 import { canViewCompanyReport } from "@/lib/company-scope";
+import { purchaseCostOfGoodsSold } from "@/lib/purchase-pricing";
 
 interface MonthlyData {
   month: string;
@@ -270,6 +271,7 @@ async function GET__raw(
     // ─────────────────────────────────────────────────────────
     const payablePurchases = purchaseOrders.filter((o) => o.status !== "DRAFT" && o.status !== "CANCELLED");
     const totalPurchases = payablePurchases.reduce((sum, o) => sum + (o.total || 0), 0);
+    const purchaseShippingCost = purchaseCostOfGoodsSold(payablePurchases) - totalPurchases;
     const totalPurchasesCount = payablePurchases.length;
     // Cash paid out for purchases: actual paid amount (cash purchases / partial upfront payments).
     const cashForPurchases = payablePurchases.reduce((sum, o) => {
@@ -557,6 +559,7 @@ async function GET__raw(
     const netProfit =
       totalSales -
       totalPurchases -
+      purchaseShippingCost -
       totalExpenses -
       salesReturns +
       totalSettlementsForProfit -
@@ -703,6 +706,7 @@ async function GET__raw(
       incomeStatement: {
         salesRevenue: totalSales,
         purchasesCost: totalPurchases,
+        purchaseShippingCost,
         salesReturns,
         purchaseReturns,
         expenses: totalExpenses,

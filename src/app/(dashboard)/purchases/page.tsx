@@ -25,6 +25,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { displayOrderReference } from "@/lib/order-reference";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { previewPurchaseTotals } from "@/lib/purchase-pricing";
 
@@ -261,7 +262,7 @@ export default function PurchasesPage() {
       t("common.date"),
     ],
     rows: filtered.map((order) => [
-      order.id.slice(0, 8),
+      order.invoiceNumber || displayOrderReference(order.id, "PO"),
       order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
       order.supplier.name,
       STATUS_LABELS[order.status] || order.status,
@@ -652,7 +653,12 @@ export default function PurchasesPage() {
 
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    if (!(await confirmAction({
+      title: dir === "rtl" ? "تأكيد حذف فاتورة الشراء" : "Confirm purchase deletion",
+      message: dir === "rtl"
+        ? "سيُعاد المخزون ويُعكس سند شحن المشتريات ويُحدّث رصيد المورد."
+        : "Stock will be restored, the purchase shipping voucher reversed, and the supplier balance updated.",
+    }))) return;
     try {
       const { response, data } = await apiFetch(`/api/purchases/${id}`, {
         method: "DELETE",
@@ -1146,7 +1152,7 @@ export default function PurchasesPage() {
               <tbody className="divide-y divide-gray-200">
                 {paged.map((order) => (
                   <tr key={order.id} className="hover:bg-gray-50">
-                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{order.id.slice(0, 8)}</span></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{order.invoiceNumber || displayOrderReference(order.id, "PO")}</span></td>
                     <td className="px-4 py-3 text-sm">{order.company?.name || companies.find(c => c.id === order.companyId)?.name || "—"}</td>
                     <td className="px-4 py-3 text-sm">{order.supplier?.name || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3">
@@ -1305,7 +1311,7 @@ export default function PurchasesPage() {
               </div>
               <div>
                 <p className="text-xs text-gray-500">{t("purchases.orderNumber")}</p>
-                <p className="text-sm font-medium">{viewingOrder.id.slice(0, 8)}</p>
+                <p className="text-sm font-medium">{viewingOrder.invoiceNumber || displayOrderReference(viewingOrder.id, "PO")}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500">{t("common.date")}</p>

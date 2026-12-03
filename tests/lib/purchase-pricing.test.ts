@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computePurchaseTotals, PurchasePricingError } from "@/lib/purchase-pricing";
+import { computePurchaseTotals, PurchasePricingError, purchaseCostOfGoodsSold } from "@/lib/purchase-pricing";
 import { buildSupplierStatement, type PurchaseOrderLite } from "@/lib/supplier-statement";
 
 describe("computePurchaseTotals", () => {
@@ -30,6 +30,17 @@ describe("computePurchaseTotals", () => {
     expect(() => computePurchaseTotals({ subtotal: 100, discountType: "AMOUNT", discountValue: -1 })).toThrow(PurchasePricingError);
     expect(() => computePurchaseTotals({ subtotal: 100, shippingCost: -5 })).toThrow(PurchasePricingError);
     expect(() => computePurchaseTotals({ subtotal: 100, discountType: "X", discountValue: 5 })).toThrow(PurchasePricingError);
+  });
+});
+
+describe("purchase cost of goods sold", () => {
+  it("adds shipping once to net purchase value and excludes drafts and cancelled orders", () => {
+    expect(purchaseCostOfGoodsSold([
+      { status: "RECEIVED", total: 100, shippingCost: 12 },
+      { status: "ORDERED", total: 50, shippingCost: 5 },
+      { status: "DRAFT", total: 999, shippingCost: 99 },
+      { status: "CANCELLED", total: 999, shippingCost: 99 },
+    ])).toBe(167);
   });
 });
 

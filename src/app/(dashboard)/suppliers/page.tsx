@@ -246,6 +246,14 @@ export default function SuppliersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim() || !form.companyId) {
+      setFormError(t("common.required"));
+      return;
+    }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setFormError(t("errors.INVALID_EMAIL"));
+      return;
+    }
     setSaving(true);
     setFormError("");
     try {
@@ -329,10 +337,11 @@ export default function SuppliersPage() {
       )}
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("suppliers.editSupplier") : t("suppliers.addSupplier")} wide>
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("suppliers.name")}</label>
             <input type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+            {formError && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("suppliers.contactName")}</label>
@@ -345,6 +354,7 @@ export default function SuppliersPage() {
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("suppliers.email")}</label>
             <input type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            {formError && form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && <p className="text-xs text-red-600" role="alert">{t("errors.INVALID_EMAIL")}</p>}
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("suppliers.address")}</label>
@@ -355,10 +365,11 @@ export default function SuppliersPage() {
             <input type="text" value={form.taxNumber} onChange={(e) => setField("taxNumber", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("common.company")}</label>
+            <label className="block text-sm font-medium text-slate-700">{t("common.company")}<span className="ms-1 text-red-600" aria-hidden="true">*</span></label>
             <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
               <option value="">{t("companies.selectCompany")}</option>{companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
             </select>
+            {formError && !form.companyId && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end md:col-span-2 lg:col-span-3">
             <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>

@@ -38,3 +38,7 @@ export function countCustomersByCompanyTab<T extends CustomerWithCompanyLedgers>
   }
   return counts;
 }
+
+export function sumCustomerCompanyTabs(counts: Record<string, number>, tabs: string[]): number {
+  return tabs.reduce((total, tab) => total + (counts[tab] ?? 0), 0);
+}

@@ -1327,10 +1327,11 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <StatsCards
-            columns={4}
+            columns={5}
             stats={[
               { label: "إجمالي الكشوفات", value: runs.length.toLocaleString("en-US"), icon: <Banknote size={18} />, tone: "sky" },
               { label: "الموظفون المشمولون", value: runs.reduce((sum, r) => sum + (r.employeeCount || 0), 0).toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
+              { label: "الموظفون النشطون", value: employees.filter((employee) => employee.status === "ACTIVE").length.toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
               { label: "إجمالي الأجور المحتسبة", value: `${runs.reduce((sum, r) => sum + (r.totalGross || 0), 0).toLocaleString("en-US")} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
               { label: "صافي المستحقات المصروفة", value: `${runs.reduce((sum, r) => sum + (r.totalNet || 0), 0).toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
             ]}

@@ -168,4 +168,24 @@ describe("GET /api/companies/[id]/report", () => {
     expect(body.sales.total).toBe(5000);
     expect(body.customerDebt.total).toBe(0);
   });
+
+  it("counts purchase shipping once in cost of goods and keeps operating expenses separate", async () => {
+    mocks.db.salesOrder.findMany.mockResolvedValue([]);
+    mocks.db.purchaseOrder.findMany.mockResolvedValue([
+      { id: "p1", status: "RECEIVED", total: 100, shippingCost: 12, paidAmount: 112, orderDate: new Date("2026-08-10T10:00:00Z"), items: [], supplier: null },
+    ]);
+    mocks.db.expense.findMany.mockResolvedValue([
+      { id: "e1", amount: 9, category: "Rent", date: new Date("2026-08-10T10:00:00Z") },
+    ]);
+    mocks.db.settlement.findMany.mockResolvedValue([]);
+    mocks.db.returnTransaction.findMany.mockResolvedValue([]);
+
+    const res = await GET(req(), { params: Promise.resolve({ id: "c1" }) });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.incomeStatement.purchasesCost).toBe(100);
+    expect(body.incomeStatement.purchaseShippingCost).toBe(12);
+    expect(body.incomeStatement.expenses).toBe(9);
+    expect(body.incomeStatement.netProfit).toBe(-121);
+  });
 });

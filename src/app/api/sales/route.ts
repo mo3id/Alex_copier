@@ -1,9 +1,10 @@
-﻿import { errorResponse, withApiErrors } from "@/lib/api-errors";
+import { errorResponse, withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote } from "@/lib/customer-credit";
+import { postSaleReceiptToTreasury } from "@/lib/sales-treasury";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 
 import {
@@ -341,6 +342,18 @@ async function POST__raw(request: Request) {
             paymentDate: new Date(raw.orderDate),
             notes: salesPaymentNote(order.id, "دفع مبدئي"),
           },
+        });
+      }
+
+      if (creditSplit.cashUpfront > 0) {
+        await postSaleReceiptToTreasury(tx as never, {
+          companyId,
+          customerId,
+          orderId: order.id,
+          amount: creditSplit.cashUpfront,
+          transactionDate: new Date(raw.orderDate),
+          actorId: actor.id,
+          treasuryId: typeof raw.treasuryId === "string" ? raw.treasuryId : null,
         });
       }
 

@@ -1,10 +1,11 @@
-﻿import { errorResponse, withApiErrors } from "@/lib/api-errors";
+import { errorResponse, withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere } from "@/lib/customer-credit";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
+import { postSaleReceiptToTreasury, reverseSaleTreasuryReceipts } from "@/lib/sales-treasury";
 
 import {
   STOCK_BLOCKED,
@@ -438,6 +439,25 @@ async function PUT__raw(
 
       await recalculatePaymentStatus(tx, id);
 
+      await reverseSaleTreasuryReceipts(tx as never, {
+        companyId: existing.companyId,
+        customerId: existing.customerId,
+        orderId: id,
+        actorId: actor.id,
+        reason: `تعديل فاتورة مبيعات [${id}]`,
+      });
+      if (creditSplit.cashUpfront > 0) {
+        await postSaleReceiptToTreasury(tx as never, {
+          companyId,
+          customerId,
+          orderId: id,
+          amount: creditSplit.cashUpfront,
+          transactionDate: new Date(raw.orderDate),
+          actorId: actor.id,
+          treasuryId: typeof raw.treasuryId === "string" ? raw.treasuryId : null,
+        });
+      }
+
       return tx.salesOrder.findUnique({
         where: { id },
         include: {
@@ -555,6 +575,14 @@ async function DELETE__raw(
       }
       await tx.customerPayment.deleteMany({
         where: { customerId: existing.customerId, ...salesPaymentWhere(existing.id) },
+      });
+
+      await reverseSaleTreasuryReceipts(tx as never, {
+        companyId: existing.companyId,
+        customerId: existing.customerId,
+        orderId: existing.id,
+        actorId: actor.id,
+        reason: `حذف فاتورة مبيعات [${existing.id}]`,
       });
 
       // Reverse stock movements for this order FIRST. Trade-in products must

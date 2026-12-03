@@ -25,6 +25,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { displayOrderReference } from "@/lib/order-reference";
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: "نقدي",
@@ -52,7 +53,7 @@ const paymentStatusColors: Record<string, string> = {
   OVERDUE: "bg-red-100 text-red-800",
 };
 
-interface Customer { id: string; name: string; remainingDebt?: number; }
+interface Customer { id: string; name: string; remainingDebt?: number; companyId?: string | null; companyIds?: string[]; }
 interface Company { id: string; name: string; }
 interface Engineer { id: string; name: string; email?: string | null; }
 interface SalesCategory { id: string; name: string; companyId: string; }
@@ -418,7 +419,7 @@ export default function SalesPage() {
       t("common.date"),
     ],
     rows: filtered.map((order) => [
-      order.id.slice(0, 8),
+      displayOrderReference(order.id, "SO"),
       order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
       order.customer.name,
       ORDER_TYPE_LABELS[order.orderType] || order.orderType,
@@ -816,7 +817,12 @@ export default function SalesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    if (!(await confirmAction({
+      title: dir === "rtl" ? "تأكيد حذف فاتورة البيع" : "Confirm sale deletion",
+      message: dir === "rtl"
+        ? "سيُعاد المخزون وتُعكس حركة التحصيل في الخزينة ويُحدّث رصيد العميل."
+        : "Stock will be restored, the treasury receipt reversed, and the customer balance updated.",
+    }))) return;
     const res = await fetch(`/api/sales/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
@@ -993,12 +999,15 @@ export default function SalesPage() {
             </div>
           )}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("companies.selectCompany")}</label><select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required><option value="">{t("companies.selectCompany")}</option>{companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}</select></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("companies.selectCompany")}</label><select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value, customerId: "" })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required><option value="">{t("companies.selectCompany")}</option>{companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}</select></div>
             <SelectWithAdd
               label={t("sales.customer")}
               value={form.customerId}
               onChange={(v) => setForm({ ...form, customerId: v })}
-              options={customers.map((c) => ({ value: c.id, label: c.name }))}
+              options={(form.companyId
+                ? customers.filter((c) => c.companyIds?.includes(form.companyId) || c.companyId === form.companyId)
+                : customers
+              ).map((c) => ({ value: c.id, label: c.name }))}
               placeholder={t("sales.selectCustomer")}
               required
               quickAddTitle="إضافة عميل جديد"
@@ -1560,12 +1569,12 @@ export default function SalesPage() {
               return (
                 <div className={`flex items-center justify-between rounded-xl border px-4 py-3 ${cfg[kind] || cfg.machine}`}>
                   <span className="text-sm font-bold">{label}</span>
-                  <span className="text-xs opacity-80">#{viewingOrder.id.slice(0, 8)}</span>
+                  <span className="text-xs opacity-80">{displayOrderReference(viewingOrder.id, "SO")}</span>
                 </div>
               );
             })()}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div><span className="text-xs font-medium text-gray-500">{t("sales.orderNumber")}</span><p className="mt-1 text-sm font-medium text-slate-900">{viewingOrder.id.slice(0, 8)}</p></div>
+              <div><span className="text-xs font-medium text-gray-500">{t("sales.orderNumber")}</span><p className="mt-1 text-sm font-medium text-slate-900">{displayOrderReference(viewingOrder.id, "SO")}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("common.company")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.company?.name || companies.find(c => c.id === viewingOrder.companyId)?.name || "—"}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.customer")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.customer.name}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.orderType")}</span><p className="mt-1 text-sm text-slate-900">{ORDER_TYPE_LABELS[viewingOrder.orderType] || viewingOrder.orderType}</p></div>
@@ -1764,7 +1773,7 @@ export default function SalesPage() {
                       <td className="px-4 py-3 text-sm font-medium">
                         <div className="flex items-center gap-2">
                           <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${rowStyle.dot}`} title={ORDER_KIND_LABEL[kind]}></span>
-                          {order.id.slice(0, 8)}
+                          {displayOrderReference(order.id, "SO")}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-sm">{order.company?.name || companies.find(c => c.id === order.companyId)?.name || "—"}</td>

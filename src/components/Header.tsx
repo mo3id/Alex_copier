@@ -248,7 +248,7 @@ export default function Header({ title }: { title: string }) {
           {locale === "ar" ? "EN" : "AR"}
         </button>
 
-        <div className="relative" ref={notificationRef}>
+        <div className="relative" ref={notificationRef} hidden={notificationsDisabled}>
           <button
             aria-label={t("notifications.title")}
             onClick={() => setNotificationOpen((value) => !value)}

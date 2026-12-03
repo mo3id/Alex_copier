@@ -13,6 +13,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
+import { hasProductNameConflict } from "@/lib/product-name-conflict";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
@@ -146,6 +147,11 @@ export default function ProductsPage() {
           (!activeFilter || String(p.isActive) === activeFilter)
       );
   }, [products, search, typeFilter, companyFilter, activeFilter]);
+  const hasDuplicateName = hasProductNameConflict(products, {
+    name: form.name,
+    companyId: form.companyId,
+    editingId,
+  });
   const hasActiveFilters = typeFilter !== "" || companyFilter !== "" || activeFilter !== "" || search !== "";
 
   const stats = useMemo(() => {
@@ -212,7 +218,7 @@ export default function ProductsPage() {
       sku: product.sku || "",
       egsCode: product.egsCode || "",
       purchasePrice: product.purchasePrice != null ? String(product.purchasePrice) : "",
-      quantity: "",
+      quantity: String(inventoryByProduct[product.id] ?? 0),
       pricingTiers: {
         legacyCustomer: product.pricingTiers?.legacyCustomer != null ? String(product.pricingTiers.legacyCustomer) : "",
         newCustomer: product.pricingTiers?.newCustomer != null ? String(product.pricingTiers.newCustomer) : "",
@@ -231,6 +237,10 @@ export default function ProductsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim() || !form.companyId) {
+      setError(t("common.required"));
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -277,6 +287,13 @@ export default function ProductsPage() {
   };
 
   const toggleActive = async (product: Product) => {
+    const action = product.isActive ? "deactivate" : "reactivate";
+    const approved = await confirmAction({
+      message: dir === "rtl"
+        ? (action === "deactivate" ? "هل تريد إيقاف تفعيل هذا المنتج؟" : "هل تريد إعادة تفعيل هذا المنتج؟")
+        : (action === "deactivate" ? "Deactivate this product?" : "Reactivate this product?"),
+    });
+    if (!approved) return;
     const res = await fetch(`/api/products/${product.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -331,11 +348,13 @@ export default function ProductsPage() {
       )}
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("products.editProduct") : t("products.addProduct")} wide>
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <div className="space-y-1.5">
                 <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.name")}</label>
                 <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+                {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
+                {hasDuplicateName && <p className="text-xs text-amber-700" role="status">{dir === "rtl" ? "يوجد منتج بالاسم نفسه في هذه الشركة؛ راجع رمز SKU قبل الحفظ." : "A product with this name exists in this company; check the SKU before saving."}</p>}
               </div>
               <div className="space-y-1.5">
                 <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.type")}</label>
@@ -352,6 +371,7 @@ export default function ProductsPage() {
                     <option key={company.id} value={company.id}>{company.nameAr || company.name}</option>
                   ))}
                 </select>
+                {error && !form.companyId && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
               </div>
               <div className="space-y-1.5">
                 <label className="mb-1 block text-sm font-medium text-slate-700">SKU</label>
@@ -503,7 +523,7 @@ export default function ProductsPage() {
                         );
                       })()}
                     </td>
-                    <td className="px-4 py-3"><button onClick={() => toggleActive(product)} title={t("common.edit")} className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${product.isActive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{product.isActive ? t("common.active") : t("common.inactive")}</button></td>
+                    <td className="px-4 py-3"><button onClick={() => toggleActive(product)} title={dir === "rtl" ? (product.isActive ? "إيقاف تفعيل المنتج" : "إعادة تفعيل المنتج") : (product.isActive ? "Deactivate product" : "Reactivate product")} className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${product.isActive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{product.isActive ? t("common.active") : t("common.inactive")}</button></td>
                     <td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => setViewProduct(product)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100"><Eye size={14} />{t("common.view")}</button><button onClick={() => openEdit(product)} className="text-sm font-medium text-sky-600 hover:text-sky-800"><Pencil size={14} className="me-1 inline-block" />{t("common.edit")}</button><button onClick={() => handleDelete(product.id)} className="text-sm font-medium text-red-600 hover:text-red-800"><Trash2 size={14} className="me-1 inline-block" />{t("common.delete")}</button></div></td>
                   </tr>
                 ))

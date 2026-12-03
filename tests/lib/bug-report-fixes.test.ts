@@ -53,11 +53,11 @@ describe("T6/T9/T10/T11: Bug report fixes verification", () => {
     expect(data.code).toBe("REVERSE_REASON_REQUIRED");
   });
 
-  it("T9 (BUG-09): payrollStatusLabel returns unified label for DRAFT/CALCULATED/APPROVED/LOCKED", () => {
+  it("T9 (BUG-09): payrollStatusLabel keeps payroll statuses distinct and consistent across screen and print", () => {
     expect(payrollStatusLabel("DRAFT")).toBe("مسودة");
     expect(payrollStatusLabel("CALCULATED")).toBe("محسوب وجاهز للقفل");
-    expect(payrollStatusLabel("APPROVED")).toBe("محسوب وجاهز للقفل");
-    expect(payrollStatusLabel("LOCKED")).toBe("مقفل (Locked)");
+    expect(payrollStatusLabel("APPROVED")).toBe("معتمد");
+    expect(payrollStatusLabel("LOCKED")).toBe("مقفل");
   });
 
   it("T10 (BUG-10): recomputes balanceAfter on later rows after reversing an early voucher", async () => {

@@ -270,6 +270,14 @@ describe("PUT /api/expenses/[id]", () => {
     expect((await res.json()).amount).toBe(999);
   });
 
+  it("blocks direct edits of expenses linked to treasury vouchers", async () => {
+    mocks.prisma.expense.findUnique.mockResolvedValue({ id: "exp_1", treasuryTransaction: { id: "tx_1" } });
+    const res = await callPut("exp_1", validPayload);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("EXPENSE_LINKED_TO_VOUCHER");
+    expect(mocks.prisma.expense.update).not.toHaveBeenCalled();
+  });
+
   it("maps Prisma FK errors to 400", async () => {
     mocks.prisma.company.findUnique.mockResolvedValue({ id: "cmp_1" });
     mocks.prisma.expense.update.mockRejectedValue({ code: "P2003" });

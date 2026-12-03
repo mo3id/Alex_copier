@@ -17,6 +17,7 @@ import type {
   TreasuryPartyType,
   TreasuryVoucherType,
 } from "@/generated/prisma/client";
+import { formatEgyptDateISO, parseEgyptDateTimeLocal } from "@/lib/datetime";
 
 const PARTY_TYPES = [
   "CUSTOMER",
@@ -212,7 +213,18 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "نوع الإذن غير صالح", code: "INVALID_VOUCHER_TYPE" }, { status: 400 });
     }
 
-    const txDate = body.transactionDate ? new Date(body.transactionDate) : new Date();
+    const txDate = (() => {
+      if (!body.transactionDate) return new Date();
+      const rawDate = String(body.transactionDate).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        const now = new Date();
+        const todayStr = formatEgyptDateISO(now);
+        if (rawDate === todayStr) return now;
+        return parseEgyptDateTimeLocal(`${rawDate}T12:00`);
+      }
+      if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(rawDate)) return parseEgyptDateTimeLocal(rawDate);
+      return new Date(body.transactionDate);
+    })();
     if (Number.isNaN(txDate.getTime())) {
       return NextResponse.json({ error: "تاريخ الحركة غير صالح", code: "INVALID_DATE" }, { status: 400 });
     }

@@ -21,7 +21,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { isCreditUsedNote } from "@/lib/customer-credit";
-import { NO_COMPANY_TAB, countCustomersByCompanyTab, customerCompanyIds, isCustomerInCompanyTab } from "@/lib/customer-company-tabs";
+import { NO_COMPANY_TAB, countCustomersByCompanyTab, customerCompanyIds, isCustomerInCompanyTab, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
 
 interface CustomerLocation {
   id: string;
@@ -135,6 +135,7 @@ export default function CustomersPage() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentCustomer, setPaymentCustomer] = useState<Customer | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentError, setPaymentError] = useState("");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentNotes, setPaymentNotes] = useState("");
   const [paymentCompanyId, setPaymentCompanyId] = useState("");
@@ -202,6 +203,11 @@ export default function CustomersPage() {
   const tabCounts = useMemo(
     () => countCustomersByCompanyTab(baseFiltered, tabOptions),
     [baseFiltered, tabOptions],
+  );
+
+  const companyTabsTotal = useMemo(
+    () => sumCustomerCompanyTabs(tabCounts, tabOptions),
+    [tabCounts, tabOptions],
   );
 
   const filtered = useMemo(
@@ -315,6 +321,14 @@ export default function CustomersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim()) {
+      setError(t("common.required"));
+      return;
+    }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      setError(t("errors.INVALID_EMAIL"));
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -415,6 +429,10 @@ export default function CustomersPage() {
     e.preventDefault();
     if (!selected) return;
     setLocError("");
+    if (!locForm.name.trim()) {
+      setLocError(t("common.required"));
+      return;
+    }
     setSavingLocation(true);
     const res = await fetch(
       editingLocationId ? `/api/locations/${editingLocationId}` : `/api/customers/${selected.id}/locations`,
@@ -506,7 +524,7 @@ export default function CustomersPage() {
     e.preventDefault();
     if (!paymentCustomer) return;
     const amt = parseFloat(paymentAmount);
-    if (!amt || amt <= 0) { toastError("المبلغ يجب أن يكون أكبر من صفر"); return; }
+    if (!Number.isFinite(amt) || amt <= 0) { setPaymentError("يجب أن يكون المبلغ أكبر من صفر"); return; }
     setSavingPayment(true);
     try {
       const url = editingPayment
@@ -570,7 +588,7 @@ export default function CustomersPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("customers.title")}
-            <span className="ms-2 text-sm font-medium text-gray-400">({filtered.length})</span>
+            <span className="ms-2 text-sm font-medium text-gray-400">({companyTabsTotal})</span>
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -614,10 +632,11 @@ export default function CustomersPage() {
       )}
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("customers.editCustomer") : t("customers.addCustomer")} wide>
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("customers.name")}</label>
             <input type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+            {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
           </div>
           {!editingId ? (
             <div className="space-y-1.5">
@@ -655,51 +674,52 @@ export default function CustomersPage() {
             </div>
           )}
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.contactPerson")}</label>
-            <input type="text" value={form.contactPerson} onChange={(e) => setField("contactPerson", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-contactPerson" className="block text-sm font-medium text-slate-700">{t("customers.contactPerson")}</label>
+            <input id="customer-contactPerson" name="contactPerson" type="text" value={form.contactPerson} onChange={(e) => setField("contactPerson", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
-            <input type="text" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-phone" className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
+            <input id="customer-phone" name="phone" type="text" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.email")}</label>
-            <input type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-email" className="block text-sm font-medium text-slate-700">{t("customers.email")}</label>
+            <input id="customer-email" name="email" type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            {error && form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && <p className="text-xs text-red-600" role="alert">{t("errors.INVALID_EMAIL")}</p>}
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.address")}</label>
-            <input type="text" value={form.address} onChange={(e) => setField("address", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-address" className="block text-sm font-medium text-slate-700">{t("customers.address")}</label>
+            <input id="customer-address" name="address" type="text" value={form.address} onChange={(e) => setField("address", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.city")}</label>
-            <input type="text" value={form.city} onChange={(e) => setField("city", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-city" className="block text-sm font-medium text-slate-700">{t("customers.city")}</label>
+            <input id="customer-city" name="city" type="text" value={form.city} onChange={(e) => setField("city", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.governorate")}</label>
-            <input type="text" value={form.governorate} onChange={(e) => setField("governorate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-governorate" className="block text-sm font-medium text-slate-700">{t("customers.governorate")}</label>
+            <input id="customer-governorate" name="governorate" type="text" value={form.governorate} onChange={(e) => setField("governorate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.taxNumber")}</label>
-            <input type="text" value={form.taxNumber} onChange={(e) => setField("taxNumber", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-taxNumber" className="block text-sm font-medium text-slate-700">{t("customers.taxNumber")}</label>
+            <input id="customer-taxNumber" name="taxNumber" type="text" value={form.taxNumber} onChange={(e) => setField("taxNumber", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.creditLimit")}</label>
-            <input type="number" value={form.creditLimit} onChange={(e) => setField("creditLimit", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-creditLimit" className="block text-sm font-medium text-slate-700">{t("customers.creditLimit")}</label>
+            <input id="customer-creditLimit" name="creditLimit" type="number" value={form.creditLimit} onChange={(e) => setField("creditLimit", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.paymentTerms")}</label>
-            <input type="text" value={form.paymentTerms} onChange={(e) => setField("paymentTerms", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-paymentTerms" className="block text-sm font-medium text-slate-700">{t("customers.paymentTerms")}</label>
+            <input id="customer-paymentTerms" name="paymentTerms" type="text" value={form.paymentTerms} onChange={(e) => setField("paymentTerms", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.type")}</label>
-            <select value={form.customerType} onChange={(e) => setField("customerType", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <label htmlFor="customer-type" className="block text-sm font-medium text-slate-700">{t("customers.type")}</label>
+            <select id="customer-type" name="customerType" value={form.customerType} onChange={(e) => setField("customerType", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="INDIVIDUAL">{TYPE_LABELS.INDIVIDUAL}</option>
               <option value="COMPANY">{TYPE_LABELS.COMPANY}</option>
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.engineer")}</label>
-            <select value={form.engineerId} onChange={(e) => setField("engineerId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <label htmlFor="customer-engineerId" className="block text-sm font-medium text-slate-700">{t("customers.engineer")}</label>
+            <select id="customer-engineerId" name="engineerId" value={form.engineerId} onChange={(e) => setField("engineerId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="">{t("customers.selectEngineer")}</option>
               {engineersList.map((eng) => (
                 <option key={eng.id} value={eng.id}>{eng.name}</option>
@@ -707,8 +727,8 @@ export default function CustomersPage() {
             </select>
           </div>
           <div className="space-y-1.5 md:col-span-2">
-            <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
-            <textarea value={form.notes} onChange={(e) => setField("notes", e.target.value)} rows={2} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="customer-notes" className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
+            <textarea id="customer-notes" name="notes" value={form.notes} onChange={(e) => setField("notes", e.target.value)} rows={2} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">الدين الكلي (ج.م)</label>
@@ -887,10 +907,11 @@ export default function CustomersPage() {
               )}
 
               {showLocForm && (
-                <form onSubmit={handleLocationSubmit} className="mb-4 grid grid-cols-1 md:grid-cols-3 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <form onSubmit={handleLocationSubmit} noValidate className="mb-4 grid grid-cols-1 md:grid-cols-3 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
                   <div>
                     <label className="mb-1 block text-sm font-medium">{t("customers.locationName")}</label>
                     <input type="text" value={locForm.name} onChange={(e) => setLocForm({ ...locForm, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+                    {locError && !locForm.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
                   </div>
                   <div>
                     <label className="mb-1 block text-sm font-medium">{t("customers.address")}</label>
@@ -1189,7 +1210,7 @@ export default function CustomersPage() {
         onClose={() => { setShowPaymentModal(false); setPaymentCustomer(null); setEditingPayment(null); }}
         title={editingPayment ? `${t("payments.editTitle")} — ${paymentCustomer?.name || ""}` : `${t("payments.recordTitle")} — ${paymentCustomer?.name || ""}`}
       >
-        <form onSubmit={handleRecordPayment} className="space-y-4">
+        <form onSubmit={handleRecordPayment} noValidate className="space-y-4">
           {editingPayment && (
             <p className="rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs text-blue-700">
               {t("payments.editHint")}
@@ -1217,7 +1238,8 @@ export default function CustomersPage() {
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">المبلغ *</label>
-            <input type="number" min="0.01" step="0.01" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00" required />
+            <input type="number" min="0.01" step="0.01" value={paymentAmount} onChange={(e) => { setPaymentAmount(e.target.value); setPaymentError(""); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00" required aria-invalid={Boolean(paymentError)} />
+            {paymentError && <p className="text-xs text-red-600" role="alert">{paymentError}</p>}
             {paymentCustomer && paymentAmount && (
               (() => {
                 const remainingBefore = paymentCustomer.remainingDebt + (editingPayment ? Number(editingPayment.amount) || 0 : 0);

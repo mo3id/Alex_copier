@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
+import { postSaleReturnRefundToTreasury } from "@/lib/sales-treasury";
 import { traceError } from "@/lib/prisma-errors";
 import { postSimpleReturnEffects } from "@/lib/returns-simple";
 
@@ -316,10 +317,23 @@ async function POST__raw(request: Request) {
           },
         });
 
+        const cashRefund = salesOrder.paymentMethod === "CASH" ? total : 0;
+        const postedRefund =
+          cashRefund > 0
+            ? await postSaleReturnRefundToTreasury(tx as never, {
+                companyId: salesOrder.companyId,
+                customerId: salesOrder.customerId,
+                orderId: salesOrder.id,
+                returnId: created.id,
+                amount: cashRefund,
+                actorId: actor.id,
+              })
+            : null;
+        const ledgerDelta = postedRefund ? Number((total - cashRefund).toFixed(2)) : total;
         await tx.customerLedger.upsert({
           where: { customerId_companyId: { customerId: salesOrder.customerId, companyId: salesOrder.companyId } },
-          update: { balance: { decrement: total } },
-          create: { customerId: salesOrder.customerId, companyId: salesOrder.companyId, balance: -total },
+          update: { balance: { decrement: ledgerDelta } },
+          create: { customerId: salesOrder.customerId, companyId: salesOrder.companyId, balance: -ledgerDelta },
         });
 
         // Decrement customer remaining debt (return reduces what customer owes)
@@ -331,7 +345,7 @@ async function POST__raw(request: Request) {
           where: { id: salesOrder.customerId },
           // No floor clamp: money back beyond the outstanding debt becomes credit
           // under the customer's account (رصيد تحت الحساب).
-          data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - total },
+          data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - ledgerDelta },
         });
 
         // Recalculate payment status for the parent order

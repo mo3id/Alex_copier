@@ -160,12 +160,29 @@ async function DELETE__raw(
       return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
     }
 
-    // Check for purchase orders
+    // Check for purchase orders or financial vouchers/payments
     const poCount = await prisma.purchaseOrder.count({ where: { supplierId: id } });
     if (poCount > 0) {
       return NextResponse.json(
         { error: `لا يمكن حذف المورد لأنه مرتبط بـ ${poCount} أمر شراء`, code: "HAS_PURCHASE_ORDERS" },
         { status: 400 }
+      );
+    }
+    const [txCount, payCount] = await Promise.all([
+      typeof prisma.treasuryTransaction?.count === "function"
+        ? prisma.treasuryTransaction.count({ where: { supplierId: id, isDeleted: false } })
+        : Promise.resolve(0),
+      typeof prisma.supplierPayment?.count === "function"
+        ? prisma.supplierPayment.count({ where: { supplierId: id } })
+        : Promise.resolve(0),
+    ]);
+    if (txCount > 0 || payCount > 0) {
+      return NextResponse.json(
+        {
+          error: "لا يمكن حذف المورد لأنه مرتبط بسندات خزينة أو دفعات مالية. احذف أو اعكس السندات أولاً.",
+          code: "HAS_SUPPLIER_TRANSACTIONS",
+        },
+        { status: 409 },
       );
     }
 

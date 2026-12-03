@@ -1,12 +1,10 @@
-/**
- * Shared Arabic status label for PayrollRun across screen table, details modal, and print sheet.
- */
+/** Shared Arabic status label for payroll screens and printed sheets. */
 export function payrollStatusLabel(status: string): string {
   const map: Record<string, string> = {
     DRAFT: "مسودة",
     CALCULATED: "محسوب وجاهز للقفل",
-    APPROVED: "محسوب وجاهز للقفل",
-    LOCKED: "مقفل (Locked)",
+    APPROVED: "معتمد",
+    LOCKED: "مقفل",
   };
   return map[status] || status || "-";
 }

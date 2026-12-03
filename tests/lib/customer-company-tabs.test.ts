@@ -5,6 +5,7 @@ import {
   countCustomersByCompanyTab,
   customerCompanyIds,
   isCustomerInCompanyTab,
+  sumCustomerCompanyTabs,
 } from "@/lib/customer-company-tabs";
 
 const customers = [
@@ -42,5 +43,11 @@ describe("customer company tabs", () => {
         isCustomerInCompanyTab(customer, tab) && balanceForCompanyTab(customer, tab) > 0,
       ),
     ).toEqual({ "": 2, a: 1, b: 1, [NO_COMPANY_TAB]: 1 });
+  });
+
+  it("sums the displayed company tabs for the header count", () => {
+    const tabs = ["", "a", "b", NO_COMPANY_TAB];
+    const counts = countCustomersByCompanyTab(customers, tabs);
+    expect(sumCustomerCompanyTabs(counts, tabs)).toBe(7);
   });
 });

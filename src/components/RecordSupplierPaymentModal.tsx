@@ -75,6 +75,7 @@ export default function RecordSupplierPaymentModal({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [confirmOverpay, setConfirmOverpay] = useState(false);
 
   if (!open || !supplier) return null;
 
@@ -89,6 +90,12 @@ export default function RecordSupplierPaymentModal({
 
     if (!numAmount || numAmount <= 0) {
       const msg = "المبلغ يجب أن يكون أكبر من صفر";
+      setFormError(msg);
+      toastError(msg);
+      return;
+    }
+    if (newBalance < 0 && !confirmOverpay) {
+      const msg = "يرجى تفعيل مربع تأكيد صرف مبلغ أكبر من الرصيد المستحق للمورد";
       setFormError(msg);
       toastError(msg);
       return;
@@ -176,10 +183,10 @@ export default function RecordSupplierPaymentModal({
       title={
         payment
           ? `${t("payments.editTitle")} — ${supplier.name}`
-          : `تسجيل دفعة مستلمة للمورد — ${supplier.name}`
+          : `تسجيل دفعة مدفوعة للمورد — ${supplier.name}`
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs sm:text-sm">
         {/* Balance Preview Header Card */}
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 space-y-2">
           <div className="flex items-center justify-between">
@@ -187,9 +194,11 @@ export default function RecordSupplierPaymentModal({
               <Wallet size={16} className="text-amber-700" />
               حساب ومستحقات المورد الحالية
             </span>
-            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-              دائن
-            </span>
+            {currentBalance > 0 && (
+              <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                دائن
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3">
@@ -216,9 +225,20 @@ export default function RecordSupplierPaymentModal({
           </div>
 
           {newBalance < 0 && (
-            <p className="text-[11px] text-emerald-700 font-medium">
-              * تنبيه: المبلغ يتجاوز الرصيد الحالي وسيصبح للمنشأة رصيد دائن لدى المورد بمقدار {Math.abs(newBalance).toLocaleString("ar-EG")} ج.م.
-            </p>
+            <div className="space-y-2 pt-1">
+              <p className="text-[11px] text-emerald-700 font-medium">
+                * تنبيه: المبلغ يتجاوز الرصيد الحالي وسيصبح للمنشأة رصيد دائن لدى المورد بمقدار {Math.abs(newBalance).toLocaleString("ar-EG")} ج.م.
+              </p>
+              <label className="flex items-center gap-2 rounded-lg border border-amber-300 bg-white p-2 text-xs font-semibold text-amber-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmOverpay}
+                  onChange={(e) => setConfirmOverpay(e.target.checked)}
+                  className="h-4 w-4 rounded border-amber-400 text-amber-600"
+                />
+                <span>أؤكد صرف مبلغ أكبر من الرصيد المستحق (تسجيل كدفعة مقدمة على المورد)</span>
+              </label>
+            </div>
           )}
         </div>
 

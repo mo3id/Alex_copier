@@ -257,8 +257,8 @@ export default function EngineersPage() {
       String(e.baseSalary),
       String(e.transportAllowance),
       String(e.commissionRate),
-      e.areas.map((a) => a.areaName).join("ØŒ "),
-      e.skills.map((s) => `${s.modelType} (${s.skillLevel})`).join("ØŒ "),
+      e.areas.map((a) => a.areaName).join("، "),
+      e.skills.map((s) => `${s.modelType} (${s.skillLevel})`).join("، "),
       e.user?.name || "",
       String(e.openAssignedCount ?? 0),
       String(e.assignedCustomersCount ?? 0),
@@ -353,7 +353,7 @@ export default function EngineersPage() {
         stats={[
           { label: t("engineers.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "sky" },
           { label: t("engineers.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <UserCheck size={18} />, tone: "green" },
-          { label: t("engineers.stats.salaries"), value: `${stats.salaries.toLocaleString("ar-EG")} Ø¬.Ù…`, icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("engineers.stats.salaries"), value: `${stats.salaries.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
           { label: t("engineers.stats.openRequests"), value: stats.openRequests.toLocaleString("ar-EG"), icon: <ClipboardList size={18} />, tone: "amber" },
         ]}
       />
@@ -381,7 +381,7 @@ export default function EngineersPage() {
             >
               <option value="">{t("engineers.selectAccountOptional")}</option>
               {linkableUsers.filter((u) => !u.linkedEngineerId).map((u) => (
-                <option key={u.id} value={u.id}>{u.name} â€” {u.phone}</option>
+                <option key={u.id} value={u.id}>{u.name} — {u.phone}</option>
               ))}
             </select>
           </div>
@@ -429,8 +429,8 @@ export default function EngineersPage() {
         {selected && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-sm mb-4">
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "â€”"}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800"><span dir="ltr">{selected.user?.phone || selected.phone || "â€”"}</span></span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "—"}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800"><span dir="ltr">{selected.user?.phone || selected.phone || "—"}</span></span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.baseSalary")}</span><span className="mt-1 block font-medium text-slate-800">{selected.baseSalary.toLocaleString()}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.transportAllowance")}</span><span className="mt-1 block font-medium text-slate-800">{selected.transportAllowance.toLocaleString()}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.commissionRate")}</span><span className="mt-1 block font-medium text-slate-800">{selected.commissionRate}%</span></div>
@@ -497,9 +497,9 @@ export default function EngineersPage() {
                       {engineerSales.map((sale) => (
                         <tr key={sale.id} className="hover:bg-gray-50">
                           <td className="px-4 py-2.5 text-sm font-medium">{sale.orderNumber}</td>
-                          <td className="px-4 py-2.5 text-sm">{sale.customer?.name || "â€”"}</td>
-                          <td className="px-4 py-2.5 text-sm">{sale.company?.nameAr || sale.company?.name || "â€”"}</td>
-                          <td className="px-4 py-2.5 text-sm">{sale.items?.map((item) => item.product?.name).filter(Boolean).join(", ") || "â€”"}</td>
+                          <td className="px-4 py-2.5 text-sm">{sale.customer?.name || "—"}</td>
+                          <td className="px-4 py-2.5 text-sm">{sale.company?.nameAr || sale.company?.name || "—"}</td>
+                          <td className="px-4 py-2.5 text-sm">{sale.items?.map((item) => item.product?.name).filter(Boolean).join(", ") || "—"}</td>
                           <td className="px-4 py-2.5 text-sm font-semibold">{sale.total.toLocaleString()}</td>
                           <td className="px-4 py-2.5 text-sm text-gray-500"><DateTimeCell value={sale.orderDate} /></td>
                         </tr>
@@ -581,8 +581,8 @@ export default function EngineersPage() {
                     onClick={() => openEngineerDetail(engineer)}
                   >
                     <td className="px-4 py-3 text-sm font-medium whitespace-nowrap">{engineer.name}</td>
-                    <td className="px-4 py-3 text-sm whitespace-nowrap"><span dir="ltr">{engineer.user?.phone || engineer.phone || "â€”"}</span></td>
-                    <td className="px-4 py-3 text-sm whitespace-nowrap"><span dir="ltr">{engineer.phone || "â€”"}</span></td>
+                    <td className="px-4 py-3 text-sm whitespace-nowrap"><span dir="ltr">{engineer.user?.phone || engineer.phone || "—"}</span></td>
+                    <td className="px-4 py-3 text-sm whitespace-nowrap"><span dir="ltr">{engineer.phone || "—"}</span></td>
                     <td className="px-4 py-3 text-sm">{engineer.baseSalary.toLocaleString()}</td>
                     <td className="px-4 py-3 text-sm">{engineer.transportAllowance.toLocaleString()}</td>
                     <td className="px-4 py-3 text-sm">{engineer.commissionRate}%</td>
@@ -602,7 +602,7 @@ export default function EngineersPage() {
                         {engineer.assignedCustomersCount ?? 0}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">{engineer.user?.name || engineer.user?.phone || "â€”"}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">{engineer.user?.name || engineer.user?.phone || "—"}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${engineer.isActive ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${engineer.isActive ? "bg-green-500" : "bg-red-500"}`} />

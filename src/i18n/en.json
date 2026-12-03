@@ -1397,7 +1397,7 @@
     "wholesalePrice": "Wholesale price",
     "retailPrice": "Retail price",
     "description": "Description",
-    "deleteConfirm": "Are you sure you want to delete this product?",
+    "deleteConfirm": "Are you sure you want to deactivate this product? (It will remain in the list as inactive)",
     "archivedNotice": "Product is referenced by records; it was archived instead of deleted",
     "stats": {
       "total": "Total Products",
@@ -1407,6 +1407,7 @@
     }
   },
   "errors": {
+    "EXPENSE_LINKED_TO_VOUCHER": "This expense is linked to a treasury voucher and cannot be edited on its own. Edit the voucher from Treasury.",
     "NAME_REQUIRED": "This field is required",
     "COMPANY_REQUIRED": "Company is required",
     "COMPANY_NOT_FOUND": "Company not found",
@@ -1777,7 +1778,7 @@
     "empty": "No trade-in products",
     "noResults": "No matching results",
     "viewTitle": "Trade-in product details",
-    "deleteConfirm": "Are you sure you want to delete this product?",
+    "deleteConfirm": "Are you sure you want to deactivate this product? (It will remain in the list as inactive)",
     "deleteFailed": "Failed to delete the product",
     "archivedNotice": "The product is linked to stock, so it was deactivated instead of deleted to keep the record",
     "searchPlaceholder": "Search by name, serial, customer or contract...",
