@@ -25,6 +25,13 @@ export type DataEntity =
 
 const EVENT_NAME = "erp:data-changed";
 
+export function dataChangeAffects(
+  changed: readonly DataEntity[],
+  subscribed: readonly DataEntity[],
+): boolean {
+  return changed.some((entity) => subscribed.includes(entity));
+}
+
 /**
  * Broadcast that data changed for the given entities. Any open page that
  * subscribed to those entities (via useAutoRefresh) will refetch itself.

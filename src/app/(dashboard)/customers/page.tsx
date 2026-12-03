@@ -147,9 +147,9 @@ export default function CustomersPage() {
   const fetchCustomers = async () => {
     try {
       const [customersRes, companiesRes, engineersRes] = await Promise.all([
-        fetch("/api/customers"),
-        fetch("/api/companies"),
-        fetch("/api/engineers/options"),
+        fetch("/api/customers", { cache: "no-store" }),
+        fetch("/api/companies", { cache: "no-store" }),
+        fetch("/api/engineers/options", { cache: "no-store" }),
       ]);
       const [customersData, companiesData, engineersData] = await Promise.all([
         customersRes.json(),
@@ -351,7 +351,6 @@ export default function CustomersPage() {
       setForm(emptyForm);
       setEditingId(null);
       setShowForm(false);
-      refresh();
       notifyDataChanged(["customers", "sales"]);
       toastSuccess(t("common.savedSuccessfully"));
     } finally {
@@ -367,7 +366,6 @@ export default function CustomersPage() {
       toastError(apiErrorMessage(data, t));
       return;
     }
-    refresh();
     notifyDataChanged(["customers", "sales"]);
     setSelected(null);
     toastSuccess(t("common.deletedSuccessfully"));
@@ -450,6 +448,7 @@ export default function CustomersPage() {
     }
     resetLocForm();
     await openDetails(selected.id);
+    notifyDataChanged(["customers"]);
   };
 
   const handleLocationDelete = async (locationId: string) => {
@@ -462,6 +461,7 @@ export default function CustomersPage() {
       return;
     }
     await openDetails(selected.id);
+    notifyDataChanged(["customers"]);
   };
 
   const canRecordPayment = canAct("customers", "add");
@@ -542,7 +542,6 @@ export default function CustomersPage() {
       setShowPaymentModal(false);
       setPaymentCustomer(null);
       setEditingPayment(null);
-      refresh();
       if (selected?.id === customerId) await openDetails(customerId);
       notifyDataChanged(["customers", "payments", "sales", "companies", "notifications"]);
     } finally {
@@ -569,7 +568,6 @@ export default function CustomersPage() {
         setShowPaymentModal(false);
         setEditingPayment(null);
       }
-      refresh();
       if (selected?.id === customer.id) await openDetails(customer.id);
       notifyDataChanged(["customers", "payments", "sales", "companies", "notifications"]);
     } catch {

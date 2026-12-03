@@ -105,9 +105,9 @@ export default function ProductsPage() {
     try {
       // ?all=true — admins manage inactive products here too.
       const [pRes, cRes, inventoryRes] = await Promise.all([
-        fetch("/api/products?all=true"),
-        fetch("/api/companies"),
-        fetch("/api/inventory?catalog=true"),
+        fetch("/api/products?all=true", { cache: "no-store" }),
+        fetch("/api/companies", { cache: "no-store" }),
+        fetch("/api/inventory?catalog=true", { cache: "no-store" }),
       ]);
       const [pData, cData, inventoryData] = await Promise.all([pRes.json(), cRes.json(), inventoryRes.json()]);
       setProducts(Array.isArray(pData) ? pData : []);
@@ -264,7 +264,6 @@ export default function ProductsPage() {
       setShowForm(false);
       setForm({ ...emptyForm, pricingTiers: { ...emptyPricingTiers } });
       setEditingId(null);
-      refresh();
       notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
       toastSuccess(t("common.savedSuccessfully"));
     } finally {
@@ -281,7 +280,6 @@ export default function ProductsPage() {
       toastError(apiErrorMessage(data, t));
       return;
     }
-    refresh();
     notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
     toastSuccess(data?.archived ? t("products.archivedNotice") : t("common.deletedSuccessfully"));
   };
@@ -304,7 +302,6 @@ export default function ProductsPage() {
       toastError(apiErrorMessage(data, t));
       return;
     }
-    refresh();
     notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
     toastSuccess(t("common.savedSuccessfully"));
   };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { subscribeDataChanged, type DataEntity } from "@/lib/data-events";
+import { dataChangeAffects, subscribeDataChanged, type DataEntity } from "@/lib/data-events";
 import { clientExceptionInfo, publishError } from "@/lib/client-errors";
 import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
@@ -95,29 +95,31 @@ export function useAutoRefresh(
   );
 
   useEffect(() => {
-    if (!backgroundTasksEnabled) return;
-    const timers: number[] = [];
+    let debounceTimer: number | undefined;
 
     const onVisible = () => {
       if (document.visibilityState === "visible" && mayRefresh()) void runRef.current();
     };
 
+    const subscribedEntities = entitiesKey.split(",") as DataEntity[];
     const unsubscribe = subscribeDataChanged((evEntities) => {
-      if (!evEntities.some((e) => entitiesKey.split(",").includes(e))) return;
-      if (!mayRefresh()) return;
-      const timer = window.setTimeout(() => void runRef.current(), debounceMs);
-      timers.push(timer);
+      if (!dataChangeAffects(evEntities, subscribedEntities)) return;
+      if (debounceTimer !== undefined) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        debounceTimer = undefined;
+        void runRef.current();
+      }, debounceMs);
     });
 
-    if (focus) {
+    if (focus && backgroundTasksEnabled) {
       document.addEventListener("visibilitychange", onVisible);
       window.addEventListener("focus", onVisible);
     }
 
     return () => {
-      timers.forEach((t) => window.clearTimeout(t));
+      if (debounceTimer !== undefined) window.clearTimeout(debounceTimer);
       unsubscribe();
-      if (focus) {
+      if (focus && backgroundTasksEnabled) {
         document.removeEventListener("visibilitychange", onVisible);
         window.removeEventListener("focus", onVisible);
       }
