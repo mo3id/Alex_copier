@@ -20,6 +20,8 @@ import {
   TrendingUp,
   Eye,
   Pencil,
+  FileText,
+  Receipt,
 } from "lucide-react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -28,6 +30,19 @@ import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { usePermissions } from "@/components/PermissionsProvider";
+import RecordInvestorPaymentModal, {
+  type InvestorForPayment,
+  type InvestorPaymentEditTarget,
+  type InvestorTreasuryOption,
+} from "@/components/RecordInvestorPaymentModal";
+import InvestorStatementModal from "@/components/InvestorStatementModal";
+import {
+  buildInvestorStatement,
+  type InvestorDistributionLite,
+  type InvestorStatement,
+  type InvestorStatementEntry,
+  type InvestorTreasuryTxLite,
+} from "@/lib/investor-statement";
 
 interface Company {
   id: string;
@@ -36,10 +51,10 @@ interface Company {
   isActive?: boolean;
 }
 
-interface InvestorDistributionItem {
+interface InvestorDistributionItem extends InvestorDistributionLite {
   id: string;
   amount: number;
-  isPaid: boolean;
+  isPaid?: boolean;
   paidAt: string | null;
   createdAt: string;
   cycle?: {
@@ -49,7 +64,7 @@ interface InvestorDistributionItem {
   } | null;
 }
 
-interface InvestorTreasuryTx {
+interface InvestorTreasuryTx extends InvestorTreasuryTxLite {
   id: string;
   voucherNumber: string;
   voucherType: "RECEIPT" | "PAYMENT" | "TRANSFER";
@@ -58,7 +73,8 @@ interface InvestorTreasuryTx {
   transactionDate: string;
   description: string;
   reversedTransactionId?: string | null;
-  treasury?: { id: string; name: string } | null;
+  treasuryId?: string | null;
+  treasury?: { id: string; name: string; type?: string } | null;
 }
 
 interface Investor {
@@ -72,8 +88,13 @@ interface Investor {
   monthlyProfit: number;
   isActive: boolean;
   createdAt: string;
+  updatedAt?: string;
   distributions?: InvestorDistributionItem[];
   treasuryTransactions?: InvestorTreasuryTx[];
+  totalProfits?: number;
+  totalPaid?: number;
+  profitBalance?: number;
+  statement?: InvestorStatement;
 }
 
 const emptyForm = {
@@ -100,12 +121,18 @@ export default function InvestorsPage() {
   const { success: toastSuccess, error: toastError } = useToast();
   const [investors, setInvestors] = useState<Investor[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [treasuries, setTreasuries] = useState<InvestorTreasuryOption[]>([]);
   const [search, setSearch] = useState("");
   const [companyTab, setCompanyTab] = useState<string>(ALL_TAB);
   const [showForm, setShowForm] = useState(false);
   const [editingInvestor, setEditingInvestor] = useState<Investor | null>(null);
   const [viewingInvestor, setViewingInvestor] = useState<Investor | null>(null);
   const [viewLoading, setViewLoading] = useState(false);
+  const [statementInvestorId, setStatementInvestorId] = useState<string | null>(null);
+  const [statementDetail, setStatementDetail] = useState<InvestorStatement | null>(null);
+  const [paymentInvestor, setPaymentInvestor] = useState<InvestorForPayment | null>(null);
+  const [editingPayment, setEditingPayment] = useState<InvestorPaymentEditTarget | null>(null);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -114,11 +141,19 @@ export default function InvestorsPage() {
 
   const fetchAll = async () => {
     try {
-      const [invRes, compRes] = await Promise.all([fetch("/api/investors"), fetch("/api/companies")]);
-      const invData = await invRes.json();
-      const compData = await compRes.json();
+      const [invRes, compRes, trRes] = await Promise.all([
+        fetch("/api/investors", { cache: "no-store" }),
+        fetch("/api/companies"),
+        fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
+      ]);
+      const [invData, compData, trData] = await Promise.all([
+        invRes.json(),
+        compRes.json(),
+        trRes.ok ? trRes.json().catch(() => []) : Promise.resolve([]),
+      ]);
       setInvestors(Array.isArray(invData) ? invData : []);
       setCompanies(Array.isArray(compData) ? compData : []);
+      setTreasuries(Array.isArray(trData) ? trData : []);
     } finally {
       setLoading(false);
     }
@@ -127,7 +162,7 @@ export default function InvestorsPage() {
   useEffect(() => {
     fetchAll();
   }, []);
-  const { refresh, refreshing } = useAutoRefresh(fetchAll, ["investors"]);
+  const { refresh, refreshing } = useAutoRefresh(fetchAll, ["investors", "treasury"]);
 
   const openAddForm = () => {
     setEditingInvestor(null);
@@ -159,13 +194,126 @@ export default function InvestorsPage() {
     setViewingInvestor(investor);
     setViewLoading(true);
     try {
-      const res = await fetch(`/api/investors/${investor.id}`);
+      const res = await fetch(`/api/investors/${investor.id}`, { cache: "no-store" });
       if (res.ok) {
         const detail = await res.json();
         setViewingInvestor(detail);
       }
     } finally {
       setViewLoading(false);
+    }
+  };
+
+  const buildFallbackStatement = (inv: Investor): InvestorStatement =>
+    inv.statement ||
+    buildInvestorStatement(
+      {
+        ...inv,
+        companyName: companyName(inv.companyId) || inv.company?.nameAr || inv.company?.name || null,
+      },
+      inv.distributions || [],
+      inv.treasuryTransactions || [],
+    );
+
+  const openStatementModal = async (investor: Investor) => {
+    setStatementInvestorId(investor.id);
+    setStatementDetail(buildFallbackStatement(investor));
+    try {
+      const res = await fetch(`/api/investors/${investor.id}`, { cache: "no-store" });
+      if (res.ok) {
+        const detail = await res.json();
+        if (detail?.statement) {
+          setStatementDetail(detail.statement);
+        } else if (detail) {
+          setStatementDetail(buildFallbackStatement(detail));
+        }
+      }
+    } catch {
+      // Keep fallback statement already displayed
+    }
+  };
+
+  const refreshStatementIfOpen = async (investorId: string) => {
+    if (statementInvestorId !== investorId) return;
+    try {
+      const res = await fetch(`/api/investors/${investorId}`, { cache: "no-store" });
+      if (res.ok) {
+        const detail = await res.json();
+        if (detail?.statement) setStatementDetail(detail.statement);
+      }
+    } catch {
+      // Ignore transient refresh failure
+    }
+  };
+
+  const openPaymentModal = (investor: Investor) => {
+    const st = buildFallbackStatement(investor);
+    setEditingPayment(null);
+    setPaymentInvestor({
+      id: investor.id,
+      name: investor.name,
+      companyId: investor.companyId,
+      company: investor.company,
+      investedAmount: investor.investedAmount,
+      monthlyProfit: investor.monthlyProfit,
+      totalProfits: investor.totalProfits ?? st.totalProfits,
+      totalPaid: investor.totalPaid ?? st.totalPaid,
+      profitBalance: investor.profitBalance ?? st.balance,
+    });
+    setShowPaymentModal(true);
+  };
+
+  const handleEditPaymentFromStatement = (entry: InvestorStatementEntry) => {
+    if (!statementInvestorId) return;
+    const inv = investors.find((x) => x.id === statementInvestorId);
+    if (!inv) return;
+    const st = statementDetail || buildFallbackStatement(inv);
+    setPaymentInvestor({
+      id: inv.id,
+      name: inv.name,
+      companyId: inv.companyId,
+      company: inv.company,
+      investedAmount: inv.investedAmount,
+      monthlyProfit: inv.monthlyProfit,
+      totalProfits: st.totalProfits,
+      totalPaid: st.totalPaid,
+      profitBalance: st.balance,
+    });
+    setEditingPayment({
+      id: entry.id,
+      amount: entry.debit,
+      date: entry.date,
+      label: entry.label,
+      docNumber: entry.docNumber,
+      treasuryId: entry.treasuryId,
+    });
+    setShowPaymentModal(true);
+  };
+
+  const handleDeletePaymentFromStatement = async (entry: InvestorStatementEntry) => {
+    if (!statementInvestorId) return;
+    const confirmed = await confirmAction({
+      title: "حذف وعكس دفعة المستثمر",
+      message: `هل أنت متأكد من حذف الدفعة (${entry.docNumber || ""}) بقيمة ${entry.debit.toLocaleString("ar-EG")} ج.م؟\n\nسيتم عكس أثر السند في الخزينة تلقائياً.`,
+      confirmLabel: t("common.delete"),
+    });
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(`/api/investors/${statementInvestorId}/payments/${entry.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toastError(data?.error || t("common.error"));
+        return;
+      }
+      toastSuccess("تم حذف الدفعة وعكس أثرها من الخزينة بنجاح");
+      notifyDataChanged(["investors", "treasury"]);
+      await fetchAll();
+      await refreshStatementIfOpen(statementInvestorId);
+    } catch {
+      toastError(t("common.error"));
     }
   };
 
@@ -211,12 +359,14 @@ export default function InvestorsPage() {
     const ownership = investors.reduce((sum, i) => sum + (i.ownershipPct ?? 0), 0);
     const totalInvested = investors.reduce((sum, i) => sum + (i.investedAmount || 0), 0);
     const totalMonthlyProfit = investors.reduce((sum, i) => sum + (i.monthlyProfit || 0), 0);
+    const totalProfitDue = investors.reduce((sum, i) => sum + (i.profitBalance ?? 0), 0);
     return {
       total: investors.length,
       active: investors.filter((i) => i.isActive).length,
       ownership,
       totalInvested,
       totalMonthlyProfit,
+      totalProfitDue,
     };
   }, [investors]);
 
@@ -238,6 +388,9 @@ export default function InvestorsPage() {
       t("investors.investedAmount"),
       `${t("investors.ownershipPct")} %`,
       t("investors.monthlyProfit"),
+      "إجمالي الأرباح",
+      "إجمالي المسدد",
+      "المتبقي المستحق",
     ],
     rows: filtered.map((i) => [
       i.name,
@@ -246,6 +399,9 @@ export default function InvestorsPage() {
       String(i.investedAmount ?? 0),
       i.ownershipPct == null ? "" : String(i.ownershipPct),
       String(i.monthlyProfit ?? 0),
+      String(i.totalProfits ?? 0),
+      String(i.totalPaid ?? 0),
+      String(i.profitBalance ?? 0),
     ]),
   });
 
@@ -343,6 +499,7 @@ export default function InvestorsPage() {
             { label: t("investors.stats.ownership"), value: `${stats.ownership.toLocaleString("ar-EG")}%`, icon: <Percent size={18} />, tone: "purple" },
             { label: t("investors.totalInvested"), value: `${money(stats.totalInvested)} ج.م`, icon: <Wallet size={18} />, tone: "amber" },
             { label: t("investors.totalMonthlyProfit"), value: `${money(stats.totalMonthlyProfit)} ج.م`, icon: <TrendingUp size={18} />, tone: "green" },
+            { label: "صافي الأرباح المستحقة للمستثمرين", value: `${money(stats.totalProfitDue)} ج.م`, icon: <Receipt size={18} />, tone: "amber" },
           ]}
         />
 
@@ -577,7 +734,33 @@ export default function InvestorsPage() {
                 );
               })() : null}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingInvestor;
+                    setViewingInvestor(null);
+                    void openStatementModal(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                >
+                  <FileText size={14} />
+                  كشف الحساب
+                </button>
+                {canAdd && viewingInvestor.isActive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = viewingInvestor;
+                      setViewingInvestor(null);
+                      openPaymentModal(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <Wallet size={14} />
+                    صرف دفعة أرباح
+                  </button>
+                )}
                 {canEdit && (
                   <button
                     type="button"
@@ -670,7 +853,7 @@ export default function InvestorsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px]">
+              <table className="w-full min-w-[1060px]">
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.name")}</th>
@@ -679,11 +862,19 @@ export default function InvestorsPage() {
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.investedAmount")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.ownershipPct")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.monthlyProfit")}</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">إجمالي الأرباح</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المسدد</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي المستحق</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {paged.map((investor) => (
+                  {paged.map((investor) => {
+                    const totalProfits = investor.totalProfits ?? 0;
+                    const totalPaid = investor.totalPaid ?? 0;
+                    const profitBalance = investor.profitBalance ?? totalProfits - totalPaid;
+
+                    return (
                     <tr key={investor.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-sm font-medium">
                         <span className={!investor.isActive ? "text-slate-400 line-through" : ""}>{investor.name}</span>
@@ -696,24 +887,59 @@ export default function InvestorsPage() {
                       <td className="px-4 py-3 text-sm">
                         {investor.ownershipPct == null ? "—" : `${investor.ownershipPct}%`}
                       </td>
-                      <td className="px-4 py-3 text-sm">{money(investor.monthlyProfit)} ج.م</td>
+                      <td className="px-4 py-3 text-sm font-medium text-slate-700">{money(investor.monthlyProfit)} ج.م</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-blue-700">{money(totalProfits)} ج.م</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-emerald-700">{money(totalPaid)} ج.م</td>
+                      <td className="px-4 py-3 text-sm">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                            profitBalance > 0
+                              ? "bg-amber-100 text-amber-800"
+                              : profitBalance < 0
+                                ? "bg-sky-100 text-sky-800"
+                                : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {money(profitBalance)} ج.م
+                        </span>
+                      </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => openViewModal(investor)}
-                            className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"
+                            onClick={() => openStatementModal(investor)}
+                            className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                            title="عرض وطباعة كشف حساب المستثمر"
                           >
-                            <Eye size={14} />
+                            <FileText size={13} />
+                            كشف حساب
+                          </button>
+                          {canAdd && investor.isActive && (
+                            <button
+                              type="button"
+                              onClick={() => openPaymentModal(investor)}
+                              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700 shadow-2xs"
+                              title="صرف دفعة من أرباح المستثمر"
+                            >
+                              <Wallet size={13} />
+                              سداد دفعة
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openViewModal(investor)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+                          >
+                            <Eye size={13} />
                             {t("common.view")}
                           </button>
                           {canEdit && (
                             <button
                               type="button"
                               onClick={() => openEditForm(investor)}
-                              className="inline-flex items-center gap-1 text-sm text-sky-600 hover:text-sky-800"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 hover:text-sky-800"
                             >
-                              <Pencil size={14} />
+                              <Pencil size={13} />
                               {t("common.edit")}
                             </button>
                           )}
@@ -721,16 +947,17 @@ export default function InvestorsPage() {
                             <button
                               type="button"
                               onClick={() => handleDelete(investor.id)}
-                              className="inline-flex items-center gap-1 text-sm text-red-600 hover:text-red-800"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800"
                             >
-                              <Trash2 size={14} />
+                              <Trash2 size={13} />
                               {t("common.delete")}
                             </button>
                           )}
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -744,6 +971,47 @@ export default function InvestorsPage() {
           />
         </div>
       </div>
+
+      {/* Investor Account Statement Modal */}
+      <InvestorStatementModal
+        open={Boolean(statementInvestorId && statementDetail)}
+        onClose={() => {
+          setStatementInvestorId(null);
+          setStatementDetail(null);
+        }}
+        statement={statementDetail}
+        canAdd={canAdd}
+        canEdit={canEdit}
+        canDelete={canDelete}
+        onRecordPayment={() => {
+          const inv = investors.find((x) => x.id === statementInvestorId);
+          if (inv) openPaymentModal(inv);
+        }}
+        onEditPayment={handleEditPaymentFromStatement}
+        onDeletePayment={handleDeletePaymentFromStatement}
+        onChanged={async () => {
+          await fetchAll();
+          if (statementInvestorId) await refreshStatementIfOpen(statementInvestorId);
+        }}
+      />
+
+      {/* Record / Edit Investor Profit Payment Modal */}
+      <RecordInvestorPaymentModal
+        key={editingPayment ? `edit-${editingPayment.id}` : `new-${paymentInvestor?.id || "none"}-${showPaymentModal}`}
+        open={showPaymentModal}
+        onClose={() => {
+          setShowPaymentModal(false);
+          setEditingPayment(null);
+        }}
+        investor={paymentInvestor}
+        treasuries={treasuries}
+        payment={editingPayment}
+        canDelete={canDelete}
+        onSuccess={async () => {
+          await fetchAll();
+          if (statementInvestorId) await refreshStatementIfOpen(statementInvestorId);
+        }}
+      />
     </div>
   );
 }

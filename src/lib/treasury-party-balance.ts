@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { buildSupplierStatement } from "@/lib/supplier-statement";
+import { buildInvestorStatement } from "@/lib/investor-statement";
 import type { TreasuryPartyType, TreasuryVoucherType } from "@/generated/prisma/client";
 
 export interface PartyBalanceMetric {
@@ -404,36 +405,61 @@ export async function getTreasuryPartyBalance(params: {
     const [investor, distributions, treasuryTxs] = await Promise.all([
       prisma.investor.findUnique({
         where: { id: partyId },
-        select: { id: true, name: true, companyId: true, investedAmount: true, monthlyProfit: true },
+        select: {
+          id: true,
+          name: true,
+          companyId: true,
+          investedAmount: true,
+          ownershipPct: true,
+          monthlyProfit: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       }),
       prisma.investorDistribution.findMany({
         where: { investorId: partyId },
-        select: { id: true, amount: true, paidAt: true },
+        select: {
+          id: true,
+          amount: true,
+          paidAt: true,
+          createdAt: true,
+          cycle: { select: { id: true, cycleDate: true, notes: true } },
+        },
       }),
       prisma.treasuryTransaction.findMany({
         where: { investorId: partyId, partyType: "INVESTOR", status: "POSTED" },
-        select: { id: true, direction: true, amount: true, reversedTransactionId: true },
+        select: {
+          id: true,
+          voucherNumber: true,
+          voucherType: true,
+          direction: true,
+          amount: true,
+          transactionDate: true,
+          description: true,
+          status: true,
+          reversedTransactionId: true,
+          treasuryId: true,
+          treasury: { select: { id: true, name: true } },
+        },
       }),
     ]);
 
     if (!investor || investor.companyId !== companyId) return null;
 
-    const unpaidProfits = round2(
-      distributions.filter((d) => d.paidAt === null).reduce((s, d) => s + (d.amount || 0), 0),
-    );
-    const activeTxs = activeNonReversedIds(treasuryTxs);
-    const totalPaidOut = round2(
-      activeTxs.filter((t) => t.direction === "OUT").reduce((s, t) => s + t.amount, 0),
-    );
-    const totalPaidIn = round2(
-      activeTxs.filter((t) => t.direction === "IN").reduce((s, t) => s + t.amount, 0),
-    );
+    const statement = buildInvestorStatement(investor, distributions, treasuryTxs);
+    const unpaidProfits = statement.balance;
+    const totalPaidOut = statement.totalPaid;
+    const totalPaidIn = statement.totalCapitalDeposited;
 
-    const standing: PartyBalanceSummary["standing"] = unpaidProfits > 0 ? "PAYABLE" : "INFO";
+    const standing: PartyBalanceSummary["standing"] =
+      unpaidProfits > 0.005 ? "PAYABLE" : unpaidProfits < -0.005 ? "RECEIVABLE" : "INFO";
     const headline =
-      unpaidProfits > 0
-        ? `له أرباح موزعة غير مصروفة: ${fmtMoney(unpaidProfits)}`
-        : `رأس المال المستثمر: ${fmtMoney(investor.investedAmount || 0)}`;
+      unpaidProfits > 0.005
+        ? `له أرباح مستحقة: ${fmtMoney(unpaidProfits)}`
+        : unpaidProfits < -0.005
+          ? `مصروف زيادة / تحت الحساب: ${fmtMoney(Math.abs(unpaidProfits))}`
+          : `رأس المال المستثمر: ${fmtMoney(investor.investedAmount || 0)}`;
 
     return {
       partyType,
@@ -442,8 +468,8 @@ export async function getTreasuryPartyBalance(params: {
       standing,
       headline,
       subheadline:
-        totalPaidOut > 0 || totalPaidIn > 0
-          ? `إجمالي ما تم صرفه من الخزينة: ${fmtMoney(totalPaidOut)} • إيداعات الخزينة: ${fmtMoney(totalPaidIn)}`
+        statement.totalProfits > 0 || totalPaidOut > 0 || totalPaidIn > 0
+          ? `إجمالي الأرباح: ${fmtMoney(statement.totalProfits)} • المصروف: ${fmtMoney(totalPaidOut)}`
           : undefined,
       primaryAmount: unpaidProfits > 0 ? unpaidProfits : investor.investedAmount || 0,
       suggestedAmount: unpaidProfits > 0 && voucherType === "PAYMENT" ? unpaidProfits : null,
@@ -451,11 +477,16 @@ export async function getTreasuryPartyBalance(params: {
       metrics: [
         { label: "رأس المال", value: fmtMoney(investor.investedAmount || 0), tone: "default" },
         {
-          label: "أرباح غير مصروفة",
-          value: fmtMoney(unpaidProfits),
-          tone: unpaidProfits > 0 ? "info" : "default",
+          label: "إجمالي الأرباح",
+          value: fmtMoney(statement.totalProfits),
+          tone: statement.totalProfits > 0 ? "info" : "default",
         },
-        { label: "مصروف من الخزينة", value: fmtMoney(totalPaidOut), tone: "warning" },
+        { label: "المصروف من الخزينة", value: fmtMoney(totalPaidOut), tone: "warning" },
+        {
+          label: unpaidProfits >= 0 ? "المتبقي المستحق" : "فائض منصرف",
+          value: fmtMoney(Math.abs(unpaidProfits)),
+          tone: unpaidProfits > 0 ? "positive" : "default",
+        },
       ],
     };
   }

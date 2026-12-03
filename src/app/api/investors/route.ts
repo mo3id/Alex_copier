@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { buildInvestorStatement } from "@/lib/investor-statement";
 
 function num(value: unknown, fallback = 0): number {
   const n = typeof value === "string" ? parseFloat(value) : Number(value);
@@ -20,7 +21,10 @@ async function GET__raw() {
     }
     const investors = await prisma.investor.findMany({
       include: {
-        distributions: true,
+        distributions: {
+          include: { cycle: { select: { id: true, cycleDate: true, notes: true } } },
+          orderBy: { createdAt: "desc" },
+        },
         company: { select: { id: true, name: true, nameAr: true } },
         treasuryTransactions: {
           where: { status: "POSTED" },
@@ -32,15 +36,36 @@ async function GET__raw() {
             amount: true,
             transactionDate: true,
             description: true,
+            status: true,
             reversedTransactionId: true,
-            treasury: { select: { id: true, name: true } },
+            treasuryId: true,
+            treasury: { select: { id: true, name: true, type: true } },
+            createdAt: true,
           },
           orderBy: { transactionDate: "desc" },
         },
       },
       orderBy: { createdAt: "desc" },
     });
-    return NextResponse.json(investors);
+    const enriched = investors.map((inv) => {
+      const statement = buildInvestorStatement(
+        {
+          ...inv,
+          companyName: inv.company?.nameAr || inv.company?.name || null,
+        },
+        inv.distributions,
+        inv.treasuryTransactions,
+      );
+      return {
+        ...inv,
+        totalProfits: statement.totalProfits,
+        totalPaid: statement.totalPaid,
+        profitBalance: statement.balance,
+        lastPaymentDate: statement.lastPaymentDate,
+        lastPaymentAmount: statement.lastPaymentAmount,
+      };
+    });
+    return NextResponse.json(enriched);
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch investors" }, { status: 500 });
   }

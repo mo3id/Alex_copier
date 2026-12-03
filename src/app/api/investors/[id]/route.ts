@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { buildInvestorStatement } from "@/lib/investor-statement";
 
 function num(value: unknown, fallback = 0): number {
   const n = typeof value === "string" ? parseFloat(value) : Number(value);
@@ -41,8 +42,11 @@ async function GET__raw(
             amount: true,
             transactionDate: true,
             description: true,
+            status: true,
             reversedTransactionId: true,
-            treasury: { select: { id: true, name: true } },
+            treasuryId: true,
+            treasury: { select: { id: true, name: true, type: true } },
+            createdAt: true,
           },
           orderBy: { transactionDate: "desc" },
         },
@@ -53,7 +57,24 @@ async function GET__raw(
       return NextResponse.json({ error: "Investor not found" }, { status: 404 });
     }
 
-    return NextResponse.json(investor);
+    const statement = buildInvestorStatement(
+      {
+        ...investor,
+        companyName: investor.company?.nameAr || investor.company?.name || null,
+      },
+      investor.distributions,
+      investor.treasuryTransactions,
+    );
+
+    return NextResponse.json({
+      ...investor,
+      totalProfits: statement.totalProfits,
+      totalPaid: statement.totalPaid,
+      profitBalance: statement.balance,
+      lastPaymentDate: statement.lastPaymentDate,
+      lastPaymentAmount: statement.lastPaymentAmount,
+      statement,
+    });
   } catch {
     return NextResponse.json({ error: "Failed to fetch investor" }, { status: 500 });
   }
