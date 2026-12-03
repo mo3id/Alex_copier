@@ -599,7 +599,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
         onClose={() => { setResetOpen(false); setResetText(""); }}
         title={t("settings.resetData.confirmTitle")}
       >
-        <form onSubmit={(e) => { e.preventDefault(); handleReset(); }}>
+        <form noValidate onSubmit={(e) => { e.preventDefault(); handleReset(); }}>
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
               <AlertTriangle size={20} />
@@ -649,7 +649,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
         onClose={() => setModalOpen(false)}
         title={editingUser ? t("settings.editUser") : t("settings.newUser")}
       >
-        <form onSubmit={handleSave}>
+        <form noValidate onSubmit={handleSave}>
           <div className="space-y-4">
             <div>
               <label htmlFor="user-name" className="mb-1 block text-sm font-medium text-gray-700">{t("settings.fullName")}</label>

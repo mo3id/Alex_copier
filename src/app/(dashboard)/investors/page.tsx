@@ -509,7 +509,7 @@ export default function InvestorsPage() {
           onClose={closeForm}
           title={editingInvestor ? `${t("common.edit")} — ${editingInvestor.name}` : t("investors.addInvestor")}
         >
-          <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("investors.name")}</label>
               <input

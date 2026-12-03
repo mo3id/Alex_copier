@@ -358,7 +358,7 @@ export default function CopierTests({ customerId, machines = [], defaultEngineer
           )}
 
           {canWrite && (
-            <form onSubmit={handleSave} className="rounded-xl border border-violet-200 bg-white p-4">
+            <form noValidate onSubmit={handleSave} className="rounded-xl border border-violet-200 bg-white p-4">
               <h4 className="mb-3 text-sm font-bold text-slate-900">{t("copierTests.addTest")}</h4>
               {formError && (
                 <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

@@ -940,7 +940,7 @@ export default function SalesPage() {
       />
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? "تعديل فاتورة بيع" : formMode === "tradeIn" ? "إضافة فاتورة استبدال" : t("sales.addOrder")} wide>
-        <form onSubmit={handleCreate} className="space-y-5">
+        <form noValidate onSubmit={handleCreate} className="space-y-5">
           {(() => {
             const isTradeIn = formMode === "tradeIn";
             const kind = isTradeIn ? "tradein" : form.orderType === "SPARE_PART_SALE" ? "spare" : "machine";
@@ -1331,7 +1331,7 @@ export default function SalesPage() {
       </FormModal>
 
       <FormModal open={showInterForm} onClose={() => { setShowInterForm(false); setEditingId(null); }} title={editingId ? "تعديل بيع داخلي" : t("sales.interCompanySale")} wide>
-        <form onSubmit={handleInterCreate} className="space-y-5">
+        <form noValidate onSubmit={handleInterCreate} className="space-y-5">
           <div className="rounded-xl border-2 border-indigo-300 bg-indigo-50 p-4 text-sm text-indigo-800">
             {t("sales.interCompanyHint")}
           </div>

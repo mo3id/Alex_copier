@@ -91,7 +91,7 @@ export default function LoginPage() {
             <h2 className="text-xl font-bold text-gray-800 mb-1">تسجيل الدخول</h2>
             <p className="text-sm text-gray-500 mb-6">أدخل بياناتك للدخول إلى النظام</p>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1.5">رقم التليفون</label>
                 <div className="relative">

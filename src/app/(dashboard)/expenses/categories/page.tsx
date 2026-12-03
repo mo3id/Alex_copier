@@ -162,7 +162,7 @@ export default function ExpenseCategoriesPage() {
       )}
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("finance.editCategory") : t("finance.addCategory")}>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("common.company")}</label><select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required><option value="">{t("finance.selectCompany")}</option>{companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}</select></div>
           <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("finance.categoryName")}</label><input type="text" placeholder={t("finance.categoryName")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required disabled={!!editingId} /></div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">

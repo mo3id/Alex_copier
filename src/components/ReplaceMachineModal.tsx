@@ -269,7 +269,7 @@ export default function ReplaceMachineModal({
 
   return (
     <FormModal open onClose={onClose} title={t("replacement.title")} wide>
-      <form onSubmit={submit} className="space-y-5">
+      <form noValidate onSubmit={submit} className="space-y-5">
         <p className="text-sm text-slate-600">{t("replacement.subtitle")}</p>
 
         {/* What is being taken back */}

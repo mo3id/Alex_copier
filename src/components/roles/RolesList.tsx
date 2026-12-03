@@ -285,7 +285,7 @@ function RoleForm({
     "dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-950";
 
   return (
-    <form
+    <form noValidate
       onSubmit={submit}
       className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4
         dark:border-slate-800 dark:bg-slate-900"

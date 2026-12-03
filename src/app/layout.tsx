@@ -5,6 +5,7 @@ import { I18nProvider } from "@/i18n/context";
 import { BackgroundTasksProvider } from "@/components/BackgroundTasksProvider";
 import { getBackgroundTasksEnabled } from "@/lib/background-tasks";
 import { SessionProvider } from "next-auth/react";
+import ArabicFormValidation from "@/components/ArabicFormValidation";
 
 const cairo = Cairo({ subsets: ["arabic", "latin"] });
 
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SessionProvider>
           <BackgroundTasksProvider initialEnabled={backgroundTasksEnabled}>
             <I18nProvider>
+              <ArabicFormValidation />
               {children}
             </I18nProvider>
           </BackgroundTasksProvider>

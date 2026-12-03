@@ -916,7 +916,7 @@ export default function WorkshopDailyPage() {
 
       {/* ── إضافة / تعديل حركة ─────────────────────────────────────────────── */}
       <FormModal open={showForm} onClose={closeForm} title={editingTx ? t("workshopDaily.editTransaction") : t("workshopDaily.addTransaction")}>
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form noValidate onSubmit={handleSubmit} className="space-y-3">
           {formError && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</div>
           )}
@@ -1134,7 +1134,7 @@ export default function WorkshopDailyPage() {
           )}
 
           {canAdd && (
-            <form onSubmit={handleCategoryCreate} className="flex items-end gap-2">
+            <form noValidate onSubmit={handleCategoryCreate} className="flex items-end gap-2">
               <div className="flex-1 space-y-1.5">
                 <label className="mb-1 block text-sm font-medium">{t("workshopDaily.categoryName")}</label>
                 <input
@@ -1155,7 +1155,7 @@ export default function WorkshopDailyPage() {
               {categories.map((c) => (
                 <li key={c.id} className="flex items-center gap-2 px-3 py-2">
                   {editingCat?.id === c.id ? (
-                    <form onSubmit={handleCategoryRename} className="flex flex-1 items-center gap-2">
+                    <form noValidate onSubmit={handleCategoryRename} className="flex flex-1 items-center gap-2">
                       <input
                         value={editingCat.name}
                         onChange={(e) => setEditingCat({ ...editingCat, name: e.target.value })}
@@ -1191,7 +1191,7 @@ export default function WorkshopDailyPage() {
       </FormModal>
 
       <FormModal open={!!rejectTarget} onClose={() => setRejectTarget(null)} title={t("workshopDaily.reject")}>
-        <form onSubmit={handleReject} className="space-y-3">
+        <form noValidate onSubmit={handleReject} className="space-y-3">
           {rejectError && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{rejectError}</div>
           )}
@@ -1207,7 +1207,7 @@ export default function WorkshopDailyPage() {
       </FormModal>
 
       <FormModal open={showClose} onClose={() => setShowClose(false)} title={t("workshopDaily.closeDayTitle")}>
-        <form onSubmit={handleClose} className="space-y-3">
+        <form noValidate onSubmit={handleClose} className="space-y-3">
           {closeError && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{closeError}</div>
           )}

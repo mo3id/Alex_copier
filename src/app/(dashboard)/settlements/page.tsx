@@ -200,7 +200,7 @@ export default function SettlementsPage() {
       />
 
       <FormModal open={showForm} onClose={() => setShowForm(false)} title={t("settlements.newSettlement")} wide>
-        <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <form noValidate onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">{t("common.company")}</label>
             <select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className={INPUT} required>

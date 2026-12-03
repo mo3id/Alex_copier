@@ -668,7 +668,7 @@ export default function WorkshopPage() {
             title={editingMovement ? t("workshop.movements.editMovement") : t("workshop.movements.addMovement")}
             wide
           >
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t("workshop.movements.date")} *</label>
                 <input
@@ -893,7 +893,7 @@ export default function WorkshopPage() {
             onClose={() => setScrapTarget(null)}
             title={`${t("workshop.scrapOrder")} - ${machines.find((m) => m.id === scrapTarget)?.serialNumber || ""}`}
           >
-            <form onSubmit={(e) => handleScrap(e, scrapTarget!)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <form noValidate onSubmit={(e) => handleScrap(e, scrapTarget!)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2 space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t("workshop.reason")}</label>
                 <textarea

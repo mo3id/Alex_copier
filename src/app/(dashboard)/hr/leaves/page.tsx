@@ -405,7 +405,7 @@ export default function LeavesPage() {
           onClose={() => setShowAddModal(false)}
           title={t("hr.leaves.addModalTitle")}
         >
-          <form onSubmit={handleAddSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleAddSubmit} className="space-y-4">
             {formError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm font-medium">
                 {formError}
@@ -501,7 +501,7 @@ export default function LeavesPage() {
           onClose={() => setShowRejectModal(null)}
           title={t("hr.leaves.rejectModalTitle")}
         >
-          <form onSubmit={handleRejectSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleRejectSubmit} className="space-y-4">
             <p className="text-sm text-gray-700">
               {t("hr.leaves.rejectIntro")} <strong>{showRejectModal.Employee?.fullNameAr || showRejectModal.Employee?.fullName}</strong>
             </p>

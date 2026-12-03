@@ -329,7 +329,7 @@ export default function ContractsPage() {
       />
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); setForm({ customerId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] }); }} title={editingId ? t("common.edit") : t("contracts.addContract")} wide>
-        <form onSubmit={editingId ? handleUpdate : handleCreate} className="space-y-5">
+        <form noValidate onSubmit={editingId ? handleUpdate : handleCreate} className="space-y-5">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <SelectWithAdd
                 label={t("contracts.selectCustomer")}

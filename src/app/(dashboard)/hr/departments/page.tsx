@@ -311,7 +311,7 @@ export default function DepartmentsPage() {
           onClose={() => setShowDeptModal(false)}
           title={t("hr.departments.deptModalTitle")}
         >
-          <form onSubmit={handleCreateDept} className="space-y-4">
+          <form noValidate onSubmit={handleCreateDept} className="space-y-4">
             {formError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm font-medium">
                 {formError}
@@ -374,7 +374,7 @@ export default function DepartmentsPage() {
           onClose={() => setShowJobModal(false)}
           title={t("hr.departments.jobModalTitle")}
         >
-          <form onSubmit={handleCreateJob} className="space-y-4">
+          <form noValidate onSubmit={handleCreateJob} className="space-y-4">
             {formError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm font-medium">
                 {formError}

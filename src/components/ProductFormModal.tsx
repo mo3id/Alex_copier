@@ -224,7 +224,7 @@ export default function ProductFormModal({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form noValidate onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <div className="space-y-1.5">
               <label className="mb-1 block text-sm font-medium text-slate-700">

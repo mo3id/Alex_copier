@@ -290,7 +290,7 @@ export default function CompaniesPage() {
       )}
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("companies.editCompany") : t("companies.addCompany")} wide>
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {(
             [
               ["name", t("companies.legalName")],

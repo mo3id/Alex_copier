@@ -306,7 +306,7 @@ export default function ServiceRequestsPage() {
       />
 
       <FormModal open={showForm} onClose={() => setShowForm(false)} title={t("serviceRequests.newRequest")}>
-        <form onSubmit={handleCreate} className="space-y-4">
+        <form noValidate onSubmit={handleCreate} className="space-y-4">
           <SelectWithAdd
             label={t("serviceRequests.selectCustomer")}
             value={form.customerId}

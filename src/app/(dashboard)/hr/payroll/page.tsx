@@ -2028,7 +2028,7 @@ export default function ComprehensivePayrollPage() {
           {loadingSettings || !settings ? (
             <PrinterLoader label="جاري تحميل إعدادات وسياسات الشركة..." />
           ) : (
-            <form onSubmit={handleSaveSettings} className="space-y-6">
+            <form noValidate onSubmit={handleSaveSettings} className="space-y-6">
               {/* Account Mapping Warning Banner if incomplete */}
               {mappingValidation && !mappingValidation.isValid && (
                 <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
@@ -2328,7 +2328,7 @@ export default function ComprehensivePayrollPage() {
         onClose={() => setShowCalcModal(false)}
         title="احتساب كشف رواتب شهري جديد"
       >
-        <form onSubmit={handleCalculatePayroll} className="space-y-4">
+        <form noValidate onSubmit={handleCalculatePayroll} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">الشهر *</label>
@@ -2576,7 +2576,7 @@ export default function ComprehensivePayrollPage() {
         }}
         title={editingAdvanceId ? "تعديل السلفة" : "تسجيل وطلب سلفة لموظف مباشرة"}
       >
-        <form onSubmit={(e) => handleRequestAdvance(e)} className="space-y-4">
+        <form noValidate onSubmit={(e) => handleRequestAdvance(e)} className="space-y-4">
           <RuleWarningBanner
             messages={ruleWarn?.kind === "advance" ? ruleWarn.messages : []}
             busy={ruleBusy}
@@ -2852,7 +2852,7 @@ export default function ComprehensivePayrollPage() {
         onClose={() => { setShowBonusModal(false); setRuleWarn(null); }}
         title="إضافة مكافأة أو حافز لموظف"
       >
-        <form onSubmit={(e) => handleCreateBonus(e)} className="space-y-4">
+        <form noValidate onSubmit={(e) => handleCreateBonus(e)} className="space-y-4">
           <RuleWarningBanner
             messages={ruleWarn?.kind === "bonus" ? ruleWarn.messages : []}
             busy={ruleBusy}
@@ -2990,7 +2990,7 @@ export default function ComprehensivePayrollPage() {
         onClose={() => { setShowPenaltyModal(false); setRuleWarn(null); }}
         title="تسجيل جزاء أو خصم إداري لموظف"
       >
-        <form onSubmit={(e) => handleCreatePenalty(e)} className="space-y-4">
+        <form noValidate onSubmit={(e) => handleCreatePenalty(e)} className="space-y-4">
           <RuleWarningBanner
             messages={ruleWarn?.kind === "penalty" ? ruleWarn.messages : []}
             busy={ruleBusy}

@@ -322,7 +322,7 @@ export default function InvestorStatementModal({
 
       {/* Inline Add Custom Profit Form */}
       {showAddProfit && (
-        <form
+        <form noValidate
           onSubmit={handleSaveCustomProfit}
           className="mb-4 rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2.5 text-xs"
         >

@@ -2182,7 +2182,7 @@ export default function TreasuryPage() {
               </button>
             </div>
             {errorMsg && <div className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</div>}
-            <form onSubmit={handleTransferSubmit} className="space-y-3.5">
+            <form noValidate onSubmit={handleTransferSubmit} className="space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">الشركة</label>
                 <select
@@ -2301,7 +2301,7 @@ export default function TreasuryPage() {
               </button>
             </div>
             {errorMsg && <div className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</div>}
-            <form onSubmit={handleAddTreasury} className="space-y-3.5">
+            <form noValidate onSubmit={handleAddTreasury} className="space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">الشركة</label>
                 <select

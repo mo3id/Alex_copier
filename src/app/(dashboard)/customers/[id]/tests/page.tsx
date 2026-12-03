@@ -480,7 +480,7 @@ export default function CustomerTestsPage() {
 
       {/* Inline add panel — a section in the page, not a popup */}
       {showAdd && canWrite && (
-        <form
+        <form noValidate
           onSubmit={handleSave}
           className="rounded-xl border border-violet-200 bg-violet-50/50 p-4"
         >

@@ -216,7 +216,7 @@ export default function RecordInvestorPaymentModal({
           : `صرف دفعة من الأرباح — ${investor.name}`
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
+      <form noValidate onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
         {/* Profit Balance Preview Card */}
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 space-y-2.5">
           <div className="flex items-center justify-between flex-wrap gap-2">

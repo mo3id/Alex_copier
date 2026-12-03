@@ -504,7 +504,7 @@ export default function ReturnsPage() {
       </div>
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); resetForm(); }} title={t("returns.addReturn")} wide>
-        <form onSubmit={handleCreate} className="space-y-4">
+        <form noValidate onSubmit={handleCreate} className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-gray-700">{t("common.company")}</label>

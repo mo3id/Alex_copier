@@ -702,7 +702,7 @@ export default function PurchasesPage() {
       />
 
       <FormModal open={showForm} onClose={resetOrderForm} title={editingId ? "تعديل فاتورة شراء" : t("purchases.addOrder")} wide>
-        <form onSubmit={handleCreate} className="space-y-5">
+        <form noValidate onSubmit={handleCreate} className="space-y-5">
           <div className="flex items-center justify-between rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-purple-700">
             <span className="text-sm font-bold">{editingId ? "تعديل فاتورة شراء" : t("purchases.addOrder")}</span>
             <span className="text-xs opacity-80">{editingId ? "تعديل" : "إضافة جديدة"}</span>
@@ -1477,7 +1477,7 @@ export default function PurchasesPage() {
 
       {showIcForm && editingIc && (
         <FormModal open={showIcForm} onClose={() => { setShowIcForm(false); setEditingIc(null); }} title="تعديل فاتورة داخلية" wide>
-          <form onSubmit={handleInterSave} className="space-y-5">
+          <form noValidate onSubmit={handleInterSave} className="space-y-5">
             <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-indigo-700">
               <span className="text-sm font-bold">تعديل فاتورة داخلية</span>
               <span className="text-xs opacity-80">تعديل</span>

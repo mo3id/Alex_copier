@@ -773,7 +773,7 @@ export default function CopierTestsPage() {
         title={editing ? t("copierTests.editTest") : t("copierTests.recordTest")}
         wide
       >
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {formError && (
             <div className="md:col-span-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {formError}

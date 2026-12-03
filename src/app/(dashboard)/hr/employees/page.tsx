@@ -504,7 +504,7 @@ function EmployeesContent() {
           title={editingEmployee ? t("hr.employees.editTitle") : t("hr.employees.addTitle")}
           xl
         >
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit} className="space-y-4">
             {formError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-sm font-medium">
                 {formError}
