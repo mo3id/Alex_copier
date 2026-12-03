@@ -730,6 +730,8 @@
     "paymentMethod": "طريقة الدفع",
     "paymentStatus": "حالة الدفع",
     "selectCustomer": "اختر العميل",
+    "selectCompanyFirst": "اختر الشركة أولاً لعرض المنتجات",
+    "selectCompanyFirstShort": "اختر الشركة أولاً",
     "creditNotice": "العميل له رصيد تحت الحساب وسيُخصم من الفاتورة",
     "orderType": "نوع الطلب",
     "machineSale": "بيع جهاز",

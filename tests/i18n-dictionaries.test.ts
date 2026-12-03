@@ -19,4 +19,11 @@ describe("i18n dictionary parity", () => {
     expect(arKeys.filter((key) => !enKeys.includes(key))).toEqual([]);
     expect(enKeys.filter((key) => !arKeys.includes(key))).toEqual([]);
   });
+
+  it("defines the sales company prompt in both locales and keeps the products title localized", () => {
+    expect(ar.sales.selectCompanyFirstShort).toBe("اختر الشركة أولاً");
+    expect(en.sales.selectCompanyFirstShort).toBe("Select the company first");
+    expect(ar.products.title).toBe("المنتجات وقطع الغيار");
+    expect(en.products.title).toBe("Products & Spare Parts");
+  });
 });

@@ -737,6 +737,8 @@
     "paymentMethod": "Payment Method",
     "paymentStatus": "Payment Status",
     "selectCustomer": "Select Customer",
+    "selectCompanyFirst": "Select a company first to show its products.",
+    "selectCompanyFirstShort": "Select the company first",
     "creditNotice": "This customer has under-account credit and it will be deducted from this invoice",
     "orderType": "Order Type",
     "machineSale": "Machine Sale",
