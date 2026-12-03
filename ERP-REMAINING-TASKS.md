@@ -34,7 +34,7 @@ The user confirmed T1–T8 were completed before this run. Their existing local 
 | [x] | T16 | QA-10/11/12/13/14/16, R2-03/R2-08, R2-04: product title/stats; supplier required/badge; treasury bidi/opening balance; engineer encoding; notifications; product quantity/toggle wording; duplicate warning | 2026-12-03: existing product title/stats refresh and zero-credit hiding verified; supplier company is marked/validated; treasury name direction and opening balance are explicit; engineer punctuation/currency fixed; disabled notifications are hidden; product edit quantity, status confirmation, and same-company duplicate warning implemented. TypeScript and focused tests pass. |
 | [x] | T17 | BUG-13/16/18/19/20: overdraft warning consistency; statement refresh/date; voucher ordering/labels; advance carry-over; dead constant | 2026-12-03: treasury blocks match `allowNegative`; edits refresh current voucher descriptions; list orders by `createdAt` and shows company; carry-over is printed; `NEGATIVE_NET` is consumed by payroll logic. Treasury/advance/payroll regression tests pass. |
 | [x] | T18 | R2-05/R2-07: accessible dialogs; effect-specific delete text; readable sales/purchase order numbers and consistent actions | 2026-12-03: shared modal/confirm UI already supplies dialog roles and labels; sale/purchase deletes now explain stock, treasury, and balance effects; order references use SO/PO prefixes. Unit coverage added for order references. |
-| [x] | T19 | Update guides page; run full build, type check, lint, and test suite; review changes and push to GitHub | 2026-12-03: guides updated; production build, TypeScript, lint (0 errors), and full test suite pass. T1-T8 changes are present in the reviewed working tree. Final staged diff check passes; committing and pushing now. |
+| [x] | T19 | Update guides page; run full build, type check, lint, and test suite; review changes and push to GitHub | 2026-12-03: guides updated; production build, TypeScript, lint (0 errors), and full test suite pass. T1-T8 changes are present in the reviewed working tree. Final diff check passed; commit 36412d6 pushed to origin/main. |
 
 ## Final release checklist
 
@@ -45,4 +45,4 @@ The user confirmed T1–T8 were completed before this run. Their existing local 
 - [x] Type check passes.
 - [x] Lint passes.
 - [x] Full test suite passes.
-- [ ] Review `git diff`, commit completed changes, and push to the configured GitHub remote.
+- [x] Review `git diff`, commit completed changes, and push to the configured GitHub remote (commit 36412d6).
