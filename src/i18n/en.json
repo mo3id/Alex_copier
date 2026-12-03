@@ -670,7 +670,8 @@
       "total": "Total Contracts",
       "active": "Active Contracts",
       "expiringSoon": "Expiring in 30 Days",
-      "activeValue": "Active Contracts Value"
+      "activeValue": "Active Contracts Value",
+      "noValuesEntered": "No contract values entered yet"
     }
   },
   "purchases": {
@@ -1123,6 +1124,7 @@
     "visitsCount": "Visits",
     "profitMargin": "Margin",
     "totalContractValue": "Total contract value",
+    "noContractValuesEntered": "No contract values entered yet",
     "engineer": "Engineer",
     "linkedAccount": "Linked account",
     "noLinkedAccount": "No linked account",

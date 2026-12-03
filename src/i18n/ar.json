@@ -663,7 +663,8 @@
       "total": "إجمالي العقود",
       "active": "عقود نشطة",
       "expiringSoon": "تنتهي خلال 30 يوم",
-      "activeValue": "قيمة العقود النشطة"
+      "activeValue": "قيمة العقود النشطة",
+      "noValuesEntered": "لم تُدخل قيم العقود بعد"
     }
   },
   "purchases": {
@@ -1116,6 +1117,7 @@
     "visitsCount": "الزيارات",
     "profitMargin": "هامش الربح",
     "totalContractValue": "إجمالي قيمة العقد",
+    "noContractValuesEntered": "لم تُدخل قيم للعقود بعد",
     "engineer": "المهندس",
     "linkedAccount": "الحساب المرتبط",
     "noLinkedAccount": "لا يوجد حساب مرتبط",

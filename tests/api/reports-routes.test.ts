@@ -147,6 +147,17 @@ describe("report routes — envelope", () => {
       expect.objectContaining({ where: { status: "INITIAL", direction: "SUBTRACTION" } }),
     );
   });
+
+  it("reports how many contracts actually have a value entered", async () => {
+    mocks.prisma.contract.count.mockImplementation(async (args?: { where?: unknown }) => args?.where ? 0 : 373);
+    mocks.prisma.contract.aggregate.mockResolvedValue({ _sum: { value: 0 } });
+
+    const res = await overview();
+    const body = await res.json();
+
+    expect(body.summary).toMatchObject({ totalContracts: 373, totalContractValue: 0, contractsWithValue: 0 });
+    expect(mocks.prisma.contract.count).toHaveBeenCalledWith({ where: { value: { gt: 0 } } });
+  });
 });
 
 describe("report routes — each report only loads its own tables", () => {

@@ -404,6 +404,7 @@ export async function loadSparePartMatrix(): Promise<SparePartRow[]> {
 export interface ReportsOverview {
   totalContracts: number;
   totalContractValue: number;
+  contractsWithValue: number;
   totalEngineers: number;
   totalOpenServiceRequests: number;
   netCash: number;
@@ -418,8 +419,9 @@ export interface ReportsOverview {
  * per-report endpoints serve the detail.
  */
 export async function loadReportsOverview(): Promise<ReportsOverview> {
-  const [contracts, contractValue, engineers, openRequests, cash, warranties] = await Promise.all([
+  const [contracts, contractsWithValue, contractValue, engineers, openRequests, cash, warranties] = await Promise.all([
     prisma.contract.count(),
+    prisma.contract.count({ where: { value: { gt: 0 } } }),
     prisma.contract.aggregate({ _sum: { value: true } }),
     prisma.engineer.count(),
     prisma.serviceRequest.count({ where: { status: { in: OPEN_REQUEST_STATUSES } } }),
@@ -430,6 +432,7 @@ export async function loadReportsOverview(): Promise<ReportsOverview> {
   return {
     totalContracts: contracts,
     totalContractValue: Number(contractValue._sum.value ?? 0),
+    contractsWithValue,
     totalEngineers: engineers,
     totalOpenServiceRequests: openRequests,
     netCash: cash.netCash,

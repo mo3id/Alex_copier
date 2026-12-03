@@ -9,3 +9,7 @@ export function sumActiveContractValue(contracts: ContractMetricRow[]): number {
     0,
   );
 }
+
+export function hasEnteredContractValues(values: (number | null | undefined)[]): boolean {
+  return values.some((value) => Number(value) > 0);
+}

@@ -11,6 +11,7 @@ import { moneyFormatter, numberFormatter } from "@/components/reports/format";
 interface Overview {
   totalContracts: number;
   totalContractValue: number;
+  contractsWithValue: number;
   totalEngineers: number;
   totalOpenServiceRequests: number;
   netCash: number;
@@ -20,6 +21,7 @@ interface Overview {
 const EMPTY: Overview = {
   totalContracts: 0,
   totalContractValue: 0,
+  contractsWithValue: 0,
   totalEngineers: 0,
   totalOpenServiceRequests: 0,
   netCash: 0,
@@ -84,7 +86,7 @@ export default function ReportsPage() {
 
   const cards = [
     { label: t("reports.totalContracts"), value: numberFormatter(overview.totalContracts, locale), accent: "bg-blue-50 text-blue-700" },
-    { label: t("reports.totalContractValue"), value: moneyFormatter(overview.totalContractValue, locale), accent: "bg-sky-50 text-sky-700" },
+    { label: t("reports.totalContractValue"), value: overview.contractsWithValue > 0 ? moneyFormatter(overview.totalContractValue, locale) : t("reports.noContractValuesEntered"), accent: "bg-sky-50 text-sky-700" },
     { label: t("reports.totalEngineers"), value: numberFormatter(overview.totalEngineers, locale), accent: "bg-violet-50 text-violet-700" },
     { label: t("reports.netCash"), value: moneyFormatter(overview.netCash, locale), accent: "bg-amber-50 text-amber-700" },
   ];
