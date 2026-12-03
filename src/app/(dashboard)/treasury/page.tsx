@@ -35,6 +35,7 @@ import {
   MoreHorizontal,
   CheckCircle2,
   Sparkles,
+  Pencil,
 } from "lucide-react";
 
 interface TreasuryItem {
@@ -68,6 +69,14 @@ interface TreasuryTxItem {
   description: string;
   partyType: string;
   reversedTransactionId: string | null;
+  isReversed?: boolean;
+  reversedByVoucherNumber?: string | null;
+  isDeleted?: boolean;
+  deleteReason?: string | null;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
+  editedAt?: string | null;
+  editedBy?: string | null;
   treasury?: { id: string; name: string; code: string; type: string; currency: string };
   company?: { id: string; name: string; nameAr: string | null };
   customer?: { id: string; name: string } | null;
@@ -86,6 +95,17 @@ interface TreasuryTxItem {
   employeePaymentKind?: "SALARY" | "ADVANCE" | "LOAN" | null;
   expenseCategory?: { id: string; name: string } | null;
   createdByUser?: { id: string; name: string } | null;
+}
+
+interface TreasuryAuditItem {
+  id: string;
+  action: string;
+  actorId: string;
+  actorName?: string | null;
+  reason?: string | null;
+  oldValues?: unknown;
+  newValues?: unknown;
+  createdAt: string;
 }
 
 interface SimpleOption {
@@ -194,6 +214,14 @@ export default function TreasuryPage() {
   const [search, setSearch] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [includeDeleted, setIncludeDeleted] = useState(false);
+  const [editTx, setEditTx] = useState<TreasuryTxItem | null>(null);
+  const [editReason, setEditReason] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editTreasuryId, setEditTreasuryId] = useState("");
+  const [editAudits, setEditAudits] = useState<TreasuryAuditItem[]>([]);
 
   // Reference lists for modals
   const [customers, setCustomers] = useState<SimpleOption[]>([]);
@@ -359,6 +387,7 @@ export default function TreasuryPage() {
       if (search.trim()) txParams.set("search", search.trim());
       if (fromDate) txParams.set("from", fromDate);
       if (toDate) txParams.set("to", toDate);
+      if (includeDeleted) txParams.set("includeDeleted", "true");
 
       // Fetch all accessible treasuries once per refresh so switching tabs or
       // picking a different company inside Voucher/Transfer modals always has
@@ -384,7 +413,7 @@ export default function TreasuryPage() {
         setLoading(false);
       }
     }
-  }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate]);
+  }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate, includeDeleted]);
 
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["treasury", "expenses", "settlements", "hr"]);
 
@@ -784,7 +813,7 @@ export default function TreasuryPage() {
   };
 
   const handleReverse = async (tx: TreasuryTxItem) => {
-    const reason = window.prompt(`سبب عكس الإذن ${tx.voucherNumber} (اختياري):`) ?? "";
+    const reason = window.prompt(`سبب عكس السند ${tx.voucherNumber} (اختياري):`) ?? "";
     try {
       const res = await fetch(`/api/treasury/transactions/${tx.id}`, {
         method: "POST",
@@ -792,25 +821,71 @@ export default function TreasuryPage() {
         body: JSON.stringify({ action: "reverse", reason }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "تعذر عكس الإذن");
-        return;
+      if (!res.ok) { toastError(data.error || "تعذر عكس السند"); return; }
+      fetchData();
+      const trRes = await fetch(isGroupManager ? "/api/treasury?companyId=all" : `/api/treasury?companyId=${encodeURIComponent(companyId)}`);
+      if (trRes.ok) { const d = await trRes.json(); setAllTreasuries(Array.isArray(d) ? d : []); }
+      toastSuccess("تم عكس السند بنجاح");
+    } catch { toastError("حدث خطأ أثناء الاتصال بالخادم"); }
+  };
+
+  const openEditTx = async (tx: TreasuryTxItem) => {
+    setEditTx(tx);
+    setEditAmount(String(tx.amount));
+    setEditDate(new Date(tx.transactionDate).toISOString().slice(0,10));
+    setEditDesc(tx.description || "");
+    setEditTreasuryId(tx.treasuryId);
+    setEditReason("");
+    setEditAudits([]);
+    try { const r = await fetch("/api/treasury/transactions/" + tx.id); if (r.ok) { const d = await r.json(); setEditAudits(Array.isArray(d.audits)?d.audits:[]); } } catch {}
+  };
+
+  const handleEditTx = async () => {
+    if (!editTx) return;
+    if (!editReason.trim()) { alert("سبب التعديل مطلوب"); return; }
+    try {
+      const res = await fetch(`/api/treasury/transactions/${editTx.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: Number(editAmount), transactionDate: editDate, description: editDesc, treasuryId: editTreasuryId, reason: editReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) { alert(data.error || "تعذر تعديل السند"); return; }
+      setEditTx(null);
+      fetchData();
+      const trRes = await fetch(isGroupManager ? "/api/treasury?companyId=all" : `/api/treasury?companyId=${encodeURIComponent(companyId)}`);
+      if (trRes.ok) { const d = await trRes.json(); setAllTreasuries(Array.isArray(d) ? d : []); }
+      if (data?.id && data.id !== editTx.id && data.voucherNumber) {
+        toastSuccess(`تم عكس السند القديم وإنشاء السند ${data.voucherNumber} بنجاح`);
+      } else {
+        toastSuccess("تم تعديل السند بنجاح");
       }
-      await fetchData();
-      notifyDataChanged([
-        "treasury",
-        "hr",
-        "expenses",
-        "settlements",
-        "customers",
-        "suppliers",
-        "contracts",
-        "investors",
-      ]);
-      toastSuccess("تم عكس الإذن بنجاح");
-    } catch {
-      alert("حدث خطأ أثناء عكس الإذن");
-    }
+    } catch { alert("حدث خطأ أثناء تعديل السند"); }
+  };
+
+  const handleDeleteTx = async (tx: TreasuryTxItem) => {
+    const reason = window.prompt(`سبب حذف السند ${tx.voucherNumber}:`);
+    if (reason === null) return;
+    if (!reason.trim()) { alert("سبب الحذف مطلوب"); return; }
+    const ok = await confirmAction({
+      title: "حذف السند",
+      message: `هل تريد حذف السند ${tx.voucherNumber}؟ سيظهر كمحذوف في السجل مع حفظ السبب والمنفذ، ولن يؤثر على الرصيد الحالي.`,
+      confirmLabel: "حذف",
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/treasury/transactions/${tx.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) { alert(data.error || "تعذر حذف السند"); return; }
+      fetchData();
+      const trRes = await fetch(isGroupManager ? "/api/treasury?companyId=all" : `/api/treasury?companyId=${encodeURIComponent(companyId)}`);
+      if (trRes.ok) { const d = await trRes.json(); setAllTreasuries(Array.isArray(d) ? d : []); }
+      toastSuccess("تم حذف السند بنجاح");
+    } catch { alert("حدث خطأ أثناء حذف السند"); }
   };
 
   const getExport = useCallback(
@@ -1130,6 +1205,15 @@ export default function TreasuryPage() {
           onChange={(e) => setToDate(e.target.value)}
           className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         />
+        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600">
+          <input
+            type="checkbox"
+            checked={includeDeleted}
+            onChange={(e) => setIncludeDeleted(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300"
+          />
+          عرض المحذوفة
+        </label>
       </div>
 
       {/* Ledger Table */}
@@ -1161,9 +1245,29 @@ export default function TreasuryPage() {
                 {transactions.map((tx) => {
                   const partyName = partyDisplayName(tx);
                   return (
-                    <tr key={tx.id} className="hover:bg-slate-50/70">
+                    <tr
+                      key={tx.id}
+                      className={`${tx.isDeleted ? "bg-rose-50/40 text-slate-400" : "hover:bg-slate-50/70"}`}
+                    >
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-800">
-                        {tx.voucherNumber}
+                        <div className="flex items-center gap-1.5">
+                          <span>{tx.voucherNumber}</span>
+                          {tx.isDeleted && (
+                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                              محذوف
+                            </span>
+                          )}
+                          {tx.isReversed && !tx.isDeleted && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                              معكوس
+                            </span>
+                          )}
+                          {tx.reversedTransactionId && !tx.isDeleted && (
+                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                              سند عكسي
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">
                         {new Date(tx.transactionDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US")}
@@ -1188,8 +1292,8 @@ export default function TreasuryPage() {
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-700">{partyName}</td>
-                      <td className="max-w-xs truncate px-4 py-3 text-slate-600" title={tx.description}>
-                        {tx.description}
+                      <td className="max-w-xs truncate px-4 py-3 text-slate-600" title={tx.isDeleted ? tx.deleteReason || tx.description : tx.description}>
+                        {tx.isDeleted ? `محذوف: ${tx.deleteReason || tx.description}` : tx.description}
                       </td>
                       <td
                         className={`whitespace-nowrap px-4 py-3 text-end font-bold ${
@@ -1212,7 +1316,17 @@ export default function TreasuryPage() {
                           >
                             <Printer className="h-4 w-4" />
                           </button>
-                          {canEdit && tx.status === "POSTED" && !tx.reversedTransactionId && (
+                          {canEdit && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
+                            <button
+                              type="button"
+                              onClick={() => openEditTx(tx)}
+                              title="تعديل السند"
+                              className="rounded-lg p-1.5 text-sky-600 hover:bg-sky-50"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          )}
+                          {canAdd && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             <button
                               type="button"
                               onClick={() => handleReverse(tx)}
@@ -1220,6 +1334,16 @@ export default function TreasuryPage() {
                               className="rounded-lg p-1.5 text-amber-600 hover:bg-amber-50"
                             >
                               <RotateCcw className="h-4 w-4" />
+                            </button>
+                          )}
+                          {canDelete && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTx(tx)}
+                              title="حذف السند"
+                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-4 w-4" />
                             </button>
                           )}
                         </div>
@@ -2190,6 +2314,37 @@ export default function TreasuryPage() {
         </div>
       )}
 
+      {editTx && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">تعديل السند {editTx.voucherNumber}</h2>
+              <button type="button" onClick={() => setEditTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="space-y-3">
+              <div><label className="text-xs font-medium text-slate-600">المبلغ</label><input type="number" value={editAmount} onChange={(e)=>setEditAmount(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="text-xs font-medium text-slate-600">التاريخ</label><input type="date" value={editDate} onChange={(e)=>setEditDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="text-xs font-medium text-slate-600">الخزينة</label><select value={editTreasuryId} onChange={(e)=>setEditTreasuryId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{treasuries.map(tr => <option key={tr.id} value={tr.id}>{tr.name}</option>)}</select></div>
+              <div><label className="text-xs font-medium text-slate-600">البيان</label><input value={editDesc} onChange={(e)=>setEditDesc(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="text-xs font-medium text-slate-600">سبب التعديل (إجباري)</label><textarea value={editReason} onChange={(e)=>setEditReason(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" rows={2} /></div>
+              <div className="flex gap-2 justify-end"><button type="button" onClick={()=>setEditTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>{!editTx.isDeleted && !editTx.reversedTransactionId && !editTx.isReversed && canEdit && editTx.status === "POSTED" ? <button type="button" onClick={handleEditTx} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white">حفظ التعديل</button> : null}</div>
+              <div className="border-t pt-3">
+                <div className="text-sm font-semibold text-slate-800 mb-2">سجل التعديلات</div>
+                {editAudits.length === 0 ? <div className="text-xs text-slate-500">لا توجد تعديلات سابقة.</div> : (
+                  <div className="space-y-2 max-h-48 overflow-auto">{editAudits.map((a)=>(
+                    <div key={a.id} className="rounded-lg bg-slate-50 p-2 text-xs">
+                      <div className="font-semibold">{a.action} - {new Date(a.createdAt).toLocaleString("ar-EG")}</div>
+                      <div>المنفذ: {a.actorName || a.actorId} {a.reason ? "| السبب: " + a.reason : ""}</div>
+                      <div className="text-slate-500 break-all">قبل: {JSON.stringify(a.oldValues||{})}</div>
+                      <div className="text-slate-500 break-all">بعد: {JSON.stringify(a.newValues||{})}</div>
+                    </div>
+                  ))}</div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Printable Voucher Modal */}
       {printTx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

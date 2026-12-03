@@ -77,7 +77,7 @@ async function DELETE__raw(
   const { id } = await params;
   const existing = await prisma.treasury.findUnique({
     where: { id },
-    include: { _count: { select: { transactions: true } } },
+    include: { _count: { select: { transactions: { where: { isDeleted: false } } } } },
   });
   if (!existing) {
     return NextResponse.json({ error: "الخزينة غير موجودة", code: "TREASURY_NOT_FOUND" }, { status: 404 });

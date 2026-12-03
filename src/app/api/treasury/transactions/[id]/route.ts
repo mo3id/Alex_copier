@@ -3,7 +3,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany } from "@/lib/company-scope";
-import { TreasuryError, reverseTreasuryTransaction } from "@/lib/treasury";
+import { TreasuryError, reverseTreasuryTransaction, softDeleteTreasuryTransaction, editTreasuryTransaction, writeTreasuryAudit } from "@/lib/treasury";
 
 async function GET__raw(
   _request: Request,
@@ -53,7 +53,35 @@ async function GET__raw(
     return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
   }
 
-  return NextResponse.json(tx);
+  const reversal = await prisma.treasuryTransaction.findFirst({
+    where: { reversedTransactionId: id, isDeleted: false },
+    select: { id: true, voucherNumber: true },
+  });
+
+  const auditRows = await prisma.treasuryTransactionAudit.findMany({
+    where: { transactionId: id },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+  const actorIds = [...new Set(auditRows.map((a) => a.actorId))];
+  const actors = actorIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: actorIds } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const actorNames = new Map(actors.map((a) => [a.id, a.name]));
+  const audits = auditRows.map((a) => ({
+    ...a,
+    actorName: actorNames.get(a.actorId) || a.actorId,
+  }));
+
+  return NextResponse.json({
+    ...tx,
+    isReversed: Boolean(reversal),
+    reversedByVoucherNumber: reversal?.voucherNumber ?? null,
+    audits,
+  });
 }
 
 async function POST__raw(
@@ -87,15 +115,87 @@ async function POST__raw(
 
     if (action === "reverse") {
       if (body.reason !== undefined && typeof body.reason !== "string") {
-        return NextResponse.json({ error: "سبب الإلغاء يجب أن يكون نصاً", code: "INVALID_REASON" }, { status: 400 });
+        return NextResponse.json({ error: "سبب العكس يجب أن يكون نصاً", code: "INVALID_REASON" }, { status: 400 });
       }
-      const reversal = await prisma.$transaction((tx) =>
-        reverseTreasuryTransaction(tx, id, actor.id, body.reason?.trim()),
-      );
+      const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      const reversal = await prisma.$transaction(async (tx) => {
+        const rev = await reverseTreasuryTransaction(tx, id, actor.id, reason);
+        await writeTreasuryAudit(tx, {
+          transactionId: id,
+          companyId: existing.companyId,
+          action: "REVERSE",
+          actorId: actor.id,
+          reason: reason || null,
+          oldValues: { status: "POSTED" },
+          newValues: { reversalVoucherNumber: (rev as { voucherNumber?: string }).voucherNumber },
+        });
+        return rev;
+      });
       return NextResponse.json(reversal, { status: 201 });
     }
 
-    return NextResponse.json({ error: "إجراء غير مدعوم", code: "INVALID_ACTION" }, { status: 400 });
+    return NextResponse.json({ error: "إجراء غير معروف", code: "INVALID_ACTION" }, { status: 400 });
+  } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    throw error;
+  }
+}
+
+async function PATCH__raw(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const actor = await requireAction("treasury", "edit");
+  if (!actor) {
+    const authed = await requireAuth();
+    return NextResponse.json(
+      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+      { status: authed ? 403 : 401 },
+    );
+  }
+  try {
+    const { id } = await params;
+    const body = await request.json().catch(() => ({}));
+    const existing = await prisma.treasuryTransaction.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!existing) return NextResponse.json({ error: "الحركة غير موجودة", code: "NOT_FOUND" }, { status: 404 });
+    if (!canActInTreasuryCompany(actor, existing.companyId)) {
+      return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
+    }
+    const updated = await prisma.$transaction((tx) => editTreasuryTransaction(tx, id, actor.id, body));
+    return NextResponse.json(updated);
+  } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    throw error;
+  }
+}
+
+async function DELETE__raw(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const actor = await requireAction("treasury", "delete");
+  if (!actor) {
+    const authed = await requireAuth();
+    return NextResponse.json(
+      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+      { status: authed ? 403 : 401 },
+    );
+  }
+  try {
+    const { id } = await params;
+    const body = await request.json().catch(() => ({}));
+    const reason = typeof body.reason === "string" ? body.reason : "";
+    const existing = await prisma.treasuryTransaction.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!existing) return NextResponse.json({ error: "الحركة غير موجودة", code: "NOT_FOUND" }, { status: 404 });
+    if (!canActInTreasuryCompany(actor, existing.companyId)) {
+      return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
+    }
+    const deleted = await prisma.$transaction((tx) => softDeleteTreasuryTransaction(tx, id, actor.id, reason));
+    return NextResponse.json({ ok: true, transaction: deleted });
   } catch (error) {
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
@@ -106,4 +206,5 @@ async function POST__raw(
 
 export const GET = withApiErrors(GET__raw);
 export const POST = withApiErrors(POST__raw);
-
+export const PATCH = withApiErrors(PATCH__raw);
+export const DELETE = withApiErrors(DELETE__raw);

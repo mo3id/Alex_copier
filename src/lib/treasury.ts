@@ -448,7 +448,7 @@ export async function postTreasuryTransaction(
         }
         const employee = await tx.employee.findUnique({
           where: { id: input.employeeId },
-          select: { id: true, companyId: true },
+          select: { id: true, companyId: true, baseSalary: true },
         });
         if (!employee) {
           throw new TreasuryError("الموظف غير موجود", "EMPLOYEE_NOT_FOUND", 404);
@@ -531,6 +531,58 @@ export async function postTreasuryTransaction(
               select: { id: true },
             });
             autoAdvanceId = created.id;
+            const advSchedApi = (tx as unknown as {
+              employeeAdvanceSchedule?: {
+                aggregate: (args: unknown) => Promise<{ _sum: { amount: number | null } }>;
+                createMany: (args: unknown) => Promise<unknown>;
+              };
+            }).employeeAdvanceSchedule;
+            if (advSchedApi?.aggregate && advSchedApi?.createMany) {
+              const salary = Math.max(0, Number(employee.baseSalary || 0));
+              if (salary <= 0) {
+                await advSchedApi.createMany({
+                  data: [{ advanceId: created.id, companyId: input.companyId, employeeId: input.employeeId, month: deductMonth, year: deductYear, amount, status: "PENDING" }],
+                });
+              } else {
+                const schedules: Array<{ month: number; year: number; amount: number }> = [];
+                let rem = Math.round(amount * 100) / 100;
+                let m = deductMonth;
+                let y = deductYear;
+                let guard = 0;
+                while (rem > 0.005 && guard < 60) {
+                  const existing = await advSchedApi.aggregate({
+                    where: { companyId: input.companyId, employeeId: input.employeeId, month: m, year: y, status: { in: ["PENDING", "DEDUCTED"] } },
+                    _sum: { amount: true },
+                  });
+                  const used = Math.round(Number(existing?._sum?.amount || 0) * 100) / 100;
+                  const avail = Math.max(0, Math.round((salary - used) * 100) / 100);
+                  const alloc = Math.round(Math.min(rem, avail) * 100) / 100;
+                  if (alloc > 0.005) {
+                    schedules.push({ month: m, year: y, amount: alloc });
+                    rem = Math.round((rem - alloc) * 100) / 100;
+                  }
+                  if (m === 12) { m = 1; y += 1; } else { m += 1; }
+                  guard += 1;
+                }
+                if (rem > 0.005) {
+                  if (schedules.length === 0) schedules.push({ month: deductMonth, year: deductYear, amount: rem });
+                  else schedules[schedules.length - 1].amount = Math.round((schedules[schedules.length - 1].amount + rem) * 100) / 100;
+                }
+                if (schedules.length > 0) {
+                  await advSchedApi.createMany({
+                    data: schedules.map((s) => ({
+                      advanceId: created.id,
+                      companyId: input.companyId,
+                      employeeId: input.employeeId!,
+                      month: s.month,
+                      year: s.year,
+                      amount: s.amount,
+                      status: "PENDING",
+                    })),
+                  });
+                }
+              }
+            }
           }
         } else if (paymentKind === "LOAN") {
           if (input.loanId) {
@@ -854,6 +906,12 @@ export async function reverseTreasuryTransaction(
   if (!original) {
     throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
   }
+  if (original.isDeleted) {
+    throw new TreasuryError("لا يمكن عكس حركة محذوفة", "TX_DELETED", 409);
+  }
+  if (original.reversedTransactionId) {
+    throw new TreasuryError("لا يمكن عكس سند عكسي. استخدم السند الأصلي.", "TX_IS_REVERSAL", 409);
+  }
   if (original.status !== "POSTED") {
     throw new TreasuryError("يمكن عكس الحركات المرحّلة فقط", "TX_NOT_POSTED", 400);
   }
@@ -937,6 +995,9 @@ export async function reverseTreasuryTransaction(
             ? { reason: `${advance.reason} [ملغاة: ${reason.trim()}]` }
             : {}),
         },
+      });
+      await (tx as unknown as { employeeAdvanceSchedule?: { deleteMany: (args: unknown) => Promise<unknown> } }).employeeAdvanceSchedule?.deleteMany({
+        where: { advanceId: original.advanceId, status: "PENDING" },
       });
     } else if (original.voucherType === "RECEIPT") {
       if (advance?.payrollItemId) {
@@ -1027,3 +1088,432 @@ export async function reverseTreasuryTransaction(
   });
 }
 
+
+
+export type TreasuryAuditAction = "EDIT" | "DELETE" | "REVERSE";
+
+export async function writeTreasuryAudit(
+  tx: PrismaTx,
+  data: { transactionId: string; companyId: string; action: TreasuryAuditAction; actorId: string; reason?: string | null; oldValues?: unknown; newValues?: unknown },
+) {
+  await (tx as unknown as { treasuryTransactionAudit: { create: (args: unknown) => Promise<unknown> } }).treasuryTransactionAudit.create({
+    data: {
+      transactionId: data.transactionId,
+      companyId: data.companyId,
+      action: data.action,
+      actorId: data.actorId,
+      reason: data.reason ?? null,
+      oldValues: data.oldValues ?? null,
+      newValues: data.newValues ?? null,
+    },
+  });
+}
+
+async function lockTreasuryTransaction(tx: PrismaTx, transactionId: string) {
+  try {
+    if (typeof tx.$queryRaw === "function") {
+      await tx.$queryRaw`SELECT "id" FROM "TreasuryTransaction" WHERE "id" = ${transactionId} FOR UPDATE`;
+    }
+  } catch {
+    // The row-lock is a safety measure for concurrent edits; legacy/test clients may not support it.
+  }
+}
+
+function assertTreasuryTxMutable(
+  txRow: { isDeleted?: boolean; status?: string; reversedTransactionId?: string | null } | null,
+  action: "تعديل" | "حذف",
+): asserts txRow is { isDeleted?: boolean; status?: string; reversedTransactionId?: string | null } {
+  if (!txRow) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
+  if (txRow.isDeleted) throw new TreasuryError(`لا يمكن ${action} حركة محذوفة`, "TX_DELETED", 409);
+  if (txRow.status === "CANCELLED") throw new TreasuryError(`لا يمكن ${action} حركة ملغاة`, "TX_CANCELLED", 409);
+  if (txRow.reversedTransactionId) throw new TreasuryError(`لا يمكن ${action} سند عكسي. استخدم السند الأصلي للتعديل.`, "TX_IS_REVERSAL", 409);
+}
+
+async function assertNotReversed(tx: PrismaTx, txId: string, action: "تعديل" | "حذف") {
+  const rev = await tx.treasuryTransaction.findUnique({ where: { reversedTransactionId: txId }, select: { id: true, voucherNumber: true } });
+  if (rev) throw new TreasuryError(`لا يمكن ${action} حركة تم عكسها مسبقاً (رقم العكس: ${rev.voucherNumber}). استخدم السند العكسي أو أنشئ سنداً جديداً.`, "ALREADY_REVERSED", 409);
+}
+
+async function assertTreasuryTxNotProcessed(tx: PrismaTx, txRow: { advanceId?: string | null; loanId?: string | null; transactionDate?: Date | string | null; companyId: string }, action: "تعديل" | "حذف") {
+  // advance deducted in payroll
+  if (txRow.advanceId) {
+    const adv = await tx.employeeAdvance.findUnique({ where: { id: txRow.advanceId }, select: { id: true, payrollItemId: true, status: true } });
+    if (adv?.payrollItemId || adv?.status === "COMPLETED") {
+      throw new TreasuryError(`لا يمكن ${action} حركة سلفة تم خصمها أو سدادها في الرواتب. البديل الصحيح: إلغاء السلفة من شاشة السلف/الرواتب أو إنشاء حركة جديدة.`, "ADVANCE_SETTLED", 409);
+    }
+  }
+  // loan deducted in payroll / installments paid
+  if (txRow.loanId) {
+    const paid = await tx.loanInstallment.count({ where: { loanId: txRow.loanId, status: "PAID" } }).catch(() => 0);
+    if (paid > 0) {
+      throw new TreasuryError(`لا يمكن ${action} حركة قرض تم صرف قسط أو أكثر منه. البديل الصحيح: تسوية القرض من شاشة القروض أو إنشاء سند جديد.`, "LOAN_SETTLED", 409);
+    }
+  }
+  // closed period - best effort: check PayrollPeriod LOCKED covering date
+  try {
+    const date = txRow.transactionDate ? new Date(txRow.transactionDate) : null;
+    if (date) {
+      const locked = await (tx as unknown as { payrollPeriod: { findFirst: (args: unknown) => Promise<unknown> } }).payrollPeriod.findFirst({
+        where: {
+          companyId: txRow.companyId,
+          startDate: { lte: date },
+          endDate: { gte: date },
+          PayrollRuns: { some: { status: "LOCKED" } },
+        },
+        select: { id: true },
+      });
+      if (locked) throw new TreasuryError(`لا يمكن ${action} حركة داخل فترة رواتب مقفلة. البديل الصحيح: استخدم سنداً تصحيحياً في الفترة المفتوحة.`, "PERIOD_LOCKED", 409);
+    }
+  } catch (e: unknown) {
+    if (e instanceof TreasuryError) throw e;
+  }
+}
+
+async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseId?: string | null; supplierPaymentId?: string | null; customerPaymentId?: string | null; customerId?: string | null; companyId: string; amount: number; voucherType: string; partyType: string; advanceId?: string | null; employeePaymentKind?: string | null; loanId?: string | null; contractId?: string | null; settlementId?: string | null; purchaseOrderId?: string | null }) {
+  // mirror reverseTreasuryTransaction side-effect undo, but no counter voucher
+  if (original.expenseId) {
+    await tx.expense.deleteMany({ where: { id: original.expenseId } });
+  }
+  if (original.supplierPaymentId) {
+    await tx.supplierPayment.deleteMany({ where: { id: original.supplierPaymentId } });
+  }
+  if (original.customerPaymentId && original.customerId) {
+    await tx.customerPayment.deleteMany({ where: { id: original.customerPaymentId } });
+    await tx.customer.update({ where: { id: original.customerId }, data: { remainingDebt: { increment: original.amount } } });
+    await tx.customerLedger.upsert({
+      where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },
+      update: { balance: { increment: original.amount } },
+      create: { customerId: original.customerId, companyId: original.companyId, balance: original.amount },
+    });
+  } else if (original.voucherType === "PAYMENT" && original.partyType === "CUSTOMER" && original.customerId) {
+    await tx.customer.update({ where: { id: original.customerId }, data: { remainingDebt: { decrement: original.amount } } });
+    await tx.customerLedger.upsert({
+      where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },
+      update: { balance: { decrement: original.amount } },
+      create: { customerId: original.customerId, companyId: original.companyId, balance: -original.amount },
+    });
+  }
+
+  if (original.advanceId && original.employeePaymentKind === "ADVANCE") {
+    const advance = await tx.employeeAdvance.findUnique({ where: { id: original.advanceId }, select: { id: true, status: true, payrollItemId: true, reason: true } });
+    if (original.voucherType === "PAYMENT") {
+      if (advance && (advance.status === "COMPLETED" || advance.payrollItemId)) {
+        throw new TreasuryError("لا يمكن حذف/تعديل سلفة تم خصمها أو سدادها في الرواتب. البديل الصحيح: إلغاء السلفة من شاشة السلف.", "ADVANCE_ALREADY_SETTLED", 409);
+      }
+      await tx.employeeAdvance.update({ where: { id: original.advanceId }, data: { status: "REJECTED", disbursedBy: null, disbursedAt: null, disbursementMethod: null, treasuryAccountId: null } });
+      await (tx as unknown as { employeeAdvanceSchedule: { deleteMany: (args: unknown) => Promise<unknown> } }).employeeAdvanceSchedule.deleteMany({ where: { advanceId: original.advanceId, status: "PENDING" } });
+    } else if (original.voucherType === "RECEIPT") {
+      if (advance?.payrollItemId) throw new TreasuryError("لا يمكن حذف/تعديل سداد سلفة تم خصمها في كشف رواتب. البديل الصحيح: استخدم سنداً تصحيحياً.", "ADVANCE_ALREADY_SETTLED", 409);
+      await tx.employeeAdvance.update({ where: { id: original.advanceId }, data: { status: "APPROVED" } });
+    }
+  }
+
+  if (original.loanId && original.employeePaymentKind === "LOAN") {
+    if (original.voucherType === "RECEIPT") {
+      throw new TreasuryError("لا يمكن حذف/تعديل سند سداد قرض مباشرة من الخزينة. البديل الصحيح: استخدم شاشة القروض أو أنشئ سنداً تصحيحياً.", "LOAN_REPAYMENT_REVERSAL_BLOCKED", 409);
+    }
+    const paidInstallments = await tx.loanInstallment.count({ where: { loanId: original.loanId, status: "PAID" } }).catch(() => 0);
+    if (paidInstallments > 0) throw new TreasuryError("لا يمكن حذف/تعديل قرض تم صرف أحد أقساطه. البديل الصحيح: استخدم شاشة القروض.", "LOAN_HAS_PAID_INSTALLMENTS", 409);
+    await tx.employeeLoan.update({ where: { id: original.loanId }, data: { status: "REJECTED", disbursedBy: null, disbursedAt: null, disbursementMethod: null, treasuryAccountId: null } });
+  }
+
+  if (original.contractId && original.voucherType === "RECEIPT" && (original.partyType === "MAINTENANCE_CONTRACT" || original.partyType === "RENTAL")) {
+    await tx.contract.update({ where: { id: original.contractId }, data: { amountPaid: { decrement: original.amount } } });
+  }
+}
+
+async function adjustTreasuryBalanceForRemovedPostedTx(tx: PrismaTx, txRow: { status: string; treasuryId: string; direction: string; amount: number }) {
+  if (txRow.status !== "POSTED") return;
+  const treasury = await tx.treasury.findUnique({ where: { id: txRow.treasuryId } });
+  if (!treasury) return;
+  const delta = txRow.direction === "IN" ? -Number(txRow.amount) : Number(txRow.amount);
+  const next = Math.round((Number(treasury.currentBalance) + delta) * 100) / 100;
+  await tx.treasury.update({ where: { id: treasury.id }, data: { currentBalance: next } });
+}
+
+export async function softDeleteTreasuryTransaction(
+  tx: PrismaTx,
+  transactionId: string,
+  actorId: string,
+  reason?: string,
+) {
+  await lockTreasuryTransaction(tx, transactionId);
+  const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
+  assertTreasuryTxMutable(original, "حذف");
+  await assertNotReversed(tx, transactionId, "حذف");
+  await assertTreasuryTxNotProcessed(tx, original, "حذف");
+  if (!reason?.trim()) throw new TreasuryError("سبب الحذف مطلوب", "DELETE_REASON_REQUIRED", 400);
+
+  await undoTreasuryTransactionEffects(tx, original);
+  await adjustTreasuryBalanceForRemovedPostedTx(tx, original);
+
+  const updated = await tx.treasuryTransaction.update({
+    where: { id: transactionId },
+    data: {
+      isDeleted: true,
+      deletedAt: new Date(),
+      deletedBy: actorId,
+      deleteReason: reason.trim(),
+      status: "CANCELLED",
+    },
+  });
+  await writeTreasuryAudit(tx, {
+    transactionId,
+    companyId: original.companyId,
+    action: "DELETE",
+    actorId,
+    reason: reason.trim(),
+    oldValues: { status: original.status, amount: original.amount, treasuryId: original.treasuryId, direction: original.direction, description: original.description },
+    newValues: { status: "CANCELLED", isDeleted: true },
+  });
+  return updated;
+}
+
+export async function editTreasuryTransaction(
+  tx: PrismaTx,
+  transactionId: string,
+  actorId: string,
+  input: Record<string, unknown>,
+) {
+  // Serialize concurrent edits/deletes of the same voucher.
+  await lockTreasuryTransaction(tx, transactionId);
+  const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
+  assertTreasuryTxMutable(original, "تعديل");
+  await assertNotReversed(tx, transactionId, "تعديل");
+  await assertTreasuryTxNotProcessed(tx, original, "تعديل");
+
+  const reason = typeof input.reason === "string" ? input.reason.trim() : "";
+  if (!reason) throw new TreasuryError("سبب التعديل مطلوب", "EDIT_REASON_REQUIRED", 400);
+
+  const nextAmount = input.amount !== undefined ? Number(input.amount) : Number(original.amount);
+  if (!Number.isFinite(nextAmount) || nextAmount <= 0) throw new TreasuryError("المبلغ يجب أن يكون رقماً أكبر من صفر", "AMOUNT_INVALID", 400);
+
+  const nextDate = input.transactionDate
+    ? new Date(input.transactionDate as string | number | Date)
+    : new Date(original.transactionDate);
+  if (Number.isNaN(nextDate.getTime())) throw new TreasuryError("تاريخ الحركة غير صالح", "INVALID_DATE", 400);
+
+  const nextTreasuryId =
+    typeof input.treasuryId === "string" && input.treasuryId ? input.treasuryId : original.treasuryId;
+  const nextDescription = String(input.description ?? original.description ?? "").trim();
+  if (!nextDescription) throw new TreasuryError("البيان / الوصف مطلوب", "DESCRIPTION_REQUIRED", 400);
+
+  const nextExpenseCategoryId =
+    input.expenseCategoryId !== undefined
+      ? typeof input.expenseCategoryId === "string" && input.expenseCategoryId
+        ? input.expenseCategoryId
+        : null
+      : original.expenseCategoryId;
+
+  const nextDirection = input.direction ?? original.direction;
+  const nextVoucherType = input.voucherType ?? original.voucherType;
+  const nextPartyType = input.partyType ?? original.partyType;
+  if (
+    nextDirection !== original.direction ||
+    nextVoucherType !== original.voucherType ||
+    nextPartyType !== original.partyType
+  ) {
+    throw new TreasuryError(
+      "لا يمكن تغيير اتجاه الإذن أو نوعه أو نوع الطرف. البديل الصحيح: عكس السند وإنشاء سند جديد.",
+      "EDIT_CORE_TYPE_BLOCKED",
+      409,
+    );
+  }
+
+  const nextTreasury = await tx.treasury.findUnique({ where: { id: nextTreasuryId } });
+  if (!nextTreasury) throw new TreasuryError("الخزينة غير موجودة", "TREASURY_NOT_FOUND", 404);
+  if (nextTreasury.companyId && nextTreasury.companyId !== original.companyId) {
+    throw new TreasuryError("الخزينة المختارة لا تتبع هذه الشركة", "TREASURY_COMPANY_MISMATCH", 400);
+  }
+  if (!nextTreasury.isActive && nextTreasuryId !== original.treasuryId) {
+    throw new TreasuryError("هذه الخزينة غير نشطة", "TREASURY_INACTIVE", 400);
+  }
+
+  const originalSnapshot = {
+    amount: original.amount,
+    transactionDate: original.transactionDate,
+    treasuryId: original.treasuryId,
+    description: original.description,
+    expenseCategoryId: original.expenseCategoryId,
+    customerId: original.customerId,
+    supplierId: original.supplierId,
+    employeeId: original.employeeId,
+    investorId: original.investorId,
+    contractId: original.contractId,
+  };
+
+  const amountChanged = Math.abs(nextAmount - Number(original.amount)) > 0.005;
+  const treasuryChanged = nextTreasuryId !== original.treasuryId;
+  const dateChanged =
+    new Date(nextDate).toISOString().slice(0, 10) !==
+    new Date(original.transactionDate).toISOString().slice(0, 10);
+  const financialChange = amountChanged || treasuryChanged || dateChanged;
+
+  const hasEmployeeLinkedRecord = Boolean(original.advanceId || original.loanId);
+  const hasComplexLink = Boolean(
+    original.expenseId ||
+      original.supplierPaymentId ||
+      original.customerPaymentId ||
+      original.advanceId ||
+      original.loanId ||
+      original.customerId ||
+      original.supplierId ||
+      original.employeeId ||
+      original.investorId ||
+      original.settlementId ||
+      original.purchaseOrderId ||
+      original.contractId,
+  );
+
+  if (hasEmployeeLinkedRecord && financialChange) {
+    throw new TreasuryError(
+      "لا يمكن تعديل مبلغ أو تاريخ أو خزينة سند مرتبط بسلفة أو قرض من شاشة الخزينة. البديل الصحيح: تعديل السلفة/القرض من شاشة الموظفين أو عكس السند وإنشاء سند جديد.",
+      "EDIT_LINKED_EMPLOYEE_REPOST_REQUIRED",
+      409,
+    );
+  }
+
+  // A financial edit of a linked voucher must reverse the old voucher and post
+  // a new one inside the same transaction so every linked record is reposted.
+  if (hasComplexLink && financialChange) {
+    if (original.status !== "POSTED") {
+      throw new TreasuryError("يمكن تعديل الحركات المرحّلة فقط", "TX_NOT_POSTED", 400);
+    }
+    await reverseTreasuryTransaction(tx, transactionId, actorId, reason);
+    const replacement = await postTreasuryTransaction(tx, {
+      companyId: original.companyId,
+      treasuryId: nextTreasuryId,
+      direction: original.direction,
+      voucherType: original.voucherType,
+      amount: nextAmount,
+      transactionDate: nextDate,
+      description: nextDescription,
+      partyType: original.partyType,
+      customerId: original.customerId,
+      supplierId: original.supplierId,
+      employeeId: original.employeeId,
+      employeePaymentKind: original.employeePaymentKind,
+      investorId: original.investorId,
+      contractId: original.contractId,
+      expenseCategoryId: nextExpenseCategoryId,
+      purchaseOrderId: original.purchaseOrderId,
+      settlementId: original.settlementId,
+      workshopBookId: original.workshopBookId,
+      createdBy: actorId,
+      allowNegativeOverride: true,
+    });
+    await writeTreasuryAudit(tx, {
+      transactionId,
+      companyId: original.companyId,
+      action: "EDIT",
+      actorId,
+      reason,
+      oldValues: originalSnapshot,
+      newValues: {
+        ...originalSnapshot,
+        amount: nextAmount,
+        transactionDate: nextDate,
+        treasuryId: nextTreasuryId,
+        description: nextDescription,
+        expenseCategoryId: nextExpenseCategoryId,
+        editMode: "REVERSE_REPOST",
+        replacementTransactionId: (replacement as { id?: string }).id,
+        replacementVoucherNumber: (replacement as { voucherNumber?: string }).voucherNumber,
+      },
+    });
+    return replacement;
+  }
+
+  // Non-financial edits are applied in place (including linked record notes).
+  if (original.expenseId && (input.expenseCategoryId !== undefined || !financialChange)) {
+    let categoryName = "مصروفات خزينة";
+    if (nextExpenseCategoryId) {
+      const category = await tx.expenseCategory.findUnique({ where: { id: nextExpenseCategoryId } });
+      if (!category) throw new TreasuryError("فئة المصروف غير موجودة", "CATEGORY_NOT_FOUND", 404);
+      if (category.companyId && category.companyId !== original.companyId) {
+        throw new TreasuryError("فئة المصروف لا تخص الشركة المختارة", "CATEGORY_COMPANY_MISMATCH", 400);
+      }
+      categoryName = category.name;
+    }
+    await tx.expense.update({
+      where: { id: original.expenseId },
+      data: {
+        description: `[${original.voucherNumber}] ${nextDescription}`,
+        categoryId: nextExpenseCategoryId,
+        category: categoryName,
+      },
+    });
+  }
+  if (original.supplierPaymentId && !financialChange) {
+    await tx.supplierPayment.update({
+      where: { id: original.supplierPaymentId },
+      data: { notes: nextDescription, treasuryId: nextTreasuryId },
+    });
+  }
+  if (original.customerPaymentId && !financialChange) {
+    await tx.customerPayment.update({
+      where: { id: original.customerPaymentId },
+      data: { notes: `[${original.voucherNumber}] ${nextDescription}`, treasuryId: nextTreasuryId },
+    });
+  }
+
+  // Recalculate the treasury balance from the old signed amount to the new one.
+  let balanceAfter: number | null = null;
+  if (original.status === "POSTED") {
+    const oldTreasury = await tx.treasury.findUnique({ where: { id: original.treasuryId } });
+    if (!oldTreasury) throw new TreasuryError("الخزينة غير موجودة", "TREASURY_NOT_FOUND", 404);
+    const oldSigned = original.direction === "IN" ? Number(original.amount) : -Number(original.amount);
+    const newSigned = original.direction === "IN" ? nextAmount : -nextAmount;
+
+    if (nextTreasuryId === original.treasuryId) {
+      balanceAfter = Math.round((Number(oldTreasury.currentBalance) - oldSigned + newSigned) * 100) / 100;
+      if (!oldTreasury.allowNegative && balanceAfter < 0) {
+        throw new TreasuryError("رصيد الخزينة لا يكفي لتعديل هذا السند", "INSUFFICIENT_BALANCE", 400);
+      }
+      await tx.treasury.update({ where: { id: oldTreasury.id }, data: { currentBalance: balanceAfter } });
+    } else {
+      const oldBalance = Math.round((Number(oldTreasury.currentBalance) - oldSigned) * 100) / 100;
+      if (!oldTreasury.allowNegative && oldBalance < 0) {
+        throw new TreasuryError("رصيد الخزينة لا يكفي لتعديل هذا السند", "INSUFFICIENT_BALANCE", 400);
+      }
+      balanceAfter = Math.round((Number(nextTreasury.currentBalance) + newSigned) * 100) / 100;
+      if (!nextTreasury.allowNegative && balanceAfter < 0) {
+        throw new TreasuryError("رصيد الخزينة لا يكفي لتعديل هذا السند", "INSUFFICIENT_BALANCE", 400);
+      }
+      await tx.treasury.update({ where: { id: oldTreasury.id }, data: { currentBalance: oldBalance } });
+      await tx.treasury.update({ where: { id: nextTreasury.id }, data: { currentBalance: balanceAfter } });
+    }
+  }
+
+  const updated = await tx.treasuryTransaction.update({
+    where: { id: transactionId },
+    data: {
+      amount: nextAmount,
+      transactionDate: nextDate,
+      treasuryId: nextTreasuryId,
+      description: nextDescription,
+      expenseCategoryId: nextExpenseCategoryId,
+      balanceAfter,
+      editedAt: new Date(),
+      editedBy: actorId,
+    },
+  });
+
+  await writeTreasuryAudit(tx, {
+    transactionId,
+    companyId: original.companyId,
+    action: "EDIT",
+    actorId,
+    reason,
+    oldValues: originalSnapshot,
+    newValues: {
+      ...originalSnapshot,
+      amount: nextAmount,
+      transactionDate: nextDate,
+      treasuryId: nextTreasuryId,
+      description: nextDescription,
+      expenseCategoryId: nextExpenseCategoryId,
+    },
+  });
+  return updated;
+}

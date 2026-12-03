@@ -121,17 +121,43 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
     include: { Loan: { select: { employeeId: true } } },
   });
 
-  // 7. Load approved Advances for this month/year
-  const advances = await prisma.employeeAdvance.findMany({
+    // 7. Load pending Advance Schedules for this month/year (monthly cap/carry-over)
+  type AdvanceScheduleRow = { id: string; advanceId: string; companyId: string; employeeId: string; month: number; year: number; amount: number; status: string; payrollItemId: string | null; createdAt: Date; updatedAt: Date; Advance: { id: string; employeeId?: string; amount?: number; createdAt: Date; status?: string } };
+  const advSchedApi = (prisma as unknown as { employeeAdvanceSchedule?: { findMany: (args: unknown) => Promise<unknown[]> } }).employeeAdvanceSchedule;
+  const advanceSchedules = (advSchedApi ? await advSchedApi.findMany({
     where: {
       companyId,
-      status: "APPROVED",
-      deductMonth: month,
-      deductYear: year,
+      status: "PENDING",
+      month,
+      year,
+      Advance: { status: { in: ["APPROVED", "DEDUCTING"] } },
     },
+    include: { Advance: { select: { id: true, employeeId: true, amount: true, createdAt: true } } },
+    orderBy: [{ Advance: { createdAt: "asc" } }, { createdAt: "asc" }],
+  }) : []) as unknown as AdvanceScheduleRow[];
+  // Legacy fallback: old advances without schedules
+  const legacyAdvances = await prisma.employeeAdvance.findMany({
+    where: { companyId, status: "APPROVED", deductMonth: month, deductYear: year, Schedules: { none: {} } },
+    select: { id: true, employeeId: true, amount: true, createdAt: true },
   });
+  for (const la of legacyAdvances) {
+    advanceSchedules.push({
+      id: `legacy-${la.id}`,
+      advanceId: la.id,
+      companyId,
+      employeeId: la.employeeId,
+      month,
+      year,
+      amount: la.amount,
+      status: "PENDING" as const,
+      payrollItemId: null,
+      createdAt: la.createdAt,
+      updatedAt: la.createdAt,
+      Advance: { id: la.id, employeeId: la.employeeId, amount: la.amount, createdAt: la.createdAt },
+    } as (typeof advanceSchedules)[number]);
+  }
 
-  // 8. Load approved Bonuses for this month/year
+// 8. Load approved Bonuses for this month/year
   const bonuses = await prisma.employeeBonus.findMany({
     where: {
       companyId,
@@ -155,7 +181,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   const calculatedItems = employees.map((emp) => {
     const empAttendance = attendanceRecords.filter((a) => a.employeeId === emp.id);
     const empLoanInsts = loanInstallments.filter((li) => li.Loan.employeeId === emp.id);
-    const empAdvances = advances.filter((a) => a.employeeId === emp.id);
+    const empAdvSchedules = advanceSchedules.filter((a) => a.employeeId === emp.id);
     const empBonuses = bonuses.filter((b) => b.employeeId === emp.id);
     const empPenalties = penalties.filter((p) => p.employeeId === emp.id);
 
@@ -234,11 +260,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
       itemComponents.push({ label: p.title || "جزاء إداري", type: "DEDUCTION", amount: p.amount });
     }
 
-    // Advances
-    const advancesAmount = Math.round(empAdvances.reduce((sum, a) => sum + a.amount, 0) * 100) / 100;
-    if (advancesAmount > 0) {
-      itemComponents.push({ label: "استقطاع سلفة (Advance)", type: "DEDUCTION", amount: advancesAmount });
-    }
+    // Advances (component pushed after net-never-negative cap below)
+    let advancesAmount = Math.round(empAdvSchedules.reduce((sum: number, a: { amount: unknown }) => sum + Number(a.amount || 0), 0) * 100) / 100;
 
     // Loans
     const loansAmount = Math.round(empLoanInsts.reduce((sum, li) => sum + li.amount, 0) * 100) / 100;
@@ -268,7 +291,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
       }
     }
 
-    const totalDeductions = Math.round(
+    let totalDeductions = Math.round(
       (absenceAmount +
         lateDeductionAmount +
         penaltiesAmount +
@@ -279,11 +302,32 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         100
     ) / 100;
 
-    const netSalary = Math.round((grossSalary - totalDeductions) * 100) / 100;
-
     let flag: PayrollItemFlag = "NONE";
     const warnings: string[] = [];
 
+    let netSalary = Math.round((grossSalary - totalDeductions) * 100) / 100;
+
+    // Net must never be negative: cap advance deduction for this month, carry remainder forward.
+    let deferredAdvanceAmount = 0;
+    if (netSalary < 0 && advancesAmount > 0) {
+      const maxAdvanceDeductible = Math.max(0, Math.round((advancesAmount + netSalary) * 100) / 100);
+      deferredAdvanceAmount = Math.round((advancesAmount - maxAdvanceDeductible) * 100) / 100;
+      advancesAmount = maxAdvanceDeductible;
+      totalDeductions = Math.round(
+        (absenceAmount + lateDeductionAmount + penaltiesAmount + advancesAmount + loansAmount + employeeInsuranceAmount + taxAmount) * 100
+      ) / 100;
+      netSalary = Math.round((grossSalary - totalDeductions) * 100) / 100;
+      if (deferredAdvanceAmount > 0) {
+        warnings.push(`تم ترحيل ${deferredAdvanceAmount.toLocaleString("en-US")} ج.م من السلف للشهر التالي حتى لا يصبح صافي الراتب سالباً`);
+      }
+    }
+    if (advancesAmount > 0) {
+      itemComponents.push({ label: "استقطاع سلفة (Advance)", type: "DEDUCTION", amount: advancesAmount });
+    }
+    if (netSalary < 0) {
+      netSalary = 0;
+      totalDeductions = grossSalary;
+    }
     if (netSalary < 0) {
       flag = "NEGATIVE_NET";
       warnings.push(`صافي الراتب سالب: ${netSalary.toFixed(2)}`);
@@ -302,6 +346,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
       lateAmount: lateDeductionAmount,
       penaltiesAmount,
       advancesAmount,
+      deferredAdvanceAmount,
+      scheduledAdvancesAmount: deferredAdvanceAmount,
       loansAmount,
       employeeInsuranceAmount,
       companyInsuranceAmount,
@@ -533,21 +579,89 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
       },
     });
 
-    // 3. Mark Advances as COMPLETED and set payrollItemId
     for (const item of run.Items) {
-      await tx.employeeAdvance.updateMany({
+      // 3. Apply advance schedule deductions for this month (oldest first, net never negative).
+      const monthSchedules = await tx.employeeAdvanceSchedule.findMany({
         where: {
           employeeId: item.employeeId,
           companyId: run.companyId,
-          status: "APPROVED",
-          deductMonth: run.Period.month,
-          deductYear: run.Period.year,
+          status: "PENDING",
+          month: run.Period.month,
+          year: run.Period.year,
         },
-        data: {
-          status: "COMPLETED",
-          payrollItemId: item.id,
-        },
+        include: { Advance: { select: { id: true, createdAt: true, status: true } } },
+        orderBy: [{ Advance: { createdAt: "asc" } }, { createdAt: "asc" }],
       });
+      // Legacy advances without schedules
+      const legacyAdvs = await tx.employeeAdvance.findMany({
+        where: { employeeId: item.employeeId, companyId: run.companyId, status: "APPROVED", deductMonth: run.Period.month, deductYear: run.Period.year, Schedules: { none: {} } },
+        select: { id: true, createdAt: true, amount: true },
+      });
+      for (const la of legacyAdvs) {
+        const created = await (tx as unknown as { employeeAdvanceSchedule: { create: (args: unknown) => Promise<unknown> } }).employeeAdvanceSchedule.create({
+          data: { advanceId: la.id, companyId: run.companyId, employeeId: item.employeeId, month: run.Period.month, year: run.Period.year, amount: la.amount, status: "PENDING" },
+        });
+        monthSchedules.push({ ...(created as Record<string, unknown>), Advance: { id: la.id, createdAt: la.createdAt, status: "APPROVED" } } as (typeof monthSchedules)[number]);
+      }
+      let remainingAdvanceToDeduct = Math.max(0, Math.round(Number(item.advancesAmount || 0) * 100) / 100);
+      for (const sch of monthSchedules) {
+        const schAmount = Math.round(Number(sch.amount || 0) * 100) / 100;
+        if (remainingAdvanceToDeduct <= 0.005) {
+          const next = sch.month === 12 ? { month: 1, year: sch.year + 1 } : { month: sch.month + 1, year: sch.year };
+          await tx.employeeAdvanceSchedule.update({
+            where: { id: sch.id },
+            data: { month: next.month, year: next.year },
+          });
+          continue;
+        }
+        if (schAmount <= remainingAdvanceToDeduct + 0.005) {
+          await tx.employeeAdvanceSchedule.update({
+            where: { id: sch.id },
+            data: { status: "DEDUCTED", payrollItemId: item.id },
+          });
+          remainingAdvanceToDeduct = Math.round((remainingAdvanceToDeduct - schAmount) * 100) / 100;
+        } else {
+          const deductedPart = Math.round(remainingAdvanceToDeduct * 100) / 100;
+          const deferredPart = Math.round((schAmount - deductedPart) * 100) / 100;
+          await tx.employeeAdvanceSchedule.update({
+            where: { id: sch.id },
+            data: { amount: deductedPart, status: "DEDUCTED", payrollItemId: item.id },
+          });
+          if (deferredPart > 0.005) {
+            const next = sch.month === 12 ? { month: 1, year: sch.year + 1 } : { month: sch.month + 1, year: sch.year };
+            await tx.employeeAdvanceSchedule.create({
+              data: {
+                advanceId: sch.advanceId,
+                companyId: sch.companyId,
+                employeeId: sch.employeeId,
+                month: next.month,
+                year: next.year,
+                amount: deferredPart,
+                status: "PENDING",
+              },
+            });
+          }
+          remainingAdvanceToDeduct = 0;
+        }
+      }
+
+      const touchedAdvanceIds = Array.from(new Set(monthSchedules.map((s) => s.advanceId)));
+      for (const advanceId of touchedAdvanceIds) {
+        const pendingCount = await tx.employeeAdvanceSchedule.count({
+          where: { advanceId, status: "PENDING" },
+        });
+        if (pendingCount === 0) {
+          await tx.employeeAdvance.update({
+            where: { id: advanceId },
+            data: { status: "COMPLETED", payrollItemId: item.id },
+          });
+        } else {
+          await tx.employeeAdvance.update({
+            where: { id: advanceId },
+            data: { status: "DEDUCTING", payrollItemId: item.id },
+          });
+        }
+      }
 
       // 4. Mark due Loan Installments as PAID and set payrollItemId
       const dueInstallments = await tx.loanInstallment.findMany({
@@ -612,6 +726,7 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
         },
       });
     }
+
 
     // 7. Create Balanced Journal Entry (القيد المحاسبي المتوازن آلياً)
     const entryNumber = `JV-PAY-${run.Period.year}-${String(run.Period.month).padStart(2, "0")}-${run.id.slice(-4).toUpperCase()}`;

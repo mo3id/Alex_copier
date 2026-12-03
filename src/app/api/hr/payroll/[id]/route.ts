@@ -55,12 +55,11 @@ async function GET__raw(
       return NextResponse.json({ error: "كشف الرواتب غير موجود" }, { status: 404 });
     }
 
-    // Compute remaining advance/loan balance AFTER this month for each employee.
-    // "After this month" = outstanding amounts that remain once this run's deductions
-    // are applied. If the run already deducted (COMPLETED/locked payroll items), the
-    // DB state already reflects it; otherwise subtract this run's deducted amounts.
+    // Compute remaining advance/loan balance AFTER this month and next-month scheduled advance.
     const employeeIds = run.Items.map((i) => i.employeeId);
-    const [pendingInstallments, pendingAdvances] = employeeIds.length
+    const nextMonth = run.Period.month === 12 ? 1 : run.Period.month + 1;
+    const nextYear = run.Period.month === 12 ? run.Period.year + 1 : run.Period.year;
+    const [pendingInstallments, pendingAdvSchedules, nextMonthAdvSchedules] = employeeIds.length
       ? await Promise.all([
           prisma.loanInstallment.findMany({
             where: {
@@ -69,37 +68,51 @@ async function GET__raw(
             },
             select: { amount: true, Loan: { select: { employeeId: true } } },
           }),
-          prisma.employeeAdvance.findMany({
+          prisma.employeeAdvanceSchedule.findMany({
             where: {
               companyId: run.companyId,
               employeeId: { in: employeeIds },
-              status: { in: ["APPROVED", "DEDUCTING"] },
-              payrollItemId: null,
+              status: "PENDING",
+            },
+            select: { amount: true, employeeId: true, month: true, year: true },
+          }),
+          prisma.employeeAdvanceSchedule.findMany({
+            where: {
+              companyId: run.companyId,
+              employeeId: { in: employeeIds },
+              status: "PENDING",
+              month: nextMonth,
+              year: nextYear,
             },
             select: { amount: true, employeeId: true },
           }),
         ])
-      : [[], []];
+      : [[], [], []];
 
     const remainingByEmployee: Record<string, number> = {};
-    for (const empId of employeeIds) remainingByEmployee[empId] = 0;
+    const nextMonthByEmployee: Record<string, number> = {};
+    for (const empId of employeeIds) { remainingByEmployee[empId] = 0; nextMonthByEmployee[empId] = 0; }
     for (const inst of pendingInstallments) {
       const empId = inst.Loan.employeeId;
-      remainingByEmployee[empId] = (remainingByEmployee[empId] || 0) + inst.amount;
+      remainingByEmployee[empId] = (remainingByEmployee[empId] || 0) + Number(inst.amount || 0);
     }
-    for (const adv of pendingAdvances) {
-      remainingByEmployee[adv.employeeId] = (remainingByEmployee[adv.employeeId] || 0) + adv.amount;
+    for (const sch of pendingAdvSchedules) {
+      remainingByEmployee[sch.employeeId] = (remainingByEmployee[sch.employeeId] || 0) + Number(sch.amount || 0);
+    }
+    for (const sch of nextMonthAdvSchedules) {
+      nextMonthByEmployee[sch.employeeId] = (nextMonthByEmployee[sch.employeeId] || 0) + Number(sch.amount || 0);
     }
 
     const isApplied = run.status === "LOCKED";
     const itemsWithRemaining = run.Items.map((item) => {
-      const pending = remainingByEmployee[item.employeeId] || 0;
-      // For non-locked runs, this month's deductions are not yet applied to records,
-      // so subtract them to show "remaining after this month".
-      const deductedThisRun = (item.advancesAmount || 0) + (item.loansAmount || 0);
+      const pending = Number(remainingByEmployee[item.employeeId] || 0);
+      // For non-locked runs, this month's deductions are not yet applied to records.
+      const deductedThisRun = Number(item.advancesAmount || 0) + Number(item.loansAmount || 0);
       const remaining = isApplied ? pending : Math.max(0, pending - deductedThisRun);
+      const nextMonthScheduled = Number(nextMonthByEmployee[item.employeeId] || 0);
       return {
         ...item,
+        advanceScheduledNextMonth: Math.max(0, Math.round(nextMonthScheduled * 100) / 100),
         remainingAdvanceLoanBalance: Math.max(0, Math.round(remaining * 100) / 100),
       };
     });

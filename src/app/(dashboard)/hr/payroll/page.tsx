@@ -122,6 +122,9 @@ interface PayrollItem {
   taxAmount: number;
   employeeInsuranceAmount: number;
   netSalary: number;
+  advanceScheduledNextMonth?: number;
+  deferredAdvanceAmount?: number;
+  scheduledAdvancesAmount?: number;
   remainingAdvanceLoanBalance?: number;
   Employee: HREmployeeRef;
 }
@@ -306,13 +309,14 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
           acc.absenceLate += Number(item.absenceAmount || 0) + Number(item.lateAmount || 0);
           acc.penalties += Number(item.penaltiesAmount || 0);
           acc.advLoans += Number(item.advancesAmount || 0) + Number(item.loansAmount || 0);
+          acc.nextMonth += Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0);
           acc.insurance += Number(item.employeeInsuranceAmount || 0);
           acc.tax += Number(item.taxAmount || 0);
           acc.net += Number(item.netSalary || 0);
           acc.remaining += Number(item.remainingAdvanceLoanBalance || 0);
           return acc;
         },
-        { basic: 0, allowances: 0, overtime: 0, bonuses: 0, absenceLate: 0, penalties: 0, advLoans: 0, insurance: 0, tax: 0, net: 0, remaining: 0 }
+        { basic: 0, allowances: 0, overtime: 0, bonuses: 0, absenceLate: 0, penalties: 0, advLoans: 0, nextMonth: 0, insurance: 0, tax: 0, net: 0, remaining: 0 }
       );
 
       const rows = items
@@ -321,6 +325,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
           const code = item.Employee?.code ? ` <span class="muted">(${escHtml(item.Employee.code)})</span>` : "";
           const absenceLate = Number(item.absenceAmount || 0) + Number(item.lateAmount || 0);
           const advLoans = Number(item.advancesAmount || 0) + Number(item.loansAmount || 0);
+          const nextMonth = Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0);
           const remaining = Number(item.remainingAdvanceLoanBalance || 0);
           return `<tr>
             <td class="c">${i + 1}</td>
@@ -332,6 +337,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
             <td>${fmtNum(absenceLate)}</td>
             <td>${fmtNum(item.penaltiesAmount)}</td>
             <td>${fmtNum(advLoans)}</td>
+            <td>${fmtNum(nextMonth)}</td>
             <td>${fmtNum(item.employeeInsuranceAmount)}</td>
             <td>${fmtNum(item.taxAmount)}</td>
             <td class="net">${fmtNum(item.netSalary)}</td>
@@ -340,7 +346,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
         })
         .join("");
 
-      const emptyRow = `<tr><td colspan="13" class="c muted">لا يوجد موظفون في هذا الكشف</td></tr>`;
+      const emptyRow = `<tr><td colspan="14" class="c muted">لا يوجد موظفون في هذا الكشف</td></tr>`;
 
       return `<section class="sheet ${idx < runs.length - 1 ? "page-break" : ""}">
         <header class="head">
@@ -367,6 +373,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
               <th>غياب/تأخير</th>
               <th>جزاءات</th>
               <th>السلف</th>
+              <th>مجدول للشهر القادم</th>
               <th>تأمين</th>
               <th>ضريبة</th>
               <th>الصافي</th>
@@ -384,6 +391,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
               <td>${fmtNum(totals.absenceLate)}</td>
               <td>${fmtNum(totals.penalties)}</td>
               <td>${fmtNum(totals.advLoans)}</td>
+              <td>${fmtNum(totals.nextMonth)}</td>
               <td>${fmtNum(totals.insurance)}</td>
               <td>${fmtNum(totals.tax)}</td>
               <td class="net">${fmtNum(totals.net)}</td>
@@ -2458,6 +2466,7 @@ export default function ComprehensivePayrollPage() {
                     <th className="p-2 text-start">غياب/تأخير</th>
                     <th className="p-2 text-start">جزاءات</th>
                     <th className="p-2 text-start">السلف</th>
+                    <th className="p-2 text-start">مجدول للشهر القادم</th>
                     <th className="p-2 text-start">تأمين</th>
                     <th className="p-2 text-start">ضريبة</th>
                     <th className="p-2 text-start">الصافي</th>
@@ -2466,6 +2475,7 @@ export default function ComprehensivePayrollPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {selectedRunDetails.Items?.map((item) => {
+                    const nextMonth = Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0);
                     const remaining = Number(item.remainingAdvanceLoanBalance ?? 0);
                     return (
                     <tr key={item.id} className="hover:bg-gray-50">
@@ -2480,6 +2490,7 @@ export default function ComprehensivePayrollPage() {
                       <td className="p-2 text-rose-600">-{fmt(Number(item.absenceAmount || 0) + Number(item.lateAmount || 0))}</td>
                       <td className="p-2 text-rose-600 font-bold">-{fmt(item.penaltiesAmount)}</td>
                       <td className="p-2 text-rose-600 font-bold">-{fmt(Number(item.advancesAmount || 0) + Number(item.loansAmount || 0))}</td>
+                      <td className="p-2 text-indigo-700 font-semibold">{fmt(nextMonth)}</td>
                       <td className="p-2 text-gray-600">-{fmt(item.employeeInsuranceAmount)}</td>
                       <td className="p-2 text-gray-600">-{fmt(item.taxAmount)}</td>
                       <td className="p-2 font-black text-blue-700 text-sm">{fmt(item.netSalary)} ج.م</td>
@@ -2488,6 +2499,44 @@ export default function ComprehensivePayrollPage() {
                     );
                   })}
                 </tbody>
+                {selectedRunDetails.Items && selectedRunDetails.Items.length > 0 && (() => {
+                  const sums = selectedRunDetails.Items.reduce(
+                    (acc, item) => ({
+                      basic: acc.basic + Number(item.basicSalary || 0),
+                      allowances: acc.allowances + Number(item.allowancesAmount || 0),
+                      overtime: acc.overtime + Number(item.overtimeAmount || 0),
+                      bonuses: acc.bonuses + Number(item.bonusesAmount || 0),
+                      absLate: acc.absLate + Number(item.absenceAmount || 0) + Number(item.lateAmount || 0),
+                      penalties: acc.penalties + Number(item.penaltiesAmount || 0),
+                      advLoans: acc.advLoans + Number(item.advancesAmount || 0) + Number(item.loansAmount || 0),
+                      nextMonth: acc.nextMonth + Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0),
+                      insurance: acc.insurance + Number(item.employeeInsuranceAmount || 0),
+                      tax: acc.tax + Number(item.taxAmount || 0),
+                      net: acc.net + Number(item.netSalary || 0),
+                      remaining: acc.remaining + Number(item.remainingAdvanceLoanBalance ?? 0),
+                    }),
+                    { basic: 0, allowances: 0, overtime: 0, bonuses: 0, absLate: 0, penalties: 0, advLoans: 0, nextMonth: 0, insurance: 0, tax: 0, net: 0, remaining: 0 }
+                  );
+                  return (
+                    <tfoot className="bg-gray-100 border-t-2 border-gray-300 font-bold text-gray-800">
+                      <tr>
+                        <td className="p-2">الإجمالي ({selectedRunDetails.Items.length})</td>
+                        <td className="p-2">{fmt(sums.basic)}</td>
+                        <td className="p-2 text-emerald-700">+{fmt(sums.allowances)}</td>
+                        <td className="p-2 text-emerald-700">+{fmt(sums.overtime)}</td>
+                        <td className="p-2 text-emerald-700">+{fmt(sums.bonuses)}</td>
+                        <td className="p-2 text-rose-700">-{fmt(sums.absLate)}</td>
+                        <td className="p-2 text-rose-700">-{fmt(sums.penalties)}</td>
+                        <td className="p-2 text-rose-700">-{fmt(sums.advLoans)}</td>
+                        <td className="p-2 text-indigo-800">{fmt(sums.nextMonth)}</td>
+                        <td className="p-2">-{fmt(sums.insurance)}</td>
+                        <td className="p-2">-{fmt(sums.tax)}</td>
+                        <td className="p-2 text-blue-800">{fmt(sums.net)} ج.م</td>
+                        <td className="p-2 text-amber-800">{fmt(sums.remaining)} ج.م</td>
+                      </tr>
+                    </tfoot>
+                  );
+                })()}
               </table>
             </div>
 

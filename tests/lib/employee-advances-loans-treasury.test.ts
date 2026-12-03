@@ -16,10 +16,20 @@ const mocks = vi.hoisted(() => {
       findUnique: vi.fn(),
       findUniqueOrThrow: vi.fn(),
       findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
       delete: vi.fn(),
+    },
+    employeeAdvanceSchedule: {
+      aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 0 } }),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+      update: vi.fn(),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      count: vi.fn().mockResolvedValue(0),
     },
     employeeLoan: {
       findUnique: vi.fn(),
@@ -82,6 +92,15 @@ const mocks = vi.hoisted(() => {
       create: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
+    },
+    employeeAdvanceSchedule: {
+      aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 0 } }),
+      findMany: vi.fn().mockResolvedValue([]),
+      create: vi.fn(),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+      update: vi.fn(),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      count: vi.fn().mockResolvedValue(0),
     },
     employeeLoan: {
       findUnique: vi.fn(),
@@ -193,6 +212,8 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
   describe("No approval workflow & immediate Treasury posting", () => {
     it("creates an advance from Payroll immediately as APPROVED and disburses from Treasury (allowing negative balance)", async () => {
       mocks.db.employeeAdvance.findFirst.mockResolvedValue(null);
+      mocks.db.employeeAdvanceSchedule.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
+      mocks.tx.employeeAdvanceSchedule.createMany.mockResolvedValue({ count: 1 });
       mocks.tx.employeeAdvance.create.mockResolvedValue({ id: "adv-1" });
       mocks.tx.employeeAdvance.findUnique.mockResolvedValue({
         id: "adv-1",
@@ -714,6 +735,7 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
         .mockResolvedValueOnce(null);
       mocks.tx.employeeAdvance.update.mockResolvedValue({ id: "adv-del-1", status: "REJECTED" });
       mocks.tx.treasuryTransaction.deleteMany.mockResolvedValue({ count: 0 });
+      mocks.tx.employeeAdvanceSchedule.deleteMany.mockResolvedValue({ count: 0 });
       mocks.tx.employeeAdvance.delete.mockResolvedValue({ id: "adv-del-1" });
 
       const res = await deleteAdvance("adv-del-1", ACTOR);
@@ -756,6 +778,7 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
       mocks.db.loanInstallment.findMany.mockResolvedValue([
         { id: "inst-1", amount: 1000, Loan: { employeeId: EMP } },
       ]);
+      mocks.db.employeeAdvanceSchedule.findMany.mockResolvedValue([]);
       mocks.db.employeeAdvance.findMany.mockResolvedValue([
         { id: "adv-1", employeeId: EMP, amount: 2000 },
       ]);
@@ -804,7 +827,7 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
         totalAbsenceDeductions: 0,
         totalLateDeductions: 0,
         Period: period,
-        Items: [{ id: "pi-1", employeeId: EMP }],
+        Items: [{ id: "pi-1", employeeId: EMP, advancesAmount: 2000 }],
       });
       mocks.validatePayrollAccountMapping.mockResolvedValue({
         isValid: true,
@@ -818,17 +841,19 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
         },
       });
       mocks.tx.payrollRun.update.mockResolvedValue({ id: "run-1", status: "LOCKED" });
+      mocks.tx.employeeAdvanceSchedule.findMany.mockResolvedValue([{ id: "sch-1", advanceId: "adv-1", companyId: COMPANY, employeeId: EMP, month: 3, year: 2026, amount: 2000, status: "PENDING", Advance: { id: "adv-1", createdAt: new Date(), status: "APPROVED" } }]);
+      mocks.tx.employeeAdvanceSchedule.update.mockResolvedValue({});
+      mocks.tx.employeeAdvanceSchedule.count.mockResolvedValue(0);
+      mocks.tx.employeeAdvance.findMany.mockResolvedValue([]);
+      mocks.tx.employeeAdvance.update.mockResolvedValue({});
       mocks.tx.loanInstallment.findMany.mockResolvedValue([{ id: "inst-1", loanId: "loan-1" }]);
       mocks.tx.loanInstallment.count.mockResolvedValue(0);
       mocks.tx.journalEntry.create.mockResolvedValue({ id: "je-1" });
 
       const locked = await lockPayrollRun("run-1", ACTOR);
       expect(locked.run.status).toBe("LOCKED");
-      expect(mocks.tx.employeeAdvance.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: { status: "COMPLETED", payrollItemId: "pi-1" },
-        }),
-      );
+      expect(mocks.tx.employeeAdvanceSchedule.update).toHaveBeenCalled();
+      expect(mocks.tx.employeeAdvance.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "adv-1" }, data: expect.objectContaining({ status: "COMPLETED" }) }));
       expect(mocks.tx.employeeLoan.update).toHaveBeenCalledWith({
         where: { id: "loan-1" },
         data: { status: "COMPLETED" },

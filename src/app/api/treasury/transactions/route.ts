@@ -62,6 +62,7 @@ async function GET__raw(request: Request) {
   const search = searchParams.get("search")?.trim();
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
+  const includeDeleted = searchParams.get("includeDeleted") === "true";
   const limit = Math.min(Number(searchParams.get("limit") || 100), 500);
 
   const from = fromParam ? new Date(`${fromParam}T00:00:00.000`) : null;
@@ -70,6 +71,7 @@ async function GET__raw(request: Request) {
     : null;
 
   const where: Record<string, unknown> = {
+    ...(includeDeleted ? {} : { isDeleted: false }),
     ...(scope.companyIds
       ? scope.companyIds.length === 1
         ? { companyId: scope.companyIds[0] }

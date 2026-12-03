@@ -60,6 +60,105 @@ export interface RepaymentTreasuryOptions {
 // ADVANCES (السلف الآنية)
 // ───────────────────────────────────────────────
 
+export interface AdvanceScheduleAllocation { month: number; year: number; amount: number; }
+export interface AdvanceSchedulePlan {
+  schedules: AdvanceScheduleAllocation[];
+  excessAmount: number;
+  carryOverMonths: number;
+}
+
+function nextMonthYear(month: number, year: number) {
+  return month === 12 ? { month: 1, year: year + 1 } : { month: month + 1, year };
+}
+
+export async function buildAdvanceSchedulePlan(
+  input: {
+    companyId: string;
+    employeeId: string;
+    salary: number;
+    amount: number;
+    startMonth: number;
+    startYear: number;
+    excludeAdvanceId?: string;
+  },
+  dbClient: { employeeAdvanceSchedule?: { aggregate: typeof prisma.employeeAdvanceSchedule.aggregate } } = prisma,
+): Promise<AdvanceSchedulePlan> {
+  const salary = Math.max(0, Number(input.salary || 0));
+  const totalAmount = Math.round(Number(input.amount || 0) * 100) / 100;
+  if (!(totalAmount > 0)) return { schedules: [], excessAmount: 0, carryOverMonths: 0 };
+
+  // If no salary cap can be applied, keep in start month.
+  if (!(salary > 0)) {
+    return {
+      schedules: [{ month: input.startMonth, year: input.startYear, amount: totalAmount }],
+      excessAmount: 0,
+      carryOverMonths: 0,
+    };
+  }
+
+  const schedules: AdvanceScheduleAllocation[] = [];
+  let remaining = totalAmount;
+  let month = input.startMonth;
+  let year = input.startYear;
+  let guard = 0;
+  const schedModel = dbClient.employeeAdvanceSchedule ?? prisma.employeeAdvanceSchedule;
+
+  while (remaining > 0.005 && guard < 60) {
+    const existing = await schedModel.aggregate({
+      where: {
+        companyId: input.companyId,
+        employeeId: input.employeeId,
+        month,
+        year,
+        status: { in: ["PENDING", "DEDUCTED"] },
+        ...(input.excludeAdvanceId ? { advanceId: { not: input.excludeAdvanceId } } : {}),
+      },
+      _sum: { amount: true },
+    });
+    const alreadyScheduled = Math.round(Number(existing._sum.amount || 0) * 100) / 100;
+    const available = Math.max(0, Math.round((salary - alreadyScheduled) * 100) / 100);
+    const alloc = Math.min(remaining, available);
+    if (alloc > 0.005) {
+      const roundedAlloc = Math.round(alloc * 100) / 100;
+      schedules.push({ month, year, amount: roundedAlloc });
+      remaining = Math.round((remaining - roundedAlloc) * 100) / 100;
+    }
+    const next = nextMonthYear(month, year);
+    month = next.month;
+    year = next.year;
+    guard += 1;
+  }
+
+  // Safety fallback: if still remaining (should be rare), put in last month.
+  if (remaining > 0.005) {
+    if (schedules.length === 0) {
+      schedules.push({ month: input.startMonth, year: input.startYear, amount: Math.round(remaining * 100) / 100 });
+    } else {
+      schedules[schedules.length - 1].amount = Math.round((schedules[schedules.length - 1].amount + remaining) * 100) / 100;
+    }
+    remaining = 0;
+  }
+
+  const firstMonthAmount = schedules[0] ? schedules[0].amount : 0;
+  const excessAmount = Math.round(Math.max(0, totalAmount - firstMonthAmount) * 100) / 100;
+  const carryOverMonths = Math.max(0, schedules.length - 1);
+
+  // Merge same month if any (shouldn't happen) and normalize rounding on last
+  const normalized: AdvanceScheduleAllocation[] = [];
+  for (const s of schedules) {
+    const prev = normalized[normalized.length - 1];
+    if (prev && prev.month === s.month && prev.year === s.year) prev.amount = Math.round((prev.amount + s.amount) * 100) / 100;
+    else normalized.push({ ...s });
+  }
+  const sum = Math.round(normalized.reduce((a, b) => a + b.amount, 0) * 100) / 100;
+  const diff = Math.round((totalAmount - sum) * 100) / 100;
+  if (normalized.length > 0 && Math.abs(diff) >= 0.01) {
+    normalized[normalized.length - 1].amount = Math.round((normalized[normalized.length - 1].amount + diff) * 100) / 100;
+  }
+
+  return { schedules: normalized, excessAmount, carryOverMonths };
+}
+
 export async function requestAdvance(input: RequestAdvanceInput) {
   const clientRequestId =
     typeof input.clientRequestId === "string" && input.clientRequestId.trim()
@@ -79,26 +178,45 @@ export async function requestAdvance(input: RequestAdvanceInput) {
   });
 
   if (!employee) throw new Error("الموظف غير موجود");
+  if (employee.companyId !== input.companyId) throw new Error("الموظف لا يتبع هذه الشركة");
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
     throw new Error("يرجى إدخال مبلغ سلفة صحيح أكبر من صفر");
+  }
+  if (!Number.isInteger(input.deductMonth) || input.deductMonth < 1 || input.deductMonth > 12 || !Number.isInteger(input.deductYear) || input.deductYear < 2000 || input.deductYear > 2100) {
+    throw new Error("شهر أو سنة الخصم غير صحيحة");
   }
 
   const warnings: string[] = [];
   if (employee.status !== "ACTIVE") warnings.push("الموظف ليس على رأس العمل");
 
-  const settings = await getCompanyHrSettings(input.companyId);
-  if (!employee.baseSalary || employee.baseSalary <= 0) {
-    warnings.push("الراتب الأساسي للموظف غير محدد (صفر) فلم يتم التحقق من الحد الأقصى للسلفة");
-  } else {
-    const maxAllowed = (employee.baseSalary * settings.maxAdvancePercentOfSalary) / 100;
-    if (input.amount > maxAllowed) {
-      warnings.push(
-        `المبلغ المطلوب (${input.amount.toLocaleString()} ج.م) يتجاوز الحد الأقصى للسلفة المسموح به (${settings.maxAdvancePercentOfSalary}% من الراتب الأساسي = ${maxAllowed.toLocaleString()} ج.م)`,
-      );
-    }
+  await getCompanyHrSettings(input.companyId);
+  const salary = Number(employee.baseSalary || 0);
+  if (salary <= 0) {
+    warnings.push("الراتب الأساسي للموظف غير محدد (صفر)، لم يتم تطبيق الحد الشهري للسلف");
   }
 
-  // Another advance already active for the same month/year
+  // Monthly advance limit with carry-over: total scheduled deductions in a month must not exceed salary.
+  const schedulePlan = await buildAdvanceSchedulePlan({
+    companyId: input.companyId,
+    employeeId: input.employeeId,
+    salary,
+    amount: input.amount,
+    startMonth: input.deductMonth,
+    startYear: input.deductYear,
+  });
+
+  if (schedulePlan.excessAmount > 0) {
+    warnings.push(
+      `لقد تجاوزت الراتب. المبلغ الزائد ${schedulePlan.excessAmount.toLocaleString("en-US")} ج.م سيتم خصمه من راتب الشهر التالي`
+    );
+  }
+  if (schedulePlan.carryOverMonths > 0) {
+    warnings.push(
+      `سيتم توزيع خصم السلفة على ${schedulePlan.carryOverMonths + 1} أشهر بناءً على حد الراتب الشهري`
+    );
+  }
+
+  // Existing advance warning kept informational (schedules handle cap).
   const existing = await prisma.employeeAdvance.findFirst({
     where: {
       employeeId: input.employeeId,
@@ -145,6 +263,20 @@ export async function requestAdvance(input: RequestAdvanceInput) {
         },
       });
 
+      if (schedulePlan.schedules.length > 0) {
+        await tx.employeeAdvanceSchedule.createMany({
+          data: schedulePlan.schedules.map((s) => ({
+            advanceId: created.id,
+            companyId: input.companyId,
+            employeeId: input.employeeId,
+            month: s.month,
+            year: s.year,
+            amount: s.amount,
+            status: "PENDING",
+          })),
+        });
+      }
+
       if (input.actorId) {
         await postTreasuryTransaction(tx, {
           companyId: input.companyId,
@@ -166,7 +298,7 @@ export async function requestAdvance(input: RequestAdvanceInput) {
 
       return tx.employeeAdvance.findUniqueOrThrow({
         where: { id: created.id },
-        include: { Employee: true },
+        include: { Employee: true, Schedules: { orderBy: [{ year: "asc" }, { month: "asc" }] } },
       });
     },
     { timeout: 20000 },
@@ -392,6 +524,7 @@ const ADVANCE_RICH_INCLUDE = {
     },
     orderBy: { createdAt: "desc" as const },
   },
+  Schedules: { orderBy: [{ year: "asc" as const }, { month: "asc" as const }] },
 };
 
 export interface UpdateAdvanceInput {
@@ -595,6 +728,37 @@ export async function updateAdvance(
         }
       }
 
+      // Rebuild pending schedules when advance is still not deducted.
+      const schedApi = (tx as unknown as { employeeAdvanceSchedule?: { count: (args: unknown) => Promise<number>; deleteMany: (args: unknown) => Promise<unknown>; createMany: (args: unknown) => Promise<unknown> } }).employeeAdvanceSchedule;
+      const deductedCount = schedApi ? await schedApi.count({ where: { advanceId, status: "DEDUCTED" } }) : 0;
+      if (deductedCount > 0) {
+        throw new Error("لا يمكن تعديل سلفة تم خصم جزء منها في الرواتب. البديل الصحيح: إنشاء سلفة جديدة للفرق أو تسوية من شاشة الرواتب.");
+      }
+      await schedApi?.deleteMany({ where: { advanceId, status: "PENDING" } });
+      const empForPlan = await tx.employee.findUnique({ where: { id: nextEmployeeId }, select: { baseSalary: true } });
+      const plan = await buildAdvanceSchedulePlan({
+        companyId: advance.companyId,
+        employeeId: nextEmployeeId,
+        salary: Number(empForPlan?.baseSalary || 0),
+        amount,
+        startMonth: deductMonth!,
+        startYear: deductYear!,
+        excludeAdvanceId: advanceId,
+      }, tx as unknown as { employeeAdvanceSchedule?: { aggregate: typeof prisma.employeeAdvanceSchedule.aggregate } });
+      if (plan.schedules.length > 0) {
+        await schedApi?.createMany({
+          data: plan.schedules.map((sc) => ({
+            advanceId,
+            companyId: advance.companyId,
+            employeeId: nextEmployeeId,
+            month: sc.month,
+            year: sc.year,
+            amount: sc.amount,
+            status: "PENDING",
+          })),
+        });
+      }
+
       return tx.employeeAdvance.findUniqueOrThrow({
         where: { id: advanceId },
         include: ADVANCE_RICH_INCLUDE,
@@ -629,6 +793,7 @@ export async function deleteAdvance(advanceId: string, actorId: string) {
       const activePayouts = relatedTxs.filter(
         (t) => t.voucherType === "PAYMENT" && !t.reversedTransactionId && !reversedIds.has(t.id),
       );
+      await (tx as unknown as { employeeAdvanceSchedule: { deleteMany: (args: unknown) => Promise<unknown> } }).employeeAdvanceSchedule.deleteMany({ where: { advanceId } }); // deleteAdvance schedule cleanup
       for (const payout of activePayouts) {
         await reverseTreasuryTransaction(tx, payout.id, actorId, "حذف سلفة موظف");
       }

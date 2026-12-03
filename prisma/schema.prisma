@@ -328,7 +328,8 @@ model Company {
   payrollPeriods        PayrollPeriod[]
   payrollRuns           PayrollRun[]
   salaryComponents      SalaryComponent[]
-  employeeAdvances      EmployeeAdvance[]
+  employeeAdvances        EmployeeAdvance[]
+  employeeAdvanceSchedules EmployeeAdvanceSchedule[]
   employeeLoans         EmployeeLoan[]
   employeeBonuses       EmployeeBonus[]
   employeePenalties     EmployeePenalty[]
@@ -476,6 +477,21 @@ model SupplierPayment {
 
   @@index([supplierId, paymentDate])
   @@index([purchaseOrderId])
+}
+
+model TreasuryTransactionAudit {
+  id            String   @id @default(cuid())
+  transactionId String
+  companyId     String
+  action        String
+  actorId       String
+  reason        String?
+  oldValues     Json?
+  newValues     Json?
+  createdAt     DateTime @default(now())
+
+  @@index([transactionId, createdAt])
+  @@index([companyId, createdAt])
 }
 
 model Engineer {
@@ -1577,6 +1593,12 @@ model TreasuryTransaction {
   createdBy             String
   postedBy              String?
   postedAt              DateTime?
+  isDeleted             Boolean             @default(false)
+  deletedAt             DateTime?
+  deletedBy             String?
+  deleteReason          String?
+  editedAt              DateTime?
+  editedBy              String?
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
 
@@ -1859,6 +1881,12 @@ enum LeaveStatus {
   CANCELLED
 }
 
+enum AdvanceScheduleStatus {
+  PENDING
+  DEDUCTED
+  CANCELLED
+}
+
 enum AdvanceStatus {
   PENDING
   APPROVED
@@ -1996,6 +2024,7 @@ model Employee {
   SalaryHistory    EmployeeSalaryHistory[]
   SalaryComponents EmployeeSalaryComponent[]
   Advances         EmployeeAdvance[]
+  AdvanceSchedules EmployeeAdvanceSchedule[]
   Loans            EmployeeLoan[]
   Bonuses          EmployeeBonus[]
   Penalties        EmployeePenalty[]
@@ -2120,13 +2149,37 @@ model EmployeeAdvance {
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
-  Company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  Employee    Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  PayrollItem PayrollItem? @relation(fields: [payrollItemId], references: [id])
+  Company              Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  Employee             Employee                  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  PayrollItem          PayrollItem?              @relation(fields: [payrollItemId], references: [id])
   treasuryTransactions TreasuryTransaction[]
+  Schedules            EmployeeAdvanceSchedule[]
 
   @@index([companyId, status])
   @@index([employeeId, status])
+}
+
+model EmployeeAdvanceSchedule {
+  id            String                @id @default(cuid())
+  advanceId     String
+  companyId     String
+  employeeId    String
+  month         Int
+  year          Int
+  amount        Float
+  status        AdvanceScheduleStatus @default(PENDING)
+  payrollItemId String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  Advance     EmployeeAdvance @relation(fields: [advanceId], references: [id], onDelete: Cascade)
+  Company     Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  Employee    Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  PayrollItem PayrollItem?    @relation(fields: [payrollItemId], references: [id])
+
+  @@index([advanceId, status])
+  @@index([companyId, employeeId, year, month, status])
+  @@index([payrollItemId])
 }
 
 model EmployeeLoan {
@@ -2412,8 +2465,9 @@ model PayrollItem {
   PayrollRun   PayrollRun             @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
   Employee     Employee               @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   Components   PayrollItemComponent[]
-  Advances     EmployeeAdvance[]
-  Installments LoanInstallment[]
+  Advances         EmployeeAdvance[]
+  AdvanceSchedules EmployeeAdvanceSchedule[]
+  Installments     LoanInstallment[]
   Bonuses      EmployeeBonus[]
   Penalties    EmployeePenalty[]
 
