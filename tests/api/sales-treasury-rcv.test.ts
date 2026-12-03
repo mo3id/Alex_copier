@@ -39,7 +39,7 @@ describe("T1 (QA-01): Paid/cash sale posts RCV to treasury and reverses on edit/
     const created = await postSaleReceiptToTreasury(tx as never, {
       companyId: "c1",
       customerId: "cust-1",
-      orderId: "so-1",
+      orderId: "cmx7qg45abcdefgh",
       amount: 300,
       transactionDate: new Date("2026-12-03"),
       actorId: "u1",
@@ -49,6 +49,7 @@ describe("T1 (QA-01): Paid/cash sale posts RCV to treasury and reverses on edit/
     expect((created as { voucherType: string; direction: string; amount: number }).voucherType).toBe("RECEIPT");
     expect((created as { direction: string }).direction).toBe("IN");
     expect((created as { amount: number }).amount).toBe(300);
+    expect((created as { description: string }).description).toContain("SO-ABCDEFGH");
   });
 
   it("reverses linked RCV on sale edit/delete and posts refund PAYMENT on cash sale return", async () => {
@@ -108,6 +109,12 @@ describe("T1 (QA-01): Paid/cash sale posts RCV to treasury and reverses on edit/
       orderId: "so-1",
       actorId: "u1",
       reason: "حذف فاتورة مبيعات",
+    });
+    expect(tx.treasuryTransaction.findMany.mock.calls[0][0].where).toMatchObject({
+      OR: [
+        { description: { contains: "SO-SO-1" } },
+        { description: { contains: "[so-1]" } },
+      ],
     });
     expect(balance).toBe(1000);
 

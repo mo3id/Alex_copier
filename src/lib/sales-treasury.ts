@@ -1,4 +1,5 @@
 import { postTreasuryTransaction, reverseTreasuryTransaction, type PrismaTx } from "@/lib/treasury";
+import { displayOrderReference } from "@/lib/order-reference";
 
 async function findCompanyTreasuryId(tx: PrismaTx, companyId: string, preferredId?: string | null): Promise<string | null> {
   if (typeof tx.treasury?.findFirst !== "function") return null;
@@ -37,7 +38,7 @@ export async function postSaleReceiptToTreasury(
     voucherType: "RECEIPT",
     amount: input.amount,
     transactionDate: input.transactionDate,
-    description: `تحصيل فاتورة مبيعات [${input.orderId}]`,
+    description: `تحصيل فاتورة مبيعات ${displayOrderReference(input.orderId, "SO")}`,
     partyType: "CUSTOMER",
     customerId: input.customerId,
     createdBy: input.actorId,
@@ -59,7 +60,11 @@ export async function reverseSaleTreasuryReceipts(
       status: "POSTED",
       isDeleted: false,
       reversedTransactionId: null,
-      description: { contains: `[${input.orderId}]` },
+      OR: [
+        { description: { contains: displayOrderReference(input.orderId, "SO") } },
+        // Older receipts stored the raw sale id in their description.
+        { description: { contains: `[${input.orderId}]` } },
+      ],
     },
     select: { id: true },
   });

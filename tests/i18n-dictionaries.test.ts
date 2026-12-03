@@ -26,4 +26,9 @@ describe("i18n dictionary parity", () => {
     expect(ar.products.title).toBe("المنتجات وقطع الغيار");
     expect(en.products.title).toBe("Products & Spare Parts");
   });
+
+  it("describes an empty workshop history as the selected week being empty", () => {
+    expect(ar.workshopDaily.noDays).toBe("لا توجد أيام في هذا الأسبوع");
+    expect(en.workshopDaily.noDays).toBe("No days in this week");
+  });
 });

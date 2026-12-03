@@ -359,7 +359,11 @@ export default function CustomersPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    const customer = customers.find((item) => item.id === id);
+    if (!(await confirmAction({
+      title: `${t("common.delete")}: ${customer?.name || id}`,
+      message: t("common.deleteConfirm"),
+    }))) return;
     const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) {

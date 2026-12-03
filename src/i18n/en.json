@@ -903,7 +903,7 @@
     "transactionDate": "Entry date",
     "dateHint": "Today by default — you can book an entry on a past day",
     "daysHistory": "Day history",
-    "noDays": "No earlier days yet",
+    "noDays": "No days in this week",
     "dayDetails": "Day details",
     "viewDay": "View",
     "openBadge": "Open",
