@@ -14,7 +14,7 @@ interface Overview {
   contractsWithValue: number;
   totalEngineers: number;
   totalOpenServiceRequests: number;
-  netCash: number;
+  treasuryBalance: number;
   expiringWarranties: number;
 }
 
@@ -24,7 +24,7 @@ const EMPTY: Overview = {
   contractsWithValue: 0,
   totalEngineers: 0,
   totalOpenServiceRequests: 0,
-  netCash: 0,
+  treasuryBalance: 0,
   expiringWarranties: 0,
 };
 
@@ -88,7 +88,7 @@ export default function ReportsPage() {
     { label: t("reports.totalContracts"), value: numberFormatter(overview.totalContracts, locale), accent: "bg-blue-50 text-blue-700" },
     { label: t("reports.totalContractValue"), value: overview.contractsWithValue > 0 ? moneyFormatter(overview.totalContractValue, locale) : t("reports.noContractValuesEntered"), accent: "bg-sky-50 text-sky-700" },
     { label: t("reports.totalEngineers"), value: numberFormatter(overview.totalEngineers, locale), accent: "bg-violet-50 text-violet-700" },
-    { label: t("reports.netCash"), value: moneyFormatter(overview.netCash, locale), accent: "bg-amber-50 text-amber-700" },
+    { label: t("reports.treasuryBalance"), value: moneyFormatter(overview.treasuryBalance, locale), accent: "bg-amber-50 text-amber-700" },
   ];
 
   return (

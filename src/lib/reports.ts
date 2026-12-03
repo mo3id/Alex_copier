@@ -407,7 +407,7 @@ export interface ReportsOverview {
   contractsWithValue: number;
   totalEngineers: number;
   totalOpenServiceRequests: number;
-  netCash: number;
+  treasuryBalance: number;
   expiringWarranties: number;
 }
 
@@ -435,7 +435,7 @@ export async function loadReportsOverview(): Promise<ReportsOverview> {
     contractsWithValue,
     totalEngineers: engineers,
     totalOpenServiceRequests: openRequests,
-    netCash: cash.netCash,
+    treasuryBalance: cash.treasuryBalance ?? 0,
     // Only warranties still inside their term: an expired one is not "expiring".
     expiringWarranties: warranties.filter((w) => w.daysLeft >= 0).length,
   };

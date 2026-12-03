@@ -158,6 +158,18 @@ describe("report routes — envelope", () => {
     expect(body.summary).toMatchObject({ totalContracts: 373, totalContractValue: 0, contractsWithValue: 0 });
     expect(mocks.prisma.contract.count).toHaveBeenCalledWith({ where: { value: { gt: 0 } } });
   });
+
+  it("uses the same treasury balance source as the treasury page on the overview", async () => {
+    mocks.prisma.expense.aggregate.mockResolvedValue({ _sum: { amount: 100 } });
+    mocks.prisma.treasury.findMany.mockResolvedValue([
+      { id: "tr1", name: "Main", code: "MAIN", type: "CASH", currency: "EGP", currentBalance: -25030, companyId: "c1", company: null },
+    ]);
+
+    const body = await (await overview()).json();
+
+    expect(body.summary.treasuryBalance).toBe(-25030);
+    expect(body.summary.netCash).toBeUndefined();
+  });
 });
 
 describe("report routes — each report only loads its own tables", () => {

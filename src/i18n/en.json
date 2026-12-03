@@ -1139,6 +1139,7 @@
     "totalPendingVerification": "Pending verification",
     "totalExpenses": "Expenses",
     "netCash": "Net cash",
+    "treasuryBalance": "Treasury balance",
     "serialNumber": "Serial number",
     "machine": "Machine",
     "customerLocation": "Location",
