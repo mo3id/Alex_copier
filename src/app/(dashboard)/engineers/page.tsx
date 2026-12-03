@@ -239,7 +239,7 @@ export default function EngineersPage() {
     headers: [
       t("engineers.name"),
       t("customers.phone"),
-      "Ø±Ù‚Ù… Ø§Ù„ØªÙ„ÙŠÙÙˆÙ†",
+      "رقم التليفون",
       t("engineers.baseSalary"),
       t("engineers.transportAllowance"),
       t("engineers.commissionRate"),
@@ -262,7 +262,7 @@ export default function EngineersPage() {
       e.user?.name || "",
       String(e.openAssignedCount ?? 0),
       String(e.assignedCustomersCount ?? 0),
-      e.isActive ? "Ù†Ø¹Ù…" : "Ù„Ø§",
+      e.isActive ? "نعم" : "لا",
     ]),
   });
 
@@ -391,7 +391,7 @@ export default function EngineersPage() {
               <div className="font-medium mb-1">{t("engineers.selectedAccount")}</div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                 <div><span className="font-medium">{t("engineers.name")}: </span>{selectedAccount.name}</div>
-                <div><span className="font-medium">Ø±Ù‚Ù… Ø§Ù„ØªÙ„ÙŠÙÙˆÙ†: </span><span dir="ltr"><span dir="ltr">{selectedAccount.phone}</span></span></div>
+                <div><span className="font-medium">{t("customers.phone")}: </span><span dir="ltr">{selectedAccount.phone}</span></div>
                 <div className="md:col-span-2"><span className="font-medium">{t("settings.password")}: </span>{t("engineers.passwordHidden")}</div>
               </div>
             </div>
@@ -412,7 +412,7 @@ export default function EngineersPage() {
             <label className="block text-sm font-medium text-slate-700">{t("engineers.areas")}</label>
             <input
               type="text"
-              placeholder={locale === "ar" ? "Ù…ÙØµÙˆÙ„Ø© Ø¨ÙØ§ØµÙ„Ø©" : "comma separated"}
+              placeholder={locale === "ar" ? "مفصولة بفاصلة" : "comma separated"}
               value={form.areas}
               onChange={(e) => setField("areas", e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -455,7 +455,7 @@ export default function EngineersPage() {
                 <div className="flex flex-wrap gap-2">
                   {selected.skills.map((skill) => (
                     <span key={skill.id} className="inline-flex px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                      {skill.modelType} ({locale === "ar" ? "Ù…Ø³ØªÙˆÙ‰" : "level"} {skill.skillLevel})
+                      {skill.modelType} ({locale === "ar" ? "مستوى" : "level"} {skill.skillLevel})
                     </span>
                   ))}
                 </div>

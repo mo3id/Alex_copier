@@ -31,4 +31,11 @@ describe("i18n dictionary parity", () => {
     expect(ar.workshopDaily.noDays).toBe("لا توجد أيام في هذا الأسبوع");
     expect(en.workshopDaily.noDays).toBe("No days in this week");
   });
+
+  it("keeps Arabic engineer labels free of mojibake", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/app/(dashboard)/engineers/page.tsx"), "utf8");
+    expect(source).not.toMatch(/[ØÃ]|â€”/);
+    expect(source).toContain('"رقم التليفون"');
+    expect(source).toContain('"مفصولة بفاصلة"');
+  });
 });

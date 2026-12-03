@@ -16,7 +16,7 @@ Instructions from the source prompt are tracked here. No live data was changed; 
 | [x] | T8 | QA-08/BUG-14/15: Arabic inline validation across forms | 2026-12-03: all 55 application forms now bypass browser-native English bubbles; a shared submit/input validator renders Arabic errors under required, email, numeric range, pattern and length failures. Helper and dictionary parity tests pass; TypeScript passes. |
 | [x] | T9 | QA-09/10: missing i18n key and product title | 2026-12-03: corrected sales select-company translations and mapped `/products` to its localized page title in the dashboard header; focused dictionary regression tests pass. |
 | [x] | T10 | N3-07/08/09 and R2-07: workshop day count, receipt SO reference, named customer delete dialog, centered modal | 2026-12-03: clarified the empty weekly history state (total days remains the count of saved day rows), sale receipts now show SO references while reversal still recognizes both new references and legacy raw IDs, customer delete confirmation names the customer, and the shared confirmation is already centered at max-w-md. 56 focused tests, TypeScript, and touched-file lint pass. |
-| [ ] | T11 | Re-check earlier items reported Not re-checked and fix regressions | Pending |
+| [x] | T11 | Re-check earlier items reported Not re-checked and fix regressions | 2026-12-03: audited all listed items against current code and regression tests; fixed mojibake Arabic labels on the engineers page and added a regression test. Focused treasury/payroll/customer tests (48), touched-file lint, and TypeScript pass. Live browser re-check remains unavailable in this session; see T12 notes. |
 | [ ] | T12 | Update guides; final full build, type check, lint, tests; commit and push | Pending |
 
 ## Release notes
