@@ -4,6 +4,7 @@ import {
   balanceForCompanyTab,
   countCustomersByCompanyTab,
   customerCompanyIds,
+  customersForCompany,
   isCustomerInCompanyTab,
   sumCustomerCompanyTabs,
 } from "@/lib/customer-company-tabs";
@@ -25,6 +26,12 @@ describe("customer company tabs", () => {
     expect(isCustomerInCompanyTab(customers[0], NO_COMPANY_TAB)).toBe(false);
     expect(isCustomerInCompanyTab(customers[0], "b")).toBe(true);
     expect(isCustomerInCompanyTab(customers[1], "b")).toBe(false);
+  });
+
+  it("filters sales customer options by company ledger", () => {
+    expect(customersForCompany(customers, "a").map((customer) => customer.id)).toEqual(["c1", "c2"]);
+    expect(customersForCompany(customers, "b").map((customer) => customer.id)).toEqual(["c1"]);
+    expect(customersForCompany(customers, "missing")).toEqual([]);
   });
 
   it("uses the company ledger balance for a company tab and the global balance elsewhere", () => {

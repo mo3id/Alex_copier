@@ -26,6 +26,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { displayOrderReference } from "@/lib/order-reference";
+import { customersForCompany } from "@/lib/customer-company-tabs";
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: "نقدي",
@@ -53,7 +54,7 @@ const paymentStatusColors: Record<string, string> = {
   OVERDUE: "bg-red-100 text-red-800",
 };
 
-interface Customer { id: string; name: string; remainingDebt?: number; companyId?: string | null; companyIds?: string[]; }
+interface Customer { id: string; name: string; remainingDebt?: number; companyId?: string | null; companyIds?: string[]; ledgers?: { companyId?: string | null; balance: number }[]; }
 interface Company { id: string; name: string; }
 interface Engineer { id: string; name: string; email?: string | null; }
 interface SalesCategory { id: string; name: string; companyId: string; }
@@ -1005,7 +1006,7 @@ export default function SalesPage() {
               value={form.customerId}
               onChange={(v) => setForm({ ...form, customerId: v })}
               options={(form.companyId
-                ? customers.filter((c) => c.companyIds?.includes(form.companyId) || c.companyId === form.companyId)
+                ? customersForCompany(customers, form.companyId)
                 : customers
               ).map((c) => ({ value: c.id, label: c.name }))}
               placeholder={t("sales.selectCustomer")}

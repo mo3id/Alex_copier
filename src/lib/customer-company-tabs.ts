@@ -18,6 +18,10 @@ export function isCustomerInCompanyTab(customer: CustomerWithCompanyLedgers, tab
   return customerCompanyIds(customer).includes(tab);
 }
 
+export function customersForCompany<T extends CustomerWithCompanyLedgers>(customers: T[], companyId: string): T[] {
+  return customers.filter((customer) => customerCompanyIds(customer).includes(companyId));
+}
+
 export function balanceForCompanyTab(customer: CustomerWithCompanyLedgers, tab: string): number {
   if (!tab || tab === NO_COMPANY_TAB) return customer.remainingDebt || 0;
   return customer.ledgers?.find((ledger) => ledger.companyId === tab)?.balance ?? 0;
