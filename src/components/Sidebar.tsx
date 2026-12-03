@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/context";
 import { signOut } from "next-auth/react";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useSidebar } from "@/components/SidebarContext";
-import { isFullAccessRole, type Page } from "@/lib/permissions";
+import { isRolesAdminRole, type Page } from "@/lib/permissions";
 import {
   LayoutDashboard,
   Printer,
@@ -175,7 +175,7 @@ export default function Sidebar() {
   const router = useRouter();
   const { t } = useI18n();
   const { can, canAct, ready, roleKey } = usePermissions();
-  const isGeneralManager = isFullAccessRole(roleKey);
+  const isRolesAdmin = isRolesAdminRole(roleKey);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(min-width: 1024px)");
@@ -268,7 +268,7 @@ export default function Sidebar() {
           // flashes on every page load for users who should see far less.
           if (!ready) return null;
           const items = group.items.filter((item) => {
-            if (item.adminOnly) return isGeneralManager;
+            if (item.adminOnly) return isRolesAdmin;
             return !item.page || can(item.page);
           });
           if (items.length === 0) return null;

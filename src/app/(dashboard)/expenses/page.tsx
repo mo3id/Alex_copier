@@ -209,10 +209,15 @@ export default function FinancePage() {
   const openEdit = (expense: Expense) => {
     setSelected(null);
     setCompanyId(expense.companyId);
+    const matchedCat =
+      expense.expenseCategory?.id ||
+      expense.categoryId ||
+      categories.find((c) => c.name === expense.category)?.id ||
+      "";
     setRows([
       {
         ...makeRow(),
-        categoryId: expense.expenseCategory?.id || expense.categoryId || "",
+        categoryId: matchedCat,
         category: expense.expenseCategory?.name || expense.category,
         description: expense.description,
         amount: String(expense.amount),

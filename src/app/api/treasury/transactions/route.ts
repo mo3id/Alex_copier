@@ -104,6 +104,23 @@ async function GET__raw(request: Request) {
       : {}),
   };
 
+  const reversedRows = typeof prisma.treasuryTransaction.findMany === "function"
+    ? await prisma.treasuryTransaction.findMany({
+        where: { reversedTransactionId: { not: null }, isDeleted: false },
+        select: { reversedTransactionId: true },
+      })
+    : [];
+  const reversedOriginalIds = reversedRows
+    .map((r) => r.reversedTransactionId)
+    .filter((id): id is string => Boolean(id));
+  const summaryWhere: Record<string, unknown> = {
+    ...where,
+    status: "POSTED",
+    voucherType: { not: "TRANSFER" },
+    reversedTransactionId: null,
+    ...(reversedOriginalIds.length ? { id: { notIn: reversedOriginalIds } } : {}),
+  };
+
   const [transactions, inAgg, outAgg] = await Promise.all([
     prisma.treasuryTransaction.findMany({
       where,
@@ -120,24 +137,38 @@ async function GET__raw(request: Request) {
         expenseCategory: { select: { id: true, name: true } },
         createdByUser: { select: { id: true, name: true } },
       },
-      orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ createdAt: "desc" }],
       take: limit,
     }),
     prisma.treasuryTransaction.aggregate({
-      where: { ...where, status: "POSTED", direction: "IN" },
+      where: { ...summaryWhere, direction: "IN" },
       _sum: { amount: true },
     }),
     prisma.treasuryTransaction.aggregate({
-      where: { ...where, status: "POSTED", direction: "OUT" },
+      where: { ...summaryWhere, direction: "OUT" },
       _sum: { amount: true },
     }),
   ]);
+
+  const txIds = transactions.map((t) => t.id);
+  const reversals = txIds.length && typeof prisma.treasuryTransaction.findMany === "function"
+    ? await prisma.treasuryTransaction.findMany({
+        where: { reversedTransactionId: { in: txIds }, isDeleted: false },
+        select: { reversedTransactionId: true, voucherNumber: true },
+      })
+    : [];
+  const reversalMap = new Map(reversals.map((r) => [r.reversedTransactionId, r.voucherNumber]));
+  const enrichedTransactions = transactions.map((t) => ({
+    ...t,
+    isReversed: reversalMap.has(t.id),
+    reversedByVoucherNumber: reversalMap.get(t.id) ?? null,
+  }));
 
   const totalIn = Number(inAgg._sum.amount ?? 0);
   const totalOut = Number(outAgg._sum.amount ?? 0);
 
   return NextResponse.json({
-    transactions,
+    transactions: enrichedTransactions,
     summary: {
       totalIn,
       totalOut,
@@ -260,6 +291,57 @@ async function POST__raw(request: Request) {
       );
     }
     const employeePaymentKind = (rawEmployeePaymentKind || null) as TreasuryEmployeePaymentKind | null;
+    const txAmount = Number(body.amount);
+    const confirmWarnings = Boolean(body.confirmWarnings);
+
+    if (!confirmWarnings && Number.isFinite(txAmount) && txAmount > 0) {
+      if (voucherType === "RECEIPT" && partyType === "SUPPLIER" && body.supplierId && typeof prisma.purchaseOrder?.aggregate === "function" && typeof prisma.supplierPayment?.aggregate === "function") {
+        const [poAgg, spAgg] = await Promise.all([
+          prisma.purchaseOrder.aggregate({
+            where: { supplierId: body.supplierId, companyId, status: { not: "CANCELLED" } },
+            _sum: { total: true },
+          }),
+          prisma.supplierPayment.aggregate({
+            where: { supplierId: body.supplierId, companyId },
+            _sum: { amount: true },
+          }),
+        ]);
+        const refundableCredit = Math.max(0, Math.round((Number(spAgg?._sum?.amount ?? 0) - Number(poAgg?._sum?.total ?? 0)) * 100) / 100);
+        if (txAmount > refundableCredit + 0.005) {
+          const msg = `مبلغ الاسترداد (${txAmount.toLocaleString("en-US")} ج.م) يتجاوز الرصيد القابل للاسترداد من المورد (${refundableCredit.toLocaleString("en-US")} ج.م). هل تريد المتابعة؟`;
+          return NextResponse.json({ error: msg, code: "SUPPLIER_REFUND_CONFIRM_REQUIRED", warnings: [msg] }, { status: 409 });
+        }
+      }
+
+      if (voucherType === "RECEIPT" && partyType === "CUSTOMER" && body.customerId && typeof prisma.customer?.findUnique === "function") {
+        const cust = await prisma.customer.findUnique({ where: { id: body.customerId }, select: { remainingDebt: true } });
+        if (cust) {
+          const currentDebt = Math.max(0, Number(cust.remainingDebt || 0));
+          if (txAmount > currentDebt + 0.005) {
+            const msg = `المبلغ المحصل (${txAmount.toLocaleString("en-US")} ج.م) أكبر من مديونية العميل (${currentDebt.toLocaleString("en-US")} ج.م). هل تريد المتابعة وتسجيل الزيادة كرصيد دائن للعميل؟`;
+            return NextResponse.json({ error: msg, code: "OVER_DEBT_CONFIRM_REQUIRED", warnings: [msg] }, { status: 409 });
+          }
+        }
+      }
+
+      if (voucherType === "PAYMENT" && partyType === "EMPLOYEE" && (employeePaymentKind ?? "SALARY") === "SALARY" && body.employeeId && typeof prisma.payrollItem?.findFirst === "function") {
+        const accrued = await prisma.payrollItem.findFirst({
+          where: {
+            employeeId: body.employeeId,
+            PayrollRun: {
+              companyId,
+              status: { in: ["CALCULATED", "APPROVED", "LOCKED"] },
+              Period: { month: txDate.getMonth() + 1, year: txDate.getFullYear() },
+            },
+          },
+          select: { netSalary: true },
+        });
+        if (!accrued || Number(accrued.netSalary || 0) <= 0) {
+          const msg = "لا يوجد راتب مستحق مسجل لهذا الموظف في كشف الرواتب لهذه الفترة (0 ج.م). يمكنك تسجيل سلفة بدلاً من ذلك أو التأكيد للمتابعة.";
+          return NextResponse.json({ error: msg, code: "NO_ACCRUED_SALARY_CONFIRM_REQUIRED", warnings: [msg] }, { status: 409 });
+        }
+      }
+    }
 
     const created = await prisma.$transaction(
       (tx) =>

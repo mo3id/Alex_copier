@@ -118,6 +118,9 @@ async function POST__raw(
         return NextResponse.json({ error: "سبب العكس يجب أن يكون نصاً", code: "INVALID_REASON" }, { status: 400 });
       }
       const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (!reason) {
+        return NextResponse.json({ error: "سبب العكس مطلوب", code: "REVERSE_REASON_REQUIRED" }, { status: 400 });
+      }
       const reversal = await prisma.$transaction(async (tx) => {
         const rev = await reverseTreasuryTransaction(tx, id, actor.id, reason);
         await writeTreasuryAudit(tx, {

@@ -604,8 +604,37 @@ export default function TreasuryPage() {
     if (!voucherModal || submitting) return;
     setErrorMsg("");
 
+    if (!formCompanyId) {
+      setErrorMsg("اختر الشركة أولاً");
+      return;
+    }
     if (!formTreasuryId) {
       setErrorMsg("اختر الخزينة أولاً");
+      return;
+    }
+    if (!Number.isFinite(Number(formAmount)) || Number(formAmount) <= 0) {
+      setErrorMsg("المبلغ يجب أن يكون رقماً أكبر من صفر");
+      return;
+    }
+    if (!formDate) {
+      setErrorMsg("اختر تاريخ الحركة أولاً");
+      return;
+    }
+    if (!formDescription.trim()) {
+      setErrorMsg("البيان / الوصف مطلوب");
+      return;
+    }
+    const selectedTr = allTreasuries.find((tr) => tr.id === formTreasuryId);
+    if (
+      voucherModal === "PAYMENT" &&
+      selectedTr &&
+      !selectedTr.allowNegative &&
+      formPartyType !== "EMPLOYEE" &&
+      Number(formAmount) > Number(selectedTr.currentBalance)
+    ) {
+      setErrorMsg(
+        `رصيد الخزينة (${Number(selectedTr.currentBalance).toLocaleString("en-US")} ج.م) لا يكفي، وهذه الخزينة لا تسمح بالسحب على المكشوف`,
+      );
       return;
     }
     if (formPartyType === "CUSTOMER" && !formCustomerId) {
@@ -653,40 +682,58 @@ export default function TreasuryPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/treasury/transactions", {
+      const payload = {
+        companyId: formCompanyId,
+        treasuryId: formTreasuryId || undefined,
+        voucherType: voucherModal,
+        partyType: formPartyType,
+        customerId: formPartyType === "CUSTOMER" ? formCustomerId || undefined : undefined,
+        supplierId: formPartyType === "SUPPLIER" ? formSupplierId || undefined : undefined,
+        employeeId: formPartyType === "EMPLOYEE" ? formEmployeeId || undefined : undefined,
+        employeePaymentKind: formPartyType === "EMPLOYEE" ? formEmployeePaymentKind : undefined,
+        deductMonth:
+          formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "ADVANCE"
+            ? Number(formDeductMonth)
+            : undefined,
+        deductYear:
+          formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "ADVANCE"
+            ? Number(formDeductYear)
+            : undefined,
+        investorId: formPartyType === "INVESTOR" ? formInvestorId || undefined : undefined,
+        contractId:
+          formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL"
+            ? formContractId || undefined
+            : undefined,
+        expenseCategoryId: formPartyType === "EXPENSE" ? formExpenseCategoryId || undefined : undefined,
+        amount: Number(formAmount),
+        transactionDate: formDate,
+        description: formDescription,
+        allowNegativeOverride: formPartyType === "EMPLOYEE",
+        clientRequestId: voucherRequestIdRef.current,
+      };
+      let res = await fetch("/api/treasury/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyId: formCompanyId,
-          treasuryId: formTreasuryId || undefined,
-          voucherType: voucherModal,
-          partyType: formPartyType,
-          customerId: formPartyType === "CUSTOMER" ? formCustomerId || undefined : undefined,
-          supplierId: formPartyType === "SUPPLIER" ? formSupplierId || undefined : undefined,
-          employeeId: formPartyType === "EMPLOYEE" ? formEmployeeId || undefined : undefined,
-          employeePaymentKind: formPartyType === "EMPLOYEE" ? formEmployeePaymentKind : undefined,
-          deductMonth:
-            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "ADVANCE"
-              ? Number(formDeductMonth)
-              : undefined,
-          deductYear:
-            formPartyType === "EMPLOYEE" && formEmployeePaymentKind === "ADVANCE"
-              ? Number(formDeductYear)
-              : undefined,
-          investorId: formPartyType === "INVESTOR" ? formInvestorId || undefined : undefined,
-          contractId:
-            formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL"
-              ? formContractId || undefined
-              : undefined,
-          expenseCategoryId: formPartyType === "EXPENSE" ? formExpenseCategoryId || undefined : undefined,
-          amount: Number(formAmount),
-          transactionDate: formDate,
-          description: formDescription,
-          allowNegativeOverride: formPartyType === "EMPLOYEE",
-          clientRequestId: voucherRequestIdRef.current,
-        }),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      let data = await res.json();
+      if (res.status === 409 && typeof data.code === "string" && data.code.endsWith("_CONFIRM_REQUIRED")) {
+        const ok = await confirmAction({
+          title: "تنبيه — يرجى التأكيد",
+          message: data.error || "هل تريد المتابعة؟",
+          confirmLabel: "تأكيد والمتابعة",
+        });
+        if (!ok) {
+          setErrorMsg(data.error || "تم إلغاء العملية");
+          return;
+        }
+        res = await fetch("/api/treasury/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, confirmWarnings: true }),
+        });
+        data = await res.json();
+      }
       if (!res.ok) {
         setErrorMsg(data.error || "تعذر حفظ الإذن");
         return;
@@ -813,12 +860,20 @@ export default function TreasuryPage() {
   };
 
   const handleReverse = async (tx: TreasuryTxItem) => {
-    const reason = window.prompt(`سبب عكس السند ${tx.voucherNumber} (اختياري):`) ?? "";
+    const reason = window.prompt(`تأكيد عكس السند ${tx.voucherNumber} — أدخل سبب العكس (إجباري):`);
+    if (reason === null) return;
+    if (!reason.trim()) { toastError("سبب العكس مطلوب"); return; }
+    const ok = await confirmAction({
+      title: "تأكيد عكس السند",
+      message: `هل أنت متأكد من عكس السند ${tx.voucherNumber}؟ سيتم إنشاء سند عكسي وتعديل رصيد الخزينة والحسابات المرتبطة. السبب: ${reason.trim()}`,
+      confirmLabel: "تأكيد العكس",
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/treasury/transactions/${tx.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reverse", reason }),
+        body: JSON.stringify({ action: "reverse", reason: reason.trim() }),
       });
       const data = await res.json();
       if (!res.ok) { toastError(data.error || "تعذر عكس السند"); return; }
@@ -869,7 +924,7 @@ export default function TreasuryPage() {
     if (!reason.trim()) { alert("سبب الحذف مطلوب"); return; }
     const ok = await confirmAction({
       title: "حذف السند",
-      message: `هل تريد حذف السند ${tx.voucherNumber}؟ سيظهر كمحذوف في السجل مع حفظ السبب والمنفذ، ولن يؤثر على الرصيد الحالي.`,
+      message: `هل تريد حذف السند ${tx.voucherNumber}؟ سيتم عكس أثره المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً، مع حفظ السبب والمنفذ في سجل التدقيق.`,
       confirmLabel: "حذف",
     });
     if (!ok) return;
@@ -1100,7 +1155,7 @@ export default function TreasuryPage() {
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{moneyFormatter(summary.totalOut, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-800 shadow-sm">
-          <div className="text-xs font-medium opacity-80">{t("treasury.netFlow")}</div>
+          <div className="text-xs font-medium opacity-80">{t("treasury.netFlow")} (بدون الرصيد الافتتاحي)</div>
           <div className={`mt-1.5 text-xl font-bold sm:text-2xl ${summary.netFlow >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
             {moneyFormatter(summary.netFlow, locale)}
           </div>
@@ -1250,8 +1305,13 @@ export default function TreasuryPage() {
                       className={`${tx.isDeleted ? "bg-rose-50/40 text-slate-400" : "hover:bg-slate-50/70"}`}
                     >
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-800">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span>{tx.voucherNumber}</span>
+                          {(tx.company?.nameAr || tx.company?.name) && (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-600">
+                              {tx.company.nameAr || tx.company.name}
+                            </span>
+                          )}
                           {tx.isDeleted && (
                             <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
                               محذوف
@@ -1259,7 +1319,7 @@ export default function TreasuryPage() {
                           )}
                           {tx.isReversed && !tx.isDeleted && (
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                              معكوس
+                              {tx.reversedByVoucherNumber ? `معكوس بـ ${tx.reversedByVoucherNumber}` : "معكوس"}
                             </span>
                           )}
                           {tx.reversedTransactionId && !tx.isDeleted && (
@@ -1374,7 +1434,7 @@ export default function TreasuryPage() {
               <div className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</div>
             )}
 
-            <form onSubmit={handleVoucherSubmit} className="space-y-3.5">
+            <form onSubmit={handleVoucherSubmit} noValidate className="space-y-3.5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">الشركة</label>

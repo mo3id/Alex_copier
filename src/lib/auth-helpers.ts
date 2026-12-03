@@ -7,7 +7,7 @@ import {
   type ResolvedPermissions,
 } from "@/lib/permissions-server";
 import type { ActionKey } from "@/lib/rbac-catalog";
-import { FULL_ACCESS_ROLES, type Page } from "@/lib/permissions";
+import { ROLES_ADMIN_ROLES, type Page } from "@/lib/permissions";
 
 /** The shape every guard hands back to a route handler. */
 export interface AuthedUser {
@@ -135,7 +135,7 @@ export async function requireRole(...roles: string[]): Promise<AuthedUser | null
 
 /** Full-access roles, by role key. Used by the RBAC and user admin endpoints. */
 export async function requireSuperAdmin(): Promise<AuthedUser | null> {
-  return requireRole(...FULL_ACCESS_ROLES);
+  return requireRole(...ROLES_ADMIN_ROLES);
 }
 
 export { canPerformAction, canViewPage };

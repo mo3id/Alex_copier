@@ -70,6 +70,17 @@ export function isFullAccessRole(role: string | null | undefined): boolean {
   return !!role && (FULL_ACCESS_ROLES as string[]).includes(role);
 }
 
+/** Roles allowed to read/edit roles, permissions, and user accounts. */
+export const ROLES_ADMIN_ROLES: Role[] = [
+  "GENERAL_MANAGER",
+  "COMPANY_MANAGER",
+  "ACCOUNTANT",
+];
+
+export function isRolesAdminRole(role: string | null | undefined): boolean {
+  return !!role && (ROLES_ADMIN_ROLES as string[]).includes(role);
+}
+
 export const ROLE_PERMISSIONS: Record<Role, Page[]> = {
   GENERAL_MANAGER: ALL_PAGES,
   COMPANY_MANAGER: ALL_PAGES,

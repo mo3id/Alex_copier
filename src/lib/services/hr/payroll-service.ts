@@ -302,7 +302,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         100
     ) / 100;
 
-    let flag: PayrollItemFlag = "NONE";
+    const flag: PayrollItemFlag = "NONE";
     const warnings: string[] = [];
 
     let netSalary = Math.round((grossSalary - totalDeductions) * 100) / 100;
@@ -327,10 +327,6 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
     if (netSalary < 0) {
       netSalary = 0;
       totalDeductions = grossSalary;
-    }
-    if (netSalary < 0) {
-      flag = "NEGATIVE_NET";
-      warnings.push(`صافي الراتب سالب: ${netSalary.toFixed(2)}`);
     }
     if (empAttendance.length === 0) {
       warnings.push("لا توجد سجلات حضور مسجلة لهذا الشهر");

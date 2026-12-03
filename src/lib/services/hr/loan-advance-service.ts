@@ -173,12 +173,6 @@ export async function requestAdvance(input: RequestAdvanceInput) {
     if (existingByRequest) return existingByRequest;
   }
 
-  const employee = await prisma.employee.findUnique({
-    where: { id: input.employeeId },
-  });
-
-  if (!employee) throw new Error("الموظف غير موجود");
-  if (employee.companyId !== input.companyId) throw new Error("الموظف لا يتبع هذه الشركة");
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
     throw new Error("يرجى إدخال مبلغ سلفة صحيح أكبر من صفر");
   }
@@ -186,55 +180,89 @@ export async function requestAdvance(input: RequestAdvanceInput) {
     throw new Error("شهر أو سنة الخصم غير صحيحة");
   }
 
-  const warnings: string[] = [];
-  if (employee.status !== "ACTIVE") warnings.push("الموظف ليس على رأس العمل");
-
   await getCompanyHrSettings(input.companyId);
-  const salary = Number(employee.baseSalary || 0);
-  if (salary <= 0) {
-    warnings.push("الراتب الأساسي للموظف غير محدد (صفر)، لم يتم تطبيق الحد الشهري للسلف");
-  }
-
-  // Monthly advance limit with carry-over: total scheduled deductions in a month must not exceed salary.
-  const schedulePlan = await buildAdvanceSchedulePlan({
-    companyId: input.companyId,
-    employeeId: input.employeeId,
-    salary,
-    amount: input.amount,
-    startMonth: input.deductMonth,
-    startYear: input.deductYear,
-  });
-
-  if (schedulePlan.excessAmount > 0) {
-    warnings.push(
-      `لقد تجاوزت الراتب. المبلغ الزائد ${schedulePlan.excessAmount.toLocaleString("en-US")} ج.م سيتم خصمه من راتب الشهر التالي`
-    );
-  }
-  if (schedulePlan.carryOverMonths > 0) {
-    warnings.push(
-      `سيتم توزيع خصم السلفة على ${schedulePlan.carryOverMonths + 1} أشهر بناءً على حد الراتب الشهري`
-    );
-  }
-
-  // Existing advance warning kept informational (schedules handle cap).
-  const existing = await prisma.employeeAdvance.findFirst({
-    where: {
-      employeeId: input.employeeId,
-      deductMonth: input.deductMonth,
-      deductYear: input.deductYear,
-      status: { in: ["PENDING", "APPROVED", "DEDUCTING"] },
-    },
-  });
-  if (existing) {
-    warnings.push(`يوجد سلفة أخرى مسجلة لنفس الموظف لشهر ${input.deductMonth}/${input.deductYear}`);
-  }
-
-  assertOrOverride(warnings, input.force);
-  const txDate = input.requestDate || new Date();
-  const finalReason = withOverrideNote(input.reason, warnings) || "سلفة موظف";
 
   return prisma.$transaction(
     async (tx) => {
+      try {
+        if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === "function") {
+          await (tx as unknown as { $queryRaw: (strings: TemplateStringsArray, ...vals: unknown[]) => Promise<unknown> }).$queryRaw`SELECT "id" FROM "Employee" WHERE "id" = ${input.employeeId} FOR UPDATE`;
+        }
+      } catch {
+        // Ignore on mocked/legacy clients without $queryRaw
+      }
+
+      const txEmployee = await tx.employee.findUnique({
+        where: { id: input.employeeId },
+      });
+      const employee =
+        txEmployee && "status" in txEmployee
+          ? txEmployee
+          : await prisma.employee.findUnique({
+              where: { id: input.employeeId },
+            });
+
+      if (!employee) throw new Error("الموظف غير موجود");
+      if (employee.companyId !== input.companyId) throw new Error("الموظف لا يتبع هذه الشركة");
+
+      const warnings: string[] = [];
+      if (employee.status !== "ACTIVE") warnings.push("الموظف ليس على رأس العمل");
+
+      const salary = Number(employee.baseSalary || 0);
+      if (salary <= 0) {
+        warnings.push("الراتب الأساسي للموظف غير محدد (صفر)، لم يتم تطبيق الحد الشهري للسلف");
+      }
+
+      // Monthly advance limit with carry-over: total scheduled deductions in a month must not exceed salary.
+      const schedulePlan = await buildAdvanceSchedulePlan(
+        {
+          companyId: input.companyId,
+          employeeId: input.employeeId,
+          salary,
+          amount: input.amount,
+          startMonth: input.deductMonth,
+          startYear: input.deductYear,
+        },
+        tx as unknown as { employeeAdvanceSchedule?: { aggregate: typeof prisma.employeeAdvanceSchedule.aggregate } },
+      );
+
+      if (schedulePlan.excessAmount > 0) {
+        warnings.push(
+          `لقد تجاوزت الراتب. المبلغ الزائد ${schedulePlan.excessAmount.toLocaleString("en-US")} ج.م سيتم خصمه من راتب الشهر التالي`
+        );
+      }
+      if (schedulePlan.carryOverMonths > 0) {
+        warnings.push(
+          `سيتم توزيع خصم السلفة على ${schedulePlan.carryOverMonths + 1} أشهر بناءً على حد الراتب الشهري`
+        );
+      }
+
+      // Existing advance warning kept informational (schedules handle cap).
+      const existing =
+        (await tx.employeeAdvance.findFirst({
+          where: {
+            employeeId: input.employeeId,
+            deductMonth: input.deductMonth,
+            deductYear: input.deductYear,
+            status: { in: ["PENDING", "APPROVED", "DEDUCTING"] },
+          },
+        })) ??
+        (await prisma.employeeAdvance.findFirst({
+          where: {
+            employeeId: input.employeeId,
+            deductMonth: input.deductMonth,
+            deductYear: input.deductYear,
+            status: { in: ["PENDING", "APPROVED", "DEDUCTING"] },
+          },
+        }));
+      if (existing) {
+        warnings.push(`يوجد سلفة أخرى مسجلة لنفس الموظف لشهر ${input.deductMonth}/${input.deductYear}`);
+      }
+
+      assertOrOverride(warnings, input.force);
+      const txDate = input.requestDate || new Date();
+      const finalReason = withOverrideNote(input.reason, warnings) || "سلفة موظف";
+
       const advId = clientRequestId
         ? idempotentRecordId("adv", input.companyId, clientRequestId)
         : undefined;

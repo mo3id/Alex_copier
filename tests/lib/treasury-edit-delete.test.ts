@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   TreasuryError,
   editTreasuryTransaction,
+  reverseTreasuryTransaction,
   softDeleteTreasuryTransaction,
 } from "@/lib/treasury";
 
@@ -184,24 +185,26 @@ describe("Task 2: Treasury voucher edit & soft delete", () => {
   });
 
   it("soft deletes a voucher, undoes linked customer payment & restores balance with audit", async () => {
-    tx.treasuryTransaction.findUnique
-      .mockResolvedValueOnce({
-        id: "tx-del",
-        companyId: "c1",
-        treasuryId: "tr-1",
-        voucherType: "RECEIPT",
-        direction: "IN",
-        partyType: "CUSTOMER",
-        customerId: "cust-1",
-        customerPaymentId: "cp-1",
-        amount: 400,
-        transactionDate: new Date("2026-05-02"),
-        description: "تحصيل",
-        status: "POSTED",
-        isDeleted: false,
-        reversedTransactionId: null,
-      })
-      .mockResolvedValueOnce(null);
+    const txDel = {
+      id: "tx-del",
+      companyId: "c1",
+      treasuryId: "tr-1",
+      voucherType: "RECEIPT",
+      direction: "IN",
+      partyType: "CUSTOMER",
+      customerId: "cust-1",
+      customerPaymentId: "cp-1",
+      amount: 400,
+      transactionDate: new Date("2026-05-02"),
+      description: "تحصيل",
+      status: "POSTED",
+      isDeleted: false,
+      reversedTransactionId: null,
+    };
+    tx.treasuryTransaction.findUnique.mockImplementation(async ({ where }: { where: { id?: string; reversedTransactionId?: string } }) => {
+      if (where.id === "tx-del") return txDel;
+      return null;
+    });
 
     tx.treasury.findUnique.mockResolvedValue({ id: "tr-1", currentBalance: 1400 });
     tx.treasuryTransaction.update.mockImplementation(async ({ data }) => ({ id: "tx-del", ...data }));
@@ -239,6 +242,140 @@ describe("Task 2: Treasury voucher edit & soft delete", () => {
 
     await expect(softDeleteTreasuryTransaction(tx as never, "tx-del-2", "user-1", "")).rejects.toBeInstanceOf(
       TreasuryError,
+    );
+  });
+
+  it("T2 (BUG-02): reverses all legs of a transferGroupId atomically so both treasuries return to start", async () => {
+    const legOut = {
+      id: "trf-out",
+      companyId: "c1",
+      treasuryId: "tr-A",
+      voucherNumber: "TRF-2026-0001",
+      voucherType: "TRANSFER",
+      direction: "OUT",
+      partyType: "OTHER",
+      amount: 40,
+      status: "POSTED",
+      isDeleted: false,
+      reversedTransactionId: null,
+      transferGroupId: "grp-1",
+    };
+    const legIn = {
+      id: "trf-in",
+      companyId: "c1",
+      treasuryId: "tr-B",
+      voucherNumber: "TRF-2026-0002",
+      voucherType: "TRANSFER",
+      direction: "IN",
+      partyType: "OTHER",
+      amount: 40,
+      status: "POSTED",
+      isDeleted: false,
+      reversedTransactionId: null,
+      transferGroupId: "grp-1",
+    };
+    const balances: Record<string, number> = { "tr-A": 60, "tr-B": 40 };
+    (tx.treasuryTransaction as unknown as { findMany: ReturnType<typeof vi.fn> }).findMany = vi
+      .fn()
+      .mockResolvedValue([legOut, legIn]);
+    tx.treasuryTransaction.findUnique.mockImplementation(async ({ where }: { where: { id?: string; reversedTransactionId?: string } }) => {
+      if (where.id === "trf-out") return legOut;
+      if (where.id === "trf-in") return legIn;
+      if (where.reversedTransactionId) return null;
+      return null;
+    });
+    tx.treasuryTransaction.findFirst.mockResolvedValue(null);
+    tx.treasury.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+      id: where.id,
+      companyId: "c1",
+      isActive: true,
+      allowNegative: true,
+      currentBalance: balances[where.id],
+    }));
+    tx.treasury.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: { currentBalance: number | { increment: number } } }) => {
+      const next = typeof data.currentBalance === "number"
+        ? data.currentBalance
+        : balances[where.id] + Number(data.currentBalance.increment || 0);
+      balances[where.id] = next;
+      return { id: where.id, currentBalance: next };
+    });
+    tx.treasuryTransaction.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: `rev-${String(data.reversedTransactionId)}`,
+      ...data,
+    }));
+
+    const rev = await reverseTreasuryTransaction(tx as never, "trf-out", "user-1", "عكس تحويل");
+    expect(balances["tr-A"]).toBe(100);
+    expect(balances["tr-B"]).toBe(0);
+    expect((rev as { reversedTransactionId: string }).reversedTransactionId).toBe("trf-out");
+  });
+
+  it("T2 (BUG-02): soft deletes all legs of a transferGroupId atomically and blocks editing transfer leg", async () => {
+    const legOut = {
+      id: "trf-out",
+      companyId: "c1",
+      treasuryId: "tr-A",
+      voucherNumber: "TRF-2026-0001",
+      voucherType: "TRANSFER",
+      direction: "OUT",
+      partyType: "OTHER",
+      amount: 40,
+      status: "POSTED",
+      isDeleted: false,
+      reversedTransactionId: null,
+      transferGroupId: "grp-1",
+    };
+    const legIn = {
+      id: "trf-in",
+      companyId: "c1",
+      treasuryId: "tr-B",
+      voucherNumber: "TRF-2026-0002",
+      voucherType: "TRANSFER",
+      direction: "IN",
+      partyType: "OTHER",
+      amount: 40,
+      status: "POSTED",
+      isDeleted: false,
+      reversedTransactionId: null,
+      transferGroupId: "grp-1",
+    };
+    const balances: Record<string, number> = { "tr-A": 60, "tr-B": 40 };
+    (tx.treasuryTransaction as unknown as { findMany: ReturnType<typeof vi.fn> }).findMany = vi
+      .fn()
+      .mockResolvedValue([legOut, legIn]);
+    tx.treasuryTransaction.findUnique.mockImplementation(async ({ where }: { where: { id?: string; reversedTransactionId?: string } }) => {
+      if (where.id === "trf-out") return legOut;
+      if (where.id === "trf-in") return legIn;
+      return null;
+    });
+    tx.treasury.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+      id: where.id,
+      currentBalance: balances[where.id],
+    }));
+    tx.treasury.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: { currentBalance: number | { increment: number } } }) => {
+      const next = typeof data.currentBalance === "number"
+        ? data.currentBalance
+        : balances[where.id] + Number(data.currentBalance.increment || 0);
+      balances[where.id] = next;
+      return { id: where.id, currentBalance: next };
+    });
+    tx.treasuryTransaction.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => ({
+      id: where.id,
+      ...data,
+    }));
+
+    await expect(
+      editTreasuryTransaction(tx as never, "trf-out", "user-1", { amount: 50, reason: "test" }),
+    ).rejects.toMatchObject({ code: "EDIT_TRANSFER_BLOCKED" });
+
+    await softDeleteTreasuryTransaction(tx as never, "trf-out", "user-1", "حذف تحويل خاطئ");
+    expect(balances["tr-A"]).toBe(100);
+    expect(balances["tr-B"]).toBe(0);
+    expect(tx.treasuryTransaction.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "trf-out" }, data: expect.objectContaining({ isDeleted: true }) }),
+    );
+    expect(tx.treasuryTransaction.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "trf-in" }, data: expect.objectContaining({ isDeleted: true }) }),
     );
   });
 });

@@ -14,6 +14,7 @@ import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { payrollStatusLabel } from "@/lib/payroll-status";
 import {
   Banknote,
   Calculator,
@@ -279,16 +280,6 @@ function fmtNum(value: unknown): string {
   const n = Number(value ?? 0);
   if (!Number.isFinite(n)) return "0";
   return n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-}
-
-function payrollStatusLabel(status: string): string {
-  const map: Record<string, string> = {
-    DRAFT: "مسودة",
-    CALCULATED: "محسوب",
-    APPROVED: "معتمد",
-    LOCKED: "مقفل",
-  };
-  return map[status] || status || "-";
 }
 
 function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
@@ -1379,13 +1370,13 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3">
                           {(r.status === "CALCULATED" || r.status === "APPROVED") && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                              محسوب وجاهز للقفل
+                              {payrollStatusLabel(r.status)}
                             </span>
                           )}
                           {r.status === "LOCKED" && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
                               <Lock size={12} />
-                              مقفل (Locked)
+                              {payrollStatusLabel(r.status)}
                             </span>
                           )}
                           {r.disbursedAt && (
@@ -1668,6 +1659,15 @@ export default function ComprehensivePayrollPage() {
                                   <Calendar size={13} className="text-gray-500" />
                                   خصم شهر {adv.deductMonth} / {adv.deductYear}
                                 </span>
+                                {Array.isArray((adv as unknown as { Schedules?: Array<{ month: number; year: number; amount: number }> }).Schedules) &&
+                                  ((adv as unknown as { Schedules?: Array<{ month: number; year: number; amount: number }> }).Schedules?.length ?? 0) > 1 && (
+                                  <span className="block text-[11px] font-medium text-indigo-700">
+                                    توزيع الخصم:{" "}
+                                    {(adv as unknown as { Schedules: Array<{ month: number; year: number; amount: number }> }).Schedules
+                                      .map((s) => `${s.month}/${s.year}: ${Number(s.amount).toLocaleString("en-US")} ج.م`)
+                                      .join(" | ")}
+                                  </span>
+                                )}
                                 <span className="block text-[11px] font-normal text-gray-500">
                                   التاريخ:{" "}
                                   {new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG")}

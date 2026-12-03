@@ -894,15 +894,18 @@ export async function postTreasuryTransfer(
  * reverting any linked operational record (Expense, SupplierPayment, Customer,
  * employee advance/loan disbursement, or contract collection).
  */
-export async function reverseTreasuryTransaction(
+async function reverseSingleTreasuryTransaction(
   tx: PrismaTx,
   transactionId: string,
   actorId: string,
   reason?: string,
+  prefetchedOriginal?: Awaited<ReturnType<PrismaTx["treasuryTransaction"]["findUnique"]>>,
 ) {
-  const original = await tx.treasuryTransaction.findUnique({
-    where: { id: transactionId },
-  });
+  const original =
+    prefetchedOriginal ??
+    (await tx.treasuryTransaction.findUnique({
+      where: { id: transactionId },
+    }));
   if (!original) {
     throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
   }
@@ -1063,7 +1066,7 @@ export async function reverseTreasuryTransaction(
     });
   }
 
-  return postTreasuryTransaction(tx, {
+  const rev = await postTreasuryTransaction(tx, {
     companyId: original.companyId,
     treasuryId: original.treasuryId,
     direction: counterDirection,
@@ -1086,6 +1089,41 @@ export async function reverseTreasuryTransaction(
     skipSideEffects: true,
     allowNegativeOverride: true,
   });
+  await recomputeTreasuryBalanceAfter(tx, original.treasuryId);
+  return rev;
+}
+
+export async function reverseTreasuryTransaction(
+  tx: PrismaTx,
+  transactionId: string,
+  actorId: string,
+  reason?: string,
+) {
+  const original = await tx.treasuryTransaction.findUnique({
+    where: { id: transactionId },
+  });
+  if (!original) {
+    throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
+  }
+  if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
+    const legs = await tx.treasuryTransaction.findMany({
+      where: {
+        transferGroupId: original.transferGroupId,
+        isDeleted: false,
+        reversedTransactionId: null,
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    if (legs.length > 1) {
+      let requestedReversal: Awaited<ReturnType<typeof reverseSingleTreasuryTransaction>> | null = null;
+      for (const leg of legs) {
+        const rev = await reverseSingleTreasuryTransaction(tx, leg.id, actorId, reason);
+        if (leg.id === transactionId) requestedReversal = rev;
+      }
+      if (requestedReversal) return requestedReversal;
+    }
+  }
+  return reverseSingleTreasuryTransaction(tx, transactionId, actorId, reason, original);
 }
 
 
@@ -1107,6 +1145,32 @@ export async function writeTreasuryAudit(
       newValues: data.newValues ?? null,
     },
   });
+}
+
+async function recomputeTreasuryBalanceAfter(tx: PrismaTx, treasuryId: string) {
+  if (typeof tx.treasuryTransaction.findMany !== "function") return;
+  const treasury = await tx.treasury.findUnique({
+    where: { id: treasuryId },
+    select: { id: true, openingBalance: true },
+  });
+  if (!treasury) return;
+  const rows = await tx.treasuryTransaction.findMany({
+    where: { treasuryId, status: "POSTED", isDeleted: false },
+    select: { id: true, direction: true, amount: true, balanceAfter: true },
+    orderBy: [{ transactionDate: "asc" }, { createdAt: "asc" }],
+  });
+  if (!Array.isArray(rows)) return;
+  let running = Number(treasury.openingBalance ?? 0);
+  for (const row of rows) {
+    const delta = row.direction === "IN" ? Number(row.amount) : -Number(row.amount);
+    running = Math.round((running + delta) * 100) / 100;
+    if (row.balanceAfter !== running) {
+      await tx.treasuryTransaction.update({
+        where: { id: row.id },
+        data: { balanceAfter: running },
+      });
+    }
+  }
 }
 
 async function lockTreasuryTransaction(tx: PrismaTx, transactionId: string) {
@@ -1231,18 +1295,17 @@ async function adjustTreasuryBalanceForRemovedPostedTx(tx: PrismaTx, txRow: { st
   await tx.treasury.update({ where: { id: treasury.id }, data: { currentBalance: next } });
 }
 
-export async function softDeleteTreasuryTransaction(
+async function softDeleteSingleTreasuryTransaction(
   tx: PrismaTx,
   transactionId: string,
   actorId: string,
-  reason?: string,
+  reason: string,
 ) {
   await lockTreasuryTransaction(tx, transactionId);
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
   assertTreasuryTxMutable(original, "حذف");
   await assertNotReversed(tx, transactionId, "حذف");
   await assertTreasuryTxNotProcessed(tx, original, "حذف");
-  if (!reason?.trim()) throw new TreasuryError("سبب الحذف مطلوب", "DELETE_REASON_REQUIRED", 400);
 
   await undoTreasuryTransactionEffects(tx, original);
   await adjustTreasuryBalanceForRemovedPostedTx(tx, original);
@@ -1253,20 +1316,53 @@ export async function softDeleteTreasuryTransaction(
       isDeleted: true,
       deletedAt: new Date(),
       deletedBy: actorId,
-      deleteReason: reason.trim(),
+      deleteReason: reason,
       status: "CANCELLED",
     },
   });
+  await recomputeTreasuryBalanceAfter(tx, original.treasuryId);
   await writeTreasuryAudit(tx, {
     transactionId,
     companyId: original.companyId,
     action: "DELETE",
     actorId,
-    reason: reason.trim(),
+    reason,
     oldValues: { status: original.status, amount: original.amount, treasuryId: original.treasuryId, direction: original.direction, description: original.description },
     newValues: { status: "CANCELLED", isDeleted: true },
   });
   return updated;
+}
+
+export async function softDeleteTreasuryTransaction(
+  tx: PrismaTx,
+  transactionId: string,
+  actorId: string,
+  reason?: string,
+) {
+  if (!reason?.trim()) throw new TreasuryError("سبب الحذف مطلوب", "DELETE_REASON_REQUIRED", 400);
+  const trimmedReason = reason.trim();
+  const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
+  assertTreasuryTxMutable(original, "حذف");
+
+  if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
+    const legs = await tx.treasuryTransaction.findMany({
+      where: {
+        transferGroupId: original.transferGroupId,
+        isDeleted: false,
+        reversedTransactionId: null,
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    if (legs.length > 1) {
+      let requestedDeleted: unknown = null;
+      for (const leg of legs) {
+        const del = await softDeleteSingleTreasuryTransaction(tx, leg.id, actorId, trimmedReason);
+        if (leg.id === transactionId) requestedDeleted = del;
+      }
+      return requestedDeleted;
+    }
+  }
+  return softDeleteSingleTreasuryTransaction(tx, transactionId, actorId, trimmedReason);
 }
 
 export async function editTreasuryTransaction(
@@ -1280,6 +1376,13 @@ export async function editTreasuryTransaction(
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
   assertTreasuryTxMutable(original, "تعديل");
   await assertNotReversed(tx, transactionId, "تعديل");
+  if (original.transferGroupId || original.voucherType === "TRANSFER") {
+    throw new TreasuryError(
+      "لا يمكن تعديل سند تحويل خزينة. البديل الصحيح: عكس التحويل وإنشاء تحويل جديد.",
+      "EDIT_TRANSFER_BLOCKED",
+      409,
+    );
+  }
   await assertTreasuryTxNotProcessed(tx, original, "تعديل");
 
   const reason = typeof input.reason === "string" ? input.reason.trim() : "";
@@ -1498,6 +1601,10 @@ export async function editTreasuryTransaction(
       editedBy: actorId,
     },
   });
+  await recomputeTreasuryBalanceAfter(tx, original.treasuryId);
+  if (nextTreasuryId !== original.treasuryId) {
+    await recomputeTreasuryBalanceAfter(tx, nextTreasuryId);
+  }
 
   await writeTreasuryAudit(tx, {
     transactionId,

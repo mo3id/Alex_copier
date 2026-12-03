@@ -303,7 +303,8 @@ export function buildSupplierStatement(
     };
   });
 
-  const lastPayment = payments.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())[0];
+  const outgoingPayments = payments.filter((p) => p.paymentMethod !== "RECEIPT" && Number(p.amount) > 0);
+  const lastPayment = outgoingPayments.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())[0];
 
   return {
     supplierId,
@@ -318,7 +319,7 @@ export function buildSupplierStatement(
     returnsTotal,
     balance: totalPurchases - totalPayments,
     lastOrderDate: orders.length ? orders[0].orderDate || orders[0].createdAt : null,
-    lastPaymentDate: lastPayment ? (typeof lastPayment.paymentDate === "string" ? lastPayment.paymentDate : new Date(lastPayment.paymentDate).toISOString().slice(0, 10)) : null,
+    lastPaymentDate: lastPayment ? new Date(lastPayment.paymentDate).toISOString().slice(0, 10) : null,
     lastPaymentAmount: lastPayment ? lastPayment.amount : 0,
   };
 }
