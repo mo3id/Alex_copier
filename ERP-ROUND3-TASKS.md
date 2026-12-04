@@ -23,3 +23,9 @@ Instructions from the source prompt are tracked here. No live data was changed; 
 
 - No task is pushed until all tasks and final checks are complete.
 - T1 validation: `npx vitest run tests/lib/customer-company-tabs.test.ts`, `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`.
+
+- Final gate 2026-12-04: 
+px tsc --noEmit, 
+pm run lint (0 errors, 77 existing warnings), 
+pm test (100 files / 1,964 tests), and 
+pm run build pass. Updated the sales receipt guide in Arabic and English. Live browser re-check unavailable; no live data changed.

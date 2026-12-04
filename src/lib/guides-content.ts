@@ -48,6 +48,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "أكد الحفظ. لو المخزون لا يكفي يظهر تنبيه عجز وتستطيع المتابعة فقط بعد تفعيل السماح بالرصيد السالب.",
         ],
         effects: [
+          "يظهر رقم أمر البيع في وصف سند القبض بصيغة SO-XXXXXXXX، ويُعكس السند المرتبط عند تعديل الفاتورة أو حذفها.",
           "يُخصم المخزون من المستودع الرئيسي للشركة ويُنشأ سند حركة بيع.",
           "يُحدَّث دين العميل: المتبقي يزيد في الديون، والرصيد تحت الحساب يُستهلك ويُسجَّل كدفعة.",
           "تظهر الفاتورة في كشف حساب العميل وفي قائمة المبيعات وطباعة الفاتورة.",
@@ -367,6 +368,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         ],
         effects: [
           "Stock is deducted from the company main warehouse and a sale movement is written.",
+          "The receipt description shows the readable SO-XXXXXXXX order reference. Editing or deleting the invoice reverses its linked receipt.",
           "Customer debt is updated: unpaid amount becomes debt, under-account credit is consumed and logged.",
           "The invoice appears in the customer statement, sales list, and printed invoice.",
           "A cash or paid invoice posts an RCV receipt to the company treasury. Editing, deleting, or returning the invoice reconciles its linked treasury movement.",

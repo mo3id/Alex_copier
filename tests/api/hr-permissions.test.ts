@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => {
   const db = {
     payrollRun: { findMany: vi.fn() },
     payrollPeriod: { findUnique: vi.fn() },
-    employee: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    employee: { findMany: vi.fn(), findUnique: vi.fn(), count: vi.fn().mockResolvedValue(0), update: vi.fn() },
     leaveRequest: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     dailyAttendanceRecord: { findMany: vi.fn(), upsert: vi.fn() },
     department: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
