@@ -96,7 +96,8 @@ export default function SearchableSelect({
     return options.filter((o) => normalize(o.label).includes(q));
   }, [options, query]);
 
-  const visible = useMemo(() => filtered.slice(0, MAX_RENDER), [filtered]);
+  const [renderLimit, setRenderLimit] = useState(MAX_RENDER);
+  const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
 
   useEffect(() => {
     if (!open) return;
@@ -262,7 +263,10 @@ export default function SearchableSelect({
         )}
         {filtered.length > visible.length && (
           <div className="px-3 py-2 text-center text-xs text-gray-400">
-            عرض {visible.length} من {filtered.length} — اكتب حرفين على الأقل لتضييق البحث
+            عرض {visible.length} من {filtered.length} — اكتب للبحث أو{" "}
+            <button type="button" onClick={() => setRenderLimit((n) => n + MAX_RENDER)} className="font-medium text-blue-600 hover:underline">
+              عرض المزيد
+            </button>
           </div>
         )}
       </div>

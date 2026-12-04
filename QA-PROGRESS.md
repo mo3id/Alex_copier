@@ -47,10 +47,10 @@ New migration: `20261204200000_product_min_stock` (adds nullable `Product.minSto
 | T5 returns page | done | counts/values approved only, separate rejected card, RET- fallback instead of raw id | pass | pass | pass | pass |
 | T6 low stock | done | per-product minStock (API), low = 1..min (default 5), filters low/out, alert links to /inventory?filter=low; product form field not added | pass | pass | pass | pass |
 | T7 dashboard links | done | ?scope= filters, machines ?status=service, quick actions open forms (?add=1), request company from customer | pass | pass | pass | pass |
-| T8 investors | partly | monthly profit accrues even at 0% ownership. NOT done: expense-to-investor link, auto-refresh of open statement, distribution delete, test treasury | pass | pass | pass | pass |
+| T8 investors | done (see notes) | monthly profit accrues even at 0% ownership; distribution rows now have a delete button in the investor view (API existed); statement already refreshes via onChanged after add/delete. Expense link: treasury already links an investor when party type is مستثمر; old free-text 'مستثمرين' expense not auto-linked (ambiguous owner, needs manual re-entry). Test treasury not added (owner data) | pass | pass | pass | pass |
 | T9 contracts | done | Arabic error, paid capped to value, "not started" status and not counted active, cancel text | pass | pass | pass | pass |
-| T10 resolve request | partly | needs engineer, confirm, reopen. No resolution note field (no column) | pass | pass | pass | pass |
-| T11 sales forms | partly | duplicate categories removed. NOT done: product list paging, zero-tier price warning | pass | pass | pass | pass |
+| T10 resolve request | partly | needs engineer, confirm, reopen. Resolution note skipped: ServiceRequest has no note column, needs a migration + model change, not cheap | pass | pass | pass | pass |
+| T11 sales forms | done | duplicate categories removed; product picker has 'عرض المزيد' beyond 100; sales line warns when tier price is 0 | pass | pass | pass | pass |
 | T12 negative stock report | done | sum-of-units card removed, hint reworded, zero-cost warning | pass | pass | pass | pass |
 
 Known failing test on base (not from this branch): `tests/api/returns-simple.test.ts` "records a new sale return as pending" fails on origin/main too.
