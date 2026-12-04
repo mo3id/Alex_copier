@@ -1165,6 +1165,8 @@ export default function TreasuryPage() {
         />
       )}
 
+      <p className="no-print text-[11px] text-slate-500">ترقيم السندات (RCV / PAY / TRF) مستقل لكل شركة، لذلك قد يتكرر نفس الرقم في شركتين مختلفتين.</p>
+
       {/* KPI Cards */}
       <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-sky-50 p-4 text-sky-800 shadow-sm">

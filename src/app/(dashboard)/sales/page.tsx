@@ -439,7 +439,7 @@ export default function SalesPage() {
   const fetchData = async () => {
     try {
       const [sRes, cRes, coRes, eRes, inventoryRes, catRes] = await Promise.all([
-        fetch("/api/sales"),
+        fetch("/api/sales", { cache: "no-store" }),
         fetch("/api/customers"),
         fetch("/api/companies"),
         fetch("/api/engineers/options"),

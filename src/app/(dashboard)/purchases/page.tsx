@@ -665,7 +665,7 @@ export default function PurchasesPage() {
     if (!(await confirmAction({
       title: dir === "rtl" ? "تأكيد حذف فاتورة الشراء" : "Confirm purchase deletion",
       message: dir === "rtl"
-        ? "سيُعاد المخزون ويُعكس سند شحن المشتريات ويُحدّث رصيد المورد."
+        ? "سيُعاد المخزون ويُعكس سند دفع الفاتورة وسند الشحن بسندات عكسية ويُحدّث رصيد المورد."
         : "Stock will be restored, the purchase shipping voucher reversed, and the supplier balance updated.",
     }))) return;
     try {
