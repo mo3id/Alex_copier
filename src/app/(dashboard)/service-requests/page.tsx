@@ -214,11 +214,17 @@ export default function ServiceRequestsPage() {
   };
 
   const handleStatus = async (id: string, status: string) => {
-    await fetch(`/api/service-requests/${id}`, {
+    if (status === "RESOLVED" && !(await confirmAction({ title: "تأكيد حل الطلب", message: "سيتم تحويل الطلب إلى «تم الحل». هل تم الانتهاء من الصيانة فعلًا؟" }))) return;
+    const res = await fetch(`/api/service-requests/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      toastError(apiErrorMessage(data, t));
+      return;
+    }
     refresh();
     notifyDataChanged(["service-requests", "machines", "notifications"]);
   };
@@ -494,6 +500,9 @@ export default function ServiceRequestsPage() {
 
                         {(canManageRequests || (isEngineer && req.engineerId === myEngineerId)) && req.status === "RESOLVED" && (
                           <button onClick={() => handleStatus(req.id, "CLOSED")} className="text-gray-600 hover:underline text-xs">{t("serviceRequests.closed")}</button>
+                        )}
+                        {canManageRequests && (req.status === "RESOLVED" || req.status === "CLOSED") && (
+                          <button onClick={() => handleStatus(req.id, req.engineerId ? "ASSIGNED" : "NEW")} className="text-sky-600 hover:underline text-xs">إعادة فتح</button>
                         )}
                         {canManageRequests && (
                           <button onClick={() => handleDelete(req.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>

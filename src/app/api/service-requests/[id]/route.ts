@@ -106,6 +106,14 @@ async function PUT__raw(
       }
     }
 
+    // A request cannot be marked resolved before an engineer owns it.
+    if (body.status === "RESOLVED" && !(("engineerId" in body ? body.engineerId : existing.engineerId))) {
+      return NextResponse.json(
+        { error: "لا يمكن تحويل الطلب إلى «تم الحل» قبل إسناده لمهندس", code: "RESOLVE_REQUIRES_ENGINEER" },
+        { status: 400 }
+      );
+    }
+
     const data: Record<string, unknown> = {};
     if ("status" in body) data.status = body.status;
     if ("engineerId" in body) data.engineerId = body.engineerId || null;
