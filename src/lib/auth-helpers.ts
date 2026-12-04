@@ -8,6 +8,11 @@ import {
 } from "@/lib/permissions-server";
 import type { ActionKey } from "@/lib/rbac-catalog";
 import { ROLES_ADMIN_ROLES, type Page } from "@/lib/permissions";
+import { SALES_EMPLOYEE_BLOCKED_PAGES } from "@/lib/route-access";
+
+function isSalesEmployeeBlocked(user: AuthedUser, page: Page): boolean {
+  return user.role === "SALES_EMPLOYEE" && SALES_EMPLOYEE_BLOCKED_PAGES.includes(page);
+}
 
 /** The shape every guard hands back to a route handler. */
 export interface AuthedUser {
@@ -72,6 +77,7 @@ export async function requireAuthWithPermissions(): Promise<AuthedUserWithPermis
 export async function requirePageAccess(page: Page): Promise<AuthedUserWithPermissions | null> {
   const user = await requireAuthWithPermissions();
   if (!user) return null;
+  if (isSalesEmployeeBlocked(user, page)) return null;
   if (!canViewPage(user.permissions, page)) return null;
   return user;
 }
@@ -85,7 +91,8 @@ export async function requirePageAccess(page: Page): Promise<AuthedUserWithPermi
 export async function requireAnyPage(...pages: Page[]): Promise<AuthedUserWithPermissions | null> {
   const user = await requireAuthWithPermissions();
   if (!user) return null;
-  return pages.some((page) => canViewPage(user.permissions, page)) ? user : null;
+  if (user.role === "SALES_EMPLOYEE" && pages.some((page) => SALES_EMPLOYEE_BLOCKED_PAGES.includes(page))) return null;
+  return pages.some((page) => !isSalesEmployeeBlocked(user, page) && canViewPage(user.permissions, page)) ? user : null;
 }
 
 /**
@@ -103,6 +110,7 @@ export async function requireAction(
 ): Promise<AuthedUserWithPermissions | null> {
   const user = await requireAuthWithPermissions();
   if (!user) return null;
+  if (isSalesEmployeeBlocked(user, page)) return null;
   if (!canPerformAction(user.permissions, page, action)) return null;
   return user;
 }
@@ -117,6 +125,7 @@ export async function requireAnyAction(
 ): Promise<AuthedUserWithPermissions | null> {
   const user = await requireAuthWithPermissions();
   if (!user) return null;
+  if (isSalesEmployeeBlocked(user, page)) return null;
   if (!actions.some((action) => canPerformAction(user.permissions, page, action))) return null;
   return user;
 }
