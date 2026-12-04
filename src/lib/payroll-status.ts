@@ -9,8 +9,37 @@ export function payrollStatusLabel(status: string): string {
   return map[status] || status || "-";
 }
 
+/** The lock service only accepts a calculated run, so only that state shows the button. */
 export function canLockPayrollRun(status: string): boolean {
-  return status === "CALCULATED" || status === "APPROVED";
+  return status === "CALCULATED";
+}
+
+/** Sum of the net of every calculated run, paid or not (الصافي المحتسب). */
+export function sumCalculatedPayrollNet(runs: { totalNet: number }[]): number {
+  return runs.reduce((sum, run) => sum + (Number(run.totalNet) || 0), 0);
+}
+
+/**
+ * Employees covered by the most recent payroll month. Summing every run of
+ * every month counted the same active employee once per month.
+ */
+export function latestPeriodEmployeeCount(
+  runs: { employeeCount?: number | null; Period?: { month: number; year: number } | null }[],
+): number {
+  let best = -1;
+  for (const r of runs) {
+    if (r.Period) best = Math.max(best, r.Period.year * 12 + r.Period.month);
+  }
+  if (best < 0) return 0;
+  return runs.reduce(
+    (sum, r) => (r.Period && r.Period.year * 12 + r.Period.month === best ? sum + (r.employeeCount || 0) : sum),
+    0,
+  );
+}
+
+/** True when the month has not ended yet, so attendance and deductions are still incomplete. */
+export function isPayrollMonthUnfinished(month: number, year: number, current: { month: number; year: number }): boolean {
+  return year * 12 + month >= current.year * 12 + current.month;
 }
 
 export function sumDisbursedPayrollNet(runs: { totalNet: number; disbursedAt?: unknown }[]): number {

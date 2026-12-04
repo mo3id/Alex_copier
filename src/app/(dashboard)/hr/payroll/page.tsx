@@ -14,7 +14,14 @@ import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { canLockPayrollRun, payrollStatusLabel, sumDisbursedPayrollNet } from "@/lib/payroll-status";
+import {
+  canLockPayrollRun,
+  isPayrollMonthUnfinished,
+  latestPeriodEmployeeCount,
+  payrollStatusLabel,
+  sumCalculatedPayrollNet,
+  sumDisbursedPayrollNet,
+} from "@/lib/payroll-status";
 import {
   Banknote,
   Calculator,
@@ -693,8 +700,20 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   // RUNS ACTIONS
   // ─────────────────────────────────────────────
-  const handleCalculatePayroll = (e: React.FormEvent) => {
+  const handleCalculatePayroll = async (e: React.FormEvent) => {
     e.preventDefault();
+    const unfinished = isPayrollMonthUnfinished(Number(calcMonth), Number(calcYear), {
+      month: getEgyptMonth(),
+      year: getEgyptYear(),
+    });
+    const ok = await confirmAction({
+      title: unfinished ? "تحذير: الشهر لم ينته بعد" : "تأكيد احتساب كشف الرواتب",
+      message: unfinished
+        ? `شهر ${calcMonth}/${calcYear} لم ينته بعد، فالحضور والجزاءات والسلف فيه غير مكتملة وقد يخرج الكشف بأرقام غير نهائية. يمكنك المتابعة وإعادة الاحتساب لاحقاً قبل القفل. هل تريد المتابعة؟`
+        : `سيتم احتساب كشف رواتب شهر ${calcMonth}/${calcYear} لجميع الموظفين النشطين. الاحتساب لا يقفل الكشف ولا يصرف شيئاً. هل تريد المتابعة؟`,
+      confirmLabel: "بدء الاحتساب",
+    });
+    if (!ok) return;
     startTransition(async () => {
       try {
         const res = await fetch("/api/hr/payroll", {
@@ -1330,10 +1349,10 @@ export default function ComprehensivePayrollPage() {
             columns={5}
             stats={[
               { label: "إجمالي الكشوفات", value: runs.length.toLocaleString("en-US"), icon: <Banknote size={18} />, tone: "sky" },
-              { label: "الموظفون المشمولون", value: runs.reduce((sum, r) => sum + (r.employeeCount || 0), 0).toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
+              { label: "المشمولون في آخر شهر", value: latestPeriodEmployeeCount(runs).toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
               { label: "الموظفون النشطون", value: employees.filter((employee) => employee.status === "ACTIVE").length.toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
               { label: "إجمالي الأجور المحتسبة", value: `${runs.reduce((sum, r) => sum + (r.totalGross || 0), 0).toLocaleString("en-US")} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
-              { label: "صافي المستحقات المصروفة", value: `${sumDisbursedPayrollNet(runs).toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
+              { label: "الصافي المحتسب (مصروف: " + sumDisbursedPayrollNet(runs).toLocaleString("en-US") + ")", value: `${sumCalculatedPayrollNet(runs).toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
             ]}
           />
 
@@ -1412,6 +1431,12 @@ export default function ComprehensivePayrollPage() {
                                 <Lock size={13} />
                                 قفل وترحيل
                               </button>
+                            )}
+
+                            {r.status !== "LOCKED" && !canLockPayrollRun(r.status) && (
+                              <span className="text-xs text-gray-400" title="يجب أن يكون الكشف محسوباً قبل القفل">
+                                غير مؤهل للقفل
+                              </span>
                             )}
 
                             {r.status === "LOCKED" && !r.disbursedAt && (
