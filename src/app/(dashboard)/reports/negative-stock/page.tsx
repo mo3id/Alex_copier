@@ -57,7 +57,12 @@ export default function NegativeStockReportPage() {
         key: "shortageValue",
         header: t("reports.negativeStockValue"),
         align: "end",
-        render: (r) => `${numberFormatter(r.shortageValue, locale)} ج.م`,
+        render: (r) =>
+          r.shortageValue > 0 ? (
+            `${numberFormatter(r.shortageValue, locale)} ج.م`
+          ) : (
+            <span className="text-amber-700" title="لا يوجد سعر شراء مسجل لهذا الصنف">0 ج.م ⚠ بدون سعر شراء</span>
+          ),
         exportValue: (r) => r.shortageValue,
       },
     ],
@@ -67,11 +72,6 @@ export default function NegativeStockReportPage() {
   const summary = useCallback(
     (rows: Row[]): ReportSummaryCard[] => [
       { label: t("reports.negativeStockShortage"), value: numberFormatter(rows.length, locale), accent: "bg-rose-50 text-rose-700" },
-      {
-        label: t("reports.negativeStockBalance"),
-        value: numberFormatter(rows.reduce((sum, r) => sum + r.available, 0), locale),
-        accent: "bg-rose-50 text-rose-700",
-      },
       {
         label: t("reports.negativeStockValue"),
         value: `${numberFormatter(rows.reduce((sum, r) => sum + r.shortageValue, 0), locale)} ج.م`,

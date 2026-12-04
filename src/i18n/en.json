@@ -1174,7 +1174,7 @@
     "negativeStockShortage": "Shortage",
     "negativeStockValue": "Cost to cover",
     "negativeStockEmpty": "No negative balances — every item is fully covered",
-    "negativeStockEmptyHint": "This list can only fill up once “Allow sales with insufficient stock” is on in the inventory settings.",
+    "negativeStockEmptyHint": "This list shows items whose balance is below zero. Negative balances are only recorded when selling beyond available stock is enabled in inventory settings.",
     "allReports": "All reports",
     "browseReports": "Pick a report to see its full detail and export it.",
     "reportsOverview": "Overview"
