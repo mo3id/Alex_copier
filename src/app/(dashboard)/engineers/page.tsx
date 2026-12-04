@@ -562,7 +562,6 @@ export default function EngineersPage() {
               <tr>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("engineers.name")}</th>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
-                <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("engineers.baseSalary")}</th>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("engineers.transportAllowance")}</th>
                 <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("engineers.commissionRate")}</th>
@@ -582,7 +581,6 @@ export default function EngineersPage() {
                   >
                     <td className="px-4 py-3 text-sm font-medium whitespace-nowrap">{engineer.name}</td>
                     <td className="px-4 py-3 text-sm whitespace-nowrap"><span dir="ltr">{engineer.user?.phone || engineer.phone || "—"}</span></td>
-                    <td className="px-4 py-3 text-sm whitespace-nowrap"><span dir="ltr">{engineer.phone || "—"}</span></td>
                     <td className="px-4 py-3 text-sm">{engineer.baseSalary.toLocaleString()}</td>
                     <td className="px-4 py-3 text-sm">{engineer.transportAllowance.toLocaleString()}</td>
                     <td className="px-4 py-3 text-sm">{engineer.commissionRate}%</td>

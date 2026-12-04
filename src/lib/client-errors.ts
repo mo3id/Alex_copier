@@ -1,6 +1,6 @@
 "use client";
 
-import { getErrorDefinition } from "./error-catalog";
+import { getErrorDefinition, isKnownError } from "./error-catalog";
 
 export type ErrorLocale = "ar" | "en";
 export type ErrorSource = "api" | "client";
@@ -53,12 +53,22 @@ export function toClientError(data: unknown, action?: string): ClientErrorInfo |
   const legacy = typeof body.error === "string" && body.error.trim() ? body.error.trim() : "";
   const legacyMessage = typeof body.message === "string" && body.message.trim() ? body.message.trim() : "";
 
+  // Routes that still return a hand-written `{ error, code }` body use codes
+  // that are not in the catalogue. Those used to collapse into the generic
+  // "unexpected error" text and hide the real reason (a customer with
+  // contracts, a duplicate phone, a failed settlement check). When the code is
+  // unknown, the route's own message is the reason, so show it.
+  const known = isKnownError(code);
+  const ownMessage = legacy || legacyMessage;
+  const messageAr = rawAr || (known ? definition.ar : ownMessage || definition.ar);
+  const messageEn = rawEn || (known ? definition.en : ownMessage || definition.en) || "An error occurred.";
+
   return {
     code,
-    messageAr: rawAr || definition.ar,
-    messageEn: rawEn || definition.en || legacyMessage || legacy || "An error occurred.",
-    hintAr: typeof body.hintAr === "string" ? body.hintAr : definition.hintAr,
-    hintEn: typeof body.hintEn === "string" ? body.hintEn : definition.hintEn,
+    messageAr,
+    messageEn,
+    hintAr: typeof body.hintAr === "string" ? body.hintAr : known || !ownMessage ? definition.hintAr : undefined,
+    hintEn: typeof body.hintEn === "string" ? body.hintEn : known || !ownMessage ? definition.hintEn : undefined,
     requestId: typeof body.requestId === "string" ? body.requestId : undefined,
     path: typeof window === "undefined" ? undefined : window.location.pathname,
     action,
