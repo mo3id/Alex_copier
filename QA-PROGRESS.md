@@ -39,10 +39,10 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 | T33 | todo |  |  |  |  |  |
 | T34 | done | 30b144b | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T35 | done | 8eddd6f | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T36 | todo |  |  |  |  |  |
-| T37 | todo |  |  |  |  |  |
-| T38 | todo |  |  |  |  |  |
-| T39 | todo |  |  |  |  |  |
+| T36 | done | 1dfbf8d | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T37 | done | b353686 (in main) | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T38 | done | b353686 (in main) | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T39 | partial | 1dfbf8d | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T40 | done | 8dc1a0d | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T41 | done | 8eddd6f | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T42 | done | 5edc12c | pass | pass | pass | not run locally (OOM), Vercel preview |
@@ -69,6 +69,9 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 - T30 partial: calculating now always asks for explicit confirmation naming the month. For the current or a future month the dialog warns that the month is unfinished, but lets the user continue (follows the soft-validation decision of Dec 1, warn not block). NOT done: employee/department scope. A payroll run is unique per company and month, so a partial run needs an owner decision on how it merges with the full run.
 - T31: already fixed in main (3d56a4f, with tests): the departments page total is assigned + unassigned employees and job titles are de-duplicated by name. Needs a live re-check against the 31 vs 42 and 8 vs 11 numbers.
 - T32 and T34: new helper `lib/journal-description.ts` turns the English or raw-id descriptions into one Arabic form when they are shown (treasury table and CSV, expenses table and CSV): "تحصيل عقد رقم CTR-…", "مصروف عام 30", "من ح/X إلى ح/Y", refunds show a short id. Stored text is not changed. New investor-capital and return-refund entries are now written in Arabic. A full unified template for every journal entry type was not built.
+- T36: new settlements already post a treasury entry (returns and verify). The 100 "collected" rows without a treasury effect are older rows. The list now says "في الخزينة" or "بلا أثر في الخزينة", and an accountant or manager gets a "ترحيل" button on a verified cash settlement without an entry. It asks for confirmation, posts the treasury entry once (409 if it already exists) and does not touch the customer balance again. No data is changed until someone presses it.
+- T37 and T38: already in main. A new investor with capital posts a receipt in the company default treasury (and extra capital posts another). Monthly profit needs an ownership above 0% on create and edit, and accrual in the statement runs only when ownership is above 0. The real investor without a percentage is old data and needs the owner to enter it. Needs a live re-check.
+- T39 partial: the companies page now shows "تكلفة المشتريات" and "المصروفات التشغيلية" as separate cards and rows. Net profit math is unchanged: purchases are still subtracted in full as a cost, because treating them as stock (asset) needs an inventory valuation and an owner decision.
 
 ## How to continue
 
