@@ -45,8 +45,15 @@ const TYPE_LABELS: Record<string, string> = {
   PENDING: "مطلوب عقد",
 };
 
+/** ACTIVE with a future start date is shown (and counted) as "not started". */
+const NOT_STARTED = "NOT_STARTED";
+function effectiveStatus(c: { status: string; startDate: string }): string {
+  return c.status === "ACTIVE" && new Date(c.startDate).getTime() > Date.now() ? NOT_STARTED : c.status;
+}
+
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: "نشط",
+  NOT_STARTED: "لم يبدأ",
   EXPIRED: "منتهي",
   TERMINATED: "ملغي",
   SUSPENDED: "موقوف",
@@ -83,6 +90,7 @@ const contractTypeColors: Record<string, string> = {
 
 const statusColors: Record<string, string> = {
   ACTIVE: "bg-green-100 text-green-800",
+  NOT_STARTED: "bg-sky-100 text-sky-800",
   EXPIRED: "bg-gray-100 text-gray-800",
   TERMINATED: "bg-red-100 text-red-800",
   SUSPENDED: "bg-yellow-100 text-yellow-800",
@@ -272,7 +280,7 @@ export default function ContractsPage() {
   const handleStatusToggle = async (id: string, currentStatus: string) => {
     const nextStatus = currentStatus === "ACTIVE" ? "TERMINATED" : "ACTIVE";
     const contract = contracts.find((item) => item.id === id);
-    if (currentStatus === "ACTIVE" && !(await confirmAction({ title: t("contracts.terminate"), message: `${t("common.confirmTitle")} — ${contract?.contractNumber || id}` }))) return;
+    if (currentStatus === "ACTIVE" && !(await confirmAction({ title: t("contracts.terminate"), message: `إلغاء العقد ${contract?.contractNumber || id}. سيتم عكس إيصال التحصيل المرتبط به في الخزينة وتحديث رصيد العميل. هل تريد المتابعة؟` }))) return;
     const res = await fetch(`/api/contracts/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
@@ -281,7 +289,7 @@ export default function ContractsPage() {
   };
 
   const filtered = contracts.filter(contract =>
-    (!statusFilter || contract.status === statusFilter) &&
+    (!statusFilter || effectiveStatus(contract) === statusFilter) &&
     (!typeFilter || contract.contractType === typeFilter) &&
     (matchesQuery(contract.contractNumber, search) ||
       matchesQuery(contract.customer?.name, search) ||
@@ -292,7 +300,7 @@ export default function ContractsPage() {
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const activeContracts = filtered.filter((c) => c.status === "ACTIVE");
+  const activeContracts = filtered.filter((c) => effectiveStatus(c) === "ACTIVE");
   const activeValue = sumActiveContractValue(activeContracts);
   const hasActiveContractValues = hasEnteredContractValues(activeContracts.map((contract) => contract.value));
   const today = new Date();
@@ -324,7 +332,7 @@ export default function ContractsPage() {
       c.contractNumber,
       c.customer.name,
       TYPE_LABELS[c.contractType] || c.contractType,
-      STATUS_LABELS[c.status] || c.status,
+      STATUS_LABELS[effectiveStatus(c)] || c.status,
       String(c.value),
       new Date(c.startDate).toISOString().slice(0, 10),
       new Date(c.endDate).toISOString().slice(0, 10),
@@ -431,7 +439,7 @@ export default function ContractsPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">تم دفع</label>
-                <input type="number" min="0" step="0.01" value={form.amountPaid} onChange={(e) => setForm({ ...form, amountPaid: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" min="0" step="0.01" value={form.amountPaid} max={form.value || undefined} onChange={(e) => { const v = e.target.value; const cap = Number(form.value); setForm({ ...form, amountPaid: v !== "" && cap > 0 && Number(v) > cap ? String(cap) : v }); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">نوع الدفع</label>
@@ -527,7 +535,7 @@ export default function ContractsPage() {
                     <td className="px-4 py-3 text-sm">{c.customer.name}</td>
                     <td className="px-4 py-3 text-sm">{c.company?.name || "—"}</td>
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${contractTypeColors[c.contractType] || ""}`}>{TYPE_LABELS[c.contractType] || c.contractType}</span></td>
-                    <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[c.status] || ""}`}>{STATUS_LABELS[c.status] || c.status}</span></td>
+                    <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(c)] || ""}`}>{STATUS_LABELS[effectiveStatus(c)] || c.status}</span></td>
                     <td className="px-4 py-3 text-sm">{c.value.toLocaleString()}</td>
                     <td className="px-4 py-3 text-sm"><DateTimeCell value={c.startDate} /></td>
                     <td className="px-4 py-3 text-sm"><DateTimeCell value={c.endDate} /></td>
@@ -580,7 +588,7 @@ export default function ContractsPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("common.status")}</label>
-                <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[viewingContract.status]}`}>{STATUS_LABELS[viewingContract.status]}</span>
+                <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(viewingContract)]}`}>{STATUS_LABELS[effectiveStatus(viewingContract)]}</span>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.startDate")}</label>

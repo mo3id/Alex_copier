@@ -123,7 +123,8 @@ async function GET__raw() {
     ] = await Promise.all([
       prisma.company.findMany({ orderBy: { name: "asc" } }),
       prisma.machine.groupBy({ by: ["currentStatus"], _count: { _all: true } }),
-      prisma.contract.count({ where: { status: "ACTIVE" } }),
+      // A contract that has not reached its start date is not active yet.
+      prisma.contract.count({ where: { status: "ACTIVE", startDate: { lte: now } } }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses } } }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses }, priority: { in: ["URGENT", "EMERGENCY"] } } }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses }, engineerId: null } }),
