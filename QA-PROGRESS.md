@@ -14,11 +14,11 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 | T8 | done | 2b450b5 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T9 | done | 2b450b5 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T10 | done | 0281bb4 | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T11 | done | pending-push | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T11 | done | 21f74ce, 856fb76 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T12 | hold |  |  |  |  |  |
 | T13 | done | 0281bb4 | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T14 | done | pending-push | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T15 | done | pending-push | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T14 | done | 21f74ce | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T15 | done | (verified in main) | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T16 | blocked |  |  |  |  |  |
 | T17 | done | 8dc1a0d | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T18 | blocked |  |  |  |  |  |
