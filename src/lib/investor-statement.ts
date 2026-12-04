@@ -154,7 +154,7 @@ export function buildInvestorStatement(
   }
 
   const monthlyProfit = round2(Number(investor.monthlyProfit) || 0);
-  if (monthlyProfit > 0 && Number(investor.ownershipPct) > 0) {
+  if (monthlyProfit > 0) {
     const startRaw = investor.createdAt ? new Date(investor.createdAt) : asOfDate;
     const startDate = Number.isNaN(startRaw.getTime()) ? asOfDate : startRaw;
     const endRaw =

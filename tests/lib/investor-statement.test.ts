@@ -5,6 +5,27 @@ import {
 } from "@/lib/investor-statement";
 
 describe("buildInvestorStatement", () => {
+  it("accrues the fixed monthly profit even when ownership is 0% or unset (QA7 T8)", () => {
+    for (const ownershipPct of [0, null]) {
+      const statement = buildInvestorStatement(
+        {
+          id: "inv-0",
+          name: "مستثمر بدون نسبة",
+          investedAmount: 100,
+          ownershipPct,
+          monthlyProfit: 40000,
+          isActive: true,
+          createdAt: "2026-12-02T08:32:25.462Z",
+        },
+        [],
+        [],
+        new Date("2026-12-03T12:00:00.000Z"),
+      );
+      expect(statement.totalProfits).toBe(40000);
+      expect(statement.entries[0].isAutoMonthly).toBe(true);
+    }
+  });
+
   it("accrues monthly profit from createdAt month when no explicit distribution exists", () => {
     const statement = buildInvestorStatement(
       {
