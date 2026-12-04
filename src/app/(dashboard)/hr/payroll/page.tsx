@@ -76,7 +76,6 @@ interface PayrollRun {
   companyId: string;
   scopeKey?: string;
   status: string;
-  scopeKey?: string;
   totalGross: number;
   totalDeductions: number;
   totalNet: number;
