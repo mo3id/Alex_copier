@@ -811,7 +811,7 @@
     "SCRAP": "Scrap",
     "ADJUSTMENT": "Adjustment",
     "stats": {
-      "items": "Stock Items",
+      "items": "Stock balances (product × warehouse)",
       "totalQty": "Total Quantity",
       "warehouses": "Warehouses",
       "outOfStock": "Out of Stock",
