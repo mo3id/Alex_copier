@@ -377,7 +377,7 @@ export default function SalesPage() {
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const totalValue = filtered.reduce((sum, o) => sum + (o.total || 0), 0);
+  const totalValue = filtered.reduce((sum, o) => sum + Math.max(0, (o.total || 0) - (o.tradeInTotal || 0)), 0);
   const paid = filtered.filter((o) => o.paymentStatus === "PAID").length;
   const unpaid = filtered.filter((o) => o.paymentStatus !== "PAID").length;
   const stats = { totalOrders: filtered.length, totalValue, paid, unpaid };

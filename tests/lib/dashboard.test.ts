@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAlerts,
+  computeConfirmedCollections,
   buildCompanyPerformance,
   buildEngineerWorkload,
   buildExpiringContracts,
@@ -29,7 +30,7 @@ describe("buildCompanyPerformance", () => {
         sales: { _sum: { total: 1500 } },
         purchases: { _sum: { total: 400 } },
         expenses: { _sum: { amount: 100 } },
-        settlements: { _sum: { amount: 900 } },
+        collections: 900,
         openRequests: 3,
       },
     };
@@ -59,7 +60,7 @@ describe("buildCompanyPerformance", () => {
         sales: { _sum: { total: null } },
         purchases: { _sum: { total: 50 } },
         expenses: { _sum: { amount: null } },
-        settlements: { _sum: { amount: null } },
+        collections: 0,
         openRequests: 0,
       },
     };
@@ -266,5 +267,47 @@ describe("toRecentRequestViews", () => {
     expect(view.customerName).toBe("—");
     expect(view.machineSerial).toBeNull();
     expect(view.engineerName).toBeNull();
+  });
+});
+
+describe("confirmed collections (QA7 T1)", () => {
+  const base = { direction: "IN", voucherType: "RECEIPT", status: "POSTED", amount: 100, partyType: "CUSTOMER" };
+
+  it("counts customer, contract and invoice receipts only", () => {
+    const txs = [
+      { ...base, id: "a", partyType: "CUSTOMER", customerPaymentId: "p1" },
+      { ...base, id: "b", partyType: "MAINTENANCE_CONTRACT", amount: 200, contractId: "c1" },
+      { ...base, id: "c", partyType: "INVESTOR" },
+      { ...base, id: "d", partyType: "SETTLEMENT", amount: 10 },
+      { ...base, id: "e", partyType: "OTHER" },
+      { ...base, id: "f", direction: "OUT", voucherType: "PAYMENT" },
+      { ...base, id: "g", status: "CANCELLED" },
+      { ...base, id: "h", isDeleted: true },
+    ];
+    expect(computeConfirmedCollections(txs, [])).toBe(300);
+  });
+
+  it("subtracts reversed receipts and ignores reversal vouchers", () => {
+    const txs = [
+      { ...base, id: "a", customerPaymentId: "p1" },
+      { ...base, id: "b", customerPaymentId: "p2", amount: 50 },
+      { ...base, id: "r", reversedTransactionId: "a" },
+    ];
+    expect(computeConfirmedCollections(txs, ["a"])).toBe(50);
+  });
+});
+
+describe("net sales after trade-in (QA7 T4)", () => {
+  it("subtracts trade-in value from the company's sales", () => {
+    const [row] = buildCompanyPerformance([{ id: "c1", name: "x" }], {
+      c1: {
+        sales: { _sum: { total: 1450, tradeInTotal: 200 } },
+        purchases: { _sum: { total: 0 } },
+        expenses: { _sum: { amount: 0 } },
+        collections: 0,
+        openRequests: 0,
+      },
+    });
+    expect(row.sales).toBe(1250);
   });
 });

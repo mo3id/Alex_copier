@@ -9,7 +9,7 @@ export interface CompanyRecord {
 }
 
 export interface SumAggregate {
-  _sum: { total: number | null };
+  _sum: { total: number | null; tradeInTotal?: number | null };
 }
 
 export interface AmountAggregate {
@@ -20,8 +20,46 @@ export interface CompanyFinanceRaw {
   sales: SumAggregate;
   purchases: SumAggregate;
   expenses: AmountAggregate;
-  settlements: AmountAggregate;
+  /** Net confirmed customer collections (see computeConfirmedCollections). */
+  collections: number;
   openRequests: number;
+}
+
+export interface CollectionTxRow {
+  id: string;
+  direction: string;
+  voucherType: string;
+  status: string;
+  amount: number;
+  partyType: string;
+  customerPaymentId?: string | null;
+  contractId?: string | null;
+  reversedTransactionId?: string | null;
+  isDeleted?: boolean;
+}
+
+const NON_CUSTOMER_PARTIES = new Set(["INVESTOR", "SETTLEMENT", "EMPLOYEE", "SUPPLIER", "EXPENSE", "ENGINEER", "WORKSHOP"]);
+const CUSTOMER_PARTIES = new Set(["CUSTOMER", "MAINTENANCE_CONTRACT", "RENTAL"]);
+
+/**
+ * "Confirmed collections" = POSTED incoming RECEIPT vouchers that belong to a
+ * customer (sales payment, contract payment or customer party), net of the ones
+ * that were reversed. Investor capital, settlements, employee and supplier
+ * receipts are not customer collections and are excluded.
+ */
+export function isCustomerCollection(tx: CollectionTxRow): boolean {
+  if (tx.isDeleted) return false;
+  if (tx.direction !== "IN" || tx.voucherType !== "RECEIPT" || tx.status !== "POSTED") return false;
+  if (tx.reversedTransactionId) return false;
+  if (NON_CUSTOMER_PARTIES.has(tx.partyType)) return false;
+  return CUSTOMER_PARTIES.has(tx.partyType) || Boolean(tx.customerPaymentId) || Boolean(tx.contractId);
+}
+
+export function computeConfirmedCollections(txs: CollectionTxRow[], reversedIds: Iterable<string>): number {
+  const reversed = new Set(reversedIds);
+  return txs
+    .filter((tx) => isCustomerCollection(tx) && !reversed.has(tx.id))
+    .reduce((sum, tx) => sum + tx.amount, 0);
 }
 
 export interface CompanyPerformance {
@@ -43,10 +81,11 @@ export function buildCompanyPerformance(
     return {
       id: company.id,
       name: company.nameAr || company.name,
-      sales: finance?.sales._sum.total ?? 0,
+      // Net of trade-in value: a 300 invoice with a 200 machine taken back is 100 of sales.
+      sales: Math.max(0, (finance?.sales._sum.total ?? 0) - (finance?.sales._sum.tradeInTotal ?? 0)),
       purchases: finance?.purchases._sum.total ?? 0,
       expenses: finance?.expenses._sum.amount ?? 0,
-      collected: finance?.settlements._sum.amount ?? 0,
+      collected: finance?.collections ?? 0,
       openRequests: finance?.openRequests ?? 0,
     };
   });

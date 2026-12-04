@@ -10,6 +10,7 @@ import {
   buildCompanyPerformance,
   buildEngineerWorkload,
   buildExpiringContracts,
+  computeConfirmedCollections,
   machinesInService,
   toRecentRequestViews,
   type CompanyFinanceRaw,
@@ -180,14 +181,41 @@ async function GET__raw() {
     const financeByCompany: Record<string, CompanyFinanceRaw> = {};
     await Promise.all(
       companies.map(async (company) => {
-        const [sales, purchases, expenses, settlements, openRequests] = await Promise.all([
-          prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true } }),
+        const [sales, purchases, expenses, collectionTxs, reversals, openRequests] = await Promise.all([
+          prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true, tradeInTotal: true } }),
           prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true } }),
           prisma.expense.aggregate({ where: { companyId: company.id, date: { gte: monthStart } }, _sum: { amount: true } }),
-          prisma.settlement.aggregate({ where: { companyId: company.id, status: "VERIFIED", createdAt: { gte: monthStart } }, _sum: { amount: true } }),
+          prisma.treasuryTransaction.findMany({
+            where: {
+              companyId: company.id,
+              direction: "IN",
+              voucherType: "RECEIPT",
+              status: "POSTED",
+              isDeleted: false,
+              reversedTransactionId: null,
+              transactionDate: { gte: monthStart },
+            },
+            select: {
+              id: true, direction: true, voucherType: true, status: true, amount: true, partyType: true,
+              customerPaymentId: true, contractId: true, reversedTransactionId: true, isDeleted: true,
+            },
+          }),
+          prisma.treasuryTransaction.findMany({
+            where: { companyId: company.id, reversedTransactionId: { not: null }, isDeleted: false, status: "POSTED" },
+            select: { reversedTransactionId: true },
+          }),
           prisma.serviceRequest.count({ where: { companyId: company.id, status: { in: openStatuses } } }),
         ]);
-        financeByCompany[company.id] = { sales, purchases, expenses, settlements, openRequests };
+        financeByCompany[company.id] = {
+          sales,
+          purchases,
+          expenses,
+          collections: computeConfirmedCollections(
+            collectionTxs,
+            reversals.map((r) => r.reversedTransactionId).filter((id): id is string => Boolean(id))
+          ),
+          openRequests,
+        };
       })
     );
 
