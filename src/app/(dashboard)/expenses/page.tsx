@@ -1,5 +1,6 @@
 "use client";
 
+import { localizeJournalDescription } from "@/lib/journal-description";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
 import { useI18n } from "@/i18n/context";
@@ -193,7 +194,7 @@ export default function FinancePage() {
       new Date(expense.date || expense.createdAt).toISOString().slice(0, 10),
       expense.company?.name || "",
       expense.expenseCategory?.name || expense.category,
-      expense.description,
+      localizeJournalDescription(expense.description),
       String(expense.amount),
       payerName(expense),
     ]),
@@ -605,7 +606,7 @@ export default function FinancePage() {
                     <tr key={expense.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-sm"><DateTimeCell value={expense.date || expense.createdAt} /></td>
                       <td className="px-4 py-3 text-sm">{expense.expenseCategory?.name || expense.category}</td>
-                      <td className="px-4 py-3 text-sm">{expense.description}</td>
+                      <td className="px-4 py-3 text-sm">{localizeJournalDescription(expense.description)}</td>
                       <td className="px-4 py-3 text-sm">{expense.company?.name || "—"}</td>
                       <td className="px-4 py-3 text-sm">{expense.amount.toLocaleString()}</td>
                       <td className="px-4 py-3 text-sm">{payerName(expense)}</td>

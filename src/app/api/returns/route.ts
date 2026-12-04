@@ -497,7 +497,7 @@ async function POST__raw(request: Request) {
           direction: "IN",
           voucherType: "RECEIPT",
           amount: total,
-          description: `Purchase return refund (RET-${created.id})`,
+          description: `رد مبلغ مرتجع مشتريات (RET-${created.id.slice(-6).toUpperCase()})`,
           partyType: "SETTLEMENT",
           settlementId: settlement.id,
           createdBy: actor.id,

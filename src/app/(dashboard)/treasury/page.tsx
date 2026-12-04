@@ -1,5 +1,6 @@
 "use client";
 
+import { localizeJournalDescription } from "@/lib/journal-description";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import { usePermissions } from "@/components/PermissionsProvider";
@@ -985,7 +986,7 @@ export default function TreasuryPage() {
         tx.company?.nameAr || tx.company?.name || "",
         tx.direction === "IN" ? "وارد" : "صادر",
         PARTY_LABELS[tx.partyType] || tx.partyType,
-        tx.description,
+        localizeJournalDescription(tx.description),
         String(tx.direction === "IN" ? tx.amount : -tx.amount),
         tx.balanceAfter !== null ? String(tx.balanceAfter) : "",
       ]),
@@ -1380,8 +1381,8 @@ export default function TreasuryPage() {
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-700">{partyName}</td>
-                      <td className="max-w-xs truncate px-4 py-3 text-slate-600" title={tx.isDeleted ? tx.deleteReason || tx.description : tx.description}>
-                        {tx.isDeleted ? `محذوف: ${tx.deleteReason || tx.description}` : tx.description}
+                      <td className="max-w-xs truncate px-4 py-3 text-slate-600" title={tx.isDeleted ? tx.deleteReason || localizeJournalDescription(tx.description) : localizeJournalDescription(tx.description)}>
+                        {tx.isDeleted ? `محذوف: ${tx.deleteReason || localizeJournalDescription(tx.description)}` : localizeJournalDescription(tx.description)}
                       </td>
                       <td
                         className={`whitespace-nowrap px-4 py-3 text-end font-bold ${

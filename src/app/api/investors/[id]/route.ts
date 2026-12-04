@@ -166,7 +166,7 @@ async function PUT__raw(
           direction: "IN",
           voucherType: "RECEIPT",
           amount: additionalCapital,
-          description: `Additional investor capital contribution (${currentInvestor.name})`,
+          description: `مساهمة إضافية في رأس المال (${currentInvestor.name})`,
           partyType: "INVESTOR",
           investorId: id,
           createdBy: actor.id,

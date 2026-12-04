@@ -131,7 +131,7 @@ async function POST__raw(request: Request) {
           direction: "IN",
           voucherType: "RECEIPT",
           amount: investedAmount,
-          description: `Investor capital contribution (${created.name})`,
+          description: `مساهمة رأس مال (${created.name})`,
           partyType: "INVESTOR",
           investorId: created.id,
           createdBy: actor.id,
