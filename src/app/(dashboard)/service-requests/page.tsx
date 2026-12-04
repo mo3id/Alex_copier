@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { isFullAccessRole } from "@/lib/permissions";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useSession } from "next-auth/react";
 import { useI18n } from "@/i18n/context";
@@ -90,7 +91,9 @@ export default function ServiceRequestsPage() {
   const { data: session } = useSession();
   const userRole = (session?.user as { role?: string } | undefined)?.role;
   const isEngineer = userRole === "ENGINEER";
-  const canManageRequests = ["GENERAL_MANAGER", "COMPANY_MANAGER", "MAINTENANCE_MANAGER", "WORKSHOP_MANAGER"].includes(userRole ?? "");
+  // T19: the accountant and HR manager are full-access roles too. A hard-coded
+  // list of four roles hid "new request" from them, so the page looked empty.
+  const canManageRequests = isFullAccessRole(userRole);
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
