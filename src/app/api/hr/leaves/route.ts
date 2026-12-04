@@ -241,12 +241,46 @@ async function DELETE__raw(request: Request) {
       where: { id },
       include: { Employee: { select: { companyId: true } } },
     });
-    if (!leave || leave.status !== "PENDING") {
-      return NextResponse.json({ error: "Only pending leave requests can be deleted" }, { status: 409 });
+    if (!leave || (leave.status !== "PENDING" && leave.status !== "APPROVED")) {
+      return NextResponse.json(
+        { error: "يمكن حذف الطلبات المعلّقة أو إلغاء الإجازات المقبولة فقط" },
+        { status: 409 },
+      );
     }
     const denied = crossCompanyResponse(actor, leave.Employee.companyId);
     if (denied) return denied;
-    await prisma.leaveRequest.delete({ where: { id } });
+
+    if (leave.status === "APPROVED") {
+      // Reverse an approved leave: give the days back to the balance it was taken from.
+      const balanceField =
+        leave.category === "ANNUAL"
+          ? "annualLeaveBalance"
+          : leave.category === "SICK"
+            ? "sickLeaveBalance"
+            : leave.category === "EMERGENCY"
+              ? "emergencyLeaveBalance"
+              : null;
+      await prisma.$transaction(async (tx) => {
+        if (balanceField) {
+          await tx.employee.update({
+            where: { id: leave.employeeId },
+            data: { [balanceField]: { increment: leave.daysCount } },
+          });
+        }
+        await tx.leaveRequest.delete({ where: { id } });
+        await tx.approvalLog.create({
+          data: {
+            userId: actor.id,
+            action: "REVERSE_LEAVE",
+            entityType: "LeaveRequest",
+            entityId: id,
+            notes: `إلغاء إجازة مقبولة وإرجاع ${leave.daysCount} يوم للرصيد`,
+          },
+        });
+      });
+    } else {
+      await prisma.leaveRequest.delete({ where: { id } });
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/hr/leaves error:", error);

@@ -196,11 +196,14 @@ export default function LeavesPage() {
   };
 
   const handleDelete = async (leave: LeaveRequest) => {
-    if (leave.status !== "PENDING") return;
+    if (leave.status !== "PENDING" && leave.status !== "APPROVED") return;
+    const reversing = leave.status === "APPROVED";
     const ok = await confirmAction({
-      title: t("common.delete"),
-      message: `${t("common.deleteConfirm")} — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`,
-      confirmLabel: t("common.delete"),
+      title: reversing ? "إلغاء الإجازة" : t("common.delete"),
+      message: reversing
+        ? `سيتم إلغاء الإجازة المقبولة وإرجاع ${leave.daysCount} يوم إلى رصيد الموظف — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`
+        : `${t("common.deleteConfirm")} — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`,
+      confirmLabel: reversing ? "إلغاء الإجازة" : t("common.delete"),
     });
     if (!ok) return;
     try {
@@ -409,6 +412,14 @@ export default function LeavesPage() {
                             <Trash2 size={13} />{t("common.delete")}
                           </button>
                         </div>
+                      ) : l.status === "APPROVED" ? (
+                        <button
+                          onClick={() => void handleDelete(l)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
+                          title="إلغاء الإجازة وإرجاع الرصيد"
+                        >
+                          <Trash2 size={13} />إلغاء الإجازة
+                        </button>
                       ) : (
                         <span className="text-xs text-gray-400">{t("hr.leaves.reviewed")}</span>
                       )}
