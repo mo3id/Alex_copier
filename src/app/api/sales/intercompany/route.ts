@@ -103,11 +103,11 @@ async function POST__raw(request: Request) {
     for (const item of items as InterItem[]) {
       if (
         !item.productId || !Number.isInteger(item.quantity) || item.quantity <= 0 ||
-        !Number.isFinite(item.internalPrice) || item.internalPrice < 0 ||
+        !Number.isFinite(item.internalPrice) || item.internalPrice <= 0 ||
         !Number.isFinite(item.customerPrice) || item.customerPrice < 0 ||
         !Number.isFinite(Number(item.costPrice ?? 0)) || Number(item.costPrice ?? 0) < 0
       ) {
-        return NextResponse.json({ error: "بنود البيع الداخلي غير صالحة", code: "INVALID_INTERCOMPANY_ITEMS" }, { status: 400 });
+        return NextResponse.json({ error: "بنود البيع الداخلي غير صالحة: سعر الشراء الداخلي لا يمكن أن يكون صفرًا أو أقل", code: "INVALID_INTERCOMPANY_ITEMS" }, { status: 400 });
       }
     }
 

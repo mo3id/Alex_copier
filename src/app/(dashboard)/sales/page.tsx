@@ -836,7 +836,7 @@ export default function SalesPage() {
         ? `سيتم حذف الفاتورة ${ref}${customerName ? ` الخاصة بالعميل «${customerName}»` : ""}. سيُعاد المخزون وتُعكس حركة التحصيل في الخزينة ويُحدّث رصيد العميل.`
         : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.`,
     }))) return;
-    const res = await fetch(`/api/sales/${id}`, { method: "DELETE" });
+    const res = await fetch(order.isIntercompany ? `/api/sales/intercompany/${id}` : `/api/sales/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
     setViewingOrder(null);
@@ -879,6 +879,10 @@ export default function SalesPage() {
         costPrice: Number(row.costPrice) || 0,
       }));
     if (!items.length) { toastError(t("errors.INVALID_SALE_ITEMS")); return; }
+    if (items.some((item) => item.internalPrice <= 0)) {
+      toastError("سعر الشراء الداخلي يجب أن يكون أكبر من صفر في كل البنود");
+      return;
+    }
     if (!interForm.fromCompanyId || !interForm.toCompanyId || !interForm.customerId) {
       toastError(t("errors.INTERCOMPANY_FIELDS_REQUIRED"));
       return;
@@ -1558,7 +1562,7 @@ export default function SalesPage() {
                     </div>
                     <div>
                       <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.interCompanyPrice")}</label>
-                      <input type="number" min="0" step="0.01" required value={row.internalPrice} onChange={(e) => updateInterRow(index, { internalPrice: e.target.value })} className="w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <input type="number" min="0.01" step="0.01" required value={row.internalPrice} onChange={(e) => updateInterRow(index, { internalPrice: e.target.value })} className="w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                     </div>
                     <div>
                       <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.unitPrice")}</label>
@@ -1867,11 +1871,9 @@ export default function SalesPage() {
                               {expandedId === order.id ? t("sales.hide") : `${order.items.length} ${t("sales.items")}`}
                             </button>
                           )}
-                          {!order.isIntercompany && (
                             <button onClick={() => handleDelete(order)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
                               <Trash2 size={14} />
                             </button>
-                          )}
                         </div>
                       </td>
                     </tr>
