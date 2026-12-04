@@ -29,3 +29,5 @@ px tsc --noEmit,
 pm run lint (0 errors, 77 existing warnings), 
 pm test (100 files / 1,964 tests), and 
 pm run build pass. Updated the sales receipt guide in Arabic and English. Live browser re-check unavailable; no live data changed.
+
+- Final gate 2026-12-04: `npx tsc --noEmit`, `npm run lint` (0 errors, 77 warnings), `npm test` (100 files / 1,964 tests), and `npm run build` pass. Updated the sales receipt guide in Arabic and English. Live browser re-check unavailable; no live data changed.
