@@ -158,6 +158,11 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
     en: "This invoice has approved returns. Delete them before editing or cancelling it.",
     status: 400,
   },
+  HAS_COLLECTED_PAYMENTS: {
+    ar: "على الفاتورة دفعات تحصيل مسجلة كسندات قبض. اعكس سند القبض من الخزينة أولاً ثم احذف الفاتورة.",
+    en: "This invoice has collected payments recorded as receipts. Reverse the receipt in the treasury first, then delete the invoice.",
+    status: 409,
+  },
   SALE_NOT_FOUND: { ar: "الفاتورة غير موجودة أو تم حذفها.", en: "The invoice does not exist or was deleted.", status: 404 },
   STOCK_BLOCKED: { ar: "حركة المخزون مرفوضة لأن الرصيد لا يكفي.", en: "The stock movement was blocked because the balance is insufficient.", status: 409 },
   COMPANY_REQUIRED: { ar: "يجب اختيار الشركة قبل المتابعة.", en: "Please choose a company before continuing.", status: 400 },

@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveTaxRate } from "@/lib/vat";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -275,7 +276,7 @@ export default function SalesPage() {
         ? (subtotal * Math.min(discVal, 100)) / 100
         : Math.min(discVal, subtotal);
     const taxable = Math.max(0, subtotal - orderDiscount);
-    const safeTaxRate = form.isTaxInvoice ? 14 : parseFloat(form.taxRate) || 0;
+    const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate);
     const taxAmount = (taxable * Math.max(0, safeTaxRate)) / 100;
     const total = Math.round((taxable + taxAmount) * 100) / 100;
     const netPayable = Math.max(0, total - tradeInVal);
@@ -293,6 +294,7 @@ export default function SalesPage() {
       orderDiscount,
       taxable,
       taxAmount,
+      taxRate: safeTaxRate,
       total,
       tradeInVal,
       netPayable,
@@ -318,7 +320,7 @@ export default function SalesPage() {
     const discVal = parseFloat(interForm.discount) || 0;
     const custDiscount = Math.min(discVal, customerSubtotal);
     const custTaxable = Math.max(0, customerSubtotal - custDiscount);
-    const safeTaxRate = interForm.isTaxInvoice ? 14 : parseFloat(interForm.taxRate) || 0;
+    const safeTaxRate = resolveTaxRate(interForm.isTaxInvoice, interForm.taxRate);
     const custTax = (custTaxable * Math.max(0, safeTaxRate)) / 100;
     const customerTotal = Math.round((custTaxable + custTax) * 100) / 100;
     const internalTotal = Math.round(internalSubtotal * 100) / 100;
@@ -764,7 +766,7 @@ export default function SalesPage() {
       }
     }
 
-    const safeTaxRate = form.isTaxInvoice ? 14 : (parseFloat(form.taxRate) || 0);
+    const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate);
     const payload = {
       ...form,
       engineerId: form.engineerId || undefined,
@@ -875,7 +877,7 @@ export default function SalesPage() {
       toastError(t("errors.INTERCOMPANY_FIELDS_REQUIRED"));
       return;
     }
-    const safeTaxRate = interForm.isTaxInvoice ? 14 : (parseFloat(interForm.taxRate) || 0);
+    const safeTaxRate = resolveTaxRate(interForm.isTaxInvoice, interForm.taxRate);
     setSavingInter(true);
     await submitInterSale({
       ...interForm,
@@ -1076,7 +1078,7 @@ export default function SalesPage() {
                 toastSuccess("تمت إضافة تصنيف المبيعات بنجاح");
               }}
             />
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">الضريبة</label><div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5"><input id="isTaxInvoice" type="checkbox" checked={form.isTaxInvoice} onChange={(e) => setForm({ ...form, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? "14" : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" /><label htmlFor="isTaxInvoice" className="text-sm font-medium text-slate-700">فاتورة ضريبية</label>{form.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">14%</span>}</div></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">الضريبة</label><div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5"><input id="isTaxInvoice" type="checkbox" checked={form.isTaxInvoice} onChange={(e) => setForm({ ...form, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? "14" : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" /><label htmlFor="isTaxInvoice" className="text-sm font-medium text-slate-700">فاتورة ضريبية</label>{form.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, form.taxRate)}%</span>}</div></div>
             {form.isTaxInvoice && <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")}</label><input type="number" min="0" step="0.01" placeholder={t("sales.taxRate")} value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>}
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label><div className="flex gap-2"><input type="number" placeholder={t("sales.discount")} value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /><select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} className="min-w-[7rem] rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="FIXED">{t("sales.discountTypeFixed")}</option><option value="PERCENTAGE">{t("sales.discountTypePercent")}</option></select></div></div>
           </div>
@@ -1110,6 +1112,15 @@ export default function SalesPage() {
                   <option value="CREDIT">{PAYMENT_METHOD_LABELS.CREDIT} (دفع آجل)</option>
                 </select>
               </div>
+
+              {liveSalesTotals.subtotal > 0 && (
+                <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm space-y-1">
+                  <div className="flex justify-between text-slate-600"><span>الإجمالي قبل الخصم والضريبة</span><span>{liveSalesTotals.subtotal.toLocaleString("ar-EG")} ج.م</span></div>
+                  {liveSalesTotals.orderDiscount > 0 && <div className="flex justify-between text-slate-600"><span>الخصم</span><span>- {liveSalesTotals.orderDiscount.toLocaleString("ar-EG")} ج.م</span></div>}
+                  {liveSalesTotals.taxAmount > 0 && <div className="flex justify-between text-amber-700"><span>ضريبة القيمة المضافة ({liveSalesTotals.taxRate}%)</span><span>+ {(Math.round(liveSalesTotals.taxAmount * 100) / 100).toLocaleString("ar-EG")} ج.م</span></div>}
+                  <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900"><span>إجمالي الفاتورة</span><span>{liveSalesTotals.total.toLocaleString("ar-EG")} ج.م</span></div>
+                </div>
+              )}
 
               {form.paymentMethod === "CASH" ? (
                 <div className="space-y-1.5">

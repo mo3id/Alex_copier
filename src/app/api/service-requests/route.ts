@@ -61,14 +61,27 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" }, { status: authed ? 403 : 401 });
     }
 
-    const actorRole = (actor as { role?: string }).role;
-    const allowedCreateRoles = ["GENERAL_MANAGER", "COMPANY_MANAGER", "MAINTENANCE_MANAGER", "WORKSHOP_MANAGER"];
-    if (!actorRole || !allowedCreateRoles.includes(actorRole)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    // Who may create requests is decided by the permission matrix (requireAction
+    // above). A second hard-coded role list used to reject accountants, who have
+    // full permissions by owner decision, with a bare "Forbidden" the UI showed
+    // as a generic error.
 
-    const body = await request.json();
-    const { problems, ...data } = body;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "بيانات الطلب غير صالحة", code: "INVALID_BODY" }, { status: 400 });
+    }
+    const { problems, ...rawData } = body as Record<string, unknown> & { problems?: unknown };
+    // Whitelist the columns a client may set (never spread the raw body into Prisma).
+    const str = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v : undefined);
+    const data = {
+      customerId: rawData.customerId as string,
+      description: rawData.description as string,
+      priority: str(rawData.priority),
+      locationId: str(rawData.locationId),
+      machineId: str(rawData.machineId),
+      engineerId: str(rawData.engineerId),
+      companyId: str(rawData.companyId),
+    };
 
     const customerId = typeof data.customerId === "string" ? data.customerId : "";
     if (!customerId || !data.description || String(data.description).trim() === "") {
@@ -118,10 +131,15 @@ async function POST__raw(request: Request) {
 
     const serviceRequest = await prisma.serviceRequest.create({
       data: {
-        ...data,
+        customerId,
+        description: String(data.description).trim(),
+        ...(data.priority && { priority: data.priority as "NORMAL" | "IMPORTANT" | "URGENT" | "EMERGENCY" }),
+        ...(data.locationId && { locationId: data.locationId }),
+        ...(data.machineId && { machineId: data.machineId }),
+        ...(data.engineerId && { engineerId: data.engineerId }),
         companyId,
         requestNumber,
-        ...(problems && {
+        ...(Array.isArray(problems) && problems.length > 0 && {
           problems: {
             create: problems.map((p: { description: string }) => ({
               description: p.description,
@@ -149,7 +167,8 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(serviceRequest, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to create service request" }, { status: traceError("[service-requests:POST] create failed", error) });
+    const status = traceError("[service-requests:POST] create failed", error);
+    return NextResponse.json({ error: "تعذر حفظ طلب الخدمة، راجع البيانات وحاول مرة أخرى", code: "SERVICE_REQUEST_CREATE_FAILED" }, { status });
   }
 }
 

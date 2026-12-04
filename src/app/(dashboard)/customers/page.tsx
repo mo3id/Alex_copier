@@ -16,6 +16,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
+import CustomerStatementModal from "@/components/CustomerStatementModal";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -505,11 +506,12 @@ export default function CustomersPage() {
     }
   };
 
-  const openStatement = async (customer: Customer) => {
-    const token = await getStatementToken(customer);
-    if (!token) return;
-    const origin = window.location.origin;
-    window.open(`${origin}/s/${encodeURIComponent(token)}`, "_blank", "noopener,noreferrer");
+  const [statementCustomer, setStatementCustomer] = useState<{ id: string; name: string } | null>(null);
+
+  // Opens the in-app statement dialog. The old version opened a new tab after
+  // an awaited fetch, which browsers block as a popup, so the button looked dead.
+  const openStatement = (customer: Customer) => {
+    setStatementCustomer({ id: customer.id, name: customer.name });
   };
 
   const copyStatementLink = async (customer: Customer) => {
@@ -1289,6 +1291,9 @@ export default function CustomersPage() {
           </div>
         </form>
       </FormModal>
+      {statementCustomer && (
+        <CustomerStatementModal customerId={statementCustomer.id} customerName={statementCustomer.name} onClose={() => setStatementCustomer(null)} />
+      )}
     </div>
   );
 }

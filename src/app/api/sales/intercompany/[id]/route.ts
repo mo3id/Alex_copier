@@ -1,4 +1,5 @@
 ﻿import { errorResponse, withApiErrors } from "@/lib/api-errors";
+import { resolveTaxRate } from "@/lib/vat";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
@@ -132,7 +133,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "منتج غير موجود في سجل منتجات شركة المصدر", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
     }
 
-    const resolvedTaxRate = Math.max(0, isTaxInvoice ? 14 : Number(taxRate) || 0);
+    const resolvedTaxRate = resolveTaxRate(isTaxInvoice, taxRate);
     const resolvedDiscountType = (discountType === "PERCENTAGE" ? "PERCENTAGE" : "FIXED") as "FIXED" | "PERCENTAGE";
     const requestedInternalPaid = Number(body.internalPaidAmount);
     const internalPaidAmount = Number.isFinite(requestedInternalPaid) ? Math.max(0, requestedInternalPaid) : 0;

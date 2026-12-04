@@ -208,6 +208,7 @@ const prismaMock = {
   company: { findUnique: async () => ({ id: COMPANY }) },
   customer: { findUnique: async () => ({ id: CUSTOMER, ...store.debt }) },
   engineer: { findUnique: async () => null },
+  customerPayment: { aggregate: async () => ({ _sum: { amount: 0 } }) },
   product: { count: async ({ where }: any) => new Set(where.id.in).size },
   warehouse: { findFirst: async () => WAREHOUSE },
   salesOrder: { findUnique: async ({ where }: any) => {

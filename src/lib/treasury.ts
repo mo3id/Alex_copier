@@ -208,6 +208,41 @@ export async function distributeCustomerPaymentToOrders(
   return { applied: paymentAmount - remaining, primaryCompanyId };
 }
 
+/**
+ * Undo distributeCustomerPaymentToOrders for a reversed/deleted customer
+ * receipt: take the amount back off the customer's non-cash orders, newest
+ * first, and refresh each order's payment status. Without this the order keeps
+ * paidAmount for money that was handed back, so deleting that order later left
+ * a phantom balance on the customer.
+ */
+export async function undistributeCustomerPaymentFromOrders(
+  tx: PrismaTx,
+  customerId: string,
+  companyId: string | null,
+  amount: number,
+): Promise<number> {
+  if (typeof tx.salesOrder?.findMany !== "function") return 0;
+  const orders = await tx.salesOrder.findMany({
+    where: {
+      customerId,
+      paymentMethod: { not: "CASH" },
+      paidAmount: { gt: 0 },
+      ...(companyId ? { companyId } : {}),
+    },
+    select: { id: true, paidAmount: true },
+    orderBy: [{ orderDate: "desc" }, { createdAt: "desc" }],
+  });
+  let remaining = amount;
+  for (const order of orders) {
+    if (remaining <= 0) break;
+    const take = Math.min(remaining, order.paidAmount);
+    remaining -= take;
+    await tx.salesOrder.update({ where: { id: order.id }, data: { paidAmount: { decrement: take } } });
+    await recalculatePaymentStatus(tx, order.id);
+  }
+  return amount - remaining;
+}
+
 export interface PostTreasuryTxInput {
   companyId: string;
   treasuryId?: string | null;
@@ -952,6 +987,7 @@ async function reverseSingleTreasuryTransaction(
   }
   if (original.customerPaymentId && original.customerId) {
     await tx.customerPayment.deleteMany({ where: { id: original.customerPaymentId } });
+    await undistributeCustomerPaymentFromOrders(tx, original.customerId, original.companyId, original.amount);
     await tx.customer.update({
       where: { id: original.customerId },
       data: { remainingDebt: { increment: original.amount } },
@@ -1243,6 +1279,7 @@ async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseI
   }
   if (original.customerPaymentId && original.customerId) {
     await tx.customerPayment.deleteMany({ where: { id: original.customerPaymentId } });
+    await undistributeCustomerPaymentFromOrders(tx, original.customerId, original.companyId, original.amount);
     await tx.customer.update({ where: { id: original.customerId }, data: { remainingDebt: { increment: original.amount } } });
     await tx.customerLedger.upsert({
       where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },

@@ -1,4 +1,5 @@
 import { errorResponse, withApiErrors } from "@/lib/api-errors";
+import { resolveTaxRate } from "@/lib/vat";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -131,7 +132,7 @@ async function PUT__raw(
       return NextResponse.json({ error: "لا يمكن تعديل فاتورة لها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" }, { status: 400 });
     }
 
-    const resolvedTaxRate = raw.isTaxInvoice ? 14 : Math.max(0, Number(raw.taxRate) || 0);
+    const resolvedTaxRate = resolveTaxRate(raw.isTaxInvoice, raw.taxRate);
     const companyId = String(raw.companyId).trim();
     const customerId = String(raw.customerId).trim();
     const orderType = String(raw.orderType).trim() as "MACHINE_SALE" | "SPARE_PART_SALE";
@@ -542,6 +543,28 @@ async function DELETE__raw(
         { error: "لا يمكن حذف فاتورة بيعلها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" },
         { status: 400 }
       );
+    }
+
+    // Money collected through a customer-level receipt is applied to invoices
+    // FIFO and is not linked to one invoice. Deleting the invoice while that
+    // receipt stands leaves the cash in the treasury and a phantom balance on
+    // the customer, so make the user reverse the receipt first (its reversal
+    // now takes the amount back off the invoice).
+    if (existing.paymentMethod !== "CASH") {
+      const linked = await prisma.customerPayment.aggregate({
+        where: { customerId: existing.customerId, ...salesPaymentWhere(existing.id) },
+        _sum: { amount: true },
+      });
+      const collectedElsewhere = (Number(existing.paidAmount) || 0) - (linked._sum.amount ?? 0);
+      if (collectedElsewhere > 0.01) {
+        return NextResponse.json(
+          {
+            error: `على الفاتورة دفعات تحصيل بقيمة ${collectedElsewhere.toFixed(2)} مسجلة كسندات قبض للعميل. اعكس سند القبض من الخزينة أولاً ثم احذف الفاتورة.`,
+            code: "HAS_COLLECTED_PAYMENTS",
+          },
+          { status: 409 },
+        );
+      }
     }
 
     await prisma.$transaction(async (tx) => {
