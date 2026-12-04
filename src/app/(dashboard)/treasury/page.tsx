@@ -1169,24 +1169,24 @@ export default function TreasuryPage() {
       <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-sky-50 p-4 text-sky-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalBalance")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{moneyFormatter(totalBalance, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(totalBalance, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-violet-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">الرصيد الافتتاحي</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{moneyFormatter(treasuries.reduce((sum, treasury) => sum + (treasury.openingBalance || 0), 0), locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(treasuries.reduce((sum, treasury) => sum + (treasury.openingBalance || 0), 0), locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-emerald-50 p-4 text-emerald-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalIn")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{moneyFormatter(summary.totalIn, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(summary.totalIn, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-rose-50 p-4 text-rose-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalOut")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{moneyFormatter(summary.totalOut, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(summary.totalOut, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.netFlow")} (بدون الرصيد الافتتاحي)</div>
           <div className={`mt-1.5 text-xl font-bold sm:text-2xl ${summary.netFlow >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-            {moneyFormatter(summary.netFlow, locale)}
+            {loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(summary.netFlow, locale)}
           </div>
         </div>
       </div>
@@ -1622,6 +1622,11 @@ export default function TreasuryPage() {
                       toastSuccess("تمت إضافة المورد واختياره بنجاح");
                     }}
                   />
+                  {formSuppliers.length === 0 && (
+                    <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                      لا يوجد موردون لهذه الشركة. اختر خزينة شركة أخرى أو أضف مورداً جديداً من الزر أعلاه.
+                    </p>
+                  )}
                   <p className="mt-1 text-[11px] text-slate-500">
                     {voucherModal === "RECEIPT"
                       ? "سيتم تسجيل استلام النقدية من المورد وإظهاره في كشف حساب المورد وتعديل رصيده."

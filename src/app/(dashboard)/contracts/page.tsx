@@ -346,6 +346,7 @@ export default function ContractsPage() {
       </div>
 
       <StatsCards
+        loading={loading}
         columns={4}
         stats={[
           { label: t("contracts.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <FileText size={18} />, tone: "sky" },

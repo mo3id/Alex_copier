@@ -1,5 +1,6 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
@@ -137,7 +138,7 @@ export default function PurchasesPage() {
   const [supplierFilter, setSupplierFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
+  const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
   const [treasuries, setTreasuries] = useState<{ id: string; name: string; companyId: string | null }[]>([]);
   const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "" }]);
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
@@ -206,7 +207,7 @@ export default function PurchasesPage() {
 
   const openCreateOrder = () => {
     setEditingId(null);
-    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
+    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
     setItemRows([{ productId: "", quantity: "", unitPrice: "" }]);
     setPriceHistory({});
     setPriceHistoryLoading({});
@@ -387,9 +388,17 @@ export default function PurchasesPage() {
     setSaving(true);
     let saved = false;
     try {
-      const orderDateIso = form.orderDate
-        ? new Date(`${form.orderDate}T12:00:00.000Z`).toISOString()
-        : new Date().toISOString();
+      // Keep a real time of day: today's date gets the current time, an
+      // unchanged date on edit keeps the stored time, and only a different
+      // (back-dated) day falls back to midday.
+      const original = editingId ? orders.find((o) => o.id === editingId) : undefined;
+      const orderDateIso = !form.orderDate
+        ? new Date().toISOString()
+        : original?.orderDate && formatEgyptDateISO(original.orderDate) === form.orderDate
+          ? new Date(original.orderDate).toISOString()
+          : form.orderDate === formatEgyptDateISO(new Date())
+            ? new Date().toISOString()
+            : new Date(`${form.orderDate}T12:00:00.000Z`).toISOString();
       if (!editingId && !submitIdempotencyRef.current) submitIdempotencyRef.current = globalThis.crypto.randomUUID();
       const payload = { ...form, invoiceNumber: form.invoiceNumber.trim() || undefined, orderDate: orderDateIso, paidAmount: paidAmountPayload, items, discountType: invoicePricing.discountType, discountValue: invoicePricing.discountValue, shippingCost: invoicePricing.shippingCost, shippingTreasuryId: form.shippingTreasuryId || null, paymentTreasuryId: form.paymentTreasuryId || null, ...(editingId ? {} : { clientRequestId: submitIdempotencyRef.current }) };
       const url = editingId ? `/api/purchases/${editingId}` : "/api/purchases";
@@ -421,7 +430,7 @@ export default function PurchasesPage() {
 
   const resetOrderForm = () => {
     submitIdempotencyRef.current = null;
-    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
+    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
     setItemRows([{ productId: "", quantity: "", unitPrice: "" }]);
     setEditingId(null);
     setShowForm(false);
@@ -546,7 +555,7 @@ export default function PurchasesPage() {
       invoiceNumber: order.invoiceNumber || "",
       notes: order.notes || "",
       status: order.status,
-      orderDate: (order.orderDate || order.createdAt || "").slice(0, 10),
+      orderDate: formatEgyptDateISO(order.orderDate || order.createdAt),
       paymentMethod: pm,
       paidAmount: pm === "CASH" ? "" : String(order.paidAmount ?? ""),
       discountType: order.discountType || "AMOUNT",

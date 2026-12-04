@@ -44,7 +44,7 @@ const GRID: Record<string, string> = {
   5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
 };
 
-export default function StatsCards({ stats, columns = 4 }: { stats: StatItem[]; columns?: 2 | 3 | 4 | 5 }) {
+export default function StatsCards({ stats, columns = 4, loading = false }: { stats: StatItem[]; columns?: 2 | 3 | 4 | 5; loading?: boolean }) {
   return (
     <div className={`grid grid-cols-1 gap-3 ${GRID[columns]}`}>
       {stats.map((stat, index) => {
@@ -58,7 +58,11 @@ export default function StatsCards({ stats, columns = 4 }: { stats: StatItem[]; 
             )}
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-slate-500">{stat.label}</p>
-              <p className={`mt-0.5 truncate text-lg font-bold ${tone.text}`}>{stat.value}</p>
+              {loading ? (
+                <div className="mt-1.5 h-5 w-16 animate-pulse rounded bg-slate-200" aria-label="loading" />
+              ) : (
+                <p className={`mt-0.5 truncate text-lg font-bold ${tone.text}`}>{stat.value}</p>
+              )}
               {stat.sub && <p className="mt-0.5 truncate text-xs font-medium text-slate-400">{stat.sub}</p>}
             </div>
           </div>

@@ -121,7 +121,7 @@ export default function SupplierStatementModal({
             <ArrowUpRight size={14} className="text-blue-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-blue-900">
-            {statement.totalPurchases.toLocaleString("ar-EG")} ج.م
+            {statement.totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
           </span>
           <span className="text-[11px] text-blue-600 font-medium">
             {statement.ordersCount} فاتورة ومستند
@@ -134,7 +134,7 @@ export default function SupplierStatementModal({
             <ArrowDownLeft size={14} className="text-emerald-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-emerald-900">
-            {statement.totalPaid.toLocaleString("ar-EG")} ج.م
+            {statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
           </span>
           <span className="text-[11px] text-emerald-600 font-medium">دفعات وصرف نقدي</span>
         </div>
@@ -145,7 +145,7 @@ export default function SupplierStatementModal({
             <Receipt size={14} className="text-amber-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-amber-900">
-            {statement.balance.toLocaleString("ar-EG")} ج.م
+            {statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
           </span>
           <span className="text-[11px] text-amber-700 font-medium">رصيد قائم للمورد</span>
         </div>
@@ -157,7 +157,7 @@ export default function SupplierStatementModal({
           </div>
           <span className="mt-1 block text-base font-bold text-slate-800">
             {statement.lastPaymentAmount
-              ? `${statement.lastPaymentAmount.toLocaleString("ar-EG")} ج.م`
+              ? `${statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م`
               : "لا توجد"}
           </span>
           <span className="text-[11px] text-slate-500 font-mono">
@@ -280,13 +280,13 @@ export default function SupplierStatementModal({
                           )}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-emerald-700">
-                          {e.debit > 0 ? `${e.debit.toLocaleString("ar-EG")} ج.م` : "—"}
+                          {e.debit > 0 ? `${e.debit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م` : "—"}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-blue-700">
-                          {e.credit > 0 ? `${e.credit.toLocaleString("ar-EG")} ج.م` : "—"}
+                          {e.credit > 0 ? `${e.credit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م` : "—"}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-end font-black text-amber-800">
-                          {e.runningBalance.toLocaleString("ar-EG")} ج.م
+                          {e.runningBalance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                         </td>
                         {showActions && (
                           <td className="whitespace-nowrap px-2 py-2.5 text-center">
@@ -326,13 +326,13 @@ export default function SupplierStatementModal({
                       الإجمالي العام ({statement.entries.length} حركة)
                     </td>
                     <td className="px-3 py-2.5 text-end text-emerald-800">
-                      {statement.totalPaid.toLocaleString("ar-EG")} ج.م
+                      {statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                     </td>
                     <td className="px-3 py-2.5 text-end text-blue-800">
-                      {statement.totalPurchases.toLocaleString("ar-EG")} ج.م
+                      {statement.totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                     </td>
                     <td className="px-3 py-2.5 text-end font-black text-amber-900">
-                      {statement.balance.toLocaleString("ar-EG")} ج.م
+                      {statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                     </td>
                     {showActions && <td className="px-2 py-2.5" />}
                   </tr>
@@ -359,18 +359,18 @@ export default function SupplierStatementModal({
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="rounded-md bg-slate-100 px-2 py-1 font-medium text-slate-700">
-                    الإجمالي: {inv.total.toLocaleString("ar-EG")} ج.م
+                    الإجمالي: {inv.total.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                   </span>
                   {inv.discount > 0 && (
                     <span className="rounded-md bg-red-50 px-2 py-1 font-medium text-red-700 border border-red-200">
-                      خصم: {inv.discount.toLocaleString("ar-EG")} ج.م
+                      خصم: {inv.discount.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                     </span>
                   )}
                   <span className="rounded-md bg-emerald-50 px-2 py-1 font-bold text-emerald-800 border border-emerald-200">
-                    مسدد كاش: {inv.cashPaid.toLocaleString("ar-EG")} ج.م
+                    مسدد كاش: {inv.cashPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                   </span>
                   <span className="rounded-md bg-amber-100 px-2.5 py-1 font-black text-amber-900">
-                    آجل متبقي: {inv.remainingDue.toLocaleString("ar-EG")} ج.م
+                    آجل متبقي: {inv.remainingDue.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                   </span>
                 </div>
               </div>
@@ -401,10 +401,10 @@ export default function SupplierStatementModal({
                         <td className="py-2 px-2 font-bold text-slate-800">{item.name}</td>
                         <td className="py-2 px-2 text-center font-semibold text-slate-700">{item.quantity}</td>
                         <td className="py-2 px-2 text-end text-slate-600">
-                          {item.unitPrice.toLocaleString("ar-EG")} ج.م
+                          {item.unitPrice.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                         </td>
                         <td className="py-2 px-2 text-end font-bold text-slate-900">
-                          {item.total.toLocaleString("ar-EG")} ج.م
+                          {item.total.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                         </td>
                       </tr>
                     ))}

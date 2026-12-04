@@ -12,6 +12,8 @@ describe("HR department summaries", () => {
       { id: "jt2", title: " technician ", code: "TECH-2", _count: { Employees: 4 } },
       { id: "jt3", title: "Accountant", code: "ACC", _count: { Employees: 1 } },
     ];
-    expect(dedupeJobTitles(titles).map((title) => title.id)).toEqual(["jt1", "jt3"]);
+    const result = dedupeJobTitles(titles);
+    expect(result.map((title) => title.id)).toEqual(["jt1", "jt3"]);
+    expect(result[0]._count?.Employees).toBe(7);
   });
 });

@@ -361,9 +361,26 @@ export default function CustomersPage() {
 
   const handleDelete = async (id: string) => {
     const customer = customers.find((item) => item.id === id);
+    let detail = "";
+    try {
+      const chk = await fetch(`/api/customers/${id}?check=1`, { method: "DELETE" });
+      const links = await chk.json().catch(() => null);
+      if (chk.ok && links) {
+        const parts: string[] = [];
+        if (links.machines) parts.push(`${links.machines} ماكينة`);
+        if (links.contracts) parts.push(`${links.contracts} عقد`);
+        if (links.serviceRequests) parts.push(`${links.serviceRequests} طلب صيانة`);
+        if (links.salesOrders) parts.push(`${links.salesOrders} فاتورة بيع`);
+        if (links.settlements) parts.push(`${links.settlements} تسوية`);
+        if (parts.length) detail += `\nالعميل مرتبط بـ: ${parts.join("، ")}. لن يُسمح بالحذف قبل فك هذه الارتباطات.`;
+        if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += `\nرصيد العميل الحالي: ${Number(links.remainingDebt).toLocaleString("ar-EG")} ج.م.`;
+      }
+    } catch {
+      // The delete itself still reports the real reason if the check fails.
+    }
     if (!(await confirmAction({
       title: `${t("common.delete")}: ${customer?.name || id}`,
-      message: t("common.deleteConfirm"),
+      message: `${t("common.deleteConfirm")}${detail}`,
     }))) return;
     const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);

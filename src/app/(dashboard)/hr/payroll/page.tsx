@@ -536,7 +536,7 @@ export default function ComprehensivePayrollPage() {
         .filter((emp) => !emp.status || emp.status === "ACTIVE")
         .map((emp) => ({
           value: emp.id,
-          label: `${emp.code} - ${emp.fullNameAr || emp.fullName} (الأساسي: ${(emp.baseSalary || 0).toLocaleString()} ج.م)`,
+          label: `\u2066${emp.code}\u2069 - ${emp.fullNameAr || emp.fullName} (الأساسي: ${(emp.baseSalary || 0).toLocaleString()} ج.م)`,
         })),
     [employees],
   );

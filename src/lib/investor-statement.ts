@@ -317,9 +317,9 @@ export function buildInvestorStatementPrintHtml(
         <td style="text-align:center;font-weight:bold">${esc(e.docNumber || "—")}</td>
         <td><span class="badge ${badgeClass}">${esc(e.docType)}</span></td>
         <td>${esc(e.label)}${e.treasuryName ? ` <span style="color:#64748b">(${esc(e.treasuryName)})</span>` : ""}</td>
-        <td style="text-align:right;color:#047857;font-weight:bold">${e.debit > 0 ? esc(e.debit.toLocaleString("ar-EG")) + " ج.م" : "0"}</td>
-        <td style="text-align:right;color:#1e40af;font-weight:bold">${e.credit > 0 ? esc(e.credit.toLocaleString("ar-EG")) + " ج.م" : "0"}</td>
-        <td style="text-align:right;font-weight:bold;color:#b45309">${esc(e.runningBalance.toLocaleString("ar-EG"))} ج.م</td>
+        <td style="text-align:right;color:#047857;font-weight:bold">${e.debit > 0 ? esc(e.debit.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "0"}</td>
+        <td style="text-align:right;color:#1e40af;font-weight:bold">${e.credit > 0 ? esc(e.credit.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "0"}</td>
+        <td style="text-align:right;font-weight:bold;color:#b45309">${esc(e.runningBalance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
       </tr>`;
     })
     .join("");
@@ -360,7 +360,7 @@ export function buildInvestorStatementPrintHtml(
         <div>
           <h1 class="title">كشف حساب مستثمر (الأرباح والدفعات)</h1>
           <p class="subtitle">المستثمر: <b>${esc(statement.investorName)}</b>${statement.companyName ? ` — ${esc(statement.companyName)}` : ""}</p>
-          <p class="subtitle">رأس المال: <b>${esc(statement.investedAmount.toLocaleString("ar-EG"))} ج.م</b> • الربح الشهري: <b>${esc(statement.monthlyProfit.toLocaleString("ar-EG"))} ج.م</b>${statement.ownershipPct != null ? ` • نسبة الملكية: <b>${esc(statement.ownershipPct)}%</b>` : ""}</p>
+          <p class="subtitle">رأس المال: <b>${esc(statement.investedAmount.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</b> • الربح الشهري: <b>${esc(statement.monthlyProfit.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</b>${statement.ownershipPct != null ? ` • نسبة الملكية: <b>${esc(statement.ownershipPct)}%</b>` : ""}</p>
         </div>
         <div class="meta">
           <p><b>تاريخ الطباعة:</b> ${esc(generatedAt)}</p>
@@ -370,20 +370,20 @@ export function buildInvestorStatementPrintHtml(
       <div class="summary-cards">
         <div class="card card-blue">
           <div class="card-title">إجمالي الأرباح المستحقة (دائن)</div>
-          <div class="card-val">${esc(statement.totalProfits.toLocaleString("ar-EG"))} ج.م</div>
+          <div class="card-val">${esc(statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
         </div>
         <div class="card card-green">
           <div class="card-title">إجمالي الدفعات المصروفة (مدين)</div>
-          <div class="card-val">${esc(statement.totalPaid.toLocaleString("ar-EG"))} ج.م</div>
+          <div class="card-val">${esc(statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
         </div>
         <div class="card card-amber">
           <div class="card-title">صافي الأرباح المستحقة</div>
-          <div class="card-val">${esc(statement.balance.toLocaleString("ar-EG"))} ج.م</div>
+          <div class="card-val">${esc(statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
         </div>
         <div class="card">
           <div class="card-title">آخر دفعة منصرفة</div>
           <div class="card-val" style="font-size:11pt">
-            ${statement.lastPaymentAmount ? esc(statement.lastPaymentAmount.toLocaleString("ar-EG")) + " ج.م" : "—"}
+            ${statement.lastPaymentAmount ? esc(statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "—"}
             <span style="display:block;font-size:8.5pt;color:#64748b;font-weight:normal">${statement.lastPaymentDate ? esc(statement.lastPaymentDate) : ""}</span>
           </div>
         </div>
@@ -408,9 +408,9 @@ export function buildInvestorStatementPrintHtml(
       <tfoot>
         <tr>
           <td colspan="4" style="text-align:right">الإجمالي العام للحساب:</td>
-          <td style="text-align:right;color:#047857">${esc(statement.totalPaid.toLocaleString("ar-EG"))} ج.م</td>
-          <td style="text-align:right;color:#1e40af">${esc(statement.totalProfits.toLocaleString("ar-EG"))} ج.م</td>
-          <td style="text-align:right;color:#b45309">${esc(statement.balance.toLocaleString("ar-EG"))} ج.م</td>
+          <td style="text-align:right;color:#047857">${esc(statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
+          <td style="text-align:right;color:#1e40af">${esc(statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
+          <td style="text-align:right;color:#b45309">${esc(statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
         </tr>
       </tfoot>
     </table>

@@ -153,7 +153,7 @@ export default function InvestorStatementModal({
   const handleDeleteProfit = async (entry: InvestorStatementEntry) => {
     const confirmed = await confirmAction({
       title: "حذف استحقاق الربح",
-      message: `هل أنت متأكد من حذف بند الربح (${entry.label}) بقيمة ${entry.credit.toLocaleString("ar-EG")} ج.م؟`,
+      message: `هل أنت متأكد من حذف بند الربح (${entry.label}) بقيمة ${entry.credit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م؟`,
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
@@ -196,7 +196,7 @@ export default function InvestorStatementModal({
             <ArrowUpRight size={14} className="text-blue-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-blue-900">
-            {statement.totalProfits.toLocaleString("ar-EG")} ج.م
+            {statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
           </span>
           <span className="text-[11px] text-blue-600 font-medium">
             {statement.profitsCount} بند ربح مستحق
@@ -209,7 +209,7 @@ export default function InvestorStatementModal({
             <ArrowDownLeft size={14} className="text-emerald-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-emerald-900">
-            {statement.totalPaid.toLocaleString("ar-EG")} ج.م
+            {statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
           </span>
           <span className="text-[11px] text-emerald-600 font-medium">
             {statement.paymentsCount} دفعة من الخزينة
@@ -222,7 +222,7 @@ export default function InvestorStatementModal({
             <Receipt size={14} className="text-amber-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-amber-900">
-            {statement.balance.toLocaleString("ar-EG")} ج.م
+            {statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
           </span>
           <span className="text-[11px] text-amber-700 font-medium">
             {statement.balance > 0 ? "متبقي للمستثمر" : statement.balance < 0 ? "تحت الحساب" : "حساب متزن"}
@@ -236,7 +236,7 @@ export default function InvestorStatementModal({
           </div>
           <span className="mt-1 block text-base font-bold text-slate-800">
             {statement.lastPaymentAmount
-              ? `${statement.lastPaymentAmount.toLocaleString("ar-EG")} ج.م`
+              ? `${statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م`
               : "لا توجد"}
           </span>
           <span className="text-[11px] text-slate-500 font-mono">
@@ -253,10 +253,10 @@ export default function InvestorStatementModal({
           </span>
         )}
         <span>
-          رأس المال: <b className="text-slate-900">{statement.investedAmount.toLocaleString("ar-EG")} ج.م</b>
+          رأس المال: <b className="text-slate-900">{statement.investedAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م</b>
         </span>
         <span>
-          الربح الشهري: <b className="text-emerald-700">{statement.monthlyProfit.toLocaleString("ar-EG")} ج.م</b>
+          الربح الشهري: <b className="text-emerald-700">{statement.monthlyProfit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م</b>
         </span>
         {statement.ownershipPct != null && (
           <span>
@@ -265,7 +265,7 @@ export default function InvestorStatementModal({
         )}
         {statement.totalCapitalDeposited > 0 && (
           <span>
-            إيداعات الخزينة: <b className="text-purple-700">{statement.totalCapitalDeposited.toLocaleString("ar-EG")} ج.م</b>
+            إيداعات الخزينة: <b className="text-purple-700">{statement.totalCapitalDeposited.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م</b>
           </span>
         )}
       </div>
@@ -422,13 +422,13 @@ export default function InvestorStatementModal({
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-emerald-700">
-                    {e.debit > 0 ? `${e.debit.toLocaleString("ar-EG")} ج.م` : "—"}
+                    {e.debit > 0 ? `${e.debit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م` : "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-blue-700">
-                    {e.credit > 0 ? `${e.credit.toLocaleString("ar-EG")} ج.م` : "—"}
+                    {e.credit > 0 ? `${e.credit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م` : "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-black text-amber-800">
-                    {e.runningBalance.toLocaleString("ar-EG")} ج.م
+                    {e.runningBalance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                   </td>
                   {showActions && (
                     <td className="whitespace-nowrap px-2 py-2.5 text-center">
@@ -475,13 +475,13 @@ export default function InvestorStatementModal({
                   الإجمالي العام ({statement.entries.length} حركة)
                 </td>
                 <td className="px-3 py-2.5 text-end text-emerald-800">
-                  {statement.totalPaid.toLocaleString("ar-EG")} ج.م
+                  {statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                 </td>
                 <td className="px-3 py-2.5 text-end text-blue-800">
-                  {statement.totalProfits.toLocaleString("ar-EG")} ج.م
+                  {statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                 </td>
                 <td className="px-3 py-2.5 text-end font-black text-amber-900">
-                  {statement.balance.toLocaleString("ar-EG")} ج.م
+                  {statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                 </td>
                 {showActions && <td className="px-2 py-2.5" />}
               </tr>

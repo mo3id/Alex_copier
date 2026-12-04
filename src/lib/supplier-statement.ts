@@ -378,9 +378,9 @@ export function buildSupplierStatementPrintHtml(
         <td style="text-align:center;font-weight:bold">${esc(e.docNumber || "—")}</td>
         <td><span class="badge ${debit > 0 ? "badge-debit" : "badge-credit"}">${esc(e.docType || (e.kind === "PURCHASE" ? "فاتورة مشتريات" : "مرتجع"))}</span></td>
         <td>${esc(e.label || "")}</td>
-        <td style="text-align:right;color:#047857;font-weight:bold">${debit > 0 ? esc(debit.toLocaleString("ar-EG")) + " ج.م" : "0"}</td>
-        <td style="text-align:right;color:#1e40af;font-weight:bold">${credit > 0 ? esc(credit.toLocaleString("ar-EG")) + " ج.م" : "0"}</td>
-        <td style="text-align:right;font-weight:black;color:#b45309">${esc(runBal.toLocaleString("ar-EG"))} ج.م</td>
+        <td style="text-align:right;color:#047857;font-weight:bold">${debit > 0 ? esc(debit.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "0"}</td>
+        <td style="text-align:right;color:#1e40af;font-weight:bold">${credit > 0 ? esc(credit.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "0"}</td>
+        <td style="text-align:right;font-weight:black;color:#b45309">${esc(runBal.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
       </tr>`;
     })
     .join("");
@@ -429,20 +429,20 @@ export function buildSupplierStatementPrintHtml(
       <div class="summary-cards">
         <div class="card card-blue">
           <div class="card-title">إجمالي الاستحقاق / الفواتير (دائن)</div>
-          <div class="card-val">${esc(totalPurchases.toLocaleString("ar-EG"))} ج.م</div>
+          <div class="card-val">${esc(totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
         </div>
         <div class="card card-green">
           <div class="card-title">إجمالي المسدد كاش ودفعات (مدين)</div>
-          <div class="card-val">${esc(totalPaid.toLocaleString("ar-EG"))} ج.م</div>
+          <div class="card-val">${esc(totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
         </div>
         <div class="card card-amber">
           <div class="card-title">صافي الرصيد المستحق (دائن)</div>
-          <div class="card-val">${esc(balance.toLocaleString("ar-EG"))} ج.م</div>
+          <div class="card-val">${esc(balance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
         </div>
         <div class="card">
           <div class="card-title">آخر دفعة مسددة</div>
           <div class="card-val" style="font-size:11pt">
-            ${statement.lastPaymentAmount ? esc(statement.lastPaymentAmount.toLocaleString("ar-EG")) + " ج.م" : "—"}
+            ${statement.lastPaymentAmount ? esc(statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "—"}
             <span style="display:block;font-size:8.5pt;color:#64748b;font-weight:normal">${statement.lastPaymentDate ? esc(statement.lastPaymentDate) : ""}</span>
           </div>
         </div>
@@ -467,9 +467,9 @@ export function buildSupplierStatementPrintHtml(
       <tfoot>
         <tr>
           <td colspan="4" style="text-align:right">الإجمالي العام للحساب:</td>
-          <td style="text-align:right;color:#047857">${esc(totalPaid.toLocaleString("ar-EG"))} ج.م</td>
-          <td style="text-align:right;color:#1e40af">${esc(totalPurchases.toLocaleString("ar-EG"))} ج.م</td>
-          <td style="text-align:right;color:#b45309">${esc(balance.toLocaleString("ar-EG"))} ج.م</td>
+          <td style="text-align:right;color:#047857">${esc(totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
+          <td style="text-align:right;color:#1e40af">${esc(totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
+          <td style="text-align:right;color:#b45309">${esc(balance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
         </tr>
       </tfoot>
     </table>

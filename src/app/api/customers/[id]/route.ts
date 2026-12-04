@@ -237,6 +237,20 @@ async function DELETE__raw(
       prisma.salesOrder.count({ where: { customerId: id } }),
       prisma.settlement.count({ where: { customerId: id } }),
     ]);
+    // ?check=1: report what ties the customer down without deleting (feeds the
+    // delete dialog so it can show links and balance before confirming).
+    if (new URL(request.url).searchParams.get("check") === "1") {
+      const c = await prisma.customer.findUnique({ where: { id }, select: { remainingDebt: true, totalDebt: true } });
+      return NextResponse.json({
+        machines: machinesCount,
+        serviceRequests: requestsCount,
+        contracts: contractsCount,
+        salesOrders: salesOrdersCount,
+        settlements: settlementsCount,
+        remainingDebt: c?.remainingDebt ?? 0,
+        blocked: machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount > 0,
+      });
+    }
     if (machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount > 0) {
       return NextResponse.json(
         { error: "لا يمكن حذف عميل مرتبط بماكينات أو عقود أو طلبات صيانة أو أوامر بيع أو تسوية", code: "CUSTOMER_IN_USE" },
