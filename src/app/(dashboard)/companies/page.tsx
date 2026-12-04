@@ -241,12 +241,11 @@ export default function CompaniesPage() {
         </button>
       </div>
 
-      {/* One set of cards only. "Expenses" has to include purchases: the
-          per-company cost is totalPurchases + totalExpenses and netProfit comes
-          from the same sum, so showing expenses alone made revenue − expenses
-          disagree with the profit below it. */}
+      {/* T39: purchases (cost of goods) and operating expenses are two
+          separate cards. Net profit still subtracts both, so the three
+          figures add up on screen. */}
       <StatsCards
-        columns={4}
+        columns={5}
         stats={[
           {
             label: t("companies.statsCount"),
@@ -262,9 +261,14 @@ export default function CompaniesPage() {
             tone: "green",
           },
           {
-            label: t("companies.expenses"),
-            value: `${(totalPurchases + totalExpenses).toLocaleString("ar-EG")} ج.م`,
-            sub: `${t("companies.purchases")}: ${totalPurchases.toLocaleString("ar-EG")}`,
+            label: "تكلفة المشتريات",
+            value: `${totalPurchases.toLocaleString("ar-EG")} ج.م`,
+            icon: <TrendingDown size={18} />,
+            tone: "amber",
+          },
+          {
+            label: "المصروفات التشغيلية",
+            value: `${totalExpenses.toLocaleString("ar-EG")} ج.م`,
             icon: <TrendingDown size={18} />,
             tone: "red",
           },
@@ -443,7 +447,6 @@ export default function CompaniesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
           {filtered.map((company) => {
-            const totalCost = company.totalPurchases + (company.totalExpenses || 0);
             const returnsNet = (company.purchaseReturns || 0) - (company.salesReturns || 0);
             return (
               <div
@@ -492,8 +495,12 @@ export default function CompaniesPage() {
                       <span className="font-bold text-green-600">+{company.totalSales.toLocaleString("ar-EG")}</span>
                     </div>
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-500">{t("companies.totalExpenses")}</span>
-                      <span className="font-bold text-red-600">−{totalCost.toLocaleString("ar-EG")}</span>
+                      <span className="text-gray-500">تكلفة المشتريات</span>
+                      <span className="font-bold text-red-600">−{company.totalPurchases.toLocaleString("ar-EG")}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-500">المصروفات التشغيلية</span>
+                      <span className="font-bold text-red-600">−{(company.totalExpenses || 0).toLocaleString("ar-EG")}</span>
                     </div>
                     {returnsNet !== 0 && (
                       <div className="flex items-center justify-between text-sm">
@@ -506,7 +513,7 @@ export default function CompaniesPage() {
                   </div>
                   <div className="mt-3 flex items-center justify-between">
                     <span className="text-sm font-medium text-gray-600">
-                      {t("companies.totalRevenue")} − {t("companies.totalExpenses")}
+                      صافي الربح (بعد المشتريات والمصروفات وباقي البنود)
                     </span>
                     <span className={`text-xl font-bold ${company.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>
                       {company.netProfit.toLocaleString("ar-EG")} ج.م

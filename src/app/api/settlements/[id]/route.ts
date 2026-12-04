@@ -67,6 +67,44 @@ async function PUT__raw(
       return NextResponse.json({ error: "التسوية غير موجودة", code: "SETTLEMENT_NOT_FOUND" }, { status: 404 });
     }
 
+    // T36: a verified cash settlement with no treasury entry (older rows) can be
+    // posted once, on request. It does not touch the customer balance again.
+    if (body.postToTreasury === true && !body.status && existing.status === "VERIFIED") {
+      if (!["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"].includes((actor as { role?: string }).role ?? "")) {
+        return NextResponse.json({ error: "لا تملك صلاحية الترحيل للخزينة", code: "FORBIDDEN" }, { status: 403 });
+      }
+      const posted = await prisma.$transaction(async (tx) => {
+        const already = await tx.treasuryTransaction.findUnique({ where: { settlementId: id }, select: { id: true } });
+        if (already) return null;
+        const targetTreasuryId =
+          (await validateTreasuryForCompany(
+            tx,
+            typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : existing.treasuryId,
+            existing.companyId,
+          )) || (await ensureDefaultTreasury(tx, existing.companyId)).id;
+        await tx.settlement.update({ where: { id }, data: { treasuryId: targetTreasuryId } });
+        await postTreasuryTransaction(tx, {
+          companyId: existing.companyId,
+          treasuryId: targetTreasuryId,
+          direction: existing.direction === "SUBTRACTION" ? "OUT" : "IN",
+          voucherType: existing.direction === "SUBTRACTION" ? "PAYMENT" : "RECEIPT",
+          amount: existing.amount,
+          description: `تسوية معتمدة (${existing.settlementNumber}): ${existing.reason}`,
+          partyType: "SETTLEMENT",
+          customerId: existing.customerId,
+          settlementId: id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+          allowNegativeOverride: true,
+        });
+        return true;
+      });
+      if (!posted) {
+        return NextResponse.json({ error: "التسوية مرحّلة للخزينة بالفعل", code: "ALREADY_POSTED" }, { status: 409 });
+      }
+      return NextResponse.json({ ok: true, posted: true });
+    }
+
     if (body.status === "VERIFIED") {
       if (!["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"].includes((actor as { role?: string }).role ?? "")) {
         return NextResponse.json({ error: "لا تملك صلاحية التحقق من التسويات", code: "FORBIDDEN" }, { status: 403 });

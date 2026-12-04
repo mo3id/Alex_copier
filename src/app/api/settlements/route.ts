@@ -24,6 +24,7 @@ async function GET__raw() {
         engineer: true,
         collector: true,
         verifier: true,
+        treasuryTransaction: { select: { id: true } },
       },
       orderBy: { createdAt: "desc" },
     });

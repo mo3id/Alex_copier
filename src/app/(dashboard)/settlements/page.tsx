@@ -34,6 +34,7 @@ interface Settlement {
   amount: number; paymentMethod: string; reason: string; status: string; collectedBy: string; direction?: string;
   verifiedBy: string | null; createdAt: string; company: Company; customer: Customer | null;
   engineer: Engineer | null; collector: User; verifier: User | null;
+  treasuryTransaction?: { id: string } | null;
 }
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = { CASH: "كاش", CREDIT: "أجل", INSTALLMENT: "أجل", MIXED: "أجل" };
@@ -119,6 +120,21 @@ export default function SettlementsPage() {
     }
     refresh();
     notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
+  };
+
+  const handlePostToTreasury = async (s: Settlement) => {
+    const ok = await confirmAction({
+      title: "ترحيل التسوية للخزينة",
+      message: `هذه التسوية (${s.settlementNumber}) مُعتمدة لكن بلا أثر في الخزينة. سيتم تسجيل ${s.direction === "SUBTRACTION" ? "صرف" : "قبض"} بمبلغ ${s.amount.toLocaleString("en-US")} ج.م في الخزينة الافتراضية للشركة. لن يتغير رصيد العميل. هل تريد المتابعة؟`,
+      confirmLabel: "ترحيل",
+    });
+    if (!ok) return;
+    const res = await fetch(`/api/settlements/${s.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ postToTreasury: true }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) toastError(apiErrorMessage(data, t));
+    else toastSuccess(t("common.savedSuccessfully"));
+    refresh();
+    notifyDataChanged(["settlements", "treasury"]);
   };
 
   const handleDelete = async (id: string) => {
@@ -372,6 +388,12 @@ export default function SettlementsPage() {
                           {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => handleVerify(s.id)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
                           {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}><Trash2 size={12} /></button>)}
                           {s.status === "VERIFIED" && s.verifier && (<span className="text-green-600 text-xs">{t("settlements.by")} {s.verifier.name}</span>)}
+                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && (<span className="text-xs text-slate-500">في الخزينة</span>)}
+                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction === null && (
+                            canVerify
+                              ? (<button onClick={() => void handlePostToTreasury(s)} className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100" title="التسوية معتمدة بلا أثر في الخزينة">بلا أثر في الخزينة · ترحيل</button>)
+                              : (<span className="text-xs text-amber-700">بلا أثر في الخزينة</span>)
+                          )}
                         </div>
                       </td>
                     </tr>
