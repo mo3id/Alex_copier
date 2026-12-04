@@ -120,6 +120,7 @@ export const EXACT_ROUTE_PAGE: Record<string, Page> = {
   "machine-replacements": "tradeIns",
   "error-reports": "settings",
   "settings/system": "settings",
+  "settings/vat": "sales",
 };
 
 /** Longest-prefix wins, so `customers/import` resolves before `customers`. */

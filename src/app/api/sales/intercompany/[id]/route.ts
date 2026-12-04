@@ -1,5 +1,6 @@
-﻿import { errorResponse, withApiErrors } from "@/lib/api-errors";
+import { errorResponse, withApiErrors } from "@/lib/api-errors";
 import { resolveTaxRate } from "@/lib/vat";
+import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
@@ -133,7 +134,8 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "منتج غير موجود في سجل منتجات شركة المصدر", code: "PRODUCT_NOT_FOUND" }, { status: 400 });
     }
 
-    const resolvedTaxRate = resolveTaxRate(isTaxInvoice, taxRate);
+    const defaultVatRate = isTaxInvoice ? await getGlobalVatRate() : undefined;
+    const resolvedTaxRate = resolveTaxRate(isTaxInvoice, taxRate, defaultVatRate);
     const resolvedDiscountType = (discountType === "PERCENTAGE" ? "PERCENTAGE" : "FIXED") as "FIXED" | "PERCENTAGE";
     const requestedInternalPaid = Number(body.internalPaidAmount);
     const internalPaidAmount = Number.isFinite(requestedInternalPaid) ? Math.max(0, requestedInternalPaid) : 0;

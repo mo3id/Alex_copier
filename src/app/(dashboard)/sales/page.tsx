@@ -1,6 +1,6 @@
 "use client";
 
-import { resolveTaxRate } from "@/lib/vat";
+import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -255,6 +255,7 @@ export default function SalesPage() {
   const pendingRowFocus = useRef<number | null>(null);
   const [isIntercompanyProductAdd, setIsIntercompanyProductAdd] = useState(false);
   const [tradeInRows, setTradeInRows] = useState<TradeInRow[]>([makeBlankTradeInRow()]);
+  const [defaultVatRate, setDefaultVatRate] = useState(DEFAULT_VAT_RATE);
 
   const liveSalesTotals = useMemo(() => {
     const subtotal = itemRows.reduce((sum, row) => {
@@ -276,7 +277,7 @@ export default function SalesPage() {
         ? (subtotal * Math.min(discVal, 100)) / 100
         : Math.min(discVal, subtotal);
     const taxable = Math.max(0, subtotal - orderDiscount);
-    const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate);
+    const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate, defaultVatRate);
     const taxAmount = (taxable * Math.max(0, safeTaxRate)) / 100;
     const total = Math.round((taxable + taxAmount) * 100) / 100;
     const netPayable = Math.max(0, total - tradeInVal);
@@ -303,7 +304,7 @@ export default function SalesPage() {
       isOverpaid,
       isCredit,
     };
-  }, [itemRows, formMode, tradeInRows, form.discount, form.discountType, form.isTaxInvoice, form.taxRate, form.paymentMethod, form.paidAmount]);
+  }, [itemRows, formMode, tradeInRows, form.discount, form.discountType, form.isTaxInvoice, form.taxRate, form.paymentMethod, form.paidAmount, defaultVatRate]);
 
   const liveInterTotals = useMemo(() => {
     const customerSubtotal = interRows.reduce((sum, row) => {
@@ -320,7 +321,7 @@ export default function SalesPage() {
     const discVal = parseFloat(interForm.discount) || 0;
     const custDiscount = Math.min(discVal, customerSubtotal);
     const custTaxable = Math.max(0, customerSubtotal - custDiscount);
-    const safeTaxRate = resolveTaxRate(interForm.isTaxInvoice, interForm.taxRate);
+    const safeTaxRate = resolveTaxRate(interForm.isTaxInvoice, interForm.taxRate, defaultVatRate);
     const custTax = (custTaxable * Math.max(0, safeTaxRate)) / 100;
     const customerTotal = Math.round((custTaxable + custTax) * 100) / 100;
     const internalTotal = Math.round(internalSubtotal * 100) / 100;
@@ -351,7 +352,7 @@ export default function SalesPage() {
       intIsCredit,
       intOverpaid: intIsCredit && intPaid > internalTotal,
     };
-  }, [interRows, interForm.discount, interForm.isTaxInvoice, interForm.taxRate, interForm.paymentMethod, interForm.paidAmount, interForm.internalPaymentMethod, interForm.internalPaidAmount]);
+  }, [interRows, interForm.discount, interForm.isTaxInvoice, interForm.taxRate, interForm.paymentMethod, interForm.paidAmount, interForm.internalPaymentMethod, interForm.internalPaidAmount, defaultVatRate]);
   const [search, setSearch] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -438,13 +439,14 @@ export default function SalesPage() {
 
   const fetchData = async () => {
     try {
-      const [sRes, cRes, coRes, eRes, inventoryRes, catRes] = await Promise.all([
+      const [sRes, cRes, coRes, eRes, inventoryRes, catRes, vatRes] = await Promise.all([
         fetch("/api/sales", { cache: "no-store" }),
         fetch("/api/customers"),
         fetch("/api/companies"),
         fetch("/api/engineers/options"),
         fetch("/api/inventory?catalog=true"),
-        fetch("/api/sales-categories")
+        fetch("/api/sales-categories"),
+        fetch("/api/settings/vat", { cache: "no-store" })
       ]);
       const ordersData = await sRes.json();
       const customersData = await cRes.json();
@@ -452,6 +454,10 @@ export default function SalesPage() {
       const engineersData = await eRes.json().catch(() => []);
       const inventoryData = await inventoryRes.json().catch(() => ({}));
       const catsData = await catRes.json().catch(() => []);
+      const vatData = await vatRes.json().catch(() => ({}));
+      if (typeof vatData?.defaultVatRate === "number" && Number.isFinite(vatData.defaultVatRate)) {
+        setDefaultVatRate(vatData.defaultVatRate);
+      }
       setOrders(Array.isArray(ordersData) ? ordersData : []);
       setCustomers(Array.isArray(customersData) ? customersData : []);
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
@@ -766,7 +772,7 @@ export default function SalesPage() {
       }
     }
 
-    const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate);
+    const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate, defaultVatRate);
     const payload = {
       ...form,
       engineerId: form.engineerId || undefined,
@@ -877,7 +883,7 @@ export default function SalesPage() {
       toastError(t("errors.INTERCOMPANY_FIELDS_REQUIRED"));
       return;
     }
-    const safeTaxRate = resolveTaxRate(interForm.isTaxInvoice, interForm.taxRate);
+    const safeTaxRate = resolveTaxRate(interForm.isTaxInvoice, interForm.taxRate, defaultVatRate);
     setSavingInter(true);
     await submitInterSale({
       ...interForm,
@@ -1078,7 +1084,7 @@ export default function SalesPage() {
                 toastSuccess("تمت إضافة تصنيف المبيعات بنجاح");
               }}
             />
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">الضريبة</label><div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5"><input id="isTaxInvoice" type="checkbox" checked={form.isTaxInvoice} onChange={(e) => setForm({ ...form, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? "14" : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" /><label htmlFor="isTaxInvoice" className="text-sm font-medium text-slate-700">فاتورة ضريبية</label>{form.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, form.taxRate)}%</span>}</div></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">الضريبة</label><div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5"><input id="isTaxInvoice" type="checkbox" checked={form.isTaxInvoice} onChange={(e) => setForm({ ...form, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? String(defaultVatRate) : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" /><label htmlFor="isTaxInvoice" className="text-sm font-medium text-slate-700">فاتورة ضريبية</label>{form.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, form.taxRate, defaultVatRate)}%</span>}</div></div>
             {form.isTaxInvoice && <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")}</label><input type="number" min="0" step="0.01" placeholder={t("sales.taxRate")} value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>}
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label><div className="flex gap-2"><input type="number" placeholder={t("sales.discount")} value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /><select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} className="min-w-[7rem] rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="FIXED">{t("sales.discountTypeFixed")}</option><option value="PERCENTAGE">{t("sales.discountTypePercent")}</option></select></div></div>
           </div>
@@ -1457,9 +1463,9 @@ export default function SalesPage() {
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("sales.total")}</label>
               <div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5">
-                <input id="interIsTax" type="checkbox" checked={interForm.isTaxInvoice} onChange={(e) => setInterForm({ ...interForm, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? "14" : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+                <input id="interIsTax" type="checkbox" checked={interForm.isTaxInvoice} onChange={(e) => setInterForm({ ...interForm, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? String(defaultVatRate) : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                 <label htmlFor="interIsTax" className="text-sm font-medium text-slate-700">فاتورة ضريبية</label>
-                {interForm.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">14%</span>}
+                {interForm.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, interForm.taxRate, defaultVatRate)}%</span>}
               </div>
             </div>
             {interForm.isTaxInvoice && <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")}</label><input type="number" min="0" step="0.01" value={interForm.taxRate} onChange={(e) => setInterForm({ ...interForm, taxRate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>}

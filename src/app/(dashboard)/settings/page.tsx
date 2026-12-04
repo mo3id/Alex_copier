@@ -10,7 +10,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
-import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server } from "lucide-react";
+import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server, Percent } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import FormModal from "@/components/FormModal";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -97,6 +97,8 @@ const [modalOpen, setModalOpen] = useState(false);
   const [backgroundTasksEnabled, setBackgroundTasksEnabled] = useState(false);
   const [backgroundTasksEnvOverride, setBackgroundTasksEnvOverride] = useState(false);
   const [backgroundTasksSaving, setBackgroundTasksSaving] = useState(false);
+  const [defaultVatRate, setDefaultVatRate] = useState("14");
+  const [vatSaving, setVatSaving] = useState(false);
   const setProviderBackgroundTasksEnabled = useSetBackgroundTasksEnabled();
 
   const fetchUsers = async () => {
@@ -145,6 +147,7 @@ setUsersLoaded(true);
         if (typeof data?.envOverride === "boolean") setNotifEnvOverride(data.envOverride);
         if (typeof data?.backgroundTasksEnabled === "boolean") setBackgroundTasksEnabled(data.backgroundTasksEnabled);
         if (typeof data?.backgroundTasksEnvOverride === "boolean") setBackgroundTasksEnvOverride(data.backgroundTasksEnvOverride);
+        if (typeof data?.defaultVatRate === "number") setDefaultVatRate(String(data.defaultVatRate));
       })
       .catch(() => {})
       .finally(() => { if (!cancelled) setNotifLoading(false); });
@@ -325,6 +328,35 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
     }
   };
 
+  const handleVatSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (vatSaving) return;
+    const rate = Number(defaultVatRate);
+    if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+      setBanner({ type: "error", text: "نسبة ضريبة القيمة المضافة يجب أن تكون بين 0 و 100" });
+      return;
+    }
+    setVatSaving(true);
+    try {
+      const res = await fetch("/api/settings/system", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ defaultVatRate: rate }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBanner({ type: "error", text: apiErrorMessage(data, t) });
+        return;
+      }
+      setDefaultVatRate(String(data.defaultVatRate ?? rate));
+      setBanner({ type: "success", text: `تم حفظ نسبة ضريبة القيمة المضافة الافتراضية (${data.defaultVatRate ?? rate}%)` });
+    } catch {
+      setBanner({ type: "error", text: t("common.error") });
+    } finally {
+      setVatSaving(false);
+    }
+  };
+
   const handleNotificationsToggle = async (next: boolean) => {
     setNotifSaving(true);
     try {
@@ -425,6 +457,42 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                   />
                 </label>
               </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-md overflow-hidden">
+            <div className="p-5 sm:p-6 border-b bg-slate-50/60">
+              <form onSubmit={handleVatSave} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Percent size={18} /> ضريبة القيمة المضافة الافتراضية (VAT)</h2>
+                  <p className="mt-1 text-sm text-slate-600">تُستخدم تلقائياً عند تفعيل خيار «فاتورة ضريبية» في فواتير المبيعات الجديدة مع إمكانية تعديلها لكل فاتورة دون التأثير على الفواتير السابقة.</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      aria-label="نسبة ضريبة القيمة المضافة الافتراضية"
+                      value={defaultVatRate}
+                      disabled={notifLoading || vatSaving}
+                      onChange={(e) => setDefaultVatRate(e.target.value)}
+                      dir="ltr"
+                      className="w-24 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-medium focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <span className="pointer-events-none absolute inset-y-0 end-2.5 flex items-center text-xs text-slate-500">%</span>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={notifLoading || vatSaving}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    <Save size={16} />
+                    {vatSaving ? "جاري الحفظ..." : "حفظ"}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
 

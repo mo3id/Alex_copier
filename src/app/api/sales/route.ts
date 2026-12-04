@@ -1,5 +1,6 @@
 import { errorResponse, withApiErrors } from "@/lib/api-errors";
 import { resolveTaxRate } from "@/lib/vat";
+import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -105,7 +106,8 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "تاريخ الطلب غير صالح", code: "INVALID_ORDER_DATE" }, { status: 400 });
     }
 
-    const resolvedTaxRate = resolveTaxRate(raw.isTaxInvoice, raw.taxRate);
+    const defaultVatRate = raw.isTaxInvoice ? await getGlobalVatRate() : undefined;
+    const resolvedTaxRate = resolveTaxRate(raw.isTaxInvoice, raw.taxRate, defaultVatRate);
     const engineerId = typeof raw.engineerId === "string" && raw.engineerId.trim() ? raw.engineerId : null;
     if (items.some((item: { productId?: string; quantity?: number; unitPrice?: number }) => !item.productId || !Number.isInteger(item.quantity) || (item.quantity ?? 0) <= 0 || !Number.isFinite(item.unitPrice) || (item.unitPrice ?? -1) < 0)) {
       return NextResponse.json({ error: "بنود البيع غير صالحة", code: "INVALID_SALE_ITEMS" }, { status: 400 });

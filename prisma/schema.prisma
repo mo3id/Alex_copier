@@ -2382,6 +2382,8 @@ model SystemSetting {
   notificationsEnabled Boolean  @default(false)
   /// Master switch for background polling and automatic sweeps. Default false for free/limited servers.
   backgroundTasksEnabled Boolean @default(false)
+  /// Global default VAT rate (%) for tax invoices. Default 14.
+  defaultVatRate       Float    @default(14)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 }

@@ -1,5 +1,6 @@
 import { errorResponse, withApiErrors } from "@/lib/api-errors";
 import { resolveTaxRate } from "@/lib/vat";
+import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -132,7 +133,8 @@ async function PUT__raw(
       return NextResponse.json({ error: "لا يمكن تعديل فاتورة لها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" }, { status: 400 });
     }
 
-    const resolvedTaxRate = resolveTaxRate(raw.isTaxInvoice, raw.taxRate);
+    const defaultVatRate = raw.isTaxInvoice ? await getGlobalVatRate() : undefined;
+    const resolvedTaxRate = resolveTaxRate(raw.isTaxInvoice, raw.taxRate, defaultVatRate);
     const companyId = String(raw.companyId).trim();
     const customerId = String(raw.customerId).trim();
     const orderType = String(raw.orderType).trim() as "MACHINE_SALE" | "SPARE_PART_SALE";
