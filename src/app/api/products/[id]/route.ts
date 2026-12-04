@@ -1,3 +1,4 @@
+import { parseMinStock } from "@/lib/stock-level";
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -105,6 +106,11 @@ async function PUT__raw(
       }
     }
     if ("isActive" in body) data.isActive = body.isActive === true;
+    const minStock = parseMinStock(body.minStock, "minStock" in body);
+    if (minStock === "invalid") {
+      return NextResponse.json({ error: "الحد الأدنى للمخزون يجب أن يكون رقمًا لا يقل عن صفر", code: "INVALID_MIN_STOCK" }, { status: 400 });
+    }
+    if (minStock !== undefined) data.minStock = minStock;
 
     const prices = extractPrices(body);
     if ("error" in prices) return prices.error;

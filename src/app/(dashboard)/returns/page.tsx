@@ -96,6 +96,11 @@ const RETURN_STATUS_LABELS: Record<string, string> = {
   COMPLETED: "مكتمل",
 };
 
+/** Always show the human number; legacy rows without one get a short stable code, never the raw cuid. */
+function displayReturnNumber(item: { id: string; returnNumber?: string | null }): string {
+  return item.returnNumber || `RET-${item.id.slice(-6).toUpperCase()}`;
+}
+
 const statusClasses: Record<string, string> = {
   PENDING: "bg-yellow-100 text-yellow-800",
   APPROVED: "bg-blue-100 text-blue-800",
@@ -211,7 +216,7 @@ export default function ReturnsPage() {
       const orderNum = item.salesOrder?.id ?? "";
       const purchaseOrderNum = item.purchaseOrder?.id ?? "";
       return matchesType && matchesCompany && (
-        matchesQuery(item.returnNumber ?? item.id, search) ||
+        matchesQuery(displayReturnNumber(item), search) ||
         matchesQuery(customerName, search) ||
         matchesQuery(supplierName, search) ||
         matchesQuery(productName, search) ||
@@ -243,7 +248,7 @@ export default function ReturnsPage() {
       RETURN_TYPE_LABELS[item.type] || item.type,
       item.company?.nameAr || item.company?.name || "",
       item.product?.name || "",
-      item.returnNumber || item.id,
+      displayReturnNumber(item),
       item.customer?.name || item.supplier?.name || "",
       String(item.quantity),
       String(item.unitPrice),
@@ -253,10 +258,14 @@ export default function ReturnsPage() {
   });
 
   const totals = useMemo(() => {
-    const saleReturns = returns.filter((i) => i.type === "SALE_RETURN").length;
-    const purchaseReturns = returns.filter((i) => i.type === "PURCHASE_RETURN").length;
-    const totalValue = returns.reduce((sum, i) => sum + Number(i.total || 0), 0);
-    return { saleReturns, purchaseReturns, totalValue };
+    // Only approved returns affect stock and balances; rejected ones get their own card.
+    const approved = returns.filter((i) => i.status === "APPROVED");
+    const rejected = returns.filter((i) => i.status === "REJECTED");
+    const saleReturns = approved.filter((i) => i.type === "SALE_RETURN").length;
+    const purchaseReturns = approved.filter((i) => i.type === "PURCHASE_RETURN").length;
+    const totalValue = approved.reduce((sum, i) => sum + Number(i.total || 0), 0);
+    const rejectedValue = rejected.reduce((sum, i) => sum + Number(i.total || 0), 0);
+    return { approvedCount: approved.length, rejectedCount: rejected.length, saleReturns, purchaseReturns, totalValue, rejectedValue };
   }, [returns]);
 
   const formTotal = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0), 0);
@@ -418,12 +427,13 @@ export default function ReturnsPage() {
       </div>
 
       <StatsCards
-        columns={4}
+        columns={5}
         stats={[
-          { label: t("returns.totalReturns"), value: returns.length.toLocaleString("ar-EG"), icon: <Undo2 size={18} />, tone: "violet" },
+          { label: t("returns.totalReturns"), value: totals.approvedCount.toLocaleString("ar-EG"), icon: <Undo2 size={18} />, tone: "violet" },
           { label: t("returns.salesReturns"), value: totals.saleReturns.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "green" },
           { label: t("returns.purchaseReturns"), value: totals.purchaseReturns.toLocaleString("ar-EG"), icon: <Ban size={18} />, tone: "rose" },
           { label: t("returns.totalValue"), value: `${totals.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <RotateCcw size={18} />, tone: "amber" },
+          { label: t("returns.rejectedReturns"), value: `${totals.rejectedCount.toLocaleString("ar-EG")} (${totals.rejectedValue.toLocaleString("ar-EG")} ج.م)`, icon: <Ban size={18} />, tone: "slate" },
         ]}
       />
 
@@ -495,7 +505,7 @@ export default function ReturnsPage() {
                     </td>
                     <td className="px-4 py-3">{item.company?.nameAr || item.company?.name || "—"}</td>
                     <td className="px-4 py-3">{item.product?.name || "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs"><span dir="ltr">{item.returnNumber || item.id}</span></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs"><span dir="ltr">{displayReturnNumber(item)}</span></td>
                     <td className="px-4 py-3">{item.customer?.name || item.supplier?.name || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500"><span dir="ltr">{item.salesOrder?.id?.slice(0, 8) || item.purchaseOrder?.id?.slice(0, 8) || "—"}</span></td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium">{item.quantity}</td>

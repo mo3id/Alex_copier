@@ -13,8 +13,8 @@ const { requireAuth, db } = vi.hoisted(() => ({
     salesOrder: { aggregate: vi.fn() },
     purchaseOrder: { aggregate: vi.fn() },
     expense: { aggregate: vi.fn() },
-    settlement: { aggregate: vi.fn() },
-    warehouseInventory: { count: vi.fn() },
+    treasuryTransaction: { findMany: vi.fn() },
+    warehouseInventory: { count: vi.fn(), findMany: vi.fn() },
   },
 }));
 
@@ -52,6 +52,7 @@ function stubCleanQueries(overrides?: {
   unassigned?: number;
   companyOpen?: Record<string, number>;
   lowStockItems?: number;
+  negativeItems?: number;
 }) {
   const companyOpen = overrides?.companyOpen ?? { c1: 3 };
   db.company.findMany.mockResolvedValue([
@@ -64,7 +65,10 @@ function stubCleanQueries(overrides?: {
     { currentStatus: "SOLD", _count: { _all: 30 } },
   ]);
   db.contract.count.mockResolvedValue(12);
-  db.warehouseInventory.count.mockResolvedValue(overrides?.lowStockItems ?? 3);
+  db.warehouseInventory.count.mockResolvedValue(overrides?.negativeItems ?? 3);
+  db.warehouseInventory.findMany.mockResolvedValue(
+    Array.from({ length: overrides?.lowStockItems ?? 3 }, () => ({ quantity: 2, product: { minStock: null } }))
+  );
   db.serviceRequest.count.mockImplementation((args: { where: Record<string, unknown> }) => {
     const where = args.where;
     if ("companyId" in where) return Promise.resolve(companyOpen[where.companyId as string] ?? 0);
@@ -122,9 +126,14 @@ function stubCleanQueries(overrides?: {
   db.expense.aggregate.mockImplementation((args: { where: { companyId: string } }) =>
     sumAmount(args.where.companyId === "c1" ? 1200 : 0)
   );
-  db.settlement.aggregate.mockImplementation((args: { where: { companyId: string } }) =>
-    sumAmount(args.where.companyId === "c1" ? 9000 : 0)
-  );
+  db.treasuryTransaction.findMany.mockImplementation((args: { where: { companyId: string; reversedTransactionId?: unknown } }) => {
+    if (args.where.reversedTransactionId && typeof args.where.reversedTransactionId === "object") return Promise.resolve([]);
+    return Promise.resolve(
+      args.where.companyId === "c1"
+        ? [{ id: "t1", direction: "IN", voucherType: "RECEIPT", status: "POSTED", amount: 9000, partyType: "CUSTOMER", customerPaymentId: "p1" }]
+        : []
+    );
+  });
 }
 
 describe("GET /api/dashboard", () => {
@@ -227,6 +236,7 @@ describe("GET /api/dashboard", () => {
       unassigned: 0,
       companyOpen: {},
       lowStockItems: 0,
+      negativeItems: 0,
     });
     db.installment.aggregate.mockResolvedValue({ _count: { _all: 0 }, _sum: { amount: null } });
     db.contract.findMany.mockResolvedValue([]);
@@ -234,7 +244,7 @@ describe("GET /api/dashboard", () => {
     db.salesOrder.aggregate.mockResolvedValue({ _sum: { total: null } });
     db.purchaseOrder.aggregate.mockResolvedValue({ _sum: { total: null } });
     db.expense.aggregate.mockResolvedValue({ _sum: { amount: null } });
-    db.settlement.aggregate.mockResolvedValue({ _sum: { amount: null } });
+    db.treasuryTransaction.findMany.mockResolvedValue([]);
 
     const response = await GET();
     const body = await response.json();

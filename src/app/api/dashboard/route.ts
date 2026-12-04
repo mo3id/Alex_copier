@@ -3,7 +3,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { canViewPage } from "@/lib/permissions-server";
-import { LOW_STOCK_THRESHOLD } from "@/lib/notifications";
+import { stockLevel } from "@/lib/stock-level";
+
+// Upper bound used only to limit the DB read; the per-item minimum decides.
+const LOW_STOCK_THRESHOLD_MAX = 1_000_000;
 import {
   OPEN_REQUEST_STATUSES,
   buildAlerts,
@@ -158,9 +161,14 @@ async function GET__raw() {
         take: 10,
         select: { id: true, contractNumber: true, endDate: true, customer: { select: { name: true } } },
       }),
-      prisma.warehouseInventory.count({
-        where: { quantity: { lte: LOW_STOCK_THRESHOLD }, product: { isActive: true, productType: "SPARE_PART" } },
-      }),
+      // Low = above zero and at or below the item's own minimum (default 5).
+      // Zero and negative balances have their own states and alerts.
+      prisma.warehouseInventory
+        .findMany({
+          where: { quantity: { gt: 0, lte: LOW_STOCK_THRESHOLD_MAX }, product: { isActive: true, productType: "SPARE_PART" } },
+          select: { quantity: true, product: { select: { minStock: true } } },
+        })
+        .then((rows) => rows.filter((row) => stockLevel(row.quantity, row.product.minStock) === "low").length),
       // No product filter: a machine in deficit matters just as much as a toner,
       // and the alert is about the balance, not the item type.
       prisma.warehouseInventory.count({ where: { quantity: { lt: 0 } } }),

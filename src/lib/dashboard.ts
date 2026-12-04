@@ -213,7 +213,7 @@ export function buildAlerts(input: {
   const alerts: DashboardAlert[] = [];
 
   if (input.urgentRequests > 0) {
-    alerts.push({ kind: "URGENT_REQUESTS", severity: "HIGH", href: "/service-requests", count: input.urgentRequests });
+    alerts.push({ kind: "URGENT_REQUESTS", severity: "HIGH", href: "/service-requests?priority=urgent", count: input.urgentRequests });
   }
   // HIGH, and above low stock: a negative balance means stock was sold that was
   // never there. It is an accounting hole to close, not a reorder reminder.
@@ -235,7 +235,7 @@ export function buildAlerts(input: {
     });
   }
   if (input.unassignedRequests > 0) {
-    alerts.push({ kind: "UNASSIGNED_REQUESTS", severity: "MEDIUM", href: "/service-requests", count: input.unassignedRequests });
+    alerts.push({ kind: "UNASSIGNED_REQUESTS", severity: "MEDIUM", href: "/service-requests?unassigned=1", count: input.unassignedRequests });
   }
   if (input.expiringContracts.length > 0) {
     alerts.push({
@@ -247,7 +247,7 @@ export function buildAlerts(input: {
     });
   }
   if ((input.lowStockItems ?? 0) > 0) {
-    alerts.push({ kind: "LOW_STOCK", severity: "MEDIUM", href: "/inventory", count: input.lowStockItems ?? 0 });
+    alerts.push({ kind: "LOW_STOCK", severity: "MEDIUM", href: "/inventory?filter=low", count: input.lowStockItems ?? 0 });
   }
 
   alerts.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);

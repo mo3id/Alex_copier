@@ -129,7 +129,7 @@
       "UNASSIGNED_REQUESTS": "طلبات لم يُسند لها فني",
       "OVERDUE_INSTALLMENTS": "أقساط متأخرة عن السداد",
       "CONTRACTS_EXPIRING": "عقود تنتهي خلال 30 يومًا",
-      "LOW_STOCK": "مخزون منخفض",
+      "LOW_STOCK": "مخزون منخفض (كمية من 1 إلى الحد الأدنى للصنف، الافتراضي 5)",
       "NEGATIVE_STOCK": "أرصدة مخزون سالبة"
     }
   },
@@ -295,6 +295,7 @@
     "documentNumber": "\u0631\u0642\u0645 \u0627\u0644\u0645\u0631\u062a\u062c\u0639",
     "salesReturns": "مرتجعات المبيعات",
     "purchaseReturns": "مرتجعات المشتريات",
+    "rejectedReturns": "المرتجعات المرفوضة",
     "totalValue": "القيمة الإجمالية",
     "searchPlaceholder": "ابحث باسم العميل أو المنتج أو رقم الفاتورة...",
     "typeFilter": "نوع المرتجع",
@@ -813,6 +814,8 @@
     },
     "negative": "رصيد سالب",
     "negativeShort": "سالب",
+    "showLowOnly": "عرض المنخفض فقط (من 1 إلى الحد الأدنى)",
+    "showOutOnly": "عرض النافد فقط",
     "negativeBadge": "عجز",
     "showNegativeOnly": "الأرصدة السالبة فقط",
     "negativeEmpty": "لا توجد أصناف برصيد سالب — كل الأرصدة موجبة",
