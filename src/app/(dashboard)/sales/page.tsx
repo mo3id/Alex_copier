@@ -239,6 +239,7 @@ export default function SalesPage() {
   const [formMode, setFormMode] = useState<"regular" | "tradeIn">("regular");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const editingRef = editingId ? displayOrderReference(editingId, "SO") : "";
   const [viewingOrder, setViewingOrder] = useState<SalesOrder | null>(null);
   const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "" });
   const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", discount: "", priceTier: "newCustomer" }]);
@@ -817,12 +818,15 @@ export default function SalesPage() {
     reportAcceptedDeficit(data);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (order: SalesOrder) => {
+    const id = order.id;
+    const ref = displayOrderReference(order.id, "SO");
+    const customerName = order.customer?.name ?? "";
     if (!(await confirmAction({
-      title: dir === "rtl" ? "تأكيد حذف فاتورة البيع" : "Confirm sale deletion",
+      title: dir === "rtl" ? `تأكيد حذف فاتورة البيع ${ref}` : `Confirm deletion of sale ${ref}`,
       message: dir === "rtl"
-        ? "سيُعاد المخزون وتُعكس حركة التحصيل في الخزينة ويُحدّث رصيد العميل."
-        : "Stock will be restored, the treasury receipt reversed, and the customer balance updated.",
+        ? `سيتم حذف الفاتورة ${ref}${customerName ? ` الخاصة بالعميل «${customerName}»` : ""}. سيُعاد المخزون وتُعكس حركة التحصيل في الخزينة ويُحدّث رصيد العميل.`
+        : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.`,
     }))) return;
     const res = await fetch(`/api/sales/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
@@ -939,7 +943,7 @@ export default function SalesPage() {
         ]}
       />
 
-      <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? "تعديل فاتورة بيع" : formMode === "tradeIn" ? "إضافة فاتورة استبدال" : t("sales.addOrder")} wide>
+      <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? `تعديل فاتورة بيع${editingRef ? ` — ${editingRef}` : ""}` : formMode === "tradeIn" ? "إضافة فاتورة استبدال" : t("sales.addOrder")} wide>
         <form noValidate onSubmit={handleCreate} className="space-y-5">
           {(() => {
             const isTradeIn = formMode === "tradeIn";
@@ -1330,7 +1334,7 @@ export default function SalesPage() {
         </form>
       </FormModal>
 
-      <FormModal open={showInterForm} onClose={() => { setShowInterForm(false); setEditingId(null); }} title={editingId ? "تعديل بيع داخلي" : t("sales.interCompanySale")} wide>
+      <FormModal open={showInterForm} onClose={() => { setShowInterForm(false); setEditingId(null); }} title={editingId ? `تعديل بيع داخلي${editingRef ? ` — ${editingRef}` : ""}` : t("sales.interCompanySale")} wide>
         <form noValidate onSubmit={handleInterCreate} className="space-y-5">
           <div className="rounded-xl border-2 border-indigo-300 bg-indigo-50 p-4 text-sm text-indigo-800">
             {t("sales.interCompanyHint")}
@@ -1562,7 +1566,7 @@ export default function SalesPage() {
       </FormModal>
 
       {viewingOrder && (
-        <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title="تفاصيل فاتورة بيع" wide>
+        <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title={viewingOrder ? `تفاصيل فاتورة بيع — ${displayOrderReference(viewingOrder.id, "SO")}` : "تفاصيل فاتورة بيع"} wide>
           <div className="space-y-4">
             {(() => {
               const isTradeIn = orderKind(viewingOrder) === "tradeIn";
@@ -1847,7 +1851,7 @@ export default function SalesPage() {
                             </button>
                           )}
                           {!order.isIntercompany && (
-                            <button onClick={() => handleDelete(order.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                            <button onClick={() => handleDelete(order)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
                               <Trash2 size={14} />
                             </button>
                           )}
