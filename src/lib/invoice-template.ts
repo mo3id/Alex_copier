@@ -15,6 +15,7 @@ export interface InvoiceData {
   type: "sale" | "purchase" | "contract" | "return";
   subType?: string;
   id: string;
+  referenceNumber?: string;
   date: string;
   lang?: InvoiceLang;
   dir?: InvoiceDir;
@@ -265,7 +266,7 @@ export function generateInvoiceHtml(data: InvoiceData): string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${title} — ${esc(data.id.slice(0, 8))}</title>
+<title>${title} — ${esc(data.referenceNumber || data.id.slice(0, 8))}</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap');
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -329,7 +330,7 @@ export function generateInvoiceHtml(data: InvoiceData): string {
 <div class="screen-pad"><div class="inv">
   <div class="head">
     <div class="co"><h1>${esc(data.companyName)}</h1>${companyLine ? `<p>${esc(companyLine)}</p>` : ""}</div>
-    <div class="doc"><div class="t">${title}</div><div class="n">#${esc(data.id.slice(0, 8))}</div><div class="d">${fdate(data.date, c)}</div></div>
+    <div class="doc"><div class="t">${title}</div><div class="n">#${esc(data.referenceNumber || data.id.slice(0, 8))}</div><div class="d">${fdate(data.date, c)}</div></div>
   </div>
 
   <div class="info${payCol ? "" : " cols2"}">
@@ -419,7 +420,7 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${title} — ${esc(data.id.slice(0, 8))}</title>
+<title>${title} — ${esc(data.referenceNumber || data.id.slice(0, 8))}</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap');
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -461,7 +462,7 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
     <h1>${esc(data.companyName)}</h1>
     ${data.companyPhone ? `<p>${esc(data.companyPhone)}</p>` : ""}
     ${data.companyAddress ? `<p>${esc(data.companyAddress)}</p>` : ""}
-    <div class="t">${title} #${esc(data.id.slice(0, 8))}</div>
+    <div class="t">${title} #${esc(data.referenceNumber || data.id.slice(0, 8))}</div>
   </div>
   <hr class="d">
   <div class="m"><span>${data.type === "purchase" ? L.supplier : L.customer}</span><b>${esc(data.counterpartyName)}</b></div>

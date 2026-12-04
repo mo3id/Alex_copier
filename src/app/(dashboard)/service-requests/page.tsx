@@ -157,7 +157,7 @@ export default function ServiceRequestsPage() {
     refresh();
   }, [refresh]);
 
-  useAutoAddForm(() => setShowForm(true));
+  useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -304,7 +304,7 @@ export default function ServiceRequestsPage() {
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("serviceRequests.title")}</h1>
         </div>
         {canManageRequests && (
-          <button onClick={() => setShowForm(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
+          <button onClick={() => { void refresh(); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
             <span className="text-lg leading-none">+</span>{t("serviceRequests.newRequest")}
           </button>
         )}

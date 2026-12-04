@@ -11,7 +11,6 @@ import { Plus, Trash2, Upload, Save, Printer, Boxes, Hammer, BadgeCheck, Refresh
 import ExportButton from "@/components/ExportButton";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
-import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import ImportDialog from "@/components/ImportDialog";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -140,7 +139,7 @@ export default function MachinesPage() {
     refresh();
   }, [refresh]);
 
-  useAutoAddForm(() => setShowForm(true));
+  useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const filtered = machines.filter(
     (m) =>
@@ -157,10 +156,10 @@ export default function MachinesPage() {
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const stats = {
-    total: filtered.length,
-    sold: filtered.filter((m) => m.currentStatus === "SOLD").length,
-    inWarehouse: filtered.filter((m) => m.currentStatus === "IN_WAREHOUSE").length,
-    underMaintenance: filtered.filter((m) => m.currentStatus === "UNDER_MAINTENANCE").length,
+    total: machines.length,
+    sold: machines.filter((m) => m.currentStatus === "SOLD").length,
+    inWarehouse: machines.filter((m) => m.currentStatus === "IN_WAREHOUSE").length,
+    underMaintenance: machines.filter((m) => m.currentStatus === "UNDER_MAINTENANCE").length,
   };
 
   const exportMachines = () => ({
@@ -258,7 +257,7 @@ export default function MachinesPage() {
    * plus the replacement flow, never as a success toast.
    */
   const handleDelete = async (id: string, serialNumber: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    if (!(await confirmAction({ title: `${t("common.delete")}: ${serialNumber}`, message: t("common.deleteConfirm") }))) return;
     const res = await fetch(`/api/machines/${id}`, { method: "DELETE" });
     const json = await res.json().catch(() => ({}));
 
@@ -298,7 +297,7 @@ export default function MachinesPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("machines.title")}</h1>
         </div>
-        <button onClick={() => { setEditingMachine(null); setForm(emptyForm); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
+        <button onClick={() => { void refresh(); setEditingMachine(null); setForm(emptyForm); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
           <Plus size={16} />{t("machines.addMachine")}
         </button>
       </div>

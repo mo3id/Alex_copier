@@ -6,6 +6,7 @@ import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { postSaleReturnRefundToTreasury } from "@/lib/sales-treasury";
 import { traceError } from "@/lib/prisma-errors";
 import { postSimpleReturnEffects } from "@/lib/returns-simple";
+import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
 
 interface SimpleReturnItem {
   productId: string;
@@ -489,17 +490,31 @@ async function POST__raw(request: Request) {
         });
 
         // Money comes back to the company: an ADDITION settlement (refund).
-        await tx.settlement.create({
+        const treasury = await ensureDefaultTreasury(tx, purchaseOrder.companyId);
+        const settlement = await tx.settlement.create({
           data: {
             companyId: purchaseOrder.companyId,
+            treasuryId: treasury.id,
             amount: total,
             paymentMethod: "CASH",
             reason: `مرتجع مشتريات — ${purchaseOrder.id}`,
             direction: "ADDITION",
             status: "VERIFIED",
             collectedBy: actor.id,
-            settlementNumber: `STL-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            settlementNumber: `RET-${created.id}`,
           },
+        });
+        await postTreasuryTransaction(tx, {
+          companyId: purchaseOrder.companyId,
+          treasuryId: treasury.id,
+          direction: "IN",
+          voucherType: "RECEIPT",
+          amount: total,
+          description: `Purchase return refund (RET-${created.id})`,
+          partyType: "SETTLEMENT",
+          settlementId: settlement.id,
+          createdBy: actor.id,
+          skipSideEffects: true,
         });
 
         // Reduce the purchase order total to reflect the returned value.

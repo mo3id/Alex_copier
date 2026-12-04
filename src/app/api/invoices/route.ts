@@ -1,6 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { displayOrderReference } from "@/lib/order-reference";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import {
   generateInvoiceHtml,
@@ -96,6 +97,7 @@ async function GET__raw(request: Request) {
         type: "sale",
         subType,
         id: order.id,
+        referenceNumber: displayOrderReference(order.id, "SO"),
         date: order.orderDate?.toISOString() || order.createdAt.toISOString(),
         companyName: order.company?.name || "الشركة",
         companyAddress: order.company?.address || undefined,
@@ -169,6 +171,7 @@ async function GET__raw(request: Request) {
       invoiceData = {
         type: "purchase",
         id: order.id,
+        referenceNumber: order.invoiceNumber || displayOrderReference(order.id, "PO"),
         date: order.orderDate?.toISOString() || order.createdAt.toISOString(),
         companyName: order.company?.name || "الشركة",
         companyAddress: order.company?.address || undefined,
@@ -232,6 +235,7 @@ async function GET__raw(request: Request) {
       invoiceData = {
         type: "contract",
         id: contract.id,
+        referenceNumber: contract.contractNumber,
         date: contract.startDate.toISOString(),
         companyName: "اليكس كوبير",
         counterpartyName: contract.customer?.name || "عميل",
@@ -279,6 +283,7 @@ async function GET__raw(request: Request) {
       invoiceData = {
         type: "return",
         id: ret.id,
+        referenceNumber: `RET-${ret.id.slice(-8).toUpperCase()}`,
         date: ret.createdAt.toISOString(),
         companyName: ret.company?.name || "الشركة",
         companyAddress: ret.company?.address || undefined,
@@ -298,9 +303,9 @@ async function GET__raw(request: Request) {
         extraFields: [
           { label: "النوع", value: ret.type === "SALE_RETURN" ? "مرتجع مبيعات" : "مرتجع مشتريات" },
           { label: "المستودع", value: ret.warehouse?.name || "—" },
-          { label: "الحالة", value: ret.status },
-          ...(ret.salesOrder ? [{ label: "فاتورة البيع", value: ret.salesOrder.id.slice(0, 8) }] : []),
-          ...(ret.purchaseOrder ? [{ label: "فاتورة الشراء", value: ret.purchaseOrder.id.slice(0, 8) }] : []),
+          { label: "الحالة", value: ({ PENDING: lang === "en" ? "Pending" : "معلق", APPROVED: lang === "en" ? "Approved" : "معتمد", REJECTED: lang === "en" ? "Rejected" : "مرفوض", COMPLETED: lang === "en" ? "Completed" : "مكتمل" } as Record<string, string>)[ret.status] || ret.status },
+          ...(ret.salesOrder ? [{ label: "فاتورة البيع", value: displayOrderReference(ret.salesOrder.id, "SO") }] : []),
+          ...(ret.purchaseOrder ? [{ label: "فاتورة الشراء", value: displayOrderReference(ret.purchaseOrder.id, "PO") }] : []),
         ],
       };
     }

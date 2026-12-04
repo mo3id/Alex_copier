@@ -23,6 +23,11 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
+vi.mock("@/lib/treasury", () => ({
+  ensureDefaultTreasury: vi.fn(async () => ({ id: "tr1" })),
+  postTreasuryTransaction: vi.fn(async () => ({ id: "tt1" })),
+  reverseTreasuryTransaction: vi.fn(async () => ({ id: "tt2" })),
+}));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
   requirePageAccess: mocks.requirePageAccess,
@@ -60,7 +65,7 @@ describe("returns negative-stock guards (Phase 1)", () => {
     mocks.db.returnTransaction.findMany.mockResolvedValue([]);
     mocks.db.returnTransaction.create.mockResolvedValue({ id: "rt1" });
     mocks.db.purchaseOrder.update.mockResolvedValue({});
-    mocks.db.settlement.create.mockResolvedValue({});
+    mocks.db.settlement.create.mockResolvedValue({ id: "st1" });
     // only 1 in stock while returning 5 -> must be rejected
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 1 });
 
@@ -98,7 +103,7 @@ describe("returns negative-stock guards (Phase 1)", () => {
       purchaseOrderItem: { id: "poi1", unitPrice: 10, quantity: 5 },
     });
     mocks.db.purchaseOrder.update.mockResolvedValue({});
-    mocks.db.settlement.create.mockResolvedValue({});
+    mocks.db.settlement.create.mockResolvedValue({ id: "st1" });
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 12 });
 
     const res = await POST(jsonReq("http://localhost/api/returns", "POST", {

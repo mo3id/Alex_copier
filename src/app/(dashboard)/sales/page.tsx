@@ -474,7 +474,7 @@ export default function SalesPage() {
 
   useEffect(() => { fetchData(); }, []);
 
-  useAutoAddForm(() => setShowForm(true));
+  useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const defaultTier = COMPANY_ORDER_TIERS[form.companyId] || "newCustomer";
   const makeBlankItemRow = (priceTier: string): ItemRow => ({ productId: "", quantity: "", unitPrice: "", discount: "", priceTier });
@@ -922,8 +922,8 @@ export default function SalesPage() {
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("sales.title")}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => { setFormMode("regular"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("sales.addOrder")}</button>
-          <button onClick={() => { setFormMode("tradeIn"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600"><RotateCcw size={16} />إضافة فاتورة استبدال</button>
+          <button onClick={() => { void refresh(); setFormMode("regular"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("sales.addOrder")}</button>
+          <button onClick={() => { void refresh(); setFormMode("tradeIn"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-600"><RotateCcw size={16} />إضافة فاتورة استبدال</button>
           <button onClick={() => { setEditingId(null); setFormMode("regular"); setInterForm({ fromCompanyId: "", toCompanyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "SPARE_PART_SALE", paymentMethod: "CREDIT", internalPaymentMethod: "CREDIT", paidAmount: "", internalPaidAmount: "", isTaxInvoice: false, taxRate: "0", discount: "", notes: "" }); setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]); setShowInterForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
           <Link href="/sales/categories" className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"><Tags size={16} />{t("sales.salesCategories")}</Link>
         </div>

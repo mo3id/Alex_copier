@@ -85,23 +85,32 @@ export default function SettlementsPage() {
   useEffect(() => { fetchData(); }, []);
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["settlements", "customers", "engineers", "sales"]);
 
-  useAutoAddForm(() => setShowForm(true));
+  useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    await fetch("/api/settlements", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, amount: parseFloat(form.amount) || 0, customerId: form.customerId || undefined, engineerId: form.engineerId || undefined, collectedBy: "" }),
-    });
-    setSaving(false);
-    setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION" });
-    setShowForm(false); refresh();
-    notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
+    try {
+      const res = await fetch("/api/settlements", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, amount: parseFloat(form.amount) || 0, customerId: form.customerId || undefined, engineerId: form.engineerId || undefined, collectedBy: "" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+      setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION" });
+      setShowForm(false);
+      await refresh();
+      notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
+      toastSuccess(t("common.savedSuccessfully"));
+    } catch {
+      toastError(t("common.error"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleVerify = async (id: string) => {
-    const res = await fetch(`/api/settlements/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "VERIFIED" }) });
+    const res = await fetch(`/api/settlements/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "VERIFIED", postToTreasury: true }) });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       toastError(apiErrorMessage(data, t));
@@ -186,7 +195,7 @@ export default function SettlementsPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("settlements.title")}</h1>
         </div>
-        <button onClick={() => setShowForm(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("settlements.newSettlement")}</button>
+        <button onClick={() => { void refresh(); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("settlements.newSettlement")}</button>
       </div>
 
       <StatsCards

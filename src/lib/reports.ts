@@ -76,6 +76,7 @@ export interface ContractProfitabilityRow {
   id: string;
   contractNumber: string;
   customer: string;
+  company: string | null;
   contractType: string;
   value: number;
   status: string;
@@ -94,6 +95,7 @@ export async function loadContractProfitability(): Promise<ContractProfitability
       value: true,
       status: true,
       customer: { select: { name: true } },
+      company: { select: { name: true } },
       _count: { select: { visits: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -103,6 +105,7 @@ export async function loadContractProfitability(): Promise<ContractProfitability
     id: contract.id,
     contractNumber: contract.contractNumber,
     customer: contract.customer.name,
+    company: contract.company?.name ?? null,
     contractType: contract.contractType,
     value: contract.value,
     status: contract.status,

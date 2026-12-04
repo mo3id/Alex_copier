@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { postTreasuryTransaction } from "@/lib/treasury";
 
 async function GET__raw() {
   try {
@@ -17,6 +18,7 @@ async function GET__raw() {
     const contracts = await prisma.contract.findMany({
       include: {
         customer: true,
+        company: true,
         machines: {
           include: { machine: true },
         },
@@ -42,6 +44,7 @@ async function POST__raw(request: Request) {
     const body = await request.json();
     const {
       machineIds,
+      companyId,
       contractType,
       billingCycle,
       customerId,
@@ -60,7 +63,7 @@ async function POST__raw(request: Request) {
     const VALID_BILLING_CYCLES = ["MONTHLY", "HALF_YEARLY", "QUARTERLY", "YEARLY"];
     const VALID_PAYMENT_METHODS = ["CASH", "CREDIT"];
 
-    if (!customerId) {
+    if (!customerId || typeof companyId !== "string" || !companyId) {
       return NextResponse.json({ error: "العميل مطلوب", code: "CONTRACT_FIELDS_REQUIRED" }, { status: 400 });
     }
     if (!VALID_CONTRACT_TYPES.includes(contractType)) {
@@ -92,6 +95,9 @@ async function POST__raw(request: Request) {
     if (!Number.isFinite(normalizedPaid) || normalizedPaid < 0) {
       return NextResponse.json({ error: "المبلغ المدفوع غير صالح", code: "INVALID_AMOUNT_PAID" }, { status: 400 });
     }
+    if (normalizedPaid > normalizedValue) {
+      return NextResponse.json({ error: "Paid amount cannot exceed the contract value", code: "PAID_AMOUNT_EXCEEDS_VALUE" }, { status: 400 });
+    }
 
     const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } });
     if (!customer) {
@@ -108,15 +114,17 @@ async function POST__raw(request: Request) {
     let contractNumber: string;
     try {
       contractNumber = `CTR-${Date.now()}`;
-      const contract = await prisma.contract.create({
+      const contract = await prisma.$transaction(async (tx) => {
+      const created = await tx.contract.create({
         data: {
           contractType,
           billingCycle,
           customerId,
+          companyId,
           startDate: start,
           endDate: end,
           value: normalizedValue,
-          amountPaid: normalizedPaid,
+          amountPaid: 0,
           paymentMethod: normalizedPaymentMethod,
           visitLimit: visitLimit != null ? Number(visitLimit) : undefined,
           costPerCopy: costPerCopy != null ? Number(costPerCopy) : undefined,
@@ -139,6 +147,21 @@ async function POST__raw(request: Request) {
       },
       });
 
+      if (normalizedPaid > 0) {
+          await postTreasuryTransaction(tx, {
+            companyId,
+            direction: "IN",
+            voucherType: "RECEIPT",
+            amount: normalizedPaid,
+            transactionDate: new Date(),
+            description: `تحصيل عقد ${contractNumber}`,
+            partyType: contract.contractType === "RENTAL" ? "RENTAL" : "MAINTENANCE_CONTRACT",
+            contractId: contract.id,
+            createdBy: actor.id,
+          });
+      }
+      return created;
+      });
       return NextResponse.json(contract, { status: 201 });
     } catch (e: unknown) {
       if (e && typeof e === "object" && "code" in e && e.code === "P2002") {

@@ -380,7 +380,7 @@ export default function WorkshopPage() {
   };
 
   const handleDelete = async (m: Movement) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    if (!(await confirmAction({ message: `${t("common.deleteConfirm")} — ${m.description || m.id}` }))) return;
     try {
       const res = await fetch(`/api/workshop/movements/${m.id}`, { method: "DELETE" });
       if (!res.ok) {
@@ -397,6 +397,7 @@ export default function WorkshopPage() {
   };
 
   const handleConfirmReceipt = async (m: Movement) => {
+    if (!(await confirmAction({ message: `${t("workshop.movements.confirmReceipt")} — ${m.description || m.id}` }))) return;
     try {
       const res = await fetch(`/api/workshop/movements/${m.id}/confirm-receipt`, { method: "POST" });
       if (!res.ok) {

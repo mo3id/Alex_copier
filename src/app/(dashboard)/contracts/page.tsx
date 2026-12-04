@@ -89,10 +89,11 @@ const statusColors: Record<string, string> = {
 };
 
 interface Customer { id: string; name: string; }
+interface Company { id: string; name: string; }
 interface Machine { id: string; serialNumber: string; model: string | null; currentOwnerId: string | null; }
 interface ContractMachine { id: string; machineId: string; machine: { id: string; serialNumber: string; model: string | null }; }
 interface Contract {
-  id: string; contractNumber: string; customerId: string; contractType: string; status: string;
+  id: string; contractNumber: string; customerId: string; companyId: string | null; company?: Company | null; contractType: string; status: string;
   startDate: string; endDate: string; value: number; amountPaid: number; paymentMethod: string; billingCycle: string;
   notes: string | null; createdAt: string; customer: Customer; machines: ContractMachine[];
   _count: { visits: number };
@@ -112,6 +113,7 @@ export default function ContractsPage() {
   const { success: toastSuccess, error: toastError } = useToast();
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [machines, setMachines] = useState<Machine[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -120,11 +122,12 @@ export default function ContractsPage() {
   const [viewingContract, setViewingContract] = useState<Contract | null>(null);
   const urlParams = useUrlParams(["focus"]);
   const focusedContract = urlParams.focus ? contracts.find((c) => c.id === urlParams.focus) : undefined;
+  const editingContract = editingId ? contracts.find((c) => c.id === editingId) : undefined;
   const [search, setSearchInput] = useSearchWithDefault(focusedContract?.contractNumber ?? "");
   const [statusFilter, setStatusFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [form, setForm] = useState({
-    customerId: "", contractType: "MAINTENANCE", startDate: "", endDate: "",
+    customerId: "", companyId: "", contractType: "MAINTENANCE", startDate: "", endDate: "",
     value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] as string[],
   });
   const [page, setPage] = useState(1);
@@ -146,17 +149,19 @@ export default function ContractsPage() {
 
   const fetchData = async () => {
     try {
-      const [cRes, custRes, machineRes] = await Promise.all([fetch("/api/contracts"), fetch("/api/customers"), fetch("/api/machines")]);
+      const [cRes, custRes, machineRes, coRes] = await Promise.all([fetch("/api/contracts"), fetch("/api/customers"), fetch("/api/machines"), fetch("/api/companies")]);
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.
-      const [contractsData, customersData, machinesData] = await Promise.all([
+      const [contractsData, customersData, machinesData, companiesData] = await Promise.all([
         cRes.json(),
         custRes.json(),
         machineRes.json(),
+        coRes.json(),
       ]);
       setContracts(Array.isArray(contractsData) ? contractsData : []);
       setCustomers(Array.isArray(customersData) ? customersData : []);
       setMachines(Array.isArray(machinesData) ? machinesData : []);
+      setCompanies(Array.isArray(companiesData) ? companiesData : []);
     } catch {
       setContracts([]);
       setCustomers([]);
@@ -174,32 +179,41 @@ export default function ContractsPage() {
     refresh();
   }, [refresh]);
 
-  useAutoAddForm(() => setShowForm(true));
+  useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.companyId || !form.customerId) {
+      toastError(t("common.required"));
+      return;
+    }
     setSaving(true);
-    await fetch("/api/contracts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...form,
-        value: parseFloat(form.value) || 0,
-        amountPaid: parseFloat(form.amountPaid) || 0,
-      }),
-    });
-    setSaving(false);
-    setForm({ customerId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] });
-    setShowForm(false);
-    refresh();
-    notifyDataChanged(["contracts", "machines", "customers"]);
+    try {
+      const res = await fetch("/api/contracts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, value: parseFloat(form.value) || 0, amountPaid: parseFloat(form.amountPaid) || 0 }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+      setShowForm(false);
+      setForm({ customerId: "", companyId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] });
+      await refresh();
+      notifyDataChanged(["contracts", "machines", "customers", "treasury"]);
+      toastSuccess(t("common.savedSuccessfully"));
+    } catch {
+      toastError(t("common.error"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingId) { setSaving(false); return; }
     setSaving(true);
-    await fetch(`/api/contracts/${editingId}`, {
+    try {
+    const res = await fetch(`/api/contracts/${editingId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -208,22 +222,30 @@ export default function ContractsPage() {
         amountPaid: parseFloat(form.amountPaid) || 0,
       }),
     });
-    setSaving(false);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
     setEditingId(null);
-    setForm({ customerId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] });
+    setForm({ customerId: "", companyId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] });
     setShowForm(false);
-    refresh();
-    notifyDataChanged(["contracts", "machines", "customers"]);
+    await refresh();
+    notifyDataChanged(["contracts", "machines", "customers", "treasury"]);
+    toastSuccess(t("common.savedSuccessfully"));
+    } catch {
+      toastError(t("common.error"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    const contract = contracts.find((item) => item.id === id);
+    if (!(await confirmAction({ title: `${t("common.delete")}: ${contract?.contractNumber || id}`, message: t("common.deleteConfirm") }))) return;
     const res = await fetch(`/api/contracts/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
     setViewingContract(null);
-    refresh();
-    notifyDataChanged(["contracts", "machines", "customers"]);
+    await refresh();
+    notifyDataChanged(["contracts", "machines", "customers", "treasury"]);
     toastSuccess(t("common.deletedSuccessfully"));
   };
 
@@ -231,6 +253,7 @@ export default function ContractsPage() {
     setEditingId(c.id);
     setForm({
       customerId: c.customerId,
+      companyId: c.companyId || "",
       contractType: c.contractType,
       startDate: c.startDate.slice(0, 10),
       endDate: c.endDate.slice(0, 10),
@@ -248,9 +271,13 @@ export default function ContractsPage() {
 
   const handleStatusToggle = async (id: string, currentStatus: string) => {
     const nextStatus = currentStatus === "ACTIVE" ? "TERMINATED" : "ACTIVE";
-    await fetch(`/api/contracts/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) });
-    refresh();
-    notifyDataChanged(["contracts", "machines", "customers"]);
+    const contract = contracts.find((item) => item.id === id);
+    if (currentStatus === "ACTIVE" && !(await confirmAction({ title: t("contracts.terminate"), message: `${t("common.confirmTitle")} — ${contract?.contractNumber || id}` }))) return;
+    const res = await fetch(`/api/contracts/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+    await refresh();
+    notifyDataChanged(["contracts", "machines", "customers", "treasury"]);
   };
 
   const filtered = contracts.filter(contract =>
@@ -313,7 +340,7 @@ export default function ContractsPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("contracts.title")}</h1>
         </div>
-        <button onClick={() => setShowForm(true)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
+        <button onClick={() => { void refresh(); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
           <Plus size={16} />{t("contracts.addContract")}
         </button>
       </div>
@@ -328,8 +355,15 @@ export default function ContractsPage() {
         ]}
       />
 
-      <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); setForm({ customerId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] }); }} title={editingId ? t("common.edit") : t("contracts.addContract")} wide>
+    <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); setForm({ customerId: "", companyId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] }); }} title={editingId ? `${t("common.edit")} — ${editingContract?.contractNumber || editingId}` : t("contracts.addContract")} wide>
         <form noValidate onSubmit={editingId ? handleUpdate : handleCreate} className="space-y-5">
+          <div>
+            <label className="mb-1 block text-sm font-medium">{t("common.company")} *</label>
+            <select required value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
+              <option value="">{t("common.selectOption")}</option>
+              {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
+            </select>
+          </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <SelectWithAdd
                 label={t("contracts.selectCustomer")}
@@ -435,7 +469,7 @@ export default function ContractsPage() {
             </div>
 
             <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
-              <button type="button" onClick={() => { setShowForm(false); setEditingId(null); setForm({ customerId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] }); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
+              <button type="button" onClick={() => { setShowForm(false); setEditingId(null); setForm({ customerId: "", companyId: "", contractType: "MAINTENANCE", startDate: "", endDate: "", value: "", amountPaid: "", paymentMethod: "CASH", billingCycle: "MONTHLY", notes: "", machineIds: [] }); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
               <SubmitButton loading={saving} label={t("common.save")} loadingLabel={t("common.saving")} className="bg-blue-600 hover:bg-blue-700 text-white"><Save size={16} /></SubmitButton>
             </div>
           </form>
@@ -475,6 +509,7 @@ export default function ContractsPage() {
                 <tr>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("contracts.contractNumber")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("serviceRequests.customer")}</th>
+                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.company")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("contracts.type")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.status")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("contracts.value")}</th>
@@ -489,6 +524,7 @@ export default function ContractsPage() {
                   <tr key={c.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium">{c.contractNumber}</td>
                     <td className="px-4 py-3 text-sm">{c.customer.name}</td>
+                    <td className="px-4 py-3 text-sm">{c.company?.name || "—"}</td>
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${contractTypeColors[c.contractType] || ""}`}>{TYPE_LABELS[c.contractType] || c.contractType}</span></td>
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[c.status] || ""}`}>{STATUS_LABELS[c.status] || c.status}</span></td>
                     <td className="px-4 py-3 text-sm">{c.value.toLocaleString()}</td>
@@ -521,7 +557,7 @@ export default function ContractsPage() {
         <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
       </div>
 
-      <FormModal open={!!viewingContract} onClose={() => setViewingContract(null)} title={t("common.view")} wide>
+      <FormModal open={!!viewingContract} onClose={() => setViewingContract(null)} title={`${t("common.view")} — ${viewingContract?.contractNumber || ""}`} wide>
         {viewingContract && (
           <div className="space-y-5">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -532,6 +568,10 @@ export default function ContractsPage() {
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("serviceRequests.customer")}</label>
                 <p className="text-sm text-slate-900">{viewingContract.customer.name}</p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-500">{t("common.company")}</label>
+                <p className="text-sm text-slate-900">{viewingContract.company?.name || "—"}</p>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.type")}</label>

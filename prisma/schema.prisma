@@ -339,6 +339,7 @@ model Company {
   workshopPartMovements WorkshopPartMovement[]
   treasuries            Treasury[]
   treasuryTransactions  TreasuryTransaction[]
+  contracts             Contract[]
 }
 
 model Customer {
@@ -1154,6 +1155,7 @@ model Contract {
   id                  String         @id @default(cuid())
   contractNumber      String         @unique
   customerId          String
+  companyId           String?
   contractType        ContractType
   status              ContractStatus @default(ACTIVE)
   startDate           DateTime
@@ -1170,11 +1172,14 @@ model Contract {
   updatedAt           DateTime       @updatedAt
 
   customer Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  company  Company?          @relation(fields: [companyId], references: [id], onDelete: SetNull)
   machines ContractMachine[]
   visits   Visit[]
   treasuryTransactions TreasuryTransaction[]
   // Set when the customer swaps the machine out; the contract itself survives.
   machineReplacements MachineReplacement[]
+
+  @@index([companyId])
 }
 
 model ContractMachine {

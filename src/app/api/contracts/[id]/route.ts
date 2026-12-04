@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
 
 async function GET__raw(
   request: Request,
@@ -53,6 +54,7 @@ async function PUT__raw(
     const body = await request.json();
     const {
       machineIds,
+      companyId,
       contractType,
       status,
       billingCycle,
@@ -86,10 +88,15 @@ async function PUT__raw(
     if (contractType !== undefined) updateData.contractType = contractType;
     if (status !== undefined) updateData.status = status;
     if (billingCycle !== undefined) updateData.billingCycle = billingCycle;
+    if (companyId !== undefined) updateData.companyId = companyId || null;
     if (startDate !== undefined) updateData.startDate = new Date(startDate);
     if (endDate !== undefined) updateData.endDate = new Date(endDate);
     if (value !== undefined) updateData.value = Number(value);
-    if (amountPaid !== undefined) updateData.amountPaid = Number(amountPaid);
+    if (value !== undefined && (!Number.isFinite(Number(value)) || Number(value) < 0)) {
+      return NextResponse.json({ error: "Invalid contract value", code: "INVALID_CONTRACT_VALUE" }, { status: 400 });
+    }
+    // Cash collections are represented by linked treasury vouchers. Never
+    // overwrite their aggregate from a form value during contract edits.
     if (paymentMethod !== undefined) updateData.paymentMethod = VALID_PAYMENT_METHODS.includes(paymentMethod) ? paymentMethod : undefined;
     if (visitLimit !== undefined) updateData.visitLimit = visitLimit != null ? Number(visitLimit) : null;
     if (costPerCopy !== undefined) updateData.costPerCopy = costPerCopy != null ? Number(costPerCopy) : null;
@@ -105,6 +112,43 @@ async function PUT__raw(
     }
 
     const contract = await prisma.$transaction(async (tx) => {
+      const original = await tx.contract.findUnique({ where: { id }, select: { id: true, companyId: true, contractType: true, contractNumber: true, amountPaid: true, value: true, status: true } });
+      if (!original) throw Object.assign(new Error("Contract not found"), { code: "P2025" });
+      const requestedPaid = amountPaid === undefined ? Number(original.amountPaid) : Number(amountPaid);
+      if (!Number.isFinite(requestedPaid) || requestedPaid < 0 || requestedPaid > Number(value ?? original.value)) {
+        throw Object.assign(new Error("Invalid contract paid amount"), { code: "INVALID_CONTRACT_PAID_AMOUNT" });
+      }
+      if (requestedPaid < Number(original.amountPaid)) {
+        throw Object.assign(new Error("Contract collections cannot be reduced without a refund voucher"), { code: "CONTRACT_PAID_AMOUNT_DECREASE_NOT_ALLOWED" });
+      }
+      if (requestedPaid > Number(original.amountPaid)) {
+        if (status === "TERMINATED") {
+          throw Object.assign(new Error("Terminate the contract before recording additional collections"), { code: "COLLECTION_ON_TERMINATION" });
+        }
+        const targetCompanyId = companyId !== undefined ? companyId : original.companyId;
+        if (!targetCompanyId) throw Object.assign(new Error("Company is required for contract collection"), { code: "COMPANY_REQUIRED" });
+        if (original.companyId && targetCompanyId !== original.companyId) {
+          throw Object.assign(new Error("Company cannot change after a contract collection"), { code: "COMPANY_LOCKED_BY_COLLECTION" });
+        }
+        await postTreasuryTransaction(tx, {
+          companyId: targetCompanyId,
+          direction: "IN",
+          voucherType: "RECEIPT",
+          amount: Number((requestedPaid - Number(original.amountPaid)).toFixed(2)),
+          description: `Contract collection ${original.contractNumber}`,
+          partyType: original.contractType === "RENTAL" ? "RENTAL" : "MAINTENANCE_CONTRACT",
+          contractId: original.id,
+          createdBy: actor.id,
+        });
+      }
+      if (status === "TERMINATED" && original.status === "ACTIVE") {
+        const receipts = await tx.treasuryTransaction.findMany({
+          where: { contractId: id, partyType: { in: ["MAINTENANCE_CONTRACT", "RENTAL"] }, voucherType: "RECEIPT", status: "POSTED", isDeleted: false, reversedTransactionId: null },
+          select: { id: true },
+        });
+        for (const receipt of receipts) await reverseTreasuryTransaction(tx, receipt.id, actor.id, `إلغاء العقد ${original.contractNumber}`);
+        updateData.amountPaid = 0;
+      }
       if (machineIds) {
         await tx.contractMachine.deleteMany({ where: { contractId: id } });
       }
@@ -123,6 +167,7 @@ async function PUT__raw(
         },
         include: {
           customer: true,
+          company: true,
           machines: {
             include: { machine: true },
           },
@@ -133,6 +178,12 @@ async function PUT__raw(
 
     return NextResponse.json(contract);
   } catch (error: unknown) {
+    if (error instanceof Error && "code" in error) {
+      const code = (error as Error & { code: string }).code;
+      if (["INVALID_CONTRACT_PAID_AMOUNT", "CONTRACT_PAID_AMOUNT_DECREASE_NOT_ALLOWED", "COLLECTION_ON_TERMINATION", "COMPANY_REQUIRED", "COMPANY_LOCKED_BY_COLLECTION"].includes(code)) {
+        return NextResponse.json({ error: error.message, code }, { status: 400 });
+      }
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "Contract not found", code: "NOT_FOUND" }, { status: 404 });
     }
@@ -151,7 +202,16 @@ async function DELETE__raw(
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
     }
     const { id } = await params;
-    await prisma.contract.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      const original = await tx.contract.findUnique({ where: { id }, select: { contractNumber: true } });
+      if (!original) throw Object.assign(new Error("Contract not found"), { code: "P2025" });
+      const receipts = await tx.treasuryTransaction.findMany({
+        where: { contractId: id, partyType: { in: ["MAINTENANCE_CONTRACT", "RENTAL"] }, voucherType: "RECEIPT", status: "POSTED", isDeleted: false, reversedTransactionId: null },
+        select: { id: true },
+      });
+      for (const receipt of receipts) await reverseTreasuryTransaction(tx, receipt.id, actor.id, `حذف العقد ${original.contractNumber}`);
+      await tx.contract.delete({ where: { id } });
+    });
     return NextResponse.json({ message: "Contract deleted" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {

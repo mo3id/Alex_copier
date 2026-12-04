@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
+import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
 
 function num(value: unknown, fallback = 0): number {
   const n = typeof value === "string" ? parseFloat(value) : Number(value);
@@ -66,7 +67,7 @@ async function GET__raw() {
       };
     });
     return NextResponse.json(enriched);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to fetch investors" }, { status: 500 });
   }
 }
@@ -105,16 +106,39 @@ async function POST__raw(request: Request) {
     }
 
     // NOTE: email intentionally NOT accepted/used (requirement: no email).
-    const investor = await prisma.investor.create({
-      data: {
-        name: body.name.trim(),
-        phone: body.phone != null && String(body.phone).trim() !== "" ? String(body.phone).trim() : null,
-        companyId,
-        investedAmount: Math.max(0, num(body.investedAmount, 0)),
-        ownershipPct,
-        monthlyProfit: Math.max(0, num(body.monthlyProfit, 0)),
-      },
-      include: { distributions: true, company: { select: { id: true, name: true, nameAr: true } } },
+    const investedAmount = Math.max(0, num(body.investedAmount, 0));
+    const monthlyProfit = Math.max(0, num(body.monthlyProfit, 0));
+    if (monthlyProfit > 0 && !(ownershipPct && ownershipPct > 0)) {
+      return NextResponse.json({ error: "Ownership is required for monthly profit accrual", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
+    }
+    const investor = await prisma.$transaction(async (tx) => {
+      const created = await tx.investor.create({
+        data: {
+          name: body.name.trim(),
+          phone: body.phone != null && String(body.phone).trim() !== "" ? String(body.phone).trim() : null,
+          companyId,
+          investedAmount,
+          ownershipPct,
+          monthlyProfit,
+        },
+        include: { distributions: true, company: { select: { id: true, name: true, nameAr: true } } },
+      });
+      if (investedAmount > 0) {
+        const treasury = await ensureDefaultTreasury(tx, companyId);
+        await postTreasuryTransaction(tx, {
+          companyId,
+          treasuryId: treasury.id,
+          direction: "IN",
+          voucherType: "RECEIPT",
+          amount: investedAmount,
+          description: `Investor capital contribution (${created.name})`,
+          partyType: "INVESTOR",
+          investorId: created.id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+        });
+      }
+      return created;
     });
     return NextResponse.json(investor, { status: 201 });
   } catch (error) {

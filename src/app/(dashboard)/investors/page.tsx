@@ -446,7 +446,8 @@ export default function InvestorsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    const investor = investors.find((item) => item.id === id);
+    if (!(await confirmAction({ title: `${t("common.delete")}: ${investor?.name || id}`, message: t("common.deleteConfirm") }))) return;
     try {
       const res = await fetch(`/api/investors/${id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));

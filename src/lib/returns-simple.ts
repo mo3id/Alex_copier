@@ -1,4 +1,5 @@
 import type { prisma } from "@/lib/prisma";
+import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -81,7 +82,8 @@ export async function postSimpleReturnEffects(
     data: { balance: isSale ? { decrement: ret.total } : { increment: ret.total } },
   });
 
-  await tx.settlement.create({
+  const treasury = await ensureDefaultTreasury(tx, ret.companyId);
+  const settlement = await tx.settlement.create({
     data: {
       settlementNumber: ref,
       companyId: ret.companyId,
@@ -93,7 +95,22 @@ export async function postSimpleReturnEffects(
       status: "VERIFIED",
       collectedBy: actorId,
       verifiedBy: actorId,
+      treasuryId: treasury.id,
     },
+  });
+
+  await postTreasuryTransaction(tx, {
+    companyId: ret.companyId,
+    treasuryId: treasury.id,
+    direction: isSale ? "OUT" : "IN",
+    voucherType: isSale ? "PAYMENT" : "RECEIPT",
+    amount: ret.total,
+    description: `${isSale ? "Sales return refund" : "Purchase return refund"} (${ref})`,
+    partyType: "SETTLEMENT",
+    settlementId: settlement.id,
+    createdBy: actorId,
+    skipSideEffects: true,
+    allowNegativeOverride: true,
   });
 
   if (isSale && ret.customerId) {
@@ -130,6 +147,7 @@ export async function postSimpleReturnEffects(
 export async function reverseSimpleReturnEffects(
   tx: PrismaTx,
   ret: SimpleReturnEffects,
+  actorId: string,
 ): Promise<void> {
   if (!ret.warehouseId) return;
   const isSale = ret.type === "SALE_RETURN";
@@ -174,7 +192,20 @@ export async function reverseSimpleReturnEffects(
     });
   }
 
-  await tx.settlement.deleteMany({ where: { settlementNumber: ref } });
+  const settlement = await tx.settlement.findUnique({
+    where: { settlementNumber: ref },
+    select: { id: true },
+  });
+  if (settlement) {
+    const treasuryTx = await tx.treasuryTransaction.findUnique({
+      where: { settlementId: settlement.id },
+      select: { id: true, isDeleted: true, reversedTransactionId: true },
+    });
+    if (treasuryTx && !treasuryTx.isDeleted && !treasuryTx.reversedTransactionId) {
+      await reverseTreasuryTransaction(tx, treasuryTx.id, actorId, `Reverse ${ref}`);
+    }
+    await tx.settlement.delete({ where: { id: settlement.id } });
+  }
   await tx.supplierPayment.deleteMany({ where: { docNumber: ref } });
 
   if (isSale && ret.customerId) {

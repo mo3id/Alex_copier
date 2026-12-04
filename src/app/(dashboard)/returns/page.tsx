@@ -154,7 +154,7 @@ export default function ReturnsPage() {
   useEffect(() => { fetchData(); }, []);
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory"]);
 
-  useAutoAddForm(() => setShowForm(true));
+  useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const fetchOptions = async (companyId: string) => {
     if (!companyId) {
@@ -314,7 +314,7 @@ export default function ReturnsPage() {
       setShowForm(false);
       resetForm();
       refresh();
-      notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory"]);
+      notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
       toastSuccess("تم تسجيل المرتجع بنجاح");
     } catch {
       toastError("حدث خطأ أثناء تسجيل المرتجع");
@@ -333,7 +333,7 @@ export default function ReturnsPage() {
         return;
       }
       refresh();
-      notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory"]);
+      notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
       toastSuccess("تم الحذف بنجاح");
     } catch {
       toastError("حدث خطأ أثناء الحذف");
@@ -353,7 +353,7 @@ export default function ReturnsPage() {
         return;
       }
       refresh();
-      notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory"]);
+      notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
       toastSuccess("تم التحديث بنجاح");
     } catch {
       toastError("حدث خطأ أثناء التحديث");

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
+import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
 
 function num(value: unknown, fallback = 0): number {
   const n = typeof value === "string" ? parseFloat(value) : Number(value);
@@ -132,10 +133,51 @@ async function PUT__raw(
       data.companyId = companyId;
     }
 
-    const investor = await prisma.investor.update({
+    const currentInvestor = await prisma.investor.findUnique({
       where: { id },
-      data,
-      include: { company: { select: { id: true, name: true, nameAr: true } } },
+      select: { id: true, name: true, companyId: true, investedAmount: true, monthlyProfit: true, ownershipPct: true },
+    });
+    if (!currentInvestor) return NextResponse.json({ error: "Investor not found", code: "NOT_FOUND" }, { status: 404 });
+    const effectiveMonthlyProfit = Number(data.monthlyProfit ?? currentInvestor.monthlyProfit);
+    const effectiveOwnership = data.ownershipPct !== undefined ? data.ownershipPct : currentInvestor.ownershipPct;
+    if (effectiveMonthlyProfit > 0 && !(typeof effectiveOwnership === "number" && effectiveOwnership > 0)) {
+      return NextResponse.json({ error: "Ownership is required for monthly profit accrual", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
+    }
+    if (body.investedAmount !== undefined) {
+      const nextCapital = num(body.investedAmount, NaN);
+      if (!Number.isFinite(nextCapital) || nextCapital < Number(currentInvestor.investedAmount)) {
+        return NextResponse.json({ error: "Capital cannot be reduced without a treasury refund voucher", code: "CAPITAL_REDUCTION_REQUIRES_REFUND" }, { status: 400 });
+      }
+      data.investedAmount = nextCapital;
+    }
+
+    const investor = await prisma.$transaction(async (tx) => {
+      const nextCapital = Number(data.investedAmount ?? currentInvestor.investedAmount);
+      const additionalCapital = Number((nextCapital - Number(currentInvestor.investedAmount)).toFixed(2));
+      if (additionalCapital > 0) {
+        const companyId = String(data.companyId ?? currentInvestor.companyId);
+        if (companyId !== currentInvestor.companyId) {
+          throw Object.assign(new Error("Company cannot change while posting an investor capital contribution"), { code: "CAPITAL_COMPANY_MISMATCH" });
+        }
+        const treasury = await ensureDefaultTreasury(tx, companyId);
+        await postTreasuryTransaction(tx, {
+          companyId,
+          treasuryId: treasury.id,
+          direction: "IN",
+          voucherType: "RECEIPT",
+          amount: additionalCapital,
+          description: `Additional investor capital contribution (${currentInvestor.name})`,
+          partyType: "INVESTOR",
+          investorId: id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+        });
+      }
+      return tx.investor.update({
+        where: { id },
+        data,
+        include: { company: { select: { id: true, name: true, nameAr: true } } },
+      });
     });
 
     return NextResponse.json(investor);

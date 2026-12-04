@@ -8,6 +8,27 @@ import {
   postSimpleReturnEffects,
   reverseSimpleReturnEffects,
 } from "@/lib/returns-simple";
+import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+
+async function reverseLegacyReturnTreasury(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  ret: { id: string; companyId: string },
+  actorId: string,
+) {
+  const transactions = await tx.treasuryTransaction.findMany({
+    where: {
+      companyId: ret.companyId,
+      description: { contains: ret.id },
+      status: "POSTED",
+      isDeleted: false,
+      reversedTransactionId: null,
+    },
+    select: { id: true },
+  });
+  for (const transaction of transactions) {
+    await reverseTreasuryTransaction(tx, transaction.id, actorId, `Reverse return ${ret.id}`);
+  }
+}
 
 async function GET__raw(
   _request: Request,
@@ -89,9 +110,10 @@ async function PUT__raw(
       if (status === "REJECTED" && existing.status === "APPROVED") {
         await prisma.$transaction(async (tx) => {
           if (isSimpleReturn(existing)) {
-            await reverseSimpleReturnEffects(tx, existing);
+            await reverseSimpleReturnEffects(tx, existing, actor.id);
             return;
           }
+          await reverseLegacyReturnTreasury(tx, existing, actor.id);
 
           if (existing.warehouseId) {
             // Sale returns added stock on approval -> removing them takes it back out.
@@ -150,12 +172,12 @@ async function PUT__raw(
           // Reverse the auto ADDITION settlement created for a purchase return and
           // restore the purchase order total.
           if (existing.type === "PURCHASE_RETURN" && existing.purchaseOrderId && existing.companyId) {
-            const purchasedNote = `مرتجع مشتريات — ${existing.purchaseOrderId}`;
+            const returnRef = `RET-${existing.id}`;
             await tx.settlement.deleteMany({
               where: {
                 companyId: existing.companyId,
                 direction: "ADDITION",
-                reason: { contains: purchasedNote },
+                settlementNumber: returnRef,
               },
             });
             const po = await tx.purchaseOrder.findUnique({
@@ -205,6 +227,26 @@ async function PUT__raw(
               },
             });
 
+            const order = existing.salesOrderId
+              ? await tx.salesOrder.findUnique({ where: { id: existing.salesOrderId }, select: { paymentMethod: true } })
+              : null;
+            if (order?.paymentMethod === "CASH" && existing.customerId) {
+              const treasury = await ensureDefaultTreasury(tx, existing.companyId);
+              await postTreasuryTransaction(tx, {
+                companyId: existing.companyId,
+                treasuryId: treasury.id,
+                direction: "OUT",
+                voucherType: "PAYMENT",
+                amount: existing.total,
+                description: `Sales return refund (${id})`,
+                partyType: "CUSTOMER",
+                customerId: existing.customerId,
+                createdBy: actor.id,
+                skipSideEffects: true,
+                allowNegativeOverride: true,
+              });
+            }
+
             if (existing.customerId) {
               await tx.customerLedger.upsert({
                 where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
@@ -248,17 +290,31 @@ async function PUT__raw(
               },
             });
 
-            await tx.settlement.create({
+            const treasury = await ensureDefaultTreasury(tx, existing.companyId);
+            const settlement = await tx.settlement.create({
               data: {
                 companyId: existing.companyId,
+                treasuryId: treasury.id,
                 amount: existing.total,
                 paymentMethod: "CASH",
                 reason: `مرتجع مشتريات — ${id}`,
                 direction: "ADDITION",
                 status: "VERIFIED",
                 collectedBy: actor.id,
-                settlementNumber: `STL-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                settlementNumber: `RET-${id}`,
               },
+            });
+            await postTreasuryTransaction(tx, {
+              companyId: existing.companyId,
+              treasuryId: treasury.id,
+              direction: "IN",
+              voucherType: "RECEIPT",
+              amount: existing.total,
+              description: `Purchase return refund (RET-${id})`,
+              partyType: "SETTLEMENT",
+              settlementId: settlement.id,
+              createdBy: actor.id,
+              skipSideEffects: true,
             });
 
             if (existing.purchaseOrderId) {
@@ -337,9 +393,11 @@ async function DELETE__raw(
     if (existing.status === "APPROVED" || existing.status === "COMPLETED") {
       await prisma.$transaction(async (tx) => {
         if (isSimpleReturn(existing)) {
-          await reverseSimpleReturnEffects(tx, existing);
+          await reverseSimpleReturnEffects(tx, existing, actor.id);
+          await tx.returnTransaction.delete({ where: { id } });
           return;
         }
+        await reverseLegacyReturnTreasury(tx, existing, actor.id);
 
         if (existing.warehouseId) {
           // Sale returns added stock -> removing takes it out; purchase returns removed
@@ -396,12 +454,12 @@ async function DELETE__raw(
         }
 
         if (existing.type === "PURCHASE_RETURN" && existing.purchaseOrderId && existing.companyId) {
-          const purchasedNote = `مرتجع مشتريات — ${existing.purchaseOrderId}`;
+          const returnRef = `RET-${existing.id}`;
           await tx.settlement.deleteMany({
             where: {
               companyId: existing.companyId,
               direction: "ADDITION",
-              reason: { contains: purchasedNote },
+              settlementNumber: returnRef,
             },
           });
           const po = await tx.purchaseOrder.findUnique({
@@ -414,10 +472,11 @@ async function DELETE__raw(
             data: { total: restored },
           });
         }
+        await tx.returnTransaction.delete({ where: { id } });
       });
+    } else {
+      await prisma.returnTransaction.delete({ where: { id } });
     }
-
-    await prisma.returnTransaction.delete({ where: { id } });
 
     // Recalculate payment status for the parent order
     if (existing.salesOrderId) {

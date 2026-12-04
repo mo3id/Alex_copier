@@ -9,6 +9,7 @@ interface Row {
   id: string;
   contractNumber: string;
   customer: string;
+  company: string | null;
   contractType: string;
   value: number;
   status: string;
@@ -36,6 +37,7 @@ export default function ContractProfitabilityPage() {
 (): ReportColumn<Row>[] => [
       { key: "contractNumber", header: t("reports.contractNumber"), render: (r) => r.contractNumber, exportValue: (r) => r.contractNumber },
       { key: "customer", header: t("reports.customer"), render: (r) => r.customer, exportValue: (r) => r.customer },
+      { key: "company", header: t("common.company"), render: (r) => r.company || "—", exportValue: (r) => r.company || "" },
       { key: "contractType", header: t("reports.type"), render: (r) => r.contractType, exportValue: (r) => r.contractType },
       { key: "value", header: t("reports.value"), align: "end", render: (r) => moneyFormatter(r.value, locale), exportValue: (r) => r.value },
       { key: "estimatedProfit", header: t("reports.estimatedProfit"), align: "end", render: (r) => moneyFormatter(r.estimatedProfit, locale), exportValue: (r) => r.estimatedProfit },

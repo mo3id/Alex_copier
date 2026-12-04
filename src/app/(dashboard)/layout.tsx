@@ -42,6 +42,7 @@ const pageTitles: Record<string, string> = {
   "/settings/roles": "roles.title",
   "/companies": "companies.title",
   "/investors": "investors.title",
+  "/hr/employees": "hr.employees.title",
   "/suppliers": "suppliers.title",
   "/notifications": "notifications.title",
 };

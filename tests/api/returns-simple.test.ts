@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => {
     warehouseInventory: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     stockMovement: { create: vi.fn() },
     account: { findFirst: vi.fn(), update: vi.fn() },
-    settlement: { create: vi.fn(), deleteMany: vi.fn() },
+    settlement: { create: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
+    treasuryTransaction: { findUnique: vi.fn(), findMany: vi.fn() },
     customerLedger: { upsert: vi.fn() },
     supplierPayment: { create: vi.fn(), deleteMany: vi.fn() },
     returnTransaction: {
@@ -28,6 +29,11 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
+vi.mock("@/lib/treasury", () => ({
+  ensureDefaultTreasury: vi.fn(async () => ({ id: "tr1" })),
+  postTreasuryTransaction: vi.fn(async () => ({ id: "tt1" })),
+  reverseTreasuryTransaction: vi.fn(async () => ({ id: "tt2" })),
+}));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
   requirePageAccess: mocks.requirePageAccess,
@@ -64,6 +70,9 @@ describe("simplified returns", () => {
     mocks.db.warehouse.findFirst.mockResolvedValue({ id: "w1" });
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 10 });
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc1" });
+    mocks.db.settlement.create.mockResolvedValue({ id: "st1" });
+    mocks.db.settlement.findUnique.mockResolvedValue({ id: "st1" });
+    mocks.db.treasuryTransaction.findUnique.mockResolvedValue(null);
     mocks.db.returnTransaction.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
       const row = { id: `rt${created.length + 1}`, ...data };
       created.push({ id: row.id });
@@ -213,7 +222,7 @@ describe("simplified returns", () => {
     expect(mocks.db.warehouseInventory.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ update: { quantity: { increment: 2 } } })
     );
-    expect(mocks.db.settlement.deleteMany).toHaveBeenCalledWith({ where: { settlementNumber: "RET-rt9" } });
+    expect(mocks.db.settlement.delete).toHaveBeenCalledWith({ where: { id: "st1" } });
     expect(mocks.db.supplierPayment.deleteMany).toHaveBeenCalledWith({ where: { docNumber: "RET-rt9" } });
     expect(mocks.db.returnTransaction.delete).toHaveBeenCalledWith({ where: { id: "rt9" } });
   });
