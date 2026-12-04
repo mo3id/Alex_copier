@@ -84,7 +84,7 @@ async function GET__raw(request: Request) {
 
     const runs = await prisma.payrollRun.findMany({
       where,
-      orderBy: [{ createdAt: "desc" }],
+      orderBy: [{ Period: { year: "desc" } }, { Period: { month: "desc" } }, { createdAt: "desc" }],
       include: {
         Period: true,
         Company: { select: { id: true, name: true, nameAr: true } },

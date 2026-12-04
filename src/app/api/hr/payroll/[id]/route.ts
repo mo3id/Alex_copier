@@ -1,7 +1,8 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
 import { errorMessage } from "@/lib/prisma-errors";
 import { scopedRecord } from "@/lib/services/hr/company-scope";
 
@@ -125,3 +126,45 @@ async function GET__raw(
 }
 
 export const GET = withApiErrors(GET__raw);
+
+async function DELETE__raw(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const actor = await requireAction("hrPayroll", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+    const { id } = await params;
+    const run = await prisma.payrollRun.findUnique({
+      where: { id },
+      select: { id: true, status: true, companyId: true },
+    });
+    if (!run) {
+      return NextResponse.json({ error: "كشف الرواتب غير موجود" }, { status: 404 });
+    }
+    const denied = crossCompanyResponse(actor, run.companyId);
+    if (denied) return denied;
+    if (run.status === "LOCKED") {
+      return NextResponse.json({ error: "لا يمكن حذف كشف رواتب مقفل" }, { status: 400 });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.payrollItemComponent.deleteMany({ where: { PayrollItem: { payrollRunId: id } } });
+      await tx.payrollItem.deleteMany({ where: { payrollRunId: id } });
+      await tx.payrollRun.delete({ where: { id } });
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("DELETE /api/hr/payroll/[id] error:", error);
+    return NextResponse.json({ error: errorMessage(error, "فشل حذف كشف الرواتب") }, { status: 500 });
+  }
+}
+
+export const DELETE = withApiErrors(DELETE__raw);

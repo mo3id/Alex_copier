@@ -72,7 +72,10 @@ export default function LeavesPage() {
   // `loading` already starts true, so only the reload path flips it on; doing it
   // here instead would set state synchronously inside the mount effect.
   const fetchData = useCallback(() => {
-    Promise.all([fetch("/api/hr/leaves"), fetch("/api/hr/employees")])
+    Promise.all([
+      fetch("/api/hr/leaves", { cache: "no-store" }),
+      fetch("/api/hr/employees", { cache: "no-store" }),
+    ])
       .then(async ([lRes, eRes]) => {
         if (lRes.ok) setLeaves(await lRes.json());
         if (eRes.ok) setEmployees(await eRes.json());

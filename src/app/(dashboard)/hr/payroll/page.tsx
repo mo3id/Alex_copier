@@ -1442,10 +1442,10 @@ export default function ComprehensivePayrollPage() {
             columns={5}
             stats={[
               { label: "إجمالي الكشوفات", value: runs.length.toLocaleString("en-US"), icon: <Banknote size={18} />, tone: "sky" },
-              { label: "المشمولون في آخر شهر", value: latestPeriodEmployeeCount(runs).toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
+              { label: "المشمولون في آخر شهر", value: latestPeriodEmployeeCount(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")).toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
               { label: "الموظفون النشطون", value: employees.filter((employee) => employee.status === "ACTIVE").length.toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
-              { label: "إجمالي الأجور المحتسبة", value: `${runs.reduce((sum, r) => sum + (r.totalGross || 0), 0).toLocaleString("en-US")} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
-              { label: "الصافي المحتسب (مصروف: " + sumDisbursedPayrollNet(runs).toLocaleString("en-US") + ")", value: `${sumCalculatedPayrollNet(runs).toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
+              { label: "إجمالي الأجور المحتسبة", value: `${runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY").reduce((sum, r) => sum + (r.totalGross || 0), 0).toLocaleString("en-US")} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
+              { label: "الصافي المحتسب (مصروف: " + sumDisbursedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")).toLocaleString("en-US") + ")", value: `${sumCalculatedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")).toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
             ]}
           />
 

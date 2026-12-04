@@ -372,10 +372,10 @@ export default function FinancePage() {
         <StatsCards
           columns={4}
           stats={[
-            { label: t("finance.stats.count"), value: stats.count.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "sky" },
-            { label: t("finance.stats.total"), value: `${stats.total.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
-            { label: t("finance.stats.today"), value: `${stats.today.toLocaleString("ar-EG")} ج.م`, icon: <CalendarDays size={18} />, tone: "amber" },
-            { label: t("finance.stats.thisMonth"), value: `${stats.month.toLocaleString("ar-EG")} ج.م`, icon: <CalendarDays size={18} />, tone: "green" },
+            { label: t("finance.stats.count"), value: stats.count.toLocaleString("en-US"), icon: <Receipt size={18} />, tone: "sky" },
+            { label: t("finance.stats.total"), value: `${stats.total.toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
+            { label: t("finance.stats.today"), value: `${stats.today.toLocaleString("en-US")} ج.م`, icon: <CalendarDays size={18} />, tone: "amber" },
+            { label: t("finance.stats.thisMonth"), value: `${stats.month.toLocaleString("en-US")} ج.م`, icon: <CalendarDays size={18} />, tone: "green" },
           ]}
         />
 
@@ -519,7 +519,7 @@ export default function FinancePage() {
             <div className="sticky bottom-0 -mx-5 -mb-5 mt-2 flex flex-col gap-3 border-t border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <span className="text-slate-500">{t("finance.batchCount")}: <strong className="text-slate-800">{rows.length}</strong></span>
-                <span className="text-slate-500">{t("finance.batchTotal")}: <strong className="text-slate-900">{batchTotal.toLocaleString("ar-EG")} ج.م</strong></span>
+                <span className="text-slate-500">{t("finance.batchTotal")}: <strong className="text-slate-900">{batchTotal.toLocaleString("en-US")} ج.م</strong></span>
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"><X size={16} className="ms-1 inline-block" />{t("common.cancel")}</button>

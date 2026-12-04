@@ -127,7 +127,7 @@ export default function ServiceRequestsPage() {
   const fetchData = async () => {
     try {
       const [reqRes, custRes, engRes, machineRes] = await Promise.all([
-        fetch("/api/service-requests"),
+        fetch("/api/service-requests", { cache: "no-store" }),
         fetch("/api/customers"),
         fetch("/api/engineers"),
         fetch("/api/machines"),

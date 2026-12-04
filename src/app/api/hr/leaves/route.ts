@@ -81,6 +81,9 @@ async function POST__raw(request: Request) {
 
     const startDate = new Date(startStr);
     const endDate = new Date(endStr);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate) {
+      return NextResponse.json({ error: "تاريخ بداية أو نهاية الإجازة غير صالح" }, { status: 400 });
+    }
     const diffTime = Math.abs(endDate.getTime() - startDate.getTime());
     const daysCount = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 

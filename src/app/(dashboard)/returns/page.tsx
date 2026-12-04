@@ -139,7 +139,7 @@ export default function ReturnsPage() {
   const fetchData = async () => {
     try {
       const [returnsRes, companiesRes] = await Promise.all([
-        fetch("/api/returns"),
+        fetch("/api/returns", { cache: "no-store" }),
         fetch("/api/companies"),
       ]);
 

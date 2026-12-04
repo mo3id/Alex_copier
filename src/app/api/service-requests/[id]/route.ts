@@ -170,7 +170,15 @@ async function DELETE__raw(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const { id } = await params;
-    await prisma.serviceRequest.delete({ where: { id } });
+    const existing = await prisma.serviceRequest.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) {
+      return NextResponse.json({ error: "طلب الصيانة غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    await prisma.$transaction(async (tx) => {
+      await tx.problemDetail.deleteMany({ where: { serviceRequestId: id } });
+      await tx.visit.deleteMany({ where: { serviceRequestId: id } });
+      await tx.serviceRequest.delete({ where: { id } });
+    });
     return NextResponse.json({ message: "Service request deleted" });
   } catch (error) {
     return NextResponse.json({ error: "Failed to delete service request" }, { status: 500 });

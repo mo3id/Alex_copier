@@ -25,8 +25,12 @@ async function createSimpleReturns(body: Record<string, unknown>) {
   if (type !== "SALE_RETURN" && type !== "PURCHASE_RETURN") {
     return NextResponse.json({ error: "نوع المرتجع غير صالح", code: "INVALID_RETURN_TYPE" }, { status: 400 });
   }
+  const salesOrderId = typeof body?.salesOrderId === "string" ? body.salesOrderId.trim() : "";
   if (type === "SALE_RETURN" && !customerId) {
     return NextResponse.json({ error: "اختيار العميل مطلوب", code: "CUSTOMER_REQUIRED" }, { status: 400 });
+  }
+  if (type === "SALE_RETURN" && !salesOrderId) {
+    return NextResponse.json({ error: "يجب اختيار فاتورة البيع أولاً", code: "SALES_ORDER_REQUIRED" }, { status: 400 });
   }
   if (type === "PURCHASE_RETURN" && !supplierId) {
     return NextResponse.json({ error: "اختيار المورد مطلوب", code: "SUPPLIER_REQUIRED" }, { status: 400 });
@@ -86,10 +90,53 @@ async function createSimpleReturns(body: Record<string, unknown>) {
     return NextResponse.json({ error: "أحد المنتجات لا يتبع الشركة المختارة", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
   }
 
+  let salesOrderItemMap: Map<string, { id: string; unitPrice: number; remainingQty: number }> | null = null;
+  if (type === "SALE_RETURN") {
+    const salesOrder = await prisma.salesOrder.findUnique({
+      where: { id: salesOrderId },
+      include: {
+        items: true,
+        returns: {
+          where: { status: { in: ["PENDING", "APPROVED", "COMPLETED"] } },
+          select: { productId: true, quantity: true },
+        },
+      },
+    });
+    if (!salesOrder || salesOrder.customerId !== customerId || salesOrder.companyId !== companyId) {
+      return NextResponse.json({ error: "فاتورة البيع غير موجودة أو لا تخص هذا العميل", code: "SALES_ORDER_NOT_FOUND" }, { status: 404 });
+    }
+    const returnedByProduct = new Map<string, number>();
+    for (const r of salesOrder.returns) {
+      returnedByProduct.set(r.productId, (returnedByProduct.get(r.productId) ?? 0) + r.quantity);
+    }
+    salesOrderItemMap = new Map();
+    for (const it of salesOrder.items) {
+      const prev = salesOrderItemMap.get(it.productId);
+      const alreadyReturned = returnedByProduct.get(it.productId) ?? 0;
+      const soldQty = (prev ? prev.remainingQty + alreadyReturned : 0) + it.quantity;
+      salesOrderItemMap.set(it.productId, {
+        id: it.id,
+        unitPrice: it.unitPrice,
+        remainingQty: Math.max(0, soldQty - alreadyReturned),
+      });
+    }
+    for (const item of normalized) {
+      const soItem = salesOrderItemMap.get(item.productId);
+      if (!soItem) {
+        return NextResponse.json({ error: "المنتج غير موجود في فاتورة البيع المختارة", code: "ITEM_NOT_IN_INVOICE" }, { status: 400 });
+      }
+      if (item.quantity > soItem.remainingQty) {
+        return NextResponse.json({ error: `الكمية المرتجعة تتجاوز المتاح في الفاتورة (${soItem.remainingQty})`, code: "EXCEEDS_SOLD_QUANTITY" }, { status: 400 });
+      }
+    }
+  }
+
   const created = await prisma.$transaction(async (tx) => {
     const rows: { id: string }[] = [];
     for (const item of normalized) {
-      const total = Number((item.quantity * item.unitPrice).toFixed(2));
+      const soItem = salesOrderItemMap?.get(item.productId);
+      const unitPrice = soItem ? soItem.unitPrice : item.unitPrice;
+      const total = Number((item.quantity * unitPrice).toFixed(2));
       const returnNumber = await nextDocumentNumber(tx, "RETURN");
       const row = await tx.returnTransaction.create({
         data: {
@@ -98,9 +145,11 @@ async function createSimpleReturns(body: Record<string, unknown>) {
           type,
           customerId: type === "SALE_RETURN" ? customerId : null,
           supplierId: type === "PURCHASE_RETURN" ? supplierId : null,
+          salesOrderId: type === "SALE_RETURN" ? salesOrderId : null,
+          salesOrderItemId: soItem ? soItem.id : null,
           productId: item.productId,
           quantity: item.quantity,
-          unitPrice: item.unitPrice,
+          unitPrice,
           total,
           reason,
           // A new return waits for approval: stock, cash and the customer or

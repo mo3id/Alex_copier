@@ -39,6 +39,7 @@ describe("global VAT setting", () => {
       create: { id: "system", defaultVatRate: 15 },
       select: { defaultVatRate: true },
     });
+    mocks.findUnique.mockResolvedValue({ defaultVatRate: 15 });
     expect(await getGlobalVatRate()).toBe(15);
   });
 

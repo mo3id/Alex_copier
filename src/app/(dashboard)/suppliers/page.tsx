@@ -94,7 +94,7 @@ export default function SuppliersPage() {
 
   const fetchSuppliers = async () => {
     try {
-      const [res, companyRes] = await Promise.all([fetch("/api/suppliers"), fetch("/api/companies")]);
+      const [res, companyRes] = await Promise.all([fetch("/api/suppliers", { cache: "no-store" }), fetch("/api/companies", { cache: "no-store" })]);
       const data = await res.json();
       const list = Array.isArray(data) ? data : [];
       setSuppliers(list);

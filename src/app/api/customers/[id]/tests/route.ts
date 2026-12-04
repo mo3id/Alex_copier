@@ -1,4 +1,4 @@
-﻿import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors } from "@/lib/api-errors";
 ﻿import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@/lib/auth-helpers";
@@ -11,6 +11,7 @@ import {
 } from "@/lib/copier-test-upload";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
+import { syncMachineMeterFromTest } from "@/lib/copier-test-meter";
 
 const TEST_INCLUDE = {
   engineer: { select: { id: true, name: true } },
@@ -227,6 +228,15 @@ async function POST__raw(
         },
         include: TEST_INCLUDE,
       });
+
+      await syncMachineMeterFromTest({
+        testId: test.id,
+        machineId: test.machineId,
+        blackCounter: test.blackCounter,
+        colorCounter: test.colorCounter,
+        pageCount: test.pageCount,
+        testDate: test.testDate,
+      }).catch(() => undefined);
 
       // Collected cash → pending settlement + accountant notification.
       let settlementId: string | null = null;

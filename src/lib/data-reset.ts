@@ -17,8 +17,9 @@
 
 /** The system-wide wipe. Production must opt in. */
 export function isDataResetEnabled(): boolean {
+  if (process.env.ALLOW_TEST_RESET === "false") return false;
   if (process.env.NODE_ENV !== "production") return true;
-  return process.env.ENABLE_DATA_RESET === "1";
+  return process.env.ENABLE_DATA_RESET === "1" || process.env.ALLOW_TEST_RESET === "true";
 }
 
 /** The per-company wipe. Allowed unless a deployment locks it out. */

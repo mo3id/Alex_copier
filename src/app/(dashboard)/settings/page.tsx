@@ -66,6 +66,8 @@ export default function SettingsPage() {
 
   const { data: session } = useSession();
   const meId = (session?.user as { id?: string })?.id;
+  const meRole = (session?.user as { role?: string })?.role;
+  const isGeneralManager = meRole === "GENERAL_MANAGER";
 
   const [users, setUsers] = useState<User[]>([]);
   const [usersLoaded, setUsersLoaded] = useState(false);
@@ -89,7 +91,7 @@ const [modalOpen, setModalOpen] = useState(false);
   const [resetSaving, setResetSaving] = useState(false);
   // The whole-database wipe is off in production unless the deployment opts in,
   // so the button explains itself instead of failing with a 404.
-  const [resetEnabled, setResetEnabled] = useState(true);
+  const [resetEnabled, setResetEnabled] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notifEnvOverride, setNotifEnvOverride] = useState(false);
   const [notifLoading, setNotifLoading] = useState(true);
@@ -133,12 +135,14 @@ setUsersLoaded(true);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/data-reset", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && typeof data?.enabled === "boolean") setResetEnabled(data.enabled);
-      })
-      .catch(() => {});
+    if (isGeneralManager) {
+      fetch("/api/data-reset", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled && typeof data?.enabled === "boolean") setResetEnabled(data.enabled);
+        })
+        .catch(() => {});
+    }
     fetch("/api/settings/system", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -152,7 +156,7 @@ setUsersLoaded(true);
       .catch(() => {})
       .finally(() => { if (!cancelled) setNotifLoading(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [isGeneralManager]);
 
   const filteredUsers = users.filter(
     (user) =>
@@ -634,6 +638,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             />
           </div>
 
+        {isGeneralManager && resetEnabled && (
         <div className="bg-white rounded-xl shadow-md overflow-hidden">
           <div className="p-5 sm:p-6 border-b bg-red-50/50">
             <h2 className="text-base font-bold text-red-700 flex items-center gap-2">
@@ -643,23 +648,14 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             <p className="mt-1 text-sm text-gray-600 whitespace-pre-line">{t("settings.resetData.description")}</p>
             <button
               onClick={() => setResetOpen(true)}
-              disabled={!resetEnabled}
-              title={resetEnabled ? undefined : t("settings.resetData.disabledHint")}
-              aria-disabled={!resetEnabled}
-              className={`mt-4 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                resetEnabled
-                  ? "bg-red-600 hover:bg-red-700 focus-visible:outline-red-600"
-                  : "cursor-not-allowed bg-slate-300 focus-visible:outline-slate-300"
-              }`}
+              className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
               <Trash2 size={18} className="shrink-0" />
               {t("settings.resetData.button")}
             </button>
-            {!resetEnabled && (
-              <p className="mt-2 text-sm text-slate-600">{t("settings.resetData.disabledHint")}</p>
-            )}
           </div>
         </div>
+        )}
         </div>
 
       <FormModal

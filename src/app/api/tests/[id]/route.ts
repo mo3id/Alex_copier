@@ -5,6 +5,7 @@ import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@
 import { deleteCopierTestImage } from "@/lib/copier-test-upload";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
+import { deleteMachineMeterForTest, syncMachineMeterFromTest } from "@/lib/copier-test-meter";
 
 const TEST_INCLUDE = {
   engineer: { select: { id: true, name: true } },
@@ -83,6 +84,14 @@ async function GET__raw(
     if (!test) {
       return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
     }
+    await syncMachineMeterFromTest({
+      testId: test.id,
+      machineId: test.machineId,
+      blackCounter: test.blackCounter,
+      colorCounter: test.colorCounter,
+      pageCount: test.pageCount,
+      testDate: test.testDate,
+    }).catch(() => undefined);
     return NextResponse.json(test);
   } catch {
     return NextResponse.json({ error: "Failed to fetch test" }, { status: 500 });
@@ -191,6 +200,14 @@ async function PUT__raw(
       data: updateData,
       include: TEST_INCLUDE,
     });
+    await syncMachineMeterFromTest({
+      testId: test.id,
+      machineId: test.machineId,
+      blackCounter: test.blackCounter,
+      colorCounter: test.colorCounter,
+      pageCount: test.pageCount,
+      testDate: test.testDate,
+    }).catch(() => undefined);
     return NextResponse.json(test);
   } catch {
     return NextResponse.json({ error: "Failed to update test" }, { status: 500 });
@@ -215,6 +232,7 @@ async function DELETE__raw(
     if (scoped) return scoped;
 
     await prisma.copierTest.delete({ where: { id } });
+    await deleteMachineMeterForTest(id).catch(() => undefined);
     if (existing.imagePublicId) await deleteCopierTestImage(existing.imagePublicId);
     return NextResponse.json({ message: "Test deleted" });
   } catch {
