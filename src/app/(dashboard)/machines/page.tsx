@@ -95,7 +95,7 @@ export default function MachinesPage() {
   
   const [machines, setMachines] = useState<Machine[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
-  const urlParams = useUrlParams(["serial"]);
+  const urlParams = useUrlParams(["serial", "status"]);
   const [search, setSearchInput] = useSearchWithDefault(urlParams.serial ?? "");
   const [showForm, setShowForm] = useState(false);
   const [editingMachine, setEditingMachine] = useState<Machine | null>(null);
@@ -111,7 +111,10 @@ export default function MachinesPage() {
   } | null>(null);
   const [replaceMachineId, setReplaceMachineId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [statusFilter, setStatusFilter] = useState("");
+  // The dashboard links here with ?status=service (maintenance + inspection) or a single status.
+  const [statusOverride, setStatusOverride] = useState<string | null>(null);
+  const statusFilter = statusOverride ?? urlParams.status ?? "";
+  const setStatusFilter = (value: string) => setStatusOverride(value);
   const [showImport, setShowImport] = useState(false);
   const PAGE_SIZE = 10;
 
@@ -147,7 +150,10 @@ export default function MachinesPage() {
         matchesQuery(m.model, search) ||
         matchesQuery(m.manufacturer, search) ||
         matchesQuery(m.currentOwner?.name, search)) &&
-      (!statusFilter || m.currentStatus === statusFilter)
+      (!statusFilter ||
+        (statusFilter === "service"
+          ? m.currentStatus === "UNDER_MAINTENANCE" || m.currentStatus === "UNDER_INSPECTION"
+          : m.currentStatus === statusFilter))
   );
 
   const hasActiveFilters = statusFilter !== "" || search !== "";

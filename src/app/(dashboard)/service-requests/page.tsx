@@ -86,6 +86,8 @@ const statusColors: Record<string, string> = {
   CLOSED: "bg-gray-100 text-gray-800",
 };
 
+const OPEN_STATUSES = ["NEW", "ASSIGNED", "VISITED", "NOT_RESOLVED", "REASSIGNED"];
+
 export default function ServiceRequestsPage() {
   const { t, dir } = useI18n();
   const { data: session } = useSession();
@@ -106,9 +108,12 @@ export default function ServiceRequestsPage() {
   const [showForm, setShowForm] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [assignEngineerId, setAssignEngineerId] = useState("");
-  const urlParams = useUrlParams(["focus"]);
+  const urlParams = useUrlParams(["focus", "scope"]);
   const focusedRequest = urlParams.focus ? requests.find((r) => r.id === urlParams.focus) : undefined;
   const [search, setSearchInput] = useSearchWithDefault(focusedRequest?.requestNumber ?? "");
+  // Dashboard cards link here with ?scope=open|urgent|unassigned.
+  const [scopeOverride, setScopeOverride] = useState<string | null>(null);
+  const scope = scopeOverride ?? (["open", "urgent", "unassigned"].includes(urlParams.scope ?? "") ? (urlParams.scope as string) : "");
   const [statusFilter, setStatusFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [engineerFilter, setEngineerFilter] = useState("");
@@ -246,6 +251,9 @@ export default function ServiceRequestsPage() {
     }
 
     return (
+      (!scope || (OPEN_STATUSES.includes(request.status) &&
+        (scope !== "urgent" || request.priority === "URGENT" || request.priority === "EMERGENCY") &&
+        (scope !== "unassigned" || !request.engineerId))) &&
       (!statusFilter || request.status === statusFilter) &&
       (!priorityFilter || request.priority === priorityFilter) &&
       (!engineerFilter || request.engineerId === engineerFilter) &&
@@ -257,7 +265,7 @@ export default function ServiceRequestsPage() {
         matchesQuery(request.engineer?.name, search))
     );
   });
-  const hasActiveFilters = statusFilter !== "" || priorityFilter !== "" || (!isEngineer && engineerFilter !== "") || dateFrom !== "" || dateTo !== "" || search !== "";
+  const hasActiveFilters = scope !== "" || statusFilter !== "" || priorityFilter !== "" || (!isEngineer && engineerFilter !== "") || dateFrom !== "" || dateTo !== "" || search !== "";
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
@@ -385,7 +393,7 @@ export default function ServiceRequestsPage() {
           )}
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
           {hasActiveFilters && (
-            <button onClick={() => { setSearchInput(null); setStatusFilter(""); setPriorityFilter(""); setEngineerFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 hover:text-gray-700 underline">
+            <button onClick={() => { setSearchInput(null); setScopeOverride(""); setStatusFilter(""); setPriorityFilter(""); setEngineerFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 hover:text-gray-700 underline">
               {t("common.resetFilters")}
             </button>
           )}

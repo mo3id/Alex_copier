@@ -115,22 +115,22 @@ const getQuickActions = (role?: string) => {
   return [
     {
       label: "dashboard.addMachine",
-      href: "/machines",
+      href: "/machines?add=1",
       color: "bg-blue-50 text-blue-700 hover:bg-blue-100",
     },
     {
       label: "dashboard.createServiceRequest",
-      href: "/service-requests",
+      href: "/service-requests?add=1",
       color: "bg-amber-50 text-amber-700 hover:bg-amber-100",
     },
     {
       label: "dashboard.newSale",
-      href: "/sales",
+      href: "/sales?add=1",
       color: "bg-green-50 text-green-700 hover:bg-green-100",
     },
     {
       label: "dashboard.addCustomer",
-      href: "/customers",
+      href: "/customers?add=1",
       color: "bg-purple-50 text-purple-700 hover:bg-purple-100",
     },
   ];
@@ -199,13 +199,13 @@ export default function Dashboard() {
         {
           key: "openRequests",
           value: data.kpis.openRequests,
-          href: "/service-requests",
+          href: "/service-requests?scope=open",
           color: "bg-blue-500",
         },
         {
           key: "urgentRequests",
           value: data.kpis.urgentRequests,
-          href: "/service-requests",
+          href: "/service-requests?scope=urgent",
           color: "bg-red-500",
         },
         {
@@ -225,19 +225,19 @@ export default function Dashboard() {
         {
           key: "openRequests",
           value: data.kpis.openRequests,
-          href: "/service-requests",
+          href: "/service-requests?scope=open",
           color: "bg-blue-500",
         },
         {
           key: "urgentRequests",
           value: data.kpis.urgentRequests,
-          href: "/service-requests",
+          href: "/service-requests?scope=urgent",
           color: "bg-red-500",
         },
         {
           key: "unassignedRequests",
           value: data.kpis.unassignedRequests,
-          href: "/service-requests",
+          href: "/service-requests?scope=unassigned",
           color: "bg-amber-500",
         },
         {
@@ -255,7 +255,7 @@ export default function Dashboard() {
         {
           key: "machinesInService",
           value: data.kpis.machinesInService,
-          href: "/machines",
+          href: "/machines?status=service",
           color: "bg-orange-500",
         },
       ];
