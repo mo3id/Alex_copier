@@ -34,10 +34,10 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 | T28 | done | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T29 | done | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T30 | partial | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T31 | todo |  |  |  |  |  |
-| T32 | todo |  |  |  |  |  |
+| T31 | done | 3d56a4f (in main) | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T32 | done | 30b144b | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T33 | todo |  |  |  |  |  |
-| T34 | todo |  |  |  |  |  |
+| T34 | done | 30b144b | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T35 | done | 8eddd6f | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T36 | todo |  |  |  |  |  |
 | T37 | todo |  |  |  |  |  |
@@ -67,6 +67,8 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 - T28: the card is now "الصافي المحتسب" (sum of net of all runs) and the disbursed amount is shown in its label.
 - T29: "قفل وترحيل" shows only for CALCULATED runs, the only state the lock service accepts (APPROVED used to show it and would fail). Runs that cannot be locked show "غير مؤهل للقفل". "صرف الرواتب" stays for LOCKED runs that are not yet disbursed.
 - T30 partial: calculating now always asks for explicit confirmation naming the month. For the current or a future month the dialog warns that the month is unfinished, but lets the user continue (follows the soft-validation decision of Dec 1, warn not block). NOT done: employee/department scope. A payroll run is unique per company and month, so a partial run needs an owner decision on how it merges with the full run.
+- T31: already fixed in main (3d56a4f, with tests): the departments page total is assigned + unassigned employees and job titles are de-duplicated by name. Needs a live re-check against the 31 vs 42 and 8 vs 11 numbers.
+- T32 and T34: new helper `lib/journal-description.ts` turns the English or raw-id descriptions into one Arabic form when they are shown (treasury table and CSV, expenses table and CSV): "تحصيل عقد رقم CTR-…", "مصروف عام 30", "من ح/X إلى ح/Y", refunds show a short id. Stored text is not changed. New investor-capital and return-refund entries are now written in Arabic. A full unified template for every journal entry type was not built.
 
 ## How to continue
 
