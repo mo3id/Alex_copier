@@ -24,11 +24,11 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 | T18 | blocked |  |  |  |  |  |
 | T19 | done | adbf1d8 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T20 | done | 6bac408 | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T21 | todo |  |  |  |  |  |
-| T22 | todo |  |  |  |  |  |
-| T23 | todo |  |  |  |  |  |
+| T21 | blocked | | | | | needs live test |
+| T22 | partial | 65aff56 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T23 | done | 65aff56 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T24 | done | 0281bb4 | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T25 | todo |  |  |  |  |  |
+| T25 | blocked | | | | | needs live test |
 | T26 | done | 83fedaa | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T27 | done | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T28 | done | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
@@ -36,7 +36,7 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 | T30 | partial | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T31 | done | 3d56a4f (in main) | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T32 | done | 30b144b | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T33 | todo |  |  |  |  |  |
+| T33 | blocked | | | | | needs live test |
 | T34 | done | 30b144b | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T35 | done | 8eddd6f | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T36 | done | 1dfbf8d | pass | pass | pass | not run locally (OOM), Vercel preview |
@@ -72,6 +72,10 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 - T36: new settlements already post a treasury entry (returns and verify). The 100 "collected" rows without a treasury effect are older rows. The list now says "في الخزينة" or "بلا أثر في الخزينة", and an accountant or manager gets a "ترحيل" button on a verified cash settlement without an entry. It asks for confirmation, posts the treasury entry once (409 if it already exists) and does not touch the customer balance again. No data is changed until someone presses it.
 - T37 and T38: already in main. A new investor with capital posts a receipt in the company default treasury (and extra capital posts another). Monthly profit needs an ownership above 0% on create and edit, and accrual in the statement runs only when ownership is above 0. The real investor without a percentage is old data and needs the owner to enter it. Needs a live re-check.
 - T39 partial: the companies page now shows "تكلفة المشتريات" and "المصروفات التشغيلية" as separate cards and rows. Net profit math is unchanged: purchases are still subtracted in full as a cost, because treating them as stock (asset) needs an inventory valuation and an owner decision.
+- T22 partial: the edit failed because the PATCH route passed the form date string straight to Prisma (the create route converts it). It now converts with `parseEgyptDateTimeLocal`, and an empty description gets "البيان مطلوب". Delete and "تأكيد الاستلام" already ask for confirmation in the page code. Not verified live.
+- T23: the header now shows "N في هذا الأسبوع" and "إجمالي السجل: 18", and the empty text says the log has days in other weeks, so the two no longer disagree.
+- T21: the tests list already pages on the server (page and pageSize, max 100). Creating a test and checking machine counters and collection needs a live run with "test" data. Blocked.
+- T25 and T33: need a live run (manual attendance entry with late/early-out, manual treasury vouchers, transfers and balanceAfter). They would write to the real database. Blocked.
 
 ## How to continue
 
