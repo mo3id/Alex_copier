@@ -30,10 +30,10 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 | T24 | done | 0281bb4 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T25 | todo |  |  |  |  |  |
 | T26 | done | 83fedaa | pass | pass | pass | not run locally (OOM), Vercel preview |
-| T27 | todo |  |  |  |  |  |
-| T28 | todo |  |  |  |  |  |
-| T29 | todo |  |  |  |  |  |
-| T30 | todo |  |  |  |  |  |
+| T27 | done | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T28 | done | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T29 | done | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T30 | partial | 99e6db2 | pass | pass | pass | not run locally (OOM), Vercel preview |
 | T31 | todo |  |  |  |  |  |
 | T32 | todo |  |  |  |  |  |
 | T33 | todo |  |  |  |  |  |
@@ -61,6 +61,12 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 - T15: supplier delete already refuses with clear reasons (`HAS_PURCHASE_ORDERS`, `HAS_SUPPLIER_TRANSACTIONS`) and the page now shows them through the shared error helper. Creating a full purchase order (stock + supplier balance) still needs a live test on the preview, because there is no database here.
 - T12 stays on hold until the owner agrees to a Neon migration (it needs a counter table or new columns for sequential numbers).
 - T16 needs a live re-test: the code already filters `quantity < 0`.
+
+- T26: an approved leave can be cancelled from the leaves page. The days go back to the same balance (annual, sick or emergency), the request is deleted and an approval-log entry REVERSE_LEAVE is written, in one transaction. Rejected leaves still cannot be deleted. No schema change.
+- T27: the card now reads "المشمولون في آخر شهر" and counts the employees of the latest payroll month only. Before, it added every month's run, so one active employee was counted once per month (103 vs 40).
+- T28: the card is now "الصافي المحتسب" (sum of net of all runs) and the disbursed amount is shown in its label.
+- T29: "قفل وترحيل" shows only for CALCULATED runs, the only state the lock service accepts (APPROVED used to show it and would fail). Runs that cannot be locked show "غير مؤهل للقفل". "صرف الرواتب" stays for LOCKED runs that are not yet disbursed.
+- T30 partial: calculating now always asks for explicit confirmation naming the month. For the current or a future month the dialog warns that the month is unfinished, but lets the user continue (follows the soft-validation decision of Dec 1, warn not block). NOT done: employee/department scope. A payroll run is unique per company and month, so a partial run needs an owner decision on how it merges with the full run.
 
 ## How to continue
 
