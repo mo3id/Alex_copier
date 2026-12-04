@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-    requireAction: vi.fn(),
+  requireAction: vi.fn(),
   requireAuth: vi.fn(),
   prisma: {
     customer: { findUnique: vi.fn() },
@@ -37,7 +37,7 @@ vi.mock("@/lib/engineer-scope", () => ({ engineerRequestScope: vi.fn() }));
 
 import { POST } from "@/app/api/service-requests/route";
 
-describe("service request creation", () => {
+describe("service request creation (Task 2)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requireAction.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER", companyId: "co1" });
@@ -45,25 +45,70 @@ describe("service request creation", () => {
     mocks.prisma.serviceRequest.create.mockResolvedValue({ id: "sr1" });
   });
 
-  it("returns a validation error instead of creating a request without a customer or description", async () => {
-    const response = await POST(new Request("http://localhost/api/service-requests", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ customerId: "cu1", description: " " }),
-    }));
-    expect(response.status).toBe(400);
-    expect(mocks.prisma.serviceRequest.create).not.toHaveBeenCalled();
-  });
+  it.each(["ACCOUNTANT", "COMPANY_MANAGER", "SALES_EMPLOYEE"] as const)(
+    "allows %s role when requireAction grants access and returns 201",
+    async (role) => {
+      mocks.requireAction.mockResolvedValue({ id: `u-${role}`, role, companyId: "co1" });
+      const response = await POST(new Request("http://localhost/api/service-requests", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ customerId: "cu1", description: "test service request" }),
+      }));
+      expect(response.status).toBe(201);
+      expect(mocks.requireAction).toHaveBeenCalledWith("serviceRequests", "add");
+      expect(mocks.prisma.serviceRequest.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ customerId: "cu1", description: "test service request", companyId: "co1" }),
+      }));
+    },
+  );
 
-  it("creates a request when the required fields are present", async () => {
-    const response = await POST(new Request("http://localhost/api/service-requests", {
+  it("returns 403 FORBIDDEN when actor lacks permission and 401 UNAUTHORIZED when anonymous", async () => {
+    mocks.requireAction.mockResolvedValue(null);
+    mocks.requireAuth.mockResolvedValue({ id: "u2", role: "ENGINEER" });
+    const forbidden = await POST(new Request("http://localhost/api/service-requests", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ customerId: "cu1", description: "No power" }),
     }));
-    expect(response.status).toBe(201);
-    expect(mocks.prisma.serviceRequest.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ customerId: "cu1", description: "No power", companyId: "co1" }),
+    expect(forbidden.status).toBe(403);
+    expect(await forbidden.json()).toMatchObject({ code: "FORBIDDEN" });
+
+    mocks.requireAuth.mockResolvedValue(null);
+    const unauth = await POST(new Request("http://localhost/api/service-requests", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ customerId: "cu1", description: "No power" }),
     }));
+    expect(unauth.status).toBe(401);
+    expect(await unauth.json()).toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("returns real error codes for invalid payloads", async () => {
+    const missingFields = await POST(new Request("http://localhost/api/service-requests", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ customerId: "cu1", description: " " }),
+    }));
+    expect(missingFields.status).toBe(400);
+    expect(await missingFields.json()).toMatchObject({ code: "REQUEST_FIELDS_REQUIRED" });
+
+    const invalidPriority = await POST(new Request("http://localhost/api/service-requests", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ customerId: "cu1", description: "Paper jam", priority: "HIGHEST" }),
+    }));
+    expect(invalidPriority.status).toBe(400);
+    expect(await invalidPriority.json()).toMatchObject({ code: "INVALID_PRIORITY" });
+
+    mocks.prisma.customer.findUnique.mockResolvedValue(null);
+    const missingCustomer = await POST(new Request("http://localhost/api/service-requests", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ customerId: "missing-cu", description: "Paper jam" }),
+    }));
+    expect(missingCustomer.status).toBe(400);
+    expect(await missingCustomer.json()).toMatchObject({ code: "CUSTOMER_NOT_FOUND" });
+
+    expect(mocks.prisma.serviceRequest.create).not.toHaveBeenCalled();
   });
 });

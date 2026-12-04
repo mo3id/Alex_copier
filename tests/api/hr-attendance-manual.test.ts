@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  requirePageAccess: vi.fn(),
+  requireAction: vi.fn(),
+  requireAuth: vi.fn(),
+  findEmployeeForActor: vi.fn(),
+  attendanceFindMany: vi.fn(),
+  attendanceUpsert: vi.fn(),
+}));
+
+vi.mock("@/lib/auth-helpers", () => ({
+  requirePageAccess: mocks.requirePageAccess,
+  requireAction: mocks.requireAction,
+  requireAuth: mocks.requireAuth,
+}));
+vi.mock("@/lib/services/hr/company-scope", () => ({
+  findEmployeeForActor: mocks.findEmployeeForActor,
+  employeeNotInCompanyResponse: () => new Response(JSON.stringify({ error: "Not in company" }), { status: 403 }),
+}));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    dailyAttendanceRecord: {
+      findMany: mocks.attendanceFindMany,
+      upsert: mocks.attendanceUpsert,
+    },
+  },
+}));
+vi.mock("@/lib/api-errors", () => ({ withApiErrors: (handler: (...args: never[]) => unknown) => handler }));
+
+import { GET, POST } from "@/app/api/hr/attendance/route";
+
+describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requirePageAccess.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER", companyId: null });
+    mocks.requireAction.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER", companyId: null });
+    mocks.findEmployeeForActor.mockResolvedValue({ id: "e1", companyId: "c1" });
+    mocks.attendanceFindMany.mockResolvedValue([]);
+    mocks.attendanceUpsert.mockImplementation(async ({ create }: { create: Record<string, unknown> }) => create);
+  });
+
+  it("queries the Africa/Cairo day window around midnight in GET", async () => {
+    // Winter in Cairo is UTC+2: 2026-12-04 00:00 Cairo = 2026-12-03T22:00:00Z
+    const res = await GET(new Request("http://localhost/api/hr/attendance?date=2026-12-04"));
+    expect(res.status).toBe(200);
+    const where = mocks.attendanceFindMany.mock.calls[0][0].where;
+    expect(where.date.gte.toISOString()).toBe("2026-12-03T22:00:00.000Z");
+    expect(where.date.lt.toISOString()).toBe("2026-12-04T22:00:00.000Z");
+  });
+
+  it("computes workedMinutes without NaN and handles Egypt local times across midnight", async () => {
+    const res = await POST(new Request("http://localhost/api/hr/attendance", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "e1",
+        date: "2026-12-04",
+        firstIn: "2026-12-04T09:00",
+        lastOut: "2026-12-04T17:30",
+      }),
+    }));
+    expect(res.status).toBe(201);
+    const call = mocks.attendanceUpsert.mock.calls[0][0];
+    expect(call.create.date.toISOString()).toBe("2026-12-04T00:00:00.000Z");
+    expect(call.create.workedMinutes).toBe(510);
+    expect(Number.isNaN(call.create.workedMinutes)).toBe(false);
+  });
+
+  it("defaults workedMinutes to 0 (never NaN) when check-out or both times are missing", async () => {
+    const missingOut = await POST(new Request("http://localhost/api/hr/attendance", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "e1",
+        date: "2026-12-04",
+        firstIn: "2026-12-04T09:00",
+      }),
+    }));
+    expect(missingOut.status).toBe(201);
+    expect(mocks.attendanceUpsert.mock.calls[0][0].create.workedMinutes).toBe(0);
+    expect(mocks.attendanceUpsert.mock.calls[0][0].update.workedMinutes).toBeUndefined();
+
+    const missingBoth = await POST(new Request("http://localhost/api/hr/attendance", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "e1",
+        date: "2026-12-04",
+        status: "ABSENT",
+      }),
+    }));
+    expect(missingBoth.status).toBe(201);
+    expect(mocks.attendanceUpsert.mock.calls[1][0].create.workedMinutes).toBe(0);
+  });
+
+  it("rejects check-out before check-in with OUT_BEFORE_IN", async () => {
+    const res = await POST(new Request("http://localhost/api/hr/attendance", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "e1",
+        date: "2026-12-04",
+        firstIn: "2026-12-04T17:00",
+        lastOut: "2026-12-04T09:00",
+      }),
+    }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ code: "OUT_BEFORE_IN" });
+  });
+});

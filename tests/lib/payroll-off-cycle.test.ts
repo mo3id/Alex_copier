@@ -6,6 +6,8 @@ const m = vi.hoisted(() => ({
   runFindMany: vi.fn(),
   empFindMany: vi.fn(),
   runCreate: vi.fn(),
+  runUpdate: vi.fn(),
+  itemCreate: vi.fn(),
 }));
 
 vi.mock("@/lib/services/hr/hr-settings-service", () => ({
@@ -21,8 +23,8 @@ vi.mock("@/lib/prisma", () => {
   const empty = vi.fn(async () => []);
   const tx = {
     payrollItemComponent: { deleteMany: vi.fn(), createMany: vi.fn() },
-    payrollItem: { deleteMany: vi.fn(), create: vi.fn(async () => ({ id: "i" })) },
-    payrollRun: { create: m.runCreate, update: vi.fn(), findUnique: vi.fn(async () => ({ id: "r" })) },
+    payrollItem: { deleteMany: vi.fn(), create: m.itemCreate },
+    payrollRun: { create: m.runCreate, update: m.runUpdate, findUnique: vi.fn(async () => ({ id: "r1" })) },
   };
   return {
     prisma: {
@@ -45,8 +47,10 @@ describe("off-cycle payroll run", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.runFindUnique.mockResolvedValue(null);
+    m.runFindMany.mockResolvedValue([]);
     m.empFindMany.mockResolvedValue([]);
     m.runCreate.mockResolvedValue({ id: "r1" });
+    m.itemCreate.mockResolvedValue({ id: "i1" });
   });
 
   it("parses scopes", () => {
@@ -54,6 +58,31 @@ describe("off-cycle payroll run", () => {
     expect(parseOffCycleScope("EMP:e1")).toEqual({ type: "EMP", id: "e1" });
     expect(parseOffCycleScope({ type: "DEPT", id: "d1" })).toEqual({ type: "DEPT", id: "d1" });
     expect(() => parseOffCycleScope("ALL:x")).toThrow();
+  });
+
+  it("filters one employee (EMP:<id>), excludes monthly-run employees, and computes run totals", async () => {
+    m.runFindMany.mockResolvedValue([{ Items: [{ employeeId: "e9" }] }]);
+    m.empFindMany.mockResolvedValue([
+      {
+        id: "e1",
+        baseSalary: 6000,
+        socialInsuranceEligible: false,
+        socialInsuranceSalary: 0,
+        socialInsuranceEmpPct: 0,
+        socialInsuranceCompPct: 0,
+        SalaryComponents: [],
+      },
+    ]);
+
+    await calculatePayrollRun({ companyId: "c1", month: 5, year: 2026, scope: "EMP:e1" });
+
+    const where = m.empFindMany.mock.calls[0][0].where;
+    expect(where.id).toEqual({ in: ["e1"], notIn: ["e9"] });
+    expect(m.runCreate.mock.calls[0][0].data).toMatchObject({
+      scopeKey: "EMP:e1",
+      totalGross: 6000,
+      totalNet: 6000,
+    });
   });
 
   it("skips employees already in the monthly run and filters one department", async () => {
@@ -65,6 +94,23 @@ describe("off-cycle payroll run", () => {
     expect(m.runFindMany.mock.calls[0][0].where.scopeKey).toBe("MONTHLY");
     expect(m.runCreate.mock.calls[0][0].data.scopeKey).toBe("DEPT:d1");
     expect(m.runFindUnique.mock.calls[0][0].where.companyId_periodId_scopeKey.scopeKey).toBe("DEPT:d1");
+  });
+
+  it("prevents duplicate locked runs for the same scope", async () => {
+    m.runFindUnique.mockResolvedValue({ id: "r-locked", status: "LOCKED", scopeKey: "EMP:e1" });
+    await expect(
+      calculatePayrollRun({ companyId: "c1", month: 5, year: 2026, scope: "EMP:e1" }),
+    ).rejects.toThrow("مقفل ومصروف بالفعل");
+    expect(m.runCreate).not.toHaveBeenCalled();
+  });
+
+  it("recalculates an existing DRAFT off-cycle run in place without creating a duplicate", async () => {
+    m.runFindUnique.mockResolvedValue({ id: "r-draft", status: "DRAFT", scopeKey: "DEPT:d1" });
+    await calculatePayrollRun({ companyId: "c1", month: 5, year: 2026, scope: "DEPT:d1" });
+    expect(m.runCreate).not.toHaveBeenCalled();
+    expect(m.runUpdate).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: "r-draft" },
+    }));
   });
 
   it("monthly run skips employees paid off-cycle and keeps MONTHLY key", async () => {

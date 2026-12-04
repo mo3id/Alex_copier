@@ -342,6 +342,69 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "تغيير الدور يسري فوراً على الجلسة التالية.",
         ],
       },
+      {
+        id: "global-vat",
+        category: "المبيعات والإعدادات",
+        title: "ضريبة القيمة المضافة الافتراضية (VAT)",
+        summary: "ضبط نسبة الضريبة الافتراضية على مستوى النظام مع إمكانية تعديلها لكل فاتورة مبيعات.",
+        screens: ["الإعدادات", "المبيعات"],
+        steps: [
+          "من «الإعدادات» أدخل نسبة ضريبة القيمة المضافة الافتراضية (الافتراضي 14%) واضغط «حفظ».",
+          "عند إنشاء فاتورة مبيعات جديدة وتفعيل خيار «فاتورة ضريبية»، يتم تعبئة النسبة الافتراضية تلقائياً.",
+          "يمكنك تعديل نسبة الضريبة يدوياً داخل الفاتورة نفسها قبل الحفظ إذا كانت لها نسبة خاصة.",
+        ],
+        effects: [
+          "الفواتير الجديدة تستخدم النسبة العامة المحددة ما لم يتم تعديلها يدوياً.",
+          "الفواتير المحفوظة مسبقاً لا تتأثر عند تغيير الإعداد العام.",
+        ],
+      },
+      {
+        id: "payroll-off-cycle",
+        category: "الموارد البشرية",
+        title: "كشف الرواتب الخاص (لقسم أو موظف)",
+        summary: "احتساب كشف رواتب مستقل لقسم محدد أو لموظف واحد دون تكرار من تم صرفه في الكشف الشهري.",
+        screens: ["الموارد البشرية", "الرواتب"],
+        steps: [
+          "من تبويب «كشوف الرواتب» اضغط «احتساب كشف جديد».",
+          "اختر الشهر والسنة ثم حدد «نطاق الكشف»: الشهر كامل، قسم محدد، أو موظف محدد.",
+          "عند اختيار قسم أو موظف يتم استبعاد أي موظف أُدرج بالفعل في الكشف الشهري لنفس الشهر.",
+          "بعد المراجعة يمكنك قفل الكشف وصرفه من الخزينة بنفس خطوات الكشف الشهري.",
+        ],
+        effects: [
+          "يُحفظ الكشف الخاص بمفتاح نطاق مستقل (scopeKey) ويظهر بشارة «كشف خاص».",
+          "الكشف الشهري يتجاهل تلقائياً الموظفين الذين تم احتسابهم في كشوف خاصة لنفس الشهر.",
+        ],
+      },
+      {
+        id: "po-numbering",
+        category: "المشتريات",
+        title: "ترقيم أوامر الشراء التسلسلي (PO)",
+        summary: "توليد رقم مرجعي موحد لكل أمر شراء بصيغة PO-YYYY-NNNNNN لكل شركة وسنة.",
+        screens: ["المشتريات", "كشف حساب المورد"],
+        steps: [
+          "عند إنشاء أمر شراء جديد يقوم النظام تلقائياً بتوليد رقم تسلسلي خاص بالشركة والسنة الحالية.",
+          "يظهر رقم أمر الشراء في جدول المشتريات وفي كشوف حسابات الموردين.",
+        ],
+        effects: [
+          "يمنع الترقيم التسلسلي التكرار أو الفجوات حتى مع الإنشاء المتزامن.",
+          "أوامر الشراء القديمة التي لا تحمل orderNumber تستمر في العرض بالمرجع المختصر المعتاد.",
+        ],
+      },
+      {
+        id: "investor-zero-ownership",
+        category: "المستثمرون",
+        title: "المستثمر بنسبة ملكية 0%",
+        summary: "إمكانية تسجيل مستثمر برأس مال دون نسبة أرباح (0%) مع تحذير واضح.",
+        screens: ["المستثمرون"],
+        steps: [
+          "عند إضافة أو تعديل مستثمر أدخل نسبة الملكية 0 إذا كان مساهماً برأس المال فقط بدون حصة أرباح.",
+          "يعرض النظام تحذيراً بأن المستثمر بنسبة 0% لن يحصل على أرباح شهرية حتى يتم تحديد نسبة له.",
+        ],
+        effects: [
+          "يتم حفظ المستثمر ومساهمته في رأس المال والخزينة بشكل طبيعي.",
+          "عند توزيع الأرباح يحصل المستثمر بنسبة 0% على 0 ج.م دون أي أخطاء حسابية.",
+        ],
+      },
     ],
   },
   en: {
@@ -624,6 +687,68 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "Permissions control visible screens and buttons and what the user can execute through the API.",
           "A role change applies on the next session.",
+        ],
+      },
+      {
+        id: "global-vat",
+        category: "Sales & Settings",
+        title: "Global VAT default rate",
+        summary: "Configure the system-wide default VAT rate while keeping per-invoice overrides.",
+        screens: ["Settings", "Sales"],
+        steps: [
+          "Open Settings, enter the default VAT percentage (default 14%), and click Save.",
+          "When creating a new sales invoice and ticking Tax Invoice, the global default fills in automatically.",
+          "You can still override the VAT rate per invoice before saving.",
+        ],
+        effects: [
+          "New tax invoices use the global rate unless overridden.",
+          "Previously saved invoices keep their stored tax rate unchanged.",
+        ],
+      },
+      {
+        id: "payroll-off-cycle",
+        category: "HR",
+        title: "Off-cycle payroll run (department or employee)",
+        summary: "Run payroll for a single department or employee without duplicating monthly-run employees.",
+        screens: ["HR", "Payroll"],
+        steps: [
+          "From Payroll Runs, click Calculate New Run.",
+          "Pick month and year, then choose Scope: Full Month, Specific Department, or Specific Employee.",
+          "Off-cycle runs automatically exclude employees already included in the monthly run.",
+        ],
+        effects: [
+          "Each off-cycle run uses an independent scopeKey and shows an off-cycle badge.",
+          "The monthly run automatically skips employees already paid off-cycle.",
+        ],
+      },
+      {
+        id: "po-numbering",
+        category: "Purchases",
+        title: "Sequential purchase order numbers (PO)",
+        summary: "Automatic PO-YYYY-NNNNNN numbering scoped per company and year.",
+        screens: ["Purchases", "Supplier Statement"],
+        steps: [
+          "Creating a purchase order automatically assigns the next PO-YYYY-NNNNNN number for that company and year.",
+          "The PO number appears in the purchases table and supplier statements.",
+        ],
+        effects: [
+          "Advisory locking prevents duplicates or gaps under concurrent creates.",
+          "Legacy POs with null orderNumber continue to display with their short reference.",
+        ],
+      },
+      {
+        id: "investor-zero-ownership",
+        category: "Investors",
+        title: "Investor with 0% ownership",
+        summary: "Allow recording capital-only investors with 0% ownership alongside a clear warning.",
+        screens: ["Investors"],
+        steps: [
+          "Enter 0 as the ownership percentage when adding or editing an investor who does not receive profit shares.",
+          "The system saves the investor and displays a warning that no monthly profits will accrue at 0%.",
+        ],
+        effects: [
+          "Capital contributions post to the treasury as usual.",
+          "Profit distribution allocates 0 to 0% investors without errors or NaN.",
         ],
       },
     ],

@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => {
     employeeBonus: { findMany: vi.fn().mockResolvedValue([]) },
     employeePenalty: { findMany: vi.fn().mockResolvedValue([]) },
     payrollPeriod: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
-    payrollRun: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), update: vi.fn() },
+    payrollRun: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), findMany: vi.fn().mockResolvedValue([]), create: vi.fn(), update: vi.fn() },
     payrollItem: { create: vi.fn().mockResolvedValue({ id: "pi-1" }), deleteMany: vi.fn() },
     payrollItemComponent: { createMany: vi.fn().mockResolvedValue({ count: 0 }), deleteMany: vi.fn() },
     hrSetting: { findUnique: vi.fn().mockResolvedValue({ companyId: "c1", maxAdvancePercentOfSalary: 50, taxEnabled: false, taxPersonalExemption: 0, standardWorkingDays: 30, dailyWorkingHours: 8, overtimeWeekdayRate: 1.5, absenceDeductionMultiplier: 1, lateGraceMinutes: 15, lateDeductionEnabled: false }) },

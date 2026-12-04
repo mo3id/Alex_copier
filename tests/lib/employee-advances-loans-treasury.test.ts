@@ -46,7 +46,7 @@ const mocks = vi.hoisted(() => {
     },
     employeeBonus: { updateMany: vi.fn() },
     employeePenalty: { updateMany: vi.fn() },
-    payrollRun: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn() },
+    payrollRun: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     payrollItem: { create: vi.fn(), deleteMany: vi.fn() },
     payrollItemComponent: { createMany: vi.fn(), deleteMany: vi.fn() },
     journalEntry: { create: vi.fn() },
@@ -68,7 +68,7 @@ const mocks = vi.hoisted(() => {
       create: vi.fn(),
     },
     payrollPeriod: { findUnique: vi.fn(), create: vi.fn() },
-    payrollRun: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn() },
+    payrollRun: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     dailyAttendanceRecord: { findMany: vi.fn() },
     employeeBonus: {
       findUnique: vi.fn(),
