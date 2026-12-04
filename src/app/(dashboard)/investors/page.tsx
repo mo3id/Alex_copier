@@ -435,6 +435,7 @@ export default function InvestorsPage() {
       }
 
       toastSuccess(t("common.savedSuccessfully"));
+      if (Array.isArray(data?.warnings)) for (const w of data.warnings) if (w?.message) toastError(w.message);
       closeForm();
       refresh();
       notifyDataChanged(["investors"]);

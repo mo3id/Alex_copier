@@ -27,3 +27,5 @@ Demo login accounts stay until launch: remove them before launch.
 | 19 Customer delete shows linked counts | done | fc15f20 | pass | pass | pass | pass |
 | 20 PO time | done | fc15f20 | pass | pass | pass | pass |
 | 21 Global VAT setting | blocked: needs settings migration; per-invoice rate done, global deferred | - | pass | pass | pass | pass |
+| Payroll off-cycle run (one employee/department, excludes monthly-run employees; migration adds PayrollRun.scopeKey) | done | qa6 final | pass | pass | pass | pass |
+| Investor 0% ownership allowed with warning | done | qa6 final | pass | pass | pass | pass |

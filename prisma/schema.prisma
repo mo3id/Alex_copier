@@ -2444,6 +2444,8 @@ model PayrollRun {
   treasuryAccountId      String?
   disbursementJournalEntryId String?
   notes                  String?
+  /// MONTHLY for the normal run; EMP:<id> / DEPT:<id> for an off-cycle run.
+  scopeKey               String        @default("MONTHLY")
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
 
@@ -2451,7 +2453,7 @@ model PayrollRun {
   Company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
   Items   PayrollItem[]
 
-  @@unique([companyId, periodId])
+  @@unique([companyId, periodId, scopeKey])
   @@index([companyId, status])
 }
 

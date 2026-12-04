@@ -130,6 +130,7 @@ async function POST__raw(request: Request) {
         month: Number(month),
         year: Number(year),
         actorId,
+        scope: body.scope ?? undefined,
       });
 
       notifyPayrollReady({ month: Number(month), year: Number(year), actorId }).catch(() => {});

@@ -21,6 +21,8 @@ export interface CalculatePayrollOptions {
   month: number;
   year: number;
   actorId?: string;
+  /** Off-cycle run: { type: "EMP" | "DEPT", id } or "EMP:<id>". Omit for the monthly run. */
+  scope?: unknown;
 }
 
 /**
@@ -54,8 +56,25 @@ export async function calculateMonthlyPayroll(
   return calculatePayrollRun({ companyId, month, year, actorId });
 }
 
+export type OffCycleScope = { type: "EMP" | "DEPT"; id: string };
+
+/** Accepts { type, id } or "EMP:<id>" / "DEPT:<id>"; null means the monthly run. */
+export function parseOffCycleScope(raw: unknown): OffCycleScope | null {
+  if (!raw) return null;
+  let type: unknown;
+  let id: unknown;
+  if (typeof raw === "string") [type, id] = raw.split(":");
+  else if (typeof raw === "object") ({ type, id } = raw as Record<string, unknown>);
+  if ((type !== "EMP" && type !== "DEPT") || typeof id !== "string" || !id.trim()) {
+    throw new Error("نطاق الكشف غير صالح: لازم تحدد موظف أو قسم");
+  }
+  return { type, id: id.trim() };
+}
+
 export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   const { companyId, month, year, actorId } = options;
+  const scope = parseOffCycleScope(options.scope);
+  const scopeKey = scope ? `${scope.type}:${scope.id}` : "MONTHLY";
 
   if (!month || month < 1 || month > 12) throw new Error("رقم الشهر غير صالح (1-12)");
   if (!year || year < 2000 || year > 2100) throw new Error("السنة غير صالحة");
@@ -82,7 +101,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
 
   // 2. Check if a PayrollRun already exists for this period
   const existingRun = await prisma.payrollRun.findUnique({
-    where: { companyId_periodId: { companyId, periodId: period.id } },
+    where: { companyId_periodId_scopeKey: { companyId, periodId: period.id, scopeKey } },
   });
 
   if (existingRun && existingRun.status === "LOCKED") {
@@ -94,8 +113,21 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   const taxBrackets = settings.taxBrackets ?? DEFAULT_TAX_BRACKETS;
 
   // 4. Load Active Employees with recurring salary components
+  // Off-cycle runs cover one employee or department and skip anyone already in
+  // the monthly run. The monthly run in turn skips anyone paid off-cycle.
+  const otherRuns = await prisma.payrollRun.findMany({
+    where: { companyId, periodId: period.id, scopeKey: scope ? "MONTHLY" : { not: "MONTHLY" } },
+    select: { Items: { select: { employeeId: true } } },
+  });
+  const excludedIds = otherRuns.flatMap((r) => r.Items.map((i) => i.employeeId));
   const employees = await prisma.employee.findMany({
-    where: { companyId, status: "ACTIVE" },
+    where: {
+      companyId,
+      status: "ACTIVE",
+      ...(scope?.type === "EMP" ? { id: scope.id } : {}),
+      ...(scope?.type === "DEPT" ? { departmentId: scope.id } : {}),
+      ...(excludedIds.length ? { id: { notIn: excludedIds } } : {}),
+    },
     include: {
       SalaryComponents: {
         where: { isActive: true },
@@ -426,6 +458,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         data: {
           periodId: period.id,
           companyId,
+          scopeKey,
           status: "APPROVED",
           totalGross,
           totalDeductions,

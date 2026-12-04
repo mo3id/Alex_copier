@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { zeroOwnershipWarning } from "@/lib/investor-warnings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -140,7 +141,8 @@ async function POST__raw(request: Request) {
       }
       return created;
     });
-    return NextResponse.json(investor, { status: 201 });
+    const warnings = ownershipPct === 0 ? [zeroOwnershipWarning()] : [];
+    return NextResponse.json(warnings.length ? { ...investor, warnings } : investor, { status: 201 });
   } catch (error) {
     console.error("[investors] POST failed:", error);
     return NextResponse.json({ error: "Failed to create investor" }, { status: 500 });
