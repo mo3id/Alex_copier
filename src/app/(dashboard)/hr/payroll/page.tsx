@@ -74,6 +74,7 @@ interface HRDepartmentRef {
 interface PayrollRun {
   id: string;
   companyId: string;
+  scopeKey?: string;
   status: string;
   totalGross: number;
   totalDeductions: number;
@@ -459,6 +460,9 @@ export default function ComprehensivePayrollPage() {
   const [showCalcModal, setShowCalcModal] = useState(false);
   const [calcMonth, setCalcMonth] = useState<number>(getEgyptMonth());
   const [calcYear, setCalcYear] = useState<number>(getEgyptYear());
+  const [calcScopeType, setCalcScopeType] = useState<"MONTHLY" | "DEPT" | "EMP">("MONTHLY");
+  const [calcScopeId, setCalcScopeId] = useState<string>("");
+  const [departments, setDepartments] = useState<Array<{ id: string; name: string; nameAr?: string | null }>>([]);
 
   // ─────────────────────────────────────────────
   // 2. ADVANCES STATE
@@ -670,13 +674,18 @@ export default function ComprehensivePayrollPage() {
       fetch("/api/hr/employees"),
       fetch("/api/hr/payroll"),
       fetch("/api/treasury?includeShared=true"),
+      fetch("/api/hr/departments"),
     ])
-      .then(async ([empRes, runRes, trRes]) => {
+      .then(async ([empRes, runRes, trRes, deptRes]) => {
         if (empRes.ok) setEmployees(await empRes.json());
         if (runRes.ok) setRuns(await runRes.json());
         if (trRes.ok) {
           const trData = await trRes.json();
           if (Array.isArray(trData)) setTreasuries(trData);
+        }
+        if (deptRes.ok) {
+          const deptData = await deptRes.json();
+          if (Array.isArray(deptData)) setDepartments(deptData);
         }
       })
       .catch(() => {
@@ -702,15 +711,26 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   const handleCalculatePayroll = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (calcScopeType !== "MONTHLY" && !calcScopeId) {
+      toastError(calcScopeType === "DEPT" ? "اختر القسم المطلوب" : "اختر الموظف المطلوب");
+      return;
+    }
+    const scope = calcScopeType === "MONTHLY" ? undefined : `${calcScopeType}:${calcScopeId}`;
     const unfinished = isPayrollMonthUnfinished(Number(calcMonth), Number(calcYear), {
       month: getEgyptMonth(),
       year: getEgyptYear(),
     });
+    const scopeText =
+      calcScopeType === "DEPT"
+        ? "لموظفي القسم المحدد (باستثناء من تم احتسابهم في الكشف الشهري)"
+        : calcScopeType === "EMP"
+          ? "للموظف المحدد (باستثناء من تم احتسابه في الكشف الشهري)"
+          : "لجميع الموظفين النشطين";
     const ok = await confirmAction({
       title: unfinished ? "تحذير: الشهر لم ينته بعد" : "تأكيد احتساب كشف الرواتب",
       message: unfinished
         ? `شهر ${calcMonth}/${calcYear} لم ينته بعد، فالحضور والجزاءات والسلف فيه غير مكتملة وقد يخرج الكشف بأرقام غير نهائية. يمكنك المتابعة وإعادة الاحتساب لاحقاً قبل القفل. هل تريد المتابعة؟`
-        : `سيتم احتساب كشف رواتب شهر ${calcMonth}/${calcYear} لجميع الموظفين النشطين. الاحتساب لا يقفل الكشف ولا يصرف شيئاً. هل تريد المتابعة؟`,
+        : `سيتم احتساب كشف رواتب شهر ${calcMonth}/${calcYear} ${scopeText}. الاحتساب لا يقفل الكشف ولا يصرف شيئاً. هل تريد المتابعة؟`,
       confirmLabel: "بدء الاحتساب",
     });
     if (!ok) return;
@@ -723,6 +743,7 @@ export default function ComprehensivePayrollPage() {
             action: "calculate",
             month: Number(calcMonth),
             year: Number(calcYear),
+            ...(scope ? { scope } : {}),
           }),
         });
 
@@ -1381,7 +1402,12 @@ export default function ComprehensivePayrollPage() {
                     runs.slice((runsPage - 1) * PAGE_SIZE, runsPage * PAGE_SIZE).map((r) => (
                       <tr key={r.id} className="hover:bg-gray-50 transition-colors">
                         <td className="p-3 font-bold text-gray-900">
-                          شهر {r.Period?.month} / {r.Period?.year}
+                          <div>شهر {r.Period?.month} / {r.Period?.year}</div>
+                          {r.scopeKey && r.scopeKey !== "MONTHLY" && (
+                            <span className="mt-1 inline-block rounded-full bg-purple-50 px-2 py-0.5 text-[11px] font-semibold text-purple-700 border border-purple-200">
+                              {r.scopeKey.startsWith("EMP:") ? "كشف خاص — موظف" : "كشف خاص — قسم"}
+                            </span>
+                          )}
                         </td>
                         <td className="p-3 font-medium text-gray-700">{r.employeeCount} موظف</td>
                         <td className="p-3 font-semibold text-emerald-600">{r.totalGross.toLocaleString("en-US")} ج.م</td>
@@ -2378,6 +2404,50 @@ export default function ComprehensivePayrollPage() {
                 className="w-full border rounded-lg p-2.5 text-sm"
               />
             </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">نطاق الكشف</label>
+              <select
+                value={calcScopeType}
+                onChange={(e) => {
+                  setCalcScopeType(e.target.value as "MONTHLY" | "DEPT" | "EMP");
+                  setCalcScopeId("");
+                }}
+                className="w-full border rounded-lg p-2.5 text-sm"
+              >
+                <option value="MONTHLY">الشهر كامل (جميع الموظفين النشطين)</option>
+                <option value="DEPT">كشف خاص — قسم محدد</option>
+                <option value="EMP">كشف خاص — موظف محدد</option>
+              </select>
+            </div>
+            {calcScopeType === "DEPT" && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">القسم *</label>
+                <select
+                  value={calcScopeId}
+                  onChange={(e) => setCalcScopeId(e.target.value)}
+                  className="w-full border rounded-lg p-2.5 text-sm"
+                >
+                  <option value="">-- اختر القسم --</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>{d.nameAr || d.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {calcScopeType === "EMP" && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
+                <SearchableSelect
+                  value={calcScopeId}
+                  onChange={setCalcScopeId}
+                  options={employeeSelectOptions}
+                  placeholder="اختر الموظف..."
+                />
+              </div>
+            )}
           </div>
 
           <div className="p-3 bg-blue-50 border border-blue-100 rounded-lg text-xs text-blue-800 space-y-1">

@@ -21,6 +21,17 @@ function dayKey(dateStr: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** Parses an ISO timestamp (with offset/Z) or Egypt wall-clock datetime-local string. */
+function parseAttendanceInstant(raw: unknown): Date | null {
+  if (!raw) return null;
+  const str = String(raw).trim();
+  if (!str) return null;
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(str)) {
+    return new Date(str);
+  }
+  return parseEgyptDateTimeLocal(str);
+}
+
 async function GET__raw(request: Request) {
   try {
     const actor = await requirePageAccess("hrAttendance");
@@ -111,8 +122,8 @@ async function POST__raw(request: Request) {
 
     const date = dayKey(dateStr);
     if (!date) return NextResponse.json({ error: "تاريخ غير صالح", code: "INVALID_DATE" }, { status: 400 });
-    const inAt = firstIn ? new Date(firstIn) : null;
-    const outAt = lastOut ? new Date(lastOut) : null;
+    const inAt = parseAttendanceInstant(firstIn);
+    const outAt = parseAttendanceInstant(lastOut);
     if ((inAt && Number.isNaN(inAt.getTime())) || (outAt && Number.isNaN(outAt.getTime()))) {
       return NextResponse.json({ error: "وقت الحضور أو الانصراف غير صالح", code: "INVALID_TIME" }, { status: 400 });
     }

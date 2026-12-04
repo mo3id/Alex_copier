@@ -124,9 +124,12 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
     where: {
       companyId,
       status: "ACTIVE",
-      ...(scope?.type === "EMP" ? { id: scope.id } : {}),
+      ...(scope?.type === "EMP"
+        ? { id: { in: [scope.id], ...(excludedIds.length ? { notIn: excludedIds } : {}) } }
+        : excludedIds.length
+          ? { id: { notIn: excludedIds } }
+          : {}),
       ...(scope?.type === "DEPT" ? { departmentId: scope.id } : {}),
-      ...(excludedIds.length ? { id: { notIn: excludedIds } } : {}),
     },
     include: {
       SalaryComponents: {
