@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
-import { postTreasuryTransaction } from "@/lib/treasury";
+import { postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 
 async function GET__raw() {
   try {
@@ -155,8 +155,8 @@ async function POST__raw(request: Request) {
             amount: normalizedPaid,
             transactionDate: new Date(),
             description: `تحصيل عقد ${contractNumber}`,
-            partyType: contract.contractType === "RENTAL" ? "RENTAL" : "MAINTENANCE_CONTRACT",
-            contractId: contract.id,
+            partyType: created.contractType === "RENTAL" ? "RENTAL" : "MAINTENANCE_CONTRACT",
+            contractId: created.id,
             createdBy: actor.id,
           });
       }
@@ -170,7 +170,10 @@ async function POST__raw(request: Request) {
       throw e;
     }
   } catch (error) {
-    return NextResponse.json({ error: "Failed to create contract" }, { status: traceError("[contracts:POST] create failed", error) });
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    return NextResponse.json({ error: "تعذر إنشاء العقد. لم يتم حفظ أي تغييرات.", code: "CONTRACT_CREATE_FAILED" }, { status: traceError("[contracts:POST] create failed", error) });
   }
 }
 

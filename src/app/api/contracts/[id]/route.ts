@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
-import { postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+import { postTreasuryTransaction, reverseTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 
 async function GET__raw(
   request: Request,
@@ -135,7 +135,7 @@ async function PUT__raw(
           direction: "IN",
           voucherType: "RECEIPT",
           amount: Number((requestedPaid - Number(original.amountPaid)).toFixed(2)),
-          description: `Contract collection ${original.contractNumber}`,
+          description: `تحصيل عقد ${original.contractNumber}`,
           partyType: original.contractType === "RENTAL" ? "RENTAL" : "MAINTENANCE_CONTRACT",
           contractId: original.id,
           createdBy: actor.id,
@@ -184,6 +184,9 @@ async function PUT__raw(
         return NextResponse.json({ error: error.message, code }, { status: 400 });
       }
     }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "Contract not found", code: "NOT_FOUND" }, { status: 404 });
     }
@@ -210,6 +213,11 @@ async function DELETE__raw(
         select: { id: true },
       });
       for (const receipt of receipts) await reverseTreasuryTransaction(tx, receipt.id, actor.id, `حذف العقد ${original.contractNumber}`);
+      // The receipt and its reversal stay in the treasury as history. Detach
+      // them (and other soft links) explicitly so the delete never depends on
+      // how the foreign key was created in an older migration.
+      await tx.treasuryTransaction.updateMany({ where: { contractId: id }, data: { contractId: null } });
+      await tx.visit.updateMany({ where: { contractId: id }, data: { contractId: null } });
       await tx.contract.delete({ where: { id } });
     });
     return NextResponse.json({ message: "Contract deleted" });
@@ -217,7 +225,11 @@ async function DELETE__raw(
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "Contract not found", code: "NOT_FOUND" }, { status: 404 });
     }
-    return NextResponse.json({ error: "Failed to delete contract" }, { status: 500 });
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    console.error("[contracts:DELETE] failed", error);
+    return NextResponse.json({ error: "تعذر حذف العقد. لم يتم حفظ أي تغييرات.", code: "CONTRACT_DELETE_FAILED" }, { status: 500 });
   }
 }
 
