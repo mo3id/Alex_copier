@@ -15,6 +15,7 @@ import ExportButton from "@/components/ExportButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import { nextEmployeeCode } from "@/lib/hr-employee-code";
 import { Plus, Eye, Pencil, Trash2, Users, UserCheck, Wallet, Briefcase } from "lucide-react";
 
 interface JobTitle { id: string; title: string; titleAr?: string | null; }
@@ -146,7 +147,7 @@ function EmployeesContent() {
   const openAddModal = () => {
     setEditingEmployee(null);
     setFormError("");
-    const nextCode = `EMP-${String(employees.length + 1).padStart(3, "0")}`;
+    const nextCode = nextEmployeeCode(employees.map((e) => e.code));
     setFormData({
       code: nextCode,
       fingerprintId: String(employees.length + 1),

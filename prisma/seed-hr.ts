@@ -249,7 +249,7 @@ async function main() {
   // 1. GM
   const empReza = await upsertEmp({
     id: "emp-reza",
-    code: "EMP-GM-001",
+    code: "EMP-001",
     fingerprintId: "001",
     fullName: "رضا عبد الرحمن",
     phone: "01000000001",
@@ -264,7 +264,7 @@ async function main() {
   // 2. Active Advance Employee
   const empAmr = await upsertEmp({
     id: "emp-amr-accountant",
-    code: "EMP-ACC-001",
+    code: "EMP-002",
     fingerprintId: "010",
     fullName: "عمرو السعدني",
     phone: "01000000003",
@@ -279,7 +279,7 @@ async function main() {
   // 3. Employee WITHOUT any loans or advances
   const empHatem = await upsertEmp({
     id: "emp-hatem",
-    code: "EMP-ACC-002",
+    code: "EMP-003",
     fingerprintId: "011",
     fullName: "حاتم عثمان",
     phone: "01000000010",
@@ -294,7 +294,7 @@ async function main() {
   // 4. Percentage Bonus Employee
   const empAdmin = await upsertEmp({
     id: "emp-amr-admin",
-    code: "EMP-ADM-001",
+    code: "EMP-004",
     fingerprintId: "020",
     fullName: "عمرو الإداري",
     phone: "01000000004",
@@ -308,7 +308,7 @@ async function main() {
   // 5. Loan Employee with Postponed Installment
   const empEng1 = await upsertEmp({
     id: "emp-eng-1",
-    code: "EMP-ENG-001",
+    code: "EMP-005",
     fingerprintId: "101",
     fullName: "أحمد علي",
     phone: "01000000101",
@@ -322,7 +322,7 @@ async function main() {
   // 6. Fixed Bonus Employee
   const empEng2 = await upsertEmp({
     id: "emp-eng-2",
-    code: "EMP-ENG-002",
+    code: "EMP-006",
     fingerprintId: "102",
     fullName: "محمد حسن",
     phone: "01000000102",
@@ -336,7 +336,7 @@ async function main() {
   // 7. Disciplinary Penalty Employee
   const empEng3 = await upsertEmp({
     id: "emp-eng-3",
-    code: "EMP-ENG-003",
+    code: "EMP-007",
     fingerprintId: "103",
     fullName: "محمود إبراهيم",
     phone: "01000000103",
@@ -350,7 +350,7 @@ async function main() {
   // 8. Fixed Penalty Technician
   const empTech1 = await upsertEmp({
     id: "emp-tech-1",
-    code: "EMP-TEC-001",
+    code: "EMP-008",
     fingerprintId: "201",
     fullName: "فني حسام",
     hireDate: new Date("2022-06-01"),
@@ -363,7 +363,7 @@ async function main() {
   // 9. Resigned Employee (must be excluded from current payroll)
   await upsertEmp({
     id: "emp-resigned-1",
-    code: "EMP-RES-001",
+    code: "EMP-009",
     fingerprintId: "999",
     fullName: "كريم المستقيل",
     hireDate: new Date("2022-01-01"),
