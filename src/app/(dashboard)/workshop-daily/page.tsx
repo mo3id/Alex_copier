@@ -830,7 +830,8 @@ export default function WorkshopDailyPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-bold text-slate-900">{t("workshopDaily.daysHistory")}</h2>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{daysTotal}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600" title="عدد أيام هذا الأسبوع">{days.length} في هذا الأسبوع</span>
+              <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-500" title="إجمالي أيام السجل في كل الأسابيع">إجمالي السجل: {daysTotal}</span>
               <span className="ms-auto flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">
                 <span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">
                   {t("workshopDaily.week")}: {data?.weekStart ? fmtDate(data.weekStart) : ""} — {data?.weekEnd ? fmtDate(data.weekEnd) : ""}
@@ -846,7 +847,10 @@ export default function WorkshopDailyPage() {
               </span>
             </div>
             {days.length === 0 ? (
-              <p className="py-4 text-center text-sm text-gray-400">{t("workshopDaily.noDays")}</p>
+              <p className="py-4 text-center text-sm text-gray-400">
+                {t("workshopDaily.noDays")}
+                {daysTotal > 0 ? ` — في السجل ${daysTotal} يوم في أسابيع أخرى، استخدم الأسابيع بالأسفل` : ""}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[860px]">

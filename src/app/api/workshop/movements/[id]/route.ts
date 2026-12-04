@@ -1,3 +1,4 @@
+import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ const updateSchema = z.object({
   engineerName: z.string().optional().nullable(),
   customerId: z.string().optional().nullable(),
   customerName: z.string().optional().nullable(),
-  description: z.string().optional(),
+  description: z.string().trim().min(1, "البيان مطلوب").optional(),
   requestedBy: z.string().optional().nullable(),
   movementType: z.enum(["SALE", "REPLACEMENT", "RETURN"]).optional(),
   performedById: z.string().optional().nullable(),
@@ -79,6 +80,9 @@ async function PATCH__raw(
       where: { id },
       data: {
         ...parsed.data,
+        // The form sends a local date-time string; Prisma needs a Date. Sending
+        // the raw string made every edit fail (T22).
+        ...(parsed.data.date ? { date: parseEgyptDateTimeLocal(parsed.data.date) } : {}),
         updatedById: actor.id,
       },
       include: {
