@@ -62,7 +62,7 @@ async function GET__raw(request: Request) {
 
     const employees = await prisma.employee.findMany({
       where,
-      orderBy: { code: "asc" },
+      orderBy: [{ createdAt: "desc" }, { code: "desc" }],
       include: {
         JobTitle: { select: { id: true, title: true, titleAr: true } },
         Shift: { select: { id: true, name: true, startTime: true, endTime: true } },

@@ -257,7 +257,12 @@ export default function MachinesPage() {
    * plus the replacement flow, never as a success toast.
    */
   const handleDelete = async (id: string, serialNumber: string) => {
-    if (!(await confirmAction({ title: `${t("common.delete")}: ${serialNumber}`, message: t("common.deleteConfirm") }))) return;
+    const target = machines.find((m) => m.id === id);
+    const label = [target?.manufacturer, target?.model].filter(Boolean).join(" ");
+    if (!(await confirmAction({
+      title: `${t("common.delete")}: ${serialNumber}`,
+      message: `${t("common.deleteConfirm")}\n\nالماكينة: ${serialNumber}${label ? ` (${label})` : ""}\nيُحذف معها سجل دورة حياتها. إن كان لها عقود أو زيارات أو استبدال سابق سيُرفض الحذف مع بيان السبب.`,
+    }))) return;
     const res = await fetch(`/api/machines/${id}`, { method: "DELETE" });
     const json = await res.json().catch(() => ({}));
 

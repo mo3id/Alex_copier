@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { post, reverse, tx, db } = vi.hoisted(() => {
   const tx = {
-    contract: { create: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
+    contract: { create: vi.fn(), findUnique: vi.fn(), delete: vi.fn(), findFirst: vi.fn(async () => ({ contractNumber: "CTR-2026-0007" })) },
     treasuryTransaction: { findMany: vi.fn(), updateMany: vi.fn() },
     visit: { updateMany: vi.fn() },
   };
@@ -39,6 +39,7 @@ import { DELETE } from "@/app/api/contracts/[id]/route";
 describe("contracts with a paid amount (T8, T9)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tx.contract.findFirst.mockResolvedValue({ contractNumber: `CTR-${new Date().getFullYear()}-0007` });
     db.customer.findUnique.mockResolvedValue({ id: "c1" });
     tx.contract.create.mockResolvedValue({ id: "ct1", contractType: "MAINTENANCE" });
   });
@@ -53,6 +54,7 @@ describe("contracts with a paid amount (T8, T9)", () => {
     }));
     expect(res.status).toBe(201);
     expect(post).toHaveBeenCalledTimes(1);
+    expect(tx.contract.create.mock.calls[0][0].data.contractNumber).toMatch(/^CTR-\d{4}-0008$/);
     expect(post.mock.calls[0][1]).toMatchObject({ amount: 300, direction: "IN", contractId: "ct1", companyId: "co1" });
   });
 

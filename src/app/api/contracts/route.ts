@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { nextContractNumber } from "@/lib/contract-number";
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 
@@ -111,10 +112,9 @@ async function POST__raw(request: Request) {
       }
     }
 
-    let contractNumber: string;
     try {
-      contractNumber = `CTR-${Date.now()}`;
       const contract = await prisma.$transaction(async (tx) => {
+      const contractNumber = await nextContractNumber(tx as never);
       const created = await tx.contract.create({
         data: {
           contractType,
