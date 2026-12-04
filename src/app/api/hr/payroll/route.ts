@@ -5,6 +5,8 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { notifyPayrollReady, notifyPayrollApproved } from "@/lib/hr/hr-notifications";
 import {
   calculatePayrollRun,
+  previewOffCycleRun,
+  listPayrollScopeDepartments,
   approvePayrollRun,
   lockPayrollRun,
   disbursePayrollRun,
@@ -117,6 +119,19 @@ async function POST__raw(request: Request) {
 
     if (!companyId) {
       return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+    }
+
+    // ─── OFF-CYCLE PREVIEW (read-only) ────────────
+    if (action === "preview-off-cycle") {
+      if (!month || !year) {
+        return NextResponse.json({ error: "month and year are required" }, { status: 400 });
+      }
+      return NextResponse.json(
+        await previewOffCycleRun({ companyId, month: Number(month), year: Number(year), scope: body.scope }),
+      );
+    }
+    if (action === "scope-departments") {
+      return NextResponse.json(await listPayrollScopeDepartments(companyId));
     }
 
     // ─── CALCULATE ────────────────────────────────

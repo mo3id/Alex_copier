@@ -71,6 +71,44 @@ export function parseOffCycleScope(raw: unknown): OffCycleScope | null {
   return { type, id: id.trim() };
 }
 
+/** Read-only preview of an off-cycle run: who would be calculated and who is skipped. */
+export async function previewOffCycleRun(options: { companyId: string; month: number; year: number; scope: unknown }) {
+  const { companyId, month, year } = options;
+  const scope = parseOffCycleScope(options.scope);
+  if (!scope) throw new Error("حدد موظف أو قسم للكشف الاستثنائي");
+  const period = await prisma.payrollPeriod.findUnique({ where: { companyId_month_year: { companyId, month, year } } });
+  const monthly = period
+    ? await prisma.payrollRun.findMany({
+        where: { companyId, periodId: period.id, scopeKey: "MONTHLY" },
+        select: { status: true, Items: { select: { employeeId: true } } },
+      })
+    : [];
+  const inMonthly = new Set(monthly.flatMap((r) => r.Items.map((i) => i.employeeId)));
+  const emps = await prisma.employee.findMany({
+    where: {
+      companyId,
+      status: "ACTIVE",
+      ...(scope.type === "EMP" ? { id: scope.id } : { departmentId: scope.id }),
+    },
+    select: { id: true, code: true, fullName: true, fullNameAr: true, baseSalary: true },
+    orderBy: { code: "asc" },
+  });
+  return {
+    included: emps.filter((e) => !inMonthly.has(e.id)),
+    excluded: emps.filter((e) => inMonthly.has(e.id)),
+  };
+}
+
+/** Departments of a company with their active employee counts, for the scope picker. */
+export async function listPayrollScopeDepartments(companyId: string) {
+  const deps = await prisma.department.findMany({
+    where: { companyId },
+    select: { id: true, name: true, nameAr: true, _count: { select: { Employees: true } } },
+    orderBy: { name: "asc" },
+  });
+  return deps.map((d) => ({ id: d.id, name: d.nameAr || d.name, employees: d._count.Employees }));
+}
+
 export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   const { companyId, month, year, actorId } = options;
   const scope = parseOffCycleScope(options.scope);

@@ -29,3 +29,4 @@ Demo login accounts stay until launch: remove them before launch.
 | 21 Global VAT setting | blocked: needs settings migration; per-invoice rate done, global deferred | - | pass | pass | pass | pass |
 | Payroll off-cycle run (one employee/department, excludes monthly-run employees; migration adds PayrollRun.scopeKey) | done | qa6 final | pass | pass | pass | pass |
 | Investor 0% ownership allowed with warning | done | qa6 final | pass | pass | pass | pass |
+| Off-cycle payroll UI (button, scope picker, preview, confirm) + guide | done | qa6 ui | pass | pass | pass | pass |

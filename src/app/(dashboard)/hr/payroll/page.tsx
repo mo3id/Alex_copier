@@ -75,6 +75,7 @@ interface PayrollRun {
   id: string;
   companyId: string;
   status: string;
+  scopeKey?: string;
   totalGross: number;
   totalDeductions: number;
   totalNet: number;
@@ -457,6 +458,15 @@ export default function ComprehensivePayrollPage() {
   const [printCompanyId, setPrintCompanyId] = useState<string>("__current__");
   const [printingPayroll, setPrintingPayroll] = useState(false);
   const [showCalcModal, setShowCalcModal] = useState(false);
+  // Off-cycle (استثنائي) run: scope picker, preview, then confirm.
+  const [showOffCycle, setShowOffCycle] = useState(false);
+  const [ocMonth, setOcMonth] = useState<number>(getEgyptMonth());
+  const [ocYear, setOcYear] = useState<number>(getEgyptYear());
+  const [ocType, setOcType] = useState<"EMP" | "DEPT">("EMP");
+  const [ocTargetId, setOcTargetId] = useState("");
+  const [ocDepartments, setOcDepartments] = useState<Array<{ id: string; name: string; employees: number }>>([]);
+  const [ocPreview, setOcPreview] = useState<{ included: Employee[]; excluded: Employee[] } | null>(null);
+  const [ocBusy, setOcBusy] = useState(false);
   const [calcMonth, setCalcMonth] = useState<number>(getEgyptMonth());
   const [calcYear, setCalcYear] = useState<number>(getEgyptYear());
 
@@ -739,6 +749,62 @@ export default function ComprehensivePayrollPage() {
     });
   };
 
+  const ocPost = async (body: Record<string, unknown>) => {
+    const res = await fetch("/api/hr/payroll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "حدث خطأ غير متوقع");
+    return data;
+  };
+
+  const openOffCycle = async () => {
+    setOcPreview(null);
+    setOcTargetId("");
+    setOcType("EMP");
+    setShowOffCycle(true);
+    try {
+      setOcDepartments(await ocPost({ action: "scope-departments" }));
+    } catch {
+      setOcDepartments([]);
+    }
+  };
+
+  const handleOffCyclePreview = async () => {
+    if (!ocTargetId) {
+      toastError(ocType === "EMP" ? "اختار الموظف الأول" : "اختار القسم الأول");
+      return;
+    }
+    setOcBusy(true);
+    try {
+      setOcPreview(
+        await ocPost({ action: "preview-off-cycle", month: ocMonth, year: ocYear, scope: { type: ocType, id: ocTargetId } }),
+      );
+    } catch (err) {
+      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+    } finally {
+      setOcBusy(false);
+    }
+  };
+
+  const handleOffCycleConfirm = async () => {
+    if (!ocPreview || ocPreview.included.length === 0) return;
+    setOcBusy(true);
+    try {
+      await ocPost({ action: "calculate", month: ocMonth, year: ocYear, scope: { type: ocType, id: ocTargetId } });
+      toastSuccess("تم احتساب الكشف الاستثنائي بنجاح");
+      setShowOffCycle(false);
+      notifyDataChanged(["hr", "treasury"]);
+      fetchRuns();
+    } catch (err) {
+      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+    } finally {
+      setOcBusy(false);
+    }
+  };
+
   const handleLockRun = async (runId: string) => {
     const ok = await confirmAction({
       title: "قفل كشف الرواتب",
@@ -833,7 +899,7 @@ export default function ComprehensivePayrollPage() {
     setPrintingPayroll(true);
     try {
       const samePeriodRuns = runs.filter(
-        (r) => r.Period?.month === base.Period?.month && r.Period?.year === base.Period?.year
+        (r) => r.Period?.month === base.Period?.month && r.Period?.year === base.Period?.year && (r.scopeKey ?? "MONTHLY") === ((base as { scopeKey?: string }).scopeKey ?? "MONTHLY")
       );
 
       let targetRuns: PayrollRun[] = [];
@@ -1342,6 +1408,13 @@ export default function ComprehensivePayrollPage() {
                 <Calculator size={18} className="shrink-0" />
                 احتساب كشف جديد
               </button>
+              <button
+                onClick={openOffCycle}
+                className="inline-flex items-center gap-2 bg-white hover:bg-gray-50 text-blue-700 border border-blue-200 font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
+              >
+                <Calculator size={18} className="shrink-0" />
+                كشف استثنائي
+              </button>
             </div>
           </div>
 
@@ -1382,6 +1455,11 @@ export default function ComprehensivePayrollPage() {
                       <tr key={r.id} className="hover:bg-gray-50 transition-colors">
                         <td className="p-3 font-bold text-gray-900">
                           شهر {r.Period?.month} / {r.Period?.year}
+                          {r.scopeKey && r.scopeKey !== "MONTHLY" && (
+                            <span className="ms-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                              {r.scopeKey.startsWith("EMP:") ? "استثنائي - موظف" : "استثنائي - قسم"}
+                            </span>
+                          )}
                         </td>
                         <td className="p-3 font-medium text-gray-700">{r.employeeCount} موظف</td>
                         <td className="p-3 font-semibold text-emerald-600">{r.totalGross.toLocaleString("en-US")} ج.م</td>
@@ -2410,12 +2488,115 @@ export default function ComprehensivePayrollPage() {
         </form>
       </FormModal>
 
+      {/* OFF-CYCLE PAYROLL RUN: scope, preview, confirm */}
+      <FormModal open={showOffCycle} onClose={() => setShowOffCycle(false)} title="كشف رواتب استثنائي">
+        <div className="space-y-4" dir="rtl">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">الشهر *</label>
+              <select
+                value={ocMonth}
+                onChange={(e) => { setOcMonth(parseInt(e.target.value)); setOcPreview(null); }}
+                className="w-full border rounded-lg p-2.5 text-sm"
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                  <option key={m} value={m}>شهر {m}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">السنة *</label>
+              <input
+                type="number"
+                value={ocYear}
+                onChange={(e) => { setOcYear(parseInt(e.target.value)); setOcPreview(null); }}
+                className="w-full border rounded-lg p-2.5 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">النطاق *</label>
+            <div className="flex gap-2">
+              {(["EMP", "DEPT"] as const).map((tp) => (
+                <button
+                  key={tp}
+                  type="button"
+                  onClick={() => { setOcType(tp); setOcTargetId(""); setOcPreview(null); }}
+                  className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border ${ocType === tp ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 hover:bg-gray-50"}`}
+                >
+                  {tp === "EMP" ? "موظف واحد" : "قسم"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{ocType === "EMP" ? "الموظف *" : "القسم *"}</label>
+            {ocType === "EMP" ? (
+              <SearchableSelect
+                value={ocTargetId}
+                onChange={(v: string) => { setOcTargetId(v); setOcPreview(null); }}
+                options={employeeSelectOptions}
+                placeholder="اختار الموظف"
+              />
+            ) : (
+              <SearchableSelect
+                value={ocTargetId}
+                onChange={(v: string) => { setOcTargetId(v); setOcPreview(null); }}
+                options={ocDepartments.map((d) => ({ value: d.id, label: `${d.name} (${d.employees} موظف)` }))}
+                placeholder="اختار القسم"
+              />
+            )}
+          </div>
+
+          {ocPreview && (
+            <div className="space-y-3">
+              <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-800">
+                <p className="font-bold mb-1">سيتم احتساب ({ocPreview.included.length})</p>
+                {ocPreview.included.length === 0 && <p>مفيش موظفين هيتحسبوا.</p>}
+                {ocPreview.included.map((e) => (
+                  <p key={e.id}>{"\u2066"}{e.code}{"\u2069"} - {e.fullNameAr || e.fullName} ({(e.baseSalary || 0).toLocaleString("en-US")} ج.م)</p>
+                ))}
+              </div>
+              {ocPreview.excluded.length > 0 && (
+                <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg text-xs text-amber-800">
+                  <p className="font-bold mb-1">مستبعدون لأنهم داخل الكشف الشهري ({ocPreview.excluded.length})</p>
+                  {ocPreview.excluded.map((e) => (
+                    <p key={e.id}>{"\u2066"}{e.code}{"\u2069"} - {e.fullNameAr || e.fullName}</p>
+                  ))}
+                </div>
+              )}
+              <p className="text-xs text-gray-500">الاحتساب لا يقفل الكشف ولا يصرف أي مبلغ.</p>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setShowOffCycle(false)} className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50">
+              إلغاء
+            </button>
+            {!ocPreview ? (
+              <button type="button" disabled={ocBusy} onClick={handleOffCyclePreview} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm">
+                {ocBusy ? "جاري التحميل..." : "معاينة"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={ocBusy || ocPreview.included.length === 0}
+                onClick={handleOffCycleConfirm}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-sm font-semibold shadow-sm"
+              >
+                {ocBusy ? "جاري الحساب..." : "تأكيد واحتساب"}
+              </button>
+            )}
+          </div>
+        </div>
+      </FormModal>
+
       {/* ───────────────────────────────────────────── */}
       {/* MODAL 2: VIEW PAYROLL RUN DETAILS (PAYSLIPS) */}
       {/* ───────────────────────────────────────────── */}
       {selectedRunDetails && (() => {
         const samePeriodRuns = runs.filter(
-          (r) => r.Period?.month === selectedRunDetails.Period?.month && r.Period?.year === selectedRunDetails.Period?.year
+          (r) => r.Period?.month === selectedRunDetails.Period?.month && r.Period?.year === selectedRunDetails.Period?.year && (r.scopeKey ?? "MONTHLY") === ((selectedRunDetails as { scopeKey?: string }).scopeKey ?? "MONTHLY")
         );
         const companyOptions = samePeriodRuns.map((r) => ({
           id: r.companyId,

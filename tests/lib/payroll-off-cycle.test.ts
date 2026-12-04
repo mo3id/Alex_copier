@@ -75,3 +75,14 @@ describe("off-cycle payroll run", () => {
     expect(m.runCreate.mock.calls[0][0].data.scopeKey).toBe("MONTHLY");
   });
 });
+
+describe("off-cycle preview", () => {
+  it("splits included and excluded employees", async () => {
+    const { previewOffCycleRun } = await import("@/lib/services/hr/payroll-service");
+    m.runFindMany.mockResolvedValue([{ status: "APPROVED", Items: [{ employeeId: "e2" }] }]);
+    m.empFindMany.mockResolvedValue([{ id: "e1" }, { id: "e2" }]);
+    const r = await previewOffCycleRun({ companyId: "c1", month: 5, year: 2026, scope: "DEPT:d1" });
+    expect(r.included.map((e) => e.id)).toEqual(["e1"]);
+    expect(r.excluded.map((e) => e.id)).toEqual(["e2"]);
+  });
+});
