@@ -21,6 +21,7 @@ const store = {
   inventory: [] as Array<{ warehouseId: string; productId: string; quantity: number }>,
   movements: [] as Array<Record<string, any>>,
   returns: [] as Array<Record<string, any>>,
+  documentSequence: 0,
 };
 
 function reset(balance: number, alreadyReturned = 0) {
@@ -56,6 +57,10 @@ async function withTx(fn: (tx: unknown) => unknown) {
       // The payment-status helper re-reads returns to net the invoice total.
       findMany: async () => [],
     },
+    documentSequence: {
+      upsert: async () => ({ lastNumber: ++store.documentSequence }),
+    },
+    $executeRaw: async () => 1,
     warehouseInventory: {
       findUnique: async ({ where }: any) =>
         work.inventory.find(
@@ -127,23 +132,24 @@ const returnGoods = (quantity: number) =>
   );
 
 describe("POST /api/returns — sales return against a negative balance", () => {
-  beforeEach(() => reset(-3));
-
-  it("is accepted and closes the deficit instead of being refused for it", async () => {
-    const res = await returnGoods(3);
-    expect(res.status).toBe(201);
-    // The return is an increment, so it walks the balance back up to zero
-    // instead of driving it further down.
-    expect(balance()).toBe(0);
-    expect(store.movements).toEqual([
-      expect.objectContaining({ movementType: "SALE_RETURN_IN", productId: "p1", quantity: 3, warehouseId: WAREHOUSE.id }),
-    ]);
+  beforeEach(() => {
+    reset(-3);
+    store.documentSequence = 0;
   });
 
-  it("leaves the rest of the deficit in place when only part is returned", async () => {
+  it("creates a pending return without changing inventory or ledger", async () => {
+    const res = await returnGoods(3);
+    expect(res.status).toBe(201);
+    expect(balance()).toBe(-3);
+    expect(store.movements).toEqual([]);
+    expect(store.returns.at(-1)).toEqual(expect.objectContaining({ status: "PENDING", returnNumber: "RET-2026-000001" }));
+  });
+
+  it("reserves invoice quantity while the return waits for approval", async () => {
     const res = await returnGoods(1);
     expect(res.status).toBe(201);
-    expect(balance()).toBe(-2);
+    expect(balance()).toBe(-3);
+    expect(store.movements).toHaveLength(0);
   });
 
   it("still caps the return by what was invoiced, not by the balance", async () => {
@@ -161,7 +167,8 @@ describe("POST /api/returns — sales return against a negative balance", () => 
     reset(12);
     const res = await returnGoods(2);
     expect(res.status).toBe(201);
-    expect(balance()).toBe(14);
+    expect(balance()).toBe(12);
+    expect(store.movements).toHaveLength(0);
   });
 
   it("keeps the quantity validation", async () => {

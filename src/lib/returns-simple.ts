@@ -1,10 +1,12 @@
 import type { prisma } from "@/lib/prisma";
 import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+import { nextDocumentNumber } from "@/lib/document-number";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 export interface SimpleReturnEffects {
   id: string;
+  returnNumber?: string | null;
   companyId: string;
   type: "SALE_RETURN" | "PURCHASE_RETURN";
   customerId: string | null;
@@ -83,9 +85,11 @@ export async function postSimpleReturnEffects(
   });
 
   const treasury = await ensureDefaultTreasury(tx, ret.companyId);
+  const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
   const settlement = await tx.settlement.create({
     data: {
-      settlementNumber: ref,
+      settlementNumber,
+      returnTransactionId: ret.id,
       companyId: ret.companyId,
       customerId: isSale ? ret.customerId : null,
       amount: ret.total,
@@ -136,7 +140,7 @@ export async function postSimpleReturnEffects(
         companyId: ret.companyId,
         amount: ret.total,
         paymentMethod: "CASH",
-        docNumber: ref,
+        docNumber: settlementNumber,
         notes: `مرتجع مشتريات — ${ret.id}`,
       },
     });
@@ -193,20 +197,24 @@ export async function reverseSimpleReturnEffects(
   }
 
   const settlement = await tx.settlement.findUnique({
-    where: { settlementNumber: ref },
-    select: { id: true },
+    where: { returnTransactionId: ret.id },
+    select: { id: true, settlementNumber: true },
   });
-  if (settlement) {
+  const legacySettlement = settlement ?? await tx.settlement.findUnique({
+    where: { settlementNumber: ref },
+    select: { id: true, settlementNumber: true },
+  });
+  if (legacySettlement) {
     const treasuryTx = await tx.treasuryTransaction.findUnique({
-      where: { settlementId: settlement.id },
+      where: { settlementId: legacySettlement.id },
       select: { id: true, isDeleted: true, reversedTransactionId: true },
     });
     if (treasuryTx && !treasuryTx.isDeleted && !treasuryTx.reversedTransactionId) {
       await reverseTreasuryTransaction(tx, treasuryTx.id, actorId, `Reverse ${ref}`);
     }
-    await tx.settlement.delete({ where: { id: settlement.id } });
+    await tx.supplierPayment.deleteMany({ where: { docNumber: legacySettlement.settlementNumber } });
+    await tx.settlement.delete({ where: { id: legacySettlement.id } });
   }
-  await tx.supplierPayment.deleteMany({ where: { docNumber: ref } });
 
   if (isSale && ret.customerId) {
     await tx.customerLedger.upsert({

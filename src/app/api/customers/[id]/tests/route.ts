@@ -1,8 +1,9 @@
-import { withApiErrors } from "@/lib/api-errors";
+﻿import { withApiErrors } from "@/lib/api-errors";
 ﻿import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@/lib/auth-helpers";
 import { notifySettlementPendingVerification } from "@/lib/notifications";
+import { nextDocumentNumber } from "@/lib/document-number";
 import {
   deleteCopierTestImage,
   uploadCopierTestImage,
@@ -234,22 +235,24 @@ async function POST__raw(
           (await prisma.company.findFirst({ where: { name: "اليكس كوبير" }, select: { id: true } })) ??
           (await prisma.company.findFirst({ select: { id: true } }));
         if (company) {
-          const settlementNumber = `STL-${Date.now()}`;
-          const settlement = await prisma.settlement.create({
-            data: {
-              companyId: company.id,
-              customerId,
-              engineerId,
-              amount: collectedAmount,
-              paymentMethod: "CASH",
-              reason: (collectionNote || repairStatement || `تحصيل من العميل ${customer.name}`).slice(0, 500),
-              direction: "ADDITION",
-              status: "INITIAL",
-              collectedBy: actorId(actor),
-              settlementNumber,
-              createdAt: testDate ?? undefined,
-            },
-            include: { collector: { select: { name: true } } },
+          const settlement = await prisma.$transaction(async (tx) => {
+            const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT", testDate ?? new Date());
+            return tx.settlement.create({
+              data: {
+                companyId: company.id,
+                customerId,
+                engineerId,
+                amount: collectedAmount,
+                paymentMethod: "CASH",
+                reason: (collectionNote || repairStatement || `????? ?? ?????? ${customer.name}`).slice(0, 500),
+                direction: "ADDITION",
+                status: "INITIAL",
+                collectedBy: actorId(actor),
+                settlementNumber,
+                createdAt: testDate ?? undefined,
+              },
+              include: { collector: { select: { name: true } } },
+            });
           });
           settlementId = settlement.id;
           void notifySettlementPendingVerification({

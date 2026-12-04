@@ -2,10 +2,8 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
-import { recalculatePaymentStatus } from "@/lib/payment-status";
-import { postSaleReturnRefundToTreasury } from "@/lib/sales-treasury";
 import { traceError } from "@/lib/prisma-errors";
-import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
+import { nextDocumentNumber } from "@/lib/document-number";
 
 interface SimpleReturnItem {
   productId: string;
@@ -92,8 +90,10 @@ async function createSimpleReturns(body: Record<string, unknown>) {
     const rows: { id: string }[] = [];
     for (const item of normalized) {
       const total = Number((item.quantity * item.unitPrice).toFixed(2));
+      const returnNumber = await nextDocumentNumber(tx, "RETURN");
       const row = await tx.returnTransaction.create({
         data: {
+          returnNumber,
           companyId,
           type,
           customerId: type === "SALE_RETURN" ? customerId : null,
@@ -270,8 +270,10 @@ async function POST__raw(request: Request) {
       const total = Number((normalizedQty * unitPrice).toFixed(2));
 
       const returnRecord = await prisma.$transaction(async (tx) => {
-        const created = await tx.returnTransaction.create({
+        const returnNumber = await nextDocumentNumber(tx, "RETURN");
+        return tx.returnTransaction.create({
           data: {
+            returnNumber,
             companyId: salesOrder.companyId,
             type: "SALE_RETURN",
             salesOrderId,
@@ -284,62 +286,9 @@ async function POST__raw(request: Request) {
             unitPrice,
             total,
             reason: reason || null,
-            status: "APPROVED",
+            status: "PENDING",
           },
         });
-
-        await tx.warehouseInventory.upsert({
-          where: { warehouseId_productId: { warehouseId: warehouse.id, productId: salesItem.productId } },
-          update: { quantity: { increment: normalizedQty } },
-          create: { warehouseId: warehouse.id, productId: salesItem.productId, quantity: normalizedQty },
-        });
-
-        await tx.stockMovement.create({
-          data: {
-            warehouseId: warehouse.id,
-            productId: salesItem.productId,
-            quantity: normalizedQty,
-            movementType: "SALE_RETURN_IN",
-            referenceId: created.id,
-            notes: `مرتجع مبيعات — فاتورة ${salesOrder.id} — ${salesItem.product?.name || ""}`,
-          },
-        });
-
-        const cashRefund = salesOrder.paymentMethod === "CASH" ? total : 0;
-        const postedRefund =
-          cashRefund > 0
-            ? await postSaleReturnRefundToTreasury(tx as never, {
-                companyId: salesOrder.companyId,
-                customerId: salesOrder.customerId,
-                orderId: salesOrder.id,
-                returnId: created.id,
-                amount: cashRefund,
-                actorId: actor.id,
-              })
-            : null;
-        const ledgerDelta = postedRefund ? Number((total - cashRefund).toFixed(2)) : total;
-        await tx.customerLedger.upsert({
-          where: { customerId_companyId: { customerId: salesOrder.customerId, companyId: salesOrder.companyId } },
-          update: { balance: { decrement: ledgerDelta } },
-          create: { customerId: salesOrder.customerId, companyId: salesOrder.companyId, balance: -ledgerDelta },
-        });
-
-        // Decrement customer remaining debt (return reduces what customer owes)
-        const debtBefore = await tx.customer.findUnique({
-          where: { id: salesOrder.customerId },
-          select: { remainingDebt: true },
-        });
-        await tx.customer.update({
-          where: { id: salesOrder.customerId },
-          // No floor clamp: money back beyond the outstanding debt becomes credit
-          // under the customer's account (رصيد تحت الحساب).
-          data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - ledgerDelta },
-        });
-
-        // Recalculate payment status for the parent order
-        await recalculatePaymentStatus(tx, salesOrderId);
-
-        return created;
       });
 
       const full = await prisma.returnTransaction.findUnique({
@@ -434,8 +383,10 @@ async function POST__raw(request: Request) {
       const total = Number((normalizedQty * unitPrice).toFixed(2));
 
       const returnRecord = await prisma.$transaction(async (tx) => {
-        const created = await tx.returnTransaction.create({
+        const returnNumber = await nextDocumentNumber(tx, "RETURN");
+        return tx.returnTransaction.create({
           data: {
+            returnNumber,
             companyId: purchaseOrder.companyId,
             type: "PURCHASE_RETURN",
             purchaseOrderId,
@@ -448,70 +399,9 @@ async function POST__raw(request: Request) {
             unitPrice,
             total,
             reason: reason || null,
-            status: "APPROVED",
+            status: "PENDING",
           },
         });
-
-        // Goods go back out of the warehouse to the supplier (guarded: never negative).
-        const inv = await tx.warehouseInventory.findUnique({
-          where: { warehouseId_productId: { warehouseId: warehouse.id, productId: purchaseItem.productId } },
-        });
-        const available = inv?.quantity ?? 0;
-        if (!inv || available < normalizedQty) {
-          throw new Error("INSUFFICIENT_STOCK");
-        }
-        await tx.warehouseInventory.update({
-          where: { warehouseId_productId: { warehouseId: warehouse.id, productId: purchaseItem.productId } },
-          data: { quantity: available - normalizedQty },
-        });
-
-        await tx.stockMovement.create({
-          data: {
-            warehouseId: warehouse.id,
-            productId: purchaseItem.productId,
-            quantity: normalizedQty,
-            movementType: "PURCHASE_RETURN_OUT",
-            referenceId: created.id,
-            notes: `مرتجع مشتريات — فاتورة ${purchaseOrder.id} — ${purchaseItem.product?.name || ""}`,
-          },
-        });
-
-        // Money comes back to the company: an ADDITION settlement (refund).
-        const treasury = await ensureDefaultTreasury(tx, purchaseOrder.companyId);
-        const settlement = await tx.settlement.create({
-          data: {
-            companyId: purchaseOrder.companyId,
-            treasuryId: treasury.id,
-            amount: total,
-            paymentMethod: "CASH",
-            reason: `مرتجع مشتريات — ${purchaseOrder.id}`,
-            direction: "ADDITION",
-            status: "VERIFIED",
-            collectedBy: actor.id,
-            settlementNumber: `RET-${created.id}`,
-          },
-        });
-        await postTreasuryTransaction(tx, {
-          companyId: purchaseOrder.companyId,
-          treasuryId: treasury.id,
-          direction: "IN",
-          voucherType: "RECEIPT",
-          amount: total,
-          description: `رد مبلغ مرتجع مشتريات (RET-${created.id.slice(-6).toUpperCase()})`,
-          partyType: "SETTLEMENT",
-          settlementId: settlement.id,
-          createdBy: actor.id,
-          skipSideEffects: true,
-        });
-
-        // Reduce the purchase order total to reflect the returned value.
-        const newTotal = Math.max(0, Number(((purchaseOrder.total || 0) - total).toFixed(2)));
-        await tx.purchaseOrder.update({
-          where: { id: purchaseOrderId },
-          data: { total: newTotal },
-        });
-
-        return created;
       });
 
       const full = await prisma.returnTransaction.findUnique({

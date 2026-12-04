@@ -19,11 +19,14 @@ const mocks = vi.hoisted(() => {
       findMany: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
     },
     salesOrder: { findUnique: vi.fn() },
     purchaseOrder: { findUnique: vi.fn(), update: vi.fn() },
     $transaction: vi.fn(),
+    documentSequence: { upsert: vi.fn() },
+    $executeRaw: vi.fn(),
   };
   return { db, requirePageAccess: vi.fn(), requireAuth: vi.fn() };
 });
@@ -71,7 +74,7 @@ describe("simplified returns", () => {
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 10 });
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc1" });
     mocks.db.settlement.create.mockResolvedValue({ id: "st1" });
-    mocks.db.settlement.findUnique.mockResolvedValue({ id: "st1" });
+    mocks.db.settlement.findUnique.mockResolvedValue({ id: "st1", settlementNumber: `STL-${new Date().getFullYear()}-000001` });
     mocks.db.treasuryTransaction.findUnique.mockResolvedValue(null);
     mocks.db.returnTransaction.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
       const row = { id: `rt${created.length + 1}`, ...data };
@@ -83,6 +86,9 @@ describe("simplified returns", () => {
         created.filter((row) => where.id.in.includes(row.id))
     );
     mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt9" });
+    mocks.db.returnTransaction.updateMany.mockResolvedValue({ count: 1 });
+    mocks.db.documentSequence.upsert.mockResolvedValue({ lastNumber: 1 });
+    mocks.db.$executeRaw.mockResolvedValue(1);
   });
 
   it("records a new sale return as pending and posts nothing until approval", async () => {
@@ -173,7 +179,7 @@ describe("simplified returns", () => {
       data: { balance: { increment: 60 } },
     });
     expect(mocks.db.supplierPayment.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ docNumber: "RET-rt1", amount: 60 }) })
+      expect.objectContaining({ data: expect.objectContaining({ docNumber: `STL-${new Date().getFullYear()}-000001`, amount: 60 }) })
     );
     expect(mocks.db.settlement.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ direction: "ADDITION" }) })
@@ -234,7 +240,7 @@ describe("simplified returns", () => {
       expect.objectContaining({ data: expect.objectContaining({ status: "APPROVED", warehouseId: "w1" }) })
     );
     expect(mocks.db.settlement.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ settlementNumber: "RET-rt9" }) })
+      expect.objectContaining({ data: expect.objectContaining({ settlementNumber: `STL-${new Date().getFullYear()}-000001`, returnTransactionId: "rt9" }) })
     );
   });
 
@@ -263,7 +269,7 @@ describe("simplified returns", () => {
       expect.objectContaining({ update: { quantity: { increment: 2 } } })
     );
     expect(mocks.db.settlement.delete).toHaveBeenCalledWith({ where: { id: "st1" } });
-    expect(mocks.db.supplierPayment.deleteMany).toHaveBeenCalledWith({ where: { docNumber: "RET-rt9" } });
+    expect(mocks.db.supplierPayment.deleteMany).toHaveBeenCalledWith({ where: { docNumber: `STL-${new Date().getFullYear()}-000001` } });
     expect(mocks.db.returnTransaction.delete).toHaveBeenCalledWith({ where: { id: "rt9" } });
   });
 

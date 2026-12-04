@@ -9,12 +9,32 @@ import {
   reverseSimpleReturnEffects,
 } from "@/lib/returns-simple";
 import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+import { nextDocumentNumber } from "@/lib/document-number";
+
+async function claimPendingApproval(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  id: string,
+) {
+  const claimed = await tx.returnTransaction.updateMany({
+    where: { id, status: "PENDING" },
+    data: { status: "APPROVED" },
+  });
+  if (claimed.count !== 1) throw new Error("RETURN_ALREADY_PROCESSED");
+}
 
 async function reverseLegacyReturnTreasury(
   tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
   ret: { id: string; companyId: string },
   actorId: string,
 ) {
+  const linkedSettlement = await tx.settlement.findUnique({
+    where: { returnTransactionId: ret.id },
+    select: { treasuryTransaction: { select: { id: true, status: true, isDeleted: true, reversedTransactionId: true } } },
+  });
+  const linkedTx = linkedSettlement?.treasuryTransaction;
+  if (linkedTx?.status === "POSTED" && !linkedTx.isDeleted && !linkedTx.reversedTransactionId) {
+    await reverseTreasuryTransaction(tx, linkedTx.id, actorId, `Reverse return ${ret.id}`);
+  }
   const transactions = await tx.treasuryTransaction.findMany({
     where: {
       companyId: ret.companyId,
@@ -22,6 +42,7 @@ async function reverseLegacyReturnTreasury(
       status: "POSTED",
       isDeleted: false,
       reversedTransactionId: null,
+      ...(linkedTx ? { id: { not: linkedTx.id } } : {}),
     },
     select: { id: true },
   });
@@ -172,12 +193,9 @@ async function PUT__raw(
           // Reverse the auto ADDITION settlement created for a purchase return and
           // restore the purchase order total.
           if (existing.type === "PURCHASE_RETURN" && existing.purchaseOrderId && existing.companyId) {
-            const returnRef = `RET-${existing.id}`;
             await tx.settlement.deleteMany({
               where: {
-                companyId: existing.companyId,
-                direction: "ADDITION",
-                settlementNumber: returnRef,
+                returnTransactionId: existing.id,
               },
             });
             const po = await tx.purchaseOrder.findUnique({
@@ -197,11 +215,13 @@ async function PUT__raw(
         const warehouse = existing.warehouseId
           ? { id: existing.warehouseId }
           : await prisma.warehouse.findFirst({ where: { companyId: existing.companyId, isMain: true }, select: { id: true } });
+        if (!warehouse) throw new Error("NO_WAREHOUSE");
 
         if (isSimpleReturn(existing)) {
           if (!warehouse) throw new Error("NO_WAREHOUSE");
           approvedWarehouseId = warehouse.id;
           await prisma.$transaction(async (tx) => {
+            await claimPendingApproval(tx, id);
             await postSimpleReturnEffects(
               tx,
               { ...existing, warehouseId: warehouse.id },
@@ -210,6 +230,7 @@ async function PUT__raw(
           });
         } else if (warehouse && existing.type === "SALE_RETURN") {
           await prisma.$transaction(async (tx) => {
+            await claimPendingApproval(tx, id);
             await tx.warehouseInventory.upsert({
               where: { warehouseId_productId: { warehouseId: warehouse.id, productId: existing.productId } },
               update: { quantity: { increment: existing.quantity } },
@@ -238,7 +259,7 @@ async function PUT__raw(
                 direction: "OUT",
                 voucherType: "PAYMENT",
                 amount: existing.total,
-                description: `رد مبلغ مرتجع مبيعات (${id.slice(-6).toUpperCase()})`,
+                description: `رد مبلغ مرتجع مبيعات (${existing.returnNumber ?? id}) [${id}]`,
                 partyType: "CUSTOMER",
                 customerId: existing.customerId,
                 createdBy: actor.id,
@@ -267,6 +288,7 @@ async function PUT__raw(
 
         if (warehouse && existing.type === "PURCHASE_RETURN") {
           await prisma.$transaction(async (tx) => {
+            await claimPendingApproval(tx, id);
             const inv = await tx.warehouseInventory.findUnique({
               where: { warehouseId_productId: { warehouseId: warehouse.id, productId: existing.productId } },
             });
@@ -291,6 +313,7 @@ async function PUT__raw(
             });
 
             const treasury = await ensureDefaultTreasury(tx, existing.companyId);
+            const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
             const settlement = await tx.settlement.create({
               data: {
                 companyId: existing.companyId,
@@ -301,7 +324,8 @@ async function PUT__raw(
                 direction: "ADDITION",
                 status: "VERIFIED",
                 collectedBy: actor.id,
-                settlementNumber: `RET-${id}`,
+                settlementNumber,
+                returnTransactionId: id,
               },
             });
             await postTreasuryTransaction(tx, {
@@ -357,6 +381,9 @@ async function PUT__raw(
 
     return NextResponse.json(updated);
   } catch (error: unknown) {
+    if (error instanceof Error && error.message === "RETURN_ALREADY_PROCESSED") {
+      return NextResponse.json({ error: "تمت معالجة المرتجع بالفعل", code: "RETURN_ALREADY_PROCESSED" }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "INSUFFICIENT_STOCK") {
       return NextResponse.json({ error: "الكمية المتاحة لا تكفي لهذه العملية — لا يُسمح برصيد سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }
@@ -454,12 +481,9 @@ async function DELETE__raw(
         }
 
         if (existing.type === "PURCHASE_RETURN" && existing.purchaseOrderId && existing.companyId) {
-          const returnRef = `RET-${existing.id}`;
           await tx.settlement.deleteMany({
             where: {
-              companyId: existing.companyId,
-              direction: "ADDITION",
-              settlementNumber: returnRef,
+              returnTransactionId: existing.id,
             },
           });
           const po = await tx.purchaseOrder.findUnique({

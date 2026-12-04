@@ -7,17 +7,20 @@ const mocks = vi.hoisted(() => {
       findMany: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
       delete: vi.fn(),
     },
-    salesOrder: { findUnique: vi.fn() },
+    salesOrder: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn() },
     purchaseOrder: { findUnique: vi.fn(), update: vi.fn() },
     warehouse: { findFirst: vi.fn() },
     warehouseInventory: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     stockMovement: { create: vi.fn() },
     customerLedger: { upsert: vi.fn() },
     customer: { findUnique: vi.fn(), update: vi.fn() },
-    settlement: { create: vi.fn(), deleteMany: vi.fn() },
+    settlement: { create: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() },
     $transaction: vi.fn(),
+    documentSequence: { upsert: vi.fn() },
+    $executeRaw: vi.fn(),
   };
   return { db, requireAuth: vi.fn(), requirePageAccess: vi.fn() };
 });
@@ -49,10 +52,14 @@ describe("returns negative-stock guards (Phase 1)", () => {
     vi.clearAllMocks();
     mocks.requirePageAccess.mockResolvedValue(gm);
     mocks.db.$transaction.mockImplementation(async (cb: (tx: typeof mocks.db) => Promise<unknown>) => cb(mocks.db));
+    mocks.db.documentSequence.upsert.mockResolvedValue({ lastNumber: 1 });
+    mocks.db.$executeRaw.mockResolvedValue(1);
+    mocks.db.returnTransaction.updateMany.mockResolvedValue({ count: 1 });
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({ id: "rt1", returnNumber: `RET-${new Date().getFullYear()}-000001` });
     mocks.db.warehouse.findFirst.mockResolvedValue({ id: "w1", companyId: "c1", isMain: true });
   });
 
-  it("POST purchase-return refuses to go below zero (409)", async () => {
+  it("POST purchase-return waits for approval before checking or changing stock", async () => {
     mocks.db.purchaseOrder.findUnique.mockResolvedValue({
       id: "po1",
       companyId: "c1",
@@ -76,12 +83,12 @@ describe("returns negative-stock guards (Phase 1)", () => {
       quantity: 5,
     }));
 
-    expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.code).toBe("INSUFFICIENT_STOCK");
+    expect(res.status).toBe(201);
+    expect(mocks.db.warehouseInventory.update).not.toHaveBeenCalled();
+    expect(mocks.db.stockMovement.create).not.toHaveBeenCalled();
   });
 
-  it("POST purchase-return proceeds when stock is sufficient", async () => {
+  it("POST purchase-return leaves sufficient stock unchanged until approval", async () => {
     mocks.db.purchaseOrder.findUnique.mockResolvedValue({
       id: "po1",
       companyId: "c1",
@@ -114,8 +121,8 @@ describe("returns negative-stock guards (Phase 1)", () => {
     }));
 
     expect(res.status).toBe(201);
-    const invUpdate = mocks.db.warehouseInventory.update.mock.calls[0][0];
-    expect(invUpdate.data.quantity).toBe(7);
+    expect(mocks.db.warehouseInventory.update).not.toHaveBeenCalled();
+    expect(mocks.db.stockMovement.create).not.toHaveBeenCalled();
   });
 
   it("PUT rejecting a sale-return refuses if stock cannot take it back out (409)", async () => {
@@ -142,5 +149,53 @@ describe("returns negative-stock guards (Phase 1)", () => {
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.code).toBe("INSUFFICIENT_STOCK");
+  });
+
+  it("approves an invoice-linked sale return before posting its stock and customer effects", async () => {
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({
+      id: "rt-sale",
+      returnNumber: "RET-2026-000004",
+      warehouseId: "w1",
+      productId: "p1",
+      quantity: 1,
+      total: 100,
+      type: "SALE_RETURN",
+      status: "PENDING",
+      customerId: "c1",
+      companyId: "c1",
+      salesOrderId: "so1",
+      purchaseOrderId: null,
+    });
+    mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt-sale", status: "APPROVED" });
+    mocks.db.returnTransaction.findMany.mockResolvedValue([]);
+    mocks.db.salesOrder.findUnique.mockResolvedValue({ paymentMethod: "CREDIT" });
+    mocks.db.salesOrder.findUniqueOrThrow.mockResolvedValue({
+      total: 800,
+      paidAmount: 800,
+      tradeInTotal: 0,
+      paymentMethod: "CREDIT",
+      installments: [],
+    });
+    mocks.db.customer.findUnique.mockResolvedValue({ remainingDebt: 100 });
+
+    const res = await PUT(
+      jsonReq("http://localhost/api/returns/rt-sale", "PUT", { status: "APPROVED" }),
+      { params: Promise.resolve({ id: "rt-sale" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(mocks.db.returnTransaction.updateMany).toHaveBeenCalledWith({
+      where: { id: "rt-sale", status: "PENDING" },
+      data: { status: "APPROVED" },
+    });
+    expect(mocks.db.warehouseInventory.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { quantity: { increment: 1 } } }),
+    );
+    expect(mocks.db.stockMovement.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ movementType: "SALE_RETURN_IN" }) }),
+    );
+    expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { balance: { decrement: 100 } } }),
+    );
   });
 });

@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
     settlement: {
       create: vi.fn(),
     },
+    documentSequence: { upsert: vi.fn() },
+    $executeRaw: vi.fn(),
+    $transaction: vi.fn(),
     copierTest: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
@@ -82,6 +85,15 @@ describe("copier tests API", () => {
     mocks.validateCopierTestImage.mockReturnValue(null);
     mocks.prisma.customer.findUnique.mockResolvedValue({ id: "c1" });
     mocks.prisma.engineer.findUnique.mockResolvedValue({ id: "eng_1", isActive: true });
+    mocks.prisma.documentSequence.upsert.mockResolvedValue({ lastNumber: 1 });
+    mocks.prisma.$executeRaw.mockResolvedValue(1);
+    mocks.prisma.$transaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({
+        documentSequence: mocks.prisma.documentSequence,
+        $executeRaw: mocks.prisma.$executeRaw,
+        settlement: mocks.prisma.settlement,
+      }),
+    );
   });
 
   it("POST rejects a missing engineer with an Arabic error", async () => {

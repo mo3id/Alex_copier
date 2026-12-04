@@ -5,6 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { notifySettlementPendingVerification } from "@/lib/notifications";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { traceError } from "@/lib/prisma-errors";
+import { nextDocumentNumber } from "@/lib/document-number";
 
 async function GET__raw() {
   try {
@@ -86,27 +87,28 @@ async function POST__raw(request: Request) {
       }
     }
 
-    const settlementNumber = `STL-${Date.now()}`;
-
-    const settlement = await prisma.settlement.create({
-      data: {
-        companyId: body.companyId,
-        customerId: body.customerId || null,
-        engineerId: body.engineerId || null,
-        amount,
-        paymentMethod,
-        reason: body.reason,
-        direction,
-        status: "INITIAL",
-        collectedBy,
-        settlementNumber,
-      },
-      include: {
-        company: true,
-        customer: true,
-        engineer: true,
-        collector: true,
-      },
+    const settlement = await prisma.$transaction(async (tx) => {
+      const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
+      return tx.settlement.create({
+        data: {
+          companyId: body.companyId,
+          customerId: body.customerId || null,
+          engineerId: body.engineerId || null,
+          amount,
+          paymentMethod,
+          reason: body.reason,
+          direction,
+          status: "INITIAL",
+          collectedBy,
+          settlementNumber,
+        },
+        include: {
+          company: true,
+          customer: true,
+          engineer: true,
+          collector: true,
+        },
+      });
     });
 
     // Business event: finance must review every new field collection.

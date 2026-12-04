@@ -55,6 +55,7 @@ interface ReturnLine {
 
 interface ReturnRecord {
   id: string;
+  returnNumber?: string | null;
   companyId: string;
   type: string;
   status: string;
@@ -210,6 +211,7 @@ export default function ReturnsPage() {
       const orderNum = item.salesOrder?.id ?? "";
       const purchaseOrderNum = item.purchaseOrder?.id ?? "";
       return matchesType && matchesCompany && (
+        matchesQuery(item.returnNumber ?? item.id, search) ||
         matchesQuery(customerName, search) ||
         matchesQuery(supplierName, search) ||
         matchesQuery(productName, search) ||
@@ -230,6 +232,7 @@ export default function ReturnsPage() {
       t("common.type"),
       t("common.company"),
       t("common.product"),
+      t("returns.documentNumber"),
       t("returns.customerSupplier"),
       t("returns.quantity"),
       t("returns.unitPrice"),
@@ -240,6 +243,7 @@ export default function ReturnsPage() {
       RETURN_TYPE_LABELS[item.type] || item.type,
       item.company?.nameAr || item.company?.name || "",
       item.product?.name || "",
+      item.returnNumber || item.id,
       item.customer?.name || item.supplier?.name || "",
       String(item.quantity),
       String(item.unitPrice),
@@ -471,6 +475,7 @@ export default function ReturnsPage() {
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.type")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.company")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.product")}</th>
+                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("returns.documentNumber")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("returns.customerSupplier")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("sales.orderNumber")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("returns.quantity")}</th>
@@ -490,6 +495,7 @@ export default function ReturnsPage() {
                     </td>
                     <td className="px-4 py-3">{item.company?.nameAr || item.company?.name || "—"}</td>
                     <td className="px-4 py-3">{item.product?.name || "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs"><span dir="ltr">{item.returnNumber || item.id}</span></td>
                     <td className="px-4 py-3">{item.customer?.name || item.supplier?.name || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500"><span dir="ltr">{item.salesOrder?.id?.slice(0, 8) || item.purchaseOrder?.id?.slice(0, 8) || "—"}</span></td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium">{item.quantity}</td>

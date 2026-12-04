@@ -299,6 +299,7 @@
     "editReturn": "Edit Return",
     "returnDetails": "Return Details",
     "totalReturns": "Total Returns",
+    "documentNumber": "Return number",
     "salesReturns": "Sales Returns",
     "purchaseReturns": "Purchase Returns",
     "totalValue": "Total Value",

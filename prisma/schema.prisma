@@ -841,6 +841,7 @@ model StockMovement {
 
 model ReturnTransaction {
   id                  String       @id @default(cuid())
+  returnNumber        String?      @unique
   companyId           String
   type                ReturnType
   salesOrderId        String?
@@ -869,6 +870,7 @@ model ReturnTransaction {
   customer          Customer?          @relation(fields: [customerId], references: [id])
   supplier          Supplier?          @relation(fields: [supplierId], references: [id])
   product           Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  settlement        Settlement?
 }
 
 model SparePartCustody {
@@ -1419,6 +1421,7 @@ model Settlement {
   settlementNumber String              @unique
   companyId        String
   treasuryId       String?
+  returnTransactionId String?            @unique
   customerId       String?
   engineerId       String?
   amount           Float
@@ -1438,6 +1441,18 @@ model Settlement {
   collector           User                 @relation("SettlementCollectedBy", fields: [collectedBy], references: [id])
   verifier            User?                @relation("SettlementVerifiedBy", fields: [verifiedBy], references: [id])
   treasuryTransaction TreasuryTransaction?
+  returnTransaction   ReturnTransaction?   @relation(fields: [returnTransactionId], references: [id], onDelete: SetNull)
+}
+
+/// Atomic per-document/year counter used for human-readable references.
+/// Existing document identifiers remain unchanged; only new records consume it.
+model DocumentSequence {
+  documentType String
+  year         Int
+  lastNumber   Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@id([documentType, year])
 }
 
 model ApprovalLog {
