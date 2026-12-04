@@ -161,21 +161,36 @@ export default function ServiceRequestsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.customerId || !form.description.trim()) {
+      toastError(t("common.required"));
+      return;
+    }
     setSaving(true);
-    await fetch("/api/service-requests", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...form,
-        locationId: form.locationId || undefined,
-        machineId: form.machineId || undefined,
-      }),
-    });
-    setSaving(false);
-    setForm({ customerId: "", locationId: "", machineId: "", description: "", priority: "NORMAL" });
-    setShowForm(false);
-    refresh();
-    notifyDataChanged(["service-requests", "machines", "customers", "notifications"]);
+    try {
+      const res = await fetch("/api/service-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          locationId: form.locationId || undefined,
+          machineId: form.machineId || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
+      setForm({ customerId: "", locationId: "", machineId: "", description: "", priority: "NORMAL" });
+      setShowForm(false);
+      refresh();
+      notifyDataChanged(["service-requests", "machines", "customers", "notifications"]);
+      toastSuccess(t("common.savedSuccessfully"));
+    } catch {
+      toastError(t("common.error"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleAssign = async (id: string) => {

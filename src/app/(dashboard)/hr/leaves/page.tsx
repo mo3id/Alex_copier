@@ -12,7 +12,7 @@ import ExportButton from "@/components/ExportButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
-import { Calendar, Plus, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { Calendar, Plus, CheckCircle2, XCircle, Clock, Trash2 } from "lucide-react";
 
 interface Employee {
   id: string;
@@ -193,6 +193,29 @@ export default function LeavesPage() {
         toastError(errorMessage(err, t("hr.leaves.toastRejectError")));
       }
     });
+  };
+
+  const handleDelete = async (leave: LeaveRequest) => {
+    if (leave.status !== "PENDING") return;
+    const ok = await confirmAction({
+      title: t("common.delete"),
+      message: `${t("common.deleteConfirm")} — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`,
+      confirmLabel: t("common.delete"),
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch("/api/hr/leaves", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: leave.id }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || t("common.error"));
+      toastSuccess(t("common.deletedSuccessfully"));
+      reload();
+    } catch (err) {
+      toastError(errorMessage(err, t("common.error")));
+    }
   };
 
   const filtered = leaves.filter((l) => {
@@ -377,6 +400,13 @@ export default function LeavesPage() {
                             className="bg-rose-600 hover:bg-rose-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition-colors"
                           >
                             {t("hr.leaves.actionReject")}
+                          </button>
+                          <button
+                            onClick={() => void handleDelete(l)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
+                            title={t("common.delete")}
+                          >
+                            <Trash2 size={13} />{t("common.delete")}
                           </button>
                         </div>
                       ) : (

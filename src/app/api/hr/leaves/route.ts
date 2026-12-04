@@ -223,6 +223,38 @@ async function PATCH__raw(request: Request) {
   }
 }
 
+async function DELETE__raw(request: Request) {
+  try {
+    const actor = await requireAction("hrLeaves", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+    const { id } = await request.json();
+    if (typeof id !== "string" || !id) {
+      return NextResponse.json({ error: "Leave request id is required" }, { status: 400 });
+    }
+    const leave = await prisma.leaveRequest.findUnique({
+      where: { id },
+      include: { Employee: { select: { companyId: true } } },
+    });
+    if (!leave || leave.status !== "PENDING") {
+      return NextResponse.json({ error: "Only pending leave requests can be deleted" }, { status: 409 });
+    }
+    const denied = crossCompanyResponse(actor, leave.Employee.companyId);
+    if (denied) return denied;
+    await prisma.leaveRequest.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("DELETE /api/hr/leaves error:", error);
+    return NextResponse.json({ error: "Failed to delete leave request" }, { status: 500 });
+  }
+}
+
 export const GET = withApiErrors(GET__raw);
 export const POST = withApiErrors(POST__raw);
 export const PATCH = withApiErrors(PATCH__raw);
+export const DELETE = withApiErrors(DELETE__raw);
