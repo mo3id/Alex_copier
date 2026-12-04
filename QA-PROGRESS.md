@@ -15,7 +15,7 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 | T9 | Needs live test | Code-level changes retained from 2b450b5; preview verification requires the production-like application and test-only records. | Code reviewed; live test still requires the deployed preview and test-only records. |
 | T10 | Done | Existing implementation (0281bb4); see prior notes below. | Type check pass; lint pass; tests pass; pass (`npm run build`). |
 | T11 | Fixed by me | Invoice-linked returns now stay PENDING and post their stock/ledger/cash effects only during an atomic approval claim. | Targeted return tests pass; TypeScript passes. |
-| T12 | Fixed by me | Added additive sequence table/nullable identifiers and transaction-locked RET/STL allocation; existing identifiers are untouched. Migration is local only. | Prisma schema validation and document-number unit tests pass; production migration not run. |
+| T12 | Fixed by me | Added additive sequence table/nullable identifiers and transaction-locked RET/STL allocation; existing identifiers were not renumbered. Migration applied by Vercel on main deployment. | Prisma schema validation, tests, and post-deploy `prisma migrate status` pass; database schema is up to date. No pre-migration Neon backup was recorded. |
 | T13 | Done | Existing implementation (0281bb4); see prior notes below. | Type check pass; lint pass; tests pass; pass (`npm run build`). |
 | T14 | Done | Existing implementation (21f74ce); see prior notes below. | Type check pass; lint pass; tests pass; pass (`npm run build`). |
 | T15 | Needs live test | Existing implementation ((verified in main)); see prior notes below. | Code reviewed; live test still requires the deployed preview and test-only records. |
@@ -55,7 +55,7 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 - Full test suite: 109 files, 1,998 tests passed. Post-suite regression tests for sales-role API restrictions and invoice-linked return approval: 12 passed.
 - Full lint: pass with 75 existing warnings and 0 errors.
 - Production build (`npm run build`): pass, including Prisma Client generation and Next.js static generation.
-- Neon `prisma migrate status`: 28 existing migrations applied; new T12 migration pending. No migration was applied.
+- Neon `prisma migrate status`: 28 migrations found; database schema is up to date, including T12.
 
 ## Notes
 
@@ -89,14 +89,14 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 
 ## Open decisions
 
-- T12: implemented independent year-scoped RET and STL counters with PostgreSQL transaction advisory locks, uniqueness, nullable fields, and no changes to existing identifiers. The migration is additive; production apply waits for a recorded Neon backup.
+- T12: independent year-scoped RET and STL counters use PostgreSQL transaction advisory locks, unique constraints, nullable fields, and preserve existing identifiers. The additive migration was applied by the Vercel deployment; no pre-migration Neon backup was recorded.
 - T30: blocked. The current payroll schema enforces one PayrollRun per company and period, and the calculation/approval/accrual/disbursement/reporting paths all assume that one run. An off-cycle run needs a distinct additive lifecycle and employee-period payment guard; a partial change could double-pay employees.
 - T39: blocked. Current stock costing only overwrites Product.purchasePrice from recent purchase lines; sales do not retain a cost snapshot and the code has no average/FIFO method. Calculating historical COGS from current prices would misstate profit. Keep current reporting until opening valuation and a reconciliation cutoff are available.
 
 ## Deployment and live verification
 
-- Local `main` has been fast-forwarded from the Round 5 branch and includes four new local commits. GitHub PR #2 remains draft/unmerged; no remote push or production deployment has occurred.
-- T12 migration is additive and locally schema-validated. Before applying it to Neon, create and record a Neon backup/branch; that access is not available in this workspace.
-- No secret or database URL is stored in this file. Branch push is held because vercel.json runs `prisma migrate deploy` during the Vercel build and the target database environment is unknown; Neon backup access is unavailable.
+- `main` was pushed to GitHub at `a7d79a9`; Vercel reported `success`. The public `/login` page returned HTTP 200. `/api/health-check` returned HTTP 401 because it requires authentication; no authenticated business-flow tests were run.
+- The T12 migration is additive and applied. A Neon backup was not created before deployment because no Neon backup integration was connected in this session; this is recorded for follow-up.
+- No secret or database URL is stored in this file. The main push applied the additive T12 migration; no pre-migration backup was recorded.
 - Live checks still need the deployed preview and test-only records: T9, T15, T16, T21, T22, T25, T31, T33, T37 and T38.
 - T30 and T39 remain blocked for the design/data reasons recorded above. Do not alter real payroll, stock, or financial records to force a pass.
