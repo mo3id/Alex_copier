@@ -104,6 +104,36 @@ export function normalizeError(error: unknown): ApiErrorBody {
   };
 }
 
+const REPORT_TIMEOUT_MS = 1500;
+
+/**
+ * Store an unexpected server failure in /error-reports so support can see the
+ * page, the reason code and the request id without the user having to copy
+ * anything (T14). Reporting must never break the response, so every failure
+ * here is swallowed and the write is bounded in time.
+ */
+async function persistErrorReport(body: ApiErrorBody, path: string, action: string): Promise<void> {
+  if (!process.env.DATABASE_URL) return;
+  try {
+    const { prisma } = await import("./prisma");
+    await prisma.errorReport.create({
+      data: {
+        code: body.code,
+        messageAr: body.messageAr,
+        messageEn: body.messageEn,
+        hintAr: body.hintAr,
+        hintEn: body.hintEn,
+        requestId: body.requestId,
+        path,
+        action,
+        details: `تسجيل تلقائي — ${action} ${path}`,
+      },
+    });
+  } catch {
+    // Never let the report itself fail the request.
+  }
+}
+
 /**
  * Wrap a Next.js route handler so an unexpected exception becomes a clean
  * bilingual error instead of Next's generic HTML 500 page.
@@ -116,9 +146,16 @@ export function withApiErrors<Args extends unknown[]>(
       return await handler(...args);
     } catch (error) {
       const body = normalizeError(error);
-      const first = args[0] as { url?: string } | undefined;
+      const first = args[0] as { url?: string; method?: string } | undefined;
       const path = first?.url ? new URL(first.url, "http://localhost").pathname : "unknown";
+      const method = first?.method ?? "GET";
       console.error(`[api-error] ${body.requestId} ${body.code} ${path}`, error);
+      if (body.status >= 500) {
+        await Promise.race([
+          persistErrorReport(body, path, method),
+          new Promise<void>((resolve) => setTimeout(resolve, REPORT_TIMEOUT_MS)),
+        ]);
+      }
       return NextResponse.json(body, { status: body.status });
     }
   };

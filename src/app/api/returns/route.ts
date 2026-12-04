@@ -5,7 +5,6 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { postSaleReturnRefundToTreasury } from "@/lib/sales-treasury";
 import { traceError } from "@/lib/prisma-errors";
-import { postSimpleReturnEffects } from "@/lib/returns-simple";
 import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
 
 interface SimpleReturnItem {
@@ -14,7 +13,7 @@ interface SimpleReturnItem {
   unitPrice: number;
 }
 
-async function createSimpleReturns(body: Record<string, unknown>, actorId: string) {
+async function createSimpleReturns(body: Record<string, unknown>, _actorId: string) {
   const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
   const type = body.type;
   const customerId = typeof body.customerId === "string" ? body.customerId.trim() : "";
@@ -104,25 +103,13 @@ async function createSimpleReturns(body: Record<string, unknown>, actorId: strin
           unitPrice: item.unitPrice,
           total,
           reason,
-          status: "APPROVED",
+          // A new return waits for approval: stock, cash and the customer or
+          // supplier balance only move when someone approves it (T11). The
+          // approval posts the same effects, and reversing it puts them back.
+          status: "PENDING",
           warehouseId: warehouse.id,
         },
       });
-      await postSimpleReturnEffects(
-        tx,
-        {
-          id: row.id,
-          companyId,
-          type,
-          customerId: type === "SALE_RETURN" ? customerId : null,
-          supplierId: type === "PURCHASE_RETURN" ? supplierId : null,
-          productId: item.productId,
-          quantity: item.quantity,
-          total,
-          warehouseId: warehouse.id,
-        },
-        actorId
-      );
       rows.push(row);
     }
     return rows;

@@ -20,6 +20,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { apiErrorMessage } from "@/lib/api-client";
 
 interface Company { id: string; name: string; nameAr?: string; }
 interface Customer { id: string; name: string; }
@@ -315,7 +316,7 @@ export default function ReturnsPage() {
       resetForm();
       refresh();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
-      toastSuccess("تم تسجيل المرتجع بنجاح");
+      toastSuccess("تم تسجيل المرتجع — قيد الانتظار حتى الاعتماد");
     } catch {
       toastError("حدث خطأ أثناء تسجيل المرتجع");
     } finally {
@@ -340,6 +341,31 @@ export default function ReturnsPage() {
     }
   };
 
+  const handleApprove = async (id: string) => {
+    if (
+      !(await confirmAction({
+        message: "اعتماد المرتجع يرحّل حركة المخزون والخزينة ورصيد العميل أو المورد. متابعة؟",
+      }))
+    )
+      return;
+    await handleStatusChange(id, "APPROVED");
+  };
+
+  const handleReject = async (id: string) => {
+    if (!(await confirmAction({ message: "رفض المرتجع يتركه بلا أي أثر على المخزون أو الرصيد. متابعة؟" }))) return;
+    await handleStatusChange(id, "REJECTED");
+  };
+
+  const handleReverse = async (id: string) => {
+    if (
+      !(await confirmAction({
+        message: "عكس اعتماد المرتجع يرجّع المخزون والخزينة ورصيد العميل أو المورد كما كان قبل الاعتماد. متابعة؟",
+      }))
+    )
+      return;
+    await handleStatusChange(id, "REJECTED");
+  };
+
   const handleStatusChange = async (id: string, status: string) => {
     try {
       const res = await fetch(`/api/returns/${id}`, {
@@ -348,8 +374,8 @@ export default function ReturnsPage() {
         body: JSON.stringify({ status }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        toastError(data?.error || "تعذر التحديث");
+        const data = await res.json().catch(() => ({}));
+        toastError(apiErrorMessage(data, t) || "تعذر التحديث");
         return;
       }
       refresh();
@@ -482,6 +508,12 @@ export default function ReturnsPage() {
                         <PrintMenu type="return" id={item.id} />
                         {item.status === "PENDING" && (
                           <>
+                            <button onClick={() => handleApprove(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 transition hover:bg-green-100" title="اعتماد المرتجع (يرحّل المخزون والخزينة والرصيد)">
+                              <BadgeCheck size={14} />
+                            </button>
+                            <button onClick={() => handleReject(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title="رفض المرتجع">
+                              <Ban size={14} />
+                            </button>
                             <button onClick={() => { setEditingReturn(item); }} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
                               <Pencil size={14} />
                             </button>
@@ -489,6 +521,11 @@ export default function ReturnsPage() {
                               <Trash2 size={14} />
                             </button>
                           </>
+                        )}
+                        {item.status === "APPROVED" && (
+                          <button onClick={() => handleReverse(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title="عكس الاعتماد (يرجّع المخزون ورصيد العميل/المورد)">
+                            <Undo2 size={14} />
+                          </button>
                         )}
                       </div>
                     </td>
