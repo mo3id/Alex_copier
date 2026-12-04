@@ -95,7 +95,7 @@ Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull
 
 ## Deployment and live verification
 
-- This branch is `qa-fixes-round5`; PR #2 is still marked draft / do not merge. No merge or production deployment has been performed.
+- Local `main` has been fast-forwarded from the Round 5 branch and includes four new local commits. GitHub PR #2 remains draft/unmerged; no remote push or production deployment has occurred.
 - T12 migration is additive and locally schema-validated. Before applying it to Neon, create and record a Neon backup/branch; that access is not available in this workspace.
 - No secret or database URL is stored in this file. Branch push is held because vercel.json runs `prisma migrate deploy` during the Vercel build and the target database environment is unknown; Neon backup access is unavailable.
 - Live checks still need the deployed preview and test-only records: T9, T15, T16, T21, T22, T25, T31, T33, T37 and T38.
