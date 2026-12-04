@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyServiceRequestAssigned, notifyServiceRequestStatusChanged } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
+import { isFullAccessRole } from "@/lib/permissions";
 import { ownEngineerId } from "@/lib/engineer-scope";
 
 async function getScopedRequest(id: string, user: { id: string; role?: string }) {
@@ -166,8 +167,13 @@ async function DELETE__raw(
     const admin = await requireAuth();
     if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const role = (admin as { role?: string }).role;
-    if (!["GENERAL_MANAGER", "MAINTENANCE_MANAGER"].includes(role ?? "")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Same rule the page uses to show the delete button (full-access roles);
+    // the old stricter list made the button fail with a generic error.
+    if (!isFullAccessRole(role)) {
+      return NextResponse.json(
+        { error: "ليس لديك صلاحية حذف طلب خدمة", code: "FORBIDDEN" },
+        { status: 403 }
+      );
     }
     const { id } = await params;
     const existing = await prisma.serviceRequest.findUnique({ where: { id }, select: { id: true } });
@@ -181,7 +187,8 @@ async function DELETE__raw(
     });
     return NextResponse.json({ message: "Service request deleted" });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to delete service request" }, { status: 500 });
+    traceError("service-requests.delete", error);
+    return NextResponse.json({ error: "تعذر حذف طلب الخدمة بسبب خطأ في الخادم", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 
