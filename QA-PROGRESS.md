@@ -1,0 +1,69 @@
+# QA round 5 — progress (T1-T42)
+
+Branch: `qa-fixes-round5` · Draft PR: https://github.com/mo3id/Alex_copier/pull/2 (do not merge)
+
+| Task | Status | Commit | Type check | Lint | Tests | Build |
+| --- | --- | --- | --- | --- | --- | --- |
+| T1 | done | 5edc12c | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T2 | done | 5edc12c | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T3 | done | 5edc12c | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T4 | done | 5edc12c | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T5 | done | eb3147f | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T6 | done | 6bac408 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T7 | done | 6bac408 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T8 | done | 2b450b5 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T9 | done | 2b450b5 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T10 | done | 0281bb4 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T11 | done | pending-push | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T12 | hold |  |  |  |  |  |
+| T13 | done | 0281bb4 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T14 | done | pending-push | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T15 | done | pending-push | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T16 | blocked |  |  |  |  |  |
+| T17 | done | 8dc1a0d | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T18 | blocked |  |  |  |  |  |
+| T19 | done | adbf1d8 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T20 | done | 6bac408 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T21 | todo |  |  |  |  |  |
+| T22 | todo |  |  |  |  |  |
+| T23 | todo |  |  |  |  |  |
+| T24 | done | 0281bb4 | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T25 | todo |  |  |  |  |  |
+| T26 | todo |  |  |  |  |  |
+| T27 | todo |  |  |  |  |  |
+| T28 | todo |  |  |  |  |  |
+| T29 | todo |  |  |  |  |  |
+| T30 | todo |  |  |  |  |  |
+| T31 | todo |  |  |  |  |  |
+| T32 | todo |  |  |  |  |  |
+| T33 | todo |  |  |  |  |  |
+| T34 | todo |  |  |  |  |  |
+| T35 | done | 8eddd6f | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T36 | todo |  |  |  |  |  |
+| T37 | todo |  |  |  |  |  |
+| T38 | todo |  |  |  |  |  |
+| T39 | todo |  |  |  |  |  |
+| T40 | done | 8dc1a0d | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T41 | done | 8eddd6f | pass | pass | pass | not run locally (OOM), Vercel preview |
+| T42 | done | 5edc12c | pass | pass | pass | not run locally (OOM), Vercel preview |
+
+## Notes
+
+- T19: the real cause was a hard-coded role list for the new-request button (accountant and HR manager were left out). It now uses the full-access role rule.
+- T18: the products form already warns on a duplicate name per company (existing code). The duplicate 307 rows are existing data. Nothing more to change without an owner decision (block or warn).
+- T17: 527 products vs 546 stock rows is expected, because one product can sit in several warehouses. The card is relabelled "أرصدة المخزون (منتج × مستودع)" to say so.
+- T40: already implemented in main. The UI asks to type the company name and the server checks the same name (`isConfirmationValid`). No change needed.
+- T35: the verify button was failing on a deliberate rule (the collector cannot verify their own settlement, 403 SELF_VERIFICATION_NOT_ALLOWED). The generic message came from the T7 bug. The reason now shows, and the button is replaced by a note for the collector.
+- T41: the server already returned DUPLICATE_PHONE with an Arabic message. The generic text was the T7 bug, now fixed.
+- T7 was the root cause of many "generic error" findings: routes returning a hand-written `{error, code}` body collapsed into "حدث خطأ غير متوقع". Fixed once, in `lib/client-errors.ts`.
+- T11: a return is now created as `PENDING` and posts nothing. Stock, cash, settlement and the customer/supplier balance move on approval (`PUT /api/returns/[id]` status APPROVED), and "عكس الاعتماد" puts them back by rejecting it. Order-linked returns (created from a sales invoice) still post on creation, because their posting logic is different and needs its own review.
+- T14: every API route already runs through `withApiErrors`. Unexpected 5xx failures are now also written to `/error-reports` automatically with the path, the method, the reason code and the request id, so the page shows the failure without the user copying anything. Expected 4xx answers are not logged as reports.
+- T15: supplier delete already refuses with clear reasons (`HAS_PURCHASE_ORDERS`, `HAS_SUPPLIER_TRANSACTIONS`) and the page now shows them through the shared error helper. Creating a full purchase order (stock + supplier balance) still needs a live test on the preview, because there is no database here.
+- T12 stays on hold until the owner agrees to a Neon migration (it needs a counter table or new columns for sequential numbers).
+- T16 needs a live re-test: the code already filters `quantity < 0`.
+
+## How to continue
+
+1. Copy the vault entry "GitHub token Alex_copier" to a file with `tools vault write-file`, then push with a `GIT_ASKPASS` script. Never change the git remote.
+2. `npm ci` in the clone, then `npx tsc --noEmit`, `npx eslint src tests`, `npx vitest run` as separate calls (each takes 1-1.5 min). `next build` runs out of memory locally, so the Vercel preview is the build check.
+3. One task at a time, update its row here, and only then move on.
