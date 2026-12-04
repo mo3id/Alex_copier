@@ -1409,7 +1409,7 @@ export default function SalesPage() {
               <label className="block text-sm font-medium text-slate-700">{t("sales.category")}</label>
               <select value={interForm.categoryId} onChange={(e) => setInterForm({ ...interForm, categoryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">{t("sales.noCategory")}</option>
-                {salesCategories.filter((c) => !interForm.toCompanyId || c.companyId === interForm.toCompanyId).map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                {salesCategories.filter((c, i, all) => (!interForm.toCompanyId || c.companyId === interForm.toCompanyId) && (interForm.toCompanyId || all.findIndex((o) => o.name === c.name) === i)).map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
             </div>
             <div className="space-y-1.5">

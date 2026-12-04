@@ -30,3 +30,27 @@ Demo login accounts stay until launch: remove them before launch.
 | Payroll off-cycle run (scopeKey migration, `EMP:`/`DEPT:` bug fix, preview/confirm UI + scope selector, duplicate/totals tests) | done | 2d66bf0 + 6eb7db7 + round6-cont | pass | pass | pass | pass |
 | Investor 0% ownership allowed with warning (POST + PUT warning, profit distribution 0% safe, tests) | done | 2d66bf0 + round6-cont | pass | pass | pass | pass |
 | Guides page updated for global VAT, off-cycle payroll, PO numbers, 0% investor | done | round6-cont | pass | pass | pass | pass |
+
+---
+
+# QA round 7 (dashboard and its numbers) progress
+
+Branch: `qa-fixes-round7-dashboard`, based on `origin/main` (741d66e), which already contains all of `qa-fixes-round6` (PR #3 content, both migrations) plus one later commit. Not merged; waiting for Momen's review.
+New migration: `20261204200000_product_min_stock` (adds nullable `Product.minStock`, additive).
+
+| Task | Status | Notes | Type check | Lint | Tests | Build |
+| --- | --- | --- | --- | --- | --- | --- |
+| T1 confirmed collections | done | POSTED IN RECEIPT vouchers of customers/contracts/invoice payments, net of reversals; investor, settlement, employee, supplier excluded | pass | pass | pass | pass |
+| T2 internal sale | done | DELETE /api/sales/intercompany/[id] with full reversal (stock, debt, payments, journals); button shown; internal price must be > 0 (UI + API) | pass | pass | pass | pass |
+| T3 service request delete | done | API role rule aligned with the page (full-access roles); Arabic 403 and 500 messages | pass | pass | pass | pass |
+| T4 replacement invoice in sales | done (a); (b) not reproducible | dashboard and sales page total are net of trade-in; list and filter already use orderDate | pass | pass | pass | pass |
+| T5 returns page | done | counts/values approved only, separate rejected card, RET- fallback instead of raw id | pass | pass | pass | pass |
+| T6 low stock | done | per-product minStock (API), low = 1..min (default 5), filters low/out, alert links to /inventory?filter=low; product form field not added | pass | pass | pass | pass |
+| T7 dashboard links | done | ?scope= filters, machines ?status=service, quick actions open forms (?add=1), request company from customer | pass | pass | pass | pass |
+| T8 investors | partly | monthly profit accrues even at 0% ownership. NOT done: expense-to-investor link, auto-refresh of open statement, distribution delete, test treasury | pass | pass | pass | pass |
+| T9 contracts | done | Arabic error, paid capped to value, "not started" status and not counted active, cancel text | pass | pass | pass | pass |
+| T10 resolve request | partly | needs engineer, confirm, reopen. No resolution note field (no column) | pass | pass | pass | pass |
+| T11 sales forms | partly | duplicate categories removed. NOT done: product list paging, zero-tier price warning | pass | pass | pass | pass |
+| T12 negative stock report | done | sum-of-units card removed, hint reworded, zero-cost warning | pass | pass | pass | pass |
+
+Known failing test on base (not from this branch): `tests/api/returns-simple.test.ts` "records a new sale return as pending" fails on origin/main too.
