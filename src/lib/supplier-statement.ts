@@ -26,6 +26,7 @@ import { esc } from "@/lib/html-escape";
 import { getJumlaSupplierLedger } from "@/lib/jumla-suppliers-ledger";
 
 export interface PurchaseOrderLite {
+  orderNumber?: string | null;
   id: string;
   supplierId: string;
   companyId?: string;
@@ -257,9 +258,9 @@ export function buildSupplierStatement(
         kind: "PURCHASE" as const,
         id: o.id,
         date: o.orderDate || o.createdAt,
-        docNumber: o.id.slice(0, 8),
+        docNumber: o.orderNumber || o.id.slice(0, 8),
         docType: "فاتورة مشتريات",
-        label: `${o.notes || `فاتورة شراء #${o.id.slice(0, 8)}`} (${payTag})${(o.discountAmount || 0) > 0 ? ` — بعد خصم ${o.discountAmount}` : ""}`,
+        label: `${o.notes || `فاتورة شراء ${o.orderNumber || `#${o.id.slice(0, 8)}`}`} (${payTag})${(o.discountAmount || 0) > 0 ? ` — بعد خصم ${o.discountAmount}` : ""}`,
         debit: 0,
         credit: o.total || 0,
         status: o.status,

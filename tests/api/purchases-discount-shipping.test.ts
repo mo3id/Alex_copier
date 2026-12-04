@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/document-number", () => ({ nextDocumentNumber: async () => "PO-2026-000001" }));
 
 // Stateful in-memory fake: test data only, no database.
 const mocks = vi.hoisted(() => {

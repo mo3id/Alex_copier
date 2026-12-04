@@ -12,6 +12,7 @@ export interface PurchasePaymentPo {
   companyId: string;
   orderDate: Date | string | null;
   invoiceNumber: string | null;
+  orderNumber?: string | null;
   total: number;
   paymentMethod: string;
   paidAmount: number;
@@ -56,6 +57,8 @@ export async function syncPurchasePayment(
   const active = po.status !== "CANCELLED" && po.status !== "DRAFT";
   const wanted = active ? Math.max(0, Math.min(Number(po.paidAmount) || 0, Number(po.total) || 0)) : 0;
   const shortId = po.id.slice(0, 8);
+  // Human document number: the sequential PO number, else the supplier invoice number, else the short id.
+  const poRef = po.orderNumber || po.invoiceNumber || `PO-${shortId.toUpperCase()}`;
   const spData = {
     supplierId: po.supplierId,
     companyId: po.companyId || null,
@@ -63,8 +66,8 @@ export async function syncPurchasePayment(
     amount: wanted,
     paymentDate: po.orderDate ? new Date(po.orderDate) : new Date(),
     paymentMethod: po.paymentMethod === "CASH" ? "كاش" : "دفعة مع فاتورة شراء",
-    docNumber: `PO-${shortId}`,
-    notes: po.paymentMethod === "CASH" ? `سداد نقدي مع فاتورة شراء #${shortId}` : `دفعة مع فاتورة شراء #${shortId}`,
+    docNumber: po.orderNumber || `PO-${shortId}`,
+    notes: po.paymentMethod === "CASH" ? `سداد نقدي مع فاتورة شراء ${poRef}` : `دفعة مع فاتورة شراء ${poRef}`,
   };
 
   const existingSp = await tx.supplierPayment.findUnique({ where: { purchaseOrderId: po.id } }).catch(() => null);
@@ -102,7 +105,7 @@ export async function syncPurchasePayment(
     voucherType: "PAYMENT",
     amount: wanted,
     transactionDate: spData.paymentDate,
-    description: `دفعة فاتورة شراء ${po.invoiceNumber ? `#${po.invoiceNumber}` : `#${shortId}`}`,
+    description: `دفعة فاتورة شراء ${poRef}`,
     partyType: "SUPPLIER",
     supplierId: po.supplierId,
     supplierPaymentId: sp.id,

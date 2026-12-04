@@ -1,3 +1,4 @@
+import { nextDocumentNumber } from "@/lib/document-number";
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -151,8 +152,11 @@ async function POST__raw(request: Request) {
     const payment = normalizePurchasePayment({ paymentMethod: rawPaymentMethod, paidAmount: rawPaidAmount, total });
 
     const purchaseOrder = await prisma.$transaction(async (tx) => {
+      // Sequential PO-YYYY-NNNNNN per company (older orders keep their numbers).
+      const orderNumber = await nextDocumentNumber(tx, "PURCHASE", new Date(), String(data.companyId));
       const created = await tx.purchaseOrder.create({
         data: {
+          orderNumber,
           companyId: data.companyId,
           supplierId: data.supplierId,
           invoiceNumber: invoiceNumber || null,

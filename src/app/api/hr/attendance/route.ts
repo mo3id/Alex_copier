@@ -8,6 +8,18 @@ import {
   findEmployeeForActor,
 } from "@/lib/services/hr/company-scope";
 import { companyScopeFilter } from "@/lib/company-scope";
+import { parseEgyptDateTimeLocal } from "@/lib/datetime";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}/;
+
+/** Calendar day (YYYY-MM-DD) as a UTC-midnight key, independent of server timezone. */
+function dayKey(dateStr: string): Date | null {
+  const m = DAY_RE.exec(String(dateStr));
+  if (!m) return null;
+  const d = new Date(`${m[0]}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
 
 async function GET__raw(request: Request) {
   try {
@@ -38,10 +50,12 @@ async function GET__raw(request: Request) {
     if (employeeId) where.employeeId = employeeId;
 
     if (dateStr) {
-      const d = new Date(dateStr);
-      const startOfDay = new Date(d.setHours(0, 0, 0, 0));
-      const endOfDay = new Date(d.setHours(23, 59, 59, 999));
-      where.date = { gte: startOfDay, lte: endOfDay };
+      // The Africa/Cairo calendar day. It also contains the UTC-midnight key
+      // manual records are stored under, so old and new rows both show up.
+      const m = DAY_RE.exec(dateStr);
+      if (!m) return NextResponse.json({ error: "تاريخ غير صالح", code: "INVALID_DATE" }, { status: 400 });
+      const startOfDay = parseEgyptDateTimeLocal(`${m[0]}T00:00`);
+      where.date = { gte: startOfDay, lt: new Date(startOfDay.getTime() + DAY_MS) };
     } else if (startDateStr && endDateStr) {
       where.date = {
         gte: new Date(startDateStr),
@@ -95,14 +109,24 @@ async function POST__raw(request: Request) {
     const employee = await findEmployeeForActor(actor, employeeId);
     if (!employee) return employeeNotInCompanyResponse();
 
-    const date = new Date(dateStr);
-    date.setHours(0, 0, 0, 0);
+    const date = dayKey(dateStr);
+    if (!date) return NextResponse.json({ error: "تاريخ غير صالح", code: "INVALID_DATE" }, { status: 400 });
+    const inAt = firstIn ? new Date(firstIn) : null;
+    const outAt = lastOut ? new Date(lastOut) : null;
+    if ((inAt && Number.isNaN(inAt.getTime())) || (outAt && Number.isNaN(outAt.getTime()))) {
+      return NextResponse.json({ error: "وقت الحضور أو الانصراف غير صالح", code: "INVALID_TIME" }, { status: 400 });
+    }
+    if (inAt && outAt && outAt.getTime() < inAt.getTime()) {
+      return NextResponse.json({ error: "وقت الانصراف قبل وقت الحضور", code: "OUT_BEFORE_IN" }, { status: 400 });
+    }
+    const workedMinutes = inAt && outAt ? Math.floor((outAt.getTime() - inAt.getTime()) / 60000) : undefined;
 
     const record = await prisma.dailyAttendanceRecord.upsert({
       where: { employeeId_date: { employeeId, date } },
       update: {
-        firstIn: firstIn ? new Date(firstIn) : undefined,
-        lastOut: lastOut ? new Date(lastOut) : undefined,
+        firstIn: inAt ?? undefined,
+        lastOut: outAt ?? undefined,
+        ...(workedMinutes !== undefined ? { workedMinutes } : {}),
         status: status || "PRESENT",
         isManual: true,
         notes: notes || null,
@@ -110,8 +134,9 @@ async function POST__raw(request: Request) {
       create: {
         employeeId,
         date,
-        firstIn: firstIn ? new Date(firstIn) : null,
-        lastOut: lastOut ? new Date(lastOut) : null,
+        firstIn: inAt,
+        lastOut: outAt,
+        workedMinutes: workedMinutes ?? 0,
         status: status || "PRESENT",
         isManual: true,
         notes: notes || null,

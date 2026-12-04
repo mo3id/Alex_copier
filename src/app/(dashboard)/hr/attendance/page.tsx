@@ -1,5 +1,6 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
 import { useCallback, useEffect, useState, useTransition, useMemo } from "react";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -28,10 +29,10 @@ interface AttendanceRecord {
   date: string;
   firstIn?: string | null;
   lastOut?: string | null;
-  workMinutes: number;
+  workedMinutes?: number;
   lateMinutes: number;
-  earlyLeaveMinutes: number;
-  overtimeMinutes: number;
+  earlyLeaveMin: number;
+  overtimeMin: number;
   status: string;
   isManual: boolean;
   notes?: string | null;
@@ -42,7 +43,7 @@ export default function AttendancePage() {
   const { t, dir, locale } = useI18n();
   const { success: toastSuccess, error: toastError } = useToast();
 
-  const [date, setDate] = useState<string>(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState<string>(formatEgyptDateISO(new Date()));
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +59,7 @@ export default function AttendancePage() {
 
   const [formData, setFormData] = useState({
     employeeId: "",
-    date: new Date().toISOString().split("T")[0],
+    date: formatEgyptDateISO(new Date()),
     inTime: "09:00",
     outTime: "17:00",
     status: "PRESENT",
@@ -333,7 +334,7 @@ export default function AttendancePage() {
                       <span dir="ltr">{formatTime(rec.lastOut)}</span>
                     </td>
                     <td className="p-3 text-gray-900 font-semibold">
-                      {(rec.workMinutes / 60).toFixed(1)} {t("hr.attendance.hours")}
+                      {Number.isFinite(rec.workedMinutes) && (rec.workedMinutes ?? 0) > 0 ? `${((rec.workedMinutes ?? 0) / 60).toFixed(1)} ${t("hr.attendance.hours")}` : "—"}
                     </td>
                     <td className="p-3">
                       {rec.lateMinutes > 0 ? (

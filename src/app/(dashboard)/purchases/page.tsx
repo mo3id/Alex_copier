@@ -40,7 +40,7 @@ interface PurchaseItem { id: string; productId: string; quantity: number; unitPr
 interface PurchaseOrder {
   id: string; companyId: string; supplierId: string; status: string; total: number; notes: string | null;
   orderDate: string; createdAt: string; supplier: Supplier; company?: Company; items: PurchaseItem[];
-  paymentMethod?: string; paymentStatus?: string; paidAmount?: number; invoiceNumber?: string | null;
+  paymentMethod?: string; paymentStatus?: string; paidAmount?: number; invoiceNumber?: string | null; orderNumber?: string | null;
   discountType?: string | null; discountValue?: number; discountAmount?: number; shippingCost?: number; shippingTreasuryId?: string | null; paymentTreasuryId?: string | null;
 }
 interface ItemRow { productId: string; quantity: string; unitPrice: string; }
@@ -137,7 +137,7 @@ export default function PurchasesPage() {
   const [supplierFilter, setSupplierFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
+  const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
   const [treasuries, setTreasuries] = useState<{ id: string; name: string; companyId: string | null }[]>([]);
   const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "" }]);
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
@@ -206,7 +206,7 @@ export default function PurchasesPage() {
 
   const openCreateOrder = () => {
     setEditingId(null);
-    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
+    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
     setItemRows([{ productId: "", quantity: "", unitPrice: "" }]);
     setPriceHistory({});
     setPriceHistoryLoading({});
@@ -262,7 +262,7 @@ export default function PurchasesPage() {
       t("common.date"),
     ],
     rows: filtered.map((order) => [
-      order.invoiceNumber || displayOrderReference(order.id, "PO"),
+      order.orderNumber || order.invoiceNumber || displayOrderReference(order.id, "PO"),
       order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
       order.supplier.name,
       STATUS_LABELS[order.status] || order.status,
@@ -421,7 +421,7 @@ export default function PurchasesPage() {
 
   const resetOrderForm = () => {
     submitIdempotencyRef.current = null;
-    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "RECEIVED", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
+    setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: new Date().toISOString().slice(0, 10), paymentMethod: "CASH", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
     setItemRows([{ productId: "", quantity: "", unitPrice: "" }]);
     setEditingId(null);
     setShowForm(false);
@@ -1152,7 +1152,7 @@ export default function PurchasesPage() {
               <tbody className="divide-y divide-gray-200">
                 {paged.map((order) => (
                   <tr key={order.id} className="hover:bg-gray-50">
-                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{order.invoiceNumber || displayOrderReference(order.id, "PO")}</span></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{order.orderNumber || order.invoiceNumber || displayOrderReference(order.id, "PO")}</span></td>
                     <td className="px-4 py-3 text-sm">{order.company?.name || companies.find(c => c.id === order.companyId)?.name || "—"}</td>
                     <td className="px-4 py-3 text-sm">{order.supplier?.name || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3">
@@ -1311,7 +1311,7 @@ export default function PurchasesPage() {
               </div>
               <div>
                 <p className="text-xs text-gray-500">{t("purchases.orderNumber")}</p>
-                <p className="text-sm font-medium">{viewingOrder.invoiceNumber || displayOrderReference(viewingOrder.id, "PO")}</p>
+                <p className="text-sm font-medium">{viewingOrder.orderNumber || viewingOrder.invoiceNumber || displayOrderReference(viewingOrder.id, "PO")}</p>
               </div>
               <div>
                 <p className="text-xs text-gray-500">{t("common.date")}</p>

@@ -171,7 +171,7 @@ async function GET__raw(request: Request) {
       invoiceData = {
         type: "purchase",
         id: order.id,
-        referenceNumber: order.invoiceNumber || displayOrderReference(order.id, "PO"),
+        referenceNumber: order.orderNumber || order.invoiceNumber || displayOrderReference(order.id, "PO"),
         date: order.orderDate?.toISOString() || order.createdAt.toISOString(),
         companyName: order.company?.name || "الشركة",
         companyAddress: order.company?.address || undefined,

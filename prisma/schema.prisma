@@ -906,6 +906,8 @@ model PurchaseOrder {
   companyId       String
   supplierId      String
   invoiceNumber   String?
+  /// Sequential PO-YYYY-NNNNNN per company. Null on orders created before it existed (never renumbered).
+  orderNumber     String?             @unique
   clientRequestId String?
   status          PurchaseOrderStatus @default(DRAFT)
   total           Float               @default(0)

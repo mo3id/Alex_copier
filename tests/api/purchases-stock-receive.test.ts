@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/document-number", () => ({ nextDocumentNumber: async () => "PO-2026-000001" }));
 
 const mocks = vi.hoisted(() => {
   const db = {
