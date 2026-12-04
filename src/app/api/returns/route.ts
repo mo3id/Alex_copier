@@ -13,7 +13,7 @@ interface SimpleReturnItem {
   unitPrice: number;
 }
 
-async function createSimpleReturns(body: Record<string, unknown>, _actorId: string) {
+async function createSimpleReturns(body: Record<string, unknown>) {
   const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
   const type = body.type;
   const customerId = typeof body.customerId === "string" ? body.customerId.trim() : "";
@@ -175,7 +175,7 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
     if (Array.isArray(body.items)) {
-      return await createSimpleReturns(body as Record<string, unknown>, actor.id);
+      return await createSimpleReturns(body as Record<string, unknown>);
     }
 
     const { type, salesOrderId, salesOrderItemId, quantity, reason } = body;

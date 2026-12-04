@@ -85,7 +85,7 @@ describe("simplified returns", () => {
     mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt9" });
   });
 
-  it("posts a sale return to stock, cash, customer debt and a subtraction settlement", async () => {
+  it("records a new sale return as pending and posts nothing until approval", async () => {
     const res = await POST(
       jsonReq("http://localhost/api/returns", "POST", {
         companyId: "c1",
@@ -97,31 +97,19 @@ describe("simplified returns", () => {
     );
 
     expect(res.status).toBe(201);
-    expect(mocks.db.warehouseInventory.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { quantity: { increment: 2 } } })
+    expect(mocks.db.returnTransaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "PENDING", warehouseId: "w1" }) })
     );
-    expect(mocks.db.stockMovement.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ movementType: "SALE_RETURN_IN" }) })
-    );
-    expect(mocks.db.account.update).toHaveBeenCalledWith({
-      where: { id: "acc1" },
-      data: { balance: { decrement: 100 } },
-    });
-    expect(mocks.db.settlement.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ settlementNumber: "RET-rt1", direction: "SUBTRACTION", status: "VERIFIED" }),
-      })
-    );
-    expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { balance: { decrement: 100 } } })
-    );
-    expect(mocks.db.customer.update).toHaveBeenCalledWith({
-      where: { id: "cu1" },
-      data: { remainingDebt: 100 },
-    });
+    // Nothing moves before someone approves it (T11).
+    expect(mocks.db.warehouseInventory.upsert).not.toHaveBeenCalled();
+    expect(mocks.db.stockMovement.create).not.toHaveBeenCalled();
+    expect(mocks.db.account.update).not.toHaveBeenCalled();
+    expect(mocks.db.settlement.create).not.toHaveBeenCalled();
+    expect(mocks.db.customerLedger.upsert).not.toHaveBeenCalled();
+    expect(mocks.db.customer.update).not.toHaveBeenCalled();
   });
 
-  it("posts a purchase return out of stock, into cash and against the supplier payable", async () => {
+  it("records a new purchase return as pending and posts nothing until approval", async () => {
     const res = await POST(
       jsonReq("http://localhost/api/returns", "POST", {
         companyId: "c1",
@@ -132,6 +120,48 @@ describe("simplified returns", () => {
     );
 
     expect(res.status).toBe(201);
+    expect(mocks.db.returnTransaction.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "PENDING" }) })
+    );
+    expect(mocks.db.warehouseInventory.update).not.toHaveBeenCalled();
+    expect(mocks.db.stockMovement.create).not.toHaveBeenCalled();
+    expect(mocks.db.account.update).not.toHaveBeenCalled();
+    expect(mocks.db.supplierPayment.create).not.toHaveBeenCalled();
+    expect(mocks.db.settlement.create).not.toHaveBeenCalled();
+  });
+
+  it("approving a purchase return posts it out of stock, into cash and against the supplier payable", async () => {
+    const res = await POST(
+      jsonReq("http://localhost/api/returns", "POST", {
+        companyId: "c1",
+        type: "PURCHASE_RETURN",
+        supplierId: "su1",
+        items: [{ productId: "p1", quantity: 3, unitPrice: 20 }],
+      })
+    );
+    expect(res.status).toBe(201);
+
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({
+      id: "rt1",
+      companyId: "c1",
+      type: "PURCHASE_RETURN",
+      customerId: null,
+      supplierId: "su1",
+      productId: "p1",
+      quantity: 3,
+      total: 60,
+      status: "PENDING",
+      warehouseId: "w1",
+      salesOrderId: null,
+      purchaseOrderId: null,
+    });
+
+    const approved = await PUT(
+      jsonReq("http://localhost/api/returns/rt1", "PUT", { status: "APPROVED" }),
+      { params: Promise.resolve({ id: "rt1" }) }
+    );
+
+    expect(approved.status).toBe(200);
     expect(mocks.db.warehouseInventory.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { quantity: 7 } })
     );
@@ -150,16 +180,26 @@ describe("simplified returns", () => {
     );
   });
 
-  it("refuses a purchase return that would take stock below zero", async () => {
+  it("refuses approval of a purchase return that would take stock below zero", async () => {
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 1 });
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({
+      id: "rt9",
+      companyId: "c1",
+      type: "PURCHASE_RETURN",
+      customerId: null,
+      supplierId: "su1",
+      productId: "p1",
+      quantity: 5,
+      total: 100,
+      status: "PENDING",
+      warehouseId: "w1",
+      salesOrderId: null,
+      purchaseOrderId: null,
+    });
 
-    const res = await POST(
-      jsonReq("http://localhost/api/returns", "POST", {
-        companyId: "c1",
-        type: "PURCHASE_RETURN",
-        supplierId: "su1",
-        items: [{ productId: "p1", quantity: 5, unitPrice: 20 }],
-      })
+    const res = await PUT(
+      jsonReq("http://localhost/api/returns/rt9", "PUT", { status: "APPROVED" }),
+      { params: Promise.resolve({ id: "rt9" }) }
     );
 
     expect(res.status).toBe(409);
