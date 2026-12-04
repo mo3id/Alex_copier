@@ -277,6 +277,7 @@ export interface DashboardPayload {
     machinesInService: number;
   };
   machineStatuses: MachineStatusCounts;
+  showCompanyPerformance?: boolean;
   companies: CompanyPerformance[];
   alerts: DashboardAlert[];
   recentRequests: RecentRequestView[];

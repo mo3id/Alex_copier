@@ -118,7 +118,7 @@
     "serviceQueue": "Service queue",
     "loadingDashboard": "Opening your dashboard...",
     "maintenanceStatus": "Maintenance status",
-    "machinesInService": "Devices in service",
+    "machinesInService": "Devices under maintenance or inspection",
     "updatedAt": "Updated",
     "engineer": "Technician",
     "assignedOpen": "Assigned (open)",
@@ -350,7 +350,7 @@
       "total": "Total Machines",
       "sold": "Sold",
       "inWarehouse": "In Warehouse",
-      "underMaintenance": "Under Maintenance"
+      "underMaintenance": "Under Maintenance / Inspection"
     }
   },
   "replacement": {
@@ -671,7 +671,7 @@
       "active": "Active Contracts",
       "expiringSoon": "Expiring in 30 Days",
       "activeValue": "Active Contracts Value",
-      "noValuesEntered": "No contract values entered yet"
+      "noValuesEntered": "No active contracts with a recorded value"
     }
   },
   "purchases": {

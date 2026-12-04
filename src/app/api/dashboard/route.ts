@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { canViewPage } from "@/lib/permissions-server";
 import { LOW_STOCK_THRESHOLD } from "@/lib/notifications";
 import {
   OPEN_REQUEST_STATUSES,
@@ -190,6 +191,11 @@ async function GET__raw() {
       })
     );
 
+    const perms = (user as { permissions?: Parameters<typeof canViewPage>[0] }).permissions;
+    // Without a resolved permission set (never the case in production) fail open
+    // only for the page the caller already passed: dashboard.
+    const showCompanyPerformance = perms ? canViewPage(perms, "companies") : true;
+
     const payload = {
       role: userRole,
       view: "MANAGEMENT" as const,
@@ -204,7 +210,9 @@ async function GET__raw() {
         machinesInService: machinesInService(machineStatuses),
       },
       machineStatuses,
-      companies: buildCompanyPerformance(companies, financeByCompany),
+      // T3: company revenue is only for roles that may open the companies page.
+      showCompanyPerformance,
+      companies: showCompanyPerformance ? buildCompanyPerformance(companies, financeByCompany) : [],
       alerts: buildAlerts({
         urgentRequests,
         unassignedRequests,

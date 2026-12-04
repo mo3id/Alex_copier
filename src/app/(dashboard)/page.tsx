@@ -270,7 +270,7 @@ export default function Dashboard() {
   return (
     <div dir="rtl">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
-        <h1 className="text-2xl font-bold">{t("dashboard.title")}</h1>
+        <span />
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs text-gray-400">
             {t("dashboard.updatedAt")}:{" "}
@@ -354,7 +354,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {!isEngineerView && (
+      {!isEngineerView && data.showCompanyPerformance !== false && (
         <div className="bg-white rounded-xl shadow-md p-6 mb-8">
           <h2 className="text-lg font-semibold mb-4">
             {t("dashboard.monthlyPerformance")}

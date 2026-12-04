@@ -159,7 +159,7 @@ export default function MachinesPage() {
     total: machines.length,
     sold: machines.filter((m) => m.currentStatus === "SOLD").length,
     inWarehouse: machines.filter((m) => m.currentStatus === "IN_WAREHOUSE").length,
-    underMaintenance: machines.filter((m) => m.currentStatus === "UNDER_MAINTENANCE").length,
+    underMaintenance: machines.filter((m) => m.currentStatus === "UNDER_MAINTENANCE" || m.currentStatus === "UNDER_INSPECTION").length,
   };
 
   const exportMachines = () => ({

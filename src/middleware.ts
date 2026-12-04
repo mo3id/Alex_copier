@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { isBlockedForRole } from "@/lib/route-access";
 
 export async function middleware(request: NextRequest) {
   const secureCookie = request.nextUrl.protocol === "https:";
@@ -29,6 +30,11 @@ export async function middleware(request: NextRequest) {
   // ويتحقق من ذلك في tests/api/route-auth-matrix.test.ts لكل method في كل route.
   if (!token) {
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // T42: owner-mandated hard block, enforced before any page renders.
+  if (isBlockedForRole((token as { role?: string }).role, pathname)) {
+    return NextResponse.redirect(new URL("/unauthorized", request.url));
   }
 
   return NextResponse.next();

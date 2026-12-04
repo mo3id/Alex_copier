@@ -118,7 +118,7 @@
     "serviceQueue": "طابور الصيانة",
     "loadingDashboard": "جاري فتح لوحة التحكم...",
     "maintenanceStatus": "حالة الصيانة",
-    "machinesInService": "أجهزة تحت الصيانة",
+    "machinesInService": "أجهزة تحت الصيانة أو الفحص",
     "updatedAt": "آخر تحديث",
     "engineer": "الفني",
     "assignedOpen": "مسندة (مفتوحة)",
@@ -343,7 +343,7 @@
       "total": "إجمالي الماكينات",
       "sold": "مباع",
       "inWarehouse": "في المستودع",
-      "underMaintenance": "تحت الصيانة"
+      "underMaintenance": "تحت الصيانة أو الفحص"
     }
   },
   "replacement": {
@@ -664,7 +664,7 @@
       "active": "عقود نشطة",
       "expiringSoon": "تنتهي خلال 30 يوم",
       "activeValue": "قيمة العقود النشطة",
-      "noValuesEntered": "لم تُدخل قيم العقود بعد"
+      "noValuesEntered": "لا توجد عقود نشطة بقيمة مسجلة"
     }
   },
   "purchases": {
