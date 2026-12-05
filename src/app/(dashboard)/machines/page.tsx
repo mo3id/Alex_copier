@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -25,6 +27,7 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Machine {
   id: string;
@@ -190,7 +193,7 @@ export default function MachinesPage() {
       m.isColor ? t("common.yes") : t("common.no"),
       STATUS_LABELS[m.currentStatus] || m.currentStatus,
       m.purchasePrice != null ? String(m.purchasePrice) : "",
-      m.purchaseDate ? new Date(m.purchaseDate).toISOString().slice(0, 10) : "",
+      m.purchaseDate ? formatEgyptDateISO(m.purchaseDate) : "",
       m.currentOwner?.name || "",
     ]),
   });
@@ -203,7 +206,7 @@ export default function MachinesPage() {
       model: machine.model || "",
       isColor: Boolean(machine.isColor),
       paperSize: machine.paperSize || "A4",
-      purchaseDate: machine.purchaseDate ? new Date(machine.purchaseDate).toISOString().slice(0, 10) : "",
+      purchaseDate: machine.purchaseDate ? formatEgyptDateISO(machine.purchaseDate) : "",
       purchasePrice: machine.purchasePrice != null ? String(machine.purchasePrice) : "",
       notes: machine.notes || "",
       currentOwnerId: machine.currentOwnerId || "",
@@ -597,7 +600,7 @@ export default function MachinesPage() {
                     {selected.contracts.length ? <div className="space-y-2">{selected.contracts.map(({ id, contract }) => <Link key={id} href={`/contracts?focus=${contract.id}`} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm hover:bg-slate-100"><span className="font-medium text-blue-600">{contract.contractNumber}</span><span>{contract.status} · {date(contract.endDate)}</span></Link>)}</div> : <Empty text={t("machineDetails.noContracts")} />}
                   </Panel>
                   <Panel title={t("machineDetails.meter")}>
-                    {selected.meterReadings.length ? <div className="space-y-2">{selected.meterReadings.slice(0, 5).map(reading => <div key={reading.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium">{reading.reading.toLocaleString()}</span><span>{date(reading.readingDate)} · {reading.source}</span></div>)}</div> : <Empty text={t("machineDetails.noMeters")} />}
+                    {selected.meterReadings.length ? <div className="space-y-2">{selected.meterReadings.slice(0, 5).map(reading => <div key={reading.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium">{formatNumberAr(reading.reading)}</span><span>{date(reading.readingDate)} · {reading.source}</span></div>)}</div> : <Empty text={t("machineDetails.noMeters")} />}
                   </Panel>
                 </section>
 

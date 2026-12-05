@@ -19,7 +19,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
-import { getEgyptDateTimeLocal, formatEgyptDateTime } from "@/lib/datetime";
+import { getEgyptDateTimeLocal, formatEgyptDateTime,  formatEgyptDateISO } from "@/lib/datetime";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -295,7 +295,7 @@ export default function WorkshopPage() {
       t("workshop.movements.receivedAt"),
     ],
     rows: filteredMovements.map((m) => [
-      m.date ? new Date(m.date).toISOString().slice(0, 10) : "",
+      m.date ? formatEgyptDateISO(m.date) : "",
       m.engineerName || m.engineer?.name || "",
       m.customerName || m.customer?.name || "",
       m.description || "",

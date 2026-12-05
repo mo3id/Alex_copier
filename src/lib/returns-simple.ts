@@ -109,7 +109,7 @@ export async function postSimpleReturnEffects(
     direction: isSale ? "OUT" : "IN",
     voucherType: isSale ? "PAYMENT" : "RECEIPT",
     amount: ret.total,
-    description: `${isSale ? "Sales return refund" : "Purchase return refund"} (${ref})`,
+    description: `${isSale ? "رد مبلغ مرتجع مبيعات" : "رد مبلغ مرتجع مشتريات"} (${ret.returnNumber || ref})`,
     partyType: "SETTLEMENT",
     settlementId: settlement.id,
     createdBy: actorId,
@@ -210,7 +210,12 @@ export async function reverseSimpleReturnEffects(
       select: { id: true, isDeleted: true, reversedTransactionId: true },
     });
     if (treasuryTx && !treasuryTx.isDeleted && !treasuryTx.reversedTransactionId) {
-      await reverseTreasuryTransaction(tx, treasuryTx.id, actorId, `Reverse ${ref}`);
+      await reverseTreasuryTransaction(
+        tx,
+        treasuryTx.id,
+        actorId,
+        `عكس رد مبلغ مرتجع ${ret.returnNumber || ref}`,
+      );
     }
     await tx.supplierPayment.deleteMany({ where: { docNumber: legacySettlement.settlementNumber } });
     await tx.settlement.delete({ where: { id: legacySettlement.id } });

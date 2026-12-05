@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
+
 import { useEffect, useState } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
@@ -22,6 +24,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { hasEnteredContractValues, sumActiveContractValue } from "@/lib/contract-metrics";
+import { formatNumberAr } from "@/lib/format-number";
 
 const CONTRACT_TYPE_OPTIONS = [
   { value: "ARCHIVE", label: "ارشيف" },
@@ -364,8 +367,8 @@ export default function ContractsPage() {
       TYPE_LABELS[c.contractType] || c.contractType,
       STATUS_LABELS[effectiveStatus(c)] || c.status,
       String(c.value),
-      new Date(c.startDate).toISOString().slice(0, 10),
-      new Date(c.endDate).toISOString().slice(0, 10),
+      formatEgyptDateISO(c.startDate),
+      formatEgyptDateISO(c.endDate),
       String(c.machines.length),
     ]),
   });
@@ -503,15 +506,15 @@ export default function ContractsPage() {
             <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-3">
               <div className="rounded-xl border border-slate-200 bg-white p-3">
                 <div className="text-xs text-slate-500">الإجمالي</div>
-                <div className="mt-1 text-lg font-bold text-slate-900">{Number(form.value || 0).toLocaleString()} </div>
+                <div className="mt-1 text-lg font-bold text-slate-900">{formatNumberAr(Number(form.value || 0))} </div>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-3">
                 <div className="text-xs text-slate-500">تم الدفع</div>
-                <div className="mt-1 text-lg font-bold text-emerald-600">{Number(form.amountPaid || 0).toLocaleString()} </div>
+                <div className="mt-1 text-lg font-bold text-emerald-600">{formatNumberAr(Number(form.amountPaid || 0))} </div>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-3">
                 <div className="text-xs text-slate-500">المتبقي</div>
-                <div className={`mt-1 text-lg font-bold ${remainingAmount < 0 ? "text-red-600" : "text-sky-700"}`}>{remainingAmount.toLocaleString()} </div>
+                <div className={`mt-1 text-lg font-bold ${remainingAmount < 0 ? "text-red-600" : "text-sky-700"}`}>{formatNumberAr(remainingAmount)} </div>
               </div>
             </div>
 
@@ -587,7 +590,7 @@ export default function ContractsPage() {
                     <td className="px-4 py-3 text-sm">{c.company?.name || "—"}</td>
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${contractTypeColors[c.contractType] || ""}`}>{TYPE_LABELS[c.contractType] || c.contractType}</span></td>
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(c)] || ""}`}>{STATUS_LABELS[effectiveStatus(c)] || c.status}</span></td>
-                    <td className="px-4 py-3 text-sm">{c.value.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-sm">{formatNumberAr(c.value)}</td>
                     <td className="px-4 py-3 text-sm"><DateTimeCell value={c.startDate} /></td>
                     <td className="px-4 py-3 text-sm"><DateTimeCell value={c.endDate} /></td>
                     <td className="px-4 py-3 text-sm text-center">{c.machines.length}</td>
@@ -651,11 +654,11 @@ export default function ContractsPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.value")}</label>
-                <p className="text-sm text-slate-900">{viewingContract.value.toLocaleString()}</p>
+                <p className="text-sm text-slate-900">{formatNumberAr(viewingContract.value)}</p>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">تم الدفع</label>
-                <p className="text-sm text-slate-900">{viewingContract.amountPaid.toLocaleString()}</p>
+                <p className="text-sm text-slate-900">{formatNumberAr(viewingContract.amountPaid)}</p>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">نوع الدفع</label>

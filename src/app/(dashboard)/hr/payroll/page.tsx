@@ -23,6 +23,7 @@ import {
   sumCalculatedPayrollNet,
   sumDisbursedPayrollNet,
 } from "@/lib/payroll-status";
+import { formatNumberAr } from "@/lib/format-number";
 import {
   Banknote,
   Calculator,
@@ -1139,7 +1140,7 @@ export default function ComprehensivePayrollPage() {
     const ok = await confirmAction({
       title: "حذف السلفة",
       message: adv.disbursedAt
-        ? `هل أنت متأكد من حذف السلفة بمبلغ (${adv.amount.toLocaleString()} ج.م) للموظف (${empName})؟\n\nسيتم عكس أثر الصرف في الخزينة تلقائياً وحذف سجل السلفة نهائياً.`
+        ? `هل أنت متأكد من حذف السلفة بمبلغ (${formatNumberAr(adv.amount)} ج.م) للموظف (${empName})؟\n\nسيتم عكس أثر الصرف في الخزينة تلقائياً وحذف سجل السلفة نهائياً.`
         : `هل أنت متأكد من حذف السلفة للموظف (${empName})؟ لا يمكن التراجع عن الحذف.`,
       confirmLabel: "حذف",
     });
@@ -1196,7 +1197,7 @@ export default function ComprehensivePayrollPage() {
     const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || "الموظف";
     const ok = await confirmAction({
       title: "تسجيل سداد نقدي مباشر للسلفة",
-      message: `هل أنت متأكد من تسجيل سداد نقدي مباشر للسلفة بمبلغ (${adv.amount.toLocaleString()} ج.م) للموظف (${empName})؟\n\nسيتم توريد المبلغ للخزينة وإغلاق السلفة فورياً، ولن يتم خصمها من كشف الراتب الشهري لشهر ${adv.deductMonth}/${adv.deductYear}.`,
+      message: `هل أنت متأكد من تسجيل سداد نقدي مباشر للسلفة بمبلغ (${formatNumberAr(adv.amount)} ج.م) للموظف (${empName})؟\n\nسيتم توريد المبلغ للخزينة وإغلاق السلفة فورياً، ولن يتم خصمها من كشف الراتب الشهري لشهر ${adv.deductMonth}/${adv.deductYear}.`,
     });
     if (!ok) return;
 
@@ -1209,7 +1210,7 @@ export default function ComprehensivePayrollPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل تسجيل سداد السلفة");
 
-      toastSuccess(`تم تسجيل سداد السلفة (${adv.amount.toLocaleString()} ج.م) نقداً وتوريده للخزينة بنجاح`);
+      toastSuccess(`تم تسجيل سداد السلفة (${formatNumberAr(adv.amount)} ج.م) نقداً وتوريده للخزينة بنجاح`);
       notifyDataChanged(["hr", "treasury"]);
       fetchAdvances();
     } catch (err) {
@@ -1707,7 +1708,7 @@ export default function ComprehensivePayrollPage() {
                       <span className="text-xs font-semibold text-gray-500">إجمالي السلف النشطة والمسددة</span>
                       <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Coins size={16} /></div>
                     </div>
-                    <p className="text-xl font-bold text-gray-900 mt-2">{totalAdvancesSum.toLocaleString()} ج.م</p>
+                    <p className="text-xl font-bold text-gray-900 mt-2">{formatNumberAr(totalAdvancesSum)} ج.م</p>
                     <span className="text-[11px] text-gray-500">{nonRejectedAdvances.length} سلفة فعالة</span>
                   </div>
 
@@ -1716,7 +1717,7 @@ export default function ComprehensivePayrollPage() {
                       <span className="text-xs font-semibold text-gray-500">سلف مجدولة للخصم</span>
                       <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><Calendar size={16} /></div>
                     </div>
-                    <p className="text-xl font-bold text-indigo-700 mt-2">{activeAdvancesSum.toLocaleString()} ج.م</p>
+                    <p className="text-xl font-bold text-indigo-700 mt-2">{formatNumberAr(activeAdvancesSum)} ج.م</p>
                     <span className="text-[11px] text-indigo-600 font-medium">{activeAdvancesCount} نشطة للخصم من الراتب</span>
                   </div>
 
@@ -1725,7 +1726,7 @@ export default function ComprehensivePayrollPage() {
                       <span className="text-xs font-semibold text-gray-500">سلف مسددة ومغلقة</span>
                       <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><CheckCircle2 size={16} /></div>
                     </div>
-                    <p className="text-xl font-bold text-emerald-700 mt-2">{completedAdvancesSum.toLocaleString()} ج.م</p>
+                    <p className="text-xl font-bold text-emerald-700 mt-2">{formatNumberAr(completedAdvancesSum)} ج.م</p>
                     <span className="text-[11px] text-emerald-600 font-medium">{completedAdvancesCount} مسددة بالمرتب أو نقداً</span>
                   </div>
 
@@ -1734,7 +1735,7 @@ export default function ComprehensivePayrollPage() {
                       <span className="text-xs font-semibold text-gray-500">سلف ملغاة / معكوسة</span>
                       <div className="p-2 bg-rose-50 text-rose-600 rounded-lg"><Clock size={16} /></div>
                     </div>
-                    <p className="text-xl font-bold text-rose-700 mt-2">{cancelledAdvancesSum.toLocaleString()} ج.م</p>
+                    <p className="text-xl font-bold text-rose-700 mt-2">{formatNumberAr(cancelledAdvancesSum)} ج.م</p>
                     <span className="text-[11px] text-rose-600 font-medium">لا تُخصم من الراتب</span>
                   </div>
                 </div>
@@ -1762,7 +1763,7 @@ export default function ComprehensivePayrollPage() {
                 { key: "ALL", label: "الكل" },
                 { key: "APPROVED", label: "نشطة للخصم" },
                 { key: "COMPLETED", label: "مسددة" },
-                { key: "REJECTED", label: "ملغاة" },
+                { key: "REJECTED", label: "ملغاة / ملغي" },
               ].map((st) => (
                 <button
                   key={st.key}
@@ -1834,7 +1835,7 @@ export default function ComprehensivePayrollPage() {
                                 </span>
                               </div>
                             </td>
-                            <td className="p-3 font-extrabold text-blue-700">{adv.amount.toLocaleString()} ج.م</td>
+                            <td className="p-3 font-extrabold text-blue-700">{formatNumberAr(adv.amount)} ج.م</td>
                             <td className="p-3 font-semibold text-gray-800">
                               <div className="space-y-0.5">
                                 <span className="inline-flex items-center gap-1">
@@ -2099,7 +2100,7 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 text-gray-600">
                           {b.calcType === "PERCENTAGE_OF_BASIC" ? `نسبة (${b.percentage}%) من الأساسي` : "مبلغ مقطوع"}
                         </td>
-                        <td className="p-3 font-bold text-emerald-600">+{b.amount.toLocaleString()} ج.م</td>
+                        <td className="p-3 font-bold text-emerald-600">+{formatNumberAr(b.amount)} ج.م</td>
                         <td className="p-3 font-medium">شهر {b.targetMonth} / {b.targetYear}</td>
                         <td className="p-3">
                           {b.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم</span>}
@@ -2160,7 +2161,7 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 text-gray-600">
                           {p.calcType === "DAILY_RATE" ? `خصم (${p.deductionDays} يوم عمل)` : "مبلغ نقدي مباشر"}
                         </td>
-                        <td className="p-3 font-bold text-rose-600">-{p.amount.toLocaleString()} ج.م</td>
+                        <td className="p-3 font-bold text-rose-600">-{formatNumberAr(p.amount)} ج.م</td>
                         <td className="p-3 font-medium">شهر {p.targetMonth} / {p.targetYear}</td>
                         <td className="p-3">
                           {p.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم</span>}
@@ -2939,13 +2940,13 @@ export default function ComprehensivePayrollPage() {
                     const defId = advEmployeeId ? pickDefaultTreasuryId(advEmployeeId) : "";
                     const defTr = treasuries.find((tr) => tr.id === defId);
                     return defTr
-                      ? `الخزينة الافتراضية (${defTr.name} — ${defTr.currentBalance.toLocaleString()} ج.م)`
+                      ? `الخزينة الافتراضية (${defTr.name} — ${formatNumberAr(defTr.currentBalance)} ج.م)`
                       : "الخزينة الافتراضية للشركة";
                   })()}
                 </option>
                 {advTreasuryOptions.map((tr) => (
                   <option key={tr.id} value={tr.id}>
-                    {tr.name} ({tr.currentBalance.toLocaleString()} ج.م)
+                    {tr.name} ({formatNumberAr(tr.currentBalance)} ج.م)
                   </option>
                 ))}
               </select>
@@ -2975,7 +2976,7 @@ export default function ComprehensivePayrollPage() {
                 const max = (emp.baseSalary * pct) / 100;
                 return (
                   <p className="text-[11px] text-gray-500 mt-1">
-                    الحد الأقصى المسموح: {max.toLocaleString()} ج.م ({pct}% من الراتب الأساسي)
+                    الحد الأقصى المسموح: {formatNumberAr(max)} ج.م ({pct}% من الراتب الأساسي)
                   </p>
                 );
               })()}
@@ -3057,7 +3058,7 @@ export default function ComprehensivePayrollPage() {
           APPROVED: "نشطة ومجدولة للخصم",
           DEDUCTING: "قيد الخصم",
           COMPLETED: adv.payrollItemId ? "مسددة بكشف الراتب" : "مسددة نقداً",
-          REJECTED: "ملغاة",
+          REJECTED: "ملغاة / ملغي",
         };
         return (
           <FormModal
@@ -3074,7 +3075,7 @@ export default function ComprehensivePayrollPage() {
                 </div>
                 <div>
                   <span className="text-gray-500 block">المبلغ</span>
-                  <span className="font-extrabold text-blue-700 text-sm">{adv.amount.toLocaleString()} ج.م</span>
+                  <span className="font-extrabold text-blue-700 text-sm">{formatNumberAr(adv.amount)} ج.م</span>
                 </div>
                 <div>
                   <span className="text-gray-500 block">الحالة</span>
@@ -3149,7 +3150,7 @@ export default function ComprehensivePayrollPage() {
                             <td className="p-2">{tx.treasury?.name || "—"}</td>
                             <td className={`p-2 font-bold ${tx.direction === "OUT" ? "text-rose-600" : "text-emerald-600"}`}>
                               {tx.direction === "OUT" ? "-" : "+"}
-                              {tx.amount.toLocaleString()} ج.م
+                              {formatNumberAr(tx.amount)} ج.م
                             </td>
                             <td className="p-2 text-gray-600">
                               {new Date(tx.transactionDate).toLocaleDateString("ar-EG")}

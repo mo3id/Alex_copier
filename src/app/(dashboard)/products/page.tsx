@@ -20,6 +20,7 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Company {
   id: string;
@@ -457,15 +458,15 @@ export default function ProductsPage() {
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">{t("products.purchasePrice")}</p>
-                <p className="mt-1 text-sm text-slate-800">{viewProduct.purchasePrice != null ? viewProduct.purchasePrice.toLocaleString() : "—"}</p>
+                <p className="mt-1 text-sm text-slate-800">{viewProduct.purchasePrice != null ? formatNumberAr(viewProduct.purchasePrice) : "—"}</p>
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">{t("products.wholesalePrice")}</p>
-                <p className="mt-1 text-sm text-slate-800">{viewProduct.pricingTiers?.jumlaMachines != null ? Number(viewProduct.pricingTiers.jumlaMachines).toLocaleString() : "—"}</p>
+                <p className="mt-1 text-sm text-slate-800">{viewProduct.pricingTiers?.jumlaMachines != null ? formatNumberAr(Number(viewProduct.pricingTiers.jumlaMachines)) : "—"}</p>
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">{t("products.retailPrice")}</p>
-                <p className="mt-1 text-sm text-slate-800">{viewProduct.pricingTiers?.newCustomer != null ? Number(viewProduct.pricingTiers.newCustomer).toLocaleString() : "—"}</p>
+                <p className="mt-1 text-sm text-slate-800">{viewProduct.pricingTiers?.newCustomer != null ? formatNumberAr(Number(viewProduct.pricingTiers.newCustomer)) : "—"}</p>
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">الكمية المتاحة (كل المستودعات)</p>
@@ -537,7 +538,7 @@ export default function ProductsPage() {
                     <td className="px-4 py-3"><span className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${TYPE_BADGES[product.productType] || ""}`}>{product.productType === "MACHINE" ? t("products.machine") : t("products.sparePart")}</span></td>
                     <td className="px-4 py-3 text-sm text-slate-600">{product.company?.nameAr || product.company?.name || "—"}</td>
                     <td className="px-4 py-3 text-sm text-slate-600"><span dir="ltr">{product.sku || "—"}</span></td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{product.purchasePrice != null ? product.purchasePrice.toLocaleString() : "—"}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600">{product.purchasePrice != null ? formatNumberAr(product.purchasePrice) : "—"}</td>
                     <td className="px-4 py-3 text-sm">
                       {(() => {
                         const qty = inventoryByProduct[product.id] ?? 0;

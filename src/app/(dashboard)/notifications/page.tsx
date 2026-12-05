@@ -21,6 +21,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface NotificationItem {
   id: string;
@@ -194,7 +195,7 @@ export default function NotificationsPage() {
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold">{t("notifications.title")}</h1>
           {unreadCount > 0 && (
             <span className="bg-red-500 text-white text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap">
-              {unreadCount.toLocaleString()} {t("notifications.unreadCount")}
+              {formatNumberAr(unreadCount)} {t("notifications.unreadCount")}
             </span>
           )}
         </div>
@@ -251,7 +252,7 @@ export default function NotificationsPage() {
             </button>
           )}
           <div className="md:ms-auto text-sm text-gray-400 whitespace-nowrap">
-            {totalItems.toLocaleString()}
+            {formatNumberAr(totalItems)}
           </div>
         </div>
 

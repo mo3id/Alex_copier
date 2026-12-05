@@ -117,6 +117,7 @@ export default function RecordInvestorPaymentModal({
       return;
     }
 
+    let advanceConfirmed = false;
     if (newBalance < 0) {
       const proceed = await confirmAction({
         title: "متابعة كدفعة مقدمة",
@@ -124,6 +125,7 @@ export default function RecordInvestorPaymentModal({
         confirmLabel: "متابعة كدفعة مقدمة",
       });
       if (!proceed) return;
+      advanceConfirmed = true;
     }
 
     if (!payment && !clientReqRef.current) {
@@ -155,6 +157,7 @@ export default function RecordInvestorPaymentModal({
                 docNumber: docNumber.trim() || undefined,
                 notes: notes.trim() || undefined,
                 clientRequestId: clientReqRef.current,
+                confirmAdvance: advanceConfirmed,
               },
         ),
       });

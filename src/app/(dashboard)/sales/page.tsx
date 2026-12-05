@@ -30,6 +30,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { displayOrderReference } from "@/lib/order-reference";
 import { customersForCompany } from "@/lib/customer-company-tabs";
+import { formatNumberAr } from "@/lib/format-number";
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: "نقدي",
@@ -450,22 +451,43 @@ export default function SalesPage() {
       t("sales.category"),
       t("sales.total"),
       t("sales.discount"),
+      t("sales.tradeInDiscount"),
+      t("sales.taxAmount"),
+      t("sales.netTotal"),
+      t("sales.paid"),
+      t("sales.remainingAmount"),
       t("sales.paymentMethod"),
       t("sales.paymentStatus"),
       t("common.date"),
     ],
-    rows: filtered.map((order) => [
-      displayOrderReference(order.id, "SO"),
-      order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
-      order.customer.name,
-      ORDER_TYPE_LABELS[order.orderType] || order.orderType,
-      order.salesCategory?.name || "",
-      String(order.total),
-      String(order.discount),
-      PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod,
-      PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus,
-      new Date(order.orderDate || order.createdAt).toISOString().slice(0, 10),
-    ]),
+    rows: filtered.map((order) => {
+      const tradeIn = Number(order.tradeInTotal) || 0;
+      const total = Number(order.total) || 0;
+      const taxRate = Number(order.taxRate) || 0;
+      // total already carries tax at the stored rate; show the tax part and the
+      // net after the trade-in so the file matches the invoice summary.
+      const tax = taxRate > 0 ? Math.round(((total * taxRate) / (100 + taxRate)) * 100) / 100 : 0;
+      const net = Math.max(0, total - tradeIn);
+      const paid = Number(order.paidAmount ?? (order.paymentMethod === "CASH" ? net : 0));
+      const remaining = Math.max(0, Math.round((net - paid) * 100) / 100);
+      return [
+        displayOrderReference(order.id, "SO"),
+        order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
+        order.customer.name,
+        ORDER_TYPE_LABELS[order.orderType] || order.orderType,
+        order.salesCategory?.name || "",
+        String(total),
+        String(order.discount),
+        String(tradeIn),
+        String(tax),
+        String(net),
+        String(paid),
+        String(remaining),
+        PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod,
+        PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus,
+        formatEgyptDateISO(order.orderDate || order.createdAt),
+      ];
+    }),
   });
 
   const fetchData = async () => {
@@ -1431,7 +1453,7 @@ export default function SalesPage() {
                               <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">{t("inventory.negativeBadge")}</span>
                             )}
                             {ph?.lastSalePrice != null && lastSaleTierLabel && (
-                              <span>آخر بيع: <span className="font-semibold text-slate-700">{ph.lastSalePrice.toLocaleString()}</span> · <span className="font-medium text-blue-600">{lastSaleTierLabel}</span></span>
+                              <span>آخر بيع: <span className="font-semibold text-slate-700">{formatNumberAr(ph.lastSalePrice)}</span> · <span className="font-medium text-blue-600">{lastSaleTierLabel}</span></span>
                             )}
                           </div>
                         )}
@@ -1459,15 +1481,15 @@ export default function SalesPage() {
                     </div>
                     {selectedProduct && (
                       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-blue-50/60 px-3 py-2">
-                        <span className="text-sm text-slate-700"><span className="font-semibold">السعر الحالي ({PRICE_TIER_LABELS[row.priceTier] || "—"}):</span> {rowPrice.toLocaleString()}</span>
+                        <span className="text-sm text-slate-700"><span className="font-semibold">السعر الحالي ({PRICE_TIER_LABELS[row.priceTier] || "—"}):</span> {formatNumberAr(rowPrice)}</span>
                         {phLoading && (
                           <span className="text-sm text-slate-400">جاري تحميل آخر سعر...</span>
                         )}
                         {!phLoading && ph?.lastSalePrice != null && (
-                          <span className="text-sm font-semibold text-indigo-700">آخر بيع: {ph.lastSalePrice.toLocaleString()}{lastSaleTierLabel ? ` (${lastSaleTierLabel})` : ""}</span>
+                          <span className="text-sm font-semibold text-indigo-700">آخر بيع: {formatNumberAr(ph.lastSalePrice)}{lastSaleTierLabel ? ` (${lastSaleTierLabel})` : ""}</span>
                         )}
                         {!phLoading && ph?.lastPurchasePrice != null && (
-                          <span className="text-sm font-semibold text-emerald-700">آخر شراء: {ph.lastPurchasePrice.toLocaleString()}</span>
+                          <span className="text-sm font-semibold text-emerald-700">آخر شراء: {formatNumberAr(ph.lastPurchasePrice)}</span>
                         )}
                         {!phLoading && ph && ph.lastSalePrice == null && ph.lastPurchasePrice == null && (
                           <span className="text-sm text-slate-400">لا يوجد سجل أسعار سابق</span>
@@ -1772,7 +1794,7 @@ export default function SalesPage() {
               <div><span className="text-xs font-medium text-gray-500">{t("sales.customer")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.customer.name}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.orderType")}</span><p className="mt-1 text-sm text-slate-900">{ORDER_TYPE_LABELS[viewingOrder.orderType] || viewingOrder.orderType}</p></div>
               {viewingOrder.salesCategory && <div><span className="text-xs font-medium text-gray-500">{t("sales.category")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.salesCategory.name}</p></div>}
-              <div><span className="text-xs font-medium text-gray-500">{t("sales.total")}</span><p className="mt-1 text-sm font-semibold text-slate-900">{viewingOrder.total.toLocaleString()}</p></div>
+              <div><span className="text-xs font-medium text-gray-500">{t("sales.total")}</span><p className="mt-1 text-sm font-semibold text-slate-900">{formatNumberAr(viewingOrder.total)}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.discount")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.discount > 0 ? `${viewingOrder.discount} (${viewingOrder.discountType === "FIXED" ? t("sales.discountTypeFixed") : t("sales.discountTypePercent")})` : "-"}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.paymentMethod")}</span><p className="mt-1 text-sm font-medium text-slate-900">{PAYMENT_METHOD_LABELS[viewingOrder.paymentMethod] || viewingOrder.paymentMethod}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.paymentStatus")}</span><p className="mt-1"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${paymentStatusColors[viewingOrder.paymentStatus] || ""}`}>{PAYMENT_STATUS_LABELS[viewingOrder.paymentStatus] || viewingOrder.paymentStatus}</span></p></div>
@@ -1847,14 +1869,14 @@ export default function SalesPage() {
                                 <span>🔄 استبدال:</span>
                                 <span className="font-medium">{item.tradeInProduct.name}</span>
                                 {item.tradeInProduct.brand && <span>({item.tradeInProduct.brand})</span>}
-                                {item.tradeInValue > 0 && <span className="font-bold">- {item.tradeInValue.toLocaleString()} ج.م</span>}
+                                {item.tradeInValue > 0 && <span className="font-bold">- {formatNumberAr(item.tradeInValue)} ج.م</span>}
                               </div>
                             </div>
                           )}
                         </td>
                         <td className="px-3 py-2 text-sm">{item.quantity}</td>
-                        <td className="px-3 py-2 text-sm">{item.unitPrice.toLocaleString()}</td>
-                        <td className="px-3 py-2 text-sm">{item.discount > 0 ? item.discount.toLocaleString() : "-"}</td>
+                        <td className="px-3 py-2 text-sm">{formatNumberAr(item.unitPrice)}</td>
+                        <td className="px-3 py-2 text-sm">{item.discount > 0 ? formatNumberAr(item.discount) : "-"}</td>
                         <td className="px-3 py-2 text-sm font-medium">{(item.quantity * item.unitPrice - item.discount).toLocaleString()}</td>
                       </tr>
                     ))}
@@ -1884,7 +1906,7 @@ export default function SalesPage() {
                             {line.serialNumber && <span className="block text-xs text-slate-500">S/N: {line.serialNumber}</span>}
                           </td>
                           <td className="px-3 py-2">{line.quantity}</td>
-                          <td className="px-3 py-2">{line.unitValue.toLocaleString()} ج.م</td>
+                          <td className="px-3 py-2">{formatNumberAr(line.unitValue)} ج.م</td>
                           <td className="px-3 py-2 font-semibold">{(line.quantity * line.unitValue).toLocaleString()} ج.م</td>
                         </tr>
                       ))}
@@ -1983,9 +2005,9 @@ export default function SalesPage() {
                         ) : <span className="text-gray-400">—</span>}
                       </td>
                       <td className="px-4 py-3 text-sm">
-                        {order.total.toLocaleString()}
+                        {formatNumberAr(order.total)}
                         {order.tradeInTotal > 0 && (
-                          <div className="text-xs text-amber-600">🔄 -{order.tradeInTotal.toLocaleString()} ج.م</div>
+                          <div className="text-xs text-amber-600">🔄 -{formatNumberAr(order.tradeInTotal)} ج.م</div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-sm">{order.discount > 0 ? `${order.discount} (${order.discountType === "FIXED" ? t("sales.discountTypeFixed") : t("sales.discountTypePercent")})` : "-"}</td>
@@ -2069,14 +2091,14 @@ export default function SalesPage() {
                                           <span>🔄 استبدال:</span>
                                           <span className="font-medium">{item.tradeInProduct.name}</span>
                                           {item.tradeInProduct.brand && <span>({item.tradeInProduct.brand})</span>}
-                                          {item.tradeInValue > 0 && <span className="font-bold">- {item.tradeInValue.toLocaleString()}</span>}
+                                          {item.tradeInValue > 0 && <span className="font-bold">- {formatNumberAr(item.tradeInValue)}</span>}
                                         </div>
                                       </div>
                                     )}
                                   </td>
                                   <td className="px-3 py-2 text-sm">{item.quantity}</td>
-                                  <td className="px-3 py-2 text-sm">{item.unitPrice.toLocaleString()}</td>
-                                  <td className="px-3 py-2 text-sm">{item.discount > 0 ? item.discount.toLocaleString() : "-"}</td>
+                                  <td className="px-3 py-2 text-sm">{formatNumberAr(item.unitPrice)}</td>
+                                  <td className="px-3 py-2 text-sm">{item.discount > 0 ? formatNumberAr(item.discount) : "-"}</td>
                                   <td className="px-3 py-2 text-sm">{(item.quantity * item.unitPrice - item.discount).toLocaleString()}</td>
                                 </tr>
                               ))}

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyLowStockAfterMovement } from "@/lib/notifications";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -22,9 +23,13 @@ async function GET__raw(request: Request) {
       orderBy: { warehouse: { name: "asc" } },
     });
     if (new URL(request.url).searchParams.get("catalog") === "true") {
+      // A user tied to one company only gets that company's catalog. Without
+      // this the product pickers listed every company's products.
+      const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+      const scopeWhere = scopeCompanyId ? { companyId: scopeCompanyId } : {};
       const [warehouses, products] = await Promise.all([
-        prisma.warehouse.findMany({ orderBy: { name: "asc" } }),
-        prisma.product.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
+        prisma.warehouse.findMany({ where: scopeWhere, orderBy: { name: "asc" } }),
+        prisma.product.findMany({ where: { isActive: true, ...scopeWhere }, orderBy: { name: "asc" } }),
       ]);
       return NextResponse.json({ inventory, warehouses, products });
     }

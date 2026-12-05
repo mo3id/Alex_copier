@@ -8,6 +8,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { AlertKind, DashboardPayload } from "@/lib/dashboard";
+import { formatNumberAr } from "@/lib/format-number";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -136,7 +137,7 @@ const getQuickActions = (role?: string) => {
   ];
 };
 
-const fmt = (value: number) => value.toLocaleString();
+const fmt = (value: number) => formatNumberAr(value);
 
 export default function Dashboard() {
   const { t } = useI18n();

@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => {
   const db = {
     investor: { findUnique: vi.fn() },
     treasuryTransaction: { findMany: vi.fn(), findUnique: vi.fn() },
-    investorDistribution: { findUnique: vi.fn() },
+    investorDistribution: { findUnique: vi.fn(), findMany: vi.fn() },
     $transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
   };
 
@@ -66,6 +66,8 @@ describe("Investor Payments & Profits APIs", () => {
     mocks.requirePageAccess.mockResolvedValue(ACTOR);
     mocks.requireAction.mockResolvedValue(ACTOR);
 
+    mocks.db.investorDistribution.findMany.mockResolvedValue([]);
+    mocks.db.treasuryTransaction.findMany.mockResolvedValue([]);
     mocks.tx.treasury.findUnique.mockResolvedValue(TREASURY);
     mocks.tx.treasury.findFirst.mockResolvedValue(TREASURY);
     mocks.tx.treasury.update.mockResolvedValue({ currentBalance: -5000 });
@@ -77,12 +79,42 @@ describe("Investor Payments & Profits APIs", () => {
     }));
   });
 
+  it("refuses a payment above the due balance unless the advance is confirmed", async () => {
+    mocks.db.investor.findUnique.mockResolvedValue({
+      id: "inv-1",
+      name: "محمد شحته",
+      companyId: "c1",
+      isActive: true,
+      investedAmount: 0,
+      ownershipPct: null,
+      monthlyProfit: 0,
+      createdAt: new Date("2026-01-01"),
+    });
+
+    const res = await POST(
+      new Request("http://localhost/api/investors/inv-1/payments", {
+        method: "POST",
+        body: JSON.stringify({ amount: 500, paymentDate: "2026-12-03" }),
+      }),
+      { params: Promise.resolve({ id: "inv-1" }) },
+    );
+
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.code).toBe("ADVANCE_CONFIRMATION_REQUIRED");
+    expect(mocks.tx.treasuryTransaction.create).not.toHaveBeenCalled();
+  });
+
   it("POST /api/investors/[id]/payments posts Treasury PAYMENT linked to investor (allowing negative treasury)", async () => {
     mocks.db.investor.findUnique.mockResolvedValue({
       id: "inv-1",
       name: "محمد شحته",
       companyId: "c1",
       isActive: true,
+      investedAmount: 0,
+      ownershipPct: null,
+      monthlyProfit: 0,
+      createdAt: new Date("2026-01-01"),
     });
     mocks.tx.investor.findUnique.mockResolvedValue({
       id: "inv-1",
@@ -99,6 +131,7 @@ describe("Investor Payments & Profits APIs", () => {
           paymentMethod: "تحويل بنكي",
           notes: "دفعة من أرباح ديسمبر",
           clientRequestId: "req-inv-1",
+          confirmAdvance: true,
         }),
       }),
       { params: Promise.resolve({ id: "inv-1" }) },
