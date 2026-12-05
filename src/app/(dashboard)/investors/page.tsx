@@ -462,6 +462,9 @@ export default function InvestorsPage() {
       toastSuccess(t("common.savedSuccessfully"));
       if (Array.isArray(data?.warnings)) for (const w of data.warnings) if (w?.message) toastError(w.message);
       closeForm();
+      // Refetch immediately: refresh() waits for the next poll tick, which made
+      // a newly saved investor take seconds to appear in the list.
+      await fetchAll();
       refresh();
       notifyDataChanged(["investors"]);
     } catch {
