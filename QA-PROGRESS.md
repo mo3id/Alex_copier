@@ -92,7 +92,7 @@ Commits: `9f94ab9` (T1/T2/T9) and `a4fbfa0` (T3-T8, T10, T12). Branch `qa-fixes-
 | T10 Arabic 404 | done | `src/app/(dashboard)/not-found.tsx` inside the dashboard group | pass | pass | pass |
 | T11 unified ar-EG number formatting | not done | needs a helper plus a sweep of every table and card; no behaviour change, so it waits for a dedicated pass | — | — | — |
 | T12 Arabic-only error text | done | error dialog hides the English block in the Arabic UI; error-reports list shows the Arabic line only | pass | pass | pass |
-| T13 small UI items | partial (2 of 6) | done: Escape now closes every FormModal (invoice details, statements) and the return form's help text no longer claims debt-only for a cash invoice. Not done: date direction in the returns picker, the trade-in summary line, the investor list lag after create, the cancelled wording per record type | pass | pass | pass |
+| T13 small UI items | partial (4 of 6) | done: Escape closes every FormModal (invoice details, statements); the return form's help text no longer claims debt-only for a cash invoice; the investor list refetches right after save instead of waiting for the poll; the invoice details summary already shows the "خصم استبدال" line next to the total and paid amount. Not done: date direction in the returns add picker (the only date there renders through DateTimeCell, which is already dir="ltr", so the reversed text is somewhere I could not place without seeing it again), and the cancelled wording per record type | pass | pass | pass |
 
 Known failing test on base (not from this branch): `tests/api/returns-simple.test.ts` "records a new sale return as pending".
 
