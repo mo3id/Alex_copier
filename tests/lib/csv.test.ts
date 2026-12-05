@@ -72,4 +72,17 @@ describe("csv utils", () => {
     const parsed = parseCsv(template);
     expect(parsed[1][0]).toBe("عميل الإسكندرية، أ");
   });
+
+  it("neutralises formula-injection payloads in exported cells", () => {
+    const csv = serializeCsv([
+      ["الاسم", "المبلغ"],
+      ["=cmd|' /C calc'!A0", "-250"],
+      ["+SUM(1,2)", "@importdata(\"http://x\")"],
+    ]);
+    const parsed = parseCsv(csv);
+    expect(parsed[1][0]).toBe("'=cmd|' /C calc'!A0");
+    expect(parsed[1][1]).toBe("-250");
+    expect(parsed[2][0]).toBe("'+SUM(1,2)");
+    expect(parsed[2][1]).toBe("'@importdata(\"http://x\")");
+  });
 });

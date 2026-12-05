@@ -139,13 +139,17 @@ function ErrorDetailsDialog({
             )}
           </div>
 
-          <div>
-            <span className="mb-1 block text-xs font-semibold text-slate-500">{t("common.englishMessage")}</span>
-            <p dir="ltr" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-start text-sm leading-6 text-slate-700">
-              {info.messageEn}
-            </p>
-            {info.hintEn && <p dir="ltr" className="mt-2 text-start text-xs text-slate-500">{info.hintEn}</p>}
-          </div>
+          {/* In the Arabic UI the English copy is the same sentence again; it
+              only adds noise, so it is shown to English readers only. */}
+          {locale !== "ar" && (
+            <div>
+              <span className="mb-1 block text-xs font-semibold text-slate-500">{t("common.englishMessage")}</span>
+              <p dir="ltr" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-start text-sm leading-6 text-slate-700">
+                {info.messageEn}
+              </p>
+              {info.hintEn && <p dir="ltr" className="mt-2 text-start text-xs text-slate-500">{info.hintEn}</p>}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {field(t("common.errorCode"), info.code, "ltr")}

@@ -8,8 +8,21 @@ export function addBom(csv: string): string {
   return BOM + csv.replace(/^\uFEFF/, "");
 }
 
+/**
+ * Spreadsheet apps treat a cell that starts with =, +, -, @, tab or CR as a
+ * formula. A customer name like "=cmd|' /C calc'!A0" then runs on the machine
+ * that opens the export. Prefixing with an apostrophe makes Excel and Sheets
+ * show the text as typed; plain numbers (including negatives) are left alone so
+ * amounts still export as numbers.
+ */
+function neutralizeFormula(s: string): string {
+  if (!/^[=+\-@\t\r]/.test(s)) return s;
+  if (/^-?\d+(\.\d+)?$/.test(s)) return s;
+  return "'" + s;
+}
+
 function escapeField(value: string): string {
-  const s = value ?? "";
+  const s = neutralizeFormula(value ?? "");
   if (/[",\r\n]/.test(s)) {
     return '"' + s.replace(/"/g, '""') + '"';
   }

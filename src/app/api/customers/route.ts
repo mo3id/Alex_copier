@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw() {
   try {
@@ -21,8 +22,17 @@ async function GET__raw() {
     if (role === "ENGINEER") {
       engineerFilter = await engineerCustomerScope(user);
     }
+    // A sales employee tied to a company only sees that company's customers.
+    // The link lives on the per-company ledger; a group-level user is unscoped.
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    const companyFilter = scopeCompanyId
+      ? { ledgers: { some: { companyId: scopeCompanyId } } }
+      : undefined;
+    const where = engineerFilter && companyFilter
+      ? { AND: [engineerFilter, companyFilter] }
+      : engineerFilter ?? companyFilter;
     const customers = await prisma.customer.findMany({
-      where: engineerFilter,
+      where,
       include: {
         locations: true,
         ledgers: true,

@@ -189,8 +189,11 @@ export default function FinancePage() {
   const categoryFilterOptions = uniqueFilterCategories.map((c) => ({ value: c.id, label: c.name }));
 
   // Deduplicated and company-filtered category options for modal form:
+  // System categories carry no companyId (e.g. "مصروفات خزينة") and must stay
+  // available in the form; a company-scoped user only sees their company's
+  // categories plus those shared ones.
   const modalCategories = companyId
-    ? categories.filter((c) => c.companyId === companyId)
+    ? categories.filter((c) => !c.companyId || c.companyId === companyId)
     : categories;
   const uniqueFormCategories: { id: string; name: string }[] = [];
   const seenFormNames = new Set<string>();
@@ -200,7 +203,15 @@ export default function FinancePage() {
       uniqueFormCategories.push({ id: cat.id, name: cat.name });
     }
   }
-  const formCategoryOptions = uniqueFormCategories.map((c) => ({ value: c.id, label: c.name }));
+  // The record being edited may carry a category that is not in the list (a
+  // system category, or one belonging to another company). Show it first so
+  // the select never opens blank on a value the record really has.
+  const editingCategory = rows.find((row) => row.category)?.category ?? "";
+  const formCategoryOptions = (
+    editingCategory && !uniqueFormCategories.some((c) => c.name === editingCategory)
+      ? [{ id: rows.find((row) => row.category)?.categoryId || editingCategory, name: editingCategory }, ...uniqueFormCategories]
+      : uniqueFormCategories
+  ).map((c) => ({ value: c.id, label: c.name }));
 
   const exportExpenses = () => ({
     headers: [
@@ -305,7 +316,12 @@ export default function FinancePage() {
     );
     if (invalidIndex >= 0) {
       setInvalidRowIndex(invalidIndex);
-      setFormError(`${t("finance.invalidRow")} ${invalidIndex + 1}`);
+      const row = prepared[invalidIndex];
+      setFormError(
+        !row.categoryId && !row.category
+          ? `الفئة مطلوبة (صف ${invalidIndex + 1})`
+          : `${t("finance.invalidRow")} ${invalidIndex + 1}`
+      );
       return;
     }
 
