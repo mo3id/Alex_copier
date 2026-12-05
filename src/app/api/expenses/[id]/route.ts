@@ -3,6 +3,19 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { TreasuryError, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+import { parseEgyptDateTimeLocal } from "@/lib/datetime";
+
+const expenseInclude = {
+  company: true,
+  payer: { select: { id: true, name: true } },
+  expenseCategory: { select: { id: true, name: true } },
+  treasury: { select: { id: true, name: true, code: true } },
+} as const;
+
+function expenseDescription(category: string, description: string) {
+  return `مصروف (${category}): ${description}`;
+}
 
 async function PUT__raw(
   request: Request,
@@ -17,27 +30,45 @@ async function PUT__raw(
     const { id } = await params;
     const existing = await prisma.expense.findUnique({
       where: { id },
-      select: { id: true, treasuryTransaction: { select: { id: true } } },
+      select: {
+        id: true,
+        companyId: true,
+        amount: true,
+        date: true,
+        treasuryTransaction: {
+          select: {
+            id: true,
+            partyType: true,
+            investorId: true,
+            voucherType: true,
+            direction: true,
+            status: true,
+            isDeleted: true,
+            reversedTransactionId: true,
+            treasuryId: true,
+          },
+        },
+      },
     });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    if (existing.treasuryTransaction) {
-      return NextResponse.json(
-        { error: "لا يمكن تعديل هذا المصروف منفرداً لأنه مرتبط بسند خزينة. عدّل السند من صفحة الخزينة.", code: "EXPENSE_LINKED_TO_VOUCHER" },
-        { status: 409 },
-      );
-    }
 
     const body = await request.json();
-    const companyId = typeof body.companyId === "string" ? body.companyId : "";
-    const categoryId = typeof body.categoryId === "string" ? body.categoryId : null;
+    const categoryId = typeof body.categoryId === "string" && body.categoryId ? body.categoryId : null;
     const category = typeof body.category === "string" ? body.category.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
     const amount = Number(body.amount);
 
-    if (!companyId || !category || !description || !Number.isFinite(amount) || amount <= 0) {
+    if (typeof body.companyId === "string" && body.companyId && body.companyId !== existing.companyId) {
+      return NextResponse.json(
+        { error: "لا يمكن نقل المصروف إلى شركة أخرى", code: "EXPENSE_COMPANY_CHANGE_NOT_ALLOWED" },
+        { status: 400 },
+      );
+    }
+    if (!category || !description || !Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: "Invalid expense data" }, { status: 400 });
     }
-    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
+
+    const company = await prisma.company.findUnique({ where: { id: existing.companyId }, select: { id: true } });
     if (!company) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
     }
@@ -47,22 +78,103 @@ async function PUT__raw(
       if (!cat) {
         return NextResponse.json({ error: "الفئة غير موجودة", code: "CATEGORY_NOT_FOUND" }, { status: 400 });
       }
-      if (cat.companyId !== companyId) {
+      if (cat.companyId !== existing.companyId) {
         return NextResponse.json({ error: "الفئة لا تخص الشركة المختارة", code: "CATEGORY_COMPANY_MISMATCH" }, { status: 400 });
       }
     }
 
-    const expense = await prisma.expense.update({
-      where: { id },
-      data: { companyId, categoryId: categoryId || null, category, description, amount },
-      include: {
-        company: true,
-        payer: { select: { id: true, name: true } },
-        expenseCategory: { select: { id: true, name: true } },
-      },
+    let expenseDate = existing.date;
+    if (typeof body.date === "string" && body.date.trim()) {
+      expenseDate = parseEgyptDateTimeLocal(body.date);
+      if (Number.isNaN(expenseDate.getTime())) {
+        return NextResponse.json({ error: "تاريخ المصروف غير صالح", code: "INVALID_EXPENSE_DATE" }, { status: 400 });
+      }
+    }
+
+    const voucher = existing.treasuryTransaction;
+    const requestedTreasuryId =
+      typeof body.treasuryId === "string" && body.treasuryId.trim() ? body.treasuryId.trim() : null;
+    const amountChanged = Math.round(Number(existing.amount) * 100) !== Math.round(amount * 100);
+    const treasuryChanged =
+      Boolean(voucher) && requestedTreasuryId !== null && requestedTreasuryId !== voucher?.treasuryId;
+
+    const updateData = {
+      categoryId: categoryId || null,
+      category,
+      description,
+      amount,
+      date: expenseDate,
+    };
+
+    if (!voucher || voucher.isDeleted || voucher.reversedTransactionId) {
+      // A deleted/reversed voucher no longer moves cash, so the expense can be
+      // edited directly. Detach it first so a replacement voucher can reuse
+      // the unique expenseId.
+      const expense = await prisma.$transaction(async (tx) => {
+        if (voucher && (voucher.isDeleted || voucher.reversedTransactionId)) {
+          await tx.treasuryTransaction.update({ where: { id: voucher.id }, data: { expenseId: null } });
+        }
+        return tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
+      });
+      return NextResponse.json(expense);
+    }
+
+    if (amountChanged || treasuryChanged) {
+      // The voucher is live: reverse it, then post a fresh one for the edited
+      // amounts. Detaching expenseId before the reversal keeps the expense row
+      // (and its history) instead of letting the reversal delete it.
+      const expense = await prisma.$transaction(async (tx) => {
+        const original = await tx.treasuryTransaction.findUnique({ where: { id: voucher.id } });
+        if (!original) {
+          throw new TreasuryError("سند الخزينة المرتبط غير موجود", "TREASURY_TX_NOT_FOUND", 404);
+        }
+        if (original.status !== "POSTED") {
+          throw new TreasuryError("لا يمكن تعديل مصروف مرتبط بسند غير مرحّل", "TX_NOT_POSTED", 409);
+        }
+        if (original.expenseId) {
+          await tx.treasuryTransaction.update({ where: { id: original.id }, data: { expenseId: null } });
+        }
+        await reverseTreasuryTransaction(tx, original.id, actor.id, "تعديل المصروف");
+
+        const updated = await tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
+        await postTreasuryTransaction(tx, {
+          companyId: existing.companyId,
+          treasuryId: requestedTreasuryId || original.treasuryId || undefined,
+          direction: original.direction,
+          voucherType: original.voucherType,
+          amount,
+          transactionDate: expenseDate,
+          description: expenseDescription(category, description),
+          partyType: original.partyType,
+          investorId: original.investorId,
+          expenseCategoryId: categoryId || null,
+          expenseId: id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+        });
+        return updated;
+      }, { timeout: 30000 });
+      return NextResponse.json(expense);
+    }
+
+    // Non-financial edit on a live voucher: keep the same treasury movement.
+    const expense = await prisma.$transaction(async (tx) => {
+      const updated = await tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
+      await tx.treasuryTransaction.update({
+        where: { id: voucher.id },
+        data: {
+          description: expenseDescription(category, description),
+          expenseCategoryId: categoryId || null,
+          transactionDate: expenseDate,
+        },
+      });
+      return updated;
     });
     return NextResponse.json(expense);
   } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json({ error: "Failed to update expense" }, { status: traceError("[expenses:PUT] update failed", error) });
   }
 }
@@ -78,11 +190,39 @@ async function DELETE__raw(
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
     }
     const { id } = await params;
-    const existing = await prisma.expense.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.expense.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        treasuryTransaction: {
+          select: { id: true, status: true, isDeleted: true, reversedTransactionId: true },
+        },
+      },
+    });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    await prisma.expense.delete({ where: { id } });
+
+    await prisma.$transaction(async (tx) => {
+      const voucher = existing.treasuryTransaction;
+      if (voucher && !voucher.isDeleted && !voucher.reversedTransactionId) {
+        if (voucher.status === "POSTED") {
+          // Reversing the voucher also removes the expense it belonged to, so
+          // the cash refund and the row deletion stay atomic.
+          await reverseTreasuryTransaction(tx, voucher.id, actor.id, "حذف المصروف");
+          return;
+        }
+        await tx.expense.deleteMany({ where: { id } });
+        return;
+      }
+      if (voucher?.isDeleted) {
+        await tx.treasuryTransaction.update({ where: { id: voucher.id }, data: { expenseId: null } });
+      }
+      await tx.expense.deleteMany({ where: { id } });
+    });
     return NextResponse.json({ message: "Deleted" });
   } catch (error: unknown) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }

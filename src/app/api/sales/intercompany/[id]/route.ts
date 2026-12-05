@@ -4,7 +4,13 @@ import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
-import { internalCashAmount, postInterCompanyTreasury, reverseInterCompanyTreasury } from "@/lib/intercompany-treasury";
+import {
+  icTreasuryMatch,
+  internalCashAmount,
+  postInterCompanyTreasury,
+  reverseInterCompanyTreasury,
+} from "@/lib/intercompany-treasury";
+import { TreasuryError } from "@/lib/treasury";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
   computeCreditSplit,
@@ -87,6 +93,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       discountType,
       notes,
       items,
+      fromTreasuryId,
+      toTreasuryId,
+      confirmNegativeTreasury,
     } = body;
 
     if (
@@ -186,6 +195,30 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       if (!invoice) {
         throw new Error("NOT_INTERCOMPANY");
       }
+
+      // Preserve the treasuries used by the previous posting unless the edit
+      // explicitly chooses new ones (or changes the companies).
+      const liveLegs = await tx.treasuryTransaction.findMany({
+        where: {
+          description: { startsWith: icTreasuryMatch(invoice.invoiceNumber) },
+          isDeleted: false,
+          status: "POSTED",
+          reversedTransactionId: null,
+        },
+        select: { direction: true, companyId: true, treasuryId: true },
+      });
+      const existingToTreasuryId =
+        liveLegs.find((leg) => leg.companyId === toCompanyId && leg.direction === "OUT")?.treasuryId ?? null;
+      const existingFromTreasuryId =
+        liveLegs.find((leg) => leg.companyId === fromCompanyId && leg.direction === "IN")?.treasuryId ?? null;
+      const resolvedFromTreasuryId =
+        typeof fromTreasuryId === "string" && fromTreasuryId
+          ? fromTreasuryId
+          : existingFromTreasuryId;
+      const resolvedToTreasuryId =
+        typeof toTreasuryId === "string" && toTreasuryId
+          ? toTreasuryId
+          : existingToTreasuryId;
 
       const existingCustomer = await tx.customer.findUnique({ where: { id: existing.customerId! } });
 
@@ -533,6 +566,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
         toCompanyId,
         amount: internalCashAmount(internalPaymentMethod, internalPaidAmount, internalTotal),
         actorId: actor.id,
+        fromTreasuryId: resolvedFromTreasuryId,
+        toTreasuryId: resolvedToTreasuryId,
+        confirmNegativeTreasury: confirmNegativeTreasury === true,
       });
 
       const finalOrder = await tx.salesOrder.findUnique({
@@ -581,6 +617,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
     }
     if (error instanceof Error && error.message.startsWith(STOCK_BLOCKED)) {
       return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لهذه الحركة", code: STOCK_BLOCKED }, { status: 409 });
+    }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     return errorResponse(error);
   }
@@ -688,6 +727,9 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
       if (error.message === "NOT_INTERCOMPANY") return NextResponse.json({ error: "هذا الأمر ليس بيعًا داخليًا", code: "NOT_INTERCOMPANY" }, { status: 400 });
       if (error.message === "HAS_RETURNS") return NextResponse.json({ error: "لا يمكن حذف البيع الداخلي لوجود مرتجعات عليه", code: "HAS_RETURNS" }, { status: 409 });
       if (error.message.startsWith("INSUFFICIENT_STOCK")) return NextResponse.json({ error: "لا يمكن عكس المخزون لأن الرصيد الحالي لا يكفي", code: STOCK_BLOCKED }, { status: 409 });
+    }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     return errorResponse(error);
   }

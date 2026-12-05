@@ -60,6 +60,7 @@ interface Customer { id: string; name: string; remainingDebt?: number; companyId
 interface Company { id: string; name: string; }
 interface Engineer { id: string; name: string; email?: string | null; }
 interface SalesCategory { id: string; name: string; companyId: string; }
+interface Treasury { id: string; name: string; companyId: string | null; currentBalance?: number; }
 interface Product { id: string; name: string; companyId?: string; retailPrice?: number | null; wholesalePrice?: number | null; purchasePrice?: number | null; pricingTiers?: Record<string, number | null> | null; description?: string | null; brand?: string | null; condition?: string | null; }
 /**
  * A machine the customer handed over as part of the deal. It becomes a real
@@ -78,6 +79,7 @@ interface SalesOrder {
   tradeInItems?: TradeInOrderItem[];
   interCompanyFromCompanyId?: string; interCompanyToCompanyId?: string; interCompanyTotal?: number;
   interCompanyInvoiceNumber?: string; internalPaymentMethod?: string; internalPaidAmount?: number;
+  interCompanyFromTreasuryId?: string | null; interCompanyToTreasuryId?: string | null;
 }
 interface TradeInOrderItem {
   id: string;
@@ -102,6 +104,25 @@ interface ItemRow {
   discount: string;
   priceTier: string;
 }
+
+const makeBlankInterForm = () => ({
+  fromCompanyId: "",
+  toCompanyId: "",
+  customerId: "",
+  engineerId: "",
+  categoryId: "",
+  orderType: "SPARE_PART_SALE",
+  paymentMethod: "CREDIT",
+  internalPaymentMethod: "CREDIT",
+  paidAmount: "",
+  internalPaidAmount: "",
+  isTaxInvoice: false,
+  taxRate: "0",
+  discount: "",
+  notes: "",
+  fromTreasuryId: "",
+  toTreasuryId: "",
+});
 
 const makeBlankTradeInRow = (): TradeInRow => ({
   name: "",
@@ -248,7 +269,8 @@ export default function SalesPage() {
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
   const [showInterForm, setShowInterForm] = useState(false);
-  const [interForm, setInterForm] = useState({ fromCompanyId: "", toCompanyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "SPARE_PART_SALE", paymentMethod: "CREDIT", internalPaymentMethod: "CREDIT", paidAmount: "", internalPaidAmount: "", isTaxInvoice: false, taxRate: "0", discount: "", notes: "" });
+  const [interForm, setInterForm] = useState(makeBlankInterForm);
+  const [treasuries, setTreasuries] = useState<Treasury[]>([]);
   const [interRows, setInterRows] = useState<InterItemRow[]>([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]);
   const [showProductModal, setShowProductModal] = useState(false);
   const [activeProductRowIdx, setActiveProductRowIdx] = useState<number | null>(null);
@@ -441,14 +463,15 @@ export default function SalesPage() {
 
   const fetchData = async () => {
     try {
-      const [sRes, cRes, coRes, eRes, inventoryRes, catRes, vatRes] = await Promise.all([
+      const [sRes, cRes, coRes, eRes, inventoryRes, catRes, vatRes, treasuryRes] = await Promise.all([
         fetch("/api/sales", { cache: "no-store" }),
         fetch("/api/customers"),
         fetch("/api/companies"),
         fetch("/api/engineers/options"),
         fetch("/api/inventory?catalog=true"),
         fetch("/api/sales-categories"),
-        fetch("/api/settings/vat", { cache: "no-store" })
+        fetch("/api/settings/vat", { cache: "no-store" }),
+        fetch("/api/treasury?includeShared=true", { cache: "no-store" })
       ]);
       const ordersData = await sRes.json();
       const customersData = await cRes.json();
@@ -457,9 +480,11 @@ export default function SalesPage() {
       const inventoryData = await inventoryRes.json().catch(() => ({}));
       const catsData = await catRes.json().catch(() => []);
       const vatData = await vatRes.json().catch(() => ({}));
+      const treasuryData = await treasuryRes.json().catch(() => []);
       if (typeof vatData?.defaultVatRate === "number" && Number.isFinite(vatData.defaultVatRate)) {
         setDefaultVatRate(vatData.defaultVatRate);
       }
+      setTreasuries(Array.isArray(treasuryData) ? treasuryData : []);
       setOrders(Array.isArray(ordersData) ? ordersData : []);
       setCustomers(Array.isArray(customersData) ? customersData : []);
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
@@ -588,6 +613,8 @@ export default function SalesPage() {
         taxRate: String(order.taxRate),
         discount: String(order.discount),
         notes: order.notes || "",
+        fromTreasuryId: inter.interCompanyFromTreasuryId || "",
+        toTreasuryId: inter.interCompanyToTreasuryId || "",
       });
       setInterRows(
         order.items.length > 0
@@ -902,7 +929,7 @@ export default function SalesPage() {
   };
 
   /** Same replay-once contract as submitSale, for the inter-company invoice. */
-  const submitInterSale = async (payload: Record<string, unknown>, confirmed: boolean) => {
+  const submitInterSale = async (payload: Record<string, unknown>, confirmed: boolean, confirmedTreasury = false) => {
     const response = await fetch(editingId ? `/api/sales/intercompany/${editingId}` : "/api/sales/intercompany", {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -911,14 +938,25 @@ export default function SalesPage() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (!confirmed && data?.code === STOCK_CONFIRM_REQUIRED && (await confirmNegativeStock(data))) {
-        await submitInterSale({ ...payload, allowNegativeStock: true }, true);
+        await submitInterSale({ ...payload, allowNegativeStock: true }, true, confirmedTreasury);
         return;
+      }
+      if (!confirmedTreasury && data?.code === "INTERCOMPANY_TREASURY_INSUFFICIENT") {
+        const proceed = await confirmAction({
+          title: "رصيد الخزينة غير كافٍ",
+          message: data?.error || "رصيد الخزينة لا يكفي لدفع قيمة البيع الداخلي، وسيصبح سالباً لو تابعت.",
+          confirmLabel: "متابعة وجعل الرصيد سالباً",
+        });
+        if (proceed) {
+          await submitInterSale({ ...payload, confirmNegativeTreasury: true }, confirmed, true);
+          return;
+        }
       }
       toastError(apiErrorMessage(data, t));
       setSavingInter(false);
       return;
     }
-    setInterForm({ fromCompanyId: "", toCompanyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "SPARE_PART_SALE", paymentMethod: "CREDIT", internalPaymentMethod: "CREDIT", paidAmount: "", internalPaidAmount: "", isTaxInvoice: false, taxRate: "0", discount: "", notes: "" });
+    setInterForm(makeBlankInterForm());
     setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]);
     setEditingId(null);
     setSavingInter(false);
@@ -942,7 +980,7 @@ export default function SalesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => { void refresh(); setFormMode("regular"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("sales.addOrder")}</button>
           <button onClick={() => { void refresh(); setFormMode("tradeIn"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-600"><RotateCcw size={16} />إضافة فاتورة استبدال</button>
-          <button onClick={() => { setEditingId(null); setFormMode("regular"); setInterForm({ fromCompanyId: "", toCompanyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "SPARE_PART_SALE", paymentMethod: "CREDIT", internalPaymentMethod: "CREDIT", paidAmount: "", internalPaidAmount: "", isTaxInvoice: false, taxRate: "0", discount: "", notes: "" }); setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]); setShowInterForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
+          <button onClick={() => { setEditingId(null); setFormMode("regular"); setInterForm(makeBlankInterForm()); setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]); setShowInterForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
           <Link href="/sales/categories" className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"><Tags size={16} />{t("sales.salesCategories")}</Link>
         </div>
       </div>
@@ -1360,7 +1398,7 @@ export default function SalesPage() {
         </form>
       </FormModal>
 
-      <FormModal open={showInterForm} onClose={() => { setShowInterForm(false); setEditingId(null); }} title={editingId ? `تعديل بيع داخلي${editingRef ? ` — ${editingRef}` : ""}` : t("sales.interCompanySale")} wide>
+      <FormModal open={showInterForm} onClose={() => { setShowInterForm(false); setEditingId(null); setInterForm(makeBlankInterForm()); }} title={editingId ? `تعديل بيع داخلي${editingRef ? ` — ${editingRef}` : ""}` : t("sales.interCompanySale")} wide>
         <form noValidate onSubmit={handleInterCreate} className="space-y-5">
           <div className="rounded-xl border-2 border-indigo-300 bg-indigo-50 p-4 text-sm text-indigo-800">
             {t("sales.interCompanyHint")}
@@ -1369,17 +1407,38 @@ export default function SalesPage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("sales.fromCompany")}</label>
-              <select value={interForm.fromCompanyId} onChange={(e) => setInterForm({ ...interForm, fromCompanyId: e.target.value, toCompanyId: e.target.value === interForm.toCompanyId ? "" : interForm.toCompanyId })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+              <select value={interForm.fromCompanyId} onChange={(e) => setInterForm({ ...interForm, fromCompanyId: e.target.value, fromTreasuryId: "", toCompanyId: e.target.value === interForm.toCompanyId ? "" : interForm.toCompanyId })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
                 <option value="">{t("companies.selectCompany")}</option>
                 {companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("sales.toCompany")}</label>
-              <select value={interForm.toCompanyId} onChange={(e) => setInterForm({ ...interForm, toCompanyId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+              <select value={interForm.toCompanyId} onChange={(e) => setInterForm({ ...interForm, toCompanyId: e.target.value, toTreasuryId: "" })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
                 <option value="">{t("companies.selectCompany")}</option>
                 {companies.filter((c) => c.id !== interForm.fromCompanyId).map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700">خزينة الشركة البائعة (استلام)</label>
+              <select value={interForm.fromTreasuryId} onChange={(e) => setInterForm({ ...interForm, fromTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">الخزينة الافتراضية</option>
+                {treasuries.filter((x) => !interForm.fromCompanyId || x.companyId === interForm.fromCompanyId || x.companyId === null).map((x) => (
+                  <option key={x.id} value={x.id}>{x.name}{x.companyId === null ? " (مشتركة)" : ""}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700">خزينة الشركة المشترية (دفع)</label>
+              <select value={interForm.toTreasuryId} onChange={(e) => setInterForm({ ...interForm, toTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">الخزينة الافتراضية</option>
+                {treasuries.filter((x) => !interForm.toCompanyId || x.companyId === interForm.toCompanyId || x.companyId === null).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${x.currentBalance.toFixed(2)}` : ""}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-slate-500">لو رصيد خزينة الدفع لا يكفي، سيطلب النظام تأكيداً قبل جعل الرصيد سالباً.</p>
             </div>
             <SelectWithAdd
               label={t("sales.customer")}

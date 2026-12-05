@@ -1,7 +1,20 @@
-import { postTreasuryTransaction, reverseTreasuryTransaction, type PrismaTx } from "@/lib/treasury";
+import {
+  TreasuryError,
+  ensureDefaultTreasury,
+  postTreasuryTransaction,
+  reverseTreasuryTransaction,
+  validateTreasuryForCompany,
+  type PrismaTx,
+} from "@/lib/treasury";
 
 /** Treasury vouchers of an internal sale carry this prefix in their description. */
 export const icTreasuryPrefix = (invoiceNumber: string) => `[IC] ${invoiceNumber}`;
+
+/**
+ * Prefix up to the separator after the invoice number. Matching on the bare
+ * invoice number would let `IC-1` also match vouchers of `IC-10`.
+ */
+export const icTreasuryMatch = (invoiceNumber: string) => `${icTreasuryPrefix(invoiceNumber)} —`;
 
 /** Cash actually settled between the two companies for an internal sale. */
 export function internalCashAmount(internalPaymentMethod: string, internalPaidAmount: number, internalTotal: number): number {
@@ -9,18 +22,62 @@ export function internalCashAmount(internalPaymentMethod: string, internalPaidAm
   return Math.round(raw * 100) / 100;
 }
 
+async function resolveTreasury(tx: PrismaTx, requestedId: string | null | undefined, companyId: string) {
+  const validated = requestedId
+    ? await validateTreasuryForCompany(tx, requestedId, companyId)
+    : null;
+  if (validated) return validated;
+  return (await ensureDefaultTreasury(tx, companyId)).id;
+}
+
 /**
  * Destination pays (PAYMENT voucher) and source receives (RECEIPT voucher) the
  * same amount. partyType OTHER so it is never counted as a customer collection.
+ *
+ * The destination treasury is checked explicitly before posting: even a
+ * treasury configured to allow negatives must not be drained silently by an
+ * internal sale, so the caller has to confirm the resulting negative balance.
  */
 export async function postInterCompanyTreasury(
   tx: PrismaTx,
-  input: { invoiceNumber: string; fromCompanyId: string; toCompanyId: string; amount: number; actorId: string; date?: Date },
+  input: {
+    invoiceNumber: string;
+    fromCompanyId: string;
+    toCompanyId: string;
+    amount: number;
+    actorId: string;
+    date?: Date;
+    fromTreasuryId?: string | null;
+    toTreasuryId?: string | null;
+    confirmNegativeTreasury?: boolean;
+  },
 ) {
   if (!(input.amount > 0)) return;
   const prefix = icTreasuryPrefix(input.invoiceNumber);
+  const toTreasuryId = await resolveTreasury(tx, input.toTreasuryId, input.toCompanyId);
+  const fromTreasuryId = await resolveTreasury(tx, input.fromTreasuryId, input.fromCompanyId);
+
+  const payingTreasury = await tx.treasury.findUnique({
+    where: { id: toTreasuryId },
+    select: { id: true, name: true, currentBalance: true },
+  });
+  if (!payingTreasury) {
+    throw new TreasuryError("الخزينة المختارة غير موجودة", "TREASURY_NOT_FOUND", 404);
+  }
+  if (payingTreasury.currentBalance < input.amount && !input.confirmNegativeTreasury) {
+    const balance = payingTreasury.currentBalance.toFixed(2);
+    const amount = input.amount.toFixed(2);
+    throw new TreasuryError(
+      `رصيد خزينة «${payingTreasury.name}» هو ${balance} ولا يكفي لدفع ${amount}. ` +
+        "لو أكدت، سيصبح رصيد الخزينة سالباً. اختر خزينة أخرى أو أكّد المتابعة.",
+      "INTERCOMPANY_TREASURY_INSUFFICIENT",
+      409,
+    );
+  }
+
   await postTreasuryTransaction(tx, {
     companyId: input.toCompanyId,
+    treasuryId: toTreasuryId,
     direction: "OUT",
     voucherType: "PAYMENT",
     amount: input.amount,
@@ -28,10 +85,11 @@ export async function postInterCompanyTreasury(
     description: `${prefix} — دفع قيمة شراء داخلي`,
     partyType: "OTHER",
     createdBy: input.actorId,
-    allowNegativeOverride: true,
+    allowNegativeOverride: input.confirmNegativeTreasury === true,
   });
   await postTreasuryTransaction(tx, {
     companyId: input.fromCompanyId,
+    treasuryId: fromTreasuryId,
     direction: "IN",
     voucherType: "RECEIPT",
     amount: input.amount,
@@ -44,7 +102,7 @@ export async function postInterCompanyTreasury(
 
 /** Reverse every live voucher of this internal sale (both companies). */
 export async function reverseInterCompanyTreasury(tx: PrismaTx, invoiceNumber: string, actorId: string) {
-  const prefix = icTreasuryPrefix(invoiceNumber);
+  const prefix = icTreasuryMatch(invoiceNumber);
   const txs = await tx.treasuryTransaction.findMany({
     where: {
       description: { startsWith: prefix },

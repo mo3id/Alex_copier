@@ -72,3 +72,14 @@ Known failing test on base (not from this branch): `tests/api/returns-simple.tes
 | C10 header titles | done | 9 routes added using existing navigation keys | pass | pass | pass | pass |
 | C11 English labels | done | removed English parentheses from 12 ar.json labels (attendance, leaves, payroll status) | pass | pass | pass | pass |
 | C12 numbering | partial | service requests now SR-YYYY-NNNNNN via nextDocumentNumber. Sales orders NOT done: SalesOrder has no order-number column and the SO-XXXXXXXX reference is derived from the id in about 10 places (UI, invoices API, receipt descriptions searched by that text). Needs a column + migration + backfill decision | pass | pass | pass | pass |
+
+## QA round 7 follow-up (C13-C16, review fixes)
+
+| Task | Status | Notes | tsc | Lint | Tests | Build |
+|---|---|---|---|---|---|---|
+| C13 expense delete/edit | done | DELETE reverses a live POSTED voucher (cash refund + linked expense removal atomic); edit detaches expenseId before reversing, then reposts for amount/treasury changes, or updates the voucher in place for description/category/date. Date and treasury are editable in the UI. | pass | pass | pass | pass |
+| C14 link investor without voucher | done | GM endpoint now creates the missing PAYMENT voucher (selected/default treasury, `partyType INVESTOR`, `skipSideEffects`) instead of returning 409; UI asks for a treasury only when no live voucher exists. | pass | pass | pass | pass |
+| C15 internal-sale treasury | done | destination/source treasuries are selectable on create/edit; posting checks the paying treasury and returns `INTERCOMPANY_TREASURY_INSUFFICIENT` (409) with name/balance unless confirmed; edits reuse the previous legs; GET /api/sales exposes the leg treasury ids. | pass | pass | pass | pass |
+| C16 payroll delete guard | done | unlocked but already-applied runs (journal entry, disbursement, advance/installment/bonus/penalty) now return `PAYROLL_HAS_APPLIED_EFFECTS` (409); locked runs return `PAYROLL_LOCKED` (409). | pass | pass | pass | pass |
+
+Known failing test on base (not from this branch): `tests/api/returns-simple.test.ts` "records a new sale return as pending" (reproduced on `main` with local changes stashed).

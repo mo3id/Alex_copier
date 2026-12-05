@@ -143,7 +143,7 @@ async function DELETE__raw(
     const { id } = await params;
     const run = await prisma.payrollRun.findUnique({
       where: { id },
-      select: { id: true, status: true, companyId: true },
+      select: { id: true, status: true, companyId: true, journalEntryId: true, disbursedAt: true },
     });
     if (!run) {
       return NextResponse.json({ error: "كشف الرواتب غير موجود" }, { status: 404 });
@@ -151,7 +151,29 @@ async function DELETE__raw(
     const denied = crossCompanyResponse(actor, run.companyId);
     if (denied) return denied;
     if (run.status === "LOCKED") {
-      return NextResponse.json({ error: "لا يمكن حذف كشف رواتب مقفل" }, { status: 400 });
+      return NextResponse.json({ error: "لا يمكن حذف كشف رواتب مقفل", code: "PAYROLL_LOCKED" }, { status: 409 });
+    }
+
+    // Defence in depth: an approved run may already carry financial effects even
+    // if it is not locked (or if a future change stops marking it LOCKED).
+    const items = await prisma.payrollItem.findMany({ where: { payrollRunId: id }, select: { id: true } });
+    const itemIds = items.map((item) => item.id);
+    const [advances, loanInstallments, bonuses, penalties] = itemIds.length
+      ? await Promise.all([
+          prisma.employeeAdvanceSchedule.count({ where: { payrollItemId: { in: itemIds } } }),
+          prisma.loanInstallment.count({ where: { payrollItemId: { in: itemIds } } }),
+          prisma.employeeBonus.count({ where: { payrollItemId: { in: itemIds } } }),
+          prisma.employeePenalty.count({ where: { payrollItemId: { in: itemIds } } }),
+        ])
+      : [0, 0, 0, 0];
+    if (run.journalEntryId || run.disbursedAt || advances + loanInstallments + bonuses + penalties > 0) {
+      return NextResponse.json(
+        {
+          error: "لا يمكن حذف كشف رواتب تم تطبيق آثاره المالية (قيود/صرف/سلف/أقساط/مكافآت/جزاءات).",
+          code: "PAYROLL_HAS_APPLIED_EFFECTS",
+        },
+        { status: 409 },
+      );
     }
 
     await prisma.$transaction(async (tx) => {

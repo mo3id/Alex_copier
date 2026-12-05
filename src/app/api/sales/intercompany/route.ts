@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { internalCashAmount, postInterCompanyTreasury } from "@/lib/intercompany-treasury";
+import { TreasuryError } from "@/lib/treasury";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
   computeCreditSplit,
@@ -91,6 +92,9 @@ async function POST__raw(request: Request) {
       discountType,
       notes,
       items,
+      fromTreasuryId,
+      toTreasuryId,
+      confirmNegativeTreasury,
     } = body;
 
     if (
@@ -414,6 +418,9 @@ async function POST__raw(request: Request) {
         toCompanyId,
         amount: internalCashAmount(internalPaymentMethod, internalPaidAmount, internalTotal),
         actorId: actor.id,
+        fromTreasuryId: typeof fromTreasuryId === "string" && fromTreasuryId ? fromTreasuryId : null,
+        toTreasuryId: typeof toTreasuryId === "string" && toTreasuryId ? toTreasuryId : null,
+        confirmNegativeTreasury: confirmNegativeTreasury === true,
       });
 
       const finalOrder = await tx.salesOrder.findUnique({
@@ -456,6 +463,9 @@ async function POST__raw(request: Request) {
     }
     if (error instanceof Error && error.message === "WAREHOUSE_NOT_FOUND") {
       return NextResponse.json({ error: "المستودع الرئيسي غير موجود لإحدى الشركتين", code: "WAREHOUSE_NOT_FOUND" }, { status: 400 });
+    }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     return errorResponse(error);
   }

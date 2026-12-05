@@ -36,7 +36,7 @@ interface Expense {
   payer?: { id: string; name?: string | null };
   expenseCategory?: { id: string; name: string } | null;
   treasury?: { id: string; name: string } | null;
-  treasuryTransaction?: { id: string; partyType: string; investorId: string | null } | null;
+  treasuryTransaction?: { id: string; partyType: string; investorId: string | null; isDeleted?: boolean; status?: string } | null;
 }
 interface TreasuryOpt { id: string; name: string; companyId: string | null; isDefault?: boolean; }
 interface InvestorOpt { id: string; name: string; companyId: string | null; }
@@ -74,6 +74,8 @@ export default function FinancePage() {
   const [investorId, setInvestorId] = useState("");
   const [linkingExpense, setLinkingExpense] = useState<Expense | null>(null);
   const [linkInvestorId, setLinkInvestorId] = useState("");
+  const [linkTreasuryId, setLinkTreasuryId] = useState("");
+  const [expenseDate, setExpenseDate] = useState("");
   const { roleKey } = usePermissions();
   const isGM = roleKey === "GENERAL_MANAGER";
   const [search, setSearch] = useState("");
@@ -128,6 +130,7 @@ export default function FinancePage() {
       setCompanyId("");
       setTreasuryId("");
       setInvestorId("");
+      setExpenseDate("");
       setRows([makeRow()]);
       setEditingId(null);
       setFormError("");
@@ -223,6 +226,9 @@ export default function FinancePage() {
 
   const openCreate = () => {
     setCompanyId("");
+    setTreasuryId("");
+    setInvestorId("");
+    setExpenseDate("");
     setRows([makeRow()]);
     setEditingId(null);
     setFormError("");
@@ -232,6 +238,8 @@ export default function FinancePage() {
   const openEdit = (expense: Expense) => {
     setSelected(null);
     setCompanyId(expense.companyId);
+    setTreasuryId(expense.treasury?.id || "");
+    setExpenseDate(formatEgyptDateISO(new Date(expense.date || expense.createdAt)));
     const matchedCat =
       expense.expenseCategory?.id ||
       expense.categoryId ||
@@ -317,7 +325,11 @@ export default function FinancePage() {
         {
           method: editing ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(editing ? { companyId, ...prepared[0] } : { companyId, items: prepared, treasuryId: treasuryId || undefined, investorId: investorId || undefined }),
+          body: JSON.stringify(
+            editing
+              ? { companyId, ...prepared[0], date: expenseDate || undefined, treasuryId: treasuryId || undefined }
+              : { companyId, items: prepared, treasuryId: treasuryId || undefined, investorId: investorId || undefined }
+          ),
           action: editing ? "update expense" : "add expenses",
           timeoutMs: 45_000,
         }
@@ -335,6 +347,7 @@ export default function FinancePage() {
       setCompanyId("");
       setTreasuryId("");
       setInvestorId("");
+      setExpenseDate("");
       setRows([makeRow()]);
       setEditingId(null);
       setShowForm(false);
@@ -413,7 +426,7 @@ export default function FinancePage() {
 
         <FormModal
           open={showForm}
-          onClose={() => { setShowForm(false); setEditingId(null); }}
+          onClose={() => { setShowForm(false); setEditingId(null); setExpenseDate(""); }}
           title={editingId ? t("finance.editExpense") : t("finance.addMultiple")}
           wide
         >
@@ -439,6 +452,38 @@ export default function FinancePage() {
               </select>
               {!companyId && <p className="text-xs text-amber-600">{t("finance.selectCompanyFirst")}</p>}
             </div>
+
+            {editingId && companyId && (
+              <div className="space-y-2">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-medium text-slate-700">{t("common.date")}</label>
+                    <input
+                      type="date"
+                      value={expenseDate}
+                      onChange={(e) => setExpenseDate(e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-medium text-slate-700">الخزينة (يتم الصرف منها)</label>
+                    <select
+                      value={treasuryId}
+                      onChange={(e) => setTreasuryId(e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">الخزينة الحالية / الافتراضية</option>
+                      {treasuries.filter((x) => x.companyId === companyId || x.companyId === null).map((x) => (
+                        <option key={x.id} value={x.id}>{x.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <p className="text-xs text-amber-700">
+                  تعديل الوصف أو التاريخ أو الفئة يتم مباشرة. تغيير المبلغ أو الخزينة يعكس سند الخزينة القديم وينشئ سنداً جديداً.
+                </p>
+              </div>
+            )}
 
             {!editingId && companyId && (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -670,8 +715,8 @@ export default function FinancePage() {
                           <button onClick={() => openEdit(expense)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
                             <Pencil size={14} />{t("common.edit")}
                           </button>
-                          {isGM && expense.treasuryTransaction && expense.treasuryTransaction.partyType !== "INVESTOR" && (
-                            <button onClick={() => { setLinkingExpense(expense); setLinkInvestorId(""); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title="ربط بمستثمر">
+                          {isGM && expense.treasuryTransaction?.partyType !== "INVESTOR" && (
+                            <button onClick={() => { setLinkingExpense(expense); setLinkInvestorId(""); setLinkTreasuryId(expense.treasury?.id || ""); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title="ربط بمستثمر">
                               ربط بمستثمر
                             </button>
                           )}
@@ -692,21 +737,38 @@ export default function FinancePage() {
       <FormModal open={Boolean(linkingExpense)} onClose={() => setLinkingExpense(null)} title="ربط المصروف بمستثمر">
         <div className="space-y-3">
           <p className="text-sm text-slate-600">اختر المستثمر صاحب هذا الصرف. سيظهر المبلغ في «المسدد» بكشف حسابه.</p>
+          {(!linkingExpense?.treasuryTransaction || linkingExpense.treasuryTransaction.isDeleted) && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              هذا المصروف بدون سند خزينة. سيتم إنشاء سند صرف من الخزينة المختارة حتى يظهر في كشف المستثمر.
+            </div>
+          )}
           <select value={linkInvestorId} onChange={(e) => setLinkInvestorId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
             <option value="">اختر المستثمر</option>
             {investors.filter((x) => x.companyId === linkingExpense?.companyId).map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
           </select>
+          {(!linkingExpense?.treasuryTransaction || linkingExpense.treasuryTransaction.isDeleted) && (
+            <select value={linkTreasuryId} onChange={(e) => setLinkTreasuryId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
+              <option value="">اختر الخزينة</option>
+              {treasuries.filter((x) => x.companyId === linkingExpense?.companyId || x.companyId === null).map((x) => (
+                <option key={x.id} value={x.id}>{x.name}</option>
+              ))}
+            </select>
+          )}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setLinkingExpense(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("common.cancel")}</button>
             <button
               type="button"
-              disabled={!linkInvestorId}
+              disabled={
+                !linkInvestorId ||
+                ((!linkingExpense?.treasuryTransaction || linkingExpense.treasuryTransaction.isDeleted) && !linkTreasuryId)
+              }
               onClick={async () => {
                 if (!linkingExpense) return;
+                const needsVoucher = !linkingExpense.treasuryTransaction || linkingExpense.treasuryTransaction.isDeleted;
                 const { response, data } = await apiFetch<{ error?: string }>(`/api/expenses/${linkingExpense.id}/link-investor`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ investorId: linkInvestorId }),
+                  body: JSON.stringify({ investorId: linkInvestorId, treasuryId: needsVoucher ? linkTreasuryId : undefined }),
                   action: "link expense to investor",
                 });
                 if (!response.ok) { toastError(data?.error || "تعذر الربط"); return; }
