@@ -226,3 +226,18 @@ export function resolveTreasuryTargetCompany(
   }
   return actor.companyId ?? req ?? null;
 }
+
+/**
+ * Shared Prisma `where` clause for scoping `Machine` queries to a company.
+ * Used by both `/api/machines` and `/api/dashboard` so machine counts match.
+ */
+export function machineCompanyWhere(scopeCompanyId: string | null) {
+  if (!scopeCompanyId) return undefined;
+  return {
+    OR: [
+      { product: { companyId: scopeCompanyId } },
+      { history: { some: { companyId: scopeCompanyId } } },
+      { contracts: { some: { contract: { companyId: scopeCompanyId } } } },
+    ],
+  };
+}

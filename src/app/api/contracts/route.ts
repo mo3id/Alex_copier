@@ -5,6 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { nextContractNumber } from "@/lib/contract-number";
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
+import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw() {
   try {
@@ -16,7 +17,9 @@ async function GET__raw() {
         { status: authed ? 403 : 401 }
       );
     }
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const contracts = await prisma.contract.findMany({
+      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
       include: {
         customer: true,
         company: true,
@@ -66,7 +69,10 @@ async function POST__raw(request: Request) {
     const VALID_PAYMENT_METHODS = ["CASH", "CREDIT"];
 
     if (!customerId || typeof companyId !== "string" || !companyId) {
-      return NextResponse.json({ error: "العميل مطلوب", code: "CONTRACT_FIELDS_REQUIRED" }, { status: 400 });
+      return NextResponse.json({ error: "العميل والشركة مطلوبان", code: "CONTRACT_FIELDS_REQUIRED" }, { status: 400 });
+    }
+    if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
+      return NextResponse.json({ error: "غير مسموح بإنشاء عقد لشركة أخرى", code: "COMPANY_SCOPE_FORBIDDEN" }, { status: 403 });
     }
     if (!VALID_CONTRACT_TYPES.includes(contractType)) {
       return NextResponse.json({ error: "نوع العقد غير صالح", code: "INVALID_CONTRACT_TYPE" }, { status: 400 });

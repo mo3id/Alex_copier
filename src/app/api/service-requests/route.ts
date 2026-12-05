@@ -6,6 +6,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { notifyServiceRequestCreated } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
 import { engineerRequestScope } from "@/lib/engineer-scope";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw() {
   try {
@@ -37,7 +38,9 @@ async function GET__raw() {
       return NextResponse.json(serviceRequests);
     }
 
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const serviceRequests = await prisma.serviceRequest.findMany({
+      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
       include: {
         customer: true,
         location: true,

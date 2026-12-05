@@ -12,6 +12,7 @@ import { syncPurchaseShipping } from "@/lib/purchase-shipping";
 import { syncPurchasePayment } from "@/lib/purchase-payment";
 import { syncPurchaseJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw() {
   try {
@@ -24,7 +25,8 @@ async function GET__raw() {
       );
     }
 
-    const feed = await getPurchasesFeed();
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    const feed = await getPurchasesFeed(scopeCompanyId);
     return NextResponse.json(feed);
   } catch (error) {
     return NextResponse.json(

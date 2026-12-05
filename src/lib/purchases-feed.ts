@@ -5,9 +5,10 @@ import { prisma } from "./prisma";
  * plus the intercompany invoices joined to their originating sales order.
  * Shared by `/api/purchases` and the batched bootstrap route so both stay in sync.
  */
-export async function getPurchasesFeed() {
+export async function getPurchasesFeed(scopeCompanyId?: string | null) {
   const [purchases, intercompanyRows] = await Promise.all([
     prisma.purchaseOrder.findMany({
+      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
       include: {
         supplier: true,
         company: true,
@@ -17,6 +18,9 @@ export async function getPurchasesFeed() {
       orderBy: { createdAt: "desc" },
     }),
     prisma.interCompanyInvoice.findMany({
+      where: scopeCompanyId
+        ? { OR: [{ fromCompanyId: scopeCompanyId }, { toCompanyId: scopeCompanyId }] }
+        : undefined,
       include: {
         fromCompany: { select: { id: true, name: true } },
         toCompany: { select: { id: true, name: true } },

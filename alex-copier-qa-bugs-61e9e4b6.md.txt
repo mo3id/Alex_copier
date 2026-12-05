@@ -1,0 +1,105 @@
+# Alex Copier ERP: QA bug report (hand-off for coding agent)
+
+Site: https://alex-copier-rho.vercel.app  |  User: 01000000003 (عمرو المحاسب, accountant)  |  Date: 2026-12-05
+Test data naming: "مؤمن تيست". Baseline treasury total before testing: -132,670 ج.م.
+
+## Coverage
+Full create/validate/delete cycle with cleanup: customers, suppliers, purchase orders, supplier vouchers, products, sales invoices, expenses, investors, service requests, machines, HR employees, users, contracts, HR departments (create only, see BUG-11).
+Validation-only (dialog opened, required/invalid input checked, nothing saved): returns, settlements, warehouses, leave request.
+Page survey only: dashboard, engineers list, HR dashboard/attendance/payroll tabs, reports, companies, trade-ins, roles page (/settings/roles, loads fine), error reports, workshop daily.
+NOT tested: returns create (needs a sales invoice, I had none of my own), settlement approve flow, payroll sheet calculation, advances, leaves approve/reject, attendance manual entry, internal sale, trade-ins create, workshop daily movements (the first movement opens a day that cannot be undone, so I skipped it), companies create, sales categories, machine replace/lifecycle, contract with machines. Treat these as untested, not passing.
+
+## Bugs
+
+### BUG-1 (High) Customers: deleting a customer leaves orphaned treasury receipt
+- Module: العملاء / الخزينة
+- Steps: create customer "عميل مؤمن تيست" > تسجيل دفعة (any amount) > delete the customer (confirm) > open /treasury.
+- Expected: delete blocked (as suppliers do) or the voucher is reversed/kept with the full customer name.
+- Actual: customer deleted; receipt RCV-2026-0027 stays in the treasury, party name degrades to the generic "عميل"; treasury total stays changed.
+- Likely cause: customer delete does a hard delete without checking/cascading vouchers; voucher stores only a FK, no name snapshot.
+- Fix: mirror the supplier rule (block delete when vouchers exist with the message "لا يمكن حذف ... مرتبط بسندات خزينة"), or soft-delete the customer, or store party_name on the voucher. Add a test.
+- Screenshots: cloud-browser-20261205-164044.png, -164119.png, -164158.png
+
+### BUG-2 (High) Dashboard: key counters show 0 while real data exists
+- Module: لوحة التحكم
+- Steps: open dashboard, compare with /contracts and /machines.
+- Expected: العقود النشطة = 373 (contracts page), حالة الصيانة: مباع 2,118 and the rest of 2,351 machines.
+- Actual: العقود النشطة 0, أجهزة تحت الصيانة 0, and every machine status (في المستودع/مباع/مؤجر/تحت الصيانة/تحت الفحص/مهمل) = 0; "قيمة العقود النشطة" empty. Reproduced twice, including after refresh.
+- Likely cause: dashboard query filters by a different status enum/column than the list pages, or by the current month/company filter, or the accountant role is scoped out. Compare the dashboard aggregate endpoint with the machines/contracts list queries.
+- Fix: reuse the same count queries/status values as the list pages; add a test comparing both.
+- Note: "طلبات مفتوحة" 0 matches the service requests page (0 requests), so that one is consistent.
+
+### BUG-3 (Medium) Contracts: value tile shows empty message although active contracts exist
+- Module: العقود. Tile "قيمة العقود النشطة" says "لا توجد عقود نشطة بقيمة مسجلة" with 373 active contracts. Visible rows also show a cancelled contract with value 500.
+- Likely cause: sum filters on a value field that is null for imported contracts, or on the wrong status. Fix: sum the contract value column for status=active, and show 0 instead of the message when truly zero.
+- Also: tiles render blank for the first seconds (loading state not shown).
+
+### BUG-4 (Medium) Products: delete button only archives; misleading wording; test products cannot be removed
+- Module: المنتجات. The confirm dialog does say "تعطيل هذا المنتج؟ سيبقى في السجل" (soft delete by design), but the row button is labelled "حذف" and the toast then says "المنتج مستخدم في سجلات، تم أرشفته بدلًا من حذفه" even for products never used. Deleting a never-used product (qty 0, no PO, no sale) still archives it ("غير نشط") with message "المنتج مستخدم في سجلات، تم أرشفته" (shown for used products). Expected: unused product is hard-deleted (or the button says "تعطيل"); the "used in records" message only when true. Deleting an already archived product again also only re-archives it, so there is no UI way to remove it.
+- Likely cause: usage check is true for all (counts stock rows/movements created at product creation) or delete always soft-deletes.
+- Fix: check usage on sales/purchase/return lines only; hard-delete otherwise.
+- Leftover test data: منتج مؤمن تيست, منتج مؤمن تيست 3 (archived), منتج مؤمن تيست 2 (active, used in a sale line that was deleted). Someone must remove them from the DB.
+
+### BUG-5 (Medium) Suppliers: on-account payment does not reduce PO remaining
+- Module: الموردون / المشتريات. Paid 200 on account to a supplier with an unpaid credit PO (متبقي 500). PO row still showed متبقي 500 and supplier showed balance 300 plus a "-200" credit, so the payment was not allocated to the PO.
+- May be by design (payment on account vs against invoice). Fix: either allocate on-account payments to oldest open PO, or label the PO remaining as "before unallocated payments".
+
+### BUG-6 (Low) Purchase order numbering inconsistent
+- New PO got PO-2026-000002; older POs have random codes like PO-ZHFDGVM0 (same for sales: SO-2Z4X130C random codes). Use one sequential format per company/year.
+
+### BUG-7 (Low) Sales: invoice can be saved with 0 total, no warning
+- Module: المبيعات. Creating a sale with a line price 0 (price tier had no product price) saved with total 0 and status paid/unpaid with no confirmation. Add validation or a confirm dialog on zero-value lines. Also the quantity/price/total number inputs have no labels (the accessibility tree shows unlabeled spinbuttons); add aria-label/label.
+- Screenshots: cloud-browser-20261205-165539.png, -165608.png
+
+### BUG-8 (Low) Localization/format issues
+- Dashboard/language button showed the raw key "common.switchToEnglish" at one point (seen earlier in the session; the button later displayed "EN").
+- Mixed digit styles: Arabic-Indic digits on most pages, Western digits on expenses ("3", "25,030") and HR ("42", "40 نشط"). Pick one formatter.
+- Unknown routes (for example /roles) render a blank page instead of a 404 page. The real roles route is /settings/roles and works.
+- Stat tiles appear empty for 2-4 s before data loads (no skeleton).
+
+### BUG-10 (Medium) Engineers: "إضافة مهندس" closes the dialog with no message and nothing is saved
+- Module: المهندسون. Steps: المهندسون > إضافة مهندس > name "مهندس مؤمن تيست", phone 01077777777 > حفظ. Tried 3 times (also with email filled).
+- Expected: success toast and new row, or a visible error. Actual: dialog closes, no toast, total stays 46, name not found after reload or search.
+- Likely cause: the API call fails (possibly a missing linked-user requirement) and the error is swallowed, or the dialog closes before the response. Check the network response of the create call.
+- UI bugs in the same dialog: two fields are labelled "الهاتف" (the first is probably email), and name/email/phone inputs have no accessible names.
+- Screenshot: cloud-browser-20261205-180317.png
+
+### BUG-11 (Medium) HR departments: no edit or delete
+- Module: الأقسام والمسميات. A department can be added (code MTEST, "قسم مؤمن تيست") but rows have no edit or delete buttons, same for job titles. The test department cannot be removed from the UI. Also the departments page shows 31 employees while the employees page shows 42.
+- Fix: add edit/delete (block delete when employees exist) and align the count query.
+- Screenshot: cloud-browser-20261205-181027.png
+
+### BUG-12 (Medium) Investors: ownership percentage over 100% accepted
+- Module: المستثمرون. Created an investor with نسبة الملكية 150 and saved without any error; the list shows 150%. Fix: validate 0 to 100 and that the sum across a company is at most 100.
+- Related: the new row did not appear until a page reload (list is not refreshed after save, also seen on expenses). Deleting an investor with a posted capital receipt is refused ("استخدم إيقاف المستثمر"), which is fine, but the receipt has to be deleted from the treasury first.
+
+### BUG-13 (Low) Expenses/Investors list not refreshed after save
+- After saving an expense (or investor) the dialog closes and the list and counters still show the old data until a manual reload (seen on expenses and investors, not rigorously confirmed).
+
+### BUG-14 (Low) Contracts: numbering and amount handling
+- New contracts get CTR-2026-000N but some old ones are CTR-1796373924865 (millisecond timestamp). Entering "تم دفع" 500 on a contract of value 100 was silently clamped to 100 (good) but with no message.
+- Saving with end date before start date is rejected by the server with a toast (good), but the form does not show the error next to the field.
+
+### BUG-15 (Low) Error reports page
+- An error report with code ALREADY_HANDLED shows the generic message "حدث خطأ غير متوقع ... لم يتم حفظ أي تغييرات" (workshop-daily, 19/11). INTERNAL_ERROR reports exist for /suppliers (30/11) and /purchases (24/11). ALREADY_HANDLED should have its own message.
+
+### BUG-16 (Low) Arabic text and UI polish
+- Typo in employee delete dialog: "هل أنت تأكد من رغبتك" (should be "متأكد").
+- Grammar: "تم إضافة الموظف بنجاح" / "تم إضافة القسم بنجاح" (should be "تمت إضافة").
+- Service requests: row action icons (delete) have no label or tooltip; "تعيين / تم الحل / لم يتم الحل" look like plain text.
+
+### BUG-9 (Info) Credentials
+- The test account's password was provided in chat; rotate it after testing.
+
+## Treasury second figure (-132,770)
+Not a bug. The treasury summary shows "إجمالي أرصدة الخزائن" -132,670 and "صافي الحركة (بدون الرصيد الافتتاحي)" -132,770. The difference is the 100 ج.م opening balance. Checked on the page.
+
+## Things that worked
+Expense create/delete (reverses the treasury voucher), contract create/delete (reverses receipt, correct), investor delete after its voucher is removed, service request create/delete, machine create/delete (negative counters rejected), employee create/delete, user create (short password rejected) and delete, required-field validation on returns/settlements/service requests/expenses.
+Customer add/edit/view/payment; supplier add (empty-name validation), supplier delete blocked while vouchers exist (good message); PO create/receive/delete with reversal warning; voucher delete requires a reason; sales create/edit/delete with warning that stock and treasury are reversed (treasury total returned to -132,670 after deleting the paid invoice).
+
+## Cleanup state
+Deleted: every record I created except the items below (customer, supplier, PO, vouchers, sales invoice, expense, investor and its capital receipt, service request, machine SN-MOMEN-TEST, employee, user, contract CTR-2026-0003 and its receipt).
+Treasury total after all tests: -132,670 ج.م (same as baseline; reversal rows remain in the ledger as audit trail).
+Cannot be removed from the UI, need DB cleanup: products "منتج مؤمن تيست", "منتج مؤمن تيست 2", "منتج مؤمن تيست 3" (archived/inactive), department "قسم مؤمن تيست" (code MTEST).
+Not mine, untouched: "momen test ..." records, PO-ZHFDGVM0, contracts CTR-2026-0001/0002, employee EMP-042 "مؤمن تيست", leave records.

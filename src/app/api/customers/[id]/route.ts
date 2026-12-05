@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 /**
  * PUT and DELETE share this check, so the action is passed in rather than
@@ -90,7 +91,18 @@ async function GET__raw(
       }
     }
 
-    return NextResponse.json(customer);
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    if (scopeCompanyId) {
+      const hasCompanyLedger = customer.ledgers.some((l) => l.companyId === scopeCompanyId);
+      if (!hasCompanyLedger) {
+        return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+      }
+    }
+
+    const { statementToken: _t, statementTokenExpiresAt: _e, ...safeCustomer } = customer;
+    void _t;
+    void _e;
+    return NextResponse.json(safeCustomer);
   } catch {
     return NextResponse.json({ error: "Failed to fetch customer" }, { status: 500 });
   }
@@ -185,7 +197,10 @@ async function PUT__raw(
         data: updateData,
         include: { locations: true, ledgers: true },
       });
-      return NextResponse.json(customer);
+      const { statementToken: _t, statementTokenExpiresAt: _e, ...safeCustomer } = customer;
+      void _t;
+      void _e;
+      return NextResponse.json(safeCustomer);
     }
 
     // Membership change requested: update fields + reconcile links atomically.
