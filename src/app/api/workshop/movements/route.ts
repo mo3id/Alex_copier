@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { z } from "zod";
 
 const createSchema = z.object({
@@ -44,6 +45,8 @@ async function GET__raw(request: Request) {
     const pageSize = Math.min(100, Math.max(1, parseInt(searchParams.get("pageSize") || "20", 10)));
 
     const where: Record<string, unknown> = { deletedAt: null };
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
+    if (scopeCompanyId) where.companyId = scopeCompanyId;
 
     if (search) {
       where.OR = [
@@ -134,7 +137,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json(movement, { status: 201 });
   } catch (error) {
     console.error("Create movement error:", error);
-    return NextResponse.json({ error: "Failed to create movement", details: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create movement" }, { status: 500 });
   }
 }
 

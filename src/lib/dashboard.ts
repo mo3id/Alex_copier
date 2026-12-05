@@ -208,6 +208,8 @@ export function buildAlerts(input: {
   unassignedRequests: number;
   overdueInstallments: { count: number; totalAmount: number };
   expiringContracts: ExpiringContract[];
+  /** Total count of expiring contracts (when `expiringContracts` is capped). */
+  expiringCount?: number;
   /** Active contracts whose end date has already passed. */
   expiredContracts?: number;
   lowStockItems?: number;
@@ -248,12 +250,13 @@ export function buildAlerts(input: {
       count: input.expiredContracts ?? 0,
     });
   }
-  if (input.expiringContracts.length > 0) {
+  const totalExpiring = input.expiringCount ?? input.expiringContracts.length;
+  if (totalExpiring > 0) {
     alerts.push({
       kind: "CONTRACTS_EXPIRING",
       severity: "MEDIUM",
       href: "/contracts",
-      count: input.expiringContracts.length,
+      count: totalExpiring,
       details: input.expiringContracts.slice(0, 5),
     });
   }

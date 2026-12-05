@@ -235,8 +235,8 @@ async function GET__raw() {
     await Promise.all(
       companies.map(async (company) => {
         const [sales, purchases, expenses, collectionTxs, openRequests, icSold, icBought] = await Promise.all([
-          prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true, tradeInTotal: true } }),
-          prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true } }),
+          prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true, tradeInTotal: true } }),
+          prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true } }),
           prisma.expense.aggregate({ where: { companyId: company.id, date: { gte: monthStart } }, _sum: { amount: true } }),
           prisma.treasuryTransaction.findMany({
             where: {

@@ -53,7 +53,7 @@ function DistributionForm() {
   useEffect(() => {
     if (!open || investors.length > 0) return;
     let cancelled = false;
-    setLoading(true);
+    Promise.resolve().then(() => { if (!cancelled) setLoading(true); });
     fetch("/api/investors", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : []))
       .then((data: InvestorOption[]) => {

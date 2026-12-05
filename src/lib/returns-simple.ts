@@ -74,63 +74,73 @@ export async function postSimpleReturnEffects(
     },
   });
 
-  const cash = await tx.account.findFirst({
-    where: { companyId: ret.companyId, code: "1001" },
-    select: { id: true },
-  });
-  if (!cash) throw new Error("ACCOUNT_CHART_MISSING");
-  await tx.account.update({
-    where: { id: cash.id },
-    data: { balance: isSale ? { decrement: ret.total } : { increment: ret.total } },
-  });
+  const customer = isSale && ret.customerId
+    ? await tx.customer.findUnique({
+        where: { id: ret.customerId },
+        select: { remainingDebt: true },
+      })
+    : null;
+  const refundToDebt = isSale && ret.customerId
+    ? Number(Math.min(ret.total, Math.max(0, customer?.remainingDebt ?? 0)).toFixed(2))
+    : 0;
+  const cashAmount = isSale ? Number((ret.total - refundToDebt).toFixed(2)) : ret.total;
 
-  const treasury = await ensureDefaultTreasury(tx, ret.companyId);
-  const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
-  const settlement = await tx.settlement.create({
-    data: {
-      settlementNumber,
-      returnTransactionId: ret.id,
+  let settlementNumber = ref;
+  if (cashAmount > 0) {
+    const cash = await tx.account.findFirst({
+      where: { companyId: ret.companyId, code: "1001" },
+      select: { id: true },
+    });
+    if (!cash) throw new Error("ACCOUNT_CHART_MISSING");
+    await tx.account.update({
+      where: { id: cash.id },
+      data: { balance: isSale ? { decrement: cashAmount } : { increment: cashAmount } },
+    });
+
+    const treasury = await ensureDefaultTreasury(tx, ret.companyId);
+    settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
+    const settlement = await tx.settlement.create({
+      data: {
+        settlementNumber,
+        returnTransactionId: ret.id,
+        companyId: ret.companyId,
+        customerId: isSale ? ret.customerId : null,
+        amount: cashAmount,
+        paymentMethod: "CASH",
+        reason: `${isSale ? "مرتجع مبيعات" : "مرتجع مشتريات"} — ${ret.id}`,
+        direction: isSale ? "SUBTRACTION" : "ADDITION",
+        status: "VERIFIED",
+        collectedBy: actorId,
+        verifiedBy: actorId,
+        treasuryId: treasury.id,
+      },
+    });
+
+    await postTreasuryTransaction(tx, {
       companyId: ret.companyId,
-      customerId: isSale ? ret.customerId : null,
-      amount: ret.total,
-      paymentMethod: "CASH",
-      reason: `${isSale ? "مرتجع مبيعات" : "مرتجع مشتريات"} — ${ret.id}`,
-      direction: isSale ? "SUBTRACTION" : "ADDITION",
-      status: "VERIFIED",
-      collectedBy: actorId,
-      verifiedBy: actorId,
       treasuryId: treasury.id,
-    },
-  });
+      direction: isSale ? "OUT" : "IN",
+      voucherType: isSale ? "PAYMENT" : "RECEIPT",
+      amount: cashAmount,
+      description: `${isSale ? "رد مبلغ مرتجع مبيعات" : "رد مبلغ مرتجع مشتريات"} (${ret.returnNumber || ref})`,
+      partyType: "SETTLEMENT",
+      settlementId: settlement.id,
+      returnTransactionId: ret.id,
+      createdBy: actorId,
+      skipSideEffects: true,
+      allowNegativeOverride: true,
+    });
+  }
 
-  await postTreasuryTransaction(tx, {
-    companyId: ret.companyId,
-    treasuryId: treasury.id,
-    direction: isSale ? "OUT" : "IN",
-    voucherType: isSale ? "PAYMENT" : "RECEIPT",
-    amount: ret.total,
-    description: `${isSale ? "رد مبلغ مرتجع مبيعات" : "رد مبلغ مرتجع مشتريات"} (${ret.returnNumber || ref})`,
-    partyType: "SETTLEMENT",
-    settlementId: settlement.id,
-    returnTransactionId: ret.id,
-    createdBy: actorId,
-    skipSideEffects: true,
-    allowNegativeOverride: true,
-  });
-
-  if (isSale && ret.customerId) {
+  if (isSale && ret.customerId && refundToDebt > 0) {
     await tx.customerLedger.upsert({
       where: { customerId_companyId: { customerId: ret.customerId, companyId: ret.companyId } },
-      update: { balance: { decrement: ret.total } },
-      create: { customerId: ret.customerId, companyId: ret.companyId, balance: -ret.total },
-    });
-    const customer = await tx.customer.findUnique({
-      where: { id: ret.customerId },
-      select: { remainingDebt: true },
+      update: { balance: { decrement: refundToDebt } },
+      create: { customerId: ret.customerId, companyId: ret.companyId, balance: -refundToDebt },
     });
     await tx.customer.update({
       where: { id: ret.customerId },
-      data: { remainingDebt: (customer?.remainingDebt ?? 0) - ret.total },
+      data: { remainingDebt: (customer?.remainingDebt ?? 0) - refundToDebt },
     });
   }
 
@@ -186,17 +196,6 @@ export async function reverseSimpleReturnEffects(
     },
   });
 
-  const cash = await tx.account.findFirst({
-    where: { companyId: ret.companyId, code: "1001" },
-    select: { id: true },
-  });
-  if (cash) {
-    await tx.account.update({
-      where: { id: cash.id },
-      data: { balance: isSale ? { increment: ret.total } : { decrement: ret.total } },
-    });
-  }
-
   const settlement = await tx.settlement.findUnique({
     where: { returnTransactionId: ret.id },
     select: { id: true, settlementNumber: true },
@@ -205,12 +204,14 @@ export async function reverseSimpleReturnEffects(
     where: { settlementNumber: ref },
     select: { id: true, settlementNumber: true },
   });
+  let cashRefunded = 0;
   if (legacySettlement) {
     const treasuryTx = await tx.treasuryTransaction.findUnique({
       where: { settlementId: legacySettlement.id },
-      select: { id: true, isDeleted: true, reversedTransactionId: true },
+      select: { id: true, amount: true, isDeleted: true, reversedTransactionId: true },
     });
     if (treasuryTx && !treasuryTx.isDeleted && !treasuryTx.reversedTransactionId) {
+      cashRefunded = Number(treasuryTx.amount ?? 0);
       await reverseTreasuryTransaction(
         tx,
         treasuryTx.id,
@@ -222,11 +223,26 @@ export async function reverseSimpleReturnEffects(
     await tx.settlement.delete({ where: { id: legacySettlement.id } });
   }
 
-  if (isSale && ret.customerId) {
+  const cashToRestore = isSale ? cashRefunded : ret.total;
+  if (cashToRestore > 0) {
+    const cash = await tx.account.findFirst({
+      where: { companyId: ret.companyId, code: "1001" },
+      select: { id: true },
+    });
+    if (cash) {
+      await tx.account.update({
+        where: { id: cash.id },
+        data: { balance: isSale ? { increment: cashToRestore } : { decrement: cashToRestore } },
+      });
+    }
+  }
+
+  const debtRestore = isSale ? Math.max(0, Number((ret.total - cashRefunded).toFixed(2))) : 0;
+  if (isSale && ret.customerId && debtRestore > 0) {
     await tx.customerLedger.upsert({
       where: { customerId_companyId: { customerId: ret.customerId, companyId: ret.companyId } },
-      update: { balance: { increment: ret.total } },
-      create: { customerId: ret.customerId, companyId: ret.companyId, balance: ret.total },
+      update: { balance: { increment: debtRestore } },
+      create: { customerId: ret.customerId, companyId: ret.companyId, balance: debtRestore },
     });
     const customer = await tx.customer.findUnique({
       where: { id: ret.customerId },
@@ -234,7 +250,7 @@ export async function reverseSimpleReturnEffects(
     });
     await tx.customer.update({
       where: { id: ret.customerId },
-      data: { remainingDebt: (customer?.remainingDebt ?? 0) + ret.total },
+      data: { remainingDebt: (customer?.remainingDebt ?? 0) + debtRestore },
     });
   }
 }

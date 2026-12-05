@@ -534,6 +534,7 @@ async function DELETE__raw(
 
     if (existing.status === "APPROVED" || existing.status === "COMPLETED") {
       await prisma.$transaction(async (tx) => {
+        await claimStatusTransition(tx, id, existing.status, "REJECTED");
         if (isSimpleReturn(existing)) {
           await reverseSimpleReturnEffects(tx, existing, actor.id);
           await tx.returnTransaction.delete({ where: { id } });
@@ -625,6 +626,9 @@ async function DELETE__raw(
 
     return NextResponse.json({ message: "Return deleted" });
   } catch (error: unknown) {
+    if (error instanceof Error && error.message === "RETURN_ALREADY_PROCESSED") {
+      return NextResponse.json({ error: "تمت معالجة المرتجع بالفعل", code: "RETURN_ALREADY_PROCESSED" }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "INSUFFICIENT_STOCK") {
       return NextResponse.json({ error: "الكمية المتاحة لا تكفي لهذه العملية — لا يُسمح برصيد سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }

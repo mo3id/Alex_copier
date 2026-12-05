@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "prisma generate && prisma migrate deploy && next build",
     "db:seed:access": "tsx prisma/seed-access.ts",
     "db:seed:hr": "tsx prisma/seed-hr.ts",
     "db:seed:rbac": "tsx prisma/seed-rbac.ts",
