@@ -54,3 +54,21 @@ New migration: `20261204200000_product_min_stock` (adds nullable `Product.minSto
 | T12 negative stock report | done | sum-of-units card removed, hint reworded, zero-cost warning | pass | pass | pass | pass |
 
 Known failing test on base (not from this branch): `tests/api/returns-simple.test.ts` "records a new sale return as pending" fails on origin/main too.
+
+
+## QA round 7 follow-up (C1-C12, review of 59ad7e0)
+
+| Task | Status | Notes | tsc | Lint | Tests | Build |
+|---|---|---|---|---|---|---|
+| C1 internal sale | done | IC invoice now posts a PAYMENT voucher (destination) and a RECEIPT voucher (source), description `[IC] <invoice>`, partyType OTHER; PUT reverses and re-posts; DELETE reverses both in the same transaction. Dashboard counts internal sales for the source and internal purchases for the destination. /purchases already listed the internal invoice (purchases-feed) | pass | pass | pass | pass |
+| C2 add customer + alert links | done | customers page uses useAutoAddForm; alert links use ?scope=urgent / ?scope=unassigned | pass | pass | pass | pass |
+| C3 low stock | done | alert counts all product types, same as the inventory list | pass | pass | pass | pass |
+| C4 expense treasury | done | root cause: /api/expenses/batch (used by the form) created no voucher. Now posts a PAYMENT voucher per expense; form has a treasury picker (default = company default); table has a treasury column | pass | pass | pass | pass |
+| C5 investor expense | done | optional investor field on the form (voucher becomes partyType INVESTOR); GM-only "ربط بمستثمر" for existing expenses with a voucher (POST /api/expenses/[id]/link-investor). No auto-link by name | pass | pass | pass | pass |
+| C6 resolution note | done | new migration 20261205090000_service_request_resolution_note (ServiceRequest.resolutionNote); API rejects RESOLVED without a note; modal asks for it; shown in the table | pass | pass | pass | pass |
+| C7 negative-stock sentence | done | shown only while at least one company blocks negative sales (new read-only /api/reports/negative-stock/policy) | pass | pass | pass | pass |
+| C8 payroll delete | done | delete button for unlocked runs (hrPayroll delete permission). Cards already count regular monthly runs only | pass | pass | pass | pass |
+| C9 sales date | done (no backfill needed) | SalesOrder.orderDate is NOT NULL in the schema and both create routes set it, so no null rows can exist; no data script. /sales now opens on the current month (the date filter already existed; "reset filters" shows all) | pass | pass | pass | pass |
+| C10 header titles | done | 9 routes added using existing navigation keys | pass | pass | pass | pass |
+| C11 English labels | done | removed English parentheses from 12 ar.json labels (attendance, leaves, payroll status) | pass | pass | pass | pass |
+| C12 numbering | partial | service requests now SR-YYYY-NNNNNN via nextDocumentNumber. Sales orders NOT done: SalesOrder has no order-number column and the SO-XXXXXXXX reference is derived from the id in about 10 places (UI, invoices API, receipt descriptions searched by that text). Needs a column + migration + backfill decision | pass | pass | pass | pass |

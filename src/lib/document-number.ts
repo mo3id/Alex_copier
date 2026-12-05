@@ -1,8 +1,8 @@
 import type { PrismaTx } from "@/lib/treasury";
 
-export type DocumentNumberType = "RETURN" | "SETTLEMENT" | "PURCHASE";
+export type DocumentNumberType = "RETURN" | "SETTLEMENT" | "PURCHASE" | "SERVICE_REQUEST";
 
-const PREFIX: Record<DocumentNumberType, string> = { RETURN: "RET", SETTLEMENT: "STL", PURCHASE: "PO" };
+const PREFIX: Record<DocumentNumberType, string> = { RETURN: "RET", SETTLEMENT: "STL", PURCHASE: "PO", SERVICE_REQUEST: "SR" };
 
 /** Allocate a year-scoped document number while holding a transaction-scoped
  * PostgreSQL lock for this document type (and company, when `scope` is given). */

@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   requireAction: vi.fn(),
   requireAuth: vi.fn(),
   prisma: {
+    $transaction: (fn: (tx: unknown) => unknown) => fn({}),
     customer: { findUnique: vi.fn() },
     company: { findFirst: vi.fn() },
     machine: { findUnique: vi.fn() },
@@ -21,6 +22,7 @@ vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
+vi.mock("@/lib/document-number", () => ({ nextDocumentNumber: vi.fn().mockResolvedValue("SR-2026-000001") }));
 vi.mock("@/lib/notifications", () => ({
   notifyServiceRequestCreated: vi.fn().mockResolvedValue([]),
   getNotificationsEnabled: vi.fn().mockResolvedValue(false),
