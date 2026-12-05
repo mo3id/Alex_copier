@@ -883,7 +883,7 @@ export default function PurchasesPage() {
                     <span className="text-sm font-bold text-emerald-700">{livePurchaseTotals.paid.toLocaleString("ar-EG")} ج.م</span>
                   </div>
                   <div className="rounded-lg bg-purple-100 p-2.5 border border-purple-300">
-                    <span className="text-xs text-purple-800 font-medium block">المتبقي للمورد (آجل مستحق)</span>
+                    <span className="text-xs text-purple-800 font-medium block">المتبقي للمورد (قبل الدفعات غير المخصصة)</span>
                     <span className="text-base font-extrabold text-purple-950">{livePurchaseTotals.remaining.toLocaleString("ar-EG")} ج.م</span>
                   </div>
                 </div>

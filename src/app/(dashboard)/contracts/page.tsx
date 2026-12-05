@@ -463,16 +463,39 @@ export default function ContractsPage() {
                 }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("contracts.endDate")}</label>
-                <input type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+                <label htmlFor="contract-end-date" className="block text-sm font-medium text-slate-700">{t("contracts.endDate")}</label>
+                <input id="contract-end-date" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+                {form.startDate && form.endDate && form.endDate < form.startDate && (
+                  <p className="text-xs text-red-600">تاريخ النهاية يجب أن يكون بعد تاريخ البداية</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t("contracts.value")}</label>
                 <input type="number" min="0" step="0.01" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">تم دفع</label>
-                <input type="number" min="0" step="0.01" value={form.amountPaid} max={form.value || undefined} onChange={(e) => { const v = e.target.value; const cap = Number(form.value); setForm({ ...form, amountPaid: v !== "" && cap > 0 && Number(v) > cap ? String(cap) : v }); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <label htmlFor="contract-amount-paid" className="block text-sm font-medium text-slate-700">تم دفع</label>
+                <input
+                  id="contract-amount-paid"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.amountPaid}
+                  max={form.value || undefined}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const cap = Number(form.value);
+                    if (v !== "" && cap > 0 && Number(v) > cap) {
+                      setForm({ ...form, amountPaid: String(cap) });
+                    } else {
+                      setForm({ ...form, amountPaid: v });
+                    }
+                  }}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                {form.value && Number(form.value) > 0 && Number(form.amountPaid) === Number(form.value) && (
+                  <p className="text-xs text-amber-700">الحد الأقصى للمدفوع يساوي قيمة العقد ({form.value})</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">نوع الدفع</label>
