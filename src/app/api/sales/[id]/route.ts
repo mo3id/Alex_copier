@@ -9,6 +9,7 @@ import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { postSaleReceiptToTreasury, reverseSaleTreasuryReceipts } from "@/lib/sales-treasury";
 import { displayOrderReference } from "@/lib/order-reference";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 import {
   STOCK_BLOCKED,
@@ -536,6 +537,9 @@ async function DELETE__raw(
     if (!existing) {
       return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
     }
+    if (!canActOnCompany(actor as CompanyScopedActor, existing.companyId)) {
+      return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
+    }
 
     // Check if there are approved/completed returns - block deletion
     const activeReturns = existing.returns.filter(
@@ -655,7 +659,12 @@ async function DELETE__raw(
         existing.items.map((it) => it.tradeInProductId).filter((pid): pid is string => Boolean(pid))
       );
 
-      // Delete the order (cascades to items, installments, returns via Prisma)
+      // Delete non-active returns so they do not become orphaned with salesOrderId = null
+      await tx.returnTransaction.deleteMany({
+        where: { salesOrderId: id, status: { notIn: ["APPROVED", "COMPLETED"] } },
+      });
+
+      // Delete the order (cascades to items, installments via Prisma)
       await tx.salesOrder.delete({ where: { id } });
     });
 

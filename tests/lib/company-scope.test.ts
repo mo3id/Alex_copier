@@ -16,13 +16,15 @@ import {
  * reach into a company that is not theirs.
  */
 
-const companyUser = { id: "u1", role: "ACCOUNTANT", companyId: "c1" };
+const companyUser = { id: "u1", role: "SALES_EMPLOYEE", companyId: "c1" };
+const accountantUser = { id: "u4", role: "ACCOUNTANT", companyId: "c1" };
 const groupUser = { id: "u2", role: "GENERAL_MANAGER", companyId: "c1" };
 const companyLessUser = { id: "u3", role: "HR_MANAGER", companyId: null };
 
 describe("company scope", () => {
-  it("treats the general manager as a group-level user", () => {
+  it("treats the general manager and accountant as group-level users", () => {
     expect(isGroupLevelActor(groupUser)).toBe(true);
+    expect(isGroupLevelActor(accountantUser)).toBe(true);
     expect(isGroupLevelActor(companyUser)).toBe(false);
     expect(isGroupLevelActor(companyLessUser)).toBe(true);
   });

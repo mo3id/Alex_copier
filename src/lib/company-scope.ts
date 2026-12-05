@@ -30,7 +30,7 @@ export interface CompanyScopedActor {
 }
 
 /** Roles that work across every company of the group. */
-const GROUP_LEVEL_ROLES = ["GENERAL_MANAGER"];
+const GROUP_LEVEL_ROLES = ["GENERAL_MANAGER", "ACCOUNTANT"];
 
 /**
  * A group-level user: no company of their own, or the general manager.

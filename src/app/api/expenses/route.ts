@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import {
   ensureDefaultTreasury,
   postTreasuryTransaction,
@@ -12,7 +13,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-async function GET__raw() {
+async function GET__raw(request: Request) {
   try {
     const user = await requirePageAccess("finance");
     if (!user) {
@@ -22,7 +23,10 @@ async function GET__raw() {
         { status: authed ? 403 : 401 }
       );
     }
+    const { searchParams } = new URL(request.url);
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
     const expenses = await prisma.expense.findMany({
+      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
       include: {
         company: true,
         payer: { select: { id: true, name: true } },

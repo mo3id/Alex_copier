@@ -14,7 +14,7 @@ const createSchema = z.object({
   customerName: z.string().optional().nullable(),
   description: z.string().min(1, "Description is required"),
   requestedBy: z.string().optional().nullable(),
-  movementType: z.enum(["SALE", "REPLACEMENT", "RETURN"]),
+  movementType: z.enum(["REPLACEMENT", "RETURN"]),
   performedById: z.string().optional().nullable(),
   performedByName: z.string().optional().nullable(),
 });

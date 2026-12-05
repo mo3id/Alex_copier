@@ -6,8 +6,9 @@ import { notifySettlementPendingVerification } from "@/lib/notifications";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
-async function GET__raw() {
+async function GET__raw(request: Request) {
   try {
     const user = await requirePageAccess("settlements");
     if (!user) {
@@ -18,7 +19,11 @@ async function GET__raw() {
       );
     }
 
+    const { searchParams } = new URL(request.url);
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
+
     const settlements = await prisma.settlement.findMany({
+      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
       include: {
         company: true,
         customer: true,

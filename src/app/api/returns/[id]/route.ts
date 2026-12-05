@@ -351,9 +351,10 @@ async function PUT__raw(
                 where: { salesOrderId: order.id, id: { not: id }, status: { in: ["APPROVED", "COMPLETED"] } },
                 _sum: { total: true },
               });
+              const cashPaid = Math.max(0, (order.paidAmount ?? 0) - (order.creditUsed ?? 0));
               const nonCashPool = Math.max(
                 0,
-                (order.total ?? 0) - (order.paidAmount ?? 0) - (previous._sum.total ?? 0),
+                (order.total ?? 0) - cashPaid - (previous._sum.total ?? 0),
               );
               refundToDebt = Math.min(existing.total, nonCashPool);
             }

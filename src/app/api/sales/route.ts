@@ -8,6 +8,7 @@ import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote } from "@/lib/customer-credit";
 import { postSaleReceiptToTreasury } from "@/lib/sales-treasury";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
+import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 import {
   STOCK_BLOCKED,
@@ -25,7 +26,7 @@ import {
   tradeInCreditTotal,
 } from "@/lib/trade-in-items";
 
-async function GET__raw() {
+async function GET__raw(request: Request) {
   try {
     const user = await requirePageAccess("sales");
     if (!user) {
@@ -36,8 +37,12 @@ async function GET__raw() {
       );
     }
 
+    const { searchParams } = new URL(request.url);
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
+
     const [sales, invoices, liveIcTreasuryLegs] = await Promise.all([
       prisma.salesOrder.findMany({
+        where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
         include: {
           customer: true,
           company: true,
@@ -130,6 +135,9 @@ async function POST__raw(request: Request) {
     }
 
     const companyId = String(raw.companyId).trim();
+    if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
+      return NextResponse.json({ error: "غير مصرح لك بالعمل على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
+    }
     const customerId = String(raw.customerId).trim();
     const orderType = String(raw.orderType).trim() as "MACHINE_SALE" | "SPARE_PART_SALE";
     const paymentMethod = sanitizePaymentMethod(raw.paymentMethod);

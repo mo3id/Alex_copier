@@ -124,7 +124,11 @@ async function PUT__raw(
     }
 
     const data: Record<string, unknown> = {};
-    if (body.status === "RESOLVED") data.resolutionNote = resolutionNote;
+    if (body.status === "RESOLVED") {
+      data.resolutionNote = resolutionNote;
+    } else if (existing.status === "RESOLVED" && "status" in body && body.status !== "RESOLVED") {
+      data.resolutionNote = null;
+    }
     if ("status" in body) data.status = body.status;
     if ("engineerId" in body) data.engineerId = body.engineerId || null;
     if ("description" in body) data.description = body.description;

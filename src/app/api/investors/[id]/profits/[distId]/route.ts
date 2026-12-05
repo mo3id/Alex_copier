@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 function authFailure(authed: unknown) {
   return NextResponse.json(
@@ -24,12 +25,30 @@ async function DELETE__raw(
     const { id, distId } = await params;
     const dist = await prisma.investorDistribution.findUnique({
       where: { id: distId },
-      select: { id: true, investorId: true, cycleId: true },
+      select: { id: true, investorId: true, cycleId: true, amount: true, investor: { select: { companyId: true } } },
     });
     if (!dist || dist.investorId !== id) {
       return NextResponse.json(
         { error: "سجل الربح غير موجود", code: "PROFIT_NOT_FOUND" },
         { status: 404 },
+      );
+    }
+    if (!canActInTreasuryCompany(actor as CompanyScopedActor, dist.investor.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+
+    const [profitSum, paidSum] = await Promise.all([
+      prisma.investorDistribution.aggregate({ where: { investorId: id }, _sum: { amount: true } }),
+      prisma.treasuryTransaction.aggregate({
+        where: { investorId: id, voucherType: "PAYMENT", status: "POSTED", isDeleted: false },
+        _sum: { amount: true },
+      }),
+    ]);
+    const remainingAfterDelete = Number(((profitSum._sum.amount ?? 0) - dist.amount - (paidSum._sum.amount ?? 0)).toFixed(2));
+    if (remainingAfterDelete < 0) {
+      return NextResponse.json(
+        { error: "لا يمكن حذف هذه التوزيعة لأن المستثمر صرف منها بالفعل وسيصبح رصيده سالباً", code: "PROFIT_ALREADY_PAID" },
+        { status: 400 },
       );
     }
 

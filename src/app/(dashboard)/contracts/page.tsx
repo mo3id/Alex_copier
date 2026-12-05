@@ -3,6 +3,7 @@
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -321,9 +322,18 @@ export default function ContractsPage() {
     notifyDataChanged(["contracts", "machines", "customers", "treasury"]);
   };
 
+  const searchParams = useSearchParams();
+  const urlFilter = searchParams.get("filter") || "";
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const soonLimit = new Date(todayStart);
+  soonLimit.setDate(soonLimit.getDate() + 30);
+
   const filtered = contracts.filter(contract =>
     (!statusFilter || effectiveStatus(contract) === statusFilter) &&
     (!typeFilter || contract.contractType === typeFilter) &&
+    (urlFilter !== "expired" || (contract.status === "ACTIVE" && new Date(contract.endDate) < todayStart)) &&
+    (urlFilter !== "expiring" || (contract.status === "ACTIVE" && new Date(contract.endDate) >= todayStart && new Date(contract.endDate) <= soonLimit)) &&
     (matchesQuery(contract.contractNumber, search) ||
       matchesQuery(contract.customer?.name, search) ||
       matchesQuery(TYPE_LABELS[contract.contractType], search))

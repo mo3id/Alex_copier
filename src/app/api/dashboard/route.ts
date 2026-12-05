@@ -145,7 +145,7 @@ async function GET__raw() {
         where: {
           status: "ACTIVE",
           startDate: { lte: now },
-          ...(scopeCompanyId ? { OR: [{ companyId: scopeCompanyId }, { companyId: null }] } : {}),
+          ...companyFilter,
         },
       }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses }, ...companyFilter } }),
@@ -197,7 +197,7 @@ async function GET__raw() {
         where: {
           status: "ACTIVE",
           endDate: { gte: todayStart, lte: expiryLimit },
-          ...(scopeCompanyId ? { OR: [{ companyId: scopeCompanyId }, { companyId: null }] } : {}),
+          ...companyFilter,
         },
         orderBy: { endDate: "asc" },
         take: 10,
@@ -207,14 +207,14 @@ async function GET__raw() {
         where: {
           status: "ACTIVE",
           endDate: { gte: todayStart, lte: expiryLimit },
-          ...(scopeCompanyId ? { OR: [{ companyId: scopeCompanyId }, { companyId: null }] } : {}),
+          ...companyFilter,
         },
       }),
       prisma.contract.count({
         where: {
           status: "ACTIVE",
           endDate: { lt: todayStart },
-          ...(scopeCompanyId ? { OR: [{ companyId: scopeCompanyId }, { companyId: null }] } : {}),
+          ...companyFilter,
         },
       }),
       // Low = above zero and at or below the item's own minimum (default 5).

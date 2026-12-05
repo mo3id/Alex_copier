@@ -41,7 +41,12 @@ async function GET__raw() {
       },
       orderBy: { createdAt: "desc" },
     });
-    return NextResponse.json(customers);
+    const safeCustomers = customers.map(({ statementToken: _t, statementTokenExpiresAt: _e, ...rest }) => {
+      void _t;
+      void _e;
+      return rest;
+    });
+    return NextResponse.json(safeCustomers);
   } catch {
     return NextResponse.json({ error: "Failed to fetch customers" }, { status: 500 });
   }
