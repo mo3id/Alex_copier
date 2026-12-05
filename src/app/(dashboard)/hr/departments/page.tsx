@@ -9,9 +9,9 @@ import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
-import { useToast } from "@/components/UIProvider";
+import { useConfirm, useToast } from "@/components/UIProvider";
 import { dedupeJobTitles, summarizeDepartmentEmployeeCounts } from "@/lib/hr-department-summary";
-import { Building2, Plus, Briefcase, Users } from "lucide-react";
+import { Building2, Plus, Briefcase, Users, Pencil, Trash2 } from "lucide-react";
 
 interface Department {
   id: string;
@@ -32,6 +32,8 @@ interface JobTitle {
 export default function DepartmentsPage() {
   const { t, dir } = useI18n();
   const { success: toastSuccess, error: toastError } = useToast();
+  const confirmAction = useConfirm();
+  const [editingDeptId, setEditingDeptId] = useState<string | null>(null);
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [noDepartmentCount, setNoDepartmentCount] = useState(0);
@@ -97,8 +99,8 @@ export default function DepartmentsPage() {
 
     startTransition(async () => {
       try {
-        const res = await fetch("/api/hr/departments", {
-          method: "POST",
+        const res = await fetch(editingDeptId ? `/api/hr/departments/${editingDeptId}` : "/api/hr/departments", {
+          method: editingDeptId ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(deptForm),
         });
@@ -106,14 +108,31 @@ export default function DepartmentsPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || t("hr.departments.toastDeptAddFailed"));
 
-        toastSuccess(t("hr.departments.toastDeptAdded"));
+        toastSuccess(editingDeptId ? t("common.updatedSuccessfully") : t("hr.departments.toastDeptAdded"));
         setShowDeptModal(false);
+        setEditingDeptId(null);
         setDeptForm({ code: "", name: "", nameAr: "" });
         reload();
       } catch (err) {
         setFormError(errorMessage(err, t("hr.departments.toastAddError")));
       }
     });
+  };
+
+  const handleDeleteDept = async (dept: Department) => {
+    if (!(await confirmAction({ message: `هل أنت متأكد من حذف القسم "${dept.nameAr || dept.name}"؟` }))) return;
+    try {
+      const res = await fetch(`/api/hr/departments/${dept.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(data.error || "تعذر حذف القسم");
+        return;
+      }
+      toastSuccess(t("common.deletedSuccessfully"));
+      reload();
+    } catch {
+      toastError("تعذر حذف القسم");
+    }
   };
 
   const handleCreateJob = (e: React.FormEvent) => {
@@ -179,7 +198,7 @@ export default function DepartmentsPage() {
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
           <button
-            onClick={() => { setFormError(""); setShowDeptModal(true); }}
+            onClick={() => { setFormError(""); setEditingDeptId(null); setDeptForm({ code: "", name: "", nameAr: "" }); setShowDeptModal(true); }}
             className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
           >
             <Plus size={18} className="shrink-0" />
@@ -236,9 +255,36 @@ export default function DepartmentsPage() {
                         {d.nameAr && <div className="text-xs text-gray-500">{d.name}</div>}
                       </td>
                       <td className="p-2.5">
-                        <span className="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded text-xs whitespace-nowrap">
-                          {d._count?.Employees || 0} {t("hr.departments.empWord")}
-                        </span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded text-xs whitespace-nowrap">
+                            {d._count?.Employees || 0} {t("hr.departments.empWord")}
+                          </span>
+                          {d.id !== "__no_department__" && (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                aria-label={`تعديل ${d.nameAr || d.name}`}
+                                onClick={() => {
+                                  setFormError("");
+                                  setEditingDeptId(d.id);
+                                  setDeptForm({ code: d.code, name: d.name, nameAr: d.nameAr || "" });
+                                  setShowDeptModal(true);
+                                }}
+                                className="rounded p-1.5 text-gray-500 hover:bg-blue-50 hover:text-blue-600"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`حذف ${d.nameAr || d.name}`}
+                                onClick={() => void handleDeleteDept(d)}
+                                className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))

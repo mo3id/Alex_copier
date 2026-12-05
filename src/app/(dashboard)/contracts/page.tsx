@@ -393,7 +393,7 @@ export default function ContractsPage() {
           { label: t("contracts.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <FileText size={18} />, tone: "sky" },
           { label: t("contracts.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "green" },
           { label: t("contracts.stats.expiringSoon"), value: stats.expiringSoon.toLocaleString("ar-EG"), icon: <Clock size={18} />, tone: "amber" },
-          { label: t("contracts.stats.activeValue"), value: hasActiveContractValues ? `${stats.activeValue.toLocaleString("ar-EG")} ج.م` : t("contracts.stats.noValuesEntered"), icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("contracts.stats.activeValue"), value: `${stats.activeValue.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
         ]}
       />
 

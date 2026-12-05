@@ -230,12 +230,13 @@ async function DELETE__raw(
     const { actor, response } = await guardMutations("delete", id);
     if (!actor && response) return response;
 
-    const [machinesCount, requestsCount, contractsCount, salesOrdersCount, settlementsCount] = await Promise.all([
+    const [machinesCount, requestsCount, contractsCount, salesOrdersCount, settlementsCount, treasuryCount] = await Promise.all([
       prisma.machine.count({ where: { currentOwnerId: id } }),
       prisma.serviceRequest.count({ where: { customerId: id } }),
       prisma.contract.count({ where: { customerId: id } }),
       prisma.salesOrder.count({ where: { customerId: id } }),
       prisma.settlement.count({ where: { customerId: id } }),
+      prisma.treasuryTransaction.count({ where: { customerId: id, isDeleted: false } }),
     ]);
     // ?check=1: report what ties the customer down without deleting (feeds the
     // delete dialog so it can show links and balance before confirming).
@@ -247,9 +248,16 @@ async function DELETE__raw(
         contracts: contractsCount,
         salesOrders: salesOrdersCount,
         settlements: settlementsCount,
+        treasuryTransactions: treasuryCount,
         remainingDebt: c?.remainingDebt ?? 0,
-        blocked: machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount > 0,
+        blocked: machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount + treasuryCount > 0,
       });
+    }
+    if (treasuryCount > 0) {
+      return NextResponse.json(
+        { error: "لا يمكن حذف العميل لأنه مرتبط بسندات خزينة", code: "CUSTOMER_HAS_VOUCHERS" },
+        { status: 409 },
+      );
     }
     if (machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount > 0) {
       return NextResponse.json(

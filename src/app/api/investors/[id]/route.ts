@@ -121,8 +121,8 @@ async function PUT__raw(
         data.ownershipPct = null; // optional
       } else {
         const pct = num(body.ownershipPct, NaN);
-        if (!Number.isFinite(pct) || pct < 0) {
-          return NextResponse.json({ error: "نسبة الملكية غير صالحة", code: "INVALID_OWNERSHIP" }, { status: 400 });
+        if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+          return NextResponse.json({ error: "نسبة الملكية يجب أن تكون بين 0 و 100", code: "INVALID_OWNERSHIP" }, { status: 400 });
         }
         data.ownershipPct = pct;
       }
@@ -147,6 +147,33 @@ async function PUT__raw(
     if (!currentInvestor) return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
     if (!canActInTreasuryCompany(actor as CompanyScopedActor, currentInvestor.companyId)) {
       return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+    if (data.companyId && data.companyId !== currentInvestor.companyId) {
+      const [distCount, txCount] = await Promise.all([
+        prisma.investorDistribution.count({ where: { investorId: id } }),
+        prisma.treasuryTransaction.count({ where: { investorId: id, status: "POSTED", isDeleted: false } }),
+      ]);
+      if (distCount > 0 || txCount > 0) {
+        return NextResponse.json(
+          { error: "لا يمكن تغيير شركة مستثمر لديه توزيعات أرباح أو سندات خزينة", code: "INVESTOR_HAS_HISTORY" },
+          { status: 400 },
+        );
+      }
+    }
+    const checkOwnership = data.ownershipPct !== undefined ? data.ownershipPct : currentInvestor.ownershipPct;
+    if (typeof checkOwnership === "number" && checkOwnership > 0) {
+      const targetCompanyId = String(data.companyId ?? currentInvestor.companyId);
+      const existingSum = await prisma.investor.aggregate({
+        where: { companyId: targetCompanyId, isActive: true, id: { not: id } },
+        _sum: { ownershipPct: true },
+      });
+      const nextTotal = Number(((existingSum._sum.ownershipPct ?? 0) + checkOwnership).toFixed(4));
+      if (nextTotal > 100) {
+        return NextResponse.json(
+          { error: `مجموع نسب الملكية في الشركة (${nextTotal}%) يتجاوز 100%`, code: "OWNERSHIP_EXCEEDS_100" },
+          { status: 400 },
+        );
+      }
     }
     if (typeof data.companyId === "string" && !canActInTreasuryCompany(actor as CompanyScopedActor, data.companyId)) {
       return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });

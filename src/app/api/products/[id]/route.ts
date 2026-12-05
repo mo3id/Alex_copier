@@ -212,20 +212,24 @@ async function DELETE__raw(
       return NextResponse.json({ error: "المنتج غير موجود", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
     }
 
-    const [inventoryCount, movementCount, orderItemCount, machineCount, compatibilityCount, custodyCount] =
-      await Promise.all([
-        prisma.warehouseInventory.count({ where: { productId: id } }),
-        prisma.stockMovement.count({ where: { productId: id } }),
-        prisma.salesOrderItem.count({ where: { productId: id } }),
-        prisma.machine.count({ where: { productId: id } }),
-        prisma.sparePartCompatibility.count({
-          where: { OR: [{ sparePartId: id }, { machineModelId: id }] },
-        }),
-        prisma.sparePartCustody.count({ where: { productId: id } }),
-      ]);
+    const [
+      nonZeroInventory,
+      orderItemCount,
+      purchaseItemCount,
+      returnCount,
+      machineCount,
+      custodyCount,
+    ] = await Promise.all([
+      prisma.warehouseInventory.count({ where: { productId: id, quantity: { not: 0 } } }),
+      prisma.salesOrderItem.count({ where: { productId: id } }),
+      prisma.purchaseOrderItem.count({ where: { productId: id } }),
+      prisma.returnTransaction.count({ where: { productId: id } }),
+      prisma.machine.count({ where: { productId: id } }),
+      prisma.sparePartCustody.count({ where: { productId: id } }),
+    ]);
 
     const referenced =
-      inventoryCount + movementCount + orderItemCount + machineCount + compatibilityCount + custodyCount > 0;
+      nonZeroInventory + orderItemCount + purchaseItemCount + returnCount + machineCount + custodyCount > 0;
 
     if (referenced) {
       // Soft-disable instead: history must stay intact for reports.
@@ -236,7 +240,14 @@ async function DELETE__raw(
       );
     }
 
-    await prisma.product.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      await tx.stockMovement.deleteMany({ where: { productId: id } });
+      await tx.warehouseInventory.deleteMany({ where: { productId: id } });
+      await tx.sparePartCompatibility.deleteMany({
+        where: { OR: [{ sparePartId: id }, { machineModelId: id }] },
+      });
+      await tx.product.delete({ where: { id } });
+    });
     return NextResponse.json({ message: "Product deleted", archived: false });
   } catch (error) {
     console.error("[products] DELETE failed:", error);

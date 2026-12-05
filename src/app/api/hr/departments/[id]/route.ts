@@ -1,0 +1,94 @@
+import { withApiErrors } from "@/lib/api-errors";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
+
+async function PUT__raw(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const actor = await requireAction("hrSettings", "edit");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+    const { id } = await params;
+    const existing = await prisma.department.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "القسم غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    const denied = crossCompanyResponse(actor, existing.companyId);
+    if (denied) return denied;
+
+    const body = await request.json();
+    const code = typeof body.code === "string" && body.code.trim() ? body.code.trim() : existing.code;
+    const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : existing.name;
+    const nameAr = body.nameAr !== undefined ? (body.nameAr ? String(body.nameAr).trim() : null) : existing.nameAr;
+
+    if (code !== existing.code) {
+      const dup = await prisma.department.findUnique({
+        where: { companyId_code: { companyId: existing.companyId, code } },
+        select: { id: true },
+      });
+      if (dup) {
+        return NextResponse.json({ error: "كود القسم مكرر" }, { status: 400 });
+      }
+    }
+
+    const updated = await prisma.department.update({
+      where: { id },
+      data: { code, name, nameAr },
+    });
+    return NextResponse.json(updated);
+  } catch (error) {
+    console.error("PUT /api/hr/departments/[id] error:", error);
+    return NextResponse.json({ error: "Failed to update department" }, { status: 500 });
+  }
+}
+
+async function DELETE__raw(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const actor = await requireAction("hrSettings", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+    const { id } = await params;
+    const existing = await prisma.department.findUnique({
+      where: { id },
+      include: { _count: { select: { Employees: true } } },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "القسم غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    const denied = crossCompanyResponse(actor, existing.companyId);
+    if (denied) return denied;
+
+    if (existing._count.Employees > 0) {
+      return NextResponse.json(
+        { error: "لا يمكن حذف قسم يحتوي على موظفين", code: "DEPARTMENT_HAS_EMPLOYEES" },
+        { status: 400 },
+      );
+    }
+
+    await prisma.department.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("DELETE /api/hr/departments/[id] error:", error);
+    return NextResponse.json({ error: "Failed to delete department" }, { status: 500 });
+  }
+}
+
+export const PUT = withApiErrors(PUT__raw);
+export const DELETE = withApiErrors(DELETE__raw);

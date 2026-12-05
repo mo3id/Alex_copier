@@ -20,6 +20,11 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
     hintAr: "أعد المحاولة. لو استمر الخطأ، اضغط «تفاصيل الخطأ» وأرسل البلاغ.",
     hintEn: "Please retry. If it persists, open 'Error details' and send the report.",
   },
+  ALREADY_HANDLED: {
+    ar: "تمت معالجة هذا الطلب مسبقًا.",
+    en: "This request has already been handled.",
+    status: 409,
+  },
   UNAUTHORIZED: {
     ar: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.",
     en: "Your session expired or you are not signed in. Please sign in and retry.",

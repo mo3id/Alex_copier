@@ -109,8 +109,21 @@ async function POST__raw(request: Request) {
     let ownershipPct: number | null = null;
     if (body.ownershipPct !== undefined && body.ownershipPct !== null && String(body.ownershipPct).trim() !== "") {
       ownershipPct = num(body.ownershipPct, NaN);
-      if (!Number.isFinite(ownershipPct) || ownershipPct < 0) {
-        return NextResponse.json({ error: "نسبة الملكية غير صالحة", code: "INVALID_OWNERSHIP" }, { status: 400 });
+      if (!Number.isFinite(ownershipPct) || ownershipPct < 0 || ownershipPct > 100) {
+        return NextResponse.json({ error: "نسبة الملكية يجب أن تكون بين 0 و 100", code: "INVALID_OWNERSHIP" }, { status: 400 });
+      }
+      if (ownershipPct > 0) {
+        const existingSum = await prisma.investor.aggregate({
+          where: { companyId, isActive: true },
+          _sum: { ownershipPct: true },
+        });
+        const nextTotal = Number(((existingSum._sum.ownershipPct ?? 0) + ownershipPct).toFixed(4));
+        if (nextTotal > 100) {
+          return NextResponse.json(
+            { error: `مجموع نسب الملكية في الشركة (${nextTotal}%) يتجاوز 100%`, code: "OWNERSHIP_EXCEEDS_100" },
+            { status: 400 },
+          );
+        }
       }
     }
 

@@ -282,12 +282,18 @@ export default function EngineersPage() {
         ? form.areas.split(",").map((a) => a.trim()).filter(Boolean)
         : [],
     };
-    await fetch(editingId ? `/api/engineers/${editingId}` : "/api/engineers", {
+    const res = await fetch(editingId ? `/api/engineers/${editingId}` : "/api/engineers", {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    const payload = await res.json().catch(() => null);
     setSaving(false);
+    if (!res.ok) {
+      toastError(apiErrorMessage(payload, t));
+      return;
+    }
+    toastSuccess(editingId ? t("common.updatedSuccessfully") : t("common.savedSuccessfully"));
     setForm(emptyForm);
     setSelectedAccount(null);
     setEditingId(null);
@@ -362,16 +368,12 @@ export default function EngineersPage() {
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("engineers.editEngineer") : t("engineers.addEngineer")} wide>
         <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("engineers.name")}</label>
-            <input type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+            <label htmlFor="engineer-name" className="block text-sm font-medium text-slate-700">{t("engineers.name")}</label>
+            <input id="engineer-name" type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
-            <input type="text" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-          </div>
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
-            <input type="tel" dir="ltr" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="01xxxxxxxxx" />
+            <label htmlFor="engineer-phone" className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
+            <input id="engineer-phone" type="tel" dir="ltr" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="01xxxxxxxxx" />
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("engineers.linkedAccount")}</label>

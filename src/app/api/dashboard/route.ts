@@ -135,11 +135,19 @@ async function GET__raw() {
       }),
       prisma.machine.groupBy({
         by: ["currentStatus"],
-        where: scopeCompanyId ? { product: { companyId: scopeCompanyId } } : undefined,
+        where: scopeCompanyId
+          ? { OR: [{ product: { companyId: scopeCompanyId } }, { productId: null }] }
+          : undefined,
         _count: { _all: true },
       }),
       // A contract that has not reached its start date is not active yet.
-      prisma.contract.count({ where: { status: "ACTIVE", startDate: { lte: now }, ...companyFilter } }),
+      prisma.contract.count({
+        where: {
+          status: "ACTIVE",
+          startDate: { lte: now },
+          ...(scopeCompanyId ? { OR: [{ companyId: scopeCompanyId }, { companyId: null }] } : {}),
+        },
+      }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses }, ...companyFilter } }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses }, priority: { in: ["URGENT", "EMERGENCY"] }, ...companyFilter } }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses }, engineerId: null, ...companyFilter } }),
@@ -189,7 +197,7 @@ async function GET__raw() {
         where: {
           status: "ACTIVE",
           endDate: { gte: todayStart, lte: expiryLimit },
-          ...companyFilter,
+          ...(scopeCompanyId ? { OR: [{ companyId: scopeCompanyId }, { companyId: null }] } : {}),
         },
         orderBy: { endDate: "asc" },
         take: 10,
@@ -199,11 +207,15 @@ async function GET__raw() {
         where: {
           status: "ACTIVE",
           endDate: { gte: todayStart, lte: expiryLimit },
-          ...companyFilter,
+          ...(scopeCompanyId ? { OR: [{ companyId: scopeCompanyId }, { companyId: null }] } : {}),
         },
       }),
       prisma.contract.count({
-        where: { status: "ACTIVE", endDate: { lt: todayStart }, ...companyFilter },
+        where: {
+          status: "ACTIVE",
+          endDate: { lt: todayStart },
+          ...(scopeCompanyId ? { OR: [{ companyId: scopeCompanyId }, { companyId: null }] } : {}),
+        },
       }),
       // Low = above zero and at or below the item's own minimum (default 5).
       // Zero and negative balances have their own states and alerts.

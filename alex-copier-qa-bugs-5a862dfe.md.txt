@@ -1,0 +1,134 @@
+# Alex Copier ERP: QA bug report (hand-off for coding agent)
+
+Site: https://alex-copier-rho.vercel.app  |  User: 01000000003 (عمرو المحاسب, accountant)  |  Date: 2026-12-05
+Test data naming: "مؤمن تيست". Baseline treasury total before testing: -132,670 ج.م.
+
+## Coverage
+Full create/validate/delete (or cancel) cycle with cleanup: customers, suppliers, purchase orders, supplier vouchers, products, sales invoices, expenses, investors, service requests, machines, HR employees, users, contracts, leave requests (create, approve, cancel), warehouses, sales categories, settlements (create, delete), payroll sheet (calculate, delete), bonuses (create, cancel), workshop-daily categories and movements, HR departments (create only, see BUG-11), companies (create only, see BUG-18).
+Validation only (nothing completed): returns, advances (stopped at the confirm-disbursement dialog), internal sale.
+Page survey only: dashboard, engineers list, reports, trade-ins (no create button, entries are created from returns/replacements), roles page (/settings/roles, loads fine), error reports.
+NOT tested: returns create (needs a sales invoice of mine, I had none), advances confirm (would move a real treasury), internal sale completion (needs stock of a real product), settlement verify by a second user, payroll lock/pay, payroll for a single department or employee (dept dropdown was empty, see BUG-20), machine replace/lifecycle, contract with machines, engineers create (blocked by BUG-10). Treat these as untested, not passing.
+
+## Bugs
+
+### BUG-1 (High) Customers: deleting a customer leaves orphaned treasury receipt
+- Module: العملاء / الخزينة
+- Steps: create customer "عميل مؤمن تيست" > تسجيل دفعة (any amount) > delete the customer (confirm) > open /treasury.
+- Expected: delete blocked (as suppliers do) or the voucher is reversed/kept with the full customer name.
+- Actual: customer deleted; receipt RCV-2026-0027 stays in the treasury, party name degrades to the generic "عميل"; treasury total stays changed.
+- Likely cause: customer delete does a hard delete without checking/cascading vouchers; voucher stores only a FK, no name snapshot.
+- Fix: mirror the supplier rule (block delete when vouchers exist with the message "لا يمكن حذف ... مرتبط بسندات خزينة"), or soft-delete the customer, or store party_name on the voucher. Add a test.
+- Screenshots: cloud-browser-20261205-164044.png, -164119.png, -164158.png
+
+### BUG-2 (High) Dashboard: key counters show 0 while real data exists
+- Module: لوحة التحكم
+- Steps: open dashboard, compare with /contracts and /machines.
+- Expected: العقود النشطة = 373 (contracts page), حالة الصيانة: مباع 2,118 and the rest of 2,351 machines.
+- Actual: العقود النشطة 0, أجهزة تحت الصيانة 0, and every machine status (في المستودع/مباع/مؤجر/تحت الصيانة/تحت الفحص/مهمل) = 0; "قيمة العقود النشطة" empty. Reproduced twice, including after refresh.
+- Likely cause: dashboard query filters by a different status enum/column than the list pages, or by the current month/company filter, or the accountant role is scoped out. Compare the dashboard aggregate endpoint with the machines/contracts list queries.
+- Fix: reuse the same count queries/status values as the list pages; add a test comparing both.
+- Note: "طلبات مفتوحة" 0 matches the service requests page (0 requests), so that one is consistent.
+
+### BUG-3 (Medium) Contracts: value tile shows empty message although active contracts exist
+- Module: العقود. Tile "قيمة العقود النشطة" says "لا توجد عقود نشطة بقيمة مسجلة" with 373 active contracts. Visible rows also show a cancelled contract with value 500.
+- Likely cause: sum filters on a value field that is null for imported contracts, or on the wrong status. Fix: sum the contract value column for status=active, and show 0 instead of the message when truly zero.
+- Also: tiles render blank for the first seconds (loading state not shown).
+
+### BUG-4 (Medium) Products: delete button only archives; misleading wording; test products cannot be removed
+- Module: المنتجات. The confirm dialog does say "تعطيل هذا المنتج؟ سيبقى في السجل" (soft delete by design), but the row button is labelled "حذف" and the toast says "المنتج مستخدم في سجلات، تم أرشفته بدلًا من حذفه" even for unused products. Deleting a never-used product (qty 0, no PO, no sale) still archives it ("غير نشط") with message "المنتج مستخدم في سجلات، تم أرشفته" (shown for used products). Expected: unused product is hard-deleted (or the button says "تعطيل"); the "used in records" message only when true. Deleting an already archived product again only re-archives it, so there is no UI way to remove it.
+- Likely cause: usage check is true for all (counts stock rows/movements created at product creation) or delete always soft-deletes.
+- Fix: check usage on sales/purchase/return lines only; hard-delete otherwise.
+- Leftover test data: منتج مؤمن تيست, منتج مؤمن تيست 3 (archived), منتج مؤمن تيست 2 (active, used in a sale line that was deleted). Someone must remove them from the DB.
+
+### BUG-5 (Medium) Suppliers: on-account payment does not reduce PO remaining
+- Module: الموردون / المشتريات. Paid 200 on account to a supplier with an unpaid credit PO (متبقي 500). PO row still showed متبقي 500 and supplier showed balance 300 plus a "-200" credit, so the payment was not allocated to the PO.
+- May be by design (payment on account vs against invoice). Fix: either allocate on-account payments to oldest open PO, or label the PO remaining as "before unallocated payments".
+
+### BUG-6 (Low) Purchase order numbering inconsistent
+- New PO got PO-2026-000002; older POs have random codes like PO-ZHFDGVM0 (same for sales: SO-2Z4X130C random codes). Use one sequential format per company/year.
+
+### BUG-7 (Low) Sales: invoice can be saved with 0 total, no warning
+- Module: المبيعات. Creating a sale with a line price 0 (price tier had no product price) saved with total 0 and status paid/unpaid with no confirmation. Add validation or a confirm dialog on zero-value lines. Also the quantity/price/total number inputs have no labels (the accessibility tree shows unlabeled spinbuttons); add aria-label/label.
+- Screenshots: cloud-browser-20261205-165539.png, -165608.png
+
+### BUG-8 (Low) Localization/format issues
+- Dashboard/language button showed the raw key "common.switchToEnglish" at one point (seen earlier in the session; the button later displayed "EN").
+- Mixed digit styles: Arabic-Indic digits on most pages, Western digits on expenses ("3", "25,030") and HR ("42", "40 نشط"). Pick one formatter.
+- Unknown routes (for example /roles) render a blank page instead of a 404 page. The real roles route is /settings/roles and works.
+- Customers/other pages: the sidebar remains over the content on some widths; stat tiles appear empty for 2-4 s before data loads.
+
+### BUG-10 (Medium) Engineers: "إضافة مهندس" closes the dialog with no message and nothing is saved
+- Steps: المهندسون > إضافة مهندس > name "مهندس مؤمن تيست", phone 01077777777 > حفظ. Tried 3 times.
+- Expected: success toast and new row, or a visible error. Actual: dialog closes, no toast, total stays 46, name not found after reload or search.
+- Likely cause: the API call fails (maybe a linked-user requirement) and the error is swallowed. Check the network response of the create call.
+- Same dialog: two fields are labelled "الهاتف" (the first is probably email); inputs have no accessible names.
+- Screenshot: cloud-browser-20261205-180317.png
+
+### BUG-11 (Medium) HR departments: no edit or delete
+- Module: الأقسام والمسميات. A department can be added (code MTEST, "قسم مؤمن تيست") but rows have no edit or delete, same for job titles. The test department cannot be removed from the UI. Also the departments page shows 31 employees while the employees page shows 42.
+- Fix: add edit/delete (block delete when employees exist) and align the count query.
+- Screenshot: cloud-browser-20261205-181027.png
+
+### BUG-12 (Medium) Investors: ownership percentage over 100% accepted
+- Created an investor with نسبة الملكية 150 and it saved without error. Fix: validate 0 to 100 and that the company total is at most 100.
+- Related: deleting an investor with a posted capital receipt is refused ("استخدم إيقاف المستثمر"), fine, but the receipt must be deleted from the treasury first.
+
+### BUG-13 (Low/Medium) Lists and counters not refreshed after save
+- Seen on expenses, investors, companies (see BUG-18) and workshop daily: after saving, the dialog closes with a success toast, but the list/counters keep the old data until a page reload. In workshop daily the header still said "لا يوجد يوم مفتوح" after the first movement was saved. Invalidate/refetch the query after the mutation.
+
+### BUG-14 (Low) Contracts: numbering and amount handling
+- New contracts get CTR-2026-000N but some old ones are CTR-1796373924865 (timestamp). A paid amount above the contract value is silently clamped to the value (no message). End date before start date is rejected with a toast (good), but not shown next to the field.
+
+### BUG-15 (Low) Error reports page
+- ALREADY_HANDLED error (workshop-daily, 19/11) shows the generic "حدث خطأ غير متوقع ... لم يتم حفظ أي تغييرات". It needs its own message. INTERNAL_ERROR reports exist for /suppliers (30/11) and /purchases (24/11).
+
+### BUG-16 (Low) Arabic text and UI polish
+- Typo in employee delete dialog: "هل أنت تأكد من رغبتك" (should be "متأكد").
+- Grammar: "تم إضافة الموظف بنجاح" (should be "تمت إضافة").
+- Service requests and settlements: the delete action is an icon-only button with no label or tooltip (in settlements the delete button is a red icon next to the "يتحقق منها شخص آخر" text).
+- Invalid leave dates show the error at the top of the dialog, not next to the date fields. Settlement delete shows no toast.
+- Employee codes are inconsistent: one employee has code "٤٠" while the rest use EMP-0NN.
+
+### BUG-17 (Medium) HR attendance: manual entry shows success but the record is not visible
+- Steps: التحضير والبصمة > تسجيل حضور يدوي > employee EMP-043, date 2026-12-05, in 09:00, out 17:00, status حاضر > حفظ. Out-before-in is rejected correctly ("وقت الانصراف قبل وقت الحضور").
+- Actual: toast "تم تسجيل / تحديث بصمة الموظف بنجاح", but the page shows 0 records for 5/12/2026 (also after reload) and the record is not on 1/12, 4/12, 6/12 or 5/12/2025 either. Existing rows (for example EMP-041 on 4/12) do show.
+- Likely cause: date/timezone shift when saving or filtering by date, or a company filter. Check what date value is stored.
+- Cleanup: the employee was deleted afterwards; whether the attendance row stayed behind is unknown because it is not visible.
+
+### BUG-18 (Medium) Companies: new company saved but not listed, and cannot be removed
+- Steps: الشركات > إضافة شركة > legal and trade name "شركة مؤمن تيست" > حفظ. Empty save shows "هذا الحقل مطلوب" (good).
+- Actual: toast "تم الحفظ بنجاح", but the page still shows 3 companies ("عدد الشركات 3") after reload. The company does exist: GET /api/companies returns 4 items including it, and it shows in the company filters of warehouses, settlements, sales and in dropdowns. Because it is not listed there is no edit/delete for it.
+- Likely cause: the companies page filters by the user's allowed companies, so a new company is invisible to its creator. Either assign the creator access on create or list all.
+- Also note: each company card has a "تصفير معاملات الشركة" (wipe company transactions) button next to the financial report. I did not click it. It should need an extra confirmation and an admin-only permission; check it.
+- Leftover: company "شركة مؤمن تيست" (id cmxar8ws2000207l58crecnnu) must be removed from the DB.
+
+### BUG-19 (Low) HR employees search ignores Arabic names
+- Searching "تيست" or "مؤمن" returns no employees, while "EMP-042" and "momen" find the same employee whose Arabic name is "مؤمن تيست". The search should also match the Arabic name field.
+
+### BUG-20 (Low, unconfirmed) Payroll: department scope list is empty
+- احتساب كشف جديد > scope "كشف خاص — قسم محدد": the department dropdown contains only "-- اختر القسم --" even though departments exist. May need a few seconds to load; I checked after about 5 s.
+
+### BUG-9 (Info) Credentials
+- The test account's password was provided in chat; rotate it after testing.
+
+## Treasury second figure (-132,770)
+Not a bug. The treasury page shows "إجمالي أرصدة الخزائن" -132,670 and "صافي الحركة (بدون الرصيد الافتتاحي)" -132,770. The difference is the 100 ج.م opening balance.
+
+## Info
+- Real treasuries are allowed to go negative by design (the advance and internal sale dialogs show balances such as -24,890 and -71,000 and warn that the disbursement is allowed anyway).
+- Treasury reversal rows from deleted vouchers stay in the ledger as audit trail.
+
+## Things that worked
+Expense create/delete (reverses the voucher), contract create/delete (reverses the receipt), service request, machine (negative counters rejected), employee, user (short password rejected), warehouse (name is taken from the company, there is no name field), sales category and workshop-daily category create/delete, workshop movement create/delete (negative amount rejected), settlement create/delete (new settlement waits for another person to verify, maker-checker), leave request create, approve (preview shows balance 21 to 18), cancel approved (returns the 3 days), bonus create/cancel, payroll sheet calculate (with an "unfinished month" warning) and delete, required-field validation on returns, settlements, internal sale and service requests.
+Customer add/edit/view/payment; supplier add (empty-name validation), supplier delete blocked while vouchers exist (good message); PO create/receive/delete with reversal warning; voucher delete requires a reason; sales create/edit/delete with warning that stock and treasury are reversed (treasury total returned to -132,670 after deleting the paid invoice).
+
+## Cleanup state
+Deleted/cancelled: every record I created except the leftovers below. Treasury total after all tests: -132,670 ج.م (baseline).
+Cannot be removed from the UI, need DB cleanup:
+- products "منتج مؤمن تيست", "منتج مؤمن تيست 2", "منتج مؤمن تيست 3" (archived)
+- HR department "قسم مؤمن تيست" (code MTEST)
+- company "شركة مؤمن تيست" (invisible on the companies page, see BUG-18)
+- a cancelled bonus "مكافأة مؤمن تيست" (10 ج.م, month 12/2026) for the deleted employee EMP-043 (cancelled records have no delete)
+- an open, empty workshop-daily day for 5/12/2026 for شركة القطاعي (opened by my test movement, which I deleted; it also raised the day count from 18 to 19). Close or delete it if it should not exist.
+- possibly an attendance row for EMP-043 on 2026-12-05 (not visible, see BUG-17)
+Not mine, untouched: "momen test ..." records, PO-ZHFDGVM0, contracts CTR-2026-0001/0002, employee EMP-042 "مؤمن تيست", their leaves.
