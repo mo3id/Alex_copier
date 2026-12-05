@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { TreasuryError, ensureDefaultTreasury, postTreasuryTransaction, validateTreasuryForCompany } from "@/lib/treasury";
 
 const MAX_BATCH_ITEMS = 50;
 
@@ -90,21 +91,62 @@ async function POST__raw(request: Request) {
       if (!item.category) item.category = category.name;
     }
 
-    const created = await prisma.expense.createManyAndReturn({
-      data: items.map((item) => ({
-        companyId,
-        categoryId: item.categoryId,
-        category: item.category,
-        description: item.description,
-        amount: item.amount,
-        paidBy: actor.id,
-      })),
-      include: {
-        company: true,
-        payer: { select: { id: true, name: true } },
-        expenseCategory: { select: { id: true, name: true } },
-      },
-    });
+    const requestedTreasuryId =
+      typeof payload.treasuryId === "string" && payload.treasuryId.trim() ? payload.treasuryId.trim() : null;
+    const investorId =
+      typeof payload.investorId === "string" && payload.investorId.trim() ? payload.investorId.trim() : null;
+    if (investorId) {
+      const investor = await prisma.investor.findUnique({
+        where: { id: investorId },
+        select: { companyId: true, isActive: true },
+      });
+      if (!investor) return badRequest("المستثمر غير موجود", "INVESTOR_NOT_FOUND");
+      if (investor.companyId !== companyId) return badRequest("المستثمر لا يتبع الشركة المختارة", "INVESTOR_COMPANY_MISMATCH");
+      if (!investor.isActive) return badRequest("المستثمر غير نشط", "INVESTOR_INACTIVE");
+    }
+
+    // Every expense is paid out of a treasury: the chosen one, else the company default.
+    const created = await prisma.$transaction(async (tx) => {
+      let treasuryId = await validateTreasuryForCompany(tx, requestedTreasuryId, companyId);
+      if (!treasuryId) treasuryId = (await ensureDefaultTreasury(tx, companyId)).id;
+      const rows = [];
+      for (const item of items) {
+        const expense = await tx.expense.create({
+          data: {
+            companyId,
+            treasuryId,
+            categoryId: item.categoryId,
+            category: item.category,
+            description: item.description,
+            amount: item.amount,
+            paidBy: actor.id,
+          },
+          include: {
+            company: true,
+            payer: { select: { id: true, name: true } },
+            expenseCategory: { select: { id: true, name: true } },
+            treasury: { select: { id: true, name: true, code: true } },
+          },
+        });
+        await postTreasuryTransaction(tx, {
+          companyId,
+          treasuryId,
+          direction: "OUT",
+          voucherType: "PAYMENT",
+          amount: item.amount,
+          description: `مصروف (${item.category}): ${item.description}`,
+          partyType: investorId ? "INVESTOR" : "EXPENSE",
+          investorId,
+          expenseCategoryId: item.categoryId,
+          expenseId: expense.id,
+          createdBy: actor.id,
+          skipSideEffects: true,
+          allowNegativeOverride: true,
+        });
+        rows.push(expense);
+      }
+      return rows;
+    }, { timeout: 60000 });
 
     return NextResponse.json(
       {
@@ -115,6 +157,9 @@ async function POST__raw(request: Request) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json(
       { error: "Failed to create expenses" },
       { status: traceError("[expenses:batch] create failed", error) }

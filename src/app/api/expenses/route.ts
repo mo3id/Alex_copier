@@ -26,6 +26,7 @@ async function GET__raw() {
         payer: { select: { id: true, name: true } },
         expenseCategory: { select: { id: true, name: true } },
         treasury: { select: { id: true, name: true, code: true } },
+        treasuryTransaction: { select: { id: true, partyType: true, investorId: true } },
       },
       orderBy: { createdAt: "desc" },
     });
