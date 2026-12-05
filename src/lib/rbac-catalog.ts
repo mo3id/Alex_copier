@@ -166,6 +166,11 @@ export const IGNORED_ROUTE_PREFIXES = ["auth", "public", "health-check", "dev"];
  * next to in the sidebar.
  */
 export const NO_ACTION_ROUTES = [
+  // The spreadsheet export serves whichever page asked for it: it reads no
+  // database and only formats rows the caller could already see, so it grants
+  // no page capability of its own.
+  "export",
+  "export/xlsx",
   "notifications",
   "notifications/[id]",
   "permissions/me",

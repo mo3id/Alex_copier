@@ -4,6 +4,7 @@ import path from "node:path";
 
 import {
   IGNORED_ROUTE_PREFIXES,
+  NO_ACTION_ROUTES,
   isActionKey,
   pagesForRoute,
   type ActionKey,
@@ -195,9 +196,14 @@ describe("RBAC — every mutating endpoint is action-guarded", () => {
     // The RBAC endpoints are the system talking to itself about permissions,
     // not a business page, so they are outside the matrix by design.
     const SELF_ROUTES = ["roles", "permissions"];
+    // A route the catalogue declares as granting no page capability is outside
+    // the page matrix by definition (it serves every page rather than one).
+    const declaredNoAction = (route: string) =>
+      NO_ACTION_ROUTES.some((p) => route === p || route.startsWith(`${p}/`));
     const unmapped = ALL_ROUTES.filter(
       (h) =>
         !isOutsideMatrix(h.route) &&
+        !declaredNoAction(h.route) &&
         !SELF_ROUTES.some((p) => h.route === p || h.route.startsWith(`${p}/`)) &&
         pagesForRoute(h.route).length === 0
     );
