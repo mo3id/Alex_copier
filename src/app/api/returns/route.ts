@@ -287,7 +287,7 @@ async function POST__raw(request: Request) {
         where: {
           salesOrderId,
           salesOrderItemId,
-          status: { not: "REJECTED" },
+          status: { notIn: ["REJECTED", "REVERSED"] },
         },
       });
       const totalReturned = existingReturns.reduce((sum, r) => sum + r.quantity, 0);
@@ -400,7 +400,7 @@ async function POST__raw(request: Request) {
         where: {
           purchaseOrderId,
           purchaseOrderItemId,
-          status: { not: "REJECTED" },
+          status: { notIn: ["REJECTED", "REVERSED"] },
         },
       });
       const totalReturned = existingReturns.reduce((sum, r) => sum + r.quantity, 0);
