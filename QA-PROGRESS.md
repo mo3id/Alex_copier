@@ -72,3 +72,34 @@ Known failing test on base (not from this branch): `tests/api/returns-simple.tes
 | C10 header titles | done | 9 routes added using existing navigation keys | pass | pass | pass | pass |
 | C11 English labels | done | removed English parentheses from 12 ar.json labels (attendance, leaves, payroll status) | pass | pass | pass | pass |
 | C12 numbering | partial | service requests now SR-YYYY-NNNNNN via nextDocumentNumber. Sales orders NOT done: SalesOrder has no order-number column and the SO-XXXXXXXX reference is derived from the id in about 10 places (UI, invoices API, receipt descriptions searched by that text). Needs a column + migration + backfill decision | pass | pass | pass | pass |
+
+
+## QA round 10 (review of the round-10 list)
+
+Commits: `9f94ab9` (T1/T2/T9) and `a4fbfa0` (T3-T8, T10, T12). Branch `qa-fixes-round7-dashboard`, PR #4. Nothing merged.
+
+| Task | Status | Notes | tsc | Lint | Tests |
+|---|---|---|---|---|---|
+| T1 over-refund / stuck negative balance | done (code) + decision | approval now refunds only the unpaid part of the invoice to the customer balance and pays the rest as cash; previous approved returns are subtracted once, so a second return cannot refund twice. Dashboard netting not done — see decision D1 | pass | pass | pass |
+| T2 approved return that is undone | done | new status REVERSED (migration 20261205130000), reject-from-APPROVED and delete both restore only the debt part and reverse the cash voucher by return/order number | pass | pass | pass |
+| T3 investor delete with posted treasury | done | DELETE returns 400 with count + total in Arabic when POSTED movements exist; the confirm dialog states the count and total before the attempt | pass | pass | pass |
+| T4 distribution company + validation | done (see D2) | companyId required and validated, investors filtered by company, totalProfit > 0, ownership sum <= 100; cycle itself has no companyId column | pass | pass | pass |
+| T5 sales-employee permissions | partial | workshop movements answered 401 to a signed-in user without access (guard asked the page guard twice) — now 403; /api/customers limited to the user's company through the company ledger; delete action on /sales hidden without `sales:delete`. Not done: invoice-dialog product picker check, /unauthorized wording | pass | pass | pass |
+| T6 expense edit category | done | shared/system categories (no companyId, e.g. مصروفات خزينة) stay in the form, the record's own category is prepended so the select never opens blank, missing category says "الفئة مطلوبة", save already refreshes via fetchData | pass | pass | pass |
+| T7 workshop "بيع" movement | done (see D3) | warning under the type select: no stock, no invoice, no treasury; delete icon has title and aria-label | pass | pass | pass |
+| T8 CSV/Excel export | partial | formula-injection guard in escapeField (leading ' for = + - @ tab CR, plain numbers untouched) with a test. Not done: Cairo-timezone dates (32 call sites across pages), extra sales columns, header i18n. No xlsx library in the project, so a real .xlsx is not available without adding a dependency | pass | pass | pass |
+| T9 raw cuids in descriptions | done (returns only) | return refund and reversal descriptions use the return/order number. `src/lib/returns-simple.ts` and the English "Sales return refund" strings are untouched | pass | pass | pass |
+| T10 Arabic 404 | done | `src/app/(dashboard)/not-found.tsx` inside the dashboard group | pass | pass | pass |
+| T11 unified ar-EG number formatting | not done | needs a helper plus a sweep of every table and card; no behaviour change, so it waits for a dedicated pass | — | — | — |
+| T12 Arabic-only error text | done | error dialog hides the English block in the Arabic UI; error-reports list shows the Arabic line only | pass | pass | pass |
+| T13 small UI items | not done | six separate items; each needs its own screen check | — | — | — |
+
+Known failing test on base (not from this branch): `tests/api/returns-simple.test.ts` "records a new sale return as pending".
+
+### Decisions taken (owner delegated)
+
+- **D1 — returns are not netted out of the sales card.** Netting would silently change every past month's sales total in the dashboard and in the exports the accountant reconciles. Approved returns already appear as their own line on /returns and as treasury vouchers, which is traceable. If he wants a net figure, it should be a separate card.
+- **D2 — distribution cycles carry no company column.** The investors are filtered by the chosen company, but the cycle row does not store it. Adding the column is a schema change; say the word and it goes in with a migration.
+- **D3 — the workshop "بيع" option stays, with a warning.** Removing it would strand rows already saved with that type and break the type filter. The warning says plainly that nothing is posted.
+- **D4 — CSV only for exports.** The project has no spreadsheet library. Adding one is a dependency decision for him.
+- **D5 — investor delete is blocked, not cascaded.** Posted treasury rows are accounting records; cascading would erase them. The message tells him to deactivate instead.
