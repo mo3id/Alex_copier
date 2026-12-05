@@ -4,6 +4,7 @@ import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { internalCashAmount, postInterCompanyTreasury } from "@/lib/intercompany-treasury";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
   computeCreditSplit,
@@ -404,6 +405,15 @@ async function POST__raw(request: Request) {
             ],
           },
         },
+      });
+
+      // الدفع الداخلي بين الشركتين يمر على الخزينة (صرف من الوجهة واستلام في المصدر)
+      await postInterCompanyTreasury(tx, {
+        invoiceNumber,
+        fromCompanyId,
+        toCompanyId,
+        amount: internalCashAmount(internalPaymentMethod, internalPaidAmount, internalTotal),
+        actorId: actor.id,
       });
 
       const finalOrder = await tx.salesOrder.findUnique({

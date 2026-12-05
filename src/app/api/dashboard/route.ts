@@ -190,7 +190,7 @@ async function GET__raw() {
     const financeByCompany: Record<string, CompanyFinanceRaw> = {};
     await Promise.all(
       companies.map(async (company) => {
-        const [sales, purchases, expenses, collectionTxs, reversals, openRequests] = await Promise.all([
+        const [sales, purchases, expenses, collectionTxs, reversals, openRequests, icSold, icBought] = await Promise.all([
           prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true, tradeInTotal: true } }),
           prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true } }),
           prisma.expense.aggregate({ where: { companyId: company.id, date: { gte: monthStart } }, _sum: { amount: true } }),
@@ -214,10 +214,13 @@ async function GET__raw() {
             select: { reversedTransactionId: true },
           }),
           prisma.serviceRequest.count({ where: { companyId: company.id, status: { in: openStatuses } } }),
+          // Internal sales: the source company sells to the destination, which books it as a purchase.
+          prisma.interCompanyInvoice.aggregate({ where: { fromCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
+          prisma.interCompanyInvoice.aggregate({ where: { toCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
         ]);
         financeByCompany[company.id] = {
-          sales,
-          purchases,
+          sales: { _sum: { total: (sales._sum.total ?? 0) + (icSold._sum.total ?? 0), tradeInTotal: sales._sum.tradeInTotal ?? 0 } },
+          purchases: { _sum: { total: (purchases._sum.total ?? 0) + (icBought._sum.total ?? 0) } },
           expenses,
           collections: computeConfirmedCollections(
             collectionTxs,

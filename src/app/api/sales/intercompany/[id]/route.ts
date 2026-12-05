@@ -4,6 +4,7 @@ import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { internalCashAmount, postInterCompanyTreasury, reverseInterCompanyTreasury } from "@/lib/intercompany-treasury";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
   computeCreditSplit,
@@ -243,6 +244,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       await tx.customerPayment.deleteMany({ where: icPaymentWhere });
 
       // حذف القيود المحاسبية للشركتين
+      await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
       await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
       await tx.journalEntry.deleteMany({ where: { referenceType: "SalesOrder", referenceId: orderId } });
 
@@ -525,6 +527,14 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
         },
       });
 
+      await postInterCompanyTreasury(tx, {
+        invoiceNumber: invoice.invoiceNumber,
+        fromCompanyId,
+        toCompanyId,
+        amount: internalCashAmount(internalPaymentMethod, internalPaidAmount, internalTotal),
+        actorId: actor.id,
+      });
+
       const finalOrder = await tx.salesOrder.findUnique({
         where: { id: orderId },
         include: {
@@ -638,6 +648,7 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
       }
       await tx.customerPayment.deleteMany({ where: icPaymentWhere });
 
+      await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
       await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
       await tx.journalEntry.deleteMany({ where: { referenceType: "SalesOrder", referenceId: orderId } });
 

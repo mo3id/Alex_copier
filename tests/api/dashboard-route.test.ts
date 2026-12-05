@@ -12,6 +12,7 @@ const { requireAuth, db } = vi.hoisted(() => ({
     engineer: { findMany: vi.fn() },
     salesOrder: { aggregate: vi.fn() },
     purchaseOrder: { aggregate: vi.fn() },
+    interCompanyInvoice: { aggregate: vi.fn() },
     expense: { aggregate: vi.fn() },
     treasuryTransaction: { findMany: vi.fn() },
     warehouseInventory: { count: vi.fn(), findMany: vi.fn() },
@@ -123,6 +124,7 @@ function stubCleanQueries(overrides?: {
   db.purchaseOrder.aggregate.mockImplementation((args: { where: { companyId: string } }) =>
     sum(args.where.companyId === "c1" ? 5000 : 0)
   );
+  db.interCompanyInvoice.aggregate.mockResolvedValue({ _sum: { total: null } });
   db.expense.aggregate.mockImplementation((args: { where: { companyId: string } }) =>
     sumAmount(args.where.companyId === "c1" ? 1200 : 0)
   );
