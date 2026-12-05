@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { X } from "lucide-react";
 
 interface FormModalProps {
@@ -14,6 +15,18 @@ interface FormModalProps {
 }
 
 export default function FormModal({ open, onClose, title, children, wide, xl, maxWidthClass }: FormModalProps) {
+  // Escape closes the dialog, the same as clicking the backdrop. Without this
+  // the read-only dialogs (invoice details, statements) trapped the user on a
+  // keyboard.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const sizeClass = maxWidthClass
