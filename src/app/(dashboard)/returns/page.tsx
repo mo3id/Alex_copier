@@ -127,6 +127,7 @@ const RETURN_STATUS_LABELS: Record<string, string> = {
   PENDING: "قيد الانتظار",
   APPROVED: "موافق عليه",
   REJECTED: "مرفوض",
+  REVERSED: "معكوس",
   COMPLETED: "مكتمل",
 };
 
@@ -139,6 +140,7 @@ const statusClasses: Record<string, string> = {
   PENDING: "bg-yellow-100 text-yellow-800",
   APPROVED: "bg-blue-100 text-blue-800",
   REJECTED: "bg-red-100 text-red-800",
+  REVERSED: "bg-purple-100 text-purple-800",
   COMPLETED: "bg-green-100 text-green-800",
 };
 
@@ -647,6 +649,11 @@ export default function ReturnsPage() {
                           <Eye size={14} />
                         </button>
                         <PrintMenu type="return" id={item.id} />
+                        {(item.status === "REJECTED" || item.status === "REVERSED") && (
+                          <button onClick={() => handleDelete(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title="حذف السجل (أثره المالي صفر)">
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                         {item.status === "PENDING" && (
                           <>
                             <button onClick={() => handleApprove(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 transition hover:bg-green-100" title="اعتماد المرتجع (يرحّل المخزون والخزينة والرصيد)">
@@ -930,6 +937,7 @@ export default function ReturnsPage() {
                 <option value="APPROVED">{RETURN_STATUS_LABELS.APPROVED}</option>
                 <option value="REJECTED">{RETURN_STATUS_LABELS.REJECTED}</option>
                 <option value="COMPLETED">{RETURN_STATUS_LABELS.COMPLETED}</option>
+                {editingReturn.status === "REVERSED" && <option value="REVERSED">{RETURN_STATUS_LABELS.REVERSED}</option>}
               </select>
             </div>
             <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
