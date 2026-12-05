@@ -389,7 +389,7 @@ export default function SettlementsPage() {
                         <div className="flex items-center gap-1.5">
                           {s.status === "INITIAL" && canVerify && s.collectedBy === session?.user?.id && (<span className="text-xs text-amber-700" title="يجب أن يتحقق شخص آخر من تسوية قمت بتحصيلها">يتحقق منها شخص آخر</span>)}
                           {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => handleVerify(s.id)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
-                          {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}><Trash2 size={12} /></button>)}
+                          {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={12} /></button>)}
                           {s.status === "VERIFIED" && s.verifier && (<span className="text-green-600 text-xs">{t("settlements.by")} {s.verifier.name}</span>)}
                           {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && (<span className="text-xs text-slate-500">في الخزينة</span>)}
                           {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction === null && (

@@ -26,6 +26,7 @@ interface JobTitle {
   code: string;
   title: string;
   titleAr?: string | null;
+  departmentId?: string | null;
   Department?: { name: string; nameAr?: string | null } | null;
 }
 
@@ -34,6 +35,7 @@ export default function DepartmentsPage() {
   const { success: toastSuccess, error: toastError } = useToast();
   const confirmAction = useConfirm();
   const [editingDeptId, setEditingDeptId] = useState<string | null>(null);
+  const [editingJobId, setEditingJobId] = useState<string | null>(null);
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [noDepartmentCount, setNoDepartmentCount] = useState(0);
@@ -146,8 +148,8 @@ export default function DepartmentsPage() {
 
     startTransition(async () => {
       try {
-        const res = await fetch("/api/hr/job-titles", {
-          method: "POST",
+        const res = await fetch(editingJobId ? `/api/hr/job-titles/${editingJobId}` : "/api/hr/job-titles", {
+          method: editingJobId ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(jobForm),
         });
@@ -155,14 +157,31 @@ export default function DepartmentsPage() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || t("hr.departments.toastJobAddFailed"));
 
-        toastSuccess(t("hr.departments.toastJobAdded"));
+        toastSuccess(editingJobId ? t("common.updatedSuccessfully") : t("hr.departments.toastJobAdded"));
         setShowJobModal(false);
+        setEditingJobId(null);
         setJobForm({ code: "", title: "", titleAr: "", departmentId: "" });
         reload();
       } catch (err) {
         setFormError(errorMessage(err, t("hr.departments.toastAddError")));
       }
     });
+  };
+
+  const handleDeleteJob = async (job: JobTitle) => {
+    if (!(await confirmAction({ message: `هل أنت متأكد من حذف المسمى الوظيفي "${job.titleAr || job.title}"؟` }))) return;
+    try {
+      const res = await fetch(`/api/hr/job-titles/${job.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(data.error || "تعذر حذف المسمى الوظيفي");
+        return;
+      }
+      toastSuccess(t("common.deletedSuccessfully"));
+      reload();
+    } catch {
+      toastError("تعذر حذف المسمى الوظيفي");
+    }
   };
 
   const departmentCounts = summarizeDepartmentEmployeeCounts(
@@ -205,7 +224,7 @@ export default function DepartmentsPage() {
             {t("hr.departments.addDept")}
           </button>
           <button
-            onClick={() => { setFormError(""); setShowJobModal(true); }}
+            onClick={() => { setFormError(""); setEditingJobId(null); setJobForm({ code: "", title: "", titleAr: "", departmentId: "" }); setShowJobModal(true); }}
             className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
           >
             <Plus size={18} className="shrink-0" />
@@ -332,7 +351,37 @@ export default function DepartmentsPage() {
                         {j.titleAr && <div className="text-xs text-gray-500">{j.title}</div>}
                       </td>
                       <td className="p-2.5 text-gray-600">
-                        {j.Department?.nameAr || j.Department?.name || t("hr.departments.general")}
+                        <div className="flex items-center justify-between gap-2">
+                          <span>{j.Department?.nameAr || j.Department?.name || t("hr.departments.general")}</span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={`تعديل ${j.titleAr || j.title}`}
+                              onClick={() => {
+                                setFormError("");
+                                setEditingJobId(j.id);
+                                setJobForm({
+                                  code: j.code,
+                                  title: j.title,
+                                  titleAr: j.titleAr || "",
+                                  departmentId: j.departmentId || "",
+                                });
+                                setShowJobModal(true);
+                              }}
+                              className="rounded p-1.5 text-gray-500 hover:bg-blue-50 hover:text-blue-600"
+                            >
+                              <Pencil size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`حذف ${j.titleAr || j.title}`}
+                              onClick={() => void handleDeleteJob(j)}
+                              className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </div>
                       </td>
                     </tr>
                   ))

@@ -1,0 +1,82 @@
+import { withApiErrors } from "@/lib/api-errors";
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
+
+async function PUT__raw(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const actor = await requireAction("hrSettings", "edit");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+    const { id } = await params;
+    const existing = await prisma.jobTitle.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "المسمى الوظيفي غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    const denied = crossCompanyResponse(actor, existing.companyId);
+    if (denied) return denied;
+
+    const body = await request.json();
+    const title = typeof body.title === "string" && body.title.trim() ? body.title.trim() : existing.title;
+    const titleAr = body.titleAr !== undefined ? (body.titleAr ? String(body.titleAr).trim() : null) : existing.titleAr;
+
+    const updated = await prisma.jobTitle.update({
+      where: { id },
+      data: { title, titleAr },
+    });
+    return NextResponse.json(updated);
+  } catch (error) {
+    console.error("PUT /api/hr/job-titles/[id] error:", error);
+    return NextResponse.json({ error: "Failed to update job title" }, { status: 500 });
+  }
+}
+
+async function DELETE__raw(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const actor = await requireAction("hrSettings", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+    const { id } = await params;
+    const existing = await prisma.jobTitle.findUnique({
+      where: { id },
+      include: { _count: { select: { Employees: true } } },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "المسمى الوظيفي غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    const denied = crossCompanyResponse(actor, existing.companyId);
+    if (denied) return denied;
+
+    if (existing._count.Employees > 0) {
+      return NextResponse.json(
+        { error: "لا يمكن حذف مسمى وظيفي مرتبط بموظفين", code: "JOB_TITLE_HAS_EMPLOYEES" },
+        { status: 400 },
+      );
+    }
+    await prisma.jobTitle.delete({ where: { id } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("DELETE /api/hr/job-titles/[id] error:", error);
+    return NextResponse.json({ error: "Failed to delete job title" }, { status: 500 });
+  }
+}
+
+export const PUT = withApiErrors(PUT__raw);
+export const DELETE = withApiErrors(DELETE__raw);

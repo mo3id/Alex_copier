@@ -101,6 +101,7 @@ export const EXACT_ROUTE_PAGE: Record<string, Page> = {
   "hr/departments": "hrSettings",
   "hr/departments/[id]": "hrSettings",
   "hr/job-titles": "hrSettings",
+  "hr/job-titles/[id]": "hrSettings",
   "hr/settings": "hrSettings",
   "hr/attendance": "hrAttendance",
   "hr/employees": "hrEmployees",

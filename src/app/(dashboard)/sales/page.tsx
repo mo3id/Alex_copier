@@ -808,6 +808,14 @@ export default function SalesPage() {
       discount: Number(row.discount) || 0,
       priceTier: row.priceTier,
     }));
+    if (items.some((it) => it.unitPrice === 0) || liveSalesTotals.total === 0) {
+      const proceed = await confirmAction({
+        title: "تنبيه: فاتورة بقيمة صفر",
+        message: "توجد بنود بسعر 0 ج.م أو إجمالي الفاتورة يساوي 0. هل تريد المتابعة والحفظ؟",
+        confirmLabel: "متابعة الحفظ",
+      });
+      if (!proceed) return;
+    }
 
     // Returned items are independent lines: any number of them can be swapped
     // for any number of received lines above.

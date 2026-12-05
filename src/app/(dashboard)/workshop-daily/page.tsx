@@ -176,7 +176,7 @@ export default function WorkshopDailyPage() {
 
   const fetchDaily = async () => {
     try {
-      const res = await fetch(`/api/workshop-daily?weekIndex=${weekIndexRef.current}`);
+      const res = await fetch(`/api/workshop-daily?weekIndex=${weekIndexRef.current}`, { cache: "no-store" });
       const json = await res.json().catch(() => null);
       if (res.ok) setData(json);
     } finally {
@@ -280,7 +280,7 @@ export default function WorkshopDailyPage() {
     setDayLoading(true);
     setDayError("");
     try {
-      const res = await fetch(`/api/workshop-daily/books/${bookId}`);
+      const res = await fetch(`/api/workshop-daily/books/${bookId}`, { cache: "no-store" });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
         setDayError(apiErrorMessage(json, t));

@@ -541,7 +541,7 @@ export default function ServiceRequestsPage() {
                           <button onClick={() => handleStatus(req.id, req.engineerId ? "ASSIGNED" : "NEW")} className="text-sky-600 hover:underline text-xs">إعادة فتح</button>
                         )}
                         {canManageRequests && (
-                          <button onClick={() => handleDelete(req.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                          <button onClick={() => handleDelete(req.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}>
                             <Trash2 size={12} />
                           </button>
                         )}
