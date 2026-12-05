@@ -79,7 +79,7 @@ export default function CompaniesPage() {
   const confirmAction = useConfirm();
 
   const fetchCompanies = () => {
-    fetch("/api/companies?withFinance=1")
+    fetch("/api/companies?withFinance=1", { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => {
         setCompanies(Array.isArray(data) ? data : []);

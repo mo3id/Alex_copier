@@ -281,6 +281,7 @@ function EmployeesContent() {
     const matchesSearch =
       !search ||
       emp.fullName.toLowerCase().includes(search.toLowerCase()) ||
+      (emp.fullNameAr && emp.fullNameAr.toLowerCase().includes(search.toLowerCase())) ||
       emp.code.toLowerCase().includes(search.toLowerCase()) ||
       (emp.phone && emp.phone.includes(search)) ||
       (emp.fingerprintId && emp.fingerprintId.includes(search));

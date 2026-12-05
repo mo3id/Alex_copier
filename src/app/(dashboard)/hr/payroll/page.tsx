@@ -698,7 +698,8 @@ export default function ComprehensivePayrollPage() {
         }
         if (deptRes.ok) {
           const deptData = await deptRes.json();
-          if (Array.isArray(deptData)) setDepartments(deptData);
+          const list = Array.isArray(deptData) ? deptData : deptData?.departments;
+          if (Array.isArray(list)) setDepartments(list);
         }
       })
       .catch(() => {

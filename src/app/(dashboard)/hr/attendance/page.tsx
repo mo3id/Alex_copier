@@ -75,8 +75,8 @@ export default function AttendancePage() {
   // here instead would set state synchronously inside the mount effect.
   const fetchData = useCallback(() => {
     Promise.all([
-      fetch(`/api/hr/attendance?date=${date}`),
-      fetch("/api/hr/employees"),
+      fetch(`/api/hr/attendance?date=${date}`, { cache: "no-store" }),
+      fetch("/api/hr/employees", { cache: "no-store" }),
     ])
       .then(async ([attRes, empRes]) => {
         if (attRes.ok) setRecords(await attRes.json());
