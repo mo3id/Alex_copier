@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
 import { numberFormatter } from "@/components/reports/format";
@@ -28,6 +28,14 @@ interface Row {
  */
 export default function NegativeStockReportPage() {
   const { t, locale } = useI18n();
+  // Show the "needs the setting" sentence only while selling beyond stock is blocked.
+  const [anyBlocking, setAnyBlocking] = useState(false);
+  useEffect(() => {
+    fetch("/api/reports/negative-stock/policy", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setAnyBlocking(Boolean(d?.summary?.anyBlocking)))
+      .catch(() => setAnyBlocking(false));
+  }, []);
 
   const columns = useCallback(
     (): ReportColumn<Row>[] => [
@@ -93,7 +101,7 @@ export default function NegativeStockReportPage() {
         searchPlaceholder={`${t("common.search")} ${t("reports.sparePart")} / SKU...`}
         searchFields={(r) => [r.productName, r.sku, r.warehouseName, r.companyName]}
       />
-      <p className="text-xs leading-6 text-slate-500">{t("reports.negativeStockEmptyHint")}</p>
+      {anyBlocking && <p className="text-xs leading-6 text-slate-500">{t("reports.negativeStockEmptyHint")}</p>}
     </div>
   );
 }
