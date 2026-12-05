@@ -1293,6 +1293,7 @@ model ServiceRequest {
   companyId      String
   customerRating Int?
   ratingNotes    String?
+  resolutionNote String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 

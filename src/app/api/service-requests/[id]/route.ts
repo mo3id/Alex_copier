@@ -114,7 +114,17 @@ async function PUT__raw(
       );
     }
 
+    // Resolving needs a note describing what was done, so the request keeps a trace.
+    const resolutionNote = typeof body.resolutionNote === "string" ? body.resolutionNote.trim() : "";
+    if (body.status === "RESOLVED" && !resolutionNote) {
+      return NextResponse.json(
+        { error: "اكتب ملاحظة الحل (ما الذي تم) قبل تحويل الطلب إلى «تم الحل»", code: "RESOLUTION_NOTE_REQUIRED" },
+        { status: 400 }
+      );
+    }
+
     const data: Record<string, unknown> = {};
+    if (body.status === "RESOLVED") data.resolutionNote = resolutionNote;
     if ("status" in body) data.status = body.status;
     if ("engineerId" in body) data.engineerId = body.engineerId || null;
     if ("description" in body) data.description = body.description;

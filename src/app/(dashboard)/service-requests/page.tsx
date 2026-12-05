@@ -61,6 +61,7 @@ interface ServiceRequest {
   engineerId: string | null;
   customerRating: number | null;
   ratingNotes: string | null;
+  resolutionNote?: string | null;
   createdAt: string;
   customer: Customer;
   location: Location | null;
@@ -213,18 +214,26 @@ export default function ServiceRequestsPage() {
     notifyDataChanged(["service-requests", "engineers", "notifications"]);
   };
 
-  const handleStatus = async (id: string, status: string) => {
-    if (status === "RESOLVED" && !(await confirmAction({ title: "تأكيد حل الطلب", message: "سيتم تحويل الطلب إلى «تم الحل». هل تم الانتهاء من الصيانة فعلًا؟" }))) return;
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [resolutionNote, setResolutionNote] = useState("");
+
+  const handleStatus = async (id: string, status: string, note?: string) => {
+    if (status === "RESOLVED" && note === undefined) {
+      setResolutionNote("");
+      setResolvingId(id);
+      return;
+    }
     const res = await fetch(`/api/service-requests/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(status === "RESOLVED" ? { status, resolutionNote: note } : { status }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => null);
       toastError(apiErrorMessage(data, t));
       return;
     }
+    setResolvingId(null);
     refresh();
     notifyDataChanged(["service-requests", "machines", "notifications"]);
   };
@@ -463,6 +472,11 @@ export default function ServiceRequestsPage() {
                       <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[req.status] || ""}`}>
                         {STATUS_LABELS[req.status] || req.status}
                       </span>
+                      {req.resolutionNote && (
+                        <p className="mt-1 max-w-[220px] text-xs text-slate-500" title={req.resolutionNote}>
+                          الحل: {req.resolutionNote}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm">{req.engineer?.name || "-"}</td>
                     <td className="px-4 py-3 text-sm"><DateTimeCell value={req.createdAt} /></td>
@@ -526,6 +540,29 @@ export default function ServiceRequestsPage() {
           </>
         )}
       </div>
+      <FormModal open={Boolean(resolvingId)} onClose={() => setResolvingId(null)} title="تأكيد حل الطلب">
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">سيتم تحويل الطلب إلى «تم الحل». اكتب ما الذي تم (إلزامي).</p>
+          <textarea
+            value={resolutionNote}
+            onChange={(e) => setResolutionNote(e.target.value)}
+            rows={4}
+            placeholder="مثال: تم تغيير وحدة التحميل وتجربة الطباعة"
+            className={inputClass}
+          />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setResolvingId(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("common.cancel")}</button>
+            <button
+              type="button"
+              disabled={!resolutionNote.trim()}
+              onClick={() => resolvingId && handleStatus(resolvingId, "RESOLVED", resolutionNote.trim())}
+              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              تم الحل
+            </button>
+          </div>
+        </div>
+      </FormModal>
     </div>
   );
 }
