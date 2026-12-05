@@ -48,6 +48,7 @@ async function GET__raw(request: Request) {
             code: true,
             companyId: true,
             userId: true,
+            annualLeaveBalance: true,
           },
         },
       },

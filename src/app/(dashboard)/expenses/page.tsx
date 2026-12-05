@@ -12,7 +12,7 @@ import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import { Eye, Pencil, Plus, Receipt, Save, Tags, CalendarDays, Wallet, Trash2, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import PrinterLoader from "@/components/PrinterLoader";
-import { AddFormBoundary } from "@/hooks/useAutoAddForm";
+import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { usePermissions } from "@/components/PermissionsProvider";
 import FormModal from "@/components/FormModal";
 import SelectWithAdd from "@/components/SelectWithAdd";
@@ -126,20 +126,17 @@ export default function FinancePage() {
 
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["expenses", "companies"], { immediate: true });
 
-  useEffect(() => {
-    const handler = () => {
-      setCompanyId("");
-      setTreasuryId("");
-      setInvestorId("");
-      setExpenseDate("");
-      setRows([makeRow()]);
-      setEditingId(null);
-      setFormError("");
-      setShowForm(true);
-    };
-    window.addEventListener("erp-open-add", handler);
-    return () => window.removeEventListener("erp-open-add", handler);
-  }, [makeRow]);
+  useAutoAddForm(() => {
+    setCompanyId("");
+    setTreasuryId("");
+    setInvestorId("");
+    setEditingHasVoucher(true);
+    setExpenseDate("");
+    setRows([makeRow()]);
+    setEditingId(null);
+    setFormError("");
+    setShowForm(true);
+  });
 
   const filtered = expenses.filter((expense) => {
     const matchesCompany = !companyFilter || expense.companyId === companyFilter;

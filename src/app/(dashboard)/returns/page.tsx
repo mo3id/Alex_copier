@@ -21,6 +21,7 @@ import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { apiErrorMessage } from "@/lib/api-client";
+import { displayOrderReference } from "@/lib/order-reference";
 
 interface Company { id: string; name: string; nameAr?: string; }
 interface Customer { id: string; name: string; }
@@ -105,8 +106,16 @@ interface ReturnRecord {
   warehouse?: Warehouse | null;
   salesOrder?: { id: string } | null;
   salesOrderItem?: { id: string; unitPrice: number; quantity: number } | null;
-  purchaseOrder?: { id: string } | null;
+  purchaseOrder?: { id: string; orderNumber?: string | null } | null;
   purchaseOrderItem?: { id: string; unitPrice: number; quantity: number } | null;
+}
+
+function displayReturnOrderRef(item: Pick<ReturnRecord, "salesOrder" | "purchaseOrder">): string {
+  if (item.salesOrder?.id) return displayOrderReference(item.salesOrder.id, "SO");
+  if (item.purchaseOrder?.id) {
+    return item.purchaseOrder.orderNumber || displayOrderReference(item.purchaseOrder.id, "PO");
+  }
+  return "—";
 }
 
 const RETURN_TYPE_LABELS: Record<string, string> = {
@@ -269,7 +278,9 @@ export default function ReturnsPage() {
   );
 
   const invoiceNumberLabel = (invoice: InvoiceOption) =>
-    invoice.orderNumber || invoice.invoiceNumber || `${invoice.id.slice(0, 8).toUpperCase()}`;
+    invoice.orderNumber ||
+    invoice.invoiceNumber ||
+    displayOrderReference(invoice.id, form.type === "SALE_RETURN" ? "SO" : "PO");
 
   const invoiceItemFor = (productId: string) =>
     selectedInvoice?.items.find((item) => item.productId === productId) ?? null;
@@ -301,8 +312,12 @@ export default function ReturnsPage() {
       const customerName = item.customer?.name ?? "";
       const supplierName = item.supplier?.name ?? "";
       const productName = item.product?.name ?? "";
-      const orderNum = item.salesOrder?.id ?? "";
-      const purchaseOrderNum = item.purchaseOrder?.id ?? "";
+      const orderNum = item.salesOrder?.id
+        ? `${displayOrderReference(item.salesOrder.id, "SO")} ${item.salesOrder.id}`
+        : "";
+      const purchaseOrderNum = item.purchaseOrder?.id
+        ? `${item.purchaseOrder.orderNumber ?? ""} ${displayOrderReference(item.purchaseOrder.id, "PO")} ${item.purchaseOrder.id}`
+        : "";
       return matchesType && matchesCompany && (
         matchesQuery(displayReturnNumber(item), search) ||
         matchesQuery(customerName, search) ||
@@ -421,7 +436,12 @@ export default function ReturnsPage() {
 
       setShowForm(false);
       resetForm();
-      refresh();
+      if (data && typeof data === "object" && "id" in data) {
+        setReturns((prev) => [data as ReturnRecord, ...prev]);
+      } else if (Array.isArray(data?.created) && data.created.length > 0) {
+        setReturns((prev) => [...(data.created as ReturnRecord[]), ...prev]);
+      }
+      await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
       toastSuccess("تم تسجيل المرتجع — قيد الانتظار حتى الاعتماد");
     } catch {
@@ -432,7 +452,15 @@ export default function ReturnsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    const confirmed = await confirmAction({
+      title: dir === "rtl" ? "تأكيد حذف المرتجع" : "Confirm return deletion",
+      message:
+        dir === "rtl"
+          ? "هل أنت متأكد من حذف هذا المرتجع؟ سيتم إرجاع الكمية للمخزون وعكس أثر المبلغ على حساب العميل والشركة (إن كان معتمداً)."
+          : "Are you sure you want to delete this return? Stock quantities and customer/company balances will be reversed if approved.",
+      confirmLabel: t("common.delete"),
+    });
+    if (!confirmed) return;
     try {
       const res = await fetch(`/api/returns/${id}`, { method: "DELETE" });
       if (!res.ok) {
@@ -440,7 +468,8 @@ export default function ReturnsPage() {
         toastError(data?.error || "تعذر الحذف");
         return;
       }
-      refresh();
+      setReturns((prev) => prev.filter((item) => item.id !== id));
+      await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
       toastSuccess("تم الحذف بنجاح");
     } catch {
@@ -485,7 +514,7 @@ export default function ReturnsPage() {
         toastError(apiErrorMessage(data, t) || "تعذر التحديث");
         return;
       }
-      refresh();
+      await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
       toastSuccess("تم التحديث بنجاح");
     } catch {
@@ -603,7 +632,7 @@ export default function ReturnsPage() {
                     <td className="px-4 py-3">{item.product?.name || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs"><span dir="ltr">{displayReturnNumber(item)}</span></td>
                     <td className="px-4 py-3">{item.customer?.name || item.supplier?.name || "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500"><span dir="ltr">{item.salesOrder?.id?.slice(0, 8) || item.purchaseOrder?.id?.slice(0, 8) || "—"}</span></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500"><span dir="ltr">{displayReturnOrderRef(item)}</span></td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium">{item.quantity}</td>
                     <td className="whitespace-nowrap px-4 py-3">{item.unitPrice.toLocaleString()}</td>
                     <td className="whitespace-nowrap px-4 py-3 font-semibold">{item.total.toLocaleString()}</td>
@@ -869,7 +898,7 @@ export default function ReturnsPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.company")}</span><span className="mt-1 block font-medium">{viewingReturn.company?.nameAr || viewingReturn.company?.name}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.product")}</span><span className="mt-1 block font-medium">{viewingReturn.product?.name}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.customerSupplier")}</span><span className="mt-1 block font-medium">{viewingReturn.customer?.name || viewingReturn.supplier?.name || "—"}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.orderRef")}</span><span className="mt-1 block font-medium">{viewingReturn.salesOrder?.id?.slice(0, 8) || viewingReturn.purchaseOrder?.id?.slice(0, 8) || "—"}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.orderRef")}</span><span className="mt-1 block font-medium" dir="ltr">{displayReturnOrderRef(viewingReturn)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.quantity")}</span><span className="mt-1 block font-medium">{viewingReturn.quantity}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.unitPrice")}</span><span className="mt-1 block font-medium">{viewingReturn.unitPrice.toLocaleString()}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.total")}</span><span className="mt-1 block font-bold">{viewingReturn.total.toLocaleString()}</span></div>

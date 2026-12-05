@@ -119,7 +119,7 @@ export default function RecordInvestorPaymentModal({
 
     if (newBalance < 0) {
       const proceed = await confirmAction({
-        title: "تأكيد صرف دفعة مقدمة",
+        title: "متابعة كدفعة مقدمة",
         message: `المبلغ المدخل (${numAmount.toLocaleString("ar-EG")} ج.م) يتجاوز الأرباح المستحقة الحالية (${Math.max(0, balanceBeforeThisPayment).toLocaleString("ar-EG")} ج.م)، وسيُحسب الفرق (${Math.abs(newBalance).toLocaleString("ar-EG")} ج.م) كدفعة مقدمة / تحت الحساب.\n\nهل تريد المتابعة؟`,
         confirmLabel: "متابعة كدفعة مقدمة",
       });

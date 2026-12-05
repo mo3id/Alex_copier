@@ -268,7 +268,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
       <ConfirmContext.Provider value={confirm}>
         {children}
 
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-[80] flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4">
+        <div className="pointer-events-none fixed bottom-4 start-4 z-[80] flex w-full max-w-sm flex-col gap-2 px-4">
           {toasts.map((item) => (
             <div
               key={item.id}

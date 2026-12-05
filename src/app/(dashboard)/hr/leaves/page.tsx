@@ -19,6 +19,7 @@ interface Employee {
   code: string;
   fullName: string;
   fullNameAr?: string | null;
+  annualLeaveBalance?: number | null;
 }
 
 interface LeaveRequest {
@@ -141,10 +142,27 @@ export default function LeavesPage() {
     });
   };
 
-  const handleApprove = async (id: string) => {
+  const handleApprove = async (leave: LeaveRequest) => {
+    const empName = leave.Employee?.fullNameAr || leave.Employee?.fullName || "—";
+    const empCode = leave.Employee?.code ? ` (${leave.Employee.code})` : "";
+    const empFromList = employees.find((e) => e.id === leave.employeeId);
+    const currentBalance = Number(
+      leave.Employee?.annualLeaveBalance ?? empFromList?.annualLeaveBalance ?? 0,
+    );
+    const afterBalance = currentBalance - Number(leave.daysCount || 0);
+    const dateFmt = locale === "ar" ? "ar-EG" : "en-GB";
+    const fromStr = new Date(leave.startDate).toLocaleDateString(dateFmt);
+    const toStr = new Date(leave.endDate).toLocaleDateString(dateFmt);
+    const balanceLine =
+      leave.category === "UNPAID"
+        ? `الرصيد المتاح: ${currentBalance} يوم (إجازة بدون أجر — لا يُخصم من الرصيد)`
+        : `الرصيد المتاح: ${currentBalance} يوم ← الرصيد بعد الاعتماد: ${afterBalance} يوم${
+            afterBalance < 0 ? "\n⚠️ تنبيه: الرصيد المتاح لا يكفي وسيصبح سالباً بعد الاعتماد." : ""
+          }`;
+
     const ok = await confirmAction({
       title: t("hr.leaves.approveConfirmTitle"),
-      message: t("hr.leaves.approveConfirmMsg"),
+      message: `${t("hr.leaves.approveConfirmMsg")}\n\nالموظف: ${empName}${empCode}\nنوع الإجازة: ${getLeaveTypeLabel(leave.category)}\nالفترة: من ${fromStr} إلى ${toStr} (${leave.daysCount} يوم)\n${balanceLine}`,
     });
     if (!ok) return;
 
@@ -152,7 +170,7 @@ export default function LeavesPage() {
       const res = await fetch("/api/hr/leaves", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, action: "approve" }),
+        body: JSON.stringify({ id: leave.id, action: "approve" }),
       });
 
       if (!res.ok) {
@@ -396,7 +414,7 @@ export default function LeavesPage() {
                       {l.status === "PENDING" ? (
                         <div className="flex items-center justify-center gap-2">
                           <button
-                            onClick={() => handleApprove(l.id)}
+                            onClick={() => handleApprove(l)}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition-colors"
                           >
                             {t("hr.leaves.actionApprove")}

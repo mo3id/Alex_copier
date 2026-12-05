@@ -106,3 +106,22 @@ Known failing test on base (not from this branch): `tests/api/returns-simple.tes
 | T4 Dashboard low stock vs `/inventory?filter=low` | done | `src/app/(dashboard)/inventory/page.tsx` excludes inactive products (`item.product?.isActive !== false`) in `stockFilter === "low"` to match `/api/dashboard` | pass | pass | pass | pass |
 | T5 Dashboard `"زيارات هذا الشهر"` filter | done | `src/app/(dashboard)/page.tsx` links KPI cards to `/service-requests?scope=month`; `src/app/(dashboard)/service-requests/page.tsx` implements `scope === "month"` filtering + removable scope badge | pass | pass | pass | pass |
 
+---
+
+## QA round 9 progress (File 1: R9-1..R9-8, File 2: R9-9..R9-12)
+
+| Task | Status | Notes | tsc | Lint | Tests | Build |
+|---|---|---|---|---|---|---|
+| R9-1 `/expenses` PUT/DELETE live refresh | done | Added `export const dynamic = "force-dynamic"` to `src/app/api/expenses/[id]/route.ts`; `expenses/page.tsx` updates state optimistically & awaits `fetchData()` (`cache: "no-store"`) on edit/delete | pass | pass | pass | pass |
+| R9-2 `/returns` POST/DELETE/PATCH live refresh | done | Added `export const dynamic = "force-dynamic"` to `src/app/api/returns/route.ts`; `returns/page.tsx` updates state optimistically & awaits `fetchData()` (`cache: "no-store"`) after POST/DELETE/PATCH | pass | pass | pass | pass |
+| R9-3 `/returns` unified `SO-...` invoice number | done | `returns/page.tsx` uses `displayOrderReference` (`SO-XXXXXXXX` / `PO-XXXXXXXX` / `orderNumber`) in invoice dropdown, `"رقم الطلب"` table column, view modal, and search filter; `GET /api/returns` includes `purchaseOrder.orderNumber` | pass | pass | pass | pass |
+| R9-4 `/products` vs `/sales` stock clarity | done | `src/app/(dashboard)/sales/page.tsx` tracks `totalStockByProduct` across all warehouses/companies and displays `(من أصل X في كل المستودعات)` beside selected company main-warehouse `availableQty` in regular & intercompany sales | pass | pass | pass | pass |
+| R9-5 `/sales` trade-in product picker & stock movement | done | `sales/page.tsx` replaces free-text trade-in name with `SelectWithAdd` from company products + optional notes; `src/lib/trade-in-items.ts` reuses `productId`, posts `PURCHASE_IN` stock movement + `TradeInItem`, and restricts `removeTradeInItems` deletion to `isTradeIn: true` | pass | pass | pass | pass |
+| R9-6 `?add=1` on `/suppliers` & `/expenses` | done | Wired `useAutoAddForm` + `<AddFormBoundary />` in `suppliers/page.tsx`; replaced manual `erp-open-add` listener with `useAutoAddForm` in `expenses/page.tsx` | pass | pass | pass | pass |
+| R9-7 `/returns` delete confirmation impact | done | `returns/page.tsx` `handleDelete` explains stock return and customer/company balance reversal before deleting | pass | pass | pass | pass |
+| R9-8 `/returns` approved card label | done | Updated `returns.totalReturns` in `src/i18n/ar.json` (`"المرتجعات المعتمدة"`) & `src/i18n/en.json` (`"Approved Returns"`) | pass | pass | pass | pass |
+| R9-9 `/hr/leaves` detailed approve confirm | done | `GET /api/hr/leaves` selects `annualLeaveBalance`; `leaves/page.tsx` `handleApprove` displays employee name/code, leave type, dates, days, current & post-approval balance, plus insufficient-balance warning | pass | pass | pass | pass |
+| R9-10 `/investors` advance-payment confirm & toast overlap | done | Moved toast stack in `UIProvider.tsx` from `bottom-4 left-1/2` to `bottom-4 start-4` so toasts never block centered modal action buttons; `RecordInvestorPaymentModal.tsx` confirm dialog titled `"متابعة كدفعة مقدمة"` | pass | pass | pass | pass |
+| R9-11 `/hr/payroll` Arabic bonuses/penalties tabs | done | Removed `(Bonuses)` and `(Penalties)` from sub-tab labels in `src/app/(dashboard)/hr/payroll/page.tsx` | pass | pass | pass | pass |
+| R9-12 Arabic 404 page inside `(dashboard)` | done | Added `src/app/(dashboard)/not-found.tsx` with Arabic 404 message and `"الرجوع إلى لوحة التحكم"` link while keeping sidebar & header | pass | pass | pass | pass |
+

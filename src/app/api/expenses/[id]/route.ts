@@ -6,6 +6,8 @@ import { traceError } from "@/lib/prisma-errors";
 import { TreasuryError, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 
+export const dynamic = "force-dynamic";
+
 const expenseInclude = {
   company: true,
   payer: { select: { id: true, name: true } },

@@ -5,6 +5,8 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
 
+export const dynamic = "force-dynamic";
+
 interface SimpleReturnItem {
   productId: string;
   quantity: number;
@@ -285,7 +287,7 @@ async function GET__raw() {
         warehouse: true,
         salesOrder: { select: { id: true } },
         salesOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
-        purchaseOrder: { select: { id: true } },
+        purchaseOrder: { select: { id: true, orderNumber: true } },
         purchaseOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
       },
       orderBy: { createdAt: "desc" },

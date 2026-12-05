@@ -2033,7 +2033,7 @@ export default function ComprehensivePayrollPage() {
                   bonusesSubTab === "bonuses" ? "bg-white text-blue-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
                 }`}
               >
-                المكافآت والحوافز (Bonuses)
+                المكافآت والحوافز
               </button>
               <button
                 onClick={() => setBonusesSubTab("penalties")}
@@ -2041,7 +2041,7 @@ export default function ComprehensivePayrollPage() {
                   bonusesSubTab === "penalties" ? "bg-white text-blue-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
                 }`}
               >
-                الخصومات والجزاءات الإدارية (Penalties)
+                الخصومات والجزاءات الإدارية
               </button>
             </div>
 

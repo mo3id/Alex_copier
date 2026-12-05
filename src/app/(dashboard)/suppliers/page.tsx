@@ -28,6 +28,7 @@ import {
 } from "@/lib/supplier-statement";
 import { getJumlaSupplierInvoices } from "@/lib/jumla-suppliers-ledger";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
+import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
 
 interface Supplier {
@@ -174,6 +175,8 @@ export default function SuppliersPage() {
     setShowForm(true);
   };
 
+  useAutoAddForm(openCreate);
+
   const openEdit = (supplier: Supplier) => {
     setSelected(null);
     setForm({
@@ -298,6 +301,7 @@ export default function SuppliersPage() {
 
   return (
     <div dir={dir} className="space-y-5">
+      <AddFormBoundary />
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>

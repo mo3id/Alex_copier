@@ -6,6 +6,7 @@ import type { InventoryTx } from "./stock-movement-helper";
  * adds 2 units to the warehouse.
  */
 export interface TradeInInput {
+  productId?: string | null;
   name: string;
   brand?: string | null;
   condition?: string | null;
@@ -40,10 +41,11 @@ export function parseTradeIns(raw: unknown): TradeInInput[] {
       throw new TradeInValidationError(`بيانات الصنف المستبدل ${index + 1} غير صالحة`);
     }
     const r = entry as Record<string, unknown>;
-    const name = text(r.name);
+    const productId = text(r.productId);
+    const name = text(r.name) ?? "";
     const quantity = Number(r.quantity ?? 1);
     const value = Number(r.value ?? r.unitValue ?? 0);
-    if (!name) throw new TradeInValidationError(`اسم الصنف المستبدل مطلوب في البند ${index + 1}`);
+    if (!productId && !name) throw new TradeInValidationError(`اسم الصنف المستبدل مطلوب في البند ${index + 1}`);
     if (!Number.isInteger(quantity) || quantity <= 0) {
       throw new TradeInValidationError(`كمية الصنف المستبدل غير صالحة في البند ${index + 1}`);
     }
@@ -51,6 +53,7 @@ export function parseTradeIns(raw: unknown): TradeInInput[] {
       throw new TradeInValidationError(`قيمة الصنف المستبدل غير صالحة في البند ${index + 1}`);
     }
     return {
+      productId,
       name,
       brand: text(r.brand),
       condition: text(r.condition),
@@ -101,40 +104,57 @@ export async function createTradeInItems({
   tx, orderId, companyId, warehouseId, orderType, items,
 }: CreateArgs): Promise<number> {
   for (const item of items) {
-    const product = await tx.product.create({
-      data: {
-        name: item.name,
-        productType: orderType === "MACHINE_SALE" ? "MACHINE" : "SPARE_PART",
-        companyId,
-        isTradeIn: true,
-        tradeInValue: item.value,
-        brand: item.brand,
-        condition: item.condition,
-        description: item.serialNumber ? `S/N: ${item.serialNumber}` : item.notes,
-      },
-    });
+    let targetProductId: string | null = null;
+    let targetName = item.name;
+
+    if (item.productId) {
+      const existingProduct = await tx.product.findUnique({
+        where: { id: item.productId },
+        select: { id: true, name: true },
+      });
+      if (existingProduct) {
+        targetProductId = existingProduct.id;
+        targetName = existingProduct.name;
+      }
+    }
+
+    if (!targetProductId) {
+      const product = await tx.product.create({
+        data: {
+          name: item.name,
+          productType: orderType === "MACHINE_SALE" ? "MACHINE" : "SPARE_PART",
+          companyId,
+          isTradeIn: true,
+          tradeInValue: item.value,
+          brand: item.brand,
+          condition: item.condition,
+          description: item.serialNumber ? `S/N: ${item.serialNumber}` : item.notes,
+        },
+      });
+      targetProductId = product.id;
+    }
 
     await tx.warehouseInventory.upsert({
-      where: { warehouseId_productId: { warehouseId, productId: product.id } },
+      where: { warehouseId_productId: { warehouseId, productId: targetProductId } },
       update: { quantity: { increment: item.quantity } },
-      create: { warehouseId, productId: product.id, quantity: item.quantity },
+      create: { warehouseId, productId: targetProductId, quantity: item.quantity },
     });
 
     await tx.stockMovement.create({
       data: {
         warehouseId,
-        productId: product.id,
+        productId: targetProductId,
         quantity: item.quantity,
         movementType: "PURCHASE_IN",
         referenceId: orderId,
-        notes: `استبدال — ${item.name}${item.serialNumber ? ` — S/N: ${item.serialNumber}` : ""}`,
+        notes: `استبدال — ${targetName}${item.serialNumber ? ` — S/N: ${item.serialNumber}` : ""}`,
       },
     });
 
     await tx.tradeInItem.create({
       data: {
         salesOrderId: orderId,
-        productId: product.id,
+        productId: targetProductId,
         quantity: item.quantity,
         unitValue: item.value,
         condition: item.condition,
@@ -188,6 +208,6 @@ export async function removeTradeInItems(
 
   const usedLater = returns.length > 0 || movements.length > 0 || resaleItems.length > 0;
   if (!usedLater) {
-    await tx.product.deleteMany({ where: { id: { in: uniqueIds } } });
+    await tx.product.deleteMany({ where: { id: { in: uniqueIds }, isTradeIn: true } });
   }
 }

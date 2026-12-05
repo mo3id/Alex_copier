@@ -90,12 +90,14 @@ interface TradeInOrderItem {
 }
 /** One item the customer hands over in a replacement invoice. */
 interface TradeInRow {
+  productId: string;
   name: string;
   brand: string;
   condition: string;
   quantity: string;
   value: string;
   serialNumber: string;
+  notes: string;
 }
 interface ItemRow {
   productId: string;
@@ -125,12 +127,14 @@ const makeBlankInterForm = () => ({
 });
 
 const makeBlankTradeInRow = (): TradeInRow => ({
+  productId: "",
   name: "",
   brand: "",
   condition: "",
   quantity: "1",
   value: "",
   serialNumber: "",
+  notes: "",
 });
 
 interface InterItemRow {
@@ -255,6 +259,7 @@ export default function SalesPage() {
   const [salesCategories, setSalesCategories] = useState<SalesCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [inventoryByProductPerCompany, setInventoryByProductPerCompany] = useState<Record<string, Record<string, number>>>({});
+  const [totalStockByProduct, setTotalStockByProduct] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingInter, setSavingInter] = useState(false);
@@ -493,7 +498,9 @@ export default function SalesPage() {
       const catalogProducts = Array.isArray(inventoryData.products) ? inventoryData.products : [];
       setProducts(catalogProducts);
       const perCompanyStock: Record<string, Record<string, number>> = {};
+      const allWarehousesStock: Record<string, number> = {};
       for (const entry of Array.isArray(inventoryData.inventory) ? inventoryData.inventory : []) {
+        allWarehousesStock[entry.productId] = (allWarehousesStock[entry.productId] ?? 0) + Number(entry.quantity || 0);
         if (entry.warehouse && entry.warehouse.isMain === false) continue;
         const companyId = entry.warehouse?.companyId;
         if (!companyId) continue;
@@ -501,6 +508,7 @@ export default function SalesPage() {
         perCompanyStock[companyId][entry.productId] = (perCompanyStock[companyId][entry.productId] ?? 0) + Number(entry.quantity || 0);
       }
       setInventoryByProductPerCompany(perCompanyStock);
+      setTotalStockByProduct(allWarehousesStock);
     } finally {
       setLoading(false);
     }
@@ -672,12 +680,14 @@ export default function SalesPage() {
     );
     if (hasTradeIn) {
       const restored: TradeInRow[] = (order.tradeInItems || []).map((line) => ({
+        productId: line.product?.id || "",
         name: line.product?.name || "",
         brand: line.product?.brand || "",
         condition: line.product?.condition || "",
         quantity: String(line.quantity || 1),
         value: String(line.unitValue ?? 0),
         serialNumber: line.serialNumber || line.product?.description?.replace("S/N: ", "") || "",
+        notes: "",
       }));
       // Invoices created before order-level lines stored one returned item on
       // the received line — still editable after the upgrade.
@@ -685,12 +695,14 @@ export default function SalesPage() {
         for (const item of order.items.filter((it) => it.tradeInProduct)) {
           const tip = item.tradeInProduct!;
           restored.push({
+            productId: tip.id || "",
             name: tip.name || "",
             brand: tip.brand || "",
             condition: tip.condition || "",
             quantity: "1",
             value: String(item.tradeInValue || 0),
             serialNumber: tip.description?.replace("S/N: ", "") || "",
+            notes: "",
           });
         }
       }
@@ -775,24 +787,26 @@ export default function SalesPage() {
 
     // Returned items are independent lines: any number of them can be swapped
     // for any number of received lines above.
-    const tradeIns: { name: string; brand?: string; condition?: string; quantity: number; value: number; serialNumber?: string }[] = [];
+    const tradeIns: { productId?: string; name: string; brand?: string; condition?: string; quantity: number; value: number; serialNumber?: string; notes?: string }[] = [];
     if (formMode === "tradeIn") {
       for (let index = 0; index < tradeInRows.length; index++) {
         const row = tradeInRows[index];
-        if (!row.name.trim() && !row.value.trim() && row.quantity === "1") continue;
+        if (!row.productId && !row.name.trim() && !row.value.trim() && row.quantity === "1") continue;
         const quantity = Number(row.quantity);
         const value = Number(row.value);
-        if (!row.name.trim() || !Number.isInteger(quantity) || quantity <= 0 || !Number.isFinite(value) || value < 0) {
+        if ((!row.productId && !row.name.trim()) || !Number.isInteger(quantity) || quantity <= 0 || !Number.isFinite(value) || value < 0) {
           toastError(`بيانات الصنف المستبدل غير مكتملة في البند ${index + 1}`);
           return;
         }
         tradeIns.push({
+          productId: row.productId || undefined,
           name: row.name.trim(),
           brand: row.brand.trim() || undefined,
           condition: row.condition || undefined,
           quantity,
           value,
           serialNumber: row.serialNumber.trim() || undefined,
+          notes: row.notes.trim() || undefined,
         });
       }
       if (tradeIns.length === 0) {
@@ -1059,9 +1073,52 @@ export default function SalesPage() {
                           )}
                         </div>
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                        <input type="text" placeholder="اسم الصنف المستبدل *" value={row.name} onChange={(e) => updateTradeInRow(index, { name: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-                        <input type="text" placeholder="الماركة" value={row.brand} onChange={(e) => updateTradeInRow(index, { brand: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_90px_110px_1fr_1fr]">
+                        <SelectWithAdd
+                          value={row.productId}
+                          onChange={(v) => {
+                            const p = products.find((item) => item.id === v);
+                            updateTradeInRow(index, {
+                              productId: v,
+                              name: p?.name || "",
+                              brand: p?.brand || row.brand,
+                            });
+                          }}
+                          options={companyProducts(form.companyId).map((p) => ({ value: p.id, label: p.name }))}
+                          placeholder={form.companyId ? "اختر الصنف المستبدل من منتجات الشركة *" : t("sales.selectCompanyFirstShort")}
+                          quickAddTitle="إضافة صنف مستبدل جديد"
+                          quickAddFields={[
+                            { key: "name", label: "اسم المنتج", required: true, colSpan: 2 },
+                            {
+                              key: "productType",
+                              label: "نوع المنتج",
+                              type: "select",
+                              required: true,
+                              options: [
+                                { value: "MACHINE", label: "ماكينة / آلة" },
+                                { value: "SPARE_PART", label: "قطعة غيار" },
+                              ],
+                              colSpan: 1,
+                            },
+                            { key: "brand", label: "الماركة", colSpan: 1 },
+                            { key: "purchasePrice", label: "سعر الشراء / التقييم", type: "number", placeholder: "0.00", colSpan: 1 },
+                          ]}
+                          quickAddDefaults={{
+                            companyId: form.companyId || (companies[0]?.id ?? ""),
+                            productType: form.orderType === "SPARE_PART_SALE" ? "SPARE_PART" : "MACHINE",
+                          }}
+                          quickAddEndpoint="/api/products"
+                          notifyEntities={["products", "inventory"]}
+                          onQuickAddSuccess={(item) => {
+                            setProducts((prev) => (prev.some((p) => p.id === item.id) ? prev : [...prev, item]));
+                            updateTradeInRow(index, {
+                              productId: item.id,
+                              name: item.name,
+                              brand: (item as Product).brand || row.brand,
+                            });
+                            toastSuccess("تمت إضافة المنتج واختياره بنجاح");
+                          }}
+                        />
                         <select value={row.condition} onChange={(e) => updateTradeInRow(index, { condition: e.target.value })} className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500">
                           <option value="">الحالة</option>
                           <option value="excellent">ممتاز</option>
@@ -1072,6 +1129,7 @@ export default function SalesPage() {
                         <input type="number" min="1" placeholder="الكمية" value={row.quantity} onChange={(e) => updateTradeInRow(index, { quantity: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
                         <input type="number" min="0" step="0.01" placeholder="قيمة الوحدة *" value={row.value} onChange={(e) => updateTradeInRow(index, { value: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
                         <input type="text" placeholder="الرقم التسلسلي (اختياري)" value={row.serialNumber} onChange={(e) => updateTradeInRow(index, { serialNumber: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                        <input type="text" placeholder="ملاحظات / وصف (اختياري)" value={row.notes} onChange={(e) => updateTradeInRow(index, { notes: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
                       </div>
                     </div>
                   );
@@ -1278,7 +1336,7 @@ export default function SalesPage() {
               <h4 className="mb-3 text-sm font-bold text-amber-800">📊 ملخص الحسابات</h4>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-slate-600"><span>إجمالي الأصناف المستلمة</span><span className="font-medium">{liveSalesTotals.subtotal.toLocaleString("ar-EG")} ج.م</span></div>
-                <div className="flex justify-between text-amber-700"><span>قيمة الأصناف المستبدلة ({tradeInRows.filter((row) => row.name.trim()).length} أصناف)</span><span className="font-bold">- {liveSalesTotals.tradeInVal.toLocaleString("ar-EG")} ج.م</span></div>
+                <div className="flex justify-between text-amber-700"><span>قيمة الأصناف المستبدلة ({tradeInRows.filter((row) => row.productId || row.name.trim()).length} أصناف)</span><span className="font-bold">- {liveSalesTotals.tradeInVal.toLocaleString("ar-EG")} ج.م</span></div>
                 <div className="border-t border-amber-200 pt-2 flex justify-between text-slate-800 font-semibold"><span>صافي المستحق بعد الاستبدال</span><span>{liveSalesTotals.netPayable.toLocaleString("ar-EG")} ج.م</span></div>
               </div>
             </div>
@@ -1297,6 +1355,7 @@ export default function SalesPage() {
               // number shown here must be that company's stock — not the global
               // total, which would let the user enter a qty the sale then rejects.
               const availableQty = row.productId ? (inventoryByProductPerCompany[form.companyId]?.[row.productId] ?? 0) : 0;
+              const totalAllWarehouses = row.productId ? (totalStockByProduct[row.productId] ?? 0) : 0;
               const rowPrice = selectedProduct
                 ? row.priceTier === "custom"
                   ? Number(row.unitPrice) || 0
@@ -1359,7 +1418,11 @@ export default function SalesPage() {
                         />
                         {selectedProduct && (
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-slate-500">
-                            <span>المتاح: <span className={`font-semibold ${!form.companyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!form.companyId ? "اختر الشركة أولاً" : availableQty}</span></span>
+                            <span>المتاح: <span className={`font-semibold ${!form.companyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!form.companyId ? "اختر الشركة أولاً" : availableQty}</span>
+                              {form.companyId && totalAllWarehouses !== availableQty && (
+                                <span className="ms-1 text-xs text-slate-400">(من أصل {totalAllWarehouses} في كل المستودعات)</span>
+                              )}
+                            </span>
                             {/* The balance is shown as it really stands: a deficit
                                 stays negative until a purchase covers it. */}
                             {form.companyId && availableQty < 0 && (
@@ -1583,6 +1646,7 @@ export default function SalesPage() {
               {interRows.map((row, index) => {
                 const selectedProduct = products.find((p) => p.id === row.productId);
                 const availableQty = row.productId ? (inventoryByProductPerCompany[interForm.fromCompanyId]?.[row.productId] ?? 0) : 0;
+                const totalAllWarehouses = row.productId ? (totalStockByProduct[row.productId] ?? 0) : 0;
                 const targetTier = COMPANY_ORDER_TIERS[interForm.toCompanyId] || "sectori";
                 const tierPrice = selectedProduct && interForm.toCompanyId ? getProductTierPrice(selectedProduct, targetTier) : null;
                 const hasMissingTierPrice = tierPrice !== null && tierPrice <= 0;
@@ -1642,7 +1706,10 @@ export default function SalesPage() {
                       />
                       {selectedProduct && (
                         <div className="mt-1 text-[11px] text-slate-500">
-                          المتاح في الشركة المختارة: <span className={`font-semibold ${!interForm.fromCompanyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!interForm.fromCompanyId ? "اختر الشركة أولاً" : availableQty}</span>
+                          المتاح في الشركة المختارة (المخزن الرئيسي): <span className={`font-semibold ${!interForm.fromCompanyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!interForm.fromCompanyId ? "اختر الشركة أولاً" : availableQty}</span>
+                          {interForm.fromCompanyId && totalAllWarehouses !== availableQty && (
+                            <span className="ms-1 text-slate-400">(من أصل {totalAllWarehouses} في كل المستودعات)</span>
+                          )}
                           {interForm.fromCompanyId && availableQty < 0 && (
                             <span className="ms-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{t("inventory.negativeBadge")}</span>
                           )}
