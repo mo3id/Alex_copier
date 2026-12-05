@@ -10,8 +10,10 @@ import {
   crossCompanyResponse,
   employeeNotInCompanyResponse,
   findEmployeeForActor,
+  hrCompanyListFilter,
 } from "@/lib/services/hr/company-scope";
-import { companyScopeFilter } from "@/lib/company-scope";
+
+export const dynamic = "force-dynamic";
 
 async function GET__raw(request: Request) {
   try {
@@ -29,7 +31,7 @@ async function GET__raw(request: Request) {
     const status = enumFilter(searchParams.get("status"), LEAVE_STATUSES);
 
     const where: Prisma.LeaveRequestWhereInput = {};
-    const scopeCompanyId = companyScopeFilter(actor, searchParams.get("companyId"));
+    const scopeCompanyId = hrCompanyListFilter(actor, searchParams.get("companyId"));
     if (scopeCompanyId) where.Employee = { companyId: scopeCompanyId };
     if (employeeId) where.employeeId = employeeId;
     if (status) where.status = status;
@@ -44,6 +46,7 @@ async function GET__raw(request: Request) {
             fullName: true,
             fullNameAr: true,
             code: true,
+            companyId: true,
             userId: true,
           },
         },

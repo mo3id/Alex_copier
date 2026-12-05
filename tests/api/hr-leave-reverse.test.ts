@@ -25,6 +25,7 @@ vi.mock("@/lib/services/hr/company-scope", () => ({
   crossCompanyResponse: () => null,
   employeeNotInCompanyResponse: vi.fn(),
   findEmployeeForActor: vi.fn(),
+  hrCompanyListFilter: vi.fn(),
 }));
 
 import { DELETE } from "@/app/api/hr/leaves/route";

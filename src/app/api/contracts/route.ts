@@ -54,6 +54,7 @@ async function POST__raw(request: Request) {
       value,
       amountPaid,
       paymentMethod,
+      treasuryId,
       visitLimit,
       costPerCopy,
       earlyTerminationFee,
@@ -148,8 +149,11 @@ async function POST__raw(request: Request) {
       });
 
       if (normalizedPaid > 0) {
+          const requestedTreasuryId =
+            typeof treasuryId === "string" && treasuryId.trim() ? treasuryId.trim() : undefined;
           await postTreasuryTransaction(tx, {
             companyId,
+            treasuryId: requestedTreasuryId,
             direction: "IN",
             voucherType: "RECEIPT",
             amount: normalizedPaid,

@@ -218,14 +218,14 @@ export default function InvestorStatementModal({
 
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-amber-700 font-semibold">
-            <span>{statement.balance >= 0 ? "صافي المستحق (دائن)" : "دفعات مقدمة"}</span>
+            <span>{statement.balance >= 0 ? "صافي المستحق (دائن)" : "دفعة مقدمة"}</span>
             <Receipt size={14} className="text-amber-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-amber-900">
-            {statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+            {Math.abs(statement.balance).toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
           </span>
           <span className="text-[11px] text-amber-700 font-medium">
-            {statement.balance > 0 ? "متبقي للمستثمر" : statement.balance < 0 ? "تحت الحساب" : "حساب متزن"}
+            {statement.balance > 0 ? "متبقي للمستثمر" : statement.balance < 0 ? "دفعة مقدمة تحت الحساب" : "حساب متزن"}
           </span>
         </div>
 
@@ -481,7 +481,7 @@ export default function InvestorStatementModal({
                   {statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
                 </td>
                 <td className="px-3 py-2.5 text-end font-black text-amber-900">
-                  {statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                  {Math.abs(statement.balance).toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م{statement.balance < 0 ? " (دفعة مقدمة)" : ""}
                 </td>
                 {showActions && <td className="px-2 py-2.5" />}
               </tr>

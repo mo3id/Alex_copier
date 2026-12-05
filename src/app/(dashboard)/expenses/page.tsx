@@ -72,6 +72,7 @@ export default function FinancePage() {
   const [investors, setInvestors] = useState<InvestorOpt[]>([]);
   const [treasuryId, setTreasuryId] = useState("");
   const [investorId, setInvestorId] = useState("");
+  const [editingHasVoucher, setEditingHasVoucher] = useState(true);
   const [linkingExpense, setLinkingExpense] = useState<Expense | null>(null);
   const [linkInvestorId, setLinkInvestorId] = useState("");
   const [linkTreasuryId, setLinkTreasuryId] = useState("");
@@ -97,9 +98,9 @@ export default function FinancePage() {
   const fetchData = useCallback(async () => {
     try {
       const [expenseResult, companyResult, categoryResult] = await Promise.all([
-        apiFetch<Expense[]>("/api/expenses", { action: "load expenses" }),
-        apiFetch<Company[]>("/api/companies", { action: "load companies" }),
-        apiFetch<Category[]>("/api/expense-categories", { action: "load expense categories" }),
+        apiFetch<Expense[]>("/api/expenses", { action: "load expenses", cache: "no-store" }),
+        apiFetch<Company[]>("/api/companies", { action: "load companies", cache: "no-store" }),
+        apiFetch<Category[]>("/api/expense-categories", { action: "load expense categories", cache: "no-store" }),
       ]);
       if (
         expenseResult.response.status === 401 ||
@@ -113,8 +114,8 @@ export default function FinancePage() {
       setCompanies(Array.isArray(companyResult.data) ? companyResult.data : []);
       setCategories(Array.isArray(categoryResult.data) ? categoryResult.data : []);
       const [trRes, invRes] = await Promise.all([
-        apiFetch<TreasuryOpt[]>("/api/treasury?includeShared=true", { action: "load treasuries" }),
-        apiFetch<InvestorOpt[]>("/api/investors", { action: "load investors" }),
+        apiFetch<TreasuryOpt[]>("/api/treasury?includeShared=true", { action: "load treasuries", cache: "no-store" }),
+        apiFetch<InvestorOpt[]>("/api/investors", { action: "load investors", cache: "no-store" }),
       ]);
       setTreasuries(Array.isArray(trRes.data) ? trRes.data : []);
       setInvestors(Array.isArray(invRes.data) ? invRes.data : []);
@@ -228,6 +229,7 @@ export default function FinancePage() {
     setCompanyId("");
     setTreasuryId("");
     setInvestorId("");
+    setEditingHasVoucher(true);
     setExpenseDate("");
     setRows([makeRow()]);
     setEditingId(null);
@@ -239,6 +241,14 @@ export default function FinancePage() {
     setSelected(null);
     setCompanyId(expense.companyId);
     setTreasuryId(expense.treasury?.id || "");
+    setInvestorId(expense.treasuryTransaction?.investorId || "");
+    setEditingHasVoucher(
+      Boolean(
+        expense.treasuryTransaction &&
+          !expense.treasuryTransaction.isDeleted &&
+          expense.treasuryTransaction.status !== "REVERSED",
+      ),
+    );
     setExpenseDate(formatEgyptDateISO(new Date(expense.date || expense.createdAt)));
     const matchedCat =
       expense.expenseCategory?.id ||
@@ -320,20 +330,40 @@ export default function FinancePage() {
     setSaving(true);
     try {
       const editing = Boolean(editingId);
-      const { response, data } = await apiFetch<{ error?: string }>(
-        editing ? `/api/expenses/${editingId}` : "/api/expenses/batch",
-        {
-          method: editing ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            editing
-              ? { companyId, ...prepared[0], date: expenseDate || undefined, treasuryId: treasuryId || undefined }
-              : { companyId, items: prepared, treasuryId: treasuryId || undefined, investorId: investorId || undefined }
-          ),
-          action: editing ? "update expense" : "add expenses",
-          timeoutMs: 45_000,
-        }
-      );
+      const submitEditOrCreate = async (confirmCreateVoucher = false) =>
+        apiFetch<(Expense & { error?: string; code?: string }) | { error?: string; code?: string }>(
+          editing ? `/api/expenses/${editingId}` : "/api/expenses/batch",
+          {
+            method: editing ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(
+              editing
+                ? {
+                    companyId,
+                    ...prepared[0],
+                    date: expenseDate || undefined,
+                    treasuryId: treasuryId || undefined,
+                    investorId: investorId || "",
+                    ...(confirmCreateVoucher ? { confirmCreateVoucher: true } : {}),
+                  }
+                : { companyId, items: prepared, treasuryId: treasuryId || undefined, investorId: investorId || undefined }
+            ),
+            action: editing ? "update expense" : "add expenses",
+            timeoutMs: 45_000,
+          }
+        );
+
+      let { response, data } = await submitEditOrCreate(false);
+
+      if (response.status === 409 && data && "code" in data && data.code === "EXPENSE_NO_TREASURY_VOUCHER") {
+        const confirmed = await confirmAction({
+          title: "المصروف بدون سند خزينة",
+          message: "هذا المصروف غير مرتبط بسند خزينة (—). لربطه بالمستثمر يلزم إنشاء سند صرف من الخزينة المختارة.\n\nهل تريد إنشاء السند والربط الآن؟",
+          confirmLabel: "إنشاء السند والربط",
+        });
+        if (!confirmed) return;
+        ({ response, data } = await submitEditOrCreate(true));
+      }
 
       if (response.status === 401) {
         signOut({ callbackUrl: "/login" });
@@ -344,20 +374,25 @@ export default function FinancePage() {
         return;
       }
 
+      if (editing && data && "id" in data) {
+        const updated = data as Expense;
+        setExpenses((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+      }
       setCompanyId("");
       setTreasuryId("");
       setInvestorId("");
+      setEditingHasVoucher(true);
       setExpenseDate("");
       setRows([makeRow()]);
       setEditingId(null);
       setShowForm(false);
+      await fetchData();
+      notifyDataChanged(["expenses", "treasury", "investors"]);
       toastSuccess(
         editing
           ? t("common.savedSuccessfully")
           : fill(t("finance.addedExpenses"), { count: prepared.length })
       );
-      refresh();
-      notifyDataChanged(["expenses"]);
     } catch {
       setFormError(t("common.connectionError"));
     } finally {
@@ -366,7 +401,15 @@ export default function FinancePage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
+    const confirmed = await confirmAction({
+      title: dir === "rtl" ? "تأكيد حذف المصروف" : "Confirm expense deletion",
+      message:
+        dir === "rtl"
+          ? "هل أنت متأكد من حذف هذا المصروف؟ سيتم عكس سند الخزينة المرتبط تلقائياً وتحديث رصيد الخزينة."
+          : "Are you sure you want to delete this expense? The linked treasury voucher will be reversed automatically.",
+      confirmLabel: t("common.delete"),
+    });
+    if (!confirmed) return;
     try {
       const { response, data } = await apiFetch<{ error?: string }>(`/api/expenses/${id}`, {
         method: "DELETE",
@@ -380,10 +423,11 @@ export default function FinancePage() {
         toastError(apiErrorMessage(data, t));
         return;
       }
+      setExpenses((prev) => prev.filter((e) => e.id !== id));
       setSelected(null);
+      await fetchData();
+      notifyDataChanged(["expenses", "treasury", "investors"]);
       toastSuccess(t("common.deletedSuccessfully"));
-      refresh();
-      notifyDataChanged(["expenses"]);
     } catch {
       toastError(t("common.connectionError"));
     }
@@ -455,7 +499,7 @@ export default function FinancePage() {
 
             {editingId && companyId && (
               <div className="space-y-2">
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
                     <label className="block text-sm font-medium text-slate-700">{t("common.date")}</label>
                     <input
@@ -478,9 +522,27 @@ export default function FinancePage() {
                       ))}
                     </select>
                   </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-sm font-medium text-slate-700">المستثمر (اختياري)</label>
+                    <select
+                      value={investorId}
+                      onChange={(e) => setInvestorId(e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">بدون ربط بمستثمر</option>
+                      {investors.filter((x) => x.companyId === companyId).map((x) => (
+                        <option key={x.id} value={x.id}>{x.name}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
+                {!editingHasVoucher && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    هذا المصروف بدون سند خزينة (—). تعديله وحده لا ينشئ سنداً تلقائياً؛ وعند ربطه بمستثمر سيُطلب تأكيدك الصريح لإنشاء سند صرف من الخزينة المختارة.
+                  </p>
+                )}
                 <p className="text-xs text-amber-700">
-                  تعديل الوصف أو التاريخ أو الفئة يتم مباشرة. تغيير المبلغ أو الخزينة يعكس سند الخزينة القديم وينشئ سنداً جديداً.
+                  تعديل الوصف أو التاريخ أو الفئة أو ربط المستثمر يتم مباشرة. تغيير المبلغ أو الخزينة يعكس سند الخزينة القديم وينشئ سنداً جديداً.
                 </p>
               </div>
             )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -130,6 +130,12 @@ export default function InvestorsPage() {
   const [viewLoading, setViewLoading] = useState(false);
   const [statementInvestorId, setStatementInvestorId] = useState<string | null>(null);
   const [statementDetail, setStatementDetail] = useState<InvestorStatement | null>(null);
+  const statementInvestorIdRef = useRef<string | null>(null);
+  const viewingInvestorIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    statementInvestorIdRef.current = statementInvestorId;
+    viewingInvestorIdRef.current = viewingInvestor?.id ?? null;
+  }, [statementInvestorId, viewingInvestor]);
   const [paymentInvestor, setPaymentInvestor] = useState<InvestorForPayment | null>(null);
   const [editingPayment, setEditingPayment] = useState<InvestorPaymentEditTarget | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -151,9 +157,28 @@ export default function InvestorsPage() {
         compRes.json(),
         trRes.ok ? trRes.json().catch(() => []) : Promise.resolve([]),
       ]);
-      setInvestors(Array.isArray(invData) ? invData : []);
+      const invList: Investor[] = Array.isArray(invData) ? invData : [];
+      setInvestors(invList);
       setCompanies(Array.isArray(compData) ? compData : []);
       setTreasuries(Array.isArray(trData) ? trData : []);
+
+      const openStmtId = statementInvestorIdRef.current;
+      if (openStmtId) {
+        const res = await fetch(`/api/investors/${openStmtId}`, { cache: "no-store" });
+        if (res.ok) {
+          const detail = await res.json();
+          if (detail?.statement) {
+            setStatementDetail(detail.statement);
+          } else if (detail) {
+            setStatementDetail(buildFallbackStatement(detail));
+          }
+        }
+      }
+      const openViewId = viewingInvestorIdRef.current;
+      if (openViewId && openViewId !== openStmtId) {
+        const matched = invList.find((x) => x.id === openViewId);
+        if (matched) setViewingInvestor(matched);
+      }
     } finally {
       setLoading(false);
     }
@@ -933,7 +958,9 @@ export default function InvestorsPage() {
                                 : "bg-emerald-100 text-emerald-800"
                           }`}
                         >
-                          {money(profitBalance)} ج.م
+                          {profitBalance < 0
+                            ? `دفعة مقدمة: ${money(Math.abs(profitBalance))} ج.م`
+                            : `${money(profitBalance)} ج.م`}
                         </span>
                       </td>
                       <td className="px-4 py-3">

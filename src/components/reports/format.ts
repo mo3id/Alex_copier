@@ -14,6 +14,26 @@ export function moneyFormatter(value: number, locale: string): string {
   return formatter.format(value);
 }
 
+const treasuryMoneyFormatters = new Map<string, Intl.NumberFormat>();
+
+/** Exact EGP amount (up to 2 decimal places) for treasury ledger & vouchers. */
+export function treasuryMoneyFormatter(value: number, locale: string): string {
+  const rounded = Math.round(value * 100) / 100;
+  const hasFraction = Math.abs(rounded - Math.trunc(rounded)) > 0.001;
+  const key = `${locale}:${hasFraction ? "2" : "0"}`;
+  let formatter = treasuryMoneyFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
+      style: "currency",
+      currency: "EGP",
+      minimumFractionDigits: hasFraction ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+    treasuryMoneyFormatters.set(key, formatter);
+  }
+  return formatter.format(rounded);
+}
+
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 
 export function numberFormatter(value: number, locale: string): string {

@@ -11,6 +11,63 @@ interface SimpleReturnItem {
   unitPrice: number;
 }
 
+interface InvoiceItemBase {
+  id: string;
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+interface InvoiceReturnBase {
+  productId: string;
+  quantity: number;
+}
+
+interface InvoiceItemInfo {
+  id: string;
+  unitPrice: number;
+  remainingQty: number;
+}
+
+/**
+ * Merge duplicate invoice lines per product, then subtract everything already
+ * returned against the invoice so the caller can only return what is left.
+ */
+function buildInvoiceItemMap(
+  items: InvoiceItemBase[],
+  returns: InvoiceReturnBase[]
+): Map<string, InvoiceItemInfo> {
+  const soldByProduct = new Map<string, { id: string; unitPrice: number; quantity: number }>();
+  for (const item of items) {
+    const prev = soldByProduct.get(item.productId);
+    if (prev) {
+      prev.quantity += item.quantity;
+    } else {
+      soldByProduct.set(item.productId, {
+        id: item.id,
+        unitPrice: item.unitPrice,
+        quantity: item.quantity,
+      });
+    }
+  }
+
+  const returnedByProduct = new Map<string, number>();
+  for (const ret of returns) {
+    returnedByProduct.set(ret.productId, (returnedByProduct.get(ret.productId) ?? 0) + ret.quantity);
+  }
+
+  const map = new Map<string, InvoiceItemInfo>();
+  for (const [productId, info] of soldByProduct) {
+    const alreadyReturned = returnedByProduct.get(productId) ?? 0;
+    map.set(productId, {
+      id: info.id,
+      unitPrice: info.unitPrice,
+      remainingQty: Math.max(0, info.quantity - alreadyReturned),
+    });
+  }
+  return map;
+}
+
 async function createSimpleReturns(body: Record<string, unknown>) {
   const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
   const type = body.type;
@@ -26,6 +83,7 @@ async function createSimpleReturns(body: Record<string, unknown>) {
     return NextResponse.json({ error: "نوع المرتجع غير صالح", code: "INVALID_RETURN_TYPE" }, { status: 400 });
   }
   const salesOrderId = typeof body?.salesOrderId === "string" ? body.salesOrderId.trim() : "";
+  const purchaseOrderId = typeof body?.purchaseOrderId === "string" ? body.purchaseOrderId.trim() : "";
   if (type === "SALE_RETURN" && !customerId) {
     return NextResponse.json({ error: "اختيار العميل مطلوب", code: "CUSTOMER_REQUIRED" }, { status: 400 });
   }
@@ -34,6 +92,9 @@ async function createSimpleReturns(body: Record<string, unknown>) {
   }
   if (type === "PURCHASE_RETURN" && !supplierId) {
     return NextResponse.json({ error: "اختيار المورد مطلوب", code: "SUPPLIER_REQUIRED" }, { status: 400 });
+  }
+  if (type === "PURCHASE_RETURN" && !purchaseOrderId) {
+    return NextResponse.json({ error: "يجب اختيار فاتورة الشراء أولاً", code: "PURCHASE_ORDER_REQUIRED" }, { status: 400 });
   }
   if (!Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ error: "اختيار منتج واحد على الأقل مطلوب", code: "ITEMS_REQUIRED" }, { status: 400 });
@@ -90,7 +151,7 @@ async function createSimpleReturns(body: Record<string, unknown>) {
     return NextResponse.json({ error: "أحد المنتجات لا يتبع الشركة المختارة", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
   }
 
-  let salesOrderItemMap: Map<string, { id: string; unitPrice: number; remainingQty: number }> | null = null;
+  let invoiceItemMap: Map<string, InvoiceItemInfo> | null = null;
   if (type === "SALE_RETURN") {
     const salesOrder = await prisma.salesOrder.findUnique({
       where: { id: salesOrderId },
@@ -105,28 +166,52 @@ async function createSimpleReturns(body: Record<string, unknown>) {
     if (!salesOrder || salesOrder.customerId !== customerId || salesOrder.companyId !== companyId) {
       return NextResponse.json({ error: "فاتورة البيع غير موجودة أو لا تخص هذا العميل", code: "SALES_ORDER_NOT_FOUND" }, { status: 404 });
     }
-    const returnedByProduct = new Map<string, number>();
-    for (const r of salesOrder.returns) {
-      returnedByProduct.set(r.productId, (returnedByProduct.get(r.productId) ?? 0) + r.quantity);
-    }
-    salesOrderItemMap = new Map();
-    for (const it of salesOrder.items) {
-      const prev = salesOrderItemMap.get(it.productId);
-      const alreadyReturned = returnedByProduct.get(it.productId) ?? 0;
-      const soldQty = (prev ? prev.remainingQty + alreadyReturned : 0) + it.quantity;
-      salesOrderItemMap.set(it.productId, {
-        id: it.id,
-        unitPrice: it.unitPrice,
-        remainingQty: Math.max(0, soldQty - alreadyReturned),
-      });
-    }
+    invoiceItemMap = buildInvoiceItemMap(salesOrder.items, salesOrder.returns);
     for (const item of normalized) {
-      const soItem = salesOrderItemMap.get(item.productId);
+      const soItem = invoiceItemMap.get(item.productId);
       if (!soItem) {
         return NextResponse.json({ error: "المنتج غير موجود في فاتورة البيع المختارة", code: "ITEM_NOT_IN_INVOICE" }, { status: 400 });
       }
       if (item.quantity > soItem.remainingQty) {
-        return NextResponse.json({ error: `الكمية المرتجعة تتجاوز المتاح في الفاتورة (${soItem.remainingQty})`, code: "EXCEEDS_SOLD_QUANTITY" }, { status: 400 });
+        return NextResponse.json(
+          {
+            error: `الكمية المرتجعة (${item.quantity}) تتجاوز المتاح من هذه الفاتورة (${soItem.remainingQty})`,
+            code: "EXCEEDS_SOLD_QUANTITY",
+          },
+          { status: 400 }
+        );
+      }
+    }
+  }
+
+  if (type === "PURCHASE_RETURN") {
+    const purchaseOrder = await prisma.purchaseOrder.findUnique({
+      where: { id: purchaseOrderId },
+      include: {
+        items: true,
+        returns: {
+          where: { status: { in: ["PENDING", "APPROVED", "COMPLETED"] } },
+          select: { productId: true, quantity: true },
+        },
+      },
+    });
+    if (!purchaseOrder || purchaseOrder.supplierId !== supplierId || purchaseOrder.companyId !== companyId) {
+      return NextResponse.json({ error: "فاتورة الشراء غير موجودة أو لا تخص هذا المورد", code: "PURCHASE_ORDER_NOT_FOUND" }, { status: 404 });
+    }
+    invoiceItemMap = buildInvoiceItemMap(purchaseOrder.items, purchaseOrder.returns);
+    for (const item of normalized) {
+      const poItem = invoiceItemMap.get(item.productId);
+      if (!poItem) {
+        return NextResponse.json({ error: "المنتج غير موجود في فاتورة الشراء المختارة", code: "ITEM_NOT_IN_INVOICE" }, { status: 400 });
+      }
+      if (item.quantity > poItem.remainingQty) {
+        return NextResponse.json(
+          {
+            error: `الكمية المرتجعة (${item.quantity}) تتجاوز المتاح من هذه الفاتورة (${poItem.remainingQty})`,
+            code: "EXCEEDS_PURCHASED_QUANTITY",
+          },
+          { status: 400 }
+        );
       }
     }
   }
@@ -134,8 +219,8 @@ async function createSimpleReturns(body: Record<string, unknown>) {
   const created = await prisma.$transaction(async (tx) => {
     const rows: { id: string }[] = [];
     for (const item of normalized) {
-      const soItem = salesOrderItemMap?.get(item.productId);
-      const unitPrice = soItem ? soItem.unitPrice : item.unitPrice;
+      const invoiceItem = invoiceItemMap?.get(item.productId);
+      const unitPrice = invoiceItem ? invoiceItem.unitPrice : item.unitPrice;
       const total = Number((item.quantity * unitPrice).toFixed(2));
       const returnNumber = await nextDocumentNumber(tx, "RETURN");
       const row = await tx.returnTransaction.create({
@@ -146,7 +231,9 @@ async function createSimpleReturns(body: Record<string, unknown>) {
           customerId: type === "SALE_RETURN" ? customerId : null,
           supplierId: type === "PURCHASE_RETURN" ? supplierId : null,
           salesOrderId: type === "SALE_RETURN" ? salesOrderId : null,
-          salesOrderItemId: soItem ? soItem.id : null,
+          salesOrderItemId: type === "SALE_RETURN" && invoiceItem ? invoiceItem.id : null,
+          purchaseOrderId: type === "PURCHASE_RETURN" ? purchaseOrderId : null,
+          purchaseOrderItemId: type === "PURCHASE_RETURN" && invoiceItem ? invoiceItem.id : null,
           productId: item.productId,
           quantity: item.quantity,
           unitPrice,

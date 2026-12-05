@@ -88,6 +88,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [inventoryByProduct, setInventoryByProduct] = useState<Record<string, number>>({});
+  const [stockDetailsByProduct, setStockDetailsByProduct] = useState<Record<string, Array<{ warehouseName: string; isMain: boolean; companyName: string; quantity: number }>>>({});
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
@@ -115,10 +116,22 @@ export default function ProductsPage() {
       setProducts(Array.isArray(pData) ? pData : []);
       setCompanies(Array.isArray(cData) ? cData : []);
       const stockMap: Record<string, number> = {};
+      const detailMap: Record<string, Array<{ warehouseName: string; isMain: boolean; companyName: string; quantity: number }>> = {};
       for (const entry of Array.isArray(inventoryData.inventory) ? inventoryData.inventory : []) {
-        stockMap[entry.productId] = (stockMap[entry.productId] ?? 0) + Number(entry.quantity || 0);
+        const qty = Number(entry.quantity || 0);
+        stockMap[entry.productId] = (stockMap[entry.productId] ?? 0) + qty;
+        if (entry.warehouse?.name) {
+          detailMap[entry.productId] = detailMap[entry.productId] ?? [];
+          detailMap[entry.productId].push({
+            warehouseName: entry.warehouse.name,
+            isMain: entry.warehouse.isMain !== false,
+            companyName: entry.warehouse.company?.name || "",
+            quantity: qty,
+          });
+        }
       }
       setInventoryByProduct(stockMap);
+      setStockDetailsByProduct(detailMap);
     } finally {
       setLoading(false);
     }
@@ -455,8 +468,15 @@ export default function ProductsPage() {
                 <p className="mt-1 text-sm text-slate-800">{viewProduct.pricingTiers?.newCustomer != null ? Number(viewProduct.pricingTiers.newCustomer).toLocaleString() : "—"}</p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500">الكمية المتاحة</p>
-                <p className="mt-1 text-sm text-slate-800">{inventoryByProduct[viewProduct.id] ?? 0}</p>
+                <p className="text-xs font-medium text-slate-500">الكمية المتاحة (كل المستودعات)</p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">{inventoryByProduct[viewProduct.id] ?? 0}</p>
+                {(stockDetailsByProduct[viewProduct.id]?.length ?? 0) > 0 && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    {stockDetailsByProduct[viewProduct.id]
+                      .map((d) => `${d.warehouseName}${d.companyName ? ` (${d.companyName})` : ""}: ${d.quantity}`)
+                      .join(" • ")}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">{t("common.status")}</p>
@@ -498,7 +518,7 @@ export default function ProductsPage() {
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("warehouses.company")}</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">SKU</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("products.purchasePrice")}</th>
-                <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">الكمية المتاحة</th>
+                <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">الكمية المتاحة (كل المستودعات)</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("common.status")}</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("common.actions")}</th>
               </tr>
@@ -521,10 +541,23 @@ export default function ProductsPage() {
                     <td className="px-4 py-3 text-sm">
                       {(() => {
                         const qty = inventoryByProduct[product.id] ?? 0;
+                        const details = stockDetailsByProduct[product.id] ?? [];
+                        const mainQty = details.filter((d) => d.isMain).reduce((s, d) => s + d.quantity, 0);
+                        const otherQty = qty - mainQty;
                         return (
-                          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${qty > 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
-                            {qty}
-                          </span>
+                          <div className="space-y-0.5">
+                            <span
+                              title={details.map((d) => `${d.warehouseName}: ${d.quantity}`).join(" | ")}
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold ${qty > 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}
+                            >
+                              {qty}
+                            </span>
+                            {details.length > 1 && (
+                              <div className="text-[11px] text-slate-500">
+                                رئيسي {mainQty} • فرعي {otherQty}
+                              </div>
+                            )}
+                          </div>
                         );
                       })()}
                     </td>

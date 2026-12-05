@@ -117,6 +117,15 @@ export default function RecordInvestorPaymentModal({
       return;
     }
 
+    if (newBalance < 0) {
+      const proceed = await confirmAction({
+        title: "تأكيد صرف دفعة مقدمة",
+        message: `المبلغ المدخل (${numAmount.toLocaleString("ar-EG")} ج.م) يتجاوز الأرباح المستحقة الحالية (${Math.max(0, balanceBeforeThisPayment).toLocaleString("ar-EG")} ج.م)، وسيُحسب الفرق (${Math.abs(newBalance).toLocaleString("ar-EG")} ج.م) كدفعة مقدمة / تحت الحساب.\n\nهل تريد المتابعة؟`,
+        confirmLabel: "متابعة كدفعة مقدمة",
+      });
+      if (!proceed) return;
+    }
+
     if (!payment && !clientReqRef.current) {
       clientReqRef.current = globalThis.crypto.randomUUID();
     }
@@ -165,7 +174,7 @@ export default function RecordInvestorPaymentModal({
           : `تم صرف دفعة أرباح بقيمة ${numAmount.toLocaleString("ar-EG")} ج.م للمستثمر ${investor.name} بنجاح`,
       );
       notifyDataChanged(["investors", "treasury"]);
-      onSuccess();
+      await Promise.resolve(onSuccess());
       onClose();
     } catch {
       const msg = "حدث خطأ أثناء حفظ الدفعة";
@@ -197,7 +206,7 @@ export default function RecordInvestorPaymentModal({
       }
       toastSuccess("تم حذف الدفعة وعكس أثرها من الخزينة بنجاح");
       notifyDataChanged(["investors", "treasury"]);
-      onSuccess();
+      await Promise.resolve(onSuccess());
       onClose();
     } catch {
       toastError(t("common.error"));
@@ -252,9 +261,9 @@ export default function RecordInvestorPaymentModal({
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100 col-span-2 sm:col-span-1">
-              <span className="block text-[11px] text-gray-500">المتبقي بعد الصرف</span>
-              <span className={`text-sm font-black ${newBalance <= 0 ? "text-emerald-700" : "text-amber-900"}`}>
-                {newBalance.toLocaleString("ar-EG")} ج.م
+              <span className="block text-[11px] text-gray-500">{newBalance < 0 ? "دفعة مقدمة بعد الصرف" : "المتبقي بعد الصرف"}</span>
+              <span className={`text-sm font-black ${newBalance < 0 ? "text-sky-700" : newBalance === 0 ? "text-emerald-700" : "text-amber-900"}`}>
+                {Math.abs(newBalance).toLocaleString("ar-EG")} ج.م
               </span>
             </div>
           </div>

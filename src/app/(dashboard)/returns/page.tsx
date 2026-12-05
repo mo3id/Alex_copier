@@ -46,6 +46,31 @@ interface ReturnOptions {
   products: ReturnOption[];
 }
 
+interface InvoiceItemOption {
+  id: string;
+  productId: string;
+  productName: string;
+  sku?: string | null;
+  unitPrice: number;
+  quantity: number;
+  returnedQuantity: number;
+  availableQuantity: number;
+  stock?: number;
+}
+
+interface InvoiceOption {
+  id: string;
+  orderNumber?: string | null;
+  invoiceNumber?: string | null;
+  orderDate?: string | null;
+  createdAt?: string | null;
+  status?: string | null;
+  total?: number;
+  customer?: { id: string; name: string } | null;
+  supplier?: { id: string; name: string } | null;
+  items: InvoiceItemOption[];
+}
+
 interface ReturnLine {
   key: string;
   productId: string;
@@ -125,6 +150,9 @@ export default function ReturnsPage() {
 
   const [options, setOptions] = useState<ReturnOptions>({ customers: [], suppliers: [], products: [] });
   const [optionsLoading, setOptionsLoading] = useState(false);
+  const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
+  const [invoicesLoading, setInvoicesLoading] = useState(false);
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
 
   const [form, setForm] = useState({
     companyId: "",
@@ -184,20 +212,80 @@ export default function ReturnsPage() {
     }
   };
 
+  const fetchInvoices = async (companyId: string, type: "SALE_RETURN" | "PURCHASE_RETURN", partyId: string) => {
+    if (!companyId || !partyId) {
+      setInvoices([]);
+      return;
+    }
+    setInvoicesLoading(true);
+    try {
+      const endpoint = type === "SALE_RETURN" ? "sales-orders" : "purchase-orders";
+      const partyParam = type === "SALE_RETURN" ? "customerId" : "supplierId";
+      const res = await fetch(
+        `/api/returns/${endpoint}?companyId=${encodeURIComponent(companyId)}&${partyParam}=${encodeURIComponent(partyId)}`
+      );
+      const data = await res.json();
+      setInvoices(Array.isArray(data) ? data : []);
+    } catch {
+      setInvoices([]);
+    } finally {
+      setInvoicesLoading(false);
+    }
+  };
+
   const handleTypeChange = (type: "SALE_RETURN" | "PURCHASE_RETURN") => {
     setForm((prev) => ({ ...prev, type, customerId: "", supplierId: "" }));
+    setInvoices([]);
+    setSelectedInvoiceId("");
+    setLines([{ key: `line-${Date.now()}`, productId: "", quantity: "1", unitPrice: "" }]);
   };
 
   const handleCompanyChange = (companyId: string) => {
     setForm((prev) => ({ ...prev, companyId, customerId: "", supplierId: "" }));
+    setInvoices([]);
+    setSelectedInvoiceId("");
+    setLines([{ key: `line-${Date.now()}`, productId: "", quantity: "1", unitPrice: "" }]);
     void fetchOptions(companyId);
   };
+
+  const handlePartyChange = (partyId: string) => {
+    setForm((prev) =>
+      prev.type === "SALE_RETURN" ? { ...prev, customerId: partyId } : { ...prev, supplierId: partyId }
+    );
+    setSelectedInvoiceId("");
+    setInvoices([]);
+    setLines([{ key: `line-${Date.now()}`, productId: "", quantity: "1", unitPrice: "" }]);
+    if (partyId) void fetchInvoices(form.companyId, form.type, partyId);
+  };
+
+  const handleInvoiceChange = (invoiceId: string) => {
+    setSelectedInvoiceId(invoiceId);
+    setLines([{ key: `line-${Date.now()}`, productId: "", quantity: "1", unitPrice: "" }]);
+  };
+
+  const selectedInvoice = useMemo(
+    () => invoices.find((invoice) => invoice.id === selectedInvoiceId) ?? null,
+    [invoices, selectedInvoiceId]
+  );
+
+  const invoiceNumberLabel = (invoice: InvoiceOption) =>
+    invoice.orderNumber || invoice.invoiceNumber || `${invoice.id.slice(0, 8).toUpperCase()}`;
+
+  const invoiceItemFor = (productId: string) =>
+    selectedInvoice?.items.find((item) => item.productId === productId) ?? null;
+
+  const invoiceAvailableItems = selectedInvoice?.items.filter((item) => item.availableQuantity > 0) ?? [];
 
   const updateLine = (key: string, patch: Partial<ReturnLine>) => {
     setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   };
 
   const handleProductChange = (key: string, productId: string) => {
+    const invoiceItem = invoiceItemFor(productId);
+    if (invoiceItem) {
+      updateLine(key, { productId, unitPrice: String(invoiceItem.unitPrice ?? 0) });
+      return;
+    }
     const product = options.products.find((p) => p.id === productId);
     const suggested =
       form.type === "SALE_RETURN"
@@ -278,6 +366,10 @@ export default function ReturnsPage() {
       toastError(form.type === "SALE_RETURN" ? "يرجى اختيار الشركة والعميل" : "يرجى اختيار الشركة والمورد");
       return;
     }
+    if (!selectedInvoiceId || !selectedInvoice) {
+      toastError(form.type === "SALE_RETURN" ? "يجب اختيار فاتورة البيع أولاً" : "يجب اختيار فاتورة الشراء أولاً");
+      return;
+    }
     if (lines.length === 0 || lines.some((line) => !line.productId)) {
       toastError("يرجى اختيار منتج لكل سطر من المرتجع");
       return;
@@ -286,17 +378,17 @@ export default function ReturnsPage() {
       toastError("الكمية يجب أن تكون عددًا صحيحًا أكبر من صفر");
       return;
     }
-    if (lines.some((line) => !Number.isFinite(Number(line.unitPrice)) || Number(line.unitPrice) < 0)) {
-      toastError("السعر غير صالح");
-      return;
-    }
-    if (form.type === "PURCHASE_RETURN") {
-      for (const line of lines) {
-        const product = options.products.find((p) => p.id === line.productId);
-        if (product && Number(line.quantity) > (product.stock ?? 0)) {
-          toastError(`الكمية المتاحة للمنتج ${product.name} هي ${product.stock ?? 0}`);
-          return;
-        }
+    for (const line of lines) {
+      const invoiceItem = invoiceItemFor(line.productId);
+      if (!invoiceItem) {
+        toastError("أحد المنتجات غير موجود في الفاتورة المختارة");
+        return;
+      }
+      if (Number(line.quantity) > invoiceItem.availableQuantity) {
+        toastError(
+          `الكمية المرتجعة من ${invoiceItem.productName} تتجاوز المتاح من الفاتورة (${invoiceItem.availableQuantity})`
+        );
+        return;
       }
     }
 
@@ -305,7 +397,9 @@ export default function ReturnsPage() {
       const payload = {
         companyId: form.companyId,
         type: form.type,
-        ...(form.type === "SALE_RETURN" ? { customerId: form.customerId } : { supplierId: form.supplierId }),
+        ...(form.type === "SALE_RETURN"
+          ? { customerId: form.customerId, salesOrderId: selectedInvoiceId }
+          : { supplierId: form.supplierId, purchaseOrderId: selectedInvoiceId }),
         reason: form.reason,
         items: lines.map((line) => ({
           productId: line.productId,
@@ -402,6 +496,8 @@ export default function ReturnsPage() {
   const resetForm = () => {
     setForm({ companyId: "", type: "SALE_RETURN", customerId: "", supplierId: "", reason: "" });
     setOptions({ customers: [], suppliers: [], products: [] });
+    setInvoices([]);
+    setSelectedInvoiceId("");
     setLines([{ key: `line-${Date.now()}`, productId: "", quantity: "1", unitPrice: "" }]);
   };
 
@@ -591,11 +687,7 @@ export default function ReturnsPage() {
                 <SearchableSelect
                   key={`${form.companyId}-${form.type}`}
                   value={form.type === "SALE_RETURN" ? form.customerId : form.supplierId}
-                  onChange={(value) =>
-                    setForm((prev) =>
-                      prev.type === "SALE_RETURN" ? { ...prev, customerId: value } : { ...prev, supplierId: value }
-                    )
-                  }
+                  onChange={handlePartyChange}
                   options={(form.type === "SALE_RETURN" ? options.customers : options.suppliers).map((party) => ({
                     value: party.id,
                     label: `${party.name}${party.companyName ? ` — ${party.companyName}` : ""}`,
@@ -603,6 +695,44 @@ export default function ReturnsPage() {
                   placeholder={t("common.selectOption")}
                   required
                 />
+              )}
+            </div>
+          )}
+
+          {form.companyId && (form.type === "SALE_RETURN" ? form.customerId : form.supplierId) && (
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-gray-700">
+                {form.type === "SALE_RETURN" ? "فاتورة البيع" : "فاتورة الشراء"}
+              </label>
+              {invoicesLoading ? (
+                <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500">
+                  <PrinterLoader size="sm" label={t("common.loading")} />
+                </div>
+              ) : invoices.length === 0 ? (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+                  {form.type === "SALE_RETURN"
+                    ? "لا توجد فواتير لهذا العميل في هذه الشركة."
+                    : "لا توجد فواتير لهذا المورد في هذه الشركة."}
+                </p>
+              ) : (
+                <select
+                  className={inputClass}
+                  value={selectedInvoiceId}
+                  onChange={(e) => handleInvoiceChange(e.target.value)}
+                  required
+                >
+                  <option value="">{t("common.selectOption")}</option>
+                  {invoices.map((invoice) => {
+                    const date = invoice.orderDate || invoice.createdAt;
+                    return (
+                      <option key={invoice.id} value={invoice.id}>
+                        {invoiceNumberLabel(invoice)}
+                        {date ? ` — ${new Date(date).toLocaleDateString("ar-EG")}` : ""}
+                        {invoice.total != null ? ` — ${Number(invoice.total).toLocaleString("ar-EG")} ج.م` : ""}
+                      </option>
+                    );
+                  })}
+                </select>
               )}
             </div>
           )}
@@ -615,60 +745,102 @@ export default function ReturnsPage() {
             </p>
           )}
 
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium text-gray-700">{t("returns.selectProduct")}</label>
-              <button
-                type="button"
-                onClick={() =>
-                  setLines((prev) => [
-                    ...prev,
-                    { key: `line-${Date.now()}-${prev.length}`, productId: "", quantity: "1", unitPrice: "" },
-                  ])
-                }
-                className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-100"
-              >
-                <Plus size={14} />
-                إضافة منتج
-              </button>
-            </div>
-
-            {lines.map((line, index) => (
-              <div key={line.key} className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-gray-600">المنتج {index + 1}</label>
-                  <SearchableSelect
-                    value={line.productId}
-                    onChange={(value) => handleProductChange(line.key, value)}
-                    options={options.products.map((p) => ({
-                      value: p.id,
-                      label: `${p.name}${p.sku ? ` — ${p.sku}` : ""} — متوفر ${p.stock ?? 0}`,
-                    }))}
-                    disabledValues={lines.filter((other) => other.key !== line.key && other.productId).map((other) => other.productId)}
-                    placeholder={t("common.selectOption")}
-                    required
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-gray-600">{t("returns.quantity")}</label>
-                  <input type="number" min={1} className={inputClass} value={line.quantity} onChange={(e) => updateLine(line.key, { quantity: e.target.value })} required />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-gray-600">{t("returns.unitPrice")}</label>
-                  <input type="number" min={0} step="0.01" className={inputClass} value={line.unitPrice} onChange={(e) => updateLine(line.key, { unitPrice: e.target.value })} placeholder="0.00" required />
-                </div>
+          {selectedInvoice ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-medium text-gray-700">{t("returns.selectProduct")}</label>
                 <button
                   type="button"
-                  onClick={() => setLines((prev) => prev.filter((row) => row.key !== line.key))}
-                  disabled={lines.length === 1}
-                  className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
-                  title={t("common.delete")}
+                  onClick={() =>
+                    setLines((prev) => [
+                      ...prev,
+                      { key: `line-${Date.now()}-${prev.length}`, productId: "", quantity: "1", unitPrice: "" },
+                    ])
+                  }
+                  disabled={invoiceAvailableItems.length === 0 || lines.length >= invoiceAvailableItems.length}
+                  className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <Trash2 size={16} />
+                  <Plus size={14} />
+                  إضافة منتج
                 </button>
               </div>
-            ))}
-          </div>
+
+              {invoiceAvailableItems.length === 0 ? (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+                  كل أصناف هذه الفاتورة تم إرجاعها بالفعل، لا يوجد متاح للإرجاع.
+                </p>
+              ) : (
+                lines.map((line, index) => {
+                  const invoiceItem = invoiceItemFor(line.productId);
+                  const available = invoiceItem?.availableQuantity ?? 0;
+                  return (
+                    <div key={line.key} className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-gray-600">المنتج {index + 1}</label>
+                        <SearchableSelect
+                          value={line.productId}
+                          onChange={(value) => handleProductChange(line.key, value)}
+                          options={invoiceAvailableItems.map((item) => ({
+                            value: item.productId,
+                            label: `${item.productName}${item.sku ? ` — ${item.sku}` : ""} — متاح ${item.availableQuantity}`,
+                          }))}
+                          disabledValues={lines.filter((other) => other.key !== line.key && other.productId).map((other) => other.productId)}
+                          placeholder={t("common.selectOption")}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-gray-600">{t("returns.quantity")}</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={available || undefined}
+                          className={inputClass}
+                          value={line.quantity}
+                          onChange={(e) => updateLine(line.key, { quantity: e.target.value })}
+                          required
+                        />
+                        {invoiceItem && (
+                          <p className="text-xs text-gray-500">
+                            المباع {invoiceItem.quantity} — المرتجع سابقًا {invoiceItem.returnedQuantity} — المتاح {available}
+                          </p>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-gray-600">{t("returns.unitPrice")}</label>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          className={`${inputClass} bg-gray-100`}
+                          value={line.unitPrice}
+                          readOnly
+                          placeholder="0.00"
+                          required
+                        />
+                        <p className="text-xs text-gray-500">السعر من الفاتورة</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setLines((prev) => prev.filter((row) => row.key !== line.key))}
+                        disabled={lines.length === 1}
+                        className="inline-flex h-[42px] w-[42px] items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                        title={t("common.delete")}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : (
+            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
+              {form.type === "SALE_RETURN"
+                ? "اختر العميل ثم فاتورة البيع لعرض أصنافها وإرجاع ما تبقى منها."
+                : "اختر المورد ثم فاتورة الشراء لعرض أصنافها وإرجاع ما تبقى منها."}
+            </p>
+          )}
 
           <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
             <span className="text-sm font-medium text-gray-600">{t("returns.total")}</span>

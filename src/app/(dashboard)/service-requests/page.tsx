@@ -68,6 +68,7 @@ interface ServiceRequest {
   machine: Machine | null;
   engineer: Engineer | null;
   problems: ProblemDetail[];
+  visits?: Array<{ id: string; visitedAt: string }>;
 }
 
 const priorityColors: Record<string, string> = {
@@ -112,9 +113,9 @@ export default function ServiceRequestsPage() {
   const urlParams = useUrlParams(["focus", "scope"]);
   const focusedRequest = urlParams.focus ? requests.find((r) => r.id === urlParams.focus) : undefined;
   const [search, setSearchInput] = useSearchWithDefault(focusedRequest?.requestNumber ?? "");
-  // Dashboard cards link here with ?scope=open|urgent|unassigned.
+  // Dashboard cards link here with ?scope=open|urgent|unassigned|month.
   const [scopeOverride, setScopeOverride] = useState<string | null>(null);
-  const scope = scopeOverride ?? (["open", "urgent", "unassigned"].includes(urlParams.scope ?? "") ? (urlParams.scope as string) : "");
+  const scope = scopeOverride ?? (["open", "urgent", "unassigned", "month"].includes(urlParams.scope ?? "") ? (urlParams.scope as string) : "");
   const [statusFilter, setStatusFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [engineerFilter, setEngineerFilter] = useState("");
@@ -257,6 +258,7 @@ export default function ServiceRequestsPage() {
     );
   };
 
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   const filtered = requests.filter((request) => {
     if (isEngineer && myEngineerId && request.engineerId !== myEngineerId) {
       return false;
@@ -265,10 +267,16 @@ export default function ServiceRequestsPage() {
       return false;
     }
 
+    const matchesScope =
+      !scope ||
+      (scope === "month"
+        ? (request.visits ?? []).some((v) => new Date(v.visitedAt) >= monthStart)
+        : OPEN_STATUSES.includes(request.status) &&
+          (scope !== "urgent" || request.priority === "URGENT" || request.priority === "EMERGENCY") &&
+          (scope !== "unassigned" || !request.engineerId));
+
     return (
-      (!scope || (OPEN_STATUSES.includes(request.status) &&
-        (scope !== "urgent" || request.priority === "URGENT" || request.priority === "EMERGENCY") &&
-        (scope !== "unassigned" || !request.engineerId))) &&
+      matchesScope &&
       (!statusFilter || request.status === statusFilter) &&
       (!priorityFilter || request.priority === priorityFilter) &&
       (!engineerFilter || request.engineerId === engineerFilter) &&
@@ -407,6 +415,18 @@ export default function ServiceRequestsPage() {
             <FilterSelect value={engineerFilter} onChange={(v) => { setEngineerFilter(v); setPage(1); }} options={engineers.map((e) => ({ value: e.id, label: e.name }))} allLabel={`${t("serviceRequests.engineerFilter")} — ${t("common.all")}`} className="md:w-44" />
           )}
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
+          {scope && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-800 border border-cyan-200">
+              {scope === "month"
+                ? "زيارات هذا الشهر"
+                : scope === "urgent"
+                  ? "طلبات عاجلة وطارئة"
+                  : scope === "unassigned"
+                    ? "طلبات غير معينة"
+                    : "الطلبات المفتوحة"}
+              <button type="button" onClick={() => setScopeOverride("")} className="hover:text-cyan-950" aria-label="مسح النطاق">×</button>
+            </span>
+          )}
           {hasActiveFilters && (
             <button onClick={() => { setSearchInput(null); setScopeOverride(""); setStatusFilter(""); setPriorityFilter(""); setEngineerFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 hover:text-gray-700 underline">
               {t("common.resetFilters")}

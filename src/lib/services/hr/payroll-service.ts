@@ -656,6 +656,7 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
           status: "PENDING",
           month: run.Period.month,
           year: run.Period.year,
+          Advance: { status: { in: ["APPROVED", "DEDUCTING"] } },
         },
         include: { Advance: { select: { id: true, createdAt: true, status: true } } },
         orderBy: [{ Advance: { createdAt: "asc" } }, { createdAt: "asc" }],

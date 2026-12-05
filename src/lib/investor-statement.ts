@@ -377,8 +377,8 @@ export function buildInvestorStatementPrintHtml(
           <div class="card-val">${esc(statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
         </div>
         <div class="card card-amber">
-          <div class="card-title">صافي الأرباح المستحقة</div>
-          <div class="card-val">${esc(statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
+          <div class="card-title">${statement.balance >= 0 ? "صافي الأرباح المستحقة" : "دفعة مقدمة"}</div>
+          <div class="card-val">${esc(Math.abs(statement.balance).toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
         </div>
         <div class="card">
           <div class="card-title">آخر دفعة منصرفة</div>
@@ -410,7 +410,7 @@ export function buildInvestorStatementPrintHtml(
           <td colspan="4" style="text-align:right">الإجمالي العام للحساب:</td>
           <td style="text-align:right;color:#047857">${esc(statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
           <td style="text-align:right;color:#1e40af">${esc(statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
-          <td style="text-align:right;color:#b45309">${esc(statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
+          <td style="text-align:right;color:#b45309">${esc(Math.abs(statement.balance).toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م${statement.balance < 0 ? " (دفعة مقدمة)" : ""}</td>
         </tr>
       </tfoot>
     </table>

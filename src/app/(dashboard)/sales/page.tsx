@@ -465,11 +465,11 @@ export default function SalesPage() {
     try {
       const [sRes, cRes, coRes, eRes, inventoryRes, catRes, vatRes, treasuryRes] = await Promise.all([
         fetch("/api/sales", { cache: "no-store" }),
-        fetch("/api/customers"),
-        fetch("/api/companies"),
-        fetch("/api/engineers/options"),
-        fetch("/api/inventory?catalog=true"),
-        fetch("/api/sales-categories"),
+        fetch("/api/customers", { cache: "no-store" }),
+        fetch("/api/companies", { cache: "no-store" }),
+        fetch("/api/engineers/options", { cache: "no-store" }),
+        fetch("/api/inventory?catalog=true", { cache: "no-store" }),
+        fetch("/api/sales-categories", { cache: "no-store" }),
         fetch("/api/settings/vat", { cache: "no-store" }),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" })
       ]);
@@ -849,7 +849,7 @@ export default function SalesPage() {
     setShowForm(false);
     setPriceHistory({});
     setPriceHistoryLoading({});
-    refresh();
+    await fetchData();
     notifyDataChanged(["sales", "products", "inventory", "customers", "companies", "trade-ins", "notifications"]);
     toastSuccess(t("common.savedSuccessfully"));
     reportAcceptedDeficit(data);
@@ -859,19 +859,25 @@ export default function SalesPage() {
     const id = order.id;
     const ref = displayOrderReference(order.id, "SO");
     const customerName = order.customer?.name ?? "";
+    const deleteMessage = order.isIntercompany
+      ? (dir === "rtl"
+          ? `سيتم عكس الفاتورة ${ref}${customerName ? ` الخاصة بالعميل «${customerName}»` : ""} ومشتريات الشركة المستلمة وسندي الخزينة (الاستلام والدفع) وإعادة المخزون وتحديث رصيد العميل.`
+          : `Intercompany sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Destination purchases and both treasury vouchers (receipt and payment) will also be reversed, stock restored, and customer balance updated.`)
+      : (dir === "rtl"
+          ? `سيتم حذف الفاتورة ${ref}${customerName ? ` الخاصة بالعميل «${customerName}»` : ""}. سيُعاد المخزون وتُعكس حركة التحصيل في الخزينة ويُحدّث رصيد العميل.`
+          : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.`);
     if (!(await confirmAction({
       title: dir === "rtl" ? `تأكيد حذف فاتورة البيع ${ref}` : `Confirm deletion of sale ${ref}`,
-      message: dir === "rtl"
-        ? `سيتم حذف الفاتورة ${ref}${customerName ? ` الخاصة بالعميل «${customerName}»` : ""}. سيُعاد المخزون وتُعكس حركة التحصيل في الخزينة ويُحدّث رصيد العميل.`
-        : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.`,
+      message: deleteMessage,
     }))) return;
     const res = await fetch(order.isIntercompany ? `/api/sales/intercompany/${id}` : `/api/sales/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
-    setViewingOrder(null);
+    setOrders((prev) => prev.filter((o) => o.id !== id));
+    setViewingOrder((prev) => (prev?.id === id ? null : prev));
     setPriceHistory({});
     setPriceHistoryLoading({});
-    refresh();
+    await fetchData();
     notifyDataChanged(["sales", "products", "inventory", "customers", "companies", "notifications"]);
     toastSuccess(t("common.deletedSuccessfully"));
   };
@@ -880,20 +886,38 @@ export default function SalesPage() {
     setInterRows((current) => current.map((row, rowIndex) => {
       if (rowIndex !== index) return row;
       const merged = { ...row, ...next };
+      const productChanged = next.productId !== undefined && next.productId !== row.productId;
       if (merged.productId) {
         const product = products.find((p) => p.id === merged.productId);
         const targetCompanyId = interForm.toCompanyId;
         const targetTier = COMPANY_ORDER_TIERS[targetCompanyId] || "sectori";
-        if (targetCompanyId && product) {
+        if (productChanged && targetCompanyId && product) {
           merged.internalPrice = String(getProductTierPrice(product, targetTier));
         }
         if (product) {
-          merged.customerPrice = merged.customerPrice || String(getProductTierPrice(product, "newCustomer"));
-          if (!merged.costPrice && product.purchasePrice) merged.costPrice = String(product.purchasePrice);
+          if (productChanged) {
+            merged.customerPrice = String(getProductTierPrice(product, "newCustomer"));
+            merged.costPrice = product.purchasePrice ? String(product.purchasePrice) : "";
+          } else {
+            merged.customerPrice = merged.customerPrice || String(getProductTierPrice(product, "newCustomer"));
+            if (!merged.costPrice && product.purchasePrice) merged.costPrice = String(product.purchasePrice);
+          }
         }
       }
       return merged;
     }));
+  };
+
+  const handleInterToCompanyChange = (toCompanyId: string) => {
+    setInterForm((prev) => ({ ...prev, toCompanyId, toTreasuryId: "" }));
+    const targetTier = COMPANY_ORDER_TIERS[toCompanyId] || "sectori";
+    setInterRows((current) =>
+      current.map((row) => {
+        const product = products.find((p) => p.id === row.productId);
+        if (!product) return row;
+        return { ...row, internalPrice: String(getProductTierPrice(product, targetTier)) };
+      })
+    );
   };
 
   const handleInterCreate = async (e: React.FormEvent) => {
@@ -963,7 +987,7 @@ export default function SalesPage() {
     setShowInterForm(false);
     setPriceHistory({});
     setPriceHistoryLoading({});
-    refresh();
+    await fetchData();
     notifyDataChanged(["sales", "products", "inventory", "customers", "companies", "notifications"]);
     toastSuccess(t("common.savedSuccessfully"));
     reportAcceptedDeficit(data);
@@ -1414,7 +1438,7 @@ export default function SalesPage() {
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("sales.toCompany")}</label>
-              <select value={interForm.toCompanyId} onChange={(e) => setInterForm({ ...interForm, toCompanyId: e.target.value, toTreasuryId: "" })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+              <select value={interForm.toCompanyId} onChange={(e) => handleInterToCompanyChange(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
                 <option value="">{t("companies.selectCompany")}</option>
                 {companies.filter((c) => c.id !== interForm.fromCompanyId).map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
@@ -1424,7 +1448,9 @@ export default function SalesPage() {
               <select value={interForm.fromTreasuryId} onChange={(e) => setInterForm({ ...interForm, fromTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">الخزينة الافتراضية</option>
                 {treasuries.filter((x) => !interForm.fromCompanyId || x.companyId === interForm.fromCompanyId || x.companyId === null).map((x) => (
-                  <option key={x.id} value={x.id}>{x.name}{x.companyId === null ? " (مشتركة)" : ""}</option>
+                  <option key={x.id} value={x.id}>
+                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${x.currentBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م` : ""}
+                  </option>
                 ))}
               </select>
             </div>
@@ -1434,7 +1460,7 @@ export default function SalesPage() {
                 <option value="">الخزينة الافتراضية</option>
                 {treasuries.filter((x) => !interForm.toCompanyId || x.companyId === interForm.toCompanyId || x.companyId === null).map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${x.currentBalance.toFixed(2)}` : ""}
+                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${x.currentBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م` : ""}
                   </option>
                 ))}
               </select>
@@ -1557,6 +1583,9 @@ export default function SalesPage() {
               {interRows.map((row, index) => {
                 const selectedProduct = products.find((p) => p.id === row.productId);
                 const availableQty = row.productId ? (inventoryByProductPerCompany[interForm.fromCompanyId]?.[row.productId] ?? 0) : 0;
+                const targetTier = COMPANY_ORDER_TIERS[interForm.toCompanyId] || "sectori";
+                const tierPrice = selectedProduct && interForm.toCompanyId ? getProductTierPrice(selectedProduct, targetTier) : null;
+                const hasMissingTierPrice = tierPrice !== null && tierPrice <= 0;
                 return (
                   <div key={index} className="grid gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:grid-cols-[1.2fr_90px_130px_130px_110px_auto]">
                     <div>
@@ -1627,6 +1656,9 @@ export default function SalesPage() {
                     <div>
                       <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.interCompanyPrice")}</label>
                       <input type="number" min="0.01" step="0.01" required value={row.internalPrice} onChange={(e) => updateInterRow(index, { internalPrice: e.target.value })} className="w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      {hasMissingTierPrice && (
+                        <p className="mt-1 text-[11px] font-medium text-amber-600">سعر الشريحة غير مسجل</p>
+                      )}
                     </div>
                     <div>
                       <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.unitPrice")}</label>

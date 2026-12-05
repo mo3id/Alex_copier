@@ -3,15 +3,21 @@
 import { Suspense, useEffect, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 
+// Module-level handoff survives React's child-before-parent effect order:
+// `<AddFormBoundary />` often runs its effect before the page's
+// `useAutoAddForm` attaches the window listener and before `router.replace`
+// strips `?add=1`.
+let pendingAddPath: string | null = null;
+
 function AddParamHandler() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
   useEffect(() => {
     if (searchParams.get("add") === "1") {
-      const event = new CustomEvent("erp-open-add");
-      window.dispatchEvent(event);
       const path = window.location.pathname;
+      pendingAddPath = path;
+      window.dispatchEvent(new CustomEvent("erp-open-add"));
       router.replace(path, { scroll: false });
     }
   }, [searchParams, router]);
@@ -38,8 +44,18 @@ export function useAutoAddForm(onOpen: () => void) {
   });
 
   useEffect(() => {
-    const handler = () => onOpenRef.current();
+    const consumePending = () => {
+      pendingAddPath = null;
+      onOpenRef.current();
+    };
+    const handler = () => consumePending();
     window.addEventListener("erp-open-add", handler);
+
+    const hasQuery = new URLSearchParams(window.location.search).get("add") === "1";
+    if (hasQuery || pendingAddPath === window.location.pathname) {
+      consumePending();
+    }
+
     return () => window.removeEventListener("erp-open-add", handler);
   }, []);
 }

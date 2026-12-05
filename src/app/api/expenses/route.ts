@@ -10,6 +10,8 @@ import {
   validateTreasuryForCompany,
 } from "@/lib/treasury";
 
+export const dynamic = "force-dynamic";
+
 async function GET__raw() {
   try {
     const user = await requirePageAccess("finance");

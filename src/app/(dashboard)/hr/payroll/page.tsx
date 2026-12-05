@@ -854,9 +854,20 @@ export default function ComprehensivePayrollPage() {
   };
 
   const handleDeleteRun = async (runId: string) => {
+    const run = runs.find((r) => r.id === runId);
+    const periodLabel = run?.Period ? `شهر ${run.Period.month}/${run.Period.year}` : "";
+    const companyLabel = run?.Company?.nameAr || run?.Company?.name || "";
+    const countLabel = run ? `${run.employeeCount ?? run._count?.Items ?? 0} موظف` : "";
+    const header = [
+      periodLabel ? `حذف كشف ${periodLabel}` : "حذف كشف الرواتب",
+      companyLabel ? `لشركة «${companyLabel}»` : "",
+      countLabel ? `(${countLabel})` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
     const ok = await confirmAction({
       title: "حذف كشف الرواتب",
-      message: "سيتم حذف الكشف وكل بنوده نهائياً. لا يمكن حذف كشف مقفل. هل تريد المتابعة؟",
+      message: `${header}\n\nسيتم حذف الكشف وكل بنوده نهائياً. لا يمكن حذف كشف مقفل. هل تريد المتابعة؟`,
       confirmLabel: "حذف",
     });
     if (!ok) return;
@@ -1029,6 +1040,21 @@ export default function ComprehensivePayrollPage() {
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       toastError("يرجى إدخال مبلغ سلفة صحيح أكبر من صفر");
       return;
+    }
+    if (!force) {
+      const emp = employees.find((e) => e.id === advEmployeeId);
+      const empName = emp ? emp.fullNameAr || emp.fullName : "";
+      const resolvedTreasuryId = advTreasuryId || pickDefaultTreasuryId(advEmployeeId);
+      const resolvedTreasury = treasuries.find((tr) => tr.id === resolvedTreasuryId);
+      const treasurySummary = resolvedTreasury
+        ? `${resolvedTreasury.name} (الرصيد: ${resolvedTreasury.currentBalance.toLocaleString("en-US")} ج.م)`
+        : "الخزينة الافتراضية للشركة";
+      const ok = await confirmAction({
+        title: editingAdvanceId ? "تأكيد تعديل السلفة" : "تأكيد صرف السلفة",
+        message: `${empName ? `الموظف: ${empName}\n` : ""}المبلغ: ${parsedAmount.toLocaleString("en-US")} ج.م\nسيتم الصرف من: ${treasurySummary}`,
+        confirmLabel: editingAdvanceId ? "تأكيد التعديل" : "تأكيد الصرف",
+      });
+      if (!ok) return;
     }
     if (!editingAdvanceId && !advRequestIdRef.current) {
       advRequestIdRef.current = globalThis.crypto.randomUUID();
@@ -2908,7 +2934,15 @@ export default function ComprehensivePayrollPage() {
                 onChange={(e) => setAdvTreasuryId(e.target.value)}
                 className="w-full border rounded-lg p-2.5 text-sm bg-white"
               >
-                <option value="">الخزينة الافتراضية للشركة</option>
+                <option value="">
+                  {(() => {
+                    const defId = advEmployeeId ? pickDefaultTreasuryId(advEmployeeId) : "";
+                    const defTr = treasuries.find((tr) => tr.id === defId);
+                    return defTr
+                      ? `الخزينة الافتراضية (${defTr.name} — ${defTr.currentBalance.toLocaleString()} ج.م)`
+                      : "الخزينة الافتراضية للشركة";
+                  })()}
+                </option>
                 {advTreasuryOptions.map((tr) => (
                   <option key={tr.id} value={tr.id}>
                     {tr.name} ({tr.currentBalance.toLocaleString()} ج.م)

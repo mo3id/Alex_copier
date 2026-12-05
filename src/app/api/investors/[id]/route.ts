@@ -6,6 +6,8 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
 
+export const dynamic = "force-dynamic";
+
 function num(value: unknown, fallback = 0): number {
   const n = typeof value === "string" ? parseFloat(value) : Number(value);
   return Number.isFinite(n) ? n : fallback;

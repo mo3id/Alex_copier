@@ -65,8 +65,10 @@ export async function postInterCompanyTreasury(
     throw new TreasuryError("الخزينة المختارة غير موجودة", "TREASURY_NOT_FOUND", 404);
   }
   if (payingTreasury.currentBalance < input.amount && !input.confirmNegativeTreasury) {
-    const balance = payingTreasury.currentBalance.toFixed(2);
-    const amount = input.amount.toFixed(2);
+    const fmt = (n: number) =>
+      `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م`;
+    const balance = fmt(payingTreasury.currentBalance);
+    const amount = fmt(input.amount);
     throw new TreasuryError(
       `رصيد خزينة «${payingTreasury.name}» هو ${balance} ولا يكفي لدفع ${amount}. ` +
         "لو أكدت، سيصبح رصيد الخزينة سالباً. اختر خزينة أخرى أو أكّد المتابعة.",

@@ -16,25 +16,66 @@ async function GET__raw(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const companyId = searchParams.get("companyId");
+    const supplierId = searchParams.get("supplierId");
 
     if (!companyId) {
       return NextResponse.json({ error: "companyId required" }, { status: 400 });
     }
 
     const purchaseOrders = await prisma.purchaseOrder.findMany({
-      where: { companyId },
+      where: {
+        companyId,
+        ...(supplierId ? { supplierId } : {}),
+        status: { not: "CANCELLED" },
+      },
       include: {
         supplier: { select: { id: true, name: true } },
         items: {
           include: {
-            product: { select: { id: true, name: true } },
+            product: {
+              select: {
+                id: true,
+                name: true,
+                sku: true,
+                inventoryItems: { select: { quantity: true } },
+              },
+            },
+            returns: {
+              where: { status: { not: "REJECTED" } },
+              select: { quantity: true },
+            },
           },
         },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(purchaseOrders);
+    const data = purchaseOrders.map((order) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      invoiceNumber: order.invoiceNumber,
+      orderDate: order.orderDate,
+      createdAt: order.createdAt,
+      status: order.status,
+      total: order.total,
+      supplier: order.supplier,
+      items: order.items.map((item) => {
+        const returnedQuantity = item.returns.reduce((sum, r) => sum + r.quantity, 0);
+        return {
+          id: item.id,
+          productId: item.productId,
+          productName: item.product.name,
+          sku: item.product.sku,
+          unitPrice: item.unitPrice,
+          quantity: item.quantity,
+          returnedQuantity,
+          availableQuantity: Math.max(0, item.quantity - returnedQuantity),
+          stock: item.product.inventoryItems.reduce((sum, inv) => sum + inv.quantity, 0),
+        };
+      }),
+    }));
+
+    return NextResponse.json(data);
   } catch (error) {
     console.error("Failed to fetch purchase orders:", error);
     return NextResponse.json({ error: "Failed to fetch purchase orders" }, { status: 500 });

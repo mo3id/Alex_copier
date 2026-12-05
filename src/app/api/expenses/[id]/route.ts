@@ -11,6 +11,16 @@ const expenseInclude = {
   payer: { select: { id: true, name: true } },
   expenseCategory: { select: { id: true, name: true } },
   treasury: { select: { id: true, name: true, code: true } },
+  treasuryTransaction: {
+    select: {
+      id: true,
+      partyType: true,
+      investorId: true,
+      isDeleted: true,
+      status: true,
+      reversedTransactionId: true,
+    },
+  },
 } as const;
 
 function expenseDescription(category: string, description: string) {
@@ -94,9 +104,33 @@ async function PUT__raw(
     const voucher = existing.treasuryTransaction;
     const requestedTreasuryId =
       typeof body.treasuryId === "string" && body.treasuryId.trim() ? body.treasuryId.trim() : null;
+    const hasInvestorField = body.investorId !== undefined;
+    const requestedInvestorId =
+      typeof body.investorId === "string" && body.investorId.trim() ? body.investorId.trim() : null;
+    const confirmCreateVoucher = body.confirmCreateVoucher === true;
+
+    if (requestedInvestorId) {
+      const investor = await prisma.investor.findUnique({
+        where: { id: requestedInvestorId },
+        select: { id: true, companyId: true, isActive: true },
+      });
+      if (!investor || investor.companyId !== existing.companyId) {
+        return NextResponse.json(
+          { error: "المستثمر غير موجود أو لا يتبع نفس شركة المصروف", code: "INVESTOR_INVALID" },
+          { status: 400 },
+        );
+      }
+      if (!investor.isActive) {
+        return NextResponse.json({ error: "المستثمر غير نشط", code: "INVESTOR_INACTIVE" }, { status: 400 });
+      }
+    }
+
     const amountChanged = Math.round(Number(existing.amount) * 100) !== Math.round(amount * 100);
+    const hasLiveVoucher = Boolean(
+      voucher && !voucher.isDeleted && !voucher.reversedTransactionId && voucher.status === "POSTED",
+    );
     const treasuryChanged =
-      Boolean(voucher) && requestedTreasuryId !== null && requestedTreasuryId !== voucher?.treasuryId;
+      hasLiveVoucher && requestedTreasuryId !== null && requestedTreasuryId !== voucher?.treasuryId;
 
     const updateData = {
       categoryId: categoryId || null,
@@ -106,25 +140,68 @@ async function PUT__raw(
       date: expenseDate,
     };
 
-    if (!voucher || voucher.isDeleted || voucher.reversedTransactionId) {
+    if (!hasLiveVoucher) {
+      if (requestedInvestorId && !confirmCreateVoucher) {
+        return NextResponse.json(
+          {
+            error: "هذا المصروف بدون سند خزينة. يرجى تأكيد إنشاء سند صرف من الخزينة لربطه بالمستثمر.",
+            code: "EXPENSE_NO_TREASURY_VOUCHER",
+          },
+          { status: 409 },
+        );
+      }
+
       // A deleted/reversed voucher no longer moves cash, so the expense can be
       // edited directly. Detach it first so a replacement voucher can reuse
       // the unique expenseId.
       const expense = await prisma.$transaction(async (tx) => {
-        if (voucher && (voucher.isDeleted || voucher.reversedTransactionId)) {
+        if (voucher) {
           await tx.treasuryTransaction.update({ where: { id: voucher.id }, data: { expenseId: null } });
         }
-        return tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
+        const updated = await tx.expense.update({
+          where: { id },
+          data: requestedInvestorId
+            ? { ...updateData, treasuryId: requestedTreasuryId || undefined }
+            : updateData,
+          include: expenseInclude,
+        });
+        if (requestedInvestorId && confirmCreateVoucher) {
+          await postTreasuryTransaction(tx, {
+            companyId: existing.companyId,
+            treasuryId: requestedTreasuryId || updated.treasuryId || undefined,
+            direction: "OUT",
+            voucherType: "PAYMENT",
+            amount,
+            transactionDate: expenseDate,
+            description: expenseDescription(category, description),
+            partyType: "INVESTOR",
+            investorId: requestedInvestorId,
+            expenseCategoryId: categoryId || null,
+            expenseId: id,
+            createdBy: actor.id,
+          });
+          return tx.expense.findUniqueOrThrow({ where: { id }, include: expenseInclude });
+        }
+        return updated;
       });
       return NextResponse.json(expense);
     }
+
+    const nextInvestorId = hasInvestorField ? requestedInvestorId : voucher!.investorId;
+    const nextPartyType = hasInvestorField
+      ? requestedInvestorId
+        ? "INVESTOR"
+        : voucher!.partyType === "INVESTOR"
+          ? "OTHER"
+          : voucher!.partyType
+      : voucher!.partyType;
 
     if (amountChanged || treasuryChanged) {
       // The voucher is live: reverse it, then post a fresh one for the edited
       // amounts. Detaching expenseId before the reversal keeps the expense row
       // (and its history) instead of letting the reversal delete it.
       const expense = await prisma.$transaction(async (tx) => {
-        const original = await tx.treasuryTransaction.findUnique({ where: { id: voucher.id } });
+        const original = await tx.treasuryTransaction.findUnique({ where: { id: voucher!.id } });
         if (!original) {
           throw new TreasuryError("سند الخزينة المرتبط غير موجود", "TREASURY_TX_NOT_FOUND", 404);
         }
@@ -136,7 +213,6 @@ async function PUT__raw(
         }
         await reverseTreasuryTransaction(tx, original.id, actor.id, "تعديل المصروف");
 
-        const updated = await tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
         await postTreasuryTransaction(tx, {
           companyId: existing.companyId,
           treasuryId: requestedTreasuryId || original.treasuryId || undefined,
@@ -145,30 +221,30 @@ async function PUT__raw(
           amount,
           transactionDate: expenseDate,
           description: expenseDescription(category, description),
-          partyType: original.partyType,
-          investorId: original.investorId,
+          partyType: nextPartyType,
+          investorId: nextInvestorId,
           expenseCategoryId: categoryId || null,
           expenseId: id,
           createdBy: actor.id,
           skipSideEffects: true,
         });
-        return updated;
+        return tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
       }, { timeout: 30000 });
       return NextResponse.json(expense);
     }
 
     // Non-financial edit on a live voucher: keep the same treasury movement.
     const expense = await prisma.$transaction(async (tx) => {
-      const updated = await tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
       await tx.treasuryTransaction.update({
-        where: { id: voucher.id },
+        where: { id: voucher!.id },
         data: {
           description: expenseDescription(category, description),
           expenseCategoryId: categoryId || null,
           transactionDate: expenseDate,
+          ...(hasInvestorField ? { partyType: nextPartyType, investorId: nextInvestorId } : {}),
         },
       });
-      return updated;
+      return tx.expense.update({ where: { id }, data: updateData, include: expenseInclude });
     });
     return NextResponse.json(expense);
   } catch (error) {

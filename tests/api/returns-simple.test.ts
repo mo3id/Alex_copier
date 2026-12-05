@@ -71,6 +71,20 @@ describe("simplified returns", () => {
     mocks.db.supplier.findUnique.mockResolvedValue({ id: "su1", companyId: "c1" });
     mocks.db.product.findMany.mockResolvedValue([{ id: "p1" }]);
     mocks.db.warehouse.findFirst.mockResolvedValue({ id: "w1" });
+    mocks.db.salesOrder.findUnique.mockResolvedValue({
+      id: "so1",
+      customerId: "cu1",
+      companyId: "c1",
+      items: [{ id: "soi1", productId: "p1", quantity: 5, unitPrice: 50 }],
+      returns: [],
+    });
+    mocks.db.purchaseOrder.findUnique.mockResolvedValue({
+      id: "po1",
+      supplierId: "su1",
+      companyId: "c1",
+      items: [{ id: "poi1", productId: "p1", quantity: 5, unitPrice: 20 }],
+      returns: [],
+    });
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 10 });
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc1" });
     mocks.db.settlement.create.mockResolvedValue({ id: "st1" });
@@ -97,6 +111,7 @@ describe("simplified returns", () => {
         companyId: "c1",
         type: "SALE_RETURN",
         customerId: "cu1",
+        salesOrderId: "so1",
         items: [{ productId: "p1", quantity: 2, unitPrice: 50 }],
         reason: "مرتجع عميل",
       })
@@ -104,7 +119,9 @@ describe("simplified returns", () => {
 
     expect(res.status).toBe(201);
     expect(mocks.db.returnTransaction.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: "PENDING", warehouseId: "w1" }) })
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "PENDING", warehouseId: "w1", salesOrderId: "so1", salesOrderItemId: "soi1", unitPrice: 50 }),
+      })
     );
     // Nothing moves before someone approves it (T11).
     expect(mocks.db.warehouseInventory.upsert).not.toHaveBeenCalled();
@@ -121,6 +138,7 @@ describe("simplified returns", () => {
         companyId: "c1",
         type: "PURCHASE_RETURN",
         supplierId: "su1",
+        purchaseOrderId: "po1",
         items: [{ productId: "p1", quantity: 3, unitPrice: 20 }],
       })
     );
@@ -136,12 +154,77 @@ describe("simplified returns", () => {
     expect(mocks.db.settlement.create).not.toHaveBeenCalled();
   });
 
+  it("rejects a sale return quantity above what is still available on the invoice", async () => {
+    mocks.db.salesOrder.findUnique.mockResolvedValue({
+      id: "so1",
+      customerId: "cu1",
+      companyId: "c1",
+      items: [{ id: "soi1", productId: "p1", quantity: 2, unitPrice: 50 }],
+      returns: [],
+    });
+
+    const res = await POST(
+      jsonReq("http://localhost/api/returns", "POST", {
+        companyId: "c1",
+        type: "SALE_RETURN",
+        customerId: "cu1",
+        salesOrderId: "so1",
+        items: [{ productId: "p1", quantity: 3, unitPrice: 50 }],
+      })
+    );
+
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.code).toBe("EXCEEDS_SOLD_QUANTITY");
+    expect(body.error).toContain("2");
+    expect(mocks.db.returnTransaction.create).not.toHaveBeenCalled();
+  });
+
+  it("subtracts earlier returns before allowing a new one", async () => {
+    mocks.db.salesOrder.findUnique.mockResolvedValue({
+      id: "so1",
+      customerId: "cu1",
+      companyId: "c1",
+      items: [{ id: "soi1", productId: "p1", quantity: 5, unitPrice: 50 }],
+      returns: [{ productId: "p1", quantity: 4 }],
+    });
+
+    const res = await POST(
+      jsonReq("http://localhost/api/returns", "POST", {
+        companyId: "c1",
+        type: "SALE_RETURN",
+        customerId: "cu1",
+        salesOrderId: "so1",
+        items: [{ productId: "p1", quantity: 2, unitPrice: 50 }],
+      })
+    );
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("EXCEEDS_SOLD_QUANTITY");
+  });
+
+  it("requires a purchase invoice before creating a purchase return", async () => {
+    const res = await POST(
+      jsonReq("http://localhost/api/returns", "POST", {
+        companyId: "c1",
+        type: "PURCHASE_RETURN",
+        supplierId: "su1",
+        items: [{ productId: "p1", quantity: 1, unitPrice: 20 }],
+      })
+    );
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("PURCHASE_ORDER_REQUIRED");
+    expect(mocks.db.returnTransaction.create).not.toHaveBeenCalled();
+  });
+
   it("approving a purchase return posts it out of stock, into cash and against the supplier payable", async () => {
     const res = await POST(
       jsonReq("http://localhost/api/returns", "POST", {
         companyId: "c1",
         type: "PURCHASE_RETURN",
         supplierId: "su1",
+        purchaseOrderId: "po1",
         items: [{ productId: "p1", quantity: 3, unitPrice: 20 }],
       })
     );

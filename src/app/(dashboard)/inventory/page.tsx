@@ -26,7 +26,7 @@ interface InventoryItem {
   productId: string;
   warehouseId: string;
   quantity: number;
-  product?: { id: string; name: string; sku?: string | null; productType: string; minStock?: number | null };
+  product?: { id: string; name: string; sku?: string | null; productType: string; minStock?: number | null; isActive?: boolean };
   warehouse?: { id: string; name: string; companyId?: string };
 }
 interface Warehouse { id: string; name: string; companyId?: string; }
@@ -92,7 +92,9 @@ export default function InventoryPage() {
         (!warehouseFilter || item.warehouseId === warehouseFilter) &&
         // A deficit is a real balance, so it is filtered on like any other
         // quantity rather than being hidden behind "out of stock".
-        (!stockFilter || stockLevel(item.quantity || 0, item.product?.minStock) === stockFilter) &&
+        (!stockFilter ||
+          ((stockFilter !== "low" || item.product?.isActive !== false) &&
+            stockLevel(item.quantity || 0, item.product?.minStock) === stockFilter)) &&
         (matchesQuery(item.product?.name, search) ||
           matchesQuery(item.product?.sku, search) ||
           matchesQuery(item.warehouse?.name, search))

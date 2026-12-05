@@ -211,13 +211,13 @@ export default function Dashboard() {
         {
           key: "visitsThisMonth",
           value: data.kpis.visitsThisMonth,
-          href: "/service-requests",
+          href: "/service-requests?scope=month",
           color: "bg-cyan-500",
         },
         {
           key: "unassignedRequests",
           value: data.kpis.unassignedRequests,
-          href: "/service-requests",
+          href: "/service-requests?scope=unassigned",
           color: "bg-amber-500",
         },
       ]
@@ -243,7 +243,7 @@ export default function Dashboard() {
         {
           key: "visitsThisMonth",
           value: data.kpis.visitsThisMonth,
-          href: "/service-requests",
+          href: "/service-requests?scope=month",
           color: "bg-cyan-500",
         },
         {
