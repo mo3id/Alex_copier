@@ -9,6 +9,7 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
+import { formatEgyptDateISO } from "@/lib/datetime";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import { ArrowLeftRight, Eye, Pencil, Plus, Printer, Receipt, RotateCcw, Save, Tags, Trash2, Wallet, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
@@ -357,7 +358,8 @@ export default function SalesPage() {
   const [paymentFilter, setPaymentFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
+  // Opens on the current month so every figure in the sales cards has its rows on screen.
+  const [dateFrom, setDateFrom] = useState(() => `${formatEgyptDateISO(new Date()).slice(0, 8)}01`);
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
