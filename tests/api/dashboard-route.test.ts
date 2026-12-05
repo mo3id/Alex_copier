@@ -54,6 +54,7 @@ function stubCleanQueries(overrides?: {
   companyOpen?: Record<string, number>;
   lowStockItems?: number;
   negativeItems?: number;
+  expiredContracts?: number;
 }) {
   const companyOpen = overrides?.companyOpen ?? { c1: 3 };
   db.company.findMany.mockResolvedValue([
@@ -65,7 +66,11 @@ function stubCleanQueries(overrides?: {
     { currentStatus: "IN_WAREHOUSE", _count: { _all: 9 } },
     { currentStatus: "SOLD", _count: { _all: 30 } },
   ]);
-  db.contract.count.mockResolvedValue(12);
+  db.contract.count.mockImplementation((args: { where: Record<string, unknown> }) =>
+    Promise.resolve(
+      args.where && "endDate" in args.where ? (overrides?.expiredContracts ?? 0) : 12
+    )
+  );
   db.warehouseInventory.count.mockResolvedValue(overrides?.negativeItems ?? 3);
   db.warehouseInventory.findMany.mockResolvedValue(
     Array.from({ length: overrides?.lowStockItems ?? 3 }, () => ({ quantity: 2, product: { minStock: null } }))
@@ -162,17 +167,14 @@ describe("GET /api/dashboard", () => {
   });
 
   it("builds the full operations payload from real aggregates", async () => {
-    stubCleanQueries();
+    stubCleanQueries({ expiredContracts: 2 });
 
     const response = await GET();
     expect(response.status).toBe(200);
 
     const body = await response.json();
-    const expectedMonthStart = new Date(
-      FIXED_NOW.getFullYear(),
-      FIXED_NOW.getMonth(),
-      1
-    ).toISOString();
+    // The month starts at 00:00 Cairo (UTC+3 in August), not UTC midnight.
+    const expectedMonthStart = new Date("2026-07-31T21:00:00.000Z").toISOString();
 
     expect(body.monthStart).toBe(expectedMonthStart);
     expect(new Date(body.generatedAt).toISOString()).toBe(FIXED_NOW.toISOString());
@@ -199,6 +201,7 @@ describe("GET /api/dashboard", () => {
       // balance below zero and that has to be visible without opening a report.
       "NEGATIVE_STOCK",
       "OVERDUE_INSTALLMENTS",
+      "CONTRACTS_EXPIRED",
       "UNASSIGNED_REQUESTS",
       "CONTRACTS_EXPIRING",
       "LOW_STOCK",

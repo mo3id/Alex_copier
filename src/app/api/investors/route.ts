@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
+import { canActInTreasuryCompany, reportCompanyIds, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,9 @@ async function GET__raw() {
         { status: authed ? 403 : 401 }
       );
     }
+    const allowedCompanyIds = reportCompanyIds(user as CompanyScopedActor);
     const investors = await prisma.investor.findMany({
+      where: allowedCompanyIds === null ? undefined : { companyId: { in: allowedCompanyIds } },
       include: {
         distributions: {
           include: { cycle: { select: { id: true, cycleDate: true, notes: true } } },
@@ -98,6 +101,9 @@ async function POST__raw(request: Request) {
     if (!company) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
     }
+    if (!canActInTreasuryCompany(actor as CompanyScopedActor, companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
 
     // ownershipPct optional; if present must be a valid non-negative number
     let ownershipPct: number | null = null;
@@ -112,7 +118,7 @@ async function POST__raw(request: Request) {
     const investedAmount = Math.max(0, num(body.investedAmount, 0));
     const monthlyProfit = Math.max(0, num(body.monthlyProfit, 0));
     if (monthlyProfit > 0 && !(ownershipPct && ownershipPct > 0)) {
-      return NextResponse.json({ error: "Ownership is required for monthly profit accrual", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
+      return NextResponse.json({ error: "لازم تحدد نسبة ملكية أكبر من صفر لاحتساب الأرباح الشهرية", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
     }
     const investor = await prisma.$transaction(async (tx) => {
       const created = await tx.investor.create({

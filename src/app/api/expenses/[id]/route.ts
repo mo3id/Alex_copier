@@ -5,6 +5,7 @@ import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { TreasuryError, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,9 @@ async function PUT__raw(
       },
     });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!canActOnCompany(actor as CompanyScopedActor, existing.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
 
     const body = await request.json();
     const categoryId = typeof body.categoryId === "string" && body.categoryId ? body.categoryId : null;
@@ -76,8 +80,14 @@ async function PUT__raw(
         { status: 400 },
       );
     }
-    if (!category || !description || !Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: "Invalid expense data" }, { status: 400 });
+    if (!category) {
+      return NextResponse.json({ error: "فئة المصروف مطلوبة", code: "CATEGORY_REQUIRED" }, { status: 400 });
+    }
+    if (!description) {
+      return NextResponse.json({ error: "وصف المصروف مطلوب", code: "DESCRIPTION_REQUIRED" }, { status: 400 });
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return NextResponse.json({ error: "مبلغ المصروف يجب أن يكون رقماً أكبر من صفر", code: "INVALID_AMOUNT" }, { status: 400 });
     }
 
     const company = await prisma.company.findUnique({ where: { id: existing.companyId }, select: { id: true } });
@@ -133,6 +143,10 @@ async function PUT__raw(
     );
     const treasuryChanged =
       hasLiveVoucher && requestedTreasuryId !== null && requestedTreasuryId !== voucher?.treasuryId;
+    const investorChanged =
+      hasInvestorField &&
+      (requestedInvestorId ?? null) !==
+        (voucher?.partyType === "INVESTOR" ? voucher?.investorId ?? null : null);
 
     const updateData = {
       categoryId: categoryId || null,
@@ -181,6 +195,7 @@ async function PUT__raw(
             expenseCategoryId: categoryId || null,
             expenseId: id,
             createdBy: actor.id,
+            skipSideEffects: true,
           });
           return tx.expense.findUniqueOrThrow({ where: { id }, include: expenseInclude });
         }
@@ -198,7 +213,7 @@ async function PUT__raw(
           : voucher!.partyType
       : voucher!.partyType;
 
-    if (amountChanged || treasuryChanged) {
+    if (amountChanged || treasuryChanged || investorChanged) {
       // The voucher is live: reverse it, then post a fresh one for the edited
       // amounts. Detaching expenseId before the reversal keeps the expense row
       // (and its history) instead of letting the reversal delete it.
@@ -272,12 +287,16 @@ async function DELETE__raw(
       where: { id },
       select: {
         id: true,
+        companyId: true,
         treasuryTransaction: {
           select: { id: true, status: true, isDeleted: true, reversedTransactionId: true },
         },
       },
     });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!canActOnCompany(actor as CompanyScopedActor, existing.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
 
     await prisma.$transaction(async (tx) => {
       const voucher = existing.treasuryTransaction;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Printer, Download, Receipt, Package, FileText, CheckCircle2, ArrowDownLeft, ArrowUpRight, Wallet, Pencil, Trash2, Link2 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import FormModal from "@/components/FormModal";
-import { exportRowsToCsv } from "@/lib/csv";
+import { exportRowsToXlsx } from "@/lib/xlsx";
 import {
   buildSupplierStatement,
   buildSupplierStatementPrintHtml,
@@ -74,7 +74,7 @@ export default function SupplierStatementModal({
   };
 
   const handleExport = () => {
-    exportRowsToCsv(`supplier-statement-${supplierName.replace(/\s+/g, "_")}`, [
+    exportRowsToXlsx(`supplier-statement-${supplierName.replace(/\s+/g, "_")}`, [
       "التاريخ",
       "رقم المستند",
       "نوع الحركة",

@@ -8,7 +8,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { AlertKind, DashboardPayload } from "@/lib/dashboard";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, formatMoneyAr, formatCountAr } from "@/lib/format-number";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -76,6 +76,10 @@ const ALERT_META: Record<AlertKind, { labelKey: string; className: string }> = {
   CONTRACTS_EXPIRING: {
     labelKey: "dashboard.alerts.CONTRACTS_EXPIRING",
     className: "border-amber-200 bg-amber-50 text-amber-800",
+  },
+  CONTRACTS_EXPIRED: {
+    labelKey: "dashboard.alerts.CONTRACTS_EXPIRED",
+    className: "border-red-200 bg-red-50 text-red-800",
   },
   LOW_STOCK: {
     labelKey: "dashboard.alerts.LOW_STOCK",
@@ -147,7 +151,7 @@ export default function Dashboard() {
 
   const loadDashboard = async () => {
     try {
-      const res = await fetch("/api/dashboard");
+      const res = await fetch("/api/dashboard", { cache: "no-store" });
       if (!res.ok) throw new Error("request failed");
       setData((await res.json()) as DashboardPayload);
       setFailed(false);
@@ -170,7 +174,7 @@ export default function Dashboard() {
     };
   }, []);
 
-  if (failed) {
+  if (failed && !data) {
     return (
       <div dir="rtl" className="text-center py-16">
         <p className="text-red-600 mb-4">{t("common.error")}</p>
@@ -275,11 +279,20 @@ export default function Dashboard() {
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs text-gray-400">
             {t("dashboard.updatedAt")}:{" "}
-            {new Date(data.generatedAt).toLocaleString("ar-EG")}
+            {new Date(data.generatedAt).toLocaleString("ar-EG", { timeZone: "Africa/Cairo" })}
           </span>
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>
+
+      {failed && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+          <span>{t("dashboard.refreshFailed")}</span>
+          <button type="button" onClick={() => void refresh()} className="font-semibold underline">
+            {t("common.retry")}
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         {kpis.map((kpi) => (
@@ -302,7 +315,7 @@ export default function Dashboard() {
 
       {data.alerts.length > 0 && (
         <div className="bg-white rounded-xl shadow-md p-6 mb-8">
-          <h2 className="text-lg font-semibold mb-4">تنبيهات مهمة</h2>
+          <h2 className="text-lg font-semibold mb-4">{t("dashboard.alertsTitle")}</h2>
           <ul className="space-y-3">
             {data.alerts.map((alert) => {
               const meta = ALERT_META[alert.kind];
@@ -341,7 +354,7 @@ export default function Dashboard() {
                                 contract.daysLeft <= 7 ? "font-bold" : ""
                               }
                             >
-                              {contract.daysLeft} {t("dashboard.daysLeft")}
+                              {formatCountAr(contract.daysLeft)} {t("dashboard.daysLeft")}
                             </span>
                           </li>
                         ))}
@@ -397,22 +410,23 @@ export default function Dashboard() {
                         {company.name}
                       </td>
                       <td className="py-3 px-2 text-green-700 font-medium">
-                        {fmt(company.sales)}
+                        {formatMoneyAr(company.sales)}
                       </td>
                       <td className="py-3 px-2 text-red-700">
-                        {fmt(company.purchases)}
+                        {formatMoneyAr(company.purchases)}
                       </td>
                       <td className="py-3 px-2 text-orange-700">
-                        {fmt(company.expenses)}
+                        {formatMoneyAr(company.expenses)}
                       </td>
                       <td className="py-3 px-2 text-emerald-700 font-medium">
-                        {fmt(company.collected)}
+                        {formatMoneyAr(company.collected)}
                       </td>
                       <td className="py-3 px-2">{fmt(company.openRequests)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              <p className="mt-3 text-xs text-gray-500">{t("dashboard.financeNote")}</p>
             </div>
           )}
         </div>

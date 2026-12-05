@@ -11,16 +11,33 @@ import {
 import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { displayOrderReference } from "@/lib/order-reference";
+import type { ReturnStatus } from "@/generated/prisma/enums";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
+
+async function claimStatusTransition(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  id: string,
+  from: ReturnStatus,
+  to: ReturnStatus,
+) {
+  const claimed = await tx.returnTransaction.updateMany({
+    where: { id, status: from },
+    data: { status: to },
+  });
+  if (claimed.count !== 1) throw new Error("RETURN_ALREADY_PROCESSED");
+}
 
 async function claimPendingApproval(
   tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
   id: string,
 ) {
-  const claimed = await tx.returnTransaction.updateMany({
-    where: { id, status: "PENDING" },
-    data: { status: "APPROVED" },
-  });
-  if (claimed.count !== 1) throw new Error("RETURN_ALREADY_PROCESSED");
+  await claimStatusTransition(tx, id, "PENDING", "APPROVED");
+}
+
+function matchesReturnNumber(description: string, label: string): boolean {
+  // Whole-token match so RET-2026-000004 never matches RET-2026-0000041.
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^A-Za-z0-9-])${escaped}([^A-Za-z0-9-]|$)`).test(description);
 }
 
 type ReturnTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -51,17 +68,40 @@ async function reverseLegacyReturnTreasury(
     where: {
       companyId: ret.companyId,
       OR: [
-        { description: { contains: ret.id } },
-        ...(ret.returnNumber ? [{ description: { contains: ret.returnNumber } }] : []),
+        // New vouchers carry the return id explicitly; this is the real link.
+        { returnTransactionId: ret.id },
+        // Legacy vouchers have no link, so fall back to the description once and
+        // verify the number as a whole token below (002 is not 0021).
+        {
+          returnTransactionId: null,
+          OR: [
+            { description: { contains: ret.id } },
+            ...(ret.returnNumber ? [{ description: { contains: ret.returnNumber } }] : []),
+          ],
+        },
       ],
       status: "POSTED",
       isDeleted: false,
       reversedTransactionId: null,
       ...(linkedTx ? { id: { not: linkedTx.id } } : {}),
     },
-    select: { id: true, voucherType: true, partyType: true, customerId: true, amount: true },
+    select: {
+      id: true,
+      voucherType: true,
+      partyType: true,
+      customerId: true,
+      amount: true,
+      description: true,
+      returnTransactionId: true,
+    },
   });
-  for (const transaction of transactions) {
+  const tokens = transactions.filter(
+    (transaction) =>
+      transaction.returnTransactionId === ret.id ||
+      typeof transaction.description !== "string" ||
+      matchesReturnNumber(transaction.description, label),
+  );
+  for (const transaction of tokens) {
     await reverseTreasuryTransaction(tx, transaction.id, actorId, reason);
     if (transaction.voucherType === "PAYMENT" && transaction.partyType === "CUSTOMER" && transaction.customerId) {
       cashRefunded += transaction.amount;
@@ -114,6 +154,9 @@ async function GET__raw(
     if (!ret) {
       return NextResponse.json({ error: "Return not found" }, { status: 404 });
     }
+    if (!canActOnCompany(actor as CompanyScopedActor, ret.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
 
     return NextResponse.json(ret);
   } catch {
@@ -139,6 +182,9 @@ async function PUT__raw(
     if (!existing) {
       return NextResponse.json({ error: "Return not found" }, { status: 404 });
     }
+    if (!canActOnCompany(actor as CompanyScopedActor, existing.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
 
     let approvedWarehouseId: string | null = null;
 
@@ -156,9 +202,21 @@ async function PUT__raw(
           { status: 400 }
         );
       }
+      // A refund voucher is matched by its return number; without one a legacy
+      // reversal has to search free text, which is exactly how money was missed.
+      if (status === "APPROVED" && existing.status === "PENDING" && !existing.returnNumber) {
+        return NextResponse.json(
+          { error: "لا يمكن اعتماد مرتجع بدون رقم مرتجع", code: "RETURN_NUMBER_REQUIRED" },
+          { status: 400 }
+        );
+      }
 
       if (status === "REJECTED" && existing.status === "APPROVED") {
         await prisma.$transaction(async (tx) => {
+          // Claim the transition inside the same transaction as the effects:
+          // if anything below fails nothing is applied, and a second click sees
+          // REVERSED already and cannot apply the stock/balance effects twice.
+          await claimStatusTransition(tx, id, "APPROVED", "REVERSED");
           if (isSimpleReturn(existing)) {
             await reverseSimpleReturnEffects(tx, existing, actor.id);
             return;
@@ -313,6 +371,7 @@ async function PUT__raw(
                 description: `رد مبلغ مرتجع مبيعات ${existing.returnNumber ?? ""}${orderRef}`.replace(/\s+/g, " ").trim(),
                 partyType: "CUSTOMER",
                 customerId: existing.customerId,
+                returnTransactionId: existing.id,
                 createdBy: actor.id,
                 skipSideEffects: true,
                 allowNegativeOverride: true,
@@ -388,6 +447,7 @@ async function PUT__raw(
               description: `رد مبلغ مرتجع مشتريات (RET-${id.slice(-6).toUpperCase()})`,
               partyType: "SETTLEMENT",
               settlementId: settlement.id,
+              returnTransactionId: existing.id,
               createdBy: actor.id,
               skipSideEffects: true,
             });
@@ -467,6 +527,9 @@ async function DELETE__raw(
     const existing = await prisma.returnTransaction.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "Return not found" }, { status: 404 });
+    }
+    if (!canActOnCompany(actor as CompanyScopedActor, existing.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
     }
 
     if (existing.status === "APPROVED" || existing.status === "COMPLETED") {

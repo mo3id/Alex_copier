@@ -2,7 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
-import { canActInTreasuryCompany } from "@/lib/company-scope";
+import { canActInTreasuryCompany, reportCompanyIds, type CompanyScopedActor } from "@/lib/company-scope";
 import {
   ensureDefaultTreasury,
   postTreasuryTransaction,
@@ -18,6 +18,26 @@ function authFailure(authed: unknown) {
   );
 }
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  CASH: "كاش",
+  BANK_TRANSFER: "تحويل بنكي",
+  BANK: "تحويل بنكي",
+  CHEQUE: "شيك",
+  CHECK: "شيك",
+  CARD: "بطاقة",
+  WALLET: "محفظة إلكترونية",
+  كاش: "كاش",
+  "تحويل بنكي": "تحويل بنكي",
+  شيك: "شيك",
+  بطاقة: "بطاقة",
+};
+
+function paymentMethodLabel(method: string | null | undefined): string | null {
+  const raw = method?.trim();
+  if (!raw) return null;
+  return PAYMENT_METHOD_LABELS[raw] ?? raw;
+}
+
 function buildInvestorPaymentDescription(params: {
   investorName: string;
   paymentMethod?: string | null;
@@ -25,8 +45,8 @@ function buildInvestorPaymentDescription(params: {
   notes?: string | null;
 }): string {
   const parts: string[] = [`صرف دفعة أرباح للمستثمر ${params.investorName}`];
-  const method = params.paymentMethod?.trim();
-  if (method && method !== "CASH") parts.push(`(${method})`);
+  const method = paymentMethodLabel(params.paymentMethod);
+  if (method && method !== "كاش") parts.push(`(${method})`);
   const doc = params.docNumber?.trim();
   if (doc) parts.push(`مرجع: ${doc}`);
   const notes = params.notes?.trim();
@@ -46,8 +66,14 @@ async function GET__raw(
     }
 
     const { id } = await params;
+    const allowedCompanyIds = reportCompanyIds(user as CompanyScopedActor);
     const txs = await prisma.treasuryTransaction.findMany({
-      where: { investorId: id, partyType: "INVESTOR", status: "POSTED" },
+      where: {
+        investorId: id,
+        partyType: "INVESTOR",
+        status: "POSTED",
+        ...(allowedCompanyIds === null ? {} : { companyId: { in: allowedCompanyIds } }),
+      },
       include: {
         company: { select: { id: true, name: true, nameAr: true } },
         treasury: { select: { id: true, name: true, code: true, type: true } },
@@ -222,7 +248,7 @@ async function POST__raw(
           investorId: id,
           createdBy: actor.id,
           clientRequestId: typeof clientRequestId === "string" ? clientRequestId : null,
-          allowNegativeOverride: allowNegativeOverride !== false,
+          allowNegativeOverride: allowNegativeOverride === true,
         });
       },
       { timeout: 20000 },

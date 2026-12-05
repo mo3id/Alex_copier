@@ -17,7 +17,7 @@ import {
 import FormModal from "@/components/FormModal";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
-import { exportRowsToCsv } from "@/lib/csv";
+import { exportRowsToXlsx } from "@/lib/xlsx";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import {
@@ -88,7 +88,7 @@ export default function InvestorStatementModal({
   };
 
   const handleExport = () => {
-    exportRowsToCsv(
+    exportRowsToXlsx(
       `investor-statement-${statement.investorName.replace(/\s+/g, "_")}`,
       [
         "التاريخ",

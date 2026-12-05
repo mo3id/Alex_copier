@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Download, Printer, X } from "lucide-react";
-import { exportRowsToCsv } from "@/lib/csv";
+import { exportRowsToXlsx } from "@/lib/xlsx";
 import { esc as escapeHtml } from "@/lib/html-escape";
 import type { CustomerStatement } from "@/lib/customer-statement";
 
@@ -62,7 +62,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
       String(r.credit),
       String(r.balance),
     ]);
-    exportRowsToCsv(`statement-${customerName}-${new Date().toISOString().slice(0, 10)}`, ["التاريخ", "النوع", "الرقم", "البيان", "مدين", "دائن", "الرصيد"], rows);
+    exportRowsToXlsx(`statement-${customerName}-${new Date().toISOString().slice(0, 10)}`, ["التاريخ", "النوع", "الرقم", "البيان", "مدين", "دائن", "الرصيد"], rows);
   };
 
   const print = () => {

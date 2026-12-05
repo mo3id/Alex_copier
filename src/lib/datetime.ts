@@ -76,6 +76,26 @@ export function getEgyptMonth(date: Date = new Date()): number {
 }
 
 /**
+ * The very start (00:00) of the Egypt calendar day that contains `date`.
+ * Report windows must use this rather than the server's UTC midnight: Vercel
+ * runs in UTC, so a sale at 00:30 Cairo (21:30 UTC the day before) would
+ * otherwise fall outside "today" and into the previous day/month.
+ */
+export function startOfEgyptDay(date: Date = new Date()): Date {
+  return parseEgyptDateTimeLocal(formatEgyptDateISO(date));
+}
+
+/**
+ * The very start (00:00 on day 1) of the Egypt calendar month that contains
+ * `date`. Use it for any "this month" aggregate so the first two hours of the
+ * month are not counted against the previous one.
+ */
+export function startOfEgyptMonth(date: Date = new Date()): Date {
+  const month = formatEgyptDateISO(date).slice(0, 7);
+  return parseEgyptDateTimeLocal(`${month}-01T00:00`);
+}
+
+/**
  * The year in Egypt timezone.
  */
 export function getEgyptYear(date: Date = new Date()): number {

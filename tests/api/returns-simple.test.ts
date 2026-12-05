@@ -232,6 +232,7 @@ describe("simplified returns", () => {
 
     mocks.db.returnTransaction.findUnique.mockResolvedValue({
       id: "rt1",
+      returnNumber: `RET-${new Date().getFullYear()}-000001`,
       companyId: "c1",
       type: "PURCHASE_RETURN",
       customerId: null,
@@ -273,6 +274,7 @@ describe("simplified returns", () => {
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 1 });
     mocks.db.returnTransaction.findUnique.mockResolvedValue({
       id: "rt9",
+      returnNumber: `RET-${new Date().getFullYear()}-000009`,
       companyId: "c1",
       type: "PURCHASE_RETURN",
       customerId: null,
@@ -300,6 +302,7 @@ describe("simplified returns", () => {
   it("posts a pending simple return when it is approved", async () => {
     mocks.db.returnTransaction.findUnique.mockResolvedValue({
       id: "rt9",
+      returnNumber: `RET-${new Date().getFullYear()}-000010`,
       companyId: "c1",
       type: "SALE_RETURN",
       customerId: "cu1",
@@ -330,6 +333,7 @@ describe("simplified returns", () => {
   it("reverses a simple purchase return when it is deleted", async () => {
     mocks.db.returnTransaction.findUnique.mockResolvedValue({
       id: "rt9",
+      returnNumber: `RET-${new Date().getFullYear()}-000009`,
       companyId: "c1",
       type: "PURCHASE_RETURN",
       customerId: null,

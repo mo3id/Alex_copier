@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { canViewPage } from "@/lib/permissions-server";
 import { stockLevel } from "@/lib/stock-level";
+import { startOfEgyptDay, startOfEgyptMonth } from "@/lib/datetime";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 // Upper bound used only to limit the DB read; the per-item minimum decides.
 const LOW_STOCK_THRESHOLD_MAX = 1_000_000;
@@ -33,9 +35,13 @@ async function GET__raw() {
 
     const userRole = (user as { role?: string }).role ?? "";
     const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthStart = startOfEgyptMonth(now);
+    const todayStart = startOfEgyptDay(now);
     const openStatuses = [...OPEN_REQUEST_STATUSES];
     const expiryLimit = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    // A company-scoped user only sees their company; a group-level user sees all.
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    const companyFilter = scopeCompanyId ? { companyId: scopeCompanyId } : {};
 
     const engineer = userRole === "ENGINEER"
       ? await prisma.engineer.findUnique({
@@ -118,19 +124,32 @@ async function GET__raw() {
       engineerAssigned,
       overdueInstallmentAggregate,
       expiringContracts,
+      expiredContracts,
       lowStockItems,
       negativeStockItems,
     ] = await Promise.all([
-      prisma.company.findMany({ orderBy: { name: "asc" } }),
-      prisma.machine.groupBy({ by: ["currentStatus"], _count: { _all: true } }),
+      prisma.company.findMany({
+        where: scopeCompanyId ? { id: scopeCompanyId } : undefined,
+        orderBy: { name: "asc" },
+      }),
+      prisma.machine.groupBy({
+        by: ["currentStatus"],
+        where: scopeCompanyId ? { product: { companyId: scopeCompanyId } } : undefined,
+        _count: { _all: true },
+      }),
       // A contract that has not reached its start date is not active yet.
-      prisma.contract.count({ where: { status: "ACTIVE", startDate: { lte: now } } }),
-      prisma.serviceRequest.count({ where: { status: { in: openStatuses } } }),
-      prisma.serviceRequest.count({ where: { status: { in: openStatuses }, priority: { in: ["URGENT", "EMERGENCY"] } } }),
-      prisma.serviceRequest.count({ where: { status: { in: openStatuses }, engineerId: null } }),
-      prisma.visit.count({ where: { visitedAt: { gte: monthStart } } }),
+      prisma.contract.count({ where: { status: "ACTIVE", startDate: { lte: now }, ...companyFilter } }),
+      prisma.serviceRequest.count({ where: { status: { in: openStatuses }, ...companyFilter } }),
+      prisma.serviceRequest.count({ where: { status: { in: openStatuses }, priority: { in: ["URGENT", "EMERGENCY"] }, ...companyFilter } }),
+      prisma.serviceRequest.count({ where: { status: { in: openStatuses }, engineerId: null, ...companyFilter } }),
+      prisma.visit.count({
+        where: {
+          visitedAt: { gte: monthStart },
+          ...(scopeCompanyId ? { serviceRequest: { companyId: scopeCompanyId } } : {}),
+        },
+      }),
       prisma.serviceRequest.findMany({
-        where: { status: { in: openStatuses } },
+        where: { status: { in: openStatuses }, ...companyFilter },
         orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
         take: 6,
         select: {
@@ -142,37 +161,62 @@ async function GET__raw() {
       }),
       prisma.visit.groupBy({
         by: ["engineerId"],
-        where: { visitedAt: { gte: monthStart } },
+        where: {
+          visitedAt: { gte: monthStart },
+          ...(scopeCompanyId ? { serviceRequest: { companyId: scopeCompanyId } } : {}),
+        },
         _count: { _all: true },
         orderBy: { _count: { engineerId: "desc" } },
       }),
       prisma.serviceRequest.groupBy({
         by: ["engineerId"],
-        where: { status: { in: openStatuses }, engineerId: { not: null } },
+        where: { status: { in: openStatuses }, engineerId: { not: null }, ...companyFilter },
         _count: { _all: true },
       }),
       prisma.installment.aggregate({
-        where: { dueDate: { lt: now }, status: { not: "PAID" } },
+        where: {
+          dueDate: { lt: now },
+          status: { not: "PAID" },
+          ...(scopeCompanyId ? { salesOrder: { companyId: scopeCompanyId } } : {}),
+        },
         _count: { _all: true },
         _sum: { amount: true },
       }),
       prisma.contract.findMany({
-        where: { status: "ACTIVE", endDate: { lte: expiryLimit } },
+        // The window is part of the query: expired-but-ACTIVE contracts must not
+        // fill the first 10 rows and hide what is actually expiring soon.
+        where: {
+          status: "ACTIVE",
+          endDate: { gte: todayStart, lte: expiryLimit },
+          ...companyFilter,
+        },
         orderBy: { endDate: "asc" },
         take: 10,
         select: { id: true, contractNumber: true, endDate: true, customer: { select: { name: true } } },
+      }),
+      prisma.contract.count({
+        where: { status: "ACTIVE", endDate: { lt: todayStart }, ...companyFilter },
       }),
       // Low = above zero and at or below the item's own minimum (default 5).
       // Zero and negative balances have their own states and alerts.
       prisma.warehouseInventory
         .findMany({
-          where: { quantity: { gt: 0, lte: LOW_STOCK_THRESHOLD_MAX }, product: { isActive: true } },
+          where: {
+            quantity: { gt: 0, lte: LOW_STOCK_THRESHOLD_MAX },
+            product: { isActive: true },
+            ...(scopeCompanyId ? { warehouse: { companyId: scopeCompanyId } } : {}),
+          },
           select: { quantity: true, product: { select: { minStock: true } } },
         })
         .then((rows) => rows.filter((row) => stockLevel(row.quantity, row.product.minStock) === "low").length),
       // No product filter: a machine in deficit matters just as much as a toner,
       // and the alert is about the balance, not the item type.
-      prisma.warehouseInventory.count({ where: { quantity: { lt: 0 } } }),
+      prisma.warehouseInventory.count({
+        where: {
+          quantity: { lt: 0 },
+          ...(scopeCompanyId ? { warehouse: { companyId: scopeCompanyId } } : {}),
+        },
+      }),
     ]);
 
     const machineStatuses: MachineStatusCounts = Object.fromEntries(
@@ -190,7 +234,7 @@ async function GET__raw() {
     const financeByCompany: Record<string, CompanyFinanceRaw> = {};
     await Promise.all(
       companies.map(async (company) => {
-        const [sales, purchases, expenses, collectionTxs, reversals, openRequests, icSold, icBought] = await Promise.all([
+        const [sales, purchases, expenses, collectionTxs, openRequests, icSold, icBought] = await Promise.all([
           prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true, tradeInTotal: true } }),
           prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true } }),
           prisma.expense.aggregate({ where: { companyId: company.id, date: { gte: monthStart } }, _sum: { amount: true } }),
@@ -209,23 +253,32 @@ async function GET__raw() {
               customerPaymentId: true, contractId: true, reversedTransactionId: true, isDeleted: true,
             },
           }),
-          prisma.treasuryTransaction.findMany({
-            where: { companyId: company.id, reversedTransactionId: { not: null }, isDeleted: false, status: "POSTED" },
-            select: { reversedTransactionId: true },
-          }),
           prisma.serviceRequest.count({ where: { companyId: company.id, status: { in: openStatuses } } }),
           // Internal sales: the source company sells to the destination, which books it as a purchase.
           prisma.interCompanyInvoice.aggregate({ where: { fromCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
           prisma.interCompanyInvoice.aggregate({ where: { toCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
         ]);
+        // Only reversal vouchers of this month's receipts matter. The old query
+        // read every reversal in the company, which grows without bound.
+        const reversedIds = collectionTxs.length
+          ? (
+              await prisma.treasuryTransaction.findMany({
+                where: {
+                  reversedTransactionId: { in: collectionTxs.map((tx) => tx.id) },
+                  isDeleted: false,
+                  status: "POSTED",
+                },
+                select: { reversedTransactionId: true },
+              })
+            )
+              .map((r) => r.reversedTransactionId)
+              .filter((id): id is string => Boolean(id))
+          : [];
         financeByCompany[company.id] = {
           sales: { _sum: { total: (sales._sum.total ?? 0) + (icSold._sum.total ?? 0), tradeInTotal: sales._sum.tradeInTotal ?? 0 } },
           purchases: { _sum: { total: (purchases._sum.total ?? 0) + (icBought._sum.total ?? 0) } },
           expenses,
-          collections: computeConfirmedCollections(
-            collectionTxs,
-            reversals.map((r) => r.reversedTransactionId).filter((id): id is string => Boolean(id))
-          ),
+          collections: computeConfirmedCollections(collectionTxs, reversedIds),
           openRequests,
         };
       })
@@ -261,6 +314,7 @@ async function GET__raw() {
           totalAmount: overdueInstallmentAggregate._sum.amount ?? 0,
         },
         expiringContracts: buildExpiringContracts(expiringContracts, now),
+        expiredContracts,
         lowStockItems,
         negativeStockItems,
       }),
@@ -273,7 +327,8 @@ async function GET__raw() {
     };
 
     return NextResponse.json(payload);
-  } catch {
+  } catch (error) {
+    console.error("[dashboard]", error);
     return NextResponse.json({ error: "Failed to load dashboard" }, { status: 500 });
   }
 }

@@ -443,7 +443,8 @@ export default function InvestorsPage() {
         investedAmount: form.investedAmount ? parseFloat(form.investedAmount) : 0,
         ownershipPct: form.ownershipPct.trim() !== "" ? parseFloat(form.ownershipPct) : null,
         monthlyProfit: form.monthlyProfit.trim() !== "" ? parseFloat(form.monthlyProfit) : 0,
-        ...(editingInvestor ? { isActive: form.isActive } : { postCapitalReceipt: form.postCapitalReceipt }),
+        ...(editingInvestor ? { isActive: form.isActive } : {}),
+        postCapitalReceipt: form.postCapitalReceipt,
       };
 
       const url = editingInvestor ? `/api/investors/${editingInvestor.id}` : "/api/investors";
@@ -600,17 +601,15 @@ export default function InvestorsPage() {
                 className={inp}
                 required
               />
-              {!editingInvestor && (
-                <label className="flex items-start gap-2 pt-1 text-xs leading-5 text-slate-600">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 size-4"
-                    checked={form.postCapitalReceipt}
-                    onChange={(e) => setField("postCapitalReceipt", e.target.checked)}
-                  />
-                  <span>تسجيل سند قبض لرأس المال في الخزينة (شيل العلامة لو المبلغ قديم ومش داخل الخزينة)</span>
-                </label>
-              )}
+              <label className="flex items-start gap-2 pt-1 text-xs leading-5 text-slate-600">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4"
+                  checked={form.postCapitalReceipt}
+                  onChange={(e) => setField("postCapitalReceipt", e.target.checked)}
+                />
+                <span>تسجيل سند قبض لرأس المال في الخزينة (شيل العلامة لو المبلغ قديم ومش داخل الخزينة)</span>
+              </label>
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">

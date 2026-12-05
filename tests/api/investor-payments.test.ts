@@ -105,7 +105,7 @@ describe("Investor Payments & Profits APIs", () => {
     expect(mocks.tx.treasuryTransaction.create).not.toHaveBeenCalled();
   });
 
-  it("POST /api/investors/[id]/payments posts Treasury PAYMENT linked to investor (allowing negative treasury)", async () => {
+  it("POST /api/investors/[id]/payments posts Treasury PAYMENT linked to investor when negative treasury is explicitly allowed", async () => {
     mocks.db.investor.findUnique.mockResolvedValue({
       id: "inv-1",
       name: "محمد شحته",
@@ -132,6 +132,7 @@ describe("Investor Payments & Profits APIs", () => {
           notes: "دفعة من أرباح ديسمبر",
           clientRequestId: "req-inv-1",
           confirmAdvance: true,
+          allowNegativeOverride: true,
         }),
       }),
       { params: Promise.resolve({ id: "inv-1" }) },

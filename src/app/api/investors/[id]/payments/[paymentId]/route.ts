@@ -158,7 +158,7 @@ async function PUT__raw(
           partyType: "INVESTOR",
           investorId: id,
           createdBy: actor.id,
-          allowNegativeOverride: allowNegativeOverride !== false,
+          allowNegativeOverride: allowNegativeOverride === true,
         });
       },
       { timeout: 20000 },

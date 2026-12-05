@@ -1,0 +1,129 @@
+import { strToU8, zipSync } from "fflate";
+
+/**
+ * A tiny, dependency-light XLSX writer.
+ *
+ * The project exported "Excel" files as CSV for a long time because no
+ * spreadsheet library was installed. CSV is not a workbook: Excel warns about
+ * the extension and the file has no real cells, frozen header or column widths.
+ * This writes the minimum Office Open XML package (a ZIP of small XML parts) so
+ * the download is a genuine .xlsx that opens without a warning.
+ */
+
+const XML_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function columnName(index: number): string {
+  let name = "";
+  let value = index + 1;
+  while (value > 0) {
+    const remainder = (value - 1) % 26;
+    name = String.fromCharCode(65 + remainder) + name;
+    value = Math.floor((value - 1) / 26);
+  }
+  return name;
+}
+
+function isPlainNumber(value: string): boolean {
+  return /^-?\d+(\.\d+)?$/.test(value.trim());
+}
+
+function sheetXml(headers: string[], rows: string[][]): string {
+  const allRows = [headers, ...rows];
+  const columnCount = Math.max(
+    1,
+    ...allRows.map((row) => row.length),
+  );
+  const lastColumn = columnName(columnCount - 1);
+  const lastRow = Math.max(1, allRows.length);
+
+  // A readable width per column, based on the longest cell. Arabic characters
+  // are not double-width in Excel, so a simple length cap is enough.
+  const widths = Array.from({ length: columnCount }, (_, column) => {
+    const longest = allRows.reduce((max, row) => {
+      const text = row[column] ?? "";
+      return Math.max(max, String(text).length);
+    }, 6);
+    return Math.min(Math.max(longest + 2, 10), 60);
+  });
+  const cols = widths
+    .map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`)
+    .join("");
+
+  const body = allRows
+    .map((row, rowIndex) => {
+      const excelRow = rowIndex + 1;
+      const cells = row
+        .map((value, columnIndex) => {
+          const text = value ?? "";
+          const ref = `${columnName(columnIndex)}${excelRow}`;
+          // The first row is the header and uses the bold style (s="1").
+          const style = rowIndex === 0 ? ' s="1"' : "";
+          if (rowIndex > 0 && isPlainNumber(text)) {
+            return `<c r="${ref}"${style}><v>${escapeXml(text.trim())}</v></c>`;
+          }
+          return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${escapeXml(cellText(text))}</t></is></c>`;
+        })
+        .join("");
+      return `<row r="${excelRow}">${cells}</row>`;
+    })
+    .join("");
+
+  return `${XML_HEADER}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:${lastColumn}${lastRow}"/><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
+}
+
+// Kept separate so the cell branch above stays readable; Excel's inline string
+// already handles the text, this only normalizes CR/LF inside a cell.
+function cellText(value: string): string {
+  return value.replace(/\r\n?/g, "\n");
+}
+
+const CONTENT_TYPES = `${XML_HEADER}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+
+const ROOT_RELS = `${XML_HEADER}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+
+const WORKBOOK = `${XML_HEADER}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+
+const WORKBOOK_RELS = `${XML_HEADER}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+
+const STYLES = `${XML_HEADER}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+
+/** Build the bytes of a one-sheet workbook (exported for tests). */
+export function buildXlsx(headers: string[], rows: string[][]): Uint8Array {
+  const files: Record<string, Uint8Array> = {
+    "[Content_Types].xml": strToU8(CONTENT_TYPES),
+    "_rels/.rels": strToU8(ROOT_RELS),
+    "xl/workbook.xml": strToU8(WORKBOOK),
+    "xl/_rels/workbook.xml.rels": strToU8(WORKBOOK_RELS),
+    "xl/styles.xml": strToU8(STYLES),
+    "xl/worksheets/sheet1.xml": strToU8(sheetXml(headers, rows)),
+  };
+  return zipSync(files, { level: 6 });
+}
+
+/** Download a real .xlsx workbook in the browser. */
+export function exportRowsToXlsx(filename: string, headers: string[], rows: string[][]): void {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const bytes = buildXlsx(headers, rows);
+  const blob = new Blob([bytes as BlobPart], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const base = filename.replace(/\.(csv|xlsx)$/i, "");
+  link.href = url;
+  link.download = `${base}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
+import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ function buildInvoiceItemMap(
   return map;
 }
 
-async function createSimpleReturns(body: Record<string, unknown>) {
+async function createSimpleReturns(body: Record<string, unknown>, actor: CompanyScopedActor) {
   const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
   const type = body.type;
   const customerId = typeof body.customerId === "string" ? body.customerId.trim() : "";
@@ -135,6 +136,9 @@ async function createSimpleReturns(body: Record<string, unknown>) {
 
   if (!company) {
     return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
+  }
+  if (!canActOnCompany(actor, companyId)) {
+    return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
   }
   if (!party) {
     return NextResponse.json(
@@ -278,7 +282,9 @@ async function GET__raw() {
       );
     }
 
+    const scope = companyScopeFilter(user as CompanyScopedActor);
     const returns = await prisma.returnTransaction.findMany({
+      where: scope ? { companyId: scope } : undefined,
       include: {
         company: true,
         customer: true,
@@ -313,7 +319,7 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
     if (Array.isArray(body.items)) {
-      return await createSimpleReturns(body as Record<string, unknown>);
+      return await createSimpleReturns(body as Record<string, unknown>, actor as CompanyScopedActor);
     }
 
     const { type, salesOrderId, salesOrderItemId, quantity, reason } = body;
@@ -362,6 +368,9 @@ async function POST__raw(request: Request) {
           { error: "فاتورة البيع غير موجودة", code: "SALE_ORDER_NOT_FOUND" },
           { status: 404 }
         );
+      }
+      if (!canActOnCompany(actor as CompanyScopedActor, salesOrder.companyId)) {
+        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
       }
 
       const salesItem = salesOrder.items.find((i) => i.id === salesOrderItemId);
@@ -475,6 +484,9 @@ async function POST__raw(request: Request) {
           { error: "فاتورة الشراء غير موجودة", code: "PURCHASE_ORDER_NOT_FOUND" },
           { status: 404 }
         );
+      }
+      if (!canActOnCompany(actor as CompanyScopedActor, purchaseOrder.companyId)) {
+        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
       }
 
       const purchaseItem = purchaseOrder.items.find((i) => i.id === purchaseOrderItemId);

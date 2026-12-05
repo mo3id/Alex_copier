@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
+import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,10 @@ async function GET__raw(
     });
 
     if (!investor) {
-      return NextResponse.json({ error: "Investor not found" }, { status: 404 });
+      return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (!canActInTreasuryCompany(user as CompanyScopedActor, investor.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const statement = buildInvestorStatement(
@@ -140,24 +144,34 @@ async function PUT__raw(
       where: { id },
       select: { id: true, name: true, companyId: true, investedAmount: true, monthlyProfit: true, ownershipPct: true },
     });
-    if (!currentInvestor) return NextResponse.json({ error: "Investor not found", code: "NOT_FOUND" }, { status: 404 });
+    if (!currentInvestor) return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    if (!canActInTreasuryCompany(actor as CompanyScopedActor, currentInvestor.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+    if (typeof data.companyId === "string" && !canActInTreasuryCompany(actor as CompanyScopedActor, data.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
     const effectiveMonthlyProfit = Number(data.monthlyProfit ?? currentInvestor.monthlyProfit);
     const effectiveOwnership = data.ownershipPct !== undefined ? data.ownershipPct : currentInvestor.ownershipPct;
     if (effectiveMonthlyProfit > 0 && !(typeof effectiveOwnership === "number" && effectiveOwnership > 0)) {
-      return NextResponse.json({ error: "Ownership is required for monthly profit accrual", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
+      return NextResponse.json({ error: "لازم تحدد نسبة ملكية أكبر من صفر لاحتساب الأرباح الشهرية", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
     }
     if (body.investedAmount !== undefined) {
       const nextCapital = num(body.investedAmount, NaN);
       if (!Number.isFinite(nextCapital) || nextCapital < Number(currentInvestor.investedAmount)) {
-        return NextResponse.json({ error: "Capital cannot be reduced without a treasury refund voucher", code: "CAPITAL_REDUCTION_REQUIRES_REFUND" }, { status: 400 });
+        return NextResponse.json({ error: "لا يمكن تخفيض رأس المال بدون سند صرف من الخزينة", code: "CAPITAL_REDUCTION_REQUIRES_REFUND" }, { status: 400 });
       }
       data.investedAmount = nextCapital;
     }
 
+    // Same explicit opt-out as create: historical capital may not have passed
+    // through the treasury, so the caller can record it without a receipt.
+    const postCapitalReceipt = body.postCapitalReceipt !== false;
+
     const investor = await prisma.$transaction(async (tx) => {
       const nextCapital = Number(data.investedAmount ?? currentInvestor.investedAmount);
       const additionalCapital = Number((nextCapital - Number(currentInvestor.investedAmount)).toFixed(2));
-      if (additionalCapital > 0) {
+      if (additionalCapital > 0 && postCapitalReceipt) {
         const companyId = String(data.companyId ?? currentInvestor.companyId);
         if (companyId !== currentInvestor.companyId) {
           throw Object.assign(new Error("Company cannot change while posting an investor capital contribution"), { code: "CAPITAL_COMPANY_MISMATCH" });
@@ -187,10 +201,16 @@ async function PUT__raw(
     return NextResponse.json(warnings.length ? { ...investor, warnings } : investor);
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Investor not found", code: "NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (error && typeof error === "object" && "code" in error && error.code === "CAPITAL_COMPANY_MISMATCH") {
+      return NextResponse.json(
+        { error: "لا يمكن تغيير شركة المستثمر أثناء تسجيل مساهمة رأس مال جديدة", code: "CAPITAL_COMPANY_MISMATCH" },
+        { status: 400 },
+      );
     }
     console.error("[investors] PUT failed:", error);
-    return NextResponse.json({ error: "Failed to update investor" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحديث بيانات المستثمر" }, { status: 500 });
   }
 }
 
@@ -209,11 +229,14 @@ async function DELETE__raw(
 
     const existing = await prisma.investor.findUnique({
       where: { id },
-      select: { id: true, name: true },
+      select: { id: true, name: true, companyId: true },
     });
 
     if (!existing) {
-      return NextResponse.json({ error: "Investor not found" }, { status: 404 });
+      return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (!canActInTreasuryCompany(actor as CompanyScopedActor, existing.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
     }
 
     // Check for distributions

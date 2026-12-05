@@ -2,6 +2,15 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import {
+  canActInTreasuryCompany,
+  reportCompanyIds,
+  type CompanyScopedActor,
+} from "@/lib/company-scope";
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
 
 async function GET__raw(request: Request) {
   try {
@@ -10,9 +19,17 @@ async function GET__raw(request: Request) {
       const authed = await requireAuth();
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
     }
-    const companyId = new URL(request.url).searchParams.get("companyId");
+    const requestedCompanyId = new URL(request.url).searchParams.get("companyId");
+    const actor = user as CompanyScopedActor;
+    if (requestedCompanyId && !canActInTreasuryCompany(actor, requestedCompanyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+    const allowedCompanyIds = requestedCompanyId ? [requestedCompanyId] : reportCompanyIds(actor);
     const cycles = await prisma.investorDistributionCycle.findMany({
-      where: companyId ? { distributions: { some: { investor: { companyId } } } } : undefined,
+      where:
+        allowedCompanyIds === null
+          ? undefined
+          : { distributions: { some: { investor: { companyId: { in: allowedCompanyIds } } } } },
       include: {
         distributions: {
           include: { investor: { include: { company: { select: { id: true, name: true, nameAr: true } } } } },
@@ -48,6 +65,9 @@ async function POST__raw(request: Request) {
     if (!company) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
     }
+    if (!canActInTreasuryCompany(actor as CompanyScopedActor, companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
     if (!Number.isFinite(totalProfit) || totalProfit <= 0) {
       return NextResponse.json(
         { error: "إجمالي الربح لازم يكون رقم أكبر من صفر", code: "INVALID_TOTAL_PROFIT" },
@@ -63,7 +83,7 @@ async function POST__raw(request: Request) {
       where: { isActive: true, companyId },
     });
 
-    // ownershipPct is optional; investors without a recorded % contribute 0.
+    // ownershipPct is optional; investors without a recorded % get nothing.
     const totalOwnership = investors.reduce((sum, inv) => sum + (inv.ownershipPct ?? 0), 0);
 
     if (totalOwnership === 0) {
@@ -83,16 +103,30 @@ async function POST__raw(request: Request) {
       );
     }
 
+    // Each investor takes exactly their ownership percentage of the profit,
+    // not a share of whatever percentage happens to be recorded. With less than
+    // 100% owned the remainder stays undistributed and is reported, rather than
+    // silently handed to the recorded investors.
+    const shares = investors.map((investor) => ({
+      investorId: investor.id,
+      amount: round2((totalProfit * (investor.ownershipPct ?? 0)) / 100),
+    }));
+    const allocated = round2(shares.reduce((sum, share) => sum + share.amount, 0));
+    const roundingDifference = round2(totalProfit - allocated);
+    const fullyOwned = Math.abs(totalOwnership - 100) < 0.0001;
+    if (fullyOwned && roundingDifference !== 0 && shares.length > 0) {
+      // A few piastres of rounding belong to the last investor, not to nobody.
+      shares[shares.length - 1].amount = round2(shares[shares.length - 1].amount + roundingDifference);
+    }
+    const unallocatedProfit = fullyOwned ? 0 : round2(totalProfit - allocated);
+
     const cycle = await prisma.investorDistributionCycle.create({
       data: {
         cycleDate: cycleDateValue,
         totalProfit,
         notes,
         distributions: {
-          create: investors.map((investor) => ({
-            investorId: investor.id,
-            amount: ((investor.ownershipPct ?? 0) / totalOwnership) * totalProfit,
-          })),
+          create: shares,
         },
       },
       include: {
@@ -102,7 +136,7 @@ async function POST__raw(request: Request) {
       },
     });
 
-    return NextResponse.json(cycle, { status: 201 });
+    return NextResponse.json({ ...cycle, unallocatedProfit }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: "Failed to create distribution cycle" }, { status: 500 });
   }

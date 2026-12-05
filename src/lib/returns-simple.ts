@@ -112,6 +112,7 @@ export async function postSimpleReturnEffects(
     description: `${isSale ? "رد مبلغ مرتجع مبيعات" : "رد مبلغ مرتجع مشتريات"} (${ret.returnNumber || ref})`,
     partyType: "SETTLEMENT",
     settlementId: settlement.id,
+    returnTransactionId: ret.id,
     createdBy: actorId,
     skipSideEffects: true,
     allowNegativeOverride: true,

@@ -764,7 +764,7 @@ export default function ReturnsPage() {
                     return (
                       <option key={invoice.id} value={invoice.id}>
                         {invoiceNumberLabel(invoice)}
-                        {date ? ` — ${new Date(date).toLocaleDateString("ar-EG")}` : ""}
+                        {date ? ` — ${new Date(date).toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo" })}` : ""}
                         {invoice.total != null ? ` — ${Number(invoice.total).toLocaleString("ar-EG")} ج.م` : ""}
                       </option>
                     );

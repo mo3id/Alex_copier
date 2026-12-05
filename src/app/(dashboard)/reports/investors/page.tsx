@@ -1,15 +1,293 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
 import { dateFormatter, moneyFormatter, numberFormatter } from "@/components/reports/format";
+import { usePermissions } from "@/components/PermissionsProvider";
+import { useToast } from "@/components/UIProvider";
+import { notifyDataChanged } from "@/lib/data-events";
+import { getEgyptDateTimeLocal } from "@/lib/datetime";
+import { Plus, Save, X } from "lucide-react";
 
 interface Row {
   id: string;
   cycleDate: string;
   totalProfit: number;
   distributions: Array<{ investor: string; ownershipPct: number; amount: number }>;
+}
+
+interface InvestorOption {
+  id: string;
+  name: string;
+  companyId: string | null;
+  ownershipPct: number | null;
+  isActive: boolean;
+  company?: { id: string; name: string; nameAr?: string | null } | null;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * The distribution API computes percentages server-side; this form is only the
+ * missing screen around it. It previews the same split so the person can see
+ * the unallocated remainder (ownership below 100%) before saving.
+ */
+function DistributionForm() {
+  const { t, locale } = useI18n();
+  const { canAct } = usePermissions();
+  const { success: toastSuccess, error: toastError } = useToast();
+  const canAdd = canAct("investors", "add");
+
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [investors, setInvestors] = useState<InvestorOption[]>([]);
+  const [companyId, setCompanyId] = useState("");
+  const [totalProfit, setTotalProfit] = useState("");
+  const [cycleDate, setCycleDate] = useState(() => getEgyptDateTimeLocal().slice(0, 10));
+  const [notes, setNotes] = useState("");
+
+  useEffect(() => {
+    if (!open || investors.length > 0) return;
+    let cancelled = false;
+    setLoading(true);
+    fetch("/api/investors", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: InvestorOption[]) => {
+        if (!cancelled) setInvestors(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (!cancelled) toastError(t("common.error"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Intentionally keyed on the panel and the first load only: the toast helpers
+    // and t() can be new function identities on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, investors.length]);
+
+  const companies = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const investor of investors) {
+      if (!investor.companyId) continue;
+      if (!map.has(investor.companyId)) {
+        map.set(investor.companyId, investor.company?.nameAr || investor.company?.name || investor.companyId);
+      }
+    }
+    return Array.from(map, ([id, name]) => ({ id, name }));
+  }, [investors]);
+
+  const activeInvestors = useMemo(
+    () => investors.filter((investor) => investor.companyId === companyId && investor.isActive),
+    [investors, companyId],
+  );
+  const ownershipTotal = round2(
+    activeInvestors.reduce((sum, investor) => sum + (investor.ownershipPct ?? 0), 0),
+  );
+  const profit = Number(totalProfit) || 0;
+  const preview = useMemo(() => {
+    const shares = activeInvestors.map((investor) => ({
+      id: investor.id,
+      name: investor.name,
+      ownershipPct: investor.ownershipPct ?? 0,
+      amount: round2((profit * (investor.ownershipPct ?? 0)) / 100),
+    }));
+    const allocated = round2(shares.reduce((sum, share) => sum + share.amount, 0));
+    const fullyOwned = Math.abs(ownershipTotal - 100) < 0.0001;
+    if (fullyOwned && shares.length > 0) {
+      shares[shares.length - 1].amount = round2(shares[shares.length - 1].amount + round2(profit - allocated));
+    }
+    return { shares, unallocated: fullyOwned ? 0 : round2(profit - allocated), fullyOwned };
+  }, [activeInvestors, profit, ownershipTotal]);
+
+  const invalidOwnership = ownershipTotal > 100.0001;
+  const canSubmit = companyId !== "" && profit > 0 && ownershipTotal > 0 && !invalidOwnership && !saving;
+
+  const reset = () => {
+    setCompanyId("");
+    setTotalProfit("");
+    setCycleDate(getEgyptDateTimeLocal().slice(0, 10));
+    setNotes("");
+  };
+
+  const submit = async () => {
+    if (!canSubmit) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/investors/distributions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          totalProfit: profit,
+          cycleDate,
+          notes: notes.trim() || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(data.error || t("common.error"));
+        return;
+      }
+      toastSuccess(t("common.savedSuccessfully"));
+      notifyDataChanged(["investors"]);
+      setOpen(false);
+      reset();
+    } catch {
+      toastError(t("common.error"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!canAdd) return null;
+
+  return (
+    <div className="mb-4">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
+      >
+        {open ? <X size={16} /> : <Plus size={16} />}
+        {t("reports.distributeProfit")}
+      </button>
+
+      {open && (
+        <div className="mt-3 rounded-2xl border border-violet-200 bg-violet-50/60 p-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+            <label className="space-y-1 text-xs font-semibold text-slate-700">
+              <span>{t("common.company")}</span>
+              <select
+                value={companyId}
+                onChange={(event) => setCompanyId(event.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+              >
+                <option value="">{t("common.selectOption")}</option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-xs font-semibold text-slate-700">
+              <span>{t("reports.totalProfit")}</span>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={totalProfit}
+                onChange={(event) => setTotalProfit(event.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            <label className="space-y-1 text-xs font-semibold text-slate-700">
+              <span>{t("reports.cycleDate")}</span>
+              <input
+                type="date"
+                value={cycleDate}
+                onChange={(event) => setCycleDate(event.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            <label className="space-y-1 text-xs font-semibold text-slate-700">
+              <span>{t("common.notes")}</span>
+              <input
+                type="text"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
+              />
+            </label>
+          </div>
+
+          {loading ? (
+            <p className="mt-3 text-sm text-slate-500">{t("common.loading")}</p>
+          ) : companyId ? (
+            <div className="mt-3 overflow-x-auto rounded-xl border border-violet-200 bg-white">
+              <div className="flex items-center justify-between border-b border-violet-100 px-3 py-2 text-xs font-semibold text-slate-600">
+                <span>{t("reports.distributionPreview")}</span>
+                <span>
+                  {t("reports.ownershipTotal")}: {numberFormatter(ownershipTotal, locale)}%
+                </span>
+              </div>
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-xs text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2 text-start">{t("reports.investor")}</th>
+                    <th className="px-3 py-2 text-end">{t("reports.ownershipPct")}</th>
+                    <th className="px-3 py-2 text-end">{t("reports.amount")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {preview.shares.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="px-3 py-3 text-center text-slate-500">
+                        {t("common.noData")}
+                      </td>
+                    </tr>
+                  ) : (
+                    preview.shares.map((share) => (
+                      <tr key={share.id} className="border-t border-slate-100">
+                        <td className="px-3 py-2">{share.name}</td>
+                        <td className="px-3 py-2 text-end">{numberFormatter(share.ownershipPct, locale)}%</td>
+                        <td className="px-3 py-2 text-end">{moneyFormatter(share.amount, locale)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+                {!preview.fullyOwned && (
+                  <tfoot className="bg-amber-50 text-amber-800">
+                    <tr>
+                      <td colSpan={2} className="px-3 py-2 text-xs font-semibold">
+                        {t("reports.unallocatedProfit")}
+                      </td>
+                      <td className="px-3 py-2 text-end font-bold">{moneyFormatter(preview.unallocated, locale)}</td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+              {invalidOwnership && (
+                <p className="border-t border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                  {t("reports.ownershipTotal")}: {numberFormatter(ownershipTotal, locale)}% &gt; 100%
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                reset();
+              }}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600"
+            >
+              {t("common.cancel")}
+            </button>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!canSubmit}
+              className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Save size={15} />
+              {t("common.save")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function InvestorDistributionPage() {
@@ -66,16 +344,19 @@ export default function InvestorDistributionPage() {
   );
 
   return (
-    <ReportView<Row>
-      endpoint="/api/reports/investors"
-      title={t("reports.investorDistribution")}
-      filename="investor-distribution"
-      columns={columns}
-      summary={summary}
-      dateOf={(r) => r.cycleDate}
-      refreshDeps={["investors"]}
-      searchPlaceholder={`${t("common.search")} ${t("reports.investor")}...`}
-      searchFields={(r) => [r.cycleDate, ...r.distributions.map((d) => d.investor)]}
-    />
+    <div>
+      <DistributionForm />
+      <ReportView<Row>
+        endpoint="/api/reports/investors"
+        title={t("reports.investorDistribution")}
+        filename="investor-distribution"
+        columns={columns}
+        summary={summary}
+        dateOf={(r) => r.cycleDate}
+        refreshDeps={["investors"]}
+        searchPlaceholder={`${t("common.search")} ${t("reports.investor")}...`}
+        searchFields={(r) => [r.cycleDate, ...r.distributions.map((d) => d.investor)]}
+      />
+    </div>
   );
 }

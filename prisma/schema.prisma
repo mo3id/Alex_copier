@@ -874,6 +874,7 @@ model ReturnTransaction {
   supplier          Supplier?          @relation(fields: [supplierId], references: [id])
   product           Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
   settlement        Settlement?
+  treasuryTransactions TreasuryTransaction[]
 }
 
 model SparePartCustody {
@@ -1613,6 +1614,10 @@ model TreasuryTransaction {
   supplierPaymentId     String?             @unique
   purchaseOrderId       String?
   settlementId          String?             @unique
+  // Explicit link from a return refund/reversal voucher back to the return.
+  // Text search on the description used to be the only link, which broke as
+  // soon as a return had no number and matched another one by prefix.
+  returnTransactionId   String?
   workshopBookId        String?
   transferGroupId       String?
   reversedTransactionId String?             @unique
@@ -1643,6 +1648,7 @@ model TreasuryTransaction {
   supplierPayment SupplierPayment? @relation(fields: [supplierPaymentId], references: [id], onDelete: SetNull)
   purchaseOrder   PurchaseOrder?   @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
   settlement      Settlement?      @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  returnTransaction ReturnTransaction? @relation(fields: [returnTransactionId], references: [id], onDelete: SetNull)
   createdByUser   User             @relation("TreasuryTxCreatedBy", fields: [createdBy], references: [id])
   postedByUser    User?            @relation("TreasuryTxPostedBy", fields: [postedBy], references: [id])
 
@@ -1657,6 +1663,7 @@ model TreasuryTransaction {
   @@index([advanceId])
   @@index([loanId])
   @@index([purchaseOrderId])
+  @@index([returnTransactionId])
 }
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•

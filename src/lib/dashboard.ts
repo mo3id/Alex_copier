@@ -82,7 +82,7 @@ export function buildCompanyPerformance(
       id: company.id,
       name: company.nameAr || company.name,
       // Net of trade-in value: a 300 invoice with a 200 machine taken back is 100 of sales.
-      sales: Math.max(0, (finance?.sales._sum.total ?? 0) - (finance?.sales._sum.tradeInTotal ?? 0)),
+      sales: (finance?.sales._sum.total ?? 0) - (finance?.sales._sum.tradeInTotal ?? 0),
       purchases: finance?.purchases._sum.total ?? 0,
       expenses: finance?.expenses._sum.amount ?? 0,
       collected: finance?.collections ?? 0,
@@ -152,6 +152,7 @@ export type AlertKind =
   | "UNASSIGNED_REQUESTS"
   | "OVERDUE_INSTALLMENTS"
   | "CONTRACTS_EXPIRING"
+  | "CONTRACTS_EXPIRED"
   | "LOW_STOCK"
   | "NEGATIVE_STOCK";
 
@@ -207,6 +208,8 @@ export function buildAlerts(input: {
   unassignedRequests: number;
   overdueInstallments: { count: number; totalAmount: number };
   expiringContracts: ExpiringContract[];
+  /** Active contracts whose end date has already passed. */
+  expiredContracts?: number;
   lowStockItems?: number;
   negativeStockItems?: number;
 }): DashboardAlert[] {
@@ -236,6 +239,14 @@ export function buildAlerts(input: {
   }
   if (input.unassignedRequests > 0) {
     alerts.push({ kind: "UNASSIGNED_REQUESTS", severity: "MEDIUM", href: "/service-requests?scope=unassigned", count: input.unassignedRequests });
+  }
+  if ((input.expiredContracts ?? 0) > 0) {
+    alerts.push({
+      kind: "CONTRACTS_EXPIRED",
+      severity: "HIGH",
+      href: "/contracts?filter=expired",
+      count: input.expiredContracts ?? 0,
+    });
   }
   if (input.expiringContracts.length > 0) {
     alerts.push({
