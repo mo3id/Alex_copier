@@ -134,17 +134,17 @@ Commits: `9f94ab9` (T1/T2/T9) and `a4fbfa0` (T3-T8, T10, T12). Branch `qa-fixes-
 |---|---|---|---|---|---|
 | T1 over-refund / stuck negative balance | done (code) + decision | approval now refunds only the unpaid part of the invoice to the customer balance and pays the rest as cash; previous approved returns are subtracted once, so a second return cannot refund twice. Dashboard netting not done — see decision D1 | pass | pass | pass |
 | T2 approved return that is undone | done | new status REVERSED (migration 20261205130000), reject-from-APPROVED and delete both restore only the debt part and reverse the cash voucher by return/order number | pass | pass | pass |
-| T3 investor delete with posted treasury | done | DELETE returns 400 with count + total in Arabic when POSTED movements exist; the confirm dialog states the count and total before the attempt | pass | pass | pass |
+| T3 investor delete with posted treasury | done | DELETE returns 400 with count + total in Arabic when POSTED movements exist; the confirm dialog states the count and total before the attempt. Creating an investor with capital still posts a receipt voucher, now explicit: a checkbox (on by default) lets him skip it for historical capital that never entered the treasury | pass | pass | pass |
 | T4 distribution company + validation | done (see D2) | companyId required and validated, investors filtered by company, totalProfit > 0, ownership sum <= 100; cycle itself has no companyId column | pass | pass | pass |
-| T5 sales-employee permissions | partial | workshop movements answered 401 to a signed-in user without access (guard asked the page guard twice) — now 403; /api/customers limited to the user's company through the company ledger; delete action on /sales hidden without `sales:delete`. Not done: invoice-dialog product picker check, /unauthorized wording | pass | pass | pass |
+| T5 sales-employee permissions | done | workshop movements answer 403 for a signed-in user without access; /api/customers limited to the user's company through the company ledger; the inventory catalog (source of every product picker, including the new-invoice dialog) is scoped to the user's company; delete on /sales hidden without `sales:delete`; /unauthorized wording aligned | pass | pass | pass |
 | T6 expense edit category | done | shared/system categories (no companyId, e.g. مصروفات خزينة) stay in the form, the record's own category is prepended so the select never opens blank, missing category says "الفئة مطلوبة", save already refreshes via fetchData | pass | pass | pass |
 | T7 workshop "بيع" movement | done (see D3) | warning under the type select: no stock, no invoice, no treasury; delete icon has title and aria-label | pass | pass | pass |
-| T8 CSV/Excel export | partial | formula-injection guard in escapeField (leading ' for = + - @ tab CR, plain numbers untouched) with a test. Not done: Cairo-timezone dates (32 call sites across pages), extra sales columns, header i18n. No xlsx library in the project, so a real .xlsx is not available without adding a dependency | pass | pass | pass |
-| T9 raw cuids in descriptions | done (returns only) | return refund and reversal descriptions use the return/order number. `src/lib/returns-simple.ts` and the English "Sales return refund" strings are untouched | pass | pass | pass |
+| T8 CSV/Excel export | done except real xlsx | formula-injection guard with a test; export dates and date defaults now use Cairo time, so a file exported after midnight no longer shows the previous day; the sales export gained trade-in discount, tax, net, paid and remaining columns, with their labels in ar/en. No spreadsheet library in the project, so the file is still CSV named as Excel | pass | pass | pass |
+| T9 raw cuids in descriptions | done | return refund and reversal descriptions use the return/order number; the sale edit/delete reversal reasons and the sales refund voucher use the SO reference; `returns-simple.ts` writes Arabic and the reversal reason is Arabic | pass | pass | pass |
 | T10 Arabic 404 | done | `src/app/(dashboard)/not-found.tsx` inside the dashboard group | pass | pass | pass |
-| T11 unified ar-EG number formatting | not done | needs a helper plus a sweep of every table and card; no behaviour change, so it waits for a dedicated pass | — | — | — |
+| T11 unified ar-EG number formatting | done | one helper (`src/lib/format-number.ts`); 68 bare `toLocaleString()` calls in 13 screens now go through `formatNumberAr`, so payroll reads Arabic-Indic digits like treasury, expenses and returns | pass | pass | pass |
 | T12 Arabic-only error text | done | error dialog hides the English block in the Arabic UI; error-reports list shows the Arabic line only | pass | pass | pass |
-| T13 small UI items | partial (4 of 6) | done: Escape closes every FormModal (invoice details, statements); the return form's help text no longer claims debt-only for a cash invoice; the investor list refetches right after save instead of waiting for the poll; the invoice details summary already shows the "خصم استبدال" line next to the total and paid amount. Not done: date direction in the returns add picker (the only date there renders through DateTimeCell, which is already dir="ltr", so the reversed text is somewhere I could not place without seeing it again), and the cancelled wording per record type | pass | pass | pass |
+| T13 small UI items | done (5 of 6) | Escape closes every FormModal; the return form's help text is conditional on cash vs credit; the investor list refetches right after save; the invoice summary already shows "خصم استبدال"; the payroll cancelled label now reads "ملغاة / ملغي" so it fits both a reward and a penalty. Open: the reversed date in the returns add picker — the only date on that screen renders through DateTimeCell, which already forces left-to-right | pass | pass | pass |
 
 Known failing test on base (not from this branch): `tests/api/returns-simple.test.ts` "records a new sale return as pending".
 
@@ -155,3 +155,15 @@ Known failing test on base (not from this branch): `tests/api/returns-simple.tes
 - **D3 — the workshop "بيع" option stays, with a warning.** Removing it would strand rows already saved with that type and break the type filter. The warning says plainly that nothing is posted.
 - **D4 — CSV only for exports.** The project has no spreadsheet library. Adding one is a dependency decision for him.
 - **D5 — investor delete is blocked, not cascaded.** Posted treasury rows are accounting records; cascading would erase them. The message tells him to deactivate instead.
+
+### Round 10 follow-up (branch round-10, cut from main)
+
+The five round-10 commits were cherry-picked onto a branch cut from current main, and the remaining items were finished there.
+
+| Item | Status | Notes |
+|---|---|---|
+| Investor overpayment | done | The API now refuses a payment above the investor's due balance with 409 `ADVANCE_CONFIRMATION_REQUIRED` unless the caller sends `confirmAdvance`; the payment dialog sends it only after the user accepts the advance confirmation. Test added. |
+| Money-risk tests | done | legacy return with no returnNumber reverses to REVERSED without crashing; an earlier approved return is counted once so the debt is not refunded twice (1000 invoice, 400 paid, 200 already returned, 500 returned -> 400 to debt, 100 cash); investor payment refusal test |
+| T6 expenses list refresh | verified already fixed on main | the save handler updates the row from the response and then awaits fetchData(), so the edited row no longer keeps its old value |
+| T10 Arabic 404 | already fixed on main in round 9 | main already had `(dashboard)/not-found.tsx`; the duplicate was dropped in the cherry-pick |
+| returns-simple failing test | not a real failure on round-10 | it passes on main; the old branch was behind |
