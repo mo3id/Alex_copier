@@ -124,6 +124,7 @@ async function GET__raw() {
       engineerAssigned,
       overdueInstallmentAggregate,
       expiringContracts,
+      expiringCount,
       expiredContracts,
       lowStockItems,
       negativeStockItems,
@@ -195,6 +196,13 @@ async function GET__raw() {
         select: { id: true, contractNumber: true, endDate: true, customer: { select: { name: true } } },
       }),
       prisma.contract.count({
+        where: {
+          status: "ACTIVE",
+          endDate: { gte: todayStart, lte: expiryLimit },
+          ...companyFilter,
+        },
+      }),
+      prisma.contract.count({
         where: { status: "ACTIVE", endDate: { lt: todayStart }, ...companyFilter },
       }),
       // Low = above zero and at or below the item's own minimum (default 5).
@@ -236,7 +244,7 @@ async function GET__raw() {
       companies.map(async (company) => {
         const [sales, purchases, expenses, collectionTxs, openRequests, icSold, icBought] = await Promise.all([
           prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true, tradeInTotal: true } }),
-          prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true } }),
+          prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true, shippingCost: true } }),
           prisma.expense.aggregate({ where: { companyId: company.id, date: { gte: monthStart } }, _sum: { amount: true } }),
           prisma.treasuryTransaction.findMany({
             where: {
@@ -276,7 +284,7 @@ async function GET__raw() {
           : [];
         financeByCompany[company.id] = {
           sales: { _sum: { total: (sales._sum.total ?? 0) + (icSold._sum.total ?? 0), tradeInTotal: sales._sum.tradeInTotal ?? 0 } },
-          purchases: { _sum: { total: (purchases._sum.total ?? 0) + (icBought._sum.total ?? 0) } },
+          purchases: { _sum: { total: (purchases._sum.total ?? 0) + (purchases._sum.shippingCost ?? 0) + (icBought._sum.total ?? 0) } },
           expenses,
           collections: computeConfirmedCollections(collectionTxs, reversedIds),
           openRequests,
@@ -314,6 +322,7 @@ async function GET__raw() {
           totalAmount: overdueInstallmentAggregate._sum.amount ?? 0,
         },
         expiringContracts: buildExpiringContracts(expiringContracts, now),
+        expiringCount,
         expiredContracts,
         lowStockItems,
         negativeStockItems,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -55,6 +56,8 @@ const emptyForm = {
 };
 
 export default function CompaniesPage() {
+  const { data: session } = useSession();
+  const isGeneralManager = (session?.user as { role?: string } | undefined)?.role === "GENERAL_MANAGER";
   const { t, dir } = useI18n();
   const router = useRouter();
 
@@ -90,6 +93,7 @@ export default function CompaniesPage() {
   }, []);
 
   useEffect(() => {
+    if (!isGeneralManager) return;
     let cancelled = false;
     fetch("/api/data-reset", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))

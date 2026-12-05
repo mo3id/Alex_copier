@@ -255,7 +255,7 @@ export function buildAlerts(input: {
     alerts.push({
       kind: "CONTRACTS_EXPIRING",
       severity: "MEDIUM",
-      href: "/contracts",
+      href: "/contracts?filter=expiring",
       count: totalExpiring,
       details: input.expiringContracts.slice(0, 5),
     });

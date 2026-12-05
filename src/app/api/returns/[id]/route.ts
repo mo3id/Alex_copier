@@ -351,15 +351,15 @@ async function PUT__raw(
                 where: { salesOrderId: order.id, id: { not: id }, status: { in: ["APPROVED", "COMPLETED"] } },
                 _sum: { total: true },
               });
-              const unpaid = Math.max(
+              const nonCashPool = Math.max(
                 0,
-                (order.total ?? 0) - (order.paidAmount ?? 0) - (order.creditUsed ?? 0) - (previous._sum.total ?? 0),
+                (order.total ?? 0) - (order.paidAmount ?? 0) - (previous._sum.total ?? 0),
               );
-              refundToDebt = Math.min(existing.total, unpaid);
+              refundToDebt = Math.min(existing.total, nonCashPool);
             }
             const refundCash = Math.round((existing.total - refundToDebt) * 100) / 100;
             refundToDebt = Math.round(refundToDebt * 100) / 100;
-            if (refundCash > 0 && existing.customerId) {
+            if (refundCash > 0) {
               const treasury = await ensureDefaultTreasury(tx, existing.companyId);
               const orderRef = order ? ` — فاتورة ${displayOrderReference(order.id, "SO")}` : "";
               await postTreasuryTransaction(tx, {
@@ -369,8 +369,8 @@ async function PUT__raw(
                 voucherType: "PAYMENT",
                 amount: refundCash,
                 description: `رد مبلغ مرتجع مبيعات ${existing.returnNumber ?? ""}${orderRef}`.replace(/\s+/g, " ").trim(),
-                partyType: "CUSTOMER",
-                customerId: existing.customerId,
+                partyType: existing.customerId ? "CUSTOMER" : "OTHER",
+                customerId: existing.customerId ?? undefined,
                 returnTransactionId: existing.id,
                 createdBy: actor.id,
                 skipSideEffects: true,
