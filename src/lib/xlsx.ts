@@ -34,7 +34,14 @@ function columnName(index: number): string {
 }
 
 function isPlainNumber(value: string): boolean {
-  return /^-?\d+(\.\d+)?$/.test(value.trim());
+  const text = value.trim();
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return false;
+  // Codes such as "00123" or phone numbers keep their leading zeros, and digit
+  // strings beyond 15 digits would lose precision as a number: keep both as text.
+  const digits = text.replace(/^-/, "").split(".")[0];
+  if (digits.length > 1 && digits.startsWith("0")) return false;
+  if (text.replace(/\D/g, "").length > 15) return false;
+  return true;
 }
 
 function sheetXml(headers: string[], rows: string[][]): string {

@@ -31,4 +31,14 @@ describe("real xlsx export", () => {
     expect(sheet).toContain("=1+1");
     expect(sheet).not.toContain("<f>");
   });
+
+  it("keeps leading-zero codes and very long digit strings as text", () => {
+    const bytes = buildXlsx(["h"], [["00123"], ["01001234567"], ["1234567890123456789"], ["-12.50"], ["0.5"]]);
+    const sheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
+    expect(sheet).not.toContain("<v>00123</v>");
+    expect(sheet).not.toContain("<v>01001234567</v>");
+    expect(sheet).not.toContain("<v>1234567890123456789</v>");
+    expect(sheet).toContain("<v>-12.50</v>");
+    expect(sheet).toContain("<v>0.5</v>");
+  });
 });
