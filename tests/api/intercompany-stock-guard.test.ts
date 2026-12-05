@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => {
     customerPayment: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     returnTransaction: { findMany: vi.fn() },
     journalEntry: { create: vi.fn(), deleteMany: vi.fn() },
+    treasuryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
     installment: { deleteMany: vi.fn() },
     account: { findFirst: vi.fn() },
     // Source company's negative-stock policy, read inside the transaction.

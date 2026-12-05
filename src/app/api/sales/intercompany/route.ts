@@ -4,6 +4,8 @@ import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { internalCashAmount, postInterCompanyTreasury } from "@/lib/intercompany-treasury";
+import { TreasuryError } from "@/lib/treasury";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
   computeCreditSplit,
@@ -90,6 +92,9 @@ async function POST__raw(request: Request) {
       discountType,
       notes,
       items,
+      fromTreasuryId,
+      toTreasuryId,
+      confirmNegativeTreasury,
     } = body;
 
     if (
@@ -103,11 +108,11 @@ async function POST__raw(request: Request) {
     for (const item of items as InterItem[]) {
       if (
         !item.productId || !Number.isInteger(item.quantity) || item.quantity <= 0 ||
-        !Number.isFinite(item.internalPrice) || item.internalPrice < 0 ||
+        !Number.isFinite(item.internalPrice) || item.internalPrice <= 0 ||
         !Number.isFinite(item.customerPrice) || item.customerPrice < 0 ||
         !Number.isFinite(Number(item.costPrice ?? 0)) || Number(item.costPrice ?? 0) < 0
       ) {
-        return NextResponse.json({ error: "بنود البيع الداخلي غير صالحة", code: "INVALID_INTERCOMPANY_ITEMS" }, { status: 400 });
+        return NextResponse.json({ error: "بنود البيع الداخلي غير صالحة: سعر الشراء الداخلي لا يمكن أن يكون صفرًا أو أقل", code: "INVALID_INTERCOMPANY_ITEMS" }, { status: 400 });
       }
     }
 
@@ -406,6 +411,18 @@ async function POST__raw(request: Request) {
         },
       });
 
+      // الدفع الداخلي بين الشركتين يمر على الخزينة (صرف من الوجهة واستلام في المصدر)
+      await postInterCompanyTreasury(tx, {
+        invoiceNumber,
+        fromCompanyId,
+        toCompanyId,
+        amount: internalCashAmount(internalPaymentMethod, internalPaidAmount, internalTotal),
+        actorId: actor.id,
+        fromTreasuryId: typeof fromTreasuryId === "string" && fromTreasuryId ? fromTreasuryId : null,
+        toTreasuryId: typeof toTreasuryId === "string" && toTreasuryId ? toTreasuryId : null,
+        confirmNegativeTreasury: confirmNegativeTreasury === true,
+      });
+
       const finalOrder = await tx.salesOrder.findUnique({
         where: { id: order.id },
         include: {
@@ -446,6 +463,9 @@ async function POST__raw(request: Request) {
     }
     if (error instanceof Error && error.message === "WAREHOUSE_NOT_FOUND") {
       return NextResponse.json({ error: "المستودع الرئيسي غير موجود لإحدى الشركتين", code: "WAREHOUSE_NOT_FOUND" }, { status: 400 });
+    }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     return errorResponse(error);
   }

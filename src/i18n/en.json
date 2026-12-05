@@ -129,7 +129,7 @@
       "UNASSIGNED_REQUESTS": "Requests not assigned to a technician",
       "OVERDUE_INSTALLMENTS": "Overdue installments",
       "CONTRACTS_EXPIRING": "Contracts expiring within 30 days",
-      "LOW_STOCK": "Low stock",
+      "LOW_STOCK": "Low stock (1 up to the item minimum, default 5)",
       "NEGATIVE_STOCK": "Negative stock balances"
     }
   },
@@ -302,6 +302,7 @@
     "documentNumber": "Return number",
     "salesReturns": "Sales Returns",
     "purchaseReturns": "Purchase Returns",
+    "rejectedReturns": "Rejected returns",
     "totalValue": "Total Value",
     "searchPlaceholder": "Search by customer, order number, or product...",
     "typeFilter": "Return type",
@@ -820,6 +821,8 @@
     },
     "negative": "Negative balance",
     "negativeShort": "Negative",
+    "showLowOnly": "Low stock only (1 to minimum)",
+    "showOutOnly": "Out of stock only",
     "negativeBadge": "Deficit",
     "showNegativeOnly": "Negative balances only",
     "negativeEmpty": "No items below zero — every balance is positive",
@@ -1171,7 +1174,7 @@
     "negativeStockShortage": "Shortage",
     "negativeStockValue": "Cost to cover",
     "negativeStockEmpty": "No negative balances — every item is fully covered",
-    "negativeStockEmptyHint": "This list can only fill up once “Allow sales with insufficient stock” is on in the inventory settings.",
+    "negativeStockEmptyHint": "This list shows items whose balance is below zero. Negative balances are only recorded when selling beyond available stock is enabled in inventory settings.",
     "allReports": "All reports",
     "browseReports": "Pick a report to see its full detail and export it.",
     "reportsOverview": "Overview"

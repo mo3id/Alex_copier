@@ -19,13 +19,14 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { stockLevel } from "@/lib/stock-level";
 
 interface InventoryItem {
   id: string;
   productId: string;
   warehouseId: string;
   quantity: number;
-  product?: { id: string; name: string; sku?: string | null; productType: string };
+  product?: { id: string; name: string; sku?: string | null; productType: string; minStock?: number | null };
   warehouse?: { id: string; name: string; companyId?: string };
 }
 interface Warehouse { id: string; name: string; companyId?: string; }
@@ -60,11 +61,15 @@ export default function InventoryPage() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const urlParams = useUrlParams(["q"]);
+  const urlParams = useUrlParams(["q", "filter"]);
   const [search, setSearchInput] = useSearchWithDefault(urlParams.q ?? "");
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
-  const [negativeOnly, setNegativeOnly] = useState(false);
+  // "" | "low" | "out" | "negative"; the dashboard alert links here with ?filter=low.
+  const [stockFilterOverride, setStockFilterOverride] = useState<string | null>(null);
+  const stockFilter = stockFilterOverride ?? (["low", "out", "negative"].includes(urlParams.filter ?? "") ? (urlParams.filter as string) : "");
+  const setStockFilter = (value: string) => setStockFilterOverride(value);
+  const negativeOnly = stockFilter === "negative";
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<StockMovementForm>({
     warehouseId: "",
@@ -87,7 +92,7 @@ export default function InventoryPage() {
         (!warehouseFilter || item.warehouseId === warehouseFilter) &&
         // A deficit is a real balance, so it is filtered on like any other
         // quantity rather than being hidden behind "out of stock".
-        (!negativeOnly || (item.quantity || 0) < 0) &&
+        (!stockFilter || stockLevel(item.quantity || 0, item.product?.minStock) === stockFilter) &&
         (matchesQuery(item.product?.name, search) ||
           matchesQuery(item.product?.sku, search) ||
           matchesQuery(item.warehouse?.name, search))
@@ -206,7 +211,7 @@ export default function InventoryPage() {
           <p className="text-sm leading-6 text-rose-800">{t("inventory.negativeHint")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={() => { setNegativeOnly(true); setPage(1); }}
+              onClick={() => { setStockFilter("negative"); setPage(1); }}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-rose-700"
             >
               <TrendingDown size={14} />{t("inventory.showNegativeOnly")}
@@ -340,14 +345,28 @@ export default function InventoryPage() {
           </div>
           <FilterSelect value={warehouseFilter} onChange={(v) => { setWarehouseFilter(v); setPage(1); }} options={warehouses.map((w) => ({ value: w.id, label: w.name }))} allLabel={`${t("inventory.warehouse")} — ${t("common.all")}`} className="md:w-44" />
           <button
-            onClick={() => { setNegativeOnly(!negativeOnly); setPage(1); }}
+            onClick={() => { setStockFilter(negativeOnly ? "" : "negative"); setPage(1); }}
             aria-pressed={negativeOnly}
             className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${negativeOnly ? "border-rose-300 bg-rose-100 text-rose-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
           >
             <TrendingDown size={15} />{t("inventory.showNegativeOnly")}
           </button>
-          {(search !== "" || warehouseFilter !== "" || companyFilter !== "" || negativeOnly) && (
-            <button onClick={() => { setSearchInput(null); setWarehouseFilter(""); setCompanyFilter(""); setNegativeOnly(false); }} className="text-sm text-slate-500 underline transition hover:text-slate-700">
+          <button
+            onClick={() => { setStockFilter(stockFilter === "low" ? "" : "low"); setPage(1); }}
+            aria-pressed={stockFilter === "low"}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${stockFilter === "low" ? "border-orange-300 bg-orange-100 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+          >
+            <AlertTriangle size={15} />{t("inventory.showLowOnly")}
+          </button>
+          <button
+            onClick={() => { setStockFilter(stockFilter === "out" ? "" : "out"); setPage(1); }}
+            aria-pressed={stockFilter === "out"}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium transition ${stockFilter === "out" ? "border-slate-400 bg-slate-200 text-slate-900" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}
+          >
+            <Package size={15} />{t("inventory.showOutOnly")}
+          </button>
+          {(search !== "" || warehouseFilter !== "" || companyFilter !== "" || stockFilter !== "") && (
+            <button onClick={() => { setSearchInput(null); setWarehouseFilter(""); setCompanyFilter(""); setStockFilter(""); }} className="text-sm text-slate-500 underline transition hover:text-slate-700">
               {t("common.resetFilters")}
             </button>
           )}

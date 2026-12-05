@@ -3,13 +3,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { canViewPage } from "@/lib/permissions-server";
-import { LOW_STOCK_THRESHOLD } from "@/lib/notifications";
+import { stockLevel } from "@/lib/stock-level";
+
+// Upper bound used only to limit the DB read; the per-item minimum decides.
+const LOW_STOCK_THRESHOLD_MAX = 1_000_000;
 import {
   OPEN_REQUEST_STATUSES,
   buildAlerts,
   buildCompanyPerformance,
   buildEngineerWorkload,
   buildExpiringContracts,
+  computeConfirmedCollections,
   machinesInService,
   toRecentRequestViews,
   type CompanyFinanceRaw,
@@ -119,7 +123,8 @@ async function GET__raw() {
     ] = await Promise.all([
       prisma.company.findMany({ orderBy: { name: "asc" } }),
       prisma.machine.groupBy({ by: ["currentStatus"], _count: { _all: true } }),
-      prisma.contract.count({ where: { status: "ACTIVE" } }),
+      // A contract that has not reached its start date is not active yet.
+      prisma.contract.count({ where: { status: "ACTIVE", startDate: { lte: now } } }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses } } }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses }, priority: { in: ["URGENT", "EMERGENCY"] } } }),
       prisma.serviceRequest.count({ where: { status: { in: openStatuses }, engineerId: null } }),
@@ -157,9 +162,14 @@ async function GET__raw() {
         take: 10,
         select: { id: true, contractNumber: true, endDate: true, customer: { select: { name: true } } },
       }),
-      prisma.warehouseInventory.count({
-        where: { quantity: { lte: LOW_STOCK_THRESHOLD }, product: { isActive: true, productType: "SPARE_PART" } },
-      }),
+      // Low = above zero and at or below the item's own minimum (default 5).
+      // Zero and negative balances have their own states and alerts.
+      prisma.warehouseInventory
+        .findMany({
+          where: { quantity: { gt: 0, lte: LOW_STOCK_THRESHOLD_MAX }, product: { isActive: true } },
+          select: { quantity: true, product: { select: { minStock: true } } },
+        })
+        .then((rows) => rows.filter((row) => stockLevel(row.quantity, row.product.minStock) === "low").length),
       // No product filter: a machine in deficit matters just as much as a toner,
       // and the alert is about the balance, not the item type.
       prisma.warehouseInventory.count({ where: { quantity: { lt: 0 } } }),
@@ -180,14 +190,44 @@ async function GET__raw() {
     const financeByCompany: Record<string, CompanyFinanceRaw> = {};
     await Promise.all(
       companies.map(async (company) => {
-        const [sales, purchases, expenses, settlements, openRequests] = await Promise.all([
-          prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true } }),
+        const [sales, purchases, expenses, collectionTxs, reversals, openRequests, icSold, icBought] = await Promise.all([
+          prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true, tradeInTotal: true } }),
           prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart } }, _sum: { total: true } }),
           prisma.expense.aggregate({ where: { companyId: company.id, date: { gte: monthStart } }, _sum: { amount: true } }),
-          prisma.settlement.aggregate({ where: { companyId: company.id, status: "VERIFIED", createdAt: { gte: monthStart } }, _sum: { amount: true } }),
+          prisma.treasuryTransaction.findMany({
+            where: {
+              companyId: company.id,
+              direction: "IN",
+              voucherType: "RECEIPT",
+              status: "POSTED",
+              isDeleted: false,
+              reversedTransactionId: null,
+              transactionDate: { gte: monthStart },
+            },
+            select: {
+              id: true, direction: true, voucherType: true, status: true, amount: true, partyType: true,
+              customerPaymentId: true, contractId: true, reversedTransactionId: true, isDeleted: true,
+            },
+          }),
+          prisma.treasuryTransaction.findMany({
+            where: { companyId: company.id, reversedTransactionId: { not: null }, isDeleted: false, status: "POSTED" },
+            select: { reversedTransactionId: true },
+          }),
           prisma.serviceRequest.count({ where: { companyId: company.id, status: { in: openStatuses } } }),
+          // Internal sales: the source company sells to the destination, which books it as a purchase.
+          prisma.interCompanyInvoice.aggregate({ where: { fromCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
+          prisma.interCompanyInvoice.aggregate({ where: { toCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
         ]);
-        financeByCompany[company.id] = { sales, purchases, expenses, settlements, openRequests };
+        financeByCompany[company.id] = {
+          sales: { _sum: { total: (sales._sum.total ?? 0) + (icSold._sum.total ?? 0), tradeInTotal: sales._sum.tradeInTotal ?? 0 } },
+          purchases: { _sum: { total: (purchases._sum.total ?? 0) + (icBought._sum.total ?? 0) } },
+          expenses,
+          collections: computeConfirmedCollections(
+            collectionTxs,
+            reversals.map((r) => r.reversedTransactionId).filter((id): id is string => Boolean(id))
+          ),
+          openRequests,
+        };
       })
     );
 

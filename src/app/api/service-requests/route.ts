@@ -1,3 +1,4 @@
+import { nextDocumentNumber } from "@/lib/document-number";
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -113,11 +114,21 @@ async function POST__raw(request: Request) {
       }
     }
 
-    const requestNumber = `SR-${Date.now()}`;
+    // Sequential SR-YYYY-NNNNNN. Older time-based numbers stay as they are.
+    const requestNumber = await prisma.$transaction((tx) => nextDocumentNumber(tx, "SERVICE_REQUEST"));
 
     // Requests belong to a company; default to the actor's company.
     let companyId: string | null =
       typeof data.companyId === "string" && data.companyId !== "" ? data.companyId : null;
+    if (!companyId) {
+      // The request form has no company field, so use the customer's own company
+      // (latest contract, else latest sale) before falling back to the actor's.
+      const [lastContract, lastSale] = await Promise.all([
+        prisma.contract.findFirst({ where: { customerId }, orderBy: { createdAt: "desc" }, select: { companyId: true } }),
+        prisma.salesOrder.findFirst({ where: { customerId }, orderBy: { orderDate: "desc" }, select: { companyId: true } }),
+      ]);
+      companyId = lastContract?.companyId ?? lastSale?.companyId ?? null;
+    }
     if (!companyId) {
       companyId = (actor as { companyId?: string | null }).companyId ?? null;
     }

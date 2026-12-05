@@ -4,11 +4,14 @@ const mocks = vi.hoisted(() => ({
   requireAction: vi.fn(),
   requireAuth: vi.fn(),
   prisma: {
+    $transaction: (fn: (tx: unknown) => unknown) => fn({}),
     customer: { findUnique: vi.fn() },
     company: { findFirst: vi.fn() },
     machine: { findUnique: vi.fn() },
     customerLocation: { findUnique: vi.fn() },
     engineer: { findUnique: vi.fn() },
+    contract: { findFirst: vi.fn().mockResolvedValue(null) },
+    salesOrder: { findFirst: vi.fn().mockResolvedValue(null) },
     serviceRequest: { create: vi.fn() },
     systemSetting: { findUnique: vi.fn().mockResolvedValue({ notificationsEnabled: false }) },
   },
@@ -19,6 +22,7 @@ vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
+vi.mock("@/lib/document-number", () => ({ nextDocumentNumber: vi.fn().mockResolvedValue("SR-2026-000001") }));
 vi.mock("@/lib/notifications", () => ({
   notifyServiceRequestCreated: vi.fn().mockResolvedValue([]),
   getNotificationsEnabled: vi.fn().mockResolvedValue(false),
@@ -40,6 +44,8 @@ import { POST } from "@/app/api/service-requests/route";
 describe("service request creation (Task 2)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.prisma.contract.findFirst.mockResolvedValue(null);
+    mocks.prisma.salesOrder.findFirst.mockResolvedValue(null);
     mocks.requireAction.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER", companyId: "co1" });
     mocks.prisma.customer.findUnique.mockResolvedValue({ id: "cu1" });
     mocks.prisma.serviceRequest.create.mockResolvedValue({ id: "sr1" });
@@ -110,5 +116,17 @@ describe("service request creation (Task 2)", () => {
     expect(await missingCustomer.json()).toMatchObject({ code: "CUSTOMER_NOT_FOUND" });
 
     expect(mocks.prisma.serviceRequest.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("service request company from customer (QA7 T7)", () => {
+  it("uses the company of the customer's latest sale when none is given", async () => {
+    mocks.requireAction.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER", companyId: "co1" });
+    mocks.prisma.customer.findUnique.mockResolvedValue({ id: "cu1" });
+    mocks.prisma.contract.findFirst.mockResolvedValue(null);
+    mocks.prisma.salesOrder.findFirst.mockResolvedValue({ companyId: "co-retail" });
+    mocks.prisma.serviceRequest.create.mockResolvedValue({ id: "sr1" });
+    await POST(new Request("http://x", { method: "POST", body: JSON.stringify({ customerId: "cu1", description: "d" }) }));
+    expect(mocks.prisma.serviceRequest.create.mock.calls[0][0].data.companyId).toBe("co-retail");
   });
 });

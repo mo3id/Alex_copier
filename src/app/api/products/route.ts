@@ -1,3 +1,4 @@
+import { parseMinStock } from "@/lib/stock-level";
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -123,6 +124,11 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "قيم أسعار الشرائح غير صالحة", code: "INVALID_PRICING_TIERS" }, { status: 400 });
     }
 
+    const minStock = parseMinStock(body.minStock, "minStock" in body);
+    if (minStock === "invalid") {
+      return NextResponse.json({ error: "الحد الأدنى للمخزون يجب أن يكون رقمًا لا يقل عن صفر", code: "INVALID_MIN_STOCK" }, { status: 400 });
+    }
+
     const optionalText = (value: unknown): string | null =>
       typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 
@@ -147,6 +153,7 @@ async function POST__raw(request: Request) {
           gs1Code: optionalText(body.gs1Code),
           egsCode: optionalText(body.egsCode),
           isActive: body.isActive !== false,
+          ...(minStock !== undefined ? { minStock } : {}),
           pricingTiers: pricingTiers && Object.values(pricingTiers).some((value) => value !== null && value !== undefined) ? pricingTiers : undefined,
           ...prices.values,
         },

@@ -97,7 +97,7 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "المبلغ المدفوع غير صالح", code: "INVALID_AMOUNT_PAID" }, { status: 400 });
     }
     if (normalizedPaid > normalizedValue) {
-      return NextResponse.json({ error: "Paid amount cannot exceed the contract value", code: "PAID_AMOUNT_EXCEEDS_VALUE" }, { status: 400 });
+      return NextResponse.json({ error: "المبلغ المدفوع لا يمكن أن يزيد عن قيمة العقد", code: "PAID_AMOUNT_EXCEEDS_VALUE" }, { status: 400 });
     }
 
     const customer = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } });

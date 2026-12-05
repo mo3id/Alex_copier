@@ -4,6 +4,13 @@ import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import {
+  icTreasuryMatch,
+  internalCashAmount,
+  postInterCompanyTreasury,
+  reverseInterCompanyTreasury,
+} from "@/lib/intercompany-treasury";
+import { TreasuryError } from "@/lib/treasury";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
   computeCreditSplit,
@@ -86,6 +93,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       discountType,
       notes,
       items,
+      fromTreasuryId,
+      toTreasuryId,
+      confirmNegativeTreasury,
     } = body;
 
     if (
@@ -99,11 +109,11 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
     for (const item of items as InterItem[]) {
       if (
         !item.productId || !Number.isInteger(item.quantity) || item.quantity <= 0 ||
-        !Number.isFinite(item.internalPrice) || item.internalPrice < 0 ||
+        !Number.isFinite(item.internalPrice) || item.internalPrice <= 0 ||
         !Number.isFinite(item.customerPrice) || item.customerPrice < 0 ||
         !Number.isFinite(Number(item.costPrice ?? 0)) || Number(item.costPrice ?? 0) < 0
       ) {
-        return NextResponse.json({ error: "بنود البيع الداخلي غير صالحة", code: "INVALID_INTERCOMPANY_ITEMS" }, { status: 400 });
+        return NextResponse.json({ error: "بنود البيع الداخلي غير صالحة: سعر الشراء الداخلي لا يمكن أن يكون صفرًا أو أقل", code: "INVALID_INTERCOMPANY_ITEMS" }, { status: 400 });
       }
     }
 
@@ -186,6 +196,30 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
         throw new Error("NOT_INTERCOMPANY");
       }
 
+      // Preserve the treasuries used by the previous posting unless the edit
+      // explicitly chooses new ones (or changes the companies).
+      const liveLegs = await tx.treasuryTransaction.findMany({
+        where: {
+          description: { startsWith: icTreasuryMatch(invoice.invoiceNumber) },
+          isDeleted: false,
+          status: "POSTED",
+          reversedTransactionId: null,
+        },
+        select: { direction: true, companyId: true, treasuryId: true },
+      });
+      const existingToTreasuryId =
+        liveLegs.find((leg) => leg.companyId === toCompanyId && leg.direction === "OUT")?.treasuryId ?? null;
+      const existingFromTreasuryId =
+        liveLegs.find((leg) => leg.companyId === fromCompanyId && leg.direction === "IN")?.treasuryId ?? null;
+      const resolvedFromTreasuryId =
+        typeof fromTreasuryId === "string" && fromTreasuryId
+          ? fromTreasuryId
+          : existingFromTreasuryId;
+      const resolvedToTreasuryId =
+        typeof toTreasuryId === "string" && toTreasuryId
+          ? toTreasuryId
+          : existingToTreasuryId;
+
       const existingCustomer = await tx.customer.findUnique({ where: { id: existing.customerId! } });
 
       // Only the payments created by this internal invoice may be reversed.
@@ -243,6 +277,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       await tx.customerPayment.deleteMany({ where: icPaymentWhere });
 
       // حذف القيود المحاسبية للشركتين
+      await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
       await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
       await tx.journalEntry.deleteMany({ where: { referenceType: "SalesOrder", referenceId: orderId } });
 
@@ -525,6 +560,17 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
         },
       });
 
+      await postInterCompanyTreasury(tx, {
+        invoiceNumber: invoice.invoiceNumber,
+        fromCompanyId,
+        toCompanyId,
+        amount: internalCashAmount(internalPaymentMethod, internalPaidAmount, internalTotal),
+        actorId: actor.id,
+        fromTreasuryId: resolvedFromTreasuryId,
+        toTreasuryId: resolvedToTreasuryId,
+        confirmNegativeTreasury: confirmNegativeTreasury === true,
+      });
+
       const finalOrder = await tx.salesOrder.findUnique({
         where: { id: orderId },
         include: {
@@ -572,6 +618,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
     if (error instanceof Error && error.message.startsWith(STOCK_BLOCKED)) {
       return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لهذه الحركة", code: STOCK_BLOCKED }, { status: 409 });
     }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return errorResponse(error);
   }
 }
@@ -581,3 +630,109 @@ export const PUT = withApiErrors(PUT__raw);
 
 
 
+
+/**
+ * Delete an internal sale and undo everything it did: customer debt, the
+ * payments it created, both companies' journal entries and the stock moves
+ * (source gets the goods back, destination returns to its previous balance).
+ */
+async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const actor = await requireAction("sales", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json({ error: authed ? "ليس لديك صلاحية حذف عملية بيع" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" }, { status: authed ? 403 : 401 });
+    }
+    const { id: orderId } = await params;
+
+    await prisma.$transaction(async (tx: PrismaTx) => {
+      const existing = await tx.salesOrder.findUnique({ where: { id: orderId } });
+      if (!existing) throw new Error("ORDER_NOT_FOUND");
+      const invoice = await tx.interCompanyInvoice.findFirst({ where: { salesOrderId: orderId } });
+      if (!invoice) throw new Error("NOT_INTERCOMPANY");
+      const returnsCount = await tx.returnTransaction.count({ where: { salesOrderId: orderId } });
+      if (returnsCount > 0) throw new Error("HAS_RETURNS");
+
+      const icPaymentWhere = {
+        customerId: existing.customerId,
+        OR: [
+          { notes: { contains: `[IC] ${invoice.invoiceNumber}` } },
+          { notes: creditUsedNote(orderId) },
+          { notes: `${INTERCOMPANY_UPFRONT_NOTE} ${orderId}` },
+        ],
+      };
+      const icPayments = await tx.customerPayment.findMany({ where: icPaymentWhere, select: { amount: true } });
+      const icPaidAmount = icPayments.reduce((sum, p) => sum + Math.max(0, Number(p.amount) || 0), 0);
+      const creditUsed = Math.max(0, Number(existing.creditUsed) || 0);
+      const unpaid = existing.paymentMethod === "CASH" ? 0 : Math.max(0, Number(existing.total) - icPaidAmount);
+      const delta = unpaid + creditUsed;
+
+      if (delta > 0) {
+        const before = await tx.customer.findUnique({
+          where: { id: existing.customerId },
+          select: { totalDebt: true, remainingDebt: true },
+        });
+        await tx.customer.update({
+          where: { id: existing.customerId },
+          data: {
+            totalDebt: Math.max(0, (before?.totalDebt ?? 0) - unpaid),
+            remainingDebt: (before?.remainingDebt ?? 0) - delta,
+          },
+        });
+        await tx.customerLedger.upsert({
+          where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
+          update: { balance: { decrement: delta } },
+          create: { customerId: existing.customerId, companyId: existing.companyId, balance: -delta },
+        });
+      }
+      await tx.customerPayment.deleteMany({ where: icPaymentWhere });
+
+      await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
+      await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
+      await tx.journalEntry.deleteMany({ where: { referenceType: "SalesOrder", referenceId: orderId } });
+
+      // Give back first (source OUT, destination SALE_OUT), then take away the
+      // destination IN, so the destination never dips below zero mid-way.
+      const movements = await tx.stockMovement.findMany({ where: { referenceId: orderId } });
+      const addsBack = (type: string) => type === "SALE_OUT" || type === "INTER_COMPANY_OUT";
+      const ordered = [...movements].sort((a, b) => Number(addsBack(b.movementType)) - Number(addsBack(a.movementType)));
+      for (const m of ordered) {
+        const inv = await tx.warehouseInventory.findUnique({
+          where: { warehouseId_productId: { warehouseId: m.warehouseId, productId: m.productId } },
+        });
+        const base = inv?.quantity ?? 0;
+        const newQty = addsBack(m.movementType) ? base + m.quantity : base - m.quantity;
+        if (newQty < 0) throw new Error(`INSUFFICIENT_STOCK:${m.productId}`);
+        if (inv) {
+          await tx.warehouseInventory.update({
+            where: { warehouseId_productId: { warehouseId: m.warehouseId, productId: m.productId } },
+            data: { quantity: newQty },
+          });
+        } else if (addsBack(m.movementType)) {
+          await tx.warehouseInventory.create({ data: { warehouseId: m.warehouseId, productId: m.productId, quantity: m.quantity } });
+        }
+      }
+      await tx.stockMovement.deleteMany({ where: { referenceId: orderId } });
+
+      await tx.salesOrderItem.deleteMany({ where: { salesOrderId: orderId } });
+      await tx.installment.deleteMany({ where: { salesOrderId: orderId } });
+      await tx.interCompanyInvoice.delete({ where: { id: invoice.id } });
+      await tx.salesOrder.delete({ where: { id: orderId } });
+    }, { timeout: 120000 });
+
+    return NextResponse.json({ message: "تم حذف البيع الداخلي وعكس المخزون والديون والقيود" });
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === "ORDER_NOT_FOUND") return NextResponse.json({ error: "أمر البيع غير موجود", code: "ORDER_NOT_FOUND" }, { status: 404 });
+      if (error.message === "NOT_INTERCOMPANY") return NextResponse.json({ error: "هذا الأمر ليس بيعًا داخليًا", code: "NOT_INTERCOMPANY" }, { status: 400 });
+      if (error.message === "HAS_RETURNS") return NextResponse.json({ error: "لا يمكن حذف البيع الداخلي لوجود مرتجعات عليه", code: "HAS_RETURNS" }, { status: 409 });
+      if (error.message.startsWith("INSUFFICIENT_STOCK")) return NextResponse.json({ error: "لا يمكن عكس المخزون لأن الرصيد الحالي لا يكفي", code: STOCK_BLOCKED }, { status: 409 });
+    }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    return errorResponse(error);
+  }
+}
+
+export const DELETE = withApiErrors(DELETE__raw);

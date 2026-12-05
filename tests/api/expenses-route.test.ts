@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+﻿import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   prisma: {
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
+      deleteMany: vi.fn(),
     },
     company: {
       findUnique: vi.fn(),
@@ -24,13 +25,17 @@ const mocks = vi.hoisted(() => ({
     },
     treasuryTransaction: {
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
     },
     $transaction: vi.fn(),
   },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
   requireRole: vi.fn(),
+  postTreasuryTransaction: vi.fn(),
+  reverseTreasuryTransaction: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
@@ -47,6 +52,14 @@ vi.mock("@/lib/prisma-errors", () => ({
   traceError: (_prefix: string, error: { code?: string }) =>
     error?.code === "P2025" ? 404 : error?.code === "P2002" ? 409 : error?.code === "P2003" ? 400 : 500,
 }));
+vi.mock("@/lib/treasury", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/treasury")>("@/lib/treasury");
+  return {
+    ...actual,
+    postTreasuryTransaction: mocks.postTreasuryTransaction,
+    reverseTreasuryTransaction: mocks.reverseTreasuryTransaction,
+  };
+});
 
 import { GET, POST } from "@/app/api/expenses/route";
 import { PUT, DELETE } from "@/app/api/expenses/[id]/route";
@@ -215,13 +228,27 @@ describe("POST /api/expenses", () => {
   });
 });
 
+const baseExisting = {
+  id: "exp_1",
+  companyId: "cmp_1",
+  amount: 2500,
+  date: new Date("2026-01-05T00:00:00.000Z"),
+  treasuryTransaction: null,
+};
+
+function mockTransaction() {
+  mocks.prisma.$transaction.mockImplementation(async (cb: (tx: typeof mocks.prisma) => Promise<unknown>) => cb(mocks.prisma));
+}
+
 describe("PUT /api/expenses/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requirePageAccess.mockResolvedValue(gm);
-    mocks.prisma.expense.findUnique.mockResolvedValue({ id: "exp_1" });
+    mocks.prisma.expense.findUnique.mockResolvedValue(baseExisting);
     mocks.prisma.company.findUnique.mockResolvedValue({ id: "cmp_1" });
     mocks.prisma.expense.update.mockResolvedValue({ ...createdExpense, category: "كهرباء", amount: 999 });
+    mocks.prisma.treasuryTransaction.update.mockResolvedValue({});
+    mockTransaction();
   });
 
   it("returns 401 when unauthenticated and 403 without finance access", async () => {
@@ -247,6 +274,13 @@ describe("PUT /api/expenses/[id]", () => {
     expect(mocks.prisma.expense.update).not.toHaveBeenCalled();
   });
 
+  it("rejects moving the expense to another company", async () => {
+    const res = await callPut("exp_1", { ...validPayload, companyId: "cmp_other" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("EXPENSE_COMPANY_CHANGE_NOT_ALLOWED");
+    expect(mocks.prisma.expense.update).not.toHaveBeenCalled();
+  });
+
   it("rejects an unknown companyId during update", async () => {
     mocks.prisma.company.findUnique.mockResolvedValue(null);
     const res = await callPut("exp_1", validPayload);
@@ -254,39 +288,157 @@ describe("PUT /api/expenses/[id]", () => {
     expect((await res.json()).code).toBe("COMPANY_NOT_FOUND");
   });
 
-  it("updates editable fields only, keeping the original payer", async () => {
+  it("updates editable fields only when there is no voucher", async () => {
     const res = await callPut("exp_1", validPayload);
     expect(res.status).toBe(200);
     const arg = mocks.prisma.expense.update.mock.calls[0][0];
     expect(arg.where.id).toBe("exp_1");
     expect(arg.data).toEqual({
-      companyId: "cmp_1",
       categoryId: null,
       category: "ايجار",
       description: "ايجار شهر اغسطس",
       amount: 2500,
+      date: baseExisting.date,
     });
     expect(arg.data.paidBy).toBeUndefined();
-    expect((await res.json()).amount).toBe(999);
+    expect(mocks.reverseTreasuryTransaction).not.toHaveBeenCalled();
+    expect(mocks.postTreasuryTransaction).not.toHaveBeenCalled();
   });
 
-  it("blocks direct edits of expenses linked to treasury vouchers", async () => {
-    mocks.prisma.expense.findUnique.mockResolvedValue({ id: "exp_1", treasuryTransaction: { id: "tx_1" } });
+  it("edits the live voucher in place for non-financial changes", async () => {
+    mocks.prisma.expense.findUnique.mockResolvedValue({
+      ...baseExisting,
+      treasuryTransaction: {
+        id: "tx_1",
+        partyType: "EXPENSE",
+        investorId: null,
+        voucherType: "PAYMENT",
+        direction: "OUT",
+        status: "POSTED",
+        isDeleted: false,
+        reversedTransactionId: null,
+        treasuryId: "tr_1",
+      },
+    });
     const res = await callPut("exp_1", validPayload);
+    expect(res.status).toBe(200);
+    expect(mocks.reverseTreasuryTransaction).not.toHaveBeenCalled();
+    expect(mocks.prisma.treasuryTransaction.update).toHaveBeenCalledWith({
+      where: { id: "tx_1" },
+      data: {
+        description: "مصروف (ايجار): ايجار شهر اغسطس",
+        expenseCategoryId: null,
+        transactionDate: baseExisting.date,
+      },
+    });
+  });
+
+  it("reverses and reposts a live voucher when the amount changes", async () => {
+    mocks.prisma.expense.findUnique.mockResolvedValue({
+      ...baseExisting,
+      treasuryTransaction: {
+        id: "tx_1",
+        partyType: "INVESTOR",
+        investorId: "inv_1",
+        voucherType: "PAYMENT",
+        direction: "OUT",
+        status: "POSTED",
+        isDeleted: false,
+        reversedTransactionId: null,
+        treasuryId: "tr_1",
+      },
+    });
+    mocks.prisma.treasuryTransaction.findUnique.mockResolvedValue({
+      id: "tx_1",
+      status: "POSTED",
+      expenseId: "exp_1",
+      treasuryId: "tr_1",
+      direction: "OUT",
+      voucherType: "PAYMENT",
+      partyType: "INVESTOR",
+      investorId: "inv_1",
+    });
+    const res = await callPut("exp_1", { ...validPayload, amount: 999, treasuryId: "tr_2" });
+    expect(res.status).toBe(200);
+    expect(mocks.prisma.treasuryTransaction.update).toHaveBeenCalledWith({
+      where: { id: "tx_1" },
+      data: { expenseId: null },
+    });
+    expect(mocks.reverseTreasuryTransaction).toHaveBeenCalledWith(expect.anything(), "tx_1", gm.id, "تعديل المصروف");
+    expect(mocks.postTreasuryTransaction).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        treasuryId: "tr_2",
+        amount: 999,
+        expenseId: "exp_1",
+        partyType: "INVESTOR",
+        investorId: "inv_1",
+        skipSideEffects: true,
+      }),
+    );
+  });
+
+  it("rejects editing an amount on a non-posted voucher", async () => {
+    mocks.prisma.expense.findUnique.mockResolvedValue({
+      ...baseExisting,
+      treasuryTransaction: {
+        id: "tx_1",
+        partyType: "EXPENSE",
+        investorId: null,
+        voucherType: "PAYMENT",
+        direction: "OUT",
+        status: "POSTED",
+        isDeleted: false,
+        reversedTransactionId: null,
+        treasuryId: "tr_1",
+      },
+    });
+    mocks.prisma.treasuryTransaction.findUnique.mockResolvedValue({
+      id: "tx_1",
+      status: "DRAFT",
+      expenseId: "exp_1",
+      treasuryId: "tr_1",
+      direction: "OUT",
+      voucherType: "PAYMENT",
+      partyType: "EXPENSE",
+      investorId: null,
+    });
+    const res = await callPut("exp_1", { ...validPayload, amount: 999 });
     expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("EXPENSE_LINKED_TO_VOUCHER");
-    expect(mocks.prisma.expense.update).not.toHaveBeenCalled();
+    expect((await res.json()).code).toBe("TX_NOT_POSTED");
+  });
+
+  it("detaches a deleted voucher before updating the expense", async () => {
+    mocks.prisma.expense.findUnique.mockResolvedValue({
+      ...baseExisting,
+      treasuryTransaction: {
+        id: "tx_1",
+        partyType: "EXPENSE",
+        investorId: null,
+        voucherType: "PAYMENT",
+        direction: "OUT",
+        status: "POSTED",
+        isDeleted: true,
+        reversedTransactionId: null,
+        treasuryId: "tr_1",
+      },
+    });
+    const res = await callPut("exp_1", validPayload);
+    expect(res.status).toBe(200);
+    expect(mocks.prisma.treasuryTransaction.update).toHaveBeenCalledWith({
+      where: { id: "tx_1" },
+      data: { expenseId: null },
+    });
+    expect(mocks.reverseTreasuryTransaction).not.toHaveBeenCalled();
   });
 
   it("maps Prisma FK errors to 400", async () => {
-    mocks.prisma.company.findUnique.mockResolvedValue({ id: "cmp_1" });
     mocks.prisma.expense.update.mockRejectedValue({ code: "P2003" });
     const res = await callPut("exp_1", validPayload);
     expect(res.status).toBe(400);
   });
 
   it("maps Prisma missing-record errors to 404", async () => {
-    mocks.prisma.company.findUnique.mockResolvedValue({ id: "cmp_1" });
     mocks.prisma.expense.update.mockRejectedValue({ code: "P2025" });
     const res = await callPut("exp_1", validPayload);
     expect(res.status).toBe(404);
@@ -305,7 +457,10 @@ describe("DELETE /api/expenses/[id]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requirePageAccess.mockResolvedValue(gm);
-    mocks.prisma.expense.findUnique.mockResolvedValue({ id: "exp_1" });
+    mocks.prisma.expense.findUnique.mockResolvedValue({ id: "exp_1", treasuryTransaction: null });
+    mocks.prisma.expense.deleteMany.mockResolvedValue({ count: 1 });
+    mocks.prisma.treasuryTransaction.update.mockResolvedValue({});
+    mockTransaction();
   });
 
   it("returns 401 when unauthenticated and 403 without finance access", async () => {
@@ -315,19 +470,54 @@ describe("DELETE /api/expenses/[id]", () => {
 
     mocks.requireAuth.mockResolvedValue(salesUser);
     expect((await callDelete("exp_1")).status).toBe(403);
-    expect(mocks.prisma.expense.delete).not.toHaveBeenCalled();
+    expect(mocks.prisma.expense.deleteMany).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the expense does not exist", async () => {
     mocks.prisma.expense.findUnique.mockResolvedValue(null);
     expect((await callDelete("exp_missing")).status).toBe(404);
-    expect(mocks.prisma.expense.delete).not.toHaveBeenCalled();
+    expect(mocks.prisma.expense.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("deletes an existing expense", async () => {
-    mocks.prisma.expense.delete.mockResolvedValue(null);
+  it("deletes an expense that has no voucher", async () => {
     const res = await callDelete("exp_1");
     expect(res.status).toBe(200);
-    expect(mocks.prisma.expense.delete.mock.calls[0][0].where.id).toBe("exp_1");
+    expect(mocks.prisma.expense.deleteMany).toHaveBeenCalledWith({ where: { id: "exp_1" } });
+    expect(mocks.reverseTreasuryTransaction).not.toHaveBeenCalled();
+  });
+
+  it("reverses a live posted voucher instead of deleting the expense directly", async () => {
+    mocks.prisma.expense.findUnique.mockResolvedValue({
+      id: "exp_1",
+      treasuryTransaction: {
+        id: "tx_1",
+        status: "POSTED",
+        isDeleted: false,
+        reversedTransactionId: null,
+      },
+    });
+    const res = await callDelete("exp_1");
+    expect(res.status).toBe(200);
+    expect(mocks.reverseTreasuryTransaction).toHaveBeenCalledWith(expect.anything(), "tx_1", gm.id, "حذف المصروف");
+    expect(mocks.prisma.expense.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("detaches a deleted voucher then deletes the expense", async () => {
+    mocks.prisma.expense.findUnique.mockResolvedValue({
+      id: "exp_1",
+      treasuryTransaction: {
+        id: "tx_1",
+        status: "POSTED",
+        isDeleted: true,
+        reversedTransactionId: null,
+      },
+    });
+    const res = await callDelete("exp_1");
+    expect(res.status).toBe(200);
+    expect(mocks.prisma.treasuryTransaction.update).toHaveBeenCalledWith({
+      where: { id: "tx_1" },
+      data: { expenseId: null },
+    });
+    expect(mocks.prisma.expense.deleteMany).toHaveBeenCalledWith({ where: { id: "exp_1" } });
   });
 });

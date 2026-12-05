@@ -11,6 +11,7 @@ import RuleWarningBanner from "@/components/RuleWarningBanner";
 import SearchableSelect from "@/components/SearchableSelect";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
+import { usePermissions } from "@/components/PermissionsProvider";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -440,6 +441,8 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
 export default function ComprehensivePayrollPage() {
   const { dir } = useI18n();
   const confirmAction = useConfirm();
+  const { canAct } = usePermissions();
+  const canDeleteRun = canAct("hrPayroll", "delete");
   const { success: toastSuccess, error: toastError } = useToast();
   const [isPending, startTransition] = useTransition();
 
@@ -844,6 +847,25 @@ export default function ComprehensivePayrollPage() {
 
       toastSuccess("تم قفل كشف الرواتب وتوليد القيد المحاسبي بنجاح!");
       notifyDataChanged(["hr", "treasury"]);
+      fetchRuns();
+    } catch (err) {
+      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+    }
+  };
+
+  const handleDeleteRun = async (runId: string) => {
+    const ok = await confirmAction({
+      title: "حذف كشف الرواتب",
+      message: "سيتم حذف الكشف وكل بنوده نهائياً. لا يمكن حذف كشف مقفل. هل تريد المتابعة؟",
+      confirmLabel: "حذف",
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/hr/payroll/${runId}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "فشل حذف الكشف");
+      toastSuccess("تم حذف كشف الرواتب");
+      notifyDataChanged(["hr"]);
       fetchRuns();
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -1535,6 +1557,16 @@ export default function ComprehensivePayrollPage() {
                               <span className="text-xs text-gray-400" title="يجب أن يكون الكشف محسوباً قبل القفل">
                                 غير مؤهل للقفل
                               </span>
+                            )}
+
+                            {r.status !== "LOCKED" && canDeleteRun && (
+                              <button
+                                onClick={() => handleDeleteRun(r.id)}
+                                className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                                title="حذف الكشف"
+                              >
+                                <Trash2 size={16} />
+                              </button>
                             )}
 
                             {r.status === "LOCKED" && !r.disbursedAt && (

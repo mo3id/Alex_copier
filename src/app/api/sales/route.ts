@@ -36,7 +36,7 @@ async function GET__raw() {
       );
     }
 
-    const [sales, invoices] = await Promise.all([
+    const [sales, invoices, liveIcTreasuryLegs] = await Promise.all([
       prisma.salesOrder.findMany({
         include: {
           customer: true,
@@ -62,12 +62,26 @@ async function GET__raw() {
           internalPaidAmount: true,
         },
       }),
+      prisma.treasuryTransaction.findMany({
+        where: {
+          description: { startsWith: "[IC] " },
+          isDeleted: false,
+          status: "POSTED",
+          reversedTransactionId: null,
+        },
+        select: { description: true, direction: true, companyId: true, treasuryId: true },
+      }),
     ]);
     const interMap = new Map(invoices
       .filter((i) => i.salesOrderId)
       .map((i) => [i.salesOrderId, i]));
+    const treasureLegsFor = (invoiceNumber: string) =>
+      liveIcTreasuryLegs.filter((leg) => leg.description.startsWith(`[IC] ${invoiceNumber} —`));
     const data = sales.map((s) => {
       const invoice = interMap.get(s.id);
+      const legs = invoice ? treasureLegsFor(invoice.invoiceNumber) : [];
+      const toTreasuryId = legs.find((leg) => leg.direction === "OUT")?.treasuryId ?? null;
+      const fromTreasuryId = legs.find((leg) => leg.direction === "IN")?.treasuryId ?? null;
       return {
         ...s,
         isIntercompany: Boolean(invoice),
@@ -78,6 +92,8 @@ async function GET__raw() {
           interCompanyInvoiceNumber: invoice.invoiceNumber,
           internalPaymentMethod: invoice.internalPaymentMethod,
           internalPaidAmount: invoice.internalPaidAmount,
+          interCompanyFromTreasuryId: fromTreasuryId,
+          interCompanyToTreasuryId: toTreasuryId,
         } : {}),
       };
     });

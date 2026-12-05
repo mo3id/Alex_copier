@@ -21,6 +21,7 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, countCustomersByCompanyTab, customerCompanyIds, isCustomerInCompanyTab, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
 
@@ -279,6 +280,8 @@ export default function CustomersPage() {
       c.isActive ? t("common.yes") : t("common.no"),
     ]),
   });
+
+  useAutoAddForm(() => { setForm(emptyForm); setEditingId(null); setEditingBalances({}); setError(""); setShowForm(true); });
 
   const openCreate = () => {
     setForm(emptyForm);
@@ -604,6 +607,7 @@ export default function CustomersPage() {
 
   return (
     <div dir={dir} className="space-y-5">
+      <AddFormBoundary />
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>

@@ -61,6 +61,7 @@ interface ServiceRequest {
   engineerId: string | null;
   customerRating: number | null;
   ratingNotes: string | null;
+  resolutionNote?: string | null;
   createdAt: string;
   customer: Customer;
   location: Location | null;
@@ -86,6 +87,8 @@ const statusColors: Record<string, string> = {
   CLOSED: "bg-gray-100 text-gray-800",
 };
 
+const OPEN_STATUSES = ["NEW", "ASSIGNED", "VISITED", "NOT_RESOLVED", "REASSIGNED"];
+
 export default function ServiceRequestsPage() {
   const { t, dir } = useI18n();
   const { data: session } = useSession();
@@ -106,9 +109,12 @@ export default function ServiceRequestsPage() {
   const [showForm, setShowForm] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [assignEngineerId, setAssignEngineerId] = useState("");
-  const urlParams = useUrlParams(["focus"]);
+  const urlParams = useUrlParams(["focus", "scope"]);
   const focusedRequest = urlParams.focus ? requests.find((r) => r.id === urlParams.focus) : undefined;
   const [search, setSearchInput] = useSearchWithDefault(focusedRequest?.requestNumber ?? "");
+  // Dashboard cards link here with ?scope=open|urgent|unassigned.
+  const [scopeOverride, setScopeOverride] = useState<string | null>(null);
+  const scope = scopeOverride ?? (["open", "urgent", "unassigned"].includes(urlParams.scope ?? "") ? (urlParams.scope as string) : "");
   const [statusFilter, setStatusFilter] = useState("");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [engineerFilter, setEngineerFilter] = useState("");
@@ -208,12 +214,26 @@ export default function ServiceRequestsPage() {
     notifyDataChanged(["service-requests", "engineers", "notifications"]);
   };
 
-  const handleStatus = async (id: string, status: string) => {
-    await fetch(`/api/service-requests/${id}`, {
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [resolutionNote, setResolutionNote] = useState("");
+
+  const handleStatus = async (id: string, status: string, note?: string) => {
+    if (status === "RESOLVED" && note === undefined) {
+      setResolutionNote("");
+      setResolvingId(id);
+      return;
+    }
+    const res = await fetch(`/api/service-requests/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(status === "RESOLVED" ? { status, resolutionNote: note } : { status }),
     });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      toastError(apiErrorMessage(data, t));
+      return;
+    }
+    setResolvingId(null);
     refresh();
     notifyDataChanged(["service-requests", "machines", "notifications"]);
   };
@@ -246,6 +266,9 @@ export default function ServiceRequestsPage() {
     }
 
     return (
+      (!scope || (OPEN_STATUSES.includes(request.status) &&
+        (scope !== "urgent" || request.priority === "URGENT" || request.priority === "EMERGENCY") &&
+        (scope !== "unassigned" || !request.engineerId))) &&
       (!statusFilter || request.status === statusFilter) &&
       (!priorityFilter || request.priority === priorityFilter) &&
       (!engineerFilter || request.engineerId === engineerFilter) &&
@@ -257,7 +280,7 @@ export default function ServiceRequestsPage() {
         matchesQuery(request.engineer?.name, search))
     );
   });
-  const hasActiveFilters = statusFilter !== "" || priorityFilter !== "" || (!isEngineer && engineerFilter !== "") || dateFrom !== "" || dateTo !== "" || search !== "";
+  const hasActiveFilters = scope !== "" || statusFilter !== "" || priorityFilter !== "" || (!isEngineer && engineerFilter !== "") || dateFrom !== "" || dateTo !== "" || search !== "";
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
@@ -385,7 +408,7 @@ export default function ServiceRequestsPage() {
           )}
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
           {hasActiveFilters && (
-            <button onClick={() => { setSearchInput(null); setStatusFilter(""); setPriorityFilter(""); setEngineerFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 hover:text-gray-700 underline">
+            <button onClick={() => { setSearchInput(null); setScopeOverride(""); setStatusFilter(""); setPriorityFilter(""); setEngineerFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 hover:text-gray-700 underline">
               {t("common.resetFilters")}
             </button>
           )}
@@ -449,6 +472,11 @@ export default function ServiceRequestsPage() {
                       <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[req.status] || ""}`}>
                         {STATUS_LABELS[req.status] || req.status}
                       </span>
+                      {req.resolutionNote && (
+                        <p className="mt-1 max-w-[220px] text-xs text-slate-500" title={req.resolutionNote}>
+                          الحل: {req.resolutionNote}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm">{req.engineer?.name || "-"}</td>
                     <td className="px-4 py-3 text-sm"><DateTimeCell value={req.createdAt} /></td>
@@ -487,6 +515,9 @@ export default function ServiceRequestsPage() {
                         {(canManageRequests || (isEngineer && req.engineerId === myEngineerId)) && req.status === "RESOLVED" && (
                           <button onClick={() => handleStatus(req.id, "CLOSED")} className="text-gray-600 hover:underline text-xs">{t("serviceRequests.closed")}</button>
                         )}
+                        {canManageRequests && (req.status === "RESOLVED" || req.status === "CLOSED") && (
+                          <button onClick={() => handleStatus(req.id, req.engineerId ? "ASSIGNED" : "NEW")} className="text-sky-600 hover:underline text-xs">إعادة فتح</button>
+                        )}
                         {canManageRequests && (
                           <button onClick={() => handleDelete(req.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
                             <Trash2 size={12} />
@@ -509,6 +540,29 @@ export default function ServiceRequestsPage() {
           </>
         )}
       </div>
+      <FormModal open={Boolean(resolvingId)} onClose={() => setResolvingId(null)} title="تأكيد حل الطلب">
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">سيتم تحويل الطلب إلى «تم الحل». اكتب ما الذي تم (إلزامي).</p>
+          <textarea
+            value={resolutionNote}
+            onChange={(e) => setResolutionNote(e.target.value)}
+            rows={4}
+            placeholder="مثال: تم تغيير وحدة التحميل وتجربة الطباعة"
+            className={inputClass}
+          />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setResolvingId(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("common.cancel")}</button>
+            <button
+              type="button"
+              disabled={!resolutionNote.trim()}
+              onClick={() => resolvingId && handleStatus(resolvingId, "RESOLVED", resolutionNote.trim())}
+              className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              تم الحل
+            </button>
+          </div>
+        </div>
+      </FormModal>
     </div>
   );
 }

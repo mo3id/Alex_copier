@@ -693,7 +693,38 @@ export default function InvestorsPage() {
                           {new Date(d.cycle?.cycleDate || d.createdAt).toLocaleDateString("ar-EG")}
                           {d.cycle?.notes ? ` — ${d.cycle.notes}` : ""}
                         </span>
-                        <span className="font-semibold text-slate-900">{money(d.amount)} ج.م</span>
+                        <span className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900">{money(d.amount)} ج.م</span>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              title="حذف التوزيع"
+                              onClick={async () => {
+                                if (!viewingInvestor) return;
+                                const ok = await confirmAction({
+                                  title: "حذف توزيع الربح",
+                                  message: `هل أنت متأكد من حذف التوزيع بقيمة ${money(d.amount)} ج.م؟`,
+                                  confirmLabel: t("common.delete"),
+                                });
+                                if (!ok) return;
+                                const res = await fetch(`/api/investors/${viewingInvestor.id}/profits/${d.id}`, { method: "DELETE" });
+                                const data = await res.json().catch(() => null);
+                                if (!res.ok) {
+                                  toastError(data?.error || t("common.error"));
+                                  return;
+                                }
+                                toastSuccess("تم حذف التوزيع");
+                                notifyDataChanged(["investors"]);
+                                await fetchAll();
+                                await openViewModal(viewingInvestor);
+                                await refreshStatementIfOpen(viewingInvestor.id);
+                              }}
+                              className="rounded-md border border-red-200 bg-red-50 p-1 text-red-600 transition hover:bg-red-100"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
+                        </span>
                       </div>
                     ))}
                   </div>

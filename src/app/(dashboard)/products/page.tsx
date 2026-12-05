@@ -41,6 +41,7 @@ interface Product {
   wholesalePrice?: number | null;
   retailPrice?: number | null;
   pricingTiers?: Record<string, number | null> | null;
+  minStock?: number | null;
   isActive: boolean;
 }
 
@@ -70,6 +71,7 @@ const emptyForm = {
   egsCode: "",
   purchasePrice: "",
   quantity: "",
+  minStock: "",
   pricingTiers: { ...emptyPricingTiers },
   description: "",
 };
@@ -219,6 +221,7 @@ export default function ProductsPage() {
       egsCode: product.egsCode || "",
       purchasePrice: product.purchasePrice != null ? String(product.purchasePrice) : "",
       quantity: String(inventoryByProduct[product.id] ?? 0),
+      minStock: product.minStock != null ? String(product.minStock) : "",
       pricingTiers: {
         legacyCustomer: product.pricingTiers?.legacyCustomer != null ? String(product.pricingTiers.legacyCustomer) : "",
         newCustomer: product.pricingTiers?.newCustomer != null ? String(product.pricingTiers.newCustomer) : "",
@@ -390,6 +393,11 @@ export default function ProductsPage() {
                 <div className="space-y-1.5">
                   <label className="mb-1 block text-sm font-medium text-slate-700">الكمية الحالية</label>
                   <input type="number" min="0" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="mb-1 block text-sm font-medium text-slate-700">الحد الأدنى للمخزون</label>
+                  <input type="number" min="0" step="1" placeholder="5" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <p className="text-xs text-slate-500">يظهر تنبيه «مخزون منخفض» لما الكمية تنزل لهذا الرقم أو أقل. لو فاضي: 5.</p>
                 </div>
               </div>
             </div>

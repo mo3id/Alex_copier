@@ -688,6 +688,8 @@ model Product {
   isActive       Boolean     @default(true)
   isTradeIn      Boolean     @default(false)
   tradeInValue   Float?
+  /// Per-item reorder level; null falls back to the default of 5.
+  minStock       Float?
   brand          String?
   condition      String?
   createdAt      DateTime    @default(now())
@@ -1291,6 +1293,7 @@ model ServiceRequest {
   companyId      String
   customerRating Int?
   ratingNotes    String?
+  resolutionNote String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 

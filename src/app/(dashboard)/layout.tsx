@@ -46,6 +46,15 @@ const pageTitles: Record<string, string> = {
   "/hr/employees": "hr.employees.title",
   "/suppliers": "suppliers.title",
   "/notifications": "notifications.title",
+  "/warehouses": "navigation.warehouses",
+  "/trade-ins": "navigation.tradeIns",
+  "/workshop-daily": "navigation.workshopDaily",
+  "/hr": "navigation.hrDashboard",
+  "/hr/attendance": "navigation.hrAttendance",
+  "/hr/leaves": "navigation.hrLeaves",
+  "/hr/payroll": "navigation.hrPayroll",
+  "/hr/departments": "navigation.hrDepartments",
+  "/error-reports": "navigation.errorReports",
 };
 
 /**
