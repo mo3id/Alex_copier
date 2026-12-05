@@ -1,7 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { z } from "zod";
 
@@ -22,7 +22,10 @@ async function GET__raw(request: Request) {
   try {
     const user = await requirePageAccess("workshop");
     if (!user) {
-      const authed = await requirePageAccess("workshop");
+      // A signed-in user without workshop access gets 403, not 401: asking the
+      // page guard twice always answered "no" and made a permission problem
+      // look like a signed-out session.
+      const authed = await requireAuth();
       return NextResponse.json(
         { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
         { status: authed ? 403 : 401 }
@@ -95,7 +98,7 @@ async function POST__raw(request: Request) {
   try {
     const actor = await requireAction("workshop", "add");
     if (!actor) {
-      const authed = await requireAction("workshop", "add");
+      const authed = await requireAuth();
       return NextResponse.json(
         { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
         { status: authed ? 403 : 401 }

@@ -6,6 +6,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
+import { usePermissions } from "@/components/PermissionsProvider";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
@@ -249,6 +250,7 @@ const ORDER_KIND_LABEL: Record<OrderKind, string> = {
 
 export default function SalesPage() {
   const { t, dir } = useI18n();
+  const { canAct } = usePermissions();
 
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const confirmAction = useConfirm();
@@ -2034,9 +2036,11 @@ export default function SalesPage() {
                               {expandedId === order.id ? t("sales.hide") : `${order.items.length} ${t("sales.items")}`}
                             </button>
                           )}
-                            <button onClick={() => handleDelete(order)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
-                              <Trash2 size={14} />
-                            </button>
+                            {canAct("sales", "delete") && (
+                              <button onClick={() => handleDelete(order)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                                <Trash2 size={14} />
+                              </button>
+                            )}
                         </div>
                       </td>
                     </tr>

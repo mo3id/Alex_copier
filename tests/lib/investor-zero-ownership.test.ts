@@ -97,7 +97,7 @@ describe("0% investor ownership and profit distribution", () => {
     const res = await distributeProfits(new Request("http://localhost/api/investors/distributions", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cycleDate: "2026-12-04", totalProfit: 5000 }),
+      body: JSON.stringify({ cycleDate: "2026-12-04", totalProfit: 5000, companyId: "co1" }),
     }));
     expect(res.status).toBe(201);
     const created = mocks.prisma.investorDistributionCycle.create.mock.calls[0][0].data.distributions.create;
@@ -117,7 +117,7 @@ describe("0% investor ownership and profit distribution", () => {
     const res = await distributeProfits(new Request("http://localhost/api/investors/distributions", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ cycleDate: "2026-12-04", totalProfit: 5000 }),
+      body: JSON.stringify({ cycleDate: "2026-12-04", totalProfit: 5000, companyId: "co1" }),
     }));
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ code: "NO_ACTIVE_INVESTORS" });

@@ -473,7 +473,21 @@ export default function InvestorsPage() {
 
   const handleDelete = async (id: string) => {
     const investor = investors.find((item) => item.id === id);
-    if (!(await confirmAction({ title: `${t("common.delete")}: ${investor?.name || id}`, message: t("common.deleteConfirm") }))) return;
+    // Tell the user up front what the delete is walking into: posted treasury
+    // movements are accounting records and block the delete on the server.
+    let postedNote = "";
+    try {
+      const res = await fetch(`/api/investors/${id}`, { cache: "no-store" });
+      const detail = await res.json().catch(() => null);
+      const posted = (detail?.treasuryTransactions || []) as { amount?: number }[];
+      if (posted.length > 0) {
+        const total = posted.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+        postedNote = `\n\nلديه ${posted.length.toLocaleString("ar-EG")} حركة خزينة مرحّلة بإجمالي ${total.toLocaleString("ar-EG")} ج.م — الحذف هيترفض، استخدم إيقاف المستثمر.`;
+      }
+    } catch {
+      // detail fetch is best effort; the server still guards the delete
+    }
+    if (!(await confirmAction({ title: `${t("common.delete")}: ${investor?.name || id}`, message: `${t("common.deleteConfirm")}${postedNote}` }))) return;
     try {
       const res = await fetch(`/api/investors/${id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
