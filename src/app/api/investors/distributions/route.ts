@@ -11,8 +11,17 @@ async function GET__raw(request: Request) {
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
     }
     const companyId = new URL(request.url).searchParams.get("companyId");
+    // Cycles created after the companyId column carry it; older ones are matched
+    // through their investors so nothing disappears from the list.
     const cycles = await prisma.investorDistributionCycle.findMany({
-      where: companyId ? { distributions: { some: { investor: { companyId } } } } : undefined,
+      where: companyId
+        ? {
+            OR: [
+              { companyId },
+              { companyId: null, distributions: { some: { investor: { companyId } } } },
+            ],
+          }
+        : undefined,
       include: {
         distributions: {
           include: { investor: { include: { company: { select: { id: true, name: true, nameAr: true } } } } },
@@ -85,6 +94,7 @@ async function POST__raw(request: Request) {
 
     const cycle = await prisma.investorDistributionCycle.create({
       data: {
+        companyId,
         cycleDate: cycleDateValue,
         totalProfit,
         notes,
