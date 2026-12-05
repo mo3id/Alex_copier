@@ -27,6 +27,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Company { id: string; name: string; }
 interface Category { id: string; name: string; companyId?: string; }
@@ -190,8 +191,11 @@ export default function FinancePage() {
   const categoryFilterOptions = uniqueFilterCategories.map((c) => ({ value: c.id, label: c.name }));
 
   // Deduplicated and company-filtered category options for modal form:
+  // System categories carry no companyId (e.g. "مصروفات خزينة") and must stay
+  // available in the form; a company-scoped user only sees their company's
+  // categories plus those shared ones.
   const modalCategories = companyId
-    ? categories.filter((c) => c.companyId === companyId)
+    ? categories.filter((c) => !c.companyId || c.companyId === companyId)
     : categories;
   const uniqueFormCategories: { id: string; name: string }[] = [];
   const seenFormNames = new Set<string>();
@@ -201,7 +205,15 @@ export default function FinancePage() {
       uniqueFormCategories.push({ id: cat.id, name: cat.name });
     }
   }
-  const formCategoryOptions = uniqueFormCategories.map((c) => ({ value: c.id, label: c.name }));
+  // The record being edited may carry a category that is not in the list (a
+  // system category, or one belonging to another company). Show it first so
+  // the select never opens blank on a value the record really has.
+  const editingCategory = rows.find((row) => row.category)?.category ?? "";
+  const formCategoryOptions = (
+    editingCategory && !uniqueFormCategories.some((c) => c.name === editingCategory)
+      ? [{ id: rows.find((row) => row.category)?.categoryId || editingCategory, name: editingCategory }, ...uniqueFormCategories]
+      : uniqueFormCategories
+  ).map((c) => ({ value: c.id, label: c.name }));
 
   const exportExpenses = () => ({
     headers: [
@@ -213,7 +225,7 @@ export default function FinancePage() {
       t("finance.paidBy"),
     ],
     rows: filtered.map((expense) => [
-      new Date(expense.date || expense.createdAt).toISOString().slice(0, 10),
+      formatEgyptDateISO(expense.date || expense.createdAt),
       expense.company?.name || "",
       expense.expenseCategory?.name || expense.category,
       localizeJournalDescription(expense.description),
@@ -320,7 +332,12 @@ export default function FinancePage() {
     );
     if (invalidIndex >= 0) {
       setInvalidRowIndex(invalidIndex);
-      setFormError(`${t("finance.invalidRow")} ${invalidIndex + 1}`);
+      const row = prepared[invalidIndex];
+      setFormError(
+        !row.categoryId && !row.category
+          ? `الفئة مطلوبة (صف ${invalidIndex + 1})`
+          : `${t("finance.invalidRow")} ${invalidIndex + 1}`
+      );
       return;
     }
 
@@ -685,7 +702,7 @@ export default function FinancePage() {
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.date")}</span><span className="mt-1 block font-medium text-slate-800"><DateTimeCell value={selected.date || selected.createdAt} /></span></div>
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.company")}</span><span className="mt-1 block font-medium text-slate-800">{selected.company?.name || "—"}</span></div>
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("finance.category")}</span><span className="mt-1 block font-medium text-slate-800">{selected.expenseCategory?.name || selected.category}</span></div>
-                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.amount")}</span><span className="mt-1 block font-bold text-slate-800">{selected.amount.toLocaleString()}</span></div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.amount")}</span><span className="mt-1 block font-bold text-slate-800">{formatNumberAr(selected.amount)}</span></div>
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("finance.paidBy")}</span><span className="mt-1 block font-medium text-slate-800">{payerName(selected)}</span></div>
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 md:col-span-2 xl:col-span-3"><span className="block text-xs text-gray-500">{t("common.description")}</span><span className="mt-1 block font-medium text-slate-800">{selected.description}</span></div>
               </div>
@@ -758,7 +775,7 @@ export default function FinancePage() {
                       <td className="px-4 py-3 text-sm">{expense.expenseCategory?.name || expense.category}</td>
                       <td className="px-4 py-3 text-sm">{localizeJournalDescription(expense.description)}</td>
                       <td className="px-4 py-3 text-sm">{expense.company?.name || "—"}</td>
-                      <td className="px-4 py-3 text-sm">{expense.amount.toLocaleString()}</td>
+                      <td className="px-4 py-3 text-sm">{formatNumberAr(expense.amount)}</td>
                       <td className="px-4 py-3 text-sm">
                         {expense.treasury?.name || "—"}
                         {expense.treasuryTransaction?.partyType === "INVESTOR" && (

@@ -228,6 +228,28 @@ async function DELETE__raw(
       );
     }
 
+    // Posted treasury movements (capital contribution, profit payments, refunds)
+    // are accounting records. Deleting the investor would orphan them and break
+    // the treasury/investor statement, so the record is blocked instead.
+    const posted = await prisma.treasuryTransaction.aggregate({
+      where: { investorId: id, status: "POSTED" },
+      _count: { _all: true },
+      _sum: { amount: true },
+    });
+    const postedCount = posted._count._all;
+    if (postedCount > 0) {
+      const postedTotal = Number(posted._sum.amount ?? 0);
+      return NextResponse.json(
+        {
+          error: `لا يمكن حذف المستثمر "${existing.name}" لوجود ${postedCount} حركة خزينة مرحّلة بإجمالي ${postedTotal.toLocaleString("ar-EG")} ج.م. أوقف المستثمر (غير نشط) بدل الحذف.`,
+          code: "HAS_POSTED_TREASURY",
+          postedCount,
+          postedTotal,
+        },
+        { status: 400 }
+      );
+    }
+
     await prisma.investor.delete({ where: { id } });
     return NextResponse.json({ message: "Investor deleted" });
   } catch (error) {

@@ -9,7 +9,7 @@ import {
   TreasuryError,
   validateTreasuryForCompany,
 } from "@/lib/treasury";
-import { activeNonReversedInvestorTxs } from "@/lib/investor-statement";
+import { activeNonReversedInvestorTxs, buildInvestorStatement } from "@/lib/investor-statement";
 
 function authFailure(authed: unknown) {
   return NextResponse.json(
@@ -101,7 +101,16 @@ async function POST__raw(
 
     const investor = await prisma.investor.findUnique({
       where: { id },
-      select: { id: true, name: true, companyId: true, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        companyId: true,
+        isActive: true,
+        investedAmount: true,
+        ownershipPct: true,
+        monthlyProfit: true,
+        createdAt: true,
+      },
     });
     if (!investor) {
       return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
@@ -135,6 +144,53 @@ async function POST__raw(
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
     if (Number.isNaN(payDate.getTime())) {
       return NextResponse.json({ error: "تاريخ الدفعة غير صالح", code: "INVALID_DATE" }, { status: 400 });
+    }
+
+    // Paying more than the investor is owed turns the excess into an advance.
+    // The UI asked the user first, but the API is the boundary: without this
+    // flag the request is refused, so a direct call cannot quietly pay out more
+    // than the statement supports.
+    const distributions = await prisma.investorDistribution.findMany({
+      where: { investorId: id },
+      include: { cycle: { select: { id: true, cycleDate: true, notes: true } } },
+    });
+    const postedTxs = await prisma.treasuryTransaction.findMany({
+      where: { investorId: id, status: "POSTED" },
+      select: {
+        id: true,
+        voucherNumber: true,
+        voucherType: true,
+        direction: true,
+        amount: true,
+        transactionDate: true,
+        description: true,
+        status: true,
+        reversedTransactionId: true,
+        treasuryId: true,
+        createdAt: true,
+      },
+    });
+    const statement = buildInvestorStatement(
+      {
+        ...investor,
+        companyName: null,
+      },
+      distributions,
+      postedTxs,
+      payDate,
+    );
+    const dueBalance = Number(statement.balance) || 0;
+    const overage = Math.round((paymentAmount - dueBalance) * 100) / 100;
+    if (overage > 0.005 && body.confirmAdvance !== true) {
+      return NextResponse.json(
+        {
+          error: `المبلغ (${paymentAmount.toLocaleString("ar-EG")} ج.م) أكبر من المستحق للمستثمر (${dueBalance.toLocaleString("ar-EG")} ج.م). الفرق ${overage.toLocaleString("ar-EG")} ج.م هيتحسب دفعة مقدمة — أكّد المتابعة كدفعة مقدمة.`,
+          code: "ADVANCE_CONFIRMATION_REQUIRED",
+          dueBalance,
+          overage,
+        },
+        { status: 409 },
+      );
     }
 
     const description = buildInvestorPaymentDescription({

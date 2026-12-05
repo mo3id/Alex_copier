@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Printer, FileText, Wallet, Building2 } from "lucide-react";
@@ -191,7 +193,7 @@ export default function SupplierBalancesPage() {
       String(s.totalPurchases || s.balance || 0),
       String(s.returnsTotal || 0),
       String(s.balance || 0),
-      s.lastOrderDate ? new Date(s.lastOrderDate).toISOString().slice(0, 10) : "",
+      s.lastOrderDate ? formatEgyptDateISO(s.lastOrderDate) : "",
     ]),
   });
 

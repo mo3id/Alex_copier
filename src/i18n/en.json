@@ -791,7 +791,11 @@
       "totalValue": "Total Sales",
       "paid": "Fully Paid",
       "unpaid": "Unpaid / Due"
-    }
+    },
+    "tradeInDiscount": "Trade-in discount",
+    "taxAmount": "Tax",
+    "netTotal": "Net",
+    "remainingAmount": "Remaining"
   },
   "inventory": {
     "title": "Inventory",
@@ -1286,8 +1290,8 @@
     "saveFailed": "Failed to save permissions",
     "protectedRole": "This is a protected system role",
     "viewOnlyNotice": "View only — no modifying actions are allowed on these pages",
-    "unauthorized": "Not authorised",
-    "unauthorizedBody": "You do not have access to this page. If you think this is wrong, contact your administrator.",
+    "unauthorized": "This page is not available for your account",
+    "unauthorizedBody": "If you need access, ask your administrator to update your permissions.",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "locked": "Locked",

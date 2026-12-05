@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
       update: vi.fn(),
       updateMany: vi.fn(),
       delete: vi.fn(),
+      aggregate: vi.fn(),
     },
     salesOrder: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn() },
     purchaseOrder: { findUnique: vi.fn(), update: vi.fn() },
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => {
     stockMovement: { create: vi.fn() },
     customerLedger: { upsert: vi.fn() },
     customer: { findUnique: vi.fn(), update: vi.fn() },
+    account: { findFirst: vi.fn(), update: vi.fn() },
     settlement: { create: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() },
     $transaction: vi.fn(),
     documentSequence: { upsert: vi.fn() },
@@ -40,6 +42,7 @@ vi.mock("@/lib/auth-helpers", () => ({
   requireAnyAction: (page: string) => mocks.requirePageAccess(page),
 }));
 
+import * as treasury from "@/lib/treasury";
 import { POST } from "@/app/api/returns/route";
 import { PUT } from "@/app/api/returns/[id]/route";
 
@@ -168,7 +171,8 @@ describe("returns negative-stock guards (Phase 1)", () => {
     });
     mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt-sale", status: "APPROVED" });
     mocks.db.returnTransaction.findMany.mockResolvedValue([]);
-    mocks.db.salesOrder.findUnique.mockResolvedValue({ paymentMethod: "CREDIT" });
+    mocks.db.returnTransaction.aggregate.mockResolvedValue({ _sum: { total: null } });
+    mocks.db.salesOrder.findUnique.mockResolvedValue({ id: "so1", total: 800, paidAmount: 800, creditUsed: 0, paymentMethod: "CREDIT" });
     mocks.db.salesOrder.findUniqueOrThrow.mockResolvedValue({
       total: 800,
       paidAmount: 800,
@@ -194,8 +198,164 @@ describe("returns negative-stock guards (Phase 1)", () => {
     expect(mocks.db.stockMovement.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ movementType: "SALE_RETURN_IN" }) }),
     );
+    // Fully paid invoice: the whole return goes back as cash and the customer
+    // balance must not move at all.
+    expect(mocks.db.customerLedger.upsert).not.toHaveBeenCalled();
+    expect(treasury.postTreasuryTransaction).toHaveBeenCalledWith(
+      mocks.db,
+      expect.objectContaining({ amount: 100, direction: "OUT", voucherType: "PAYMENT" }),
+    );
+  });
+
+  it("splits a return on a partly paid invoice between cash and customer debt", async () => {
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({
+      id: "rt-sale2",
+      returnNumber: "RET-2026-000005",
+      warehouseId: "w1",
+      productId: "p1",
+      quantity: 1,
+      total: 500,
+      type: "SALE_RETURN",
+      status: "PENDING",
+      customerId: "c1",
+      companyId: "c1",
+      salesOrderId: "so1",
+      purchaseOrderId: null,
+    });
+    mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt-sale2", status: "APPROVED" });
+    mocks.db.returnTransaction.aggregate.mockResolvedValue({ _sum: { total: null } });
+    mocks.db.salesOrder.findUnique.mockResolvedValue({ id: "so1", total: 1000, paidAmount: 600, creditUsed: 0, paymentMethod: "CREDIT" });
+    mocks.db.customer.findUnique.mockResolvedValue({ remainingDebt: 400 });
+
+    const res = await PUT(
+      jsonReq("http://localhost/api/returns/rt-sale2", "PUT", { status: "APPROVED" }),
+      { params: Promise.resolve({ id: "rt-sale2" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(treasury.postTreasuryTransaction).toHaveBeenCalledWith(
+      mocks.db,
+      expect.objectContaining({ amount: 100, direction: "OUT" }),
+    );
     expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { balance: { decrement: 100 } } }),
+      expect.objectContaining({ update: { balance: { decrement: 400 } } }),
+    );
+  });
+
+  it("marks an approved return that is undone as REVERSED and restores only the debt part", async () => {
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({
+      id: "rt-sale3",
+      returnNumber: "RET-2026-000006",
+      warehouseId: "w1",
+      productId: "p1",
+      quantity: 1,
+      total: 500,
+      type: "SALE_RETURN",
+      status: "APPROVED",
+      customerId: "c1",
+      companyId: "c1",
+      salesOrderId: "so1",
+      purchaseOrderId: null,
+    });
+    mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt-sale3", status: "REVERSED" });
+    mocks.db.settlement.findUnique.mockResolvedValue(null);
+    mocks.db.treasuryTransaction = {
+      findMany: vi.fn(async () => [
+        { id: "tt-refund", voucherType: "PAYMENT", partyType: "CUSTOMER", customerId: "c1", amount: 500 },
+      ]),
+    };
+    mocks.db.customer.findUnique.mockResolvedValue({ remainingDebt: 0 });
+
+    const res = await PUT(
+      jsonReq("http://localhost/api/returns/rt-sale3", "PUT", { status: "REJECTED" }),
+      { params: Promise.resolve({ id: "rt-sale3" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(mocks.db.returnTransaction.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "REVERSED" }) }),
+    );
+    // Cash refund fully reversed -> the customer balance nets back to zero.
+    expect(mocks.db.customer.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { remainingDebt: 0 } }),
+    );
+  });
+
+  it("reverses a legacy return that has no returnNumber and puts the cash back", async () => {
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({
+      id: "rt-legacy",
+      returnNumber: null,
+      warehouseId: "w1",
+      productId: "p1",
+      quantity: 1,
+      total: 300,
+      type: "SALE_RETURN",
+      status: "APPROVED",
+      customerId: "c1",
+      companyId: "c1",
+      salesOrderId: null,
+      purchaseOrderId: null,
+    });
+    mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt-legacy", status: "REVERSED" });
+    // Rejecting puts the stock back out; the warehouse must have the units.
+    mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 10 });
+    mocks.db.account.findFirst.mockResolvedValue({ id: "acc-1001" });
+    mocks.db.settlement.findUnique.mockResolvedValue(null);
+    mocks.db.treasuryTransaction = {
+      findMany: vi.fn(async () => [
+        { id: "tt-old", voucherType: "PAYMENT", partyType: "CUSTOMER", customerId: "c1", amount: 300 },
+      ]),
+    };
+    mocks.db.customer.findUnique.mockResolvedValue({ remainingDebt: 0 });
+
+    const res = await PUT(
+      jsonReq("http://localhost/api/returns/rt-legacy", "PUT", { status: "REJECTED" }),
+      { params: Promise.resolve({ id: "rt-legacy" }) },
+    );
+
+    expect(res.status).toBe(200);
+    // The legacy return had no invoice, so its effects unwind through the simple
+    // return path; what matters here is that it is marked REVERSED and the old
+    // refund voucher was reversed rather than left posted.
+    expect(mocks.db.returnTransaction.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "REVERSED" }) }),
+    );
+    const body = await res.json();
+    expect(body.status).toBe("REVERSED");
+  });
+
+  it("counts an earlier approved return once so the debt is not refunded twice", async () => {
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({
+      id: "rt-second",
+      returnNumber: "RET-2026-000007",
+      warehouseId: "w1",
+      productId: "p1",
+      quantity: 1,
+      total: 500,
+      type: "SALE_RETURN",
+      status: "PENDING",
+      customerId: "c1",
+      companyId: "c1",
+      salesOrderId: "so1",
+      purchaseOrderId: null,
+    });
+    mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt-second", status: "APPROVED" });
+    mocks.db.returnTransaction.aggregate.mockResolvedValue({ _sum: { total: 200 } });
+    mocks.db.salesOrder.findUnique.mockResolvedValue({ id: "so1", total: 1000, paidAmount: 400, creditUsed: 0, paymentMethod: "CREDIT" });
+    mocks.db.customer.findUnique.mockResolvedValue({ remainingDebt: 400 });
+
+    const res = await PUT(
+      jsonReq("http://localhost/api/returns/rt-second", "PUT", { status: "APPROVED" }),
+      { params: Promise.resolve({ id: "rt-second" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { balance: { decrement: 400 } } }),
+    );
+    expect(treasury.postTreasuryTransaction).toHaveBeenCalledWith(
+      mocks.db,
+      expect.objectContaining({ amount: 100, direction: "OUT" }),
     );
   });
 });

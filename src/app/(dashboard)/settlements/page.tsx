@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
+
 import { useEffect, useState } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useSession } from "next-auth/react";
@@ -24,6 +26,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Company { id: string; name: string; }
 interface Customer { id: string; name: string; remainingDebt?: number; }
@@ -197,7 +200,7 @@ export default function SettlementsPage() {
       s.reason,
       STATUS_LABELS[s.status] || s.status,
       s.collector?.name || "",
-      new Date(s.createdAt).toISOString().slice(0, 10),
+      formatEgyptDateISO(s.createdAt),
     ]),
   });
 
@@ -371,7 +374,7 @@ export default function SettlementsPage() {
                         </span>
                       </td>
                       <td className={`whitespace-nowrap px-4 py-3 text-sm font-medium ${s.direction === "SUBTRACTION" ? "text-red-600" : "text-slate-900"}`}>
-                        {s.direction === "SUBTRACTION" ? "−" : "+"}{s.amount.toLocaleString()}
+                        {s.direction === "SUBTRACTION" ? "−" : "+"}{formatNumberAr(s.amount)}
                       </td>
                       <td className="px-4 py-3 text-sm">{PAYMENT_METHOD_LABELS[s.paymentMethod] || s.paymentMethod}</td>
                       <td className="px-4 py-3 text-sm">{s.reason}</td>

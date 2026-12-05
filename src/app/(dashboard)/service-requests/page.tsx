@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { isFullAccessRole } from "@/lib/permissions";
@@ -321,7 +323,7 @@ export default function ServiceRequestsPage() {
       PRIORITY_LABELS[req.priority] || req.priority,
       STATUS_LABELS[req.status] || req.status,
       req.engineer?.name || "",
-      new Date(req.createdAt).toISOString().slice(0, 10),
+      formatEgyptDateISO(req.createdAt),
       String(req.problems.length),
       req.customerRating != null ? String(req.customerRating) : "",
     ]),

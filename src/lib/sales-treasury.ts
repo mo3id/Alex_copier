@@ -81,6 +81,7 @@ export async function postSaleReturnRefundToTreasury(
     customerId: string;
     orderId: string;
     returnId: string;
+    returnNumber?: string | null;
     amount: number;
     actorId: string;
   },
@@ -96,7 +97,7 @@ export async function postSaleReturnRefundToTreasury(
     voucherType: "PAYMENT",
     amount: input.amount,
     transactionDate: new Date(),
-    description: `رد قيمة مرتجع مبيعات [${input.orderId}] (${input.returnId})`,
+    description: `رد قيمة مرتجع مبيعات ${displayOrderReference(input.orderId, "SO")} (${input.returnNumber || input.returnId})`,
     partyType: "CUSTOMER",
     customerId: input.customerId,
     createdBy: input.actorId,

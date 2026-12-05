@@ -19,7 +19,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
-import { getEgyptDateTimeLocal, formatEgyptDateTime } from "@/lib/datetime";
+import { getEgyptDateTimeLocal, formatEgyptDateTime,  formatEgyptDateISO } from "@/lib/datetime";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -295,7 +295,7 @@ export default function WorkshopPage() {
       t("workshop.movements.receivedAt"),
     ],
     rows: filteredMovements.map((m) => [
-      m.date ? new Date(m.date).toISOString().slice(0, 10) : "",
+      m.date ? formatEgyptDateISO(m.date) : "",
       m.engineerName || m.engineer?.name || "",
       m.customerName || m.customer?.name || "",
       m.description || "",
@@ -647,6 +647,8 @@ export default function WorkshopPage() {
                             </button>
                             <button
                               onClick={() => handleDelete(m)}
+                              title={t("common.delete")}
+                              aria-label={t("common.delete")}
                               className="rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-700 transition hover:bg-red-100"
                             >
                               <Trash2 size={12} />
@@ -758,6 +760,11 @@ export default function WorkshopPage() {
                   <option value="REPLACEMENT">{t("workshop.movements.replacement")}</option>
                   <option value="RETURN">{t("workshop.movements.return")}</option>
                 </select>
+                {form.movementType === "SALE" && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
+                    تنبيه: حركة «بيع» هنا تسجيل للورشة فقط — لا تخصم مخزون ولا تُنشئ فاتورة ولا حركة خزينة. البيع الفعلي بيتسجل من صفحة المبيعات.
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t("workshop.movements.performedBy")}</label>

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
+
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,6 +26,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, countCustomersByCompanyTab, customerCompanyIds, isCustomerInCompanyTab, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface CustomerLocation {
   id: string;
@@ -138,7 +141,7 @@ export default function CustomersPage() {
   const [paymentCustomer, setPaymentCustomer] = useState<Customer | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentError, setPaymentError] = useState("");
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentDate, setPaymentDate] = useState(formatEgyptDateISO(new Date()));
   const [paymentNotes, setPaymentNotes] = useState("");
   const [paymentCompanyId, setPaymentCompanyId] = useState("");
   const [editingPayment, setEditingPayment] = useState<CustomerPayment | null>(null);
@@ -495,7 +498,7 @@ export default function CustomersPage() {
 
   const paymentDateInput = (value: string) => {
     const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return new Date().toISOString().slice(0, 10);
+    if (Number.isNaN(parsed.getTime())) return formatEgyptDateISO(new Date());
     return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(
       parsed.getDate(),
     ).padStart(2, "0")}`;
@@ -505,7 +508,7 @@ export default function CustomersPage() {
     setPaymentCustomer(customer);
     setEditingPayment(payment ?? null);
     setPaymentAmount(payment ? String(payment.amount) : "");
-    setPaymentDate(payment ? paymentDateInput(payment.paymentDate) : new Date().toISOString().slice(0, 10));
+    setPaymentDate(payment ? paymentDateInput(payment.paymentDate) : formatEgyptDateISO(new Date()));
     setPaymentNotes(payment?.notes || "");
     setPaymentCompanyId(payment?.companyId || "");
     setShowPaymentModal(true);
@@ -785,7 +788,7 @@ export default function CustomersPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.city")}</span><span className="mt-1 block font-medium text-slate-800">{selected.city || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.governorate")}</span><span className="mt-1 block font-medium text-slate-800">{selected.governorate || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.taxNumber")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.taxNumber || "—"}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")}</span><span className="mt-1 block font-medium text-slate-800">{selected.creditLimit.toLocaleString()}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.creditLimit)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.paymentTerms")}</span><span className="mt-1 block font-medium text-slate-800">{selected.paymentTerms || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.type")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${TYPE_BADGES[selected.customerType] || ""}`}>{TYPE_LABELS[selected.customerType] || selected.customerType}</span></div>
             </div>
@@ -1011,7 +1014,7 @@ export default function CustomersPage() {
                 {selected.contracts?.length ? selected.contracts.map(contract => <div key={contract.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><Link href={`/contracts?focus=${contract.id}`} className="font-medium text-blue-600 hover:underline">{contract.contractNumber}</Link><span>{contract.status} · {date(contract.endDate)}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
               </CustomerPanel>
               <CustomerPanel title={t("customers.sales")}>
-                {selected.orders?.length ? selected.orders.slice(0, 6).map(order => <div key={order.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><span>{date(order.orderDate)}</span><span>{order.total.toLocaleString()} · {order.status}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
+                {selected.orders?.length ? selected.orders.slice(0, 6).map(order => <div key={order.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><span>{date(order.orderDate)}</span><span>{formatNumberAr(order.total)} · {order.status}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
               </CustomerPanel>
             </div>
 

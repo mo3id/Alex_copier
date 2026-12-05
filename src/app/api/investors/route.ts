@@ -126,7 +126,11 @@ async function POST__raw(request: Request) {
         },
         include: { distributions: true, company: { select: { id: true, name: true, nameAr: true } } },
       });
-      if (investedAmount > 0) {
+      // Creating the record with capital posts a receipt voucher so the money
+      // shows in the treasury. Historical capital that never passed through the
+      // treasury can skip it explicitly.
+      const postCapitalReceipt = body.postCapitalReceipt !== false;
+      if (investedAmount > 0 && postCapitalReceipt) {
         const treasury = await ensureDefaultTreasury(tx, companyId);
         await postTreasuryTransaction(tx, {
           companyId,

@@ -10,6 +10,7 @@ import {
 } from "@/lib/returns-simple";
 import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
+import { displayOrderReference } from "@/lib/order-reference";
 
 async function claimPendingApproval(
   tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
@@ -22,33 +23,61 @@ async function claimPendingApproval(
   if (claimed.count !== 1) throw new Error("RETURN_ALREADY_PROCESSED");
 }
 
+type ReturnTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/**
+ * Reverse every live voucher of a legacy (invoice-linked) return and report
+ * how much cash had gone back to the customer. Reversing a customer PAYMENT
+ * voucher also pushes the customer balance down by the same amount, so that
+ * side effect is cancelled here: the caller restores only the debt part.
+ */
 async function reverseLegacyReturnTreasury(
-  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
-  ret: { id: string; companyId: string },
+  tx: ReturnTx,
+  ret: { id: string; companyId: string; returnNumber?: string | null; customerId?: string | null },
   actorId: string,
-) {
+): Promise<{ cashRefunded: number }> {
+  const label = ret.returnNumber || ret.id;
+  const reason = `عكس مرتجع ${label}`;
+  let cashRefunded = 0;
   const linkedSettlement = await tx.settlement.findUnique({
     where: { returnTransactionId: ret.id },
     select: { treasuryTransaction: { select: { id: true, status: true, isDeleted: true, reversedTransactionId: true } } },
   });
   const linkedTx = linkedSettlement?.treasuryTransaction;
   if (linkedTx?.status === "POSTED" && !linkedTx.isDeleted && !linkedTx.reversedTransactionId) {
-    await reverseTreasuryTransaction(tx, linkedTx.id, actorId, `Reverse return ${ret.id}`);
+    await reverseTreasuryTransaction(tx, linkedTx.id, actorId, reason);
   }
   const transactions = await tx.treasuryTransaction.findMany({
     where: {
       companyId: ret.companyId,
-      description: { contains: ret.id },
+      OR: [
+        { description: { contains: ret.id } },
+        ...(ret.returnNumber ? [{ description: { contains: ret.returnNumber } }] : []),
+      ],
       status: "POSTED",
       isDeleted: false,
       reversedTransactionId: null,
       ...(linkedTx ? { id: { not: linkedTx.id } } : {}),
     },
-    select: { id: true },
+    select: { id: true, voucherType: true, partyType: true, customerId: true, amount: true },
   });
   for (const transaction of transactions) {
-    await reverseTreasuryTransaction(tx, transaction.id, actorId, `Reverse return ${ret.id}`);
+    await reverseTreasuryTransaction(tx, transaction.id, actorId, reason);
+    if (transaction.voucherType === "PAYMENT" && transaction.partyType === "CUSTOMER" && transaction.customerId) {
+      cashRefunded += transaction.amount;
+      // cancel the balance change made by reversing the refund voucher
+      await tx.customer.update({
+        where: { id: transaction.customerId },
+        data: { remainingDebt: { increment: transaction.amount } },
+      });
+      await tx.customerLedger.upsert({
+        where: { customerId_companyId: { customerId: transaction.customerId, companyId: ret.companyId } },
+        update: { balance: { increment: transaction.amount } },
+        create: { customerId: transaction.customerId, companyId: ret.companyId, balance: transaction.amount },
+      });
+    }
   }
+  return { cashRefunded };
 }
 
 async function GET__raw(
@@ -134,7 +163,8 @@ async function PUT__raw(
             await reverseSimpleReturnEffects(tx, existing, actor.id);
             return;
           }
-          await reverseLegacyReturnTreasury(tx, existing, actor.id);
+          const { cashRefunded } = await reverseLegacyReturnTreasury(tx, existing, actor.id);
+          const debtRestore = existing.type === "SALE_RETURN" ? Math.max(0, existing.total - cashRefunded) : existing.total;
 
           if (existing.warehouseId) {
             // Sale returns added stock on approval -> removing them takes it back out.
@@ -175,8 +205,8 @@ async function PUT__raw(
           if (existing.customerId && existing.companyId) {
             await tx.customerLedger.upsert({
               where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
-              update: { balance: { increment: existing.total } },
-              create: { customerId: existing.customerId, companyId: existing.companyId, balance: existing.total },
+              update: { balance: { increment: debtRestore } },
+              create: { customerId: existing.customerId, companyId: existing.companyId, balance: debtRestore },
             });
             if (existing.type === "SALE_RETURN") {
               const debtBefore = await tx.customer.findUnique({
@@ -185,7 +215,7 @@ async function PUT__raw(
               });
               await tx.customer.update({
                 where: { id: existing.customerId },
-                data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) + existing.total },
+                data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) + debtRestore },
               });
             }
           }
@@ -249,17 +279,38 @@ async function PUT__raw(
             });
 
             const order = existing.salesOrderId
-              ? await tx.salesOrder.findUnique({ where: { id: existing.salesOrderId }, select: { paymentMethod: true } })
+              ? await tx.salesOrder.findUnique({
+                  where: { id: existing.salesOrderId },
+                  select: { id: true, total: true, paidAmount: true, creditUsed: true },
+                })
               : null;
-            if (order?.paymentMethod === "CASH" && existing.customerId) {
+            // Split the return: the unpaid part of the invoice reduces the customer's
+            // debt, only the rest was really paid and goes back as cash. A paid cash
+            // invoice never touches the customer balance.
+            let refundToDebt = 0;
+            if (order) {
+              const previous = await tx.returnTransaction.aggregate({
+                where: { salesOrderId: order.id, id: { not: id }, status: { in: ["APPROVED", "COMPLETED"] } },
+                _sum: { total: true },
+              });
+              const unpaid = Math.max(
+                0,
+                (order.total ?? 0) - (order.paidAmount ?? 0) - (order.creditUsed ?? 0) - (previous._sum.total ?? 0),
+              );
+              refundToDebt = Math.min(existing.total, unpaid);
+            }
+            const refundCash = Math.round((existing.total - refundToDebt) * 100) / 100;
+            refundToDebt = Math.round(refundToDebt * 100) / 100;
+            if (refundCash > 0 && existing.customerId) {
               const treasury = await ensureDefaultTreasury(tx, existing.companyId);
+              const orderRef = order ? ` — فاتورة ${displayOrderReference(order.id, "SO")}` : "";
               await postTreasuryTransaction(tx, {
                 companyId: existing.companyId,
                 treasuryId: treasury.id,
                 direction: "OUT",
                 voucherType: "PAYMENT",
-                amount: existing.total,
-                description: `رد مبلغ مرتجع مبيعات (${existing.returnNumber ?? id}) [${id}]`,
+                amount: refundCash,
+                description: `رد مبلغ مرتجع مبيعات ${existing.returnNumber ?? ""}${orderRef}`.replace(/\s+/g, " ").trim(),
                 partyType: "CUSTOMER",
                 customerId: existing.customerId,
                 createdBy: actor.id,
@@ -268,11 +319,11 @@ async function PUT__raw(
               });
             }
 
-            if (existing.customerId) {
+            if (existing.customerId && refundToDebt > 0) {
               await tx.customerLedger.upsert({
                 where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
-                update: { balance: { decrement: existing.total } },
-                create: { customerId: existing.customerId, companyId: existing.companyId, balance: -existing.total },
+                update: { balance: { decrement: refundToDebt } },
+                create: { customerId: existing.customerId, companyId: existing.companyId, balance: -refundToDebt },
               });
               const debtBefore = await tx.customer.findUnique({
                 where: { id: existing.customerId },
@@ -280,7 +331,7 @@ async function PUT__raw(
               });
               await tx.customer.update({
                 where: { id: existing.customerId },
-                data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - existing.total },
+                data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - refundToDebt },
               });
             }
           });
@@ -360,7 +411,8 @@ async function PUT__raw(
     const updated = await prisma.returnTransaction.update({
       where: { id },
       data: {
-        ...(status && { status }),
+        // An approved return that is undone is REVERSED, not REJECTED (never approved).
+        ...(status && { status: status === "REJECTED" && existing.status === "APPROVED" ? "REVERSED" : status }),
         ...(reason !== undefined && { reason }),
         ...(approvedWarehouseId && { warehouseId: approvedWarehouseId }),
       },
@@ -424,7 +476,8 @@ async function DELETE__raw(
           await tx.returnTransaction.delete({ where: { id } });
           return;
         }
-        await reverseLegacyReturnTreasury(tx, existing, actor.id);
+        const { cashRefunded } = await reverseLegacyReturnTreasury(tx, existing, actor.id);
+        const debtRestore = existing.type === "SALE_RETURN" ? Math.max(0, existing.total - cashRefunded) : existing.total;
 
         if (existing.warehouseId) {
           // Sale returns added stock -> removing takes it out; purchase returns removed
@@ -465,8 +518,8 @@ async function DELETE__raw(
         if (existing.customerId && existing.companyId) {
           await tx.customerLedger.upsert({
             where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
-            update: { balance: { increment: existing.total } },
-            create: { customerId: existing.customerId, companyId: existing.companyId, balance: existing.total },
+            update: { balance: { increment: debtRestore } },
+            create: { customerId: existing.customerId, companyId: existing.companyId, balance: debtRestore },
           });
           if (existing.type === "SALE_RETURN") {
             const debtBefore = await tx.customer.findUnique({
@@ -475,7 +528,7 @@ async function DELETE__raw(
             });
             await tx.customer.update({
               where: { id: existing.customerId },
-              data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) + existing.total },
+              data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) + debtRestore },
             });
           }
         }

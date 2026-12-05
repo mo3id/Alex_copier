@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
+
 import { localizeJournalDescription } from "@/lib/journal-description";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/context";
@@ -259,7 +261,7 @@ export default function TreasuryPage() {
   const [formContractId, setFormContractId] = useState("");
   const [formExpenseCategoryId, setFormExpenseCategoryId] = useState("");
   const [formAmount, setFormAmount] = useState("");
-  const [formDate, setFormDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [formDate, setFormDate] = useState(() => formatEgyptDateISO(new Date()));
   const [formDescription, setFormDescription] = useState("");
   const [partyBalanceState, setPartyBalanceState] = useState<{
     key: string;
@@ -271,7 +273,7 @@ export default function TreasuryPage() {
   const [trFromId, setTrFromId] = useState("");
   const [trToId, setTrToId] = useState("");
   const [trAmount, setTrAmount] = useState("");
-  const [trDate, setTrDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [trDate, setTrDate] = useState(() => formatEgyptDateISO(new Date()));
   const [trDescription, setTrDescription] = useState("");
 
   // Add treasury form state
@@ -526,7 +528,7 @@ export default function TreasuryPage() {
     const defaultComp =
       companyId || companies[0]?.id || allTreasuries.find((tr) => tr.companyId)?.companyId || "";
     const defTr = pickDefaultTreasuryForCompany(defaultComp);
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = formatEgyptDateISO(new Date());
     const now = new Date();
     voucherRequestIdRef.current = null;
     setFormCompanyId(defaultComp);
@@ -558,7 +560,7 @@ export default function TreasuryPage() {
     setTrFromId(compTreasuries[0]?.id || "");
     setTrToId(compTreasuries[1]?.id || "");
     setTrAmount("");
-    setTrDate(new Date().toISOString().slice(0, 10));
+    setTrDate(formatEgyptDateISO(new Date()));
     setTrDescription("");
     setErrorMsg("");
     setTransferModal(true);
@@ -903,7 +905,7 @@ export default function TreasuryPage() {
   const openEditTx = async (tx: TreasuryTxItem) => {
     setEditTx(tx);
     setEditAmount(String(tx.amount));
-    setEditDate(new Date(tx.transactionDate).toISOString().slice(0, 10));
+    setEditDate(formatEgyptDateISO(tx.transactionDate));
     setEditDesc(tx.description || "");
     setEditTreasuryId(tx.treasuryId);
     setEditReason("");
@@ -1662,7 +1664,7 @@ export default function TreasuryPage() {
                       ]}
                       quickAddDefaults={{
                         companyId: formCompanyId,
-                        hireDate: new Date().toISOString().slice(0, 10),
+                        hireDate: formatEgyptDateISO(new Date()),
                       }}
                       quickAddEndpoint="/api/hr/employees"
                       notifyEntities={["hr"]}
@@ -1861,7 +1863,7 @@ export default function TreasuryPage() {
                     quickAddDefaults={{
                       contractType: "MAINTENANCE",
                       billingCycle: "MONTHLY",
-                      startDate: new Date().toISOString().slice(0, 10),
+                      startDate: formatEgyptDateISO(new Date()),
                       endDate: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().slice(0, 10),
                       value: "0",
                     }}
@@ -1931,7 +1933,7 @@ export default function TreasuryPage() {
                     quickAddDefaults={{
                       contractType: "RENTAL",
                       billingCycle: "MONTHLY",
-                      startDate: new Date().toISOString().slice(0, 10),
+                      startDate: formatEgyptDateISO(new Date()),
                       endDate: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().slice(0, 10),
                       value: "0",
                     }}

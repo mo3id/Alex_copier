@@ -17,6 +17,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface EngineerArea {
   id: string;
@@ -431,8 +432,8 @@ export default function EngineersPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-sm mb-4">
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800"><span dir="ltr">{selected.user?.phone || selected.phone || "—"}</span></span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.baseSalary")}</span><span className="mt-1 block font-medium text-slate-800">{selected.baseSalary.toLocaleString()}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.transportAllowance")}</span><span className="mt-1 block font-medium text-slate-800">{selected.transportAllowance.toLocaleString()}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.baseSalary")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.baseSalary)}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.transportAllowance")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.transportAllowance)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.commissionRate")}</span><span className="mt-1 block font-medium text-slate-800">{selected.commissionRate}%</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.workload")}</span><span className="mt-1 block font-medium text-slate-800">{selected.openAssignedCount ?? 0}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.assignedCustomers")}</span><span className="mt-1 block font-medium text-slate-800">{selected.assignedCustomersCount ?? 0}</span></div>
@@ -500,7 +501,7 @@ export default function EngineersPage() {
                           <td className="px-4 py-2.5 text-sm">{sale.customer?.name || "—"}</td>
                           <td className="px-4 py-2.5 text-sm">{sale.company?.nameAr || sale.company?.name || "—"}</td>
                           <td className="px-4 py-2.5 text-sm">{sale.items?.map((item) => item.product?.name).filter(Boolean).join(", ") || "—"}</td>
-                          <td className="px-4 py-2.5 text-sm font-semibold">{sale.total.toLocaleString()}</td>
+                          <td className="px-4 py-2.5 text-sm font-semibold">{formatNumberAr(sale.total)}</td>
                           <td className="px-4 py-2.5 text-sm text-gray-500"><DateTimeCell value={sale.orderDate} /></td>
                         </tr>
                       ))}
@@ -581,8 +582,8 @@ export default function EngineersPage() {
                   >
                     <td className="px-4 py-3 text-sm font-medium whitespace-nowrap">{engineer.name}</td>
                     <td className="px-4 py-3 text-sm whitespace-nowrap"><span dir="ltr">{engineer.user?.phone || engineer.phone || "—"}</span></td>
-                    <td className="px-4 py-3 text-sm">{engineer.baseSalary.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-sm">{engineer.transportAllowance.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-sm">{formatNumberAr(engineer.baseSalary)}</td>
+                    <td className="px-4 py-3 text-sm">{formatNumberAr(engineer.transportAllowance)}</td>
                     <td className="px-4 py-3 text-sm">{engineer.commissionRate}%</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${

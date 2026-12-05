@@ -29,6 +29,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { displayOrderReference } from "@/lib/order-reference";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { previewPurchaseTotals } from "@/lib/purchase-pricing";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Supplier { id: string; name: string; }
 interface Company { id: string; name: string; }
@@ -268,7 +269,7 @@ export default function PurchasesPage() {
       order.supplier.name,
       STATUS_LABELS[order.status] || order.status,
       String(order.total),
-      new Date(order.orderDate || order.createdAt).toISOString().slice(0, 10),
+      formatEgyptDateISO(order.orderDate || order.createdAt),
     ]),
   });
 
@@ -911,7 +912,7 @@ export default function PurchasesPage() {
               {itemRows.map((row, idx) => {
                 const ph = row.productId ? priceHistory[row.productId] : undefined;
                 const phLoading = row.productId ? Boolean(priceHistoryLoading[row.productId]) : false;
-                const lastPurchase = ph?.lastPurchasePrice != null ? ph.lastPurchasePrice.toLocaleString() : null;
+                const lastPurchase = ph?.lastPurchasePrice != null ? formatNumberAr(ph.lastPurchasePrice) : null;
                 const qty = parseInt(row.quantity);
                 const price = parseFloat(row.unitPrice);
                 const lineTotal = Number.isFinite(qty) && Number.isFinite(price) && qty > 0 && price >= 0 ? qty * price : 0;
@@ -984,13 +985,13 @@ export default function PurchasesPage() {
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.lineTotal")}</label>
-                        <p className="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-bold text-slate-800">{lineTotal > 0 ? `${lineTotal.toLocaleString()} ج.م` : "—"}</p>
+                        <p className="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-bold text-slate-800">{lineTotal > 0 ? `${formatNumberAr(lineTotal)} ج.م` : "—"}</p>
                       </div>
                       {itemRows.length > 1 && <button type="button" onClick={() => removeRow(idx)} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100">×</button>}
                     </div>
                     {row.productId && (
                       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-blue-50/60 px-3 py-2">
-                        <span className="text-sm text-slate-700"><span className="font-semibold">{t("sales.unitPrice")}:</span> {row.unitPrice ? Number(row.unitPrice).toLocaleString() : "—"}</span>
+                        <span className="text-sm text-slate-700"><span className="font-semibold">{t("sales.unitPrice")}:</span> {row.unitPrice ? formatNumberAr(Number(row.unitPrice)) : "—"}</span>
                         {phLoading && (
                           <span className="text-sm text-slate-400">جاري تحميل آخر سعر شراء...</span>
                         )}
@@ -1008,7 +1009,7 @@ export default function PurchasesPage() {
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
               <span className="text-sm font-medium text-sky-700">{t("purchases.itemsCount")}: {orderTotals.itemsCount}</span>
-              <span className="text-base font-bold text-sky-800">{t("purchases.grandTotal")}: {orderTotals.grandTotal.toLocaleString()} ج.م</span>
+              <span className="text-base font-bold text-sky-800">{t("purchases.grandTotal")}: {formatNumberAr(orderTotals.grandTotal)} ج.م</span>
             </div>
             <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
@@ -1191,7 +1192,7 @@ export default function PurchasesPage() {
                         );
                       })()}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">{order.total.toLocaleString()} ج.م</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">{formatNumberAr(order.total)} ج.م</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm"><DateTimeCell value={order.orderDate || order.createdAt} /></td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-1.5">
@@ -1268,7 +1269,7 @@ export default function PurchasesPage() {
                     <td className="px-4 py-3 text-sm">{ic.fromCompany?.name || "—"}</td>
                     <td className="px-4 py-3 text-sm">{ic.toCompany?.name || "—"}</td>
                     <td className="max-w-[220px] truncate px-4 py-3 text-sm">{ic.items && ic.items.length ? ic.items.map((x) => x.product?.name).join("، ") : "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">{ic.total.toLocaleString()} ج.م</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">{formatNumberAr(ic.total)} ج.م</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm">
                       {ic.internalPaymentMethod === "CASH" ? (
                         <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">{t("sales.cash")}</span>
@@ -1368,7 +1369,7 @@ export default function PurchasesPage() {
                     <tr key={it.id}>
                       <td className="px-3 py-2 text-sm">{it.product.name}</td>
                       <td className="px-3 py-2 text-sm">{it.quantity}</td>
-                      <td className="px-3 py-2 text-sm">{it.unitPrice.toLocaleString()}</td>
+                      <td className="px-3 py-2 text-sm">{formatNumberAr(it.unitPrice)}</td>
                       <td className="px-3 py-2 text-sm">{(it.quantity * it.unitPrice).toLocaleString()}</td>
                     </tr>
                   ))}
@@ -1462,7 +1463,7 @@ export default function PurchasesPage() {
                     <tr key={it.id}>
                       <td className="px-3 py-2 text-sm">{it.product?.name || "—"}</td>
                       <td className="px-3 py-2 text-sm">{it.quantity}</td>
-                      <td className="px-3 py-2 text-sm">{it.unitPrice.toLocaleString()}</td>
+                      <td className="px-3 py-2 text-sm">{formatNumberAr(it.unitPrice)}</td>
                       <td className="px-3 py-2 text-sm">{(it.quantity * it.unitPrice).toLocaleString()}</td>
                     </tr>
                   ))}
@@ -1470,7 +1471,7 @@ export default function PurchasesPage() {
                 <tfoot className="bg-slate-50">
                   <tr>
                     <td colSpan={3} className="px-3 py-2 text-end text-sm font-medium text-slate-700">{t("purchases.total")}</td>
-                    <td className="px-3 py-2 text-sm font-bold text-slate-900">{viewingIc.total.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-sm font-bold text-slate-900">{formatNumberAr(viewingIc.total)}</td>
                   </tr>
                 </tfoot>
               </table>

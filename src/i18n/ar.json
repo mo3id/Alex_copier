@@ -292,7 +292,7 @@
     "editReturn": "تعديل المرتجع",
     "returnDetails": "تفاصيل المرتجع",
     "totalReturns": "المرتجعات المعتمدة",
-    "documentNumber": "\u0631\u0642\u0645 \u0627\u0644\u0645\u0631\u062a\u062c\u0639",
+    "documentNumber": "رقم المرتجع",
     "salesReturns": "مرتجعات المبيعات",
     "purchaseReturns": "مرتجعات المشتريات",
     "rejectedReturns": "المرتجعات المرفوضة",
@@ -784,7 +784,11 @@
       "totalValue": "إجمالي المبيعات",
       "paid": "مدفوعة بالكامل",
       "unpaid": "غير مدفوعة / مطلوب تحصيل"
-    }
+    },
+    "tradeInDiscount": "خصم استبدال",
+    "taxAmount": "الضريبة",
+    "netTotal": "الصافي",
+    "remainingAmount": "المتبقي"
   },
   "inventory": {
     "title": "المخزون",
@@ -1286,8 +1290,8 @@
     "saveFailed": "فشل حفظ الصلاحيات",
     "protectedRole": "هذا دور نظام محمي ولا يمكن تعديله",
     "viewOnlyNotice": "عرض فقط — ممنوع أي إجراء تعديل على هذه الصفحات",
-    "unauthorized": "غير مصرح لك",
-    "unauthorizedBody": "الصفحة دي مش متاحة لحسابك. لو شفت خطأ، كلّم مدير النظام.",
+    "unauthorized": "الصفحة دي مش متاحة لحسابك",
+    "unauthorizedBody": "لو محتاج تدخلها، كلّم مدير النظام وهو يظبط صلاحياتك.",
     "enabled": "مفعّلة",
     "disabled": "معطّلة",
     "locked": "محمي",

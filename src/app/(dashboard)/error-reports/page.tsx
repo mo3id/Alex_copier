@@ -101,7 +101,7 @@ export default function ErrorReportsPage() {
                 <td className="p-3 font-mono text-xs text-slate-700">{report.code}</td>
                 <td className="p-3">
                   <p dir="rtl" className="font-medium text-slate-900">{report.messageAr}</p>
-                  <p dir="ltr" className="mt-1 text-start text-xs text-slate-500">{report.messageEn}</p>
+
                   {report.requestId && <p dir="ltr" className="mt-1 text-start font-mono text-[11px] text-slate-400">#{report.requestId}</p>}
                 </td>
                 <td className="p-3 font-mono text-xs text-slate-600" dir="ltr">{report.path || "—"}</td>

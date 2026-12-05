@@ -105,6 +105,7 @@ const emptyForm = {
   ownershipPct: "",
   monthlyProfit: "",
   isActive: true,
+  postCapitalReceipt: true,
 };
 
 const ALL_TAB = "";
@@ -211,6 +212,7 @@ export default function InvestorsPage() {
       ownershipPct: investor.ownershipPct == null ? "" : String(investor.ownershipPct),
       monthlyProfit: String(investor.monthlyProfit ?? 0),
       isActive: investor.isActive,
+      postCapitalReceipt: true,
     });
     setShowForm(true);
   };
@@ -441,7 +443,7 @@ export default function InvestorsPage() {
         investedAmount: form.investedAmount ? parseFloat(form.investedAmount) : 0,
         ownershipPct: form.ownershipPct.trim() !== "" ? parseFloat(form.ownershipPct) : null,
         monthlyProfit: form.monthlyProfit.trim() !== "" ? parseFloat(form.monthlyProfit) : 0,
-        ...(editingInvestor ? { isActive: form.isActive } : {}),
+        ...(editingInvestor ? { isActive: form.isActive } : { postCapitalReceipt: form.postCapitalReceipt }),
       };
 
       const url = editingInvestor ? `/api/investors/${editingInvestor.id}` : "/api/investors";
@@ -462,6 +464,9 @@ export default function InvestorsPage() {
       toastSuccess(t("common.savedSuccessfully"));
       if (Array.isArray(data?.warnings)) for (const w of data.warnings) if (w?.message) toastError(w.message);
       closeForm();
+      // Refetch immediately: refresh() waits for the next poll tick, which made
+      // a newly saved investor take seconds to appear in the list.
+      await fetchAll();
       refresh();
       notifyDataChanged(["investors"]);
     } catch {
@@ -473,7 +478,21 @@ export default function InvestorsPage() {
 
   const handleDelete = async (id: string) => {
     const investor = investors.find((item) => item.id === id);
-    if (!(await confirmAction({ title: `${t("common.delete")}: ${investor?.name || id}`, message: t("common.deleteConfirm") }))) return;
+    // Tell the user up front what the delete is walking into: posted treasury
+    // movements are accounting records and block the delete on the server.
+    let postedNote = "";
+    try {
+      const res = await fetch(`/api/investors/${id}`, { cache: "no-store" });
+      const detail = await res.json().catch(() => null);
+      const posted = (detail?.treasuryTransactions || []) as { amount?: number }[];
+      if (posted.length > 0) {
+        const total = posted.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+        postedNote = `\n\nلديه ${posted.length.toLocaleString("ar-EG")} حركة خزينة مرحّلة بإجمالي ${total.toLocaleString("ar-EG")} ج.م — الحذف هيترفض، استخدم إيقاف المستثمر.`;
+      }
+    } catch {
+      // detail fetch is best effort; the server still guards the delete
+    }
+    if (!(await confirmAction({ title: `${t("common.delete")}: ${investor?.name || id}`, message: `${t("common.deleteConfirm")}${postedNote}` }))) return;
     try {
       const res = await fetch(`/api/investors/${id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
@@ -581,6 +600,17 @@ export default function InvestorsPage() {
                 className={inp}
                 required
               />
+              {!editingInvestor && (
+                <label className="flex items-start gap-2 pt-1 text-xs leading-5 text-slate-600">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4"
+                    checked={form.postCapitalReceipt}
+                    onChange={(e) => setField("postCapitalReceipt", e.target.checked)}
+                  />
+                  <span>تسجيل سند قبض لرأس المال في الخزينة (شيل العلامة لو المبلغ قديم ومش داخل الخزينة)</span>
+                </label>
+              )}
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">

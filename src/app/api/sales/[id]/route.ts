@@ -8,6 +8,7 @@ import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere } from "@/lib/customer-credit";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { postSaleReceiptToTreasury, reverseSaleTreasuryReceipts } from "@/lib/sales-treasury";
+import { displayOrderReference } from "@/lib/order-reference";
 
 import {
   STOCK_BLOCKED,
@@ -447,7 +448,7 @@ async function PUT__raw(
         customerId: existing.customerId,
         orderId: id,
         actorId: actor.id,
-        reason: `تعديل فاتورة مبيعات [${id}]`,
+        reason: `تعديل فاتورة مبيعات ${displayOrderReference(id, "SO")}`,
       });
       if (creditSplit.cashUpfront > 0) {
         await postSaleReceiptToTreasury(tx as never, {
@@ -607,7 +608,7 @@ async function DELETE__raw(
         customerId: existing.customerId,
         orderId: existing.id,
         actorId: actor.id,
-        reason: `حذف فاتورة مبيعات [${existing.id}]`,
+        reason: `حذف فاتورة مبيعات ${displayOrderReference(existing.id, "SO")}`,
       });
 
       // Reverse stock movements for this order FIRST. Trade-in products must

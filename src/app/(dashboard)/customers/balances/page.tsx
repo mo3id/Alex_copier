@@ -1,5 +1,7 @@
 "use client";
 
+import { formatEgyptDateISO } from "@/lib/datetime";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Printer, FileText } from "lucide-react";
@@ -213,7 +215,7 @@ export default function CustomerBalancesPage() {
       TYPE_LABELS[c.customerType] || c.customerType,
       String(c.totalDebt || 0),
       String(rowBalance(c)),
-      c.lastPaymentDate ? new Date(c.lastPaymentDate).toISOString().slice(0, 10) : "",
+      c.lastPaymentDate ? formatEgyptDateISO(c.lastPaymentDate) : "",
       String(c.payments?.[0]?.amount || 0),
     ]),
   });

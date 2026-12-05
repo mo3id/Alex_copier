@@ -22,6 +22,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { apiErrorMessage } from "@/lib/api-client";
 import { displayOrderReference } from "@/lib/order-reference";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Company { id: string; name: string; nameAr?: string; }
 interface Customer { id: string; name: string; }
@@ -127,6 +128,7 @@ const RETURN_STATUS_LABELS: Record<string, string> = {
   PENDING: "قيد الانتظار",
   APPROVED: "موافق عليه",
   REJECTED: "مرفوض",
+  REVERSED: "معكوس",
   COMPLETED: "مكتمل",
 };
 
@@ -139,6 +141,7 @@ const statusClasses: Record<string, string> = {
   PENDING: "bg-yellow-100 text-yellow-800",
   APPROVED: "bg-blue-100 text-blue-800",
   REJECTED: "bg-red-100 text-red-800",
+  REVERSED: "bg-purple-100 text-purple-800",
   COMPLETED: "bg-green-100 text-green-800",
 };
 
@@ -634,8 +637,8 @@ export default function ReturnsPage() {
                     <td className="px-4 py-3">{item.customer?.name || item.supplier?.name || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-500"><span dir="ltr">{displayReturnOrderRef(item)}</span></td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium">{item.quantity}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{item.unitPrice.toLocaleString()}</td>
-                    <td className="whitespace-nowrap px-4 py-3 font-semibold">{item.total.toLocaleString()}</td>
+                    <td className="whitespace-nowrap px-4 py-3">{formatNumberAr(item.unitPrice)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatNumberAr(item.total)}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusClasses[item.status] || "bg-slate-100 text-slate-700"}`}>
                         {RETURN_STATUS_LABELS[item.status] || item.status}
@@ -647,6 +650,11 @@ export default function ReturnsPage() {
                           <Eye size={14} />
                         </button>
                         <PrintMenu type="return" id={item.id} />
+                        {(item.status === "REJECTED" || item.status === "REVERSED") && (
+                          <button onClick={() => handleDelete(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title="حذف السجل (أثره المالي صفر)">
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                         {item.status === "PENDING" && (
                           <>
                             <button onClick={() => handleApprove(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 transition hover:bg-green-100" title="اعتماد المرتجع (يرحّل المخزون والخزينة والرصيد)">
@@ -769,7 +777,7 @@ export default function ReturnsPage() {
           {form.companyId && !optionsLoading && (
             <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
               {form.type === "SALE_RETURN"
-                ? "سيتم إضافة الكمية للمخزون، وخصم المبلغ من حساب الشركة، وتقليل دين العميل."
+                ? "سيتم إضافة الكمية للمخزون وخصم المبلغ من حساب الشركة. الفاتورة الكاش بيترد مبلغها نقدًا من الخزينة، والآجلة بتقلّل دين العميل."
                 : "سيتم خصم الكمية من المخزون، وإضافة المبلغ لحساب الشركة، وتقليل المبلغ المستحق للمورد."}
             </p>
           )}
@@ -873,7 +881,7 @@ export default function ReturnsPage() {
 
           <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
             <span className="text-sm font-medium text-gray-600">{t("returns.total")}</span>
-            <span className="text-lg font-bold text-slate-900">{formTotal.toLocaleString()}</span>
+            <span className="text-lg font-bold text-slate-900">{formatNumberAr(formTotal)}</span>
           </div>
 
           <div className="space-y-1.5">
@@ -900,8 +908,8 @@ export default function ReturnsPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.customerSupplier")}</span><span className="mt-1 block font-medium">{viewingReturn.customer?.name || viewingReturn.supplier?.name || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.orderRef")}</span><span className="mt-1 block font-medium" dir="ltr">{displayReturnOrderRef(viewingReturn)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.quantity")}</span><span className="mt-1 block font-medium">{viewingReturn.quantity}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.unitPrice")}</span><span className="mt-1 block font-medium">{viewingReturn.unitPrice.toLocaleString()}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.total")}</span><span className="mt-1 block font-bold">{viewingReturn.total.toLocaleString()}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.unitPrice")}</span><span className="mt-1 block font-medium">{formatNumberAr(viewingReturn.unitPrice)}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.total")}</span><span className="mt-1 block font-bold">{formatNumberAr(viewingReturn.total)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.status")}</span><span className={`mt-1 block rounded-full px-2 py-0.5 text-xs font-medium inline-block w-fit ${statusClasses[viewingReturn.status]}`}>{RETURN_STATUS_LABELS[viewingReturn.status]}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.date")}</span><span className="mt-1 block font-medium"><DateTimeCell value={viewingReturn.createdAt} /></span></div>
             </div>
@@ -921,7 +929,7 @@ export default function ReturnsPage() {
             <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
               <p><span className="text-gray-500">{t("common.product")}:</span> <span className="font-medium">{editingReturn.product?.name}</span></p>
               <p><span className="text-gray-500">{t("returns.quantity")}:</span> <span className="font-medium">{editingReturn.quantity}</span></p>
-              <p><span className="text-gray-500">{t("returns.total")}:</span> <span className="font-bold">{editingReturn.total.toLocaleString()}</span></p>
+              <p><span className="text-gray-500">{t("returns.total")}:</span> <span className="font-bold">{formatNumberAr(editingReturn.total)}</span></p>
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-gray-700">{t("common.status")}</label>
@@ -930,6 +938,7 @@ export default function ReturnsPage() {
                 <option value="APPROVED">{RETURN_STATUS_LABELS.APPROVED}</option>
                 <option value="REJECTED">{RETURN_STATUS_LABELS.REJECTED}</option>
                 <option value="COMPLETED">{RETURN_STATUS_LABELS.COMPLETED}</option>
+                {editingReturn.status === "REVERSED" && <option value="REVERSED">{RETURN_STATUS_LABELS.REVERSED}</option>}
               </select>
             </div>
             <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
