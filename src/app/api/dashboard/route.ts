@@ -166,7 +166,7 @@ async function GET__raw() {
       // Zero and negative balances have their own states and alerts.
       prisma.warehouseInventory
         .findMany({
-          where: { quantity: { gt: 0, lte: LOW_STOCK_THRESHOLD_MAX }, product: { isActive: true, productType: "SPARE_PART" } },
+          where: { quantity: { gt: 0, lte: LOW_STOCK_THRESHOLD_MAX }, product: { isActive: true } },
           select: { quantity: true, product: { select: { minStock: true } } },
         })
         .then((rows) => rows.filter((row) => stockLevel(row.quantity, row.product.minStock) === "low").length),
