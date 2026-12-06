@@ -553,7 +553,7 @@ async function DELETE__raw(
     );
     if (activeReturns.length > 0) {
       return NextResponse.json(
-        { error: "لا يمكن حذف فاتورة بيعلها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" },
+        { error: "لا يمكن حذف فاتورة عليها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" },
         { status: 400 }
       );
     }

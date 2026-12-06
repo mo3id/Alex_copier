@@ -20,10 +20,10 @@ export default function UnauthorizedPage() {
           <ShieldAlert size={26} />
         </div>
         <h1 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-50">
-          {t("roles.unauthorized")}
+          {t("roles.unauthorizedTitle")}
         </h1>
         <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-          {t("roles.unauthorizedBody")}
+          {t("roles.unauthorizedMessage")}
         </p>
         <Link
           href="/"

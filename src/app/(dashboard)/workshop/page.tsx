@@ -82,7 +82,7 @@ const emptyMovementForm: MovementForm = {
   customerName: "",
   description: "",
   requestedBy: "",
-  movementType: "SALE",
+  movementType: "REPLACEMENT",
   performedById: "",
   performedByName: "",
 };
@@ -756,15 +756,12 @@ export default function WorkshopPage() {
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 >
-                  <option value="SALE">{t("workshop.movements.sale")}</option>
                   <option value="REPLACEMENT">{t("workshop.movements.replacement")}</option>
                   <option value="RETURN">{t("workshop.movements.return")}</option>
                 </select>
-                {form.movementType === "SALE" && (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
-                    تنبيه: حركة «بيع» هنا تسجيل للورشة فقط — لا تخصم مخزون ولا تُنشئ فاتورة ولا حركة خزينة. البيع الفعلي بيتسجل من صفحة المبيعات.
-                  </p>
-                )}
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
+                  البيع الفعلي بيتسجل من صفحة المبيعات. حركات الورشة هنا استبدال أو مرتجع فقط.
+                </p>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t("workshop.movements.performedBy")}</label>

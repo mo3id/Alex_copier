@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import { useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
+import { getErrorDefinition } from "@/lib/error-catalog";
 import RefreshButton from "@/components/RefreshButton";
 import { CheckCircle2, RotateCcw } from "lucide-react";
 
@@ -100,7 +101,7 @@ export default function ErrorReportsPage() {
               <tr key={report.id} className="align-top hover:bg-slate-50/60">
                 <td className="p-3 font-mono text-xs text-slate-700">{report.code}</td>
                 <td className="p-3">
-                  <p dir="rtl" className="font-medium text-slate-900">{report.messageAr}</p>
+                  <p dir="rtl" className="font-medium text-slate-900">{getErrorDefinition(report.code)?.[locale === "ar" ? "ar" : "en"] ?? report.messageAr}</p>
 
                   {report.requestId && <p dir="ltr" className="mt-1 text-start font-mono text-[11px] text-slate-400">#{report.requestId}</p>}
                 </td>

@@ -46,7 +46,7 @@
     "treasury": "Treasury",
     "settlements": "Settlements",
     "reports": "Reports",
-    "settings": "Users",
+    "settings": "Settings",
     "users": "Users",
     "companies": "Companies",
     "logout": "Logout",
@@ -288,7 +288,11 @@
       "Resolve": "Resolve",
       "Reopen": "Reopen",
       "NoReports": "No reports in this filter"
-    }
+    },
+    "switchToEnglish": "Switch to English",
+    "switchToArabic": "Switch to Arabic",
+    "openMenu": "Open menu",
+    "defaultUserName": "User"
   },
   "pagination": {
     "showing": "Showing",
@@ -1338,7 +1342,9 @@
     "ENGINEER": "Engineer",
     "SALES_EMPLOYEE": "Sales Employee",
     "HR_MANAGER": "HR Manager",
-    "EMPLOYEE": "Employee"
+    "EMPLOYEE": "Employee",
+    "unauthorizedTitle": "Access denied",
+    "unauthorizedMessage": "You do not have permission to open this page. Ask the system administrator to review your account permissions."
   },
   "companies": {
     "title": "Companies",
@@ -1421,7 +1427,7 @@
     "wholesalePrice": "Wholesale price",
     "retailPrice": "Retail price",
     "description": "Description",
-    "deleteConfirm": "Are you sure you want to deactivate this product? (It will remain in the list as inactive)",
+    "deleteConfirm": "Delete this product? If it is used in existing records it will be archived instead of deleted.",
     "archivedNotice": "Product is referenced by records; it was archived instead of deleted",
     "stats": {
       "total": "Total Products",
