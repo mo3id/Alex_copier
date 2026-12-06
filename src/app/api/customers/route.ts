@@ -6,6 +6,38 @@ import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { companyScopeFilter, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 
+const DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
+
+/** The columns the customers table draws. Ledgers, payments and locations are
+ *  per-customer detail and load from /api/customers/[id] when a row is opened. */
+const CUSTOMER_LIST_SELECT = {
+  id: true,
+  name: true,
+  companyName: true,
+  contactPerson: true,
+  phone: true,
+  whatsapp: true,
+  email: true,
+  address: true,
+  city: true,
+  governorate: true,
+  notes: true,
+  taxNumber: true,
+  tradeRegister: true,
+  customerType: true,
+  creditLimit: true,
+  totalDebt: true,
+  remainingDebt: true,
+  paymentTerms: true,
+  lastPaymentDate: true,
+  engineerId: true,
+  createdAt: true,
+  statementToken: true,
+  statementTokenExpiresAt: true,
+  engineer: { select: { id: true, name: true } },
+} as const;
+
 async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("customers");
@@ -53,10 +85,113 @@ async function GET__raw(request?: Request) {
     // a customer's balances or its payment history ask for them explicitly
     // (`?include=ledgers,payments`), and the customer detail route
     // (`/api/customers/[id]`) returns them for a single customer.
-    const includeParam = new URL(request?.url ?? "http://localhost/api/customers").searchParams.get("include") ?? "";
+    const params = new URL(request?.url ?? "http://localhost/api/customers").searchParams;
+    const includeParam = params.get("include") ?? "";
     const wanted = new Set(includeParam.split(",").map((v) => v.trim()).filter(Boolean));
     const wantsLedgers = wanted.has("ledgers") || wanted.has("all");
     const wantsPayments = wanted.has("payments") || wanted.has("all");
+
+    // The customers screen asks for one page and lets the server do the
+    // filtering, counting and summing. A caller that sends none of this still
+    // gets the whole list, the way the other screens and the reports expect.
+    const q = (params.get("q") ?? "").trim();
+    const typeFilter = (params.get("type") ?? "").trim();
+    const companyTab = (params.get("company") ?? "").trim();
+    const wantsPagedList =
+      params.has("page") || params.has("pageSize") || q !== "" || typeFilter !== "" || companyTab !== "";
+
+    if (wantsPagedList) {
+      const searchAndType: Record<string, unknown> = {};
+      if (typeFilter) searchAndType.customerType = typeFilter;
+      if (q) {
+        searchAndType.OR = [
+          { name: { contains: q, mode: "insensitive" } },
+          { email: { contains: q, mode: "insensitive" } },
+          { phone: { contains: q } },
+        ];
+      }
+      const baseWhere = { ...(where ?? {}), ...searchAndType };
+      const listWhere =
+        companyTab === "__no_company__"
+          ? { ...baseWhere, ledgers: { none: {} } }
+          : companyTab
+            ? { ...baseWhere, ledgers: { some: { companyId: companyTab } } }
+            : baseWhere;
+
+      const requestedPage = Number(params.get("page"));
+      const requestedSize = Number(params.get("pageSize"));
+      const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1;
+      const pageSize = Number.isFinite(requestedSize) && requestedSize > 0
+        ? Math.min(Math.floor(requestedSize), MAX_PAGE_SIZE)
+        : DEFAULT_PAGE_SIZE;
+
+      const canViewDebts = !!(await requireAction("customers", "viewDebts"));
+      const [total, items, allCount, noCompanyCount, ledgerCounts, remaining, debtors, credit] = await Promise.all([
+        prisma.customer.count({ where: listWhere }),
+        prisma.customer.findMany({
+          where: listWhere,
+          select: {
+            ...CUSTOMER_LIST_SELECT,
+            ...(wantsLedgers ? { ledgers: { select: { companyId: true, balance: true } } } : {}),
+            ...(wantsPayments ? { payments: { orderBy: { paymentDate: "desc" }, take: 1 } } : {}),
+          },
+          orderBy: { createdAt: "desc" },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.customer.count({ where: baseWhere }),
+        prisma.customer.count({ where: { ...baseWhere, ledgers: { none: {} } } }),
+        prisma.customerLedger.groupBy({
+          by: ["companyId"],
+          where: { customer: baseWhere },
+          _count: { _all: true },
+        }),
+        prisma.customer.aggregate({ where: listWhere, _sum: { remainingDebt: true } }),
+        prisma.customer.count({ where: { AND: [listWhere, { remainingDebt: { gt: 0 } }] } }),
+        prisma.customer.aggregate({
+          where: { AND: [listWhere, { remainingDebt: { lt: 0 } }] },
+          _sum: { remainingDebt: true },
+          _count: { _all: true },
+        }),
+      ]);
+
+      const tabCounts: Record<string, number> = { "": allCount, __no_company__: noCompanyCount };
+      for (const row of ledgerCounts) {
+        if (row.companyId) tabCounts[row.companyId] = row._count._all;
+      }
+
+      const rows = items.map(({ statementToken: _t, statementTokenExpiresAt: _e, ...rest }) => {
+        void _t;
+        void _e;
+        if (!canViewDebts) {
+          const { remainingDebt: _r, totalDebt: _d, creditLimit: _c, ...withoutDebt } = rest as Record<string, unknown> & {
+            remainingDebt?: unknown;
+            totalDebt?: unknown;
+            creditLimit?: unknown;
+          };
+          void _r;
+          void _d;
+          void _c;
+          return withoutDebt;
+        }
+        return rest;
+      });
+
+      return NextResponse.json({
+        items: rows,
+        total,
+        page,
+        pageSize,
+        stats: {
+          totalRemaining: canViewDebts ? (remaining._sum.remainingDebt ?? 0) : 0,
+          debtorsCount: canViewDebts ? debtors : 0,
+          creditCount: canViewDebts ? credit._count._all : 0,
+          totalCredit: canViewDebts ? -((credit._sum.remainingDebt ?? 0)) : 0,
+        },
+        tabs: { counts: tabCounts, all: allCount },
+      });
+    }
+
     const customers = await prisma.customer.findMany({
       where,
       include: {

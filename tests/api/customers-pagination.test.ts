@@ -1,0 +1,90 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({
+  customer: { findMany: vi.fn(), count: vi.fn(), aggregate: vi.fn() },
+  customerLedger: { groupBy: vi.fn() },
+  requireAuth: vi.fn(),
+  requirePageAccess: vi.fn(),
+  requireAction: vi.fn(),
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: { customer: db.customer, customerLedger: db.customerLedger },
+}));
+vi.mock("@/lib/auth-helpers", () => ({
+  requireAuth: db.requireAuth,
+  requirePageAccess: db.requirePageAccess,
+  requireAction: db.requireAction,
+}));
+
+import { GET } from "@/app/api/customers/route";
+
+const actor = { id: "u1", role: "GENERAL_MANAGER" };
+const row = { id: "c1", name: "مؤمن", phone: "0100", remainingDebt: 500, statementToken: "tok", statementTokenExpiresAt: null };
+
+function call(query: string) {
+  return GET(new Request(`http://localhost/api/customers${query}`));
+}
+
+describe("customers list — server-side paging", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    db.requireAuth.mockResolvedValue(actor);
+    db.requirePageAccess.mockResolvedValue(actor);
+    db.requireAction.mockResolvedValue(actor);
+    db.customer.findMany.mockResolvedValue([row]);
+    db.customer.count.mockResolvedValue(2508);
+    db.customer.aggregate.mockResolvedValue({ _sum: { remainingDebt: -150 }, _count: { _all: 7 } });
+    db.customerLedger.groupBy.mockResolvedValue([{ companyId: "co1", _count: { _all: 12 } }]);
+  });
+
+  it("returns one page with the totals, the card sums and the tab counts", async () => {
+    const res = await call("?page=2&pageSize=25");
+    const body = (await res.json()) as {
+      items: unknown[];
+      total: number;
+      page: number;
+      pageSize: number;
+      stats: { totalRemaining: number; debtorsCount: number; creditCount: number; totalCredit: number };
+      tabs: { counts: Record<string, number>; all: number };
+    };
+    expect(res.status).toBe(200);
+    expect(body.page).toBe(2);
+    expect(body.items).toHaveLength(1);
+    expect(body.total).toBe(2508);
+    expect(body.stats.totalCredit).toBe(150);
+    expect(body.tabs.counts.co1).toBe(12);
+    expect(body.tabs.all).toBe(2508);
+    const args = db.customer.findMany.mock.calls[0][0];
+    expect(args.skip).toBe(25);
+    expect(args.take).toBe(25);
+    expect(args.select.ledgers).toBeUndefined();
+    expect(args.select.payments).toBeUndefined();
+  });
+
+  it("keeps the statement token out of the paged rows", async () => {
+    const res = await call("?page=1");
+    const body = (await res.json()) as { items: Array<Record<string, unknown>> };
+    expect("statementToken" in body.items[0]).toBe(false);
+  });
+
+  it("narrows to a company tab through the ledger", async () => {
+    await call("?page=1&company=co1");
+    const args = db.customer.findMany.mock.calls[0][0];
+    expect(JSON.stringify(args.where)).toContain("co1");
+    expect(JSON.stringify(args.where)).toContain("some");
+  });
+
+  it("treats the empty tab as customers with no ledger at all", async () => {
+    await call("?page=1&company=__no_company__");
+    const args = db.customer.findMany.mock.calls[0][0];
+    expect(JSON.stringify(args.where)).toContain("none");
+  });
+
+  it("searches name, email and phone", async () => {
+    await call("?page=1&q=مؤمن");
+    const or = JSON.stringify(db.customer.findMany.mock.calls[0][0].where);
+    expect(or).toContain("مؤمن");
+    expect(or).toContain("phone");
+  });
+});
