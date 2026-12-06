@@ -75,3 +75,15 @@ export function statusClass(status: string): string {
   }
   return "bg-slate-100 text-slate-700";
 }
+
+/**
+ * A status code as the reader should see it. Reports used to print the raw enum
+ * ("TERMINATED", "UNDER_INSPECTION") in an otherwise Arabic screen. Unknown
+ * codes still fall back to the code itself rather than to a blank cell.
+ */
+export function statusText(t: (key: string) => string, status: string | null | undefined): string {
+  if (!status) return "—";
+  const key = `statuses.${status}`;
+  const label = t(key);
+  return label === key ? status : label;
+}

@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
-import { moneyFormatter, numberFormatter, statusClass } from "@/components/reports/format";
+import { moneyFormatter, numberFormatter, statusClass, statusText } from "@/components/reports/format";
 
 interface Row {
   id: string;
@@ -52,7 +52,7 @@ export default function ContractProfitabilityPage() {
       {
         key: "status",
         header: t("reports.status"),
-        render: (r) => <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusClass(r.status)}`}>{r.status}</span>,
+        render: (r) => <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusClass(r.status)}`}>{statusText(t, r.status)}</span>,
         exportValue: (r) => r.status,
       },
     ],

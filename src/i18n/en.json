@@ -2192,5 +2192,28 @@
       "dayWord": "day",
       "toastDetailsFailed": "Failed to load payroll item details."
     }
+  },
+  "statuses": {
+    "ACTIVE": "Active",
+    "EXPIRED": "Expired",
+    "TERMINATED": "Terminated",
+    "SUSPENDED": "Suspended",
+    "MAINTENANCE": "Maintenance",
+    "UNDER_INSPECTION": "Under inspection",
+    "UNDER_MAINTENANCE": "Under maintenance",
+    "IN_WAREHOUSE": "In warehouse",
+    "SOLD": "Sold",
+    "RENTED": "Rented",
+    "SCRAPPED": "Scrapped",
+    "DRAFT": "Draft",
+    "PENDING": "Pending",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "PAID": "Paid",
+    "PARTIAL": "Partially paid",
+    "CANCELLED": "Cancelled",
+    "NEGATIVE": "Negative balance",
+    "LOW": "Low stock",
+    "ZERO": "Zero balance"
   }
 }
