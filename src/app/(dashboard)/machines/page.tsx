@@ -2,12 +2,12 @@
 
 import { formatEgyptDateISO } from "@/lib/datetime";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
-import SearchInput, { matchesQuery } from "@/components/SearchInput";
+import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import { Plus, Trash2, Upload, Save, Printer, Boxes, Hammer, BadgeCheck, RefreshCcw, Pencil } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
@@ -45,8 +45,18 @@ interface Machine {
   deliveryBlack?: number | null;
   deliveryColor?: number | null;
   isPrinter?: boolean;
+  productId?: string | null;
   createdAt: string;
 }
+
+interface MachineStats {
+  total: number;
+  sold: number;
+  inWarehouse: number;
+  underMaintenance: number;
+}
+
+const EMPTY_MACHINE_STATS: MachineStats = { total: 0, sold: 0, inWarehouse: 0, underMaintenance: 0 };
 
 interface MachineDetails extends Machine {
   currentOwner: { id: string; name: string; phone?: string | null } | null;
@@ -89,6 +99,7 @@ const emptyForm = {
   purchasePrice: "",
   notes: "",
   currentOwnerId: "",
+  productId: "",
 };
 
 export default function MachinesPage() {
@@ -103,6 +114,9 @@ export default function MachinesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingMachine, setEditingMachine] = useState<Machine | null>(null);
   const [form, setForm] = useState(emptyForm);
+  // Products a machine can be attached to. A machine reaches a company through
+  // its product, so the form offers the link at creation time.
+  const [productOptions, setProductOptions] = useState<{ id: string; name: string; company?: { name: string } | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<MachineDetails | null>(null);
@@ -119,15 +133,37 @@ export default function MachinesPage() {
   const statusFilter = statusOverride ?? urlParams.status ?? "";
   const setStatusFilter = (value: string) => setStatusOverride(value);
   const [showImport, setShowImport] = useState(false);
-  const PAGE_SIZE = 10;
+  const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState<MachineStats>(EMPTY_MACHINE_STATS);
+  const PAGE_SIZE = 25;
+
+  // The list is filtered and paged on the server; the page only holds one page.
+  const buildMachinesUrl = (pageNumber: number, pageSize: number) => {
+    const params = new URLSearchParams();
+    params.set("page", String(pageNumber));
+    params.set("pageSize", String(pageSize));
+    if (search) params.set("q", search);
+    if (statusFilter) params.set("status", statusFilter);
+    return `/api/machines?${params.toString()}`;
+  };
 
   const fetchMachines = async () => {
     try {
-      const [mRes, cRes] = await Promise.all([fetch("/api/machines"), fetch("/api/customers")]);
+      const [mRes, cRes] = await Promise.all([
+        fetch(buildMachinesUrl(page, PAGE_SIZE)),
+        fetch("/api/customers?fields=id,name"),
+      ]);
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.
       const [machinesData, customersData] = await Promise.all([mRes.json(), cRes.json()]);
-      setMachines(Array.isArray(machinesData) ? machinesData : []);
+      if (Array.isArray(machinesData)) {
+        setMachines(machinesData);
+      } else {
+        const list = machinesData as { items?: Machine[]; total?: number; stats?: MachineStats } | null;
+        setMachines(Array.isArray(list?.items) ? list.items : []);
+        setTotal(Number(list?.total) || 0);
+        setStats(list?.stats ?? EMPTY_MACHINE_STATS);
+      }
       setCustomers(Array.isArray(customersData) ? customersData : []);
     } catch {
       setMachines([]);
@@ -145,33 +181,38 @@ export default function MachinesPage() {
     refresh();
   }, [refresh]);
 
+  // A filter or page change is a new query, not a local slice.
+  const firstFilterRun = useRef(true);
+  useEffect(() => {
+    if (firstFilterRun.current) {
+      firstFilterRun.current = false;
+      return;
+    }
+    void refresh();
+  }, [search, statusFilter, page, refresh]);
+
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
-  const filtered = machines.filter(
-    (m) =>
-      (matchesQuery(m.serialNumber, search) ||
-        matchesQuery(m.model, search) ||
-        matchesQuery(m.manufacturer, search) ||
-        matchesQuery(m.currentOwner?.name, search)) &&
-      (!statusFilter ||
-        (statusFilter === "service"
-          ? m.currentStatus === "UNDER_MAINTENANCE" || m.currentStatus === "UNDER_INSPECTION"
-          : m.currentStatus === statusFilter))
-  );
-
   const hasActiveFilters = statusFilter !== "" || search !== "";
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const filtered = machines;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paged = machines;
 
-  const stats = {
-    total: machines.length,
-    sold: machines.filter((m) => m.currentStatus === "SOLD").length,
-    inWarehouse: machines.filter((m) => m.currentStatus === "IN_WAREHOUSE").length,
-    underMaintenance: machines.filter((m) => m.currentStatus === "UNDER_MAINTENANCE" || m.currentStatus === "UNDER_INSPECTION").length,
+  const exportMachines = async () => {
+    const rows: Machine[] = [];
+    const exportPageSize = 100;
+    for (let index = 0; index < 100; index += 1) {
+      const res = await fetch(buildMachinesUrl(index + 1, exportPageSize), { cache: "no-store" });
+      const body = (await res.json().catch(() => null)) as { items?: Machine[]; total?: number } | null;
+      const items = Array.isArray(body?.items) ? body.items : [];
+      rows.push(...items);
+      if (items.length < exportPageSize || rows.length >= (body?.total ?? rows.length)) break;
+    }
+    return exportRows(rows);
   };
 
-  const exportMachines = () => ({
+  const exportRows = (filtered: Machine[]) => ({
     headers: [
       t("machines.serialNumber"),
       t("machines.manufacturer"),
@@ -213,9 +254,24 @@ export default function MachinesPage() {
       deliveryBlack: machine.deliveryBlack != null ? String(machine.deliveryBlack) : "",
       deliveryColor: machine.deliveryColor != null ? String(machine.deliveryColor) : "",
       isPrinter: Boolean(machine.isPrinter),
+      productId: machine.productId || "",
     });
     setShowForm(true);
   };
+
+  useEffect(() => {
+    if (!showForm) return;
+    let cancelled = false;
+    fetch("/api/machines/product-options", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!cancelled) setProductOptions(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showForm]);
 
   const closeForm = () => {
     setShowForm(false);
@@ -234,6 +290,7 @@ export default function MachinesPage() {
         deliveryBlack: form.deliveryBlack !== "" ? parseInt(String(form.deliveryBlack), 10) : null,
         deliveryColor: form.deliveryColor !== "" ? parseInt(String(form.deliveryColor), 10) : null,
         currentOwnerId: form.currentOwnerId || null,
+        productId: form.productId || null,
       };
       const res = await fetch(
         editingMachine ? `/api/machines/${editingMachine.id}` : "/api/machines",
@@ -341,6 +398,17 @@ export default function MachinesPage() {
             <input type="text" value={form.model} onChange={(e) => setField("model", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">المنتج</label>
+            <select value={form.productId} onChange={(e) => setField("productId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">بدون منتج</option>
+              {productOptions.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.company?.name ? `${product.name} — ${product.company.name}` : product.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">ملون</label>
             <label className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5">
               <input type="checkbox" checked={form.isColor} onChange={(e) => setField("isColor", e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
@@ -445,7 +513,7 @@ export default function MachinesPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="machines" getExport={exportMachines} disabled={filtered.length === 0} />
+            <ExportButton filename="machines" getExport={exportMachines} disabled={total === 0} />
             <button
               onClick={() => setShowImport(true)}
               className="border border-blue-600 text-blue-700 hover:bg-blue-50 px-3 py-2 rounded-lg text-sm font-medium"
@@ -542,7 +610,7 @@ export default function MachinesPage() {
           currentPage={safePage}
           totalPages={totalPages}
           onPageChange={setPage}
-          totalItems={filtered.length}
+          totalItems={total}
           pageSize={PAGE_SIZE}
         />
       </div>

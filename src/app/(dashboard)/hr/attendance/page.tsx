@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { useCallback, useEffect, useState, useTransition, useMemo } from "react";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -12,7 +13,7 @@ import SubmitButton from "@/components/SubmitButton";
 import ExportButton from "@/components/ExportButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
-import { useToast } from "@/components/UIProvider";
+import { useConfirm, useToast } from "@/components/UIProvider";
 import { UserCheck, Calendar, Plus, Users, Clock3, XCircle } from "lucide-react";
 
 interface Employee {
@@ -42,6 +43,7 @@ interface AttendanceRecord {
 export default function AttendancePage() {
   const { t, dir, locale } = useI18n();
   const { success: toastSuccess, error: toastError } = useToast();
+  const confirmAction = useConfirm();
 
   const [date, setDate] = useState<string>(formatEgyptDateISO(new Date()));
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
@@ -73,6 +75,24 @@ export default function AttendancePage() {
   //
   // `loading` already starts true, so only the reload path flips it on; doing it
   // here instead would set state synchronously inside the mount effect.
+  const deleteRecord = async (id: string) => {
+    if (
+      !(await confirmAction({
+        title: t("common.delete"),
+        message: t("hr.attendance.deleteConfirm"),
+      }))
+    )
+      return;
+    const res = await fetch(`/api/hr/attendance?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      toastError(data?.error || t("hr.attendance.toastDeleteFailed"));
+      return;
+    }
+    toastSuccess(t("hr.attendance.toastDeleted"));
+    fetchData();
+  };
+
   const fetchData = useCallback(() => {
     Promise.all([
       fetch(`/api/hr/attendance?date=${date}`, { cache: "no-store" }),
@@ -250,10 +270,10 @@ export default function AttendancePage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("hr.attendance.statToday"), value: filteredTodayEmployees.total.toLocaleString("en-US"), icon: <Users size={18} />, tone: "sky" },
-          { label: t("hr.attendance.statPresent"), value: filteredTodayEmployees.present.toLocaleString("en-US"), icon: <UserCheck size={18} />, tone: "green" },
-          { label: t("hr.attendance.statLate"), value: filteredTodayEmployees.late.toLocaleString("en-US"), icon: <Clock3 size={18} />, tone: "amber" },
-          { label: t("hr.attendance.statAbsent"), value: filteredTodayEmployees.absent.toLocaleString("en-US"), icon: <XCircle size={18} />, tone: "rose" },
+          { label: t("hr.attendance.statToday"), value: formatNumberByLocale(filteredTodayEmployees.total, locale), icon: <Users size={18} />, tone: "sky" },
+          { label: t("hr.attendance.statPresent"), value: formatNumberByLocale(filteredTodayEmployees.present, locale), icon: <UserCheck size={18} />, tone: "green" },
+          { label: t("hr.attendance.statLate"), value: formatNumberByLocale(filteredTodayEmployees.late, locale), icon: <Clock3 size={18} />, tone: "amber" },
+          { label: t("hr.attendance.statAbsent"), value: formatNumberByLocale(filteredTodayEmployees.absent, locale), icon: <XCircle size={18} />, tone: "rose" },
         ]}
       />
 
@@ -306,12 +326,13 @@ export default function AttendancePage() {
                 <th className="p-3 font-semibold text-start">{t("hr.attendance.thLate")}</th>
                 <th className="p-3 font-semibold text-start">{t("hr.attendance.thStatus")}</th>
                 <th className="p-3 font-semibold text-start">{t("hr.attendance.thManual")}</th>
+                <th className="p-3 font-semibold text-start">{t("common.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-gray-500">
+                  <td colSpan={9} className="p-8 text-center text-gray-500">
                     {t("hr.attendance.noRecords")}
                   </td>
                 </tr>
@@ -352,6 +373,15 @@ export default function AttendancePage() {
                       ) : (
                         <span className="text-gray-400 whitespace-nowrap">{t("hr.attendance.deviceSource")}</span>
                       )}
+                    </td>
+                    <td className="p-3">
+                      <button
+                        onClick={() => deleteRecord(rec.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
+                        title={t("common.delete")}
+                      >
+                        {t("common.delete")}
+                      </button>
                     </td>
                   </tr>
                 ))

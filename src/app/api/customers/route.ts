@@ -4,9 +4,41 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
-import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { companyScopeFilter, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 
-async function GET__raw() {
+const DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
+
+/** The columns the customers table draws. Ledgers, payments and locations are
+ *  per-customer detail and load from /api/customers/[id] when a row is opened. */
+const CUSTOMER_LIST_SELECT = {
+  id: true,
+  name: true,
+  companyName: true,
+  contactPerson: true,
+  phone: true,
+  whatsapp: true,
+  email: true,
+  address: true,
+  city: true,
+  governorate: true,
+  notes: true,
+  taxNumber: true,
+  tradeRegister: true,
+  customerType: true,
+  creditLimit: true,
+  totalDebt: true,
+  remainingDebt: true,
+  paymentTerms: true,
+  lastPaymentDate: true,
+  engineerId: true,
+  createdAt: true,
+  statementToken: true,
+  statementTokenExpiresAt: true,
+  engineer: { select: { id: true, name: true } },
+} as const;
+
+async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("customers");
     if (!user) {
@@ -25,25 +57,176 @@ async function GET__raw() {
     // A sales employee tied to a company only sees that company's customers.
     // The link lives on the per-company ledger; a group-level user is unscoped.
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    // A customer saved without a company has no ledger row at all. Filtering on
+    // "has a ledger in my company" hid exactly those customers from every
+    // company-scoped role — the row was in the database, the toast said it was
+    // saved, and the list stayed empty. A customer with no ledger belongs to
+    // nobody yet, so it is shown to everyone until a company claims it.
     const companyFilter = scopeCompanyId
-      ? { ledgers: { some: { companyId: scopeCompanyId } } }
+      ? { OR: [{ ledgers: { some: { companyId: scopeCompanyId } } }, { ledgers: { none: {} } }] }
       : undefined;
     const where = engineerFilter && companyFilter
       ? { AND: [engineerFilter, companyFilter] }
       : engineerFilter ?? companyFilter;
+    // A dropdown only needs the id and the name. Eight screens were pulling the
+    // whole customer list (with ledgers and payments) just to fill a select, so
+    // they can ask for the light shape instead.
+    const wantsLightShape = new URL(request?.url ?? "http://localhost/api/customers").searchParams.get("fields") === "id,name";
+    if (wantsLightShape) {
+      const light = await prisma.customer.findMany({
+        where,
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      });
+      return NextResponse.json(light);
+    }
+    // The list itself is light: ledgers and payments are per-customer detail and
+    // made the response grow with every customer ever created. Screens that show
+    // a customer's balances or its payment history ask for them explicitly
+    // (`?include=ledgers,payments`), and the customer detail route
+    // (`/api/customers/[id]`) returns them for a single customer.
+    const params = new URL(request?.url ?? "http://localhost/api/customers").searchParams;
+    const includeParam = params.get("include") ?? "";
+    const wanted = new Set(includeParam.split(",").map((v) => v.trim()).filter(Boolean));
+    const wantsLedgers = wanted.has("ledgers") || wanted.has("all");
+    const wantsPayments = wanted.has("payments") || wanted.has("all");
+
+    // The customers screen asks for one page and lets the server do the
+    // filtering, counting and summing. A caller that sends none of this still
+    // gets the whole list, the way the other screens and the reports expect.
+    const q = (params.get("q") ?? "").trim();
+    const typeFilter = (params.get("type") ?? "").trim();
+    const companyTab = (params.get("company") ?? "").trim();
+    const wantsPagedList =
+      params.has("page") || params.has("pageSize") || q !== "" || typeFilter !== "" || companyTab !== "";
+
+    if (wantsPagedList) {
+      const searchAndType: Record<string, unknown> = {};
+      if (typeFilter) searchAndType.customerType = typeFilter;
+      if (q) {
+        searchAndType.OR = [
+          { name: { contains: q, mode: "insensitive" } },
+          { email: { contains: q, mode: "insensitive" } },
+          { phone: { contains: q } },
+        ];
+      }
+      const baseWhere = { ...(where ?? {}), ...searchAndType };
+      const listWhere =
+        companyTab === "__no_company__"
+          ? { ...baseWhere, ledgers: { none: {} } }
+          : companyTab
+            ? { ...baseWhere, ledgers: { some: { companyId: companyTab } } }
+            : baseWhere;
+
+      const requestedPage = Number(params.get("page"));
+      const requestedSize = Number(params.get("pageSize"));
+      const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1;
+      const pageSize = Number.isFinite(requestedSize) && requestedSize > 0
+        ? Math.min(Math.floor(requestedSize), MAX_PAGE_SIZE)
+        : DEFAULT_PAGE_SIZE;
+
+      const canViewDebts = !!(await requireAction("customers", "viewDebts"));
+      const [total, items, allCount, noCompanyCount, ledgerCounts, remaining, debtors, credit] = await Promise.all([
+        prisma.customer.count({ where: listWhere }),
+        prisma.customer.findMany({
+          where: listWhere,
+          select: {
+            ...CUSTOMER_LIST_SELECT,
+            // Which companies the row belongs to is small and the table shows it;
+            // the balances behind it stay in the detail call.
+            ledgers: { select: { companyId: true } },
+            ...(wantsLedgers ? {} : {}),
+            ...(wantsPayments ? { payments: { orderBy: { paymentDate: "desc" }, take: 1 } } : {}),
+          },
+          orderBy: { createdAt: "desc" },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.customer.count({ where: baseWhere }),
+        prisma.customer.count({ where: { ...baseWhere, ledgers: { none: {} } } }),
+        prisma.customerLedger.groupBy({
+          by: ["companyId"],
+          where: { customer: baseWhere },
+          _count: { _all: true },
+        }),
+        prisma.customer.aggregate({ where: listWhere, _sum: { remainingDebt: true } }),
+        prisma.customer.count({ where: { AND: [listWhere, { remainingDebt: { gt: 0 } }] } }),
+        prisma.customer.aggregate({
+          where: { AND: [listWhere, { remainingDebt: { lt: 0 } }] },
+          _sum: { remainingDebt: true },
+          _count: { _all: true },
+        }),
+      ]);
+
+      const tabCounts: Record<string, number> = { "": allCount, __no_company__: noCompanyCount };
+      for (const row of ledgerCounts) {
+        if (row.companyId) tabCounts[row.companyId] = row._count._all;
+      }
+
+      const rows = items.map(({ statementToken: _t, statementTokenExpiresAt: _e, ledgers: _l, ...rest }) => {
+        void _t;
+        void _e;
+        // A flat list of company ids instead of the ledger rows they come from.
+        const companyIds = [...new Set((_l ?? []).map((ledger) => ledger.companyId).filter((id): id is string => Boolean(id)))];
+        const withCompanies = { ...rest, companyIds };
+        if (!canViewDebts) {
+          const { remainingDebt: _r, totalDebt: _d, creditLimit: _c, ...withoutDebt } = withCompanies as Record<string, unknown> & {
+            remainingDebt?: unknown;
+            totalDebt?: unknown;
+            creditLimit?: unknown;
+          };
+          void _r;
+          void _d;
+          void _c;
+          return withoutDebt;
+        }
+        return withCompanies;
+      });
+
+      return NextResponse.json({
+        items: rows,
+        total,
+        page,
+        pageSize,
+        stats: {
+          totalRemaining: canViewDebts ? (remaining._sum.remainingDebt ?? 0) : 0,
+          debtorsCount: canViewDebts ? debtors : 0,
+          creditCount: canViewDebts ? credit._count._all : 0,
+          totalCredit: canViewDebts ? -((credit._sum.remainingDebt ?? 0)) : 0,
+        },
+        tabs: { counts: tabCounts, all: allCount },
+      });
+    }
+
     const customers = await prisma.customer.findMany({
       where,
       include: {
         locations: true,
-        ledgers: true,
+        ...(wantsLedgers ? { ledgers: true } : {}),
         engineer: { select: { id: true, name: true } },
-        payments: { orderBy: { paymentDate: "desc" }, take: 1 },
+        ...(wantsPayments ? { payments: { orderBy: { paymentDate: "desc" }, take: 1 } } : {}),
       },
       orderBy: { createdAt: "desc" },
     });
+    // Debt figures are their own permission: a role can hold the customer list
+    // without being allowed to see what each customer owes. When it is missing
+    // the fields are left out of the payload entirely rather than zeroed, so a
+    // screen cannot render a confident "0 ج.م" that means "hidden".
+    const canViewDebts = !!(await requireAction("customers", "viewDebts"));
     const safeCustomers = customers.map(({ statementToken: _t, statementTokenExpiresAt: _e, ...rest }) => {
       void _t;
       void _e;
+      if (!canViewDebts) {
+        const { remainingDebt: _r, totalDebt: _d, creditLimit: _c, ...withoutDebt } = rest as Record<string, unknown> & {
+          remainingDebt?: unknown;
+          totalDebt?: unknown;
+          creditLimit?: unknown;
+        };
+        void _r;
+        void _d;
+        void _c;
+        return withoutDebt;
+      }
       return rest;
     });
     return NextResponse.json(safeCustomers);
@@ -73,8 +256,16 @@ async function POST__raw(request: Request) {
       }
     }
 
-    if (companyId) {
-      const company = await prisma.company.findUnique({ where: { id: String(companyId) }, select: { id: true } });
+    // A company-scoped user always files the customer under their own company,
+    // so the ledger row exists and the customer never lands in the "no company"
+    // limbo. A group-level user keeps whatever they picked (which may be none).
+    const resolvedCompanyId = resolveCompanyId(
+      actor as CompanyScopedActor,
+      companyId ? String(companyId) : null,
+    );
+
+    if (resolvedCompanyId) {
+      const company = await prisma.company.findUnique({ where: { id: resolvedCompanyId }, select: { id: true } });
       if (!company) {
         return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
       }
@@ -110,11 +301,11 @@ async function POST__raw(request: Request) {
       },
     });
 
-    if (companyId) {
+    if (resolvedCompanyId) {
       await prisma.customerLedger.upsert({
-        where: { customerId_companyId: { customerId: customer.id, companyId: String(companyId) } },
+        where: { customerId_companyId: { customerId: customer.id, companyId: resolvedCompanyId } },
         update: {},
-        create: { customerId: customer.id, companyId: String(companyId), balance: 0 },
+        create: { customerId: customer.id, companyId: resolvedCompanyId, balance: 0 },
       });
     }
 

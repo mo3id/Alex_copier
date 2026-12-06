@@ -5,6 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
 import { EMPLOYMENT_STATUSES } from "@/lib/hr/hr-statuses";
+import { isValidEmployeeCode, normalizeDigits } from "@/lib/hr-employee-code";
 import {
   canViewCompanyReport,
   companyScopeFilter,
@@ -89,7 +90,7 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
-    const {
+    let {
       code,
       fingerprintId,
       fullName,
@@ -121,6 +122,18 @@ async function POST__raw(request: Request) {
         { status: 400 }
       );
     }
+
+    // One code shape for everyone. Digits typed in Arabic-Indic form ("٤٠")
+    // are converted, and anything that is still not EMP-NNN is refused with the
+    // reason, instead of being saved next to EMP-042 as a second system.
+    const normalizedCode = normalizeDigits(String(code).trim());
+    if (!isValidEmployeeCode(normalizedCode)) {
+      return NextResponse.json(
+        { error: "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)", code: "INVALID_EMPLOYEE_CODE" },
+        { status: 400 }
+      );
+    }
+    code = normalizedCode;
 
     // Duplicate check
     const existingCode = await prisma.employee.findUnique({ where: { code } });

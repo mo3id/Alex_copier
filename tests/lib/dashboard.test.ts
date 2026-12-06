@@ -36,7 +36,7 @@ describe("buildCompanyPerformance", () => {
     };
 
     expect(buildCompanyPerformance(companies, finance)).toEqual([
-      { id: "c1", name: "اليكس كوبير", sales: 1500, purchases: 400, expenses: 100, collected: 900, openRequests: 3 },
+      { id: "c1", name: "اليكس كوبير", nameAr: "اليكس كوبير", sales: 1500, returns: 0, purchases: 400, expenses: 100, collected: 900, openRequests: 3 },
     ]);
   });
 
@@ -48,8 +48,8 @@ describe("buildCompanyPerformance", () => {
 
     const result = buildCompanyPerformance(companies, {});
     expect(result).toEqual([
-      { id: "c1", name: "alpha", sales: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
-      { id: "c2", name: "beta", sales: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
+      { id: "c1", name: "alpha", nameAr: null, sales: 0, returns: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
+      { id: "c2", name: "beta", nameAr: null, sales: 0, returns: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
     ]);
   });
 

@@ -208,6 +208,25 @@ export async function loadCashPosition(
 
   // Summed in the database rather than by reading every settlement row.
   // SUBTRACTION rows (e.g. sale returns) reduce cash, so they are netted out.
+  // The treasury screen leaves transfers and reversed vouchers out of its
+  // receipts/payments totals. The cash-position report has to use the same
+  // rules, or the two screens show different money for the same period.
+  const reversedOriginals = await prisma.treasuryTransaction.findMany({
+    where: { ...companyFilter, isDeleted: false, reversedTransactionId: { not: null } },
+    select: { reversedTransactionId: true },
+  });
+  const reversedOriginalIds = reversedOriginals
+    .map((row) => row.reversedTransactionId)
+    .filter((id): id is string => Boolean(id));
+  const treasuryTotalsWhere = {
+    ...companyFilter,
+    status: "POSTED" as const,
+    isDeleted: false,
+    voucherType: { not: "TRANSFER" as const },
+    reversedTransactionId: null as null,
+    ...(reversedOriginalIds.length ? { id: { notIn: reversedOriginalIds } } : {}),
+  };
+
   const [
     collectedAdditions,
     pendingAdditions,
@@ -239,11 +258,11 @@ export async function loadCashPosition(
     }),
     prisma.treasuryTransaction.aggregate({
       _sum: { amount: true },
-      where: { ...companyFilter, status: "POSTED", direction: "IN" },
+      where: { ...treasuryTotalsWhere, direction: "IN" },
     }),
     prisma.treasuryTransaction.aggregate({
       _sum: { amount: true },
-      where: { ...companyFilter, status: "POSTED", direction: "OUT" },
+      where: { ...treasuryTotalsWhere, direction: "OUT" },
     }),
   ]);
 

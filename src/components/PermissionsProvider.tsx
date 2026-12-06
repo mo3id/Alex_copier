@@ -13,7 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { ActionKey } from "@/lib/rbac-catalog";
-import { isFullAccessRole, type Page } from "@/lib/permissions";
+import { isIrreducibleRole, type Page } from "@/lib/permissions";
 import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
 interface PermissionState {
@@ -145,7 +145,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   }, [status, backgroundTasksEnabled, load, router]);
 
   const value = useMemo<PermissionsContextValue>(() => {
-    const fullAccess = isFullAccessRole(state.roleKey);
+    const fullAccess = isIrreducibleRole(state.roleKey);
     return {
       ...state,
       ready,

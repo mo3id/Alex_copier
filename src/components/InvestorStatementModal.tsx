@@ -110,6 +110,7 @@ export default function InvestorStatementModal({
         String(e.credit || 0),
         String(e.runningBalance || 0),
       ]),
+      { columnTypes: ["date", "text", "text", "text", "text", "number", "number", "number"] },
     );
   };
 

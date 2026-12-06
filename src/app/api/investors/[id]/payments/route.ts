@@ -1,7 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { requireAuth, requirePageAccess, requireAction, canPerformAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany, reportCompanyIds, type CompanyScopedActor } from "@/lib/company-scope";
 import {
   ensureDefaultTreasury,
@@ -114,7 +114,11 @@ async function POST__raw(
       companyId: requestedCompanyId,
       treasuryId: requestedTreasuryId,
       clientRequestId,
-      allowNegativeOverride,
+      // Deliberately NOT read from the body: whether a payment may push a
+      // treasury below zero is a treasury right, not something the caller
+      // asserts about itself. It is resolved from the actor's permissions
+      // below, so a direct call cannot talk its way past the balance rule.
+      allowNegativeOverride: _requestedAllowNegativeOverride,
     } = body;
 
     const paymentAmount = Number(amount);
@@ -166,6 +170,10 @@ async function POST__raw(
         { status: 403 },
       );
     }
+
+    const allowNegativeOverride =
+      Boolean(actor.permissions) &&
+      canPerformAction(actor.permissions, "treasury", "edit");
 
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
     if (Number.isNaN(payDate.getTime())) {
@@ -248,7 +256,7 @@ async function POST__raw(
           investorId: id,
           createdBy: actor.id,
           clientRequestId: typeof clientRequestId === "string" ? clientRequestId : null,
-          allowNegativeOverride: allowNegativeOverride === true,
+          allowNegativeOverride,
         });
       },
       { timeout: 20000 },

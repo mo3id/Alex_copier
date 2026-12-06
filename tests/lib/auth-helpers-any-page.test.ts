@@ -144,7 +144,7 @@ describe("requireAction", () => {
   });
 });
 
-describe("full-access roles", () => {
+describe("roles the seed fills with every page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     invalidatePermissionCache();
@@ -158,8 +158,11 @@ describe("full-access roles", () => {
     mocks.prisma.role.findUnique.mockResolvedValue(roleRow([], "ACCOUNTANT"));
   });
 
-  it("grants every page and action even when the database matrix is empty", async () => {
-    await expect(requirePageAccess("settings")).resolves.toMatchObject({ id: "u1" });
-    await expect(requireAction("settings", "delete")).resolves.toMatchObject({ id: "u1" });
+  it("follows the database matrix, so the roles page can take a page away", async () => {
+    // The seed gives an accountant every page; the matrix is what decides.
+    // Before this, a maintenance manager trimmed down to 11 pages still opened
+    // the treasury, because the role was on a hard-coded bypass list.
+    await expect(requirePageAccess("settings")).resolves.toBeNull();
+    await expect(requireAction("settings", "delete")).resolves.toBeNull();
   });
 });

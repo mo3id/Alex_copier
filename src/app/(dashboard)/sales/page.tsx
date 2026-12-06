@@ -494,7 +494,7 @@ export default function SalesPage() {
     try {
       const [sRes, cRes, coRes, eRes, inventoryRes, catRes, vatRes, treasuryRes] = await Promise.all([
         fetch("/api/sales", { cache: "no-store" }),
-        fetch("/api/customers", { cache: "no-store" }),
+        fetch("/api/customers?fields=id,name", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/engineers/options", { cache: "no-store" }),
         fetch("/api/inventory?catalog=true", { cache: "no-store" }),
@@ -880,6 +880,19 @@ export default function SalesPage() {
     if (!response.ok) {
       if (!confirmed && data?.code === STOCK_CONFIRM_REQUIRED && (await confirmNegativeStock(data))) {
         await submitSale({ ...payload, allowNegativeStock: true }, true);
+        return;
+      }
+      // A line priced at zero is a decision, not a mistake the form can catch:
+      // ask once, then send the confirmation the API expects.
+      if (
+        !confirmed &&
+        data?.code === "ZERO_PRICE_CONFIRMATION_REQUIRED" &&
+        (await confirmAction({
+          message: `فيه ${data?.zeroPriceLines ?? "بند"} بسعر صفر. تحب تحفظ الفاتورة بسعر صفر؟`,
+          confirmLabel: t("common.save"),
+        }))
+      ) {
+        await submitSale({ ...payload, confirmZeroPrice: true }, true);
         return;
       }
       toastError(apiErrorMessage(data, t));

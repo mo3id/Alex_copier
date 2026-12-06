@@ -18,6 +18,8 @@ export interface AmountAggregate {
 
 export interface CompanyFinanceRaw {
   sales: SumAggregate;
+  /** Approved returns for the month — they reduce sales, not just stock. */
+  returns?: number;
   purchases: SumAggregate;
   expenses: AmountAggregate;
   /** Net confirmed customer collections (see computeConfirmedCollections). */
@@ -65,7 +67,11 @@ export function computeConfirmedCollections(txs: CollectionTxRow[], reversedIds:
 export interface CompanyPerformance {
   id: string;
   name: string;
+  /** The Arabic name when the company has one; screens pick by interface language. */
+  nameAr: string | null;
   sales: number;
+  /** Approved returns inside the month, already subtracted from `sales`. */
+  returns: number;
   purchases: number;
   expenses: number;
   collected: number;
@@ -81,8 +87,14 @@ export function buildCompanyPerformance(
     return {
       id: company.id,
       name: company.nameAr || company.name,
-      // Net of trade-in value: a 300 invoice with a 200 machine taken back is 100 of sales.
-      sales: (finance?.sales._sum.total ?? 0) - (finance?.sales._sum.tradeInTotal ?? 0),
+      nameAr: company.nameAr ?? null,
+      // Net of trade-in value and of approved returns: a 300 invoice with a 200
+      // machine taken back is 100 of sales, and a 50 return makes it 50.
+      sales:
+        (finance?.sales._sum.total ?? 0) -
+        (finance?.sales._sum.tradeInTotal ?? 0) -
+        (finance?.returns ?? 0),
+      returns: finance?.returns ?? 0,
       purchases: finance?.purchases._sum.total ?? 0,
       expenses: finance?.expenses._sum.amount ?? 0,
       collected: finance?.collections ?? 0,
@@ -328,6 +340,10 @@ export interface DashboardPayload {
     visitsThisMonth: number;
     activeContracts: number;
     machinesInService: number;
+    /** Approved sale returns inside the month. */
+    returnsTotal?: number;
+    /** Sales net of trade-ins and returns. */
+    netSalesTotal?: number;
   };
   machineStatuses: MachineStatusCounts;
   showCompanyPerformance?: boolean;

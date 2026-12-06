@@ -46,7 +46,7 @@
     "treasury": "Treasury",
     "settlements": "Settlements",
     "reports": "Reports",
-    "settings": "Users",
+    "settings": "Settings",
     "users": "Users",
     "companies": "Companies",
     "logout": "Logout",
@@ -288,7 +288,11 @@
       "Resolve": "Resolve",
       "Reopen": "Reopen",
       "NoReports": "No reports in this filter"
-    }
+    },
+    "switchToEnglish": "Switch to English",
+    "switchToArabic": "Switch to Arabic",
+    "openMenu": "Open menu",
+    "defaultUserName": "User"
   },
   "pagination": {
     "showing": "Showing",
@@ -579,7 +583,10 @@
       "active": "Active Engineers",
       "salaries": "Total Salaries",
       "openRequests": "Open Requests"
-    }
+    },
+    "accountPhone": "Account phone",
+    "accountPassword": "Account password (optional)",
+    "accountPasswordHint": "At least 6 characters — leave empty if the engineer does not need a login"
   },
   "investors": {
     "title": "Investors",
@@ -677,6 +684,7 @@
       "active": "Active Contracts",
       "expiringSoon": "Expiring in 30 Days",
       "activeValue": "Active Contracts Value",
+      "totalValue": "Contract Value",
       "noValuesEntered": "No active contracts with a recorded value"
     }
   },
@@ -732,7 +740,8 @@
       "received": "Received",
       "pending": "Pending / Draft",
       "icTotal": "Inter-company Invoices"
-    }
+    },
+    "shipping": "Shipping"
   },
   "sales": {
     "title": "Sales",
@@ -1023,7 +1032,9 @@
       "total": "Total Amount",
       "today": "Today",
       "thisMonth": "This Month"
-    }
+    },
+    "noExpensesHint": "No expenses for this company yet. If you have not added the expense items, add them first — each company has its own items.",
+    "openExpenseCategories": "Open expense items"
   },
   "settlements": {
     "title": "Settlements",
@@ -1189,7 +1200,9 @@
     "negativeStockEmptyHint": "This list shows items whose balance is below zero. Negative balances are only recorded when selling beyond available stock is enabled in inventory settings.",
     "allReports": "All reports",
     "browseReports": "Pick a report to see its full detail and export it.",
-    "reportsOverview": "Overview"
+    "reportsOverview": "Overview",
+    "compatibleCount": "Compatible machines (count)",
+    "distributionCycles": "Distribution cycles"
   },
   "users": {
     "title": "Users"
@@ -1335,7 +1348,9 @@
     "ENGINEER": "Engineer",
     "SALES_EMPLOYEE": "Sales Employee",
     "HR_MANAGER": "HR Manager",
-    "EMPLOYEE": "Employee"
+    "EMPLOYEE": "Employee",
+    "unauthorizedTitle": "Access denied",
+    "unauthorizedMessage": "You do not have permission to open this page. Ask the system administrator to review your account permissions."
   },
   "companies": {
     "title": "Companies",
@@ -1418,14 +1433,17 @@
     "wholesalePrice": "Wholesale price",
     "retailPrice": "Retail price",
     "description": "Description",
-    "deleteConfirm": "Are you sure you want to deactivate this product? (It will remain in the list as inactive)",
+    "deleteConfirm": "Delete this product? If it is used in existing records it will be archived instead of deleted.",
     "archivedNotice": "Product is referenced by records; it was archived instead of deleted",
     "stats": {
       "total": "Total Products",
       "machines": "Machines",
       "spareParts": "Spare Parts",
       "stockQty": "Stock Quantity"
-    }
+    },
+    "compatibleMachines": "Compatible machines",
+    "compatibleHint": "Pick the machines this spare part fits",
+    "noMachinesYet": "No machines registered yet"
   },
   "errors": {
     "EXPENSE_LINKED_TO_VOUCHER": "This expense is linked to a treasury voucher and cannot be edited on its own. Edit the voucher from Treasury.",
@@ -1931,7 +1949,8 @@
       "detailEmail": "Email:",
       "detailNationalId": "National ID:",
       "detailNotRegistered": "Not registered",
-      "detailNotes": "Notes:"
+      "detailNotes": "Notes:",
+      "codeInvalid": "Employee code must look like EMP-000 (for example EMP-042)"
     },
     "attendance": {
       "loading": "Loading attendance and fingerprints log...",
@@ -1988,7 +2007,10 @@
       "toastLoadFailed": "Failed to load attendance & fingerprints records.",
       "toastSubmitFailed": "Failed to record attendance.",
       "toastSaved": "Employee fingerprint recorded / updated successfully.",
-      "toastSaveError": "An error occurred while saving."
+      "toastSaveError": "An error occurred while saving.",
+      "deleteConfirm": "Delete this attendance record? This cannot be undone.",
+      "toastDeleteFailed": "Could not delete the record",
+      "toastDeleted": "Record deleted"
     },
     "departments": {
       "loading": "Loading departments and job titles...",
@@ -2110,7 +2132,8 @@
       "confirmReject": "Confirm Rejection",
       "toastRejectFailed": "Failed to reject.",
       "toastRejected": "Leave request rejected successfully.",
-      "toastRejectError": "An error occurred while rejecting."
+      "toastRejectError": "An error occurred while rejecting.",
+      "dateRangeInvalid": "End date is before the start date"
     },
     "payroll": {
       "loading": "Loading payroll sheets and runs...",
@@ -2180,5 +2203,28 @@
       "dayWord": "day",
       "toastDetailsFailed": "Failed to load payroll item details."
     }
+  },
+  "statuses": {
+    "ACTIVE": "Active",
+    "EXPIRED": "Expired",
+    "TERMINATED": "Terminated",
+    "SUSPENDED": "Suspended",
+    "MAINTENANCE": "Maintenance",
+    "UNDER_INSPECTION": "Under inspection",
+    "UNDER_MAINTENANCE": "Under maintenance",
+    "IN_WAREHOUSE": "In warehouse",
+    "SOLD": "Sold",
+    "RENTED": "Rented",
+    "SCRAPPED": "Scrapped",
+    "DRAFT": "Draft",
+    "PENDING": "Pending",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "PAID": "Paid",
+    "PARTIAL": "Partially paid",
+    "CANCELLED": "Cancelled",
+    "NEGATIVE": "Negative balance",
+    "LOW": "Low stock",
+    "ZERO": "Zero balance"
   }
 }

@@ -35,7 +35,7 @@ describe("i18n dictionary parity", () => {
   it("keeps Arabic engineer labels free of mojibake", () => {
     const source = readFileSync(resolve(process.cwd(), "src/app/(dashboard)/engineers/page.tsx"), "utf8");
     expect(source).not.toMatch(/[ØÃ]|â€”/);
-    expect(source).toContain('"رقم التليفون"');
+    expect(source).toContain('t("engineers.accountPhone")');
     expect(source).toContain('"مفصولة بفاصلة"');
   });
 });

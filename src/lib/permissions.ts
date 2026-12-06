@@ -70,6 +70,25 @@ export function isFullAccessRole(role: string | null | undefined): boolean {
   return !!role && (FULL_ACCESS_ROLES as string[]).includes(role);
 }
 
+/**
+ * Roles whose permissions cannot be reduced: they bypass the matrix entirely.
+ *
+ * This used to be every role in FULL_ACCESS_ROLES, which meant the roles page
+ * could not actually take a page away from a maintenance manager, a workshop
+ * manager or an HR manager — the matrix stored the change, the screen showed
+ * the change, and the guard kept saying yes. The general manager is the one
+ * account that must never be locked out of its own system, so it is the only
+ * role that still bypasses; everyone else is governed by what the matrix says.
+ *
+ * FULL_ACCESS_ROLES keeps its other job: it is the profile the seed writes for
+ * those roles and the list of roles allowed into the system settings screens.
+ */
+export const IRREDUCIBLE_ROLES: Role[] = ["GENERAL_MANAGER"];
+
+export function isIrreducibleRole(role: string | null | undefined): boolean {
+  return !!role && (IRREDUCIBLE_ROLES as string[]).includes(role);
+}
+
 /** Roles allowed to read/edit roles, permissions, and user accounts. */
 export const ROLES_ADMIN_ROLES: Role[] = [
   "GENERAL_MANAGER",

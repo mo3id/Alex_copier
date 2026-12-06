@@ -365,8 +365,8 @@ export default function ProductsPage() {
         <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.name")}</label>
-                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-1">{t("products.name")}</label>
+                <input id="product-field-1" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
                 {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
                 {hasDuplicateName && <p className="text-xs text-amber-700" role="status">{dir === "rtl" ? "يوجد منتج بالاسم نفسه في هذه الشركة؛ راجع رمز SKU قبل الحفظ." : "A product with this name exists in this company; check the SKU before saving."}</p>}
               </div>
@@ -388,12 +388,12 @@ export default function ProductsPage() {
                 {error && !form.companyId && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
               </div>
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700">SKU</label>
-                <input type="text" dir="ltr" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-2">SKU</label>
+                <input id="product-field-2" type="text" dir="ltr" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700">EGS</label>
-                <input type="text" dir="ltr" value={form.egsCode} onChange={(e) => setForm({ ...form, egsCode: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-3">EGS</label>
+                <input id="product-field-3" type="text" dir="ltr" value={form.egsCode} onChange={(e) => setForm({ ...form, egsCode: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
             </div>
 
@@ -401,16 +401,16 @@ export default function ProductsPage() {
               <h3 className="mb-3 text-sm font-semibold text-slate-700">أسعار المنتج</h3>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.purchasePrice")}</label>
-                  <input type="number" min="0" step="0.01" value={form.purchasePrice} onChange={(e) => setForm({ ...form, purchasePrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-4">{t("products.purchasePrice")}</label>
+                  <input id="product-field-4" type="number" min="0" step="0.01" value={form.purchasePrice} onChange={(e) => setForm({ ...form, purchasePrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="mb-1 block text-sm font-medium text-slate-700">الكمية الحالية</label>
-                  <input type="number" min="0" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-5">الكمية الحالية</label>
+                  <input id="product-field-5" type="number" min="0" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="mb-1 block text-sm font-medium text-slate-700">الحد الأدنى للمخزون</label>
-                  <input type="number" min="0" step="1" placeholder="5" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-6">الحد الأدنى للمخزون</label>
+                  <input id="product-field-6" type="number" min="0" step="1" placeholder="5" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                   <p className="text-xs text-slate-500">يظهر تنبيه «مخزون منخفض» لما الكمية تنزل لهذا الرقم أو أقل. لو فاضي: 5.</p>
                 </div>
               </div>
@@ -421,16 +421,16 @@ export default function ProductsPage() {
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {PRICE_TIER_OPTIONS.map(({ key, label }) => (
                   <div key={key} className="space-y-1.5">
-                    <label className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
-                    <input type="number" min="0" step="0.01" value={form.pricingTiers[key] ?? ""} onChange={(e) => setForm({ ...form, pricingTiers: { ...form.pricingTiers, [key]: e.target.value } })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="product-field-7">{label}</label>
+                    <input id="product-field-7" type="number" min="0" step="0.01" value={form.pricingTiers[key] ?? ""} onChange={(e) => setForm({ ...form, pricingTiers: { ...form.pricingTiers, [key]: e.target.value } })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                   </div>
                 ))}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.description")}</label>
-              <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-8">{t("products.description")}</label>
+              <input id="product-field-8" type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
 
             <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">

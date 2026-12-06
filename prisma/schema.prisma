@@ -387,6 +387,7 @@ model Customer {
   workshopTransactions WorkshopTransaction[]
   workshopPartMovements WorkshopPartMovement[]
   treasuryTransactions  TreasuryTransaction[]
+  @@index([name])
 }
 
 model CustomerPayment {
@@ -753,6 +754,8 @@ model Machine {
   // and can be the machine handed to the customer in a later swap.
   replacedOut     MachineReplacement[] @relation("ReplacementOldMachine")
   replacedIn      MachineReplacement[] @relation("ReplacementNewMachine")
+  @@index([productId])
+  @@index([createdAt])
 }
 
 model MachineOwnerHistory {
@@ -1188,6 +1191,7 @@ model Contract {
   machineReplacements MachineReplacement[]
 
   @@index([companyId])
+  @@index([companyId, status, createdAt])
 }
 
 model ContractMachine {

@@ -10,6 +10,7 @@ import { reversePurchaseShipping, syncPurchaseShipping } from "@/lib/purchase-sh
 import { reversePurchasePayment, syncPurchasePayment } from "@/lib/purchase-payment";
 import { deletePurchaseJournal, syncPurchaseJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 const PAYMENT_METHOD_VALUES = new Set(["CASH", "CREDIT", "INSTALLMENT", "MIXED"]);
 
@@ -61,6 +62,9 @@ async function GET__raw(
       include: { supplier: true, company: true, items: { include: { product: true } } },
     });
     if (!po) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!canActOnCompany(user as CompanyScopedActor, po.companyId)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
     return NextResponse.json(po);
   } catch {
     return NextResponse.json({ error: "Failed" }, { status: 500 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useTransition } from "react";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -31,7 +32,7 @@ interface JobTitle {
 }
 
 export default function DepartmentsPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const { success: toastSuccess, error: toastError } = useToast();
   const confirmAction = useConfirm();
   const [editingDeptId, setEditingDeptId] = useState<string | null>(null);
@@ -236,9 +237,9 @@ export default function DepartmentsPage() {
       <StatsCards
         columns={3}
         stats={[
-          { label: t("hr.departments.statDepartments"), value: departments.length.toLocaleString("en-US"), icon: <Building2 size={18} />, tone: "sky" },
-          { label: t("hr.departments.statJobTitles"), value: jobTitles.length.toLocaleString("en-US"), icon: <Briefcase size={18} />, tone: "green" },
-          { label: t("hr.departments.statEmployees"), value: departmentCounts.total.toLocaleString("en-US"), icon: <Users size={18} />, tone: "purple" },
+          { label: t("hr.departments.statDepartments"), value: formatNumberByLocale(departments.length, locale), icon: <Building2 size={18} />, tone: "sky" },
+          { label: t("hr.departments.statJobTitles"), value: formatNumberByLocale(jobTitles.length, locale), icon: <Briefcase size={18} />, tone: "green" },
+          { label: t("hr.departments.statEmployees"), value: formatNumberByLocale(departmentCounts.total, locale), icon: <Users size={18} />, tone: "purple" },
         ]}
       />
 

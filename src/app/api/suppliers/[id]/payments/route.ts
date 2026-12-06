@@ -3,6 +3,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
+  allocationFor,
+  paymentStatusAfter,
+  pickOldestOpenOrder,
+} from "@/lib/supplier-payment-allocation";
+import {
   ensureDefaultTreasury,
   postTreasuryTransaction,
   TreasuryError,
@@ -87,11 +92,47 @@ async function POST__raw(
         resolvedTreasuryId = def.id;
       }
 
+      // A payment on account pays the oldest open purchase order first (the
+      // owner's policy). An explicit purchaseOrderId in the body still wins, so
+      // a payment made from the order screen keeps pointing at that order.
+      let linkedPurchaseOrderId: string | null =
+        typeof body.purchaseOrderId === "string" && body.purchaseOrderId ? body.purchaseOrderId : null;
+      if (!linkedPurchaseOrderId) {
+        const openOrders = await tx.purchaseOrder.findMany({
+          where: {
+            supplierId: id,
+            ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
+            status: { notIn: ["DRAFT", "CANCELLED"] },
+            // purchaseOrderId is unique on SupplierPayment: an order that
+            // already carries a payment cannot take a second link.
+            payments: { none: {} },
+          },
+          orderBy: [{ orderDate: "asc" }, { createdAt: "asc" }],
+          take: 50,
+          select: { id: true, total: true, paidAmount: true },
+        });
+        const target = pickOldestOpenOrder(openOrders);
+        if (target) {
+          const allocated = allocationFor(target, paymentAmount);
+          if (allocated > 0) {
+            await tx.purchaseOrder.update({
+              where: { id: target.id },
+              data: {
+                paidAmount: Number(target.paidAmount) + allocated,
+                paymentStatus: paymentStatusAfter(target, allocated),
+              },
+            });
+            linkedPurchaseOrderId = target.id;
+          }
+        }
+      }
+
       const created = await tx.supplierPayment.create({
         data: {
           supplierId: id,
           companyId: resolvedCompanyId || null,
           treasuryId: resolvedTreasuryId,
+          purchaseOrderId: linkedPurchaseOrderId,
           amount: paymentAmount,
           paymentDate: payDate,
           paymentMethod: method,

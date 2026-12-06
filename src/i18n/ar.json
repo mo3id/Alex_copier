@@ -46,7 +46,7 @@
     "treasury": "الخزينة",
     "settlements": "التسويات",
     "reports": "التقارير",
-    "settings": "المستخدمون",
+    "settings": "الإعدادات",
     "users": "المستخدمون",
     "companies": "الشركات",
     "logout": "تسجيل الخروج",
@@ -288,7 +288,11 @@
       "Resolve": "تم الحل",
       "Reopen": "إعادة فتح",
       "NoReports": "لا توجد بلاغات في هذه التصفية"
-    }
+    },
+    "switchToEnglish": "التبديل إلى الإنجليزية",
+    "switchToArabic": "التبديل إلى العربية",
+    "openMenu": "فتح القائمة",
+    "defaultUserName": "المستخدم"
   },
   "returns": {
     "title": "المرتجعات",
@@ -572,7 +576,10 @@
       "active": "مهندسون نشطون",
       "salaries": "إجمالي الرواتب",
       "openRequests": "طلبات مفتوحة"
-    }
+    },
+    "accountPhone": "تليفون الحساب",
+    "accountPassword": "كلمة مرور الحساب (اختياري)",
+    "accountPasswordHint": "6 أحرف على الأقل — اتركها فارغة لو المهندس مش محتاج تسجيل دخول"
   },
   "investors": {
     "title": "المستثمرون",
@@ -670,6 +677,7 @@
       "active": "عقود نشطة",
       "expiringSoon": "تنتهي خلال 30 يوم",
       "activeValue": "قيمة العقود النشطة",
+      "totalValue": "قيمة العقود",
       "noValuesEntered": "لا توجد عقود نشطة بقيمة مسجلة"
     }
   },
@@ -725,7 +733,8 @@
       "received": "تم الاستلام",
       "pending": "معلقة / مسودة",
       "icTotal": "فواتير داخلية"
-    }
+    },
+    "shipping": "الشحن"
   },
   "sales": {
     "title": "المبيعات",
@@ -841,7 +850,7 @@
   },
   "workshopDaily": {
     "title": "يومية الورشة",
-    "subtitle": "خزنة الورشة اليومية — شركة القطاعى",
+    "subtitle": "خزنة الورشة اليومية — شركة القطاعي",
     "cashboxBalance": "المتبقي في الخزنة",
     "totalIn": "إجمالي الوارد",
     "totalOut": "إجمالي الصادر",
@@ -877,11 +886,11 @@
     "closeDayHint": "بعد الإقفال يبدأ اليوم الجديد من الصفر",
     "handoverAmount": "المبلغ المسلّم",
     "addedNext": "تمت الإضافة — الخطوة التالية: التأكيد من المحاسب أو المدير لتسمع في حسابات الشركة",
-    "confirmedOutNext": "تم التأكيد وسمع في حسابات شركة القطاعى (المصروفات والتقارير) — يمكنك المتابعة",
+    "confirmedOutNext": "تم التأكيد وسمع في حسابات شركة القطاعي (المصروفات والتقارير) — يمكنك المتابعة",
     "confirmedInNext": "تم تأكيد الوارد وانضاف لرصيد الخزنة — يمكنك المتابعة",
     "rejectedNext": "تم الرفض وخرجت الحركة من رصيد الخزنة",
     "closedNext": "اتقفل اليوم واتسلم المبلغ — اليوم الجديد يبدأ من الصفر مع أول حركة",
-    "confirmPrompt": "تأكيد هذه الحركة؟ الصادر سيُسجَّل كمصروف في حسابات شركة القطاعى",
+    "confirmPrompt": "تأكيد هذه الحركة؟ الصادر سيُسجَّل كمصروف في حسابات شركة القطاعي",
     "closeBlockedPending": "لا يمكن الإقفال — أكّد أو ارفض الحركات المعلقة أولاً",
     "exportFilename": "workshop-daily",
     "editTransaction": "تعديل الحركة",
@@ -1016,7 +1025,9 @@
       "total": "إجمالي المصروفات",
       "today": "مصروفات اليوم",
       "thisMonth": "مصروفات هذا الشهر"
-    }
+    },
+    "noExpensesHint": "لا توجد مصروفات لهذه الشركة. لو لسه ما ضفتش بنود المصروفات، ضيفها الأول — كل شركة ليها بنودها.",
+    "openExpenseCategories": "فتح بنود المصروفات"
   },
   "settlements": {
     "title": "التسويات",
@@ -1182,7 +1193,9 @@
     "negativeStockEmptyHint": "تعرض هذه القائمة الأصناف التي رصيدها أقل من صفر. تُسجَّل الأرصدة السالبة فقط عندما يكون السماح بالبيع برصيد غير كافٍ مفعّلًا في إعدادات المخزون.",
     "allReports": "كل التقارير",
     "browseReports": "اختر تقريراً لعرض تفاصيله الكاملة وتصديره.",
-    "reportsOverview": "نظرة عامة"
+    "reportsOverview": "نظرة عامة",
+    "compatibleCount": "عدد الأجهزة المتوافقة",
+    "distributionCycles": "عدد دورات التوزيع"
   },
   "users": {
     "title": "المستخدمون"
@@ -1335,7 +1348,9 @@
     "ENGINEER": "مهندس",
     "SALES_EMPLOYEE": "موظف مبيعات",
     "HR_MANAGER": "مدير الموارد البشرية",
-    "EMPLOYEE": "موظف"
+    "EMPLOYEE": "موظف",
+    "unauthorizedTitle": "غير مصرح بالدخول",
+    "unauthorizedMessage": "لا تملك صلاحية الوصول إلى هذه الصفحة. راجع مدير النظام لتعديل صلاحيات حسابك."
   },
   "companies": {
     "title": "الشركات",
@@ -1418,14 +1433,17 @@
     "wholesalePrice": "سعر الجملة",
     "retailPrice": "سعر البيع",
     "description": "الوصف",
-    "deleteConfirm": "هل أنت متأكد من تعطيل هذا المنتج؟ (سيبقى في السجل كمنتج غير نشط)",
+    "deleteConfirm": "هل أنت متأكد من حذف هذا المنتج؟ إذا كان مستخدمًا في سجلات سابقة فسيتم أرشفته بدلًا من حذفه.",
     "archivedNotice": "المنتج مستخدم في سجلات، تم أرشفته بدلًا من حذفه",
     "stats": {
       "total": "إجمالي المنتجات",
       "machines": "ماكينات",
       "spareParts": "قطع غيار",
       "stockQty": "الكمية بالمخزون"
-    }
+    },
+    "compatibleMachines": "الأجهزة المتوافقة",
+    "compatibleHint": "اختر الأجهزة التي تناسبها قطعة الغيار هذه",
+    "noMachinesYet": "لا توجد أجهزة مسجلة بعد"
   },
   "errors": {
     "EXPENSE_LINKED_TO_VOUCHER": "لا يمكن تعديل هذا المصروف منفرداً لأنه مرتبط بسند خزينة. عدّل السند من صفحة الخزينة.",
@@ -1814,7 +1832,7 @@
     "currency": "ج.م",
     "dashboard": {
       "loading": "جاري تحميل لوحة الموارد البشرية...",
-      "title": "لوحة الموارد البشرية (HR & Payroll)",
+      "title": "لوحة الموارد البشرية",
       "subtitle": "إدارة الموظفين، البصمات، الإجازات، كشوف الرواتب، والسُلف بكل سهولة ودقة.",
       "addEmployee": "إضافة موظف جديد",
       "statTotalEmployees": "إجمالي الموظفين",
@@ -1853,14 +1871,14 @@
       "statTitles": "المسميات الوظيفية",
       "searchPlaceholder": "بحث باسم الموظف، الكود، أو رقم البصمة...",
       "allStatuses": "جميع الحالات",
-      "statusActive": "نشط (Active)",
-      "statusOnLeave": "في إجازة (On Leave)",
-      "statusSuspended": "موقوف (Suspended)",
-      "statusTerminated": "مستقيل / منهى (Terminated)",
-      "statusActiveForm": "نشط (Active)",
-      "statusOnLeaveForm": "في إجازة (On Leave)",
-      "statusSuspendedForm": "موقوف عن العمل (Suspended)",
-      "statusTerminatedForm": "منهى الخدمة (Terminated)",
+      "statusActive": "نشط",
+      "statusOnLeave": "في إجازة",
+      "statusSuspended": "موقوف",
+      "statusTerminated": "مستقيل / منهى",
+      "statusActiveForm": "نشط",
+      "statusOnLeaveForm": "في إجازة",
+      "statusSuspendedForm": "موقوف عن العمل",
+      "statusTerminatedForm": "منهى الخدمة",
       "exportCode": "كود الموظف",
       "exportName": "الاسم",
       "exportFingerprint": "رقم البصمة",
@@ -1887,7 +1905,7 @@
       "addTitle": "إضافة موظف جديد",
       "editTitle": "تعديل بيانات الموظف",
       "labelCode": "كود الموظف *",
-      "labelFingerprint": "رقم البصمة (Fingerprint ID)",
+      "labelFingerprint": "رقم البصمة",
       "fingerprintPlaceholder": "مثال: 101",
       "labelCompany": "الشركة المسجل بها *",
       "selectCompany": "اختر الشركة...",
@@ -1900,10 +1918,10 @@
       "labelJobTitle": "المسمى الوظيفي",
       "labelBaseSalary": "الراتب الأساسي (ج.م) *",
       "labelEmploymentType": "نوع التوظيف",
-      "empFullTime": "دوام كامل (Full-Time)",
-      "empPartTime": "دوام جزئي (Part-Time)",
-      "empContract": "عقد مؤقت (Contract)",
-      "empTrainee": "متدرب (Trainee)",
+      "empFullTime": "دوام كامل",
+      "empPartTime": "دوام جزئي",
+      "empContract": "عقد مؤقت",
+      "empTrainee": "متدرب",
       "labelWorkStatus": "حالة العمل",
       "labelNotes": "ملاحظات / بيانات إضافية",
       "validRequired": "الرجاء ملء الأكواد والاسم وتاريخ التعيين بشكل صحيح",
@@ -1931,7 +1949,8 @@
       "detailEmail": "البريد:",
       "detailNationalId": "الرقم القومي:",
       "detailNotRegistered": "غير مسجل",
-      "detailNotes": "ملاحظات:"
+      "detailNotes": "ملاحظات:",
+      "codeInvalid": "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)"
     },
     "attendance": {
       "loading": "جاري تحميل سجل البصمات والحضور...",
@@ -1954,7 +1973,7 @@
       "statusPresent": "حاضر",
       "statusLate": "متأخر",
       "statusAbsent": "غائب",
-      "statusOnLeave": "في إجازة (On Leave)",
+      "statusOnLeave": "في إجازة",
       "thEmployee": "الموظف",
       "thDepartment": "القسم",
       "thInTime": "وقت الدخول",
@@ -1978,8 +1997,8 @@
       "labelEmployee": "الموظف *",
       "selectEmployee": "اختر الموظف...",
       "labelDate": "التاريخ *",
-      "labelInTime": "وقت الدخول (In)",
-      "labelOutTime": "وقت الخروج (Out)",
+      "labelInTime": "وقت الدخول",
+      "labelOutTime": "وقت الخروج",
       "labelStatus": "الحالة *",
       "labelNotes": "سبب التعديل اليدوي / ملاحظات",
       "notesPlaceholder": "مثال: عطل في جهاز البصمة، أو تصريح رسمي...",
@@ -1988,7 +2007,10 @@
       "toastLoadFailed": "فشل تحميل سجلات البصمة والحضور",
       "toastSubmitFailed": "فشل تسجيل الحضور",
       "toastSaved": "تم تسجيل / تحديث بصمة الموظف بنجاح",
-      "toastSaveError": "حدث خطأ أثناء الحفظ"
+      "toastSaveError": "حدث خطأ أثناء الحفظ",
+      "deleteConfirm": "هل تريد حذف سجل الحضور؟ لا يمكن التراجع.",
+      "toastDeleteFailed": "تعذر حذف السجل",
+      "toastDeleted": "تم حذف السجل"
     },
     "departments": {
       "loading": "جاري تحميل الأقسام والمسميات الوظيفية...",
@@ -2080,9 +2102,9 @@
       "typeAnnual": "سنوية",
       "typeSick": "مرضية",
       "typeUnpaid": "بدون أجر",
-      "typeEmergency": "عارضة / طارئة (Emergency)",
-      "typeMaternity": "وضع / أمومة (Maternity)",
-      "typeOther": "أخرى (Other)",
+      "typeEmergency": "عارضة / طارئة",
+      "typeMaternity": "وضع / أمومة",
+      "typeOther": "أخرى",
       "noMatch": "لا توجد طلبات إجازة متطابقة.",
       "addModalTitle": "تقديم طلب إجازة جديد",
       "rejectModalTitle": "رفض طلب الإجازة",
@@ -2110,7 +2132,8 @@
       "confirmReject": "تأكيد الرفض",
       "toastRejectFailed": "فشل عملية الرفض",
       "toastRejected": "تم رفض طلب الإجازة بنجاح",
-      "toastRejectError": "حدث خطأ في الرفض"
+      "toastRejectError": "حدث خطأ في الرفض",
+      "dateRangeInvalid": "تاريخ النهاية قبل تاريخ البداية"
     },
     "payroll": {
       "loading": "جاري تحميل كشوف الرواتب...",
@@ -2119,13 +2142,13 @@
       "calcBtn": "احتساب كشف رواتب جديد",
       "statRuns": "كشوف الرواتب",
       "statEmployees": "الموظفون المشمولون",
-      "statGross": "إجمالي الرواتب (Gross)",
-      "statNet": "صافي الرواتب (Net)",
+      "statGross": "إجمالي الرواتب",
+      "statNet": "صافي الرواتب",
       "thPeriod": "الشهر / السنة",
       "thCount": "عدد الموظفين",
-      "thGross": "إجمالي الرواتب (Gross)",
+      "thGross": "إجمالي الرواتب",
       "thDeductions": "إجمالي الخصومات",
-      "thNet": "صافي الرواتب (Net)",
+      "thNet": "صافي الرواتب",
       "thStatus": "الحالة",
       "thActions": "الإجراءات",
       "monthWord": "شهر",
@@ -2180,5 +2203,28 @@
       "dayWord": "يوم",
       "toastDetailsFailed": "فشل تحميل تفاصيل مفردات الرواتب"
     }
+  },
+  "statuses": {
+    "ACTIVE": "نشط",
+    "EXPIRED": "منتهي",
+    "TERMINATED": "ملغي",
+    "SUSPENDED": "موقوف",
+    "MAINTENANCE": "صيانة",
+    "UNDER_INSPECTION": "تحت الفحص",
+    "UNDER_MAINTENANCE": "تحت الصيانة",
+    "IN_WAREHOUSE": "في المستودع",
+    "SOLD": "مباع",
+    "RENTED": "مؤجر",
+    "SCRAPPED": "مهمل",
+    "DRAFT": "مسودة",
+    "PENDING": "قيد الانتظار",
+    "APPROVED": "معتمد",
+    "REJECTED": "مرفوض",
+    "PAID": "مسدد",
+    "PARTIAL": "مسدد جزئياً",
+    "CANCELLED": "ملغي",
+    "NEGATIVE": "رصيد سالب",
+    "LOW": "مخزون منخفض",
+    "ZERO": "رصيد صفر"
   }
 }

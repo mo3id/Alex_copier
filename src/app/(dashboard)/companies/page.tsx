@@ -171,7 +171,14 @@ export default function CompaniesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("companies.deleteConfirm") }))) return;
+    const company = companies.find((c) => c.id === id);
+    if (
+      !(await confirmAction({
+        title: `${t("common.delete")}: ${company?.name || id}`,
+        message: t("companies.deleteConfirm"),
+      }))
+    )
+      return;
     const res = await fetch(`/api/companies/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
@@ -310,8 +317,8 @@ export default function CompaniesPage() {
             ] as const
           ).map(([field, label]) => (
             <div key={field} className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{label}</label>
-              <input
+              <label className="block text-sm font-medium text-slate-700" htmlFor="company-field-1">{label}</label>
+              <input id="company-field-1"
                 type={field === "email" ? "email" : "text"}
                 value={form[field]}
                 onChange={(e) => setForm({ ...form, [field]: e.target.value })}
@@ -321,8 +328,8 @@ export default function CompaniesPage() {
             </div>
           ))}
           <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.address")}</label>
-            <input
+            <label className="block text-sm font-medium text-slate-700" htmlFor="company-field-2">{t("customers.address")}</label>
+            <input id="company-field-2"
               type="text"
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -550,6 +557,8 @@ export default function CompaniesPage() {
                     <FileText size={16} />
                     {t("reports.financialReport")}
                   </button>
+                  {isGeneralManager && (
+                  <>
                   <button
                     onClick={() => setResetTarget(company)}
                     disabled={!resetEnabled || resettingId === company.id}
@@ -568,6 +577,8 @@ export default function CompaniesPage() {
                   </button>
                   {!resetEnabled && (
                     <p className="text-center text-xs text-slate-500">{t("companies.resetData.disabledHint")}</p>
+                  )}
+                  </>
                   )}
                 </div>
               </div>

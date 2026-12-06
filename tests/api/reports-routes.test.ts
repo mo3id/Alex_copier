@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     investorDistributionCycle: { findMany: vi.fn() },
     serviceRequest: { aggregate: vi.fn(), count: vi.fn() },
     treasury: { findMany: vi.fn() },
-    treasuryTransaction: { aggregate: vi.fn() },
+    treasuryTransaction: { aggregate: vi.fn(), findMany: vi.fn() },
   },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
@@ -82,6 +82,7 @@ beforeEach(() => {
   mocks.prisma.serviceRequest.count.mockResolvedValue(0);
   mocks.prisma.treasury.findMany.mockResolvedValue([]);
   mocks.prisma.treasuryTransaction.aggregate.mockResolvedValue({ _sum: { amount: null } });
+  mocks.prisma.treasuryTransaction.findMany.mockResolvedValue([]);
 });
 
 describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â auth", () => {

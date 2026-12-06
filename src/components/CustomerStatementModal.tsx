@@ -62,7 +62,14 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
       String(r.credit),
       String(r.balance),
     ]);
-    exportRowsToXlsx(`statement-${customerName}-${new Date().toISOString().slice(0, 10)}`, ["التاريخ", "النوع", "الرقم", "البيان", "مدين", "دائن", "الرصيد"], rows);
+    exportRowsToXlsx(
+      `statement-${customerName}-${new Date().toISOString().slice(0, 10)}`,
+      ["التاريخ", "النوع", "الرقم", "البيان", "مدين", "دائن", "الرصيد"],
+      rows,
+      // The date column is a real date in the file, not a string that looks
+      // like one, so Excel sorts and filters it as a date.
+      { columnTypes: ["date", "text", "text", "text", "number", "number", "number"] },
+    );
   };
 
   const print = () => {

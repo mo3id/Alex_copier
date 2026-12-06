@@ -7,7 +7,9 @@ import { exportRowsToCsv } from "@/lib/csv";
 
 interface ExportButtonProps {
   filename: string;
-  getExport: () => { headers: string[]; rows: string[][] };
+  // A page that lists rows from the server hands back a promise: the export has
+  // to walk every matching page, not just the one on screen.
+  getExport: () => { headers: string[]; rows: string[][] } | Promise<{ headers: string[]; rows: string[][] }>;
   disabled?: boolean;
 }
 
@@ -15,12 +17,14 @@ export default function ExportButton({ filename, getExport, disabled }: ExportBu
   const { t, locale } = useI18n();
   const [exporting, setExporting] = useState(false);
 
-  const handleExport = () => {
+  const handleExport = async () => {
     try {
       setExporting(true);
-      const { headers, rows } = getExport();
+      const { headers, rows } = await getExport();
       const dateTag = new Date().toISOString().slice(0, 10);
       exportRowsToCsv(`${filename}-${dateTag}`, headers, rows);
+    } catch {
+      // The page reports the failure; the button just stops spinning.
     } finally {
       setExporting(false);
     }

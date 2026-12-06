@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { useI18n } from "@/i18n/context";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -81,7 +82,7 @@ export default function ReportView<T>({
   refreshDeps = [],
   filename,
 }: ReportViewProps<T>) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // Columns depend on the active language, so the page passes a memoised
   // getter rather than a fixed array.
   const columnList = columns();
@@ -154,7 +155,7 @@ export default function ReportView<T>({
     : // Scalar reports read their cards from the server summary.
       Object.entries(summaryData).map(([key, value]) => ({
         label: t(`reports.${key}`),
-        value: typeof value === "number" ? value.toLocaleString() : String(value),
+        value: typeof value === "number" ? formatNumberByLocale(value, locale) : String(value),
         accent: "bg-slate-50 text-slate-700",
       }));
 

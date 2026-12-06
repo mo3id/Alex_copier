@@ -36,7 +36,13 @@ async function PUT__raw(
         select: { id: true },
       });
       if (dup) {
-        return NextResponse.json({ error: "كود القسم مكرر" }, { status: 400 });
+        return NextResponse.json(
+          {
+            error: `كود القسم «${String(body.code)}» مستخدم بالفعل في هذه الشركة. الأكواد فريدة داخل الشركة الواحدة.`,
+            code: "DUPLICATE_DEPARTMENT_CODE",
+          },
+          { status: 400 },
+        );
       }
     }
 

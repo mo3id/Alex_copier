@@ -8,7 +8,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { AlertKind, DashboardPayload } from "@/lib/dashboard";
-import { formatNumberAr, formatMoneyAr, formatCountAr } from "@/lib/format-number";
+import { formatNumberAr, formatMoneyAr, formatCountAr, formatNumberByLocale } from "@/lib/format-number";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -144,7 +144,7 @@ const getQuickActions = (role?: string) => {
 const fmt = (value: number) => formatNumberAr(value);
 
 export default function Dashboard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [failed, setFailed] = useState(false);
   const isEngineerView = data?.role === "ENGINEER";
@@ -263,6 +263,19 @@ export default function Dashboard() {
           href: "/machines?status=service",
           color: "bg-orange-500",
         },
+        // Returns were missing from every dashboard figure: an approved return
+        // lowered stock and the customer balance but left the month's sales
+        // untouched, so the dashboard disagreed with the reports.
+        ...(typeof data.kpis.returnsTotal === "number"
+          ? [
+              {
+                key: "returnsTotal",
+                value: data.kpis.returnsTotal,
+                href: "/returns",
+                color: "bg-rose-500",
+              },
+            ]
+          : []),
       ];
 
   const maxLoad = Math.max(
@@ -407,7 +420,7 @@ export default function Dashboard() {
                       className="border-b border-gray-50 last:border-0"
                     >
                       <td className="py-3 px-2 font-medium whitespace-nowrap">
-                        {company.name}
+                        {locale === "ar" ? company.nameAr || company.name : company.name || company.nameAr}
                       </td>
                       <td className="py-3 px-2 text-green-700 font-medium">
                         {formatMoneyAr(company.sales)}

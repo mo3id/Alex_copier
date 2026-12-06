@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifySettlementVerified } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import {
   ensureDefaultTreasury,
   postTreasuryTransaction,
@@ -38,6 +39,9 @@ async function GET__raw(
     });
 
     if (!settlement) {
+      return NextResponse.json({ error: "Settlement not found" }, { status: 404 });
+    }
+    if (!canActOnCompany(user as CompanyScopedActor, settlement.companyId)) {
       return NextResponse.json({ error: "Settlement not found" }, { status: 404 });
     }
 

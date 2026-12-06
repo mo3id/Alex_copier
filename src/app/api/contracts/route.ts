@@ -1,13 +1,54 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma/client";
+import type { ContractType } from "@/generated/prisma/enums";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { nextContractNumber } from "@/lib/contract-number";
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
-async function GET__raw() {
+/**
+ * Arabic type labels the contracts screen has always searched on. A search for
+ * "صيانه" has to keep finding maintenance contracts now that the filtering
+ * happens on the server.
+ */
+const SEARCHABLE_TYPE_LABELS: Record<string, string> = {
+  ARCHIVE: "ارشيف",
+  RENTAL: "ايجار",
+  MAINTENANCE: "صيانه",
+  VISIT: "زياره",
+  WARRANTY: "ضمان",
+  CONTRACT_REQUIRED: "مطلوب عقد",
+};
+
+const DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
+
+/** The columns the contracts table renders — nothing else leaves the server. */
+const CONTRACT_LIST_SELECT = {
+  id: true,
+  contractNumber: true,
+  customerId: true,
+  companyId: true,
+  contractType: true,
+  status: true,
+  startDate: true,
+  endDate: true,
+  value: true,
+  amountPaid: true,
+  paymentMethod: true,
+  billingCycle: true,
+  notes: true,
+  createdAt: true,
+  customer: { select: { id: true, name: true } },
+  company: { select: { id: true, name: true } },
+  machines: { select: { id: true, machineId: true, machine: { select: { id: true, serialNumber: true, model: true } } } },
+  _count: { select: { visits: true } },
+} as const;
+
+async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("contracts");
     if (!user) {
@@ -18,21 +59,100 @@ async function GET__raw() {
       );
     }
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
-    const contracts = await prisma.contract.findMany({
-      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
-      include: {
-        customer: true,
-        company: true,
-        machines: {
-          include: { machine: true },
+    const params = new URL(request?.url ?? "http://localhost/api/contracts").searchParams;
+    const q = (params.get("q") ?? "").trim();
+    const statusFilter = (params.get("status") ?? "").trim();
+    const typeFilter = (params.get("type") ?? "").trim();
+    const quickFilter = (params.get("filter") ?? "").trim();
+
+    // A caller that sends none of these still gets the whole list, the way every
+    // other screen and the reports expect.
+    const wantsPagedList =
+      params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "" || typeFilter !== "" || quickFilter !== "";
+
+    if (!wantsPagedList) {
+      const contracts = await prisma.contract.findMany({
+        where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
+        include: {
+          customer: true,
+          company: true,
+          machines: {
+            include: { machine: true },
+          },
+          _count: {
+            select: { visits: true },
+          },
         },
-        _count: {
-          select: { visits: true },
-        },
+        orderBy: { createdAt: "desc" },
+      });
+      return NextResponse.json(contracts);
+    }
+
+    const now = new Date();
+    const soon = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const and: Prisma.ContractWhereInput[] = [];
+    if (typeFilter) and.push({ contractType: typeFilter as ContractType });
+    // "لم يبدأ" is not a stored status: it is an active contract whose start date
+    // is still in the future, the same rule the screen applies.
+    if (statusFilter === "NOT_STARTED") and.push({ status: "ACTIVE", startDate: { gt: now } });
+    else if (statusFilter) and.push({ status: statusFilter as Prisma.ContractWhereInput["status"] });
+    if (quickFilter === "expired") and.push({ status: "ACTIVE", endDate: { lt: now } });
+    if (quickFilter === "expiring") and.push({ status: "ACTIVE", endDate: { gte: now, lte: soon } });
+    if (q) {
+      const matchedTypes = Object.entries(SEARCHABLE_TYPE_LABELS)
+        .filter(([, label]) => label.includes(q))
+        .map(([type]) => type as ContractType);
+      and.push({
+        OR: [
+          { contractNumber: { contains: q, mode: "insensitive" } },
+          { customer: { name: { contains: q, mode: "insensitive" } } },
+          ...(matchedTypes.length ? [{ contractType: { in: matchedTypes } }] : []),
+        ],
+      });
+    }
+    const where: Prisma.ContractWhereInput = {
+      ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
+      ...(and.length ? { AND: and } : {}),
+    };
+
+    const requestedPage = Number(params.get("page"));
+    const requestedSize = Number(params.get("pageSize"));
+    const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1;
+    const pageSize = Number.isFinite(requestedSize) && requestedSize > 0
+      ? Math.min(Math.floor(requestedSize), MAX_PAGE_SIZE)
+      : DEFAULT_PAGE_SIZE;
+
+    const activeWhere: Prisma.ContractWhereInput = { AND: [where, { status: "ACTIVE", startDate: { lte: now } }] };
+    const [total, totals, items, activeCount, activeTotals, expiringCount] = await Promise.all([
+      prisma.contract.count({ where }),
+      prisma.contract.aggregate({ where, _sum: { value: true } }),
+      prisma.contract.findMany({
+        where,
+        select: CONTRACT_LIST_SELECT,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.contract.count({ where: activeWhere }),
+      prisma.contract.aggregate({ where: { AND: [where, { status: "ACTIVE" }] }, _sum: { value: true } }),
+      prisma.contract.count({
+        where: { AND: [where, { status: "ACTIVE", startDate: { lte: now }, endDate: { gte: now, lte: soon } }] },
+      }),
+    ]);
+
+    return NextResponse.json({
+      items,
+      total,
+      page,
+      pageSize,
+      stats: {
+        total,
+        active: activeCount,
+        expiringSoon: expiringCount,
+        activeValue: activeTotals._sum.value ?? 0,
+        totalValue: totals._sum.value ?? 0,
       },
-      orderBy: { createdAt: "desc" },
     });
-    return NextResponse.json(contracts);
   } catch {
     return NextResponse.json({ error: "Failed to fetch contracts" }, { status: 500 });
   }

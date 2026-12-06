@@ -23,11 +23,15 @@ export function inDateRange(valueIso: string | undefined | null, from: string, t
 }
 
 export default function DateRangeFilter({ from, to, onFromChange, onToChange }: DateRangeFilterProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  // A bare <input type="date"> renders in the BROWSER's locale, so an Arabic
+  // screen showed Month/Day/Year. `lang` is the only lever a page has.
+  const inputLang = locale === "ar" ? "ar-EG" : "en-GB";
   return (
     <div className="flex items-center gap-1">
       <input
         type="date"
+        lang={inputLang}
         value={from}
         max={to || undefined}
         onChange={(e) => onFromChange(e.target.value)}
@@ -37,6 +41,7 @@ export default function DateRangeFilter({ from, to, onFromChange, onToChange }: 
       <span className="text-gray-400 text-sm">—</span>
       <input
         type="date"
+        lang={inputLang}
         value={to}
         min={from || undefined}
         onChange={(e) => onToChange(e.target.value)}

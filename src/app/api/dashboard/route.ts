@@ -254,7 +254,7 @@ async function GET__raw() {
     const financeByCompany: Record<string, CompanyFinanceRaw> = {};
     await Promise.all(
       companies.map(async (company) => {
-        const [sales, purchases, expenses, collectionTxs, openRequests, icSold, icBought] = await Promise.all([
+        const [sales, purchases, expenses, collectionTxs, openRequests, icSold, icBought, approvedReturns] = await Promise.all([
           prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true, tradeInTotal: true } }),
           prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true, shippingCost: true } }),
           prisma.expense.aggregate({ where: { companyId: company.id, date: { gte: monthStart } }, _sum: { amount: true } }),
@@ -277,6 +277,18 @@ async function GET__raw() {
           // Internal sales: the source company sells to the destination, which books it as a purchase.
           prisma.interCompanyInvoice.aggregate({ where: { fromCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
           prisma.interCompanyInvoice.aggregate({ where: { toCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
+          // Approved returns in the month. The dashboard used to be built from
+          // sales and purchases only, so a returned invoice kept counting as
+          // revenue.
+          prisma.returnTransaction.aggregate({
+            where: {
+              companyId: company.id,
+              type: "SALE_RETURN",
+              status: { in: ["APPROVED", "COMPLETED"] },
+              createdAt: { gte: monthStart },
+            },
+            _sum: { total: true },
+          }),
         ]);
         // Only reversal vouchers of this month's receipts matter. The old query
         // read every reversal in the company, which grows without bound.
@@ -300,6 +312,7 @@ async function GET__raw() {
           expenses,
           collections: computeConfirmedCollections(collectionTxs, reversedIds),
           openRequests,
+          returns: approvedReturns._sum.total ?? 0,
         };
       })
     );
@@ -307,11 +320,35 @@ async function GET__raw() {
     const perms = (user as { permissions?: Parameters<typeof canViewPage>[0] }).permissions;
     // Without a resolved permission set (never the case in production) fail open
     // only for the page the caller already passed: dashboard.
-    const showCompanyPerformance = perms ? canViewPage(perms, "companies") : true;
+    const canView = (page: Parameters<typeof canViewPage>[1]) => (perms ? canViewPage(perms, page) : true);
+    const showCompanyPerformance = canView("companies");
+    // The management dashboard is built out of other pages: stock alerts belong
+    // to whoever may open inventory, the engineer workload to whoever may open
+    // engineers, and the finance cards to whoever may open a finance page.
+    // Rendering them for a self-service or sales role turned the dashboard into
+    // an admin screen for an account that cannot open any of it — and every
+    // alert link led to "غير مصرح".
+    const showStockAlerts = canView("inventory");
+    const showEngineerWorkload = canView("engineers");
+    const managementView =
+      showCompanyPerformance || canView("finance") || canView("treasury") || canView("purchases") || canView("suppliers");
+
+    const companyPerformance = showCompanyPerformance ? buildCompanyPerformance(companies, financeByCompany) : [];
+    const returnsTotal = Object.values(financeByCompany).reduce((sum, f) => sum + (f?.returns ?? 0), 0);
+    const netSalesTotal = Object.values(financeByCompany).reduce(
+      (sum, f) =>
+        sum +
+        ((f?.sales._sum.total ?? 0) - (f?.sales._sum.tradeInTotal ?? 0) - (f?.returns ?? 0)),
+      0,
+    );
 
     const payload = {
       role: userRole,
-      view: "MANAGEMENT" as const,
+      // `view` follows the role's permissions, not the account type. A sales
+      // employee and a self-service employee both get the service view.
+      view: managementView ? ("MANAGEMENT" as const) : ("SERVICE" as const),
+      showStockAlerts,
+      showEngineerWorkload,
       monthStart: monthStart.toISOString(),
       generatedAt: now.toISOString(),
       kpis: {
@@ -321,11 +358,13 @@ async function GET__raw() {
         visitsThisMonth: monthVisits,
         activeContracts,
         machinesInService: machinesInService(machineStatuses),
+        returnsTotal,
+        netSalesTotal,
       },
       machineStatuses,
       // T3: company revenue is only for roles that may open the companies page.
       showCompanyPerformance,
-      companies: showCompanyPerformance ? buildCompanyPerformance(companies, financeByCompany) : [],
+      companies: companyPerformance,
       alerts: buildAlerts({
         urgentRequests,
         unassignedRequests,
@@ -336,15 +375,17 @@ async function GET__raw() {
         expiringContracts: buildExpiringContracts(expiringContracts, now),
         expiringCount,
         expiredContracts,
-        lowStockItems,
-        negativeStockItems,
+        lowStockItems: showStockAlerts ? lowStockItems : 0,
+        negativeStockItems: showStockAlerts ? negativeStockItems : 0,
       }),
       recentRequests: toRecentRequestViews(recentRequests),
-      engineerWorkload: buildEngineerWorkload(
-        engineerVisits,
-        engineerAssigned.filter((item): item is { engineerId: string; _count: { _all: number } } => item.engineerId !== null),
-        engineers
-      ),
+      engineerWorkload: showEngineerWorkload
+        ? buildEngineerWorkload(
+            engineerVisits,
+            engineerAssigned.filter((item): item is { engineerId: string; _count: { _all: number } } => item.engineerId !== null),
+            engineers
+          )
+        : [],
     };
 
     return NextResponse.json(payload);

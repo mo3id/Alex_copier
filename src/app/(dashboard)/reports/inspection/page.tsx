@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
-import { numberFormatter, statusClass } from "@/components/reports/format";
+import { numberFormatter, statusClass, statusText } from "@/components/reports/format";
 
 interface Row {
   id: string;
@@ -33,7 +33,7 @@ export default function MachineInspectionPage() {
       {
         key: "currentStatus",
         header: t("reports.currentStatus"),
-        render: (r) => <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusClass(r.currentStatus)}`}>{r.currentStatus}</span>,
+        render: (r) => <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusClass(r.currentStatus)}`}>{statusText(t, r.currentStatus)}</span>,
         exportValue: (r) => r.currentStatus,
       },
     ],

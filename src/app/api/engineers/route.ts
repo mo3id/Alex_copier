@@ -73,7 +73,11 @@ async function POST__raw(request: Request) {
     const linkUserId =
       typeof data.userId === "string" && data.userId !== "" ? data.userId : null;
     const accountPhone = normalizePhone(
-      typeof data.accountPhone === "string" ? data.accountPhone : "",
+      typeof data.accountPhone === "string" && data.accountPhone !== ""
+        ? data.accountPhone
+        : typeof data.phone === "string"
+          ? data.phone
+          : "",
     );
     const accountPassword = typeof data.accountPassword === "string" ? data.accountPassword : "";
 
@@ -85,6 +89,7 @@ async function POST__raw(request: Request) {
     }
 
     let userId: string | null = null;
+    let createAccount = false;
     if (linkUserId) {
       const linkedUser = await prisma.user.findUnique({ where: { id: linkUserId } });
       if (!linkedUser) return NextResponse.json({ error: "المستخدم غير موجود", code: "USER_NOT_FOUND" }, { status: 400 });
@@ -94,29 +99,44 @@ async function POST__raw(request: Request) {
       const taken = await prisma.engineer.findUnique({ where: { userId: linkedUser.id } });
       if (taken) return NextResponse.json({ error: "هذا الحساب مرتبط بمهندس آخر", code: "ACCOUNT_ALREADY_LINKED" }, { status: 409 });
       userId = linkedUser.id;
-    } else {
-      if (!accountPhone || !accountPassword) {
+    } else if (accountPassword || accountPhone) {
+      // A login account is optional: the dialog can create the engineer with a
+      // password, link an existing user, or record the engineer with no login
+      // at all. What is not allowed is a half-filled account — a password with
+      // no phone to sign in with.
+      if (!accountPassword) {
         return NextResponse.json(
-          { error: "رقم التليفون وكلمة المرور مطلوبان لإنشاء حساب المهندس", code: "ACCOUNT_FIELDS_REQUIRED" },
+          {
+            error: "أدخل كلمة مرور لإنشاء حساب دخول للمهندس، أو اترك بيانات الحساب فارغة",
+            code: "ACCOUNT_FIELDS_REQUIRED",
+            field: "accountPassword",
+          },
+          { status: 400 },
+        );
+      }
+      if (!accountPhone) {
+        return NextResponse.json(
+          { error: "رقم تليفون الحساب مطلوب لإنشاء حساب الدخول", code: "ACCOUNT_PHONE_REQUIRED", field: "accountPhone" },
           { status: 400 },
         );
       }
       if (!isValidPhone(accountPhone)) {
-        return NextResponse.json({ error: "صيغة رقم التليفون غير صحيحة", code: "INVALID_PHONE" }, { status: 400 });
+        return NextResponse.json({ error: "صيغة رقم التليفون غير صحيحة", code: "INVALID_PHONE", field: "accountPhone" }, { status: 400 });
       }
       if (accountPassword.length < 6) {
         return NextResponse.json(
-          { error: "كلمة المرور يجب أن تكون 6 أحرف على الأقل", code: "PASSWORD_TOO_SHORT" },
+          { error: "كلمة المرور يجب أن تكون 6 أحرف على الأقل", code: "PASSWORD_TOO_SHORT", field: "accountPassword" },
           { status: 400 },
         );
       }
       const phoneTaken = await prisma.user.findUnique({ where: { phone: accountPhone } });
       if (phoneTaken) {
-        return NextResponse.json({ error: "رقم التليفون مستخدم بالفعل", code: "DUPLICATE_PHONE" }, { status: 409 });
+        return NextResponse.json({ error: "رقم التليفون مستخدم بالفعل", code: "DUPLICATE_PHONE", field: "accountPhone" }, { status: 409 });
       }
+      createAccount = true;
     }
 
-    const passwordHash = !linkUserId ? await hash(accountPassword, 10) : null;
+    const passwordHash = createAccount ? await hash(accountPassword, 10) : null;
 
     delete data.userId;
     delete data.accountPhone;
@@ -126,7 +146,7 @@ async function POST__raw(request: Request) {
     // without a login.
     const engineer = await prisma.$transaction(async (tx) => {
       let linkedId = userId;
-      if (!linkUserId) {
+      if (createAccount) {
         const account = await tx.user.create({
           data: { name, phone: accountPhone, passwordHash: passwordHash as string, role: "ENGINEER" },
           select: { id: true },

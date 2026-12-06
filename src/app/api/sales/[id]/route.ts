@@ -78,6 +78,12 @@ async function GET__raw(
     if (!sale) {
       return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
     }
+    // A direct link to another company's invoice is still a read of that
+    // company's money. The list is filtered by company; the record path has to
+    // answer the same question, or the id in the URL is the whole guard.
+    if (!canActOnCompany(user as CompanyScopedActor, sale.companyId)) {
+      return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
+    }
 
     return NextResponse.json(sale);
   } catch {
@@ -547,7 +553,7 @@ async function DELETE__raw(
     );
     if (activeReturns.length > 0) {
       return NextResponse.json(
-        { error: "لا يمكن حذف فاتورة بيعلها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" },
+        { error: "لا يمكن حذف فاتورة عليها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" },
         { status: 400 }
       );
     }

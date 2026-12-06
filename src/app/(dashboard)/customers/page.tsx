@@ -2,12 +2,12 @@
 
 import { formatEgyptDateISO } from "@/lib/datetime";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
-import SearchInput, { matchesQuery } from "@/components/SearchInput";
+import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import { Camera, Pencil, Plus, Save, Trash2, Upload, Wallet } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
@@ -25,8 +25,9 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
-import { NO_COMPANY_TAB, countCustomersByCompanyTab, customerCompanyIds, isCustomerInCompanyTab, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
+import { NO_COMPANY_TAB, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
+import { csvText } from "@/lib/csv";
 
 interface CustomerLocation {
   id: string;
@@ -49,6 +50,15 @@ interface CustomerPayment {
   company?: { id: string; name: string } | null;
 }
 
+interface CustomerStats {
+  totalRemaining: number;
+  debtorsCount: number;
+  creditCount: number;
+  totalCredit: number;
+}
+
+const EMPTY_CUSTOMER_STATS: CustomerStats = { totalRemaining: 0, debtorsCount: 0, creditCount: 0, totalCredit: 0 };
+
 interface Customer {
   id: string;
   name: string;
@@ -70,6 +80,8 @@ interface Customer {
   engineer?: { id: string; name: string } | null;
   notes?: string | null;
   locations: CustomerLocation[];
+  /** Company ids the customer is registered in, sent with the list. */
+  companyIds?: string[];
   payments?: CustomerPayment[];
   createdAt: string;
   machines?: { id: string; serialNumber: string; manufacturer?: string | null; model?: string | null; currentStatus: string }[];
@@ -129,6 +141,10 @@ export default function CustomersPage() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Customer | null>(null);
   const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState<CustomerStats>(EMPTY_CUSTOMER_STATS);
+  const [tabCounts, setTabCounts] = useState<Record<string, number>>({});
+  const [tabsAll, setTabsAll] = useState(0);
   const [typeFilter, setTypeFilter] = useState("");
   /** "" = all customers, NO_COMPANY_TAB = no company, otherwise a company id. */
   const [companyTab, setCompanyTab] = useState("");
@@ -147,12 +163,24 @@ export default function CustomersPage() {
   const [editingPayment, setEditingPayment] = useState<CustomerPayment | null>(null);
   const [savingPayment, setSavingPayment] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
+
+  // The list is filtered, counted and paged on the server; a customer's ledgers
+  // and payments load from /api/customers/[id] when one is opened.
+  const buildCustomersUrl = (pageNumber: number, pageSize: number) => {
+    const params = new URLSearchParams();
+    params.set("page", String(pageNumber));
+    params.set("pageSize", String(pageSize));
+    if (search) params.set("q", search);
+    if (typeFilter) params.set("type", typeFilter);
+    if (companyTab) params.set("company", companyTab);
+    return `/api/customers?${params.toString()}`;
+  };
 
   const fetchCustomers = async () => {
     try {
       const [customersRes, companiesRes, engineersRes] = await Promise.all([
-        fetch("/api/customers", { cache: "no-store" }),
+        fetch(buildCustomersUrl(page, PAGE_SIZE), { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/engineers/options", { cache: "no-store" }),
       ]);
@@ -161,7 +189,21 @@ export default function CustomersPage() {
         companiesRes.json(),
         engineersRes.json(),
       ]);
-      setCustomers(Array.isArray(customersData) ? customersData : []);
+      if (Array.isArray(customersData)) {
+        setCustomers(customersData);
+      } else {
+        const list = customersData as {
+          items?: Customer[];
+          total?: number;
+          stats?: CustomerStats;
+          tabs?: { counts?: Record<string, number>; all?: number };
+        } | null;
+        setCustomers(Array.isArray(list?.items) ? list.items : []);
+        setTotal(Number(list?.total) || 0);
+        setStats(list?.stats ?? EMPTY_CUSTOMER_STATS);
+        setTabCounts(list?.tabs?.counts ?? {});
+        setTabsAll(Number(list?.tabs?.all) || 0);
+      }
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
       setEngineersList(Array.isArray(engineersData) ? engineersData.filter((e: { isActive?: boolean }) => e.isActive !== false) : []);
     } catch {
@@ -181,18 +223,15 @@ export default function CustomersPage() {
     refresh();
   }, [refresh]);
 
-  // Search + type filters apply to every tab; the company tab narrows further.
-  const baseFiltered = useMemo(
-    () =>
-      customers.filter(
-        (c) =>
-          (matchesQuery(c.name, search) ||
-            matchesQuery(c.email, search) ||
-            (Boolean(c.phone) && c.phone.includes(search))) &&
-          (!typeFilter || c.customerType === typeFilter)
-      ),
-    [customers, search, typeFilter],
-  );
+  // A filter or page change is a new query, not a local slice.
+  const firstFilterRun = useRef(true);
+  useEffect(() => {
+    if (firstFilterRun.current) {
+      firstFilterRun.current = false;
+      return;
+    }
+    void refresh();
+  }, [search, typeFilter, companyTab, page, refresh]);
 
   const activeCompanies = useMemo(() => companies.filter((c) => c.isActive !== false), [companies]);
 
@@ -200,14 +239,9 @@ export default function CustomersPage() {
     () => [
       "",
       ...activeCompanies.map((company) => company.id),
-      ...(baseFiltered.some((customer) => customerCompanyIds(customer).length === 0) ? [NO_COMPANY_TAB] : []),
+      ...((tabCounts[NO_COMPANY_TAB] ?? 0) > 0 || companyTab === NO_COMPANY_TAB ? [NO_COMPANY_TAB] : []),
     ],
-    [activeCompanies, baseFiltered],
-  );
-
-  const tabCounts = useMemo(
-    () => countCustomersByCompanyTab(baseFiltered, tabOptions),
-    [baseFiltered, tabOptions],
+    [activeCompanies, tabCounts, companyTab],
   );
 
   const companyTabsTotal = useMemo(
@@ -215,20 +249,8 @@ export default function CustomersPage() {
     [tabCounts, tabOptions],
   );
 
-  const filtered = useMemo(
-    () => baseFiltered.filter((c) => isCustomerInCompanyTab(c, companyTab)),
-    [baseFiltered, companyTab],
-  );
-
+  const filtered = customers;
   const hasActiveFilters = typeFilter !== "" || search !== "" || companyTab !== "";
-
-  const stats = useMemo(() => {
-    const totalRemaining = filtered.reduce((sum, c) => sum + (c.remainingDebt || 0), 0);
-    const debtorsCount = filtered.filter((c) => (c.remainingDebt || 0) > 0).length;
-    const creditCount = filtered.filter((c) => (c.remainingDebt || 0) < 0).length;
-    const totalCredit = filtered.reduce((sum, c) => sum + Math.max(0, -(c.remainingDebt || 0)), 0);
-    return { totalRemaining, debtorsCount, creditCount, totalCredit };
-  }, [filtered]);
 
   const resetFilters = () => {
     setSearchInput(null);
@@ -245,7 +267,7 @@ export default function CustomersPage() {
 
   // Companies a customer is registered in (across all companies), for display.
   const customerCompanies = (customer: Customer): string[] => {
-    const ids = customerCompanyIds(customer);
+    const ids = customer.companyIds ?? customerCompanyIds(customer);
     const names = ids.map((id) => companyName(id)).filter(Boolean);
     return [...new Set(names)].sort((a, b) => a.localeCompare(b, "ar"));
   };
@@ -255,11 +277,24 @@ export default function CustomersPage() {
     setPage(1);
   };
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paged = customers;
 
-  const exportCustomers = () => ({
+  const exportCustomers = async () => {
+    const rows: Customer[] = [];
+    const exportPageSize = 100;
+    for (let index = 0; index < 100; index += 1) {
+      const res = await fetch(buildCustomersUrl(index + 1, exportPageSize), { cache: "no-store" });
+      const body = (await res.json().catch(() => null)) as { items?: Customer[]; total?: number } | null;
+      const items = Array.isArray(body?.items) ? body.items : [];
+      rows.push(...items);
+      if (items.length < exportPageSize || rows.length >= (body?.total ?? rows.length)) break;
+    }
+    return exportRows(rows);
+  };
+
+  const exportRows = (filtered: Customer[]) => ({
     headers: [
       t("customers.name"),
       t("customers.phone"),
@@ -268,17 +303,21 @@ export default function CustomersPage() {
       t("customers.city"),
       t("customers.governorate"),
       t("customers.creditLimit"),
+      t("customers.totalDebt"),
+      t("customers.remainingDebt"),
       t("customers.type"),
       t("common.status"),
     ],
     rows: filtered.map((c) => [
       c.name,
-      c.phone || "",
+      csvText(c.phone || ""),
       c.engineer?.name || "",
       c.email || "",
       c.city || "",
       c.governorate || "",
       String(c.creditLimit),
+      String(c.totalDebt ?? 0),
+      String(c.remainingDebt ?? 0),
       TYPE_LABELS[c.customerType] || c.customerType,
       c.isActive ? t("common.yes") : t("common.no"),
     ]),
@@ -294,9 +333,16 @@ export default function CustomersPage() {
     setShowForm(!showForm);
   };
 
-  const openEdit = (customer: Customer) => {
+  const openEdit = async (customer: Customer) => {
     setSelected(null);
-    const ledgers = customer.ledgers ?? [];
+    // The list no longer carries a customer's ledgers; the balances behind the
+    // company checkboxes come from the detail route.
+    let ledgers = customer.ledgers ?? [];
+    if (!ledgers.length) {
+      const res = await fetch(`/api/customers/${customer.id}`, { cache: "no-store" });
+      const detail = (await res.json().catch(() => null)) as { ledgers?: { companyId?: string | null; balance: number }[] } | null;
+      ledgers = detail?.ledgers ?? [];
+    }
     const balances: Record<string, number> = {};
     for (const l of ledgers) {
       if (l.companyId) balances[l.companyId] = l.balance;
@@ -358,6 +404,10 @@ export default function CustomersPage() {
       setForm(emptyForm);
       setEditingId(null);
       setShowForm(false);
+      // The list refreshes itself right away; the broadcast is for the other
+      // screens. Waiting for the debounced auto-refresh left the saved row out
+      // of the table for a few seconds after the success toast.
+      refresh();
       notifyDataChanged(["customers", "sales"]);
       toastSuccess(t("common.savedSuccessfully"));
     } finally {
@@ -394,8 +444,9 @@ export default function CustomersPage() {
       toastError(apiErrorMessage(data, t));
       return;
     }
-    notifyDataChanged(["customers", "sales"]);
     setSelected(null);
+    refresh();
+    notifyDataChanged(["customers", "sales"]);
     toastSuccess(t("common.deletedSuccessfully"));
   };
 
@@ -492,6 +543,7 @@ export default function CustomersPage() {
     notifyDataChanged(["customers"]);
   };
 
+  const canViewDebts = canAct("customers", "viewDebts");
   const canRecordPayment = canAct("customers", "add");
   const canEditPayment = canAct("customers", "edit");
   const canDeletePayment = canAct("customers", "delete");
@@ -616,7 +668,7 @@ export default function CustomersPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("customers.title")}
-            <span className="ms-2 text-sm font-medium text-gray-400" title={companyTabsTotal !== baseFiltered.length ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}>({baseFiltered.length})</span>
+            <span className="ms-2 text-sm font-medium text-gray-400" title={companyTabsTotal !== tabsAll ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}>({tabsAll})</span>
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -635,6 +687,7 @@ export default function CustomersPage() {
         </div>
       </div>
 
+      {canViewDebts && (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
           <p className="text-xs font-medium text-amber-600">{t("customers.statsTotalRemaining")}</p>
@@ -651,6 +704,7 @@ export default function CustomersPage() {
           </p>
         </div>
       </div>
+      )}
 
       {error && (
         <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="status">
@@ -788,7 +842,9 @@ export default function CustomersPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.city")}</span><span className="mt-1 block font-medium text-slate-800">{selected.city || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.governorate")}</span><span className="mt-1 block font-medium text-slate-800">{selected.governorate || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.taxNumber")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.taxNumber || "—"}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.creditLimit)}</span></div>
+              {canViewDebts && (
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.creditLimit)}</span></div>
+              )}
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.paymentTerms")}</span><span className="mt-1 block font-medium text-slate-800">{selected.paymentTerms || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.type")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${TYPE_BADGES[selected.customerType] || ""}`}>{TYPE_LABELS[selected.customerType] || selected.customerType}</span></div>
             </div>
@@ -819,6 +875,7 @@ export default function CustomersPage() {
                   </button>
                 </div>
               </div>
+              {canViewDebts && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-3">
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
                   <span className="block text-xs text-gray-500">الدين الكلي</span>
@@ -848,6 +905,7 @@ export default function CustomersPage() {
                   )}
                 </div>
               </div>
+              )}
               {selected.remainingDebt > 0 && selected.totalDebt > 0 && (
                 <div className="mb-3">
                   <div className="flex justify-between text-xs text-gray-500 mb-1">
@@ -1047,7 +1105,7 @@ export default function CustomersPage() {
             onClick={() => selectCompanyTab("")}
             className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === "" ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
           >
-            {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({baseFiltered.length})</span>
+            {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({tabsAll})</span>
           </button>
           {activeCompanies.map((company) => (
             <button
@@ -1099,7 +1157,7 @@ export default function CustomersPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="customers" getExport={exportCustomers} disabled={filtered.length === 0} />
+            <ExportButton filename="customers" getExport={exportCustomers} disabled={total === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}
             </button>
@@ -1127,8 +1185,12 @@ export default function CustomersPage() {
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.companies")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.engineer")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الدين الكلي</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي</th>
+                  {canViewDebts && (
+                    <>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الدين الكلي</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي</th>
+                    </>
+                  )}
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">آخر دفعة</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                 </tr>
@@ -1152,7 +1214,10 @@ export default function CustomersPage() {
                       })()}
                     </td>
                     <td className="px-4 py-3 text-sm">{customer.engineer?.name ? (<span className="inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">{customer.engineer.name}</span>) : (<span className="text-gray-400">—</span>)}</td>
+                    {canViewDebts && (
                     <td className="px-4 py-3 text-sm font-medium">{customer.totalDebt > 0 ? `${customer.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}</td>
+                    )}
+                    {canViewDebts && (
                     <td className="px-4 py-3 text-sm">
                       {customer.remainingDebt !== 0 ? (
                         <span className={`inline-flex items-center gap-1.5 ${customer.remainingDebt > 0 ? "font-semibold text-red-600" : "font-semibold text-green-600"}`}>
@@ -1167,18 +1232,9 @@ export default function CustomersPage() {
                         </span>
                       ) : "—"}
                     </td>
+                    )}
                     <td className="px-4 py-3 text-sm">
-                      {customer.payments?.[0] ? (
-                        <div className="flex flex-col items-start gap-1">
-                          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200/70 shadow-xs">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                            <span>{customer.payments[0].amount.toLocaleString("ar-EG")} ج.م</span>
-                          </span>
-                          <span className="text-[11px] font-medium text-slate-500 tracking-tight ps-1" dir="ltr">
-                            {dateOnly(customer.payments[0].paymentDate)}
-                          </span>
-                        </div>
-                      ) : customer.lastPaymentDate ? (
+                      {customer.lastPaymentDate ? (
                         <span className="text-xs font-medium text-slate-500" dir="ltr">
                           {dateOnly(customer.lastPaymentDate)}
                         </span>
@@ -1220,7 +1276,7 @@ export default function CustomersPage() {
           currentPage={safePage}
           totalPages={totalPages}
           onPageChange={setPage}
-          totalItems={filtered.length}
+          totalItems={total}
           pageSize={PAGE_SIZE}
         />
       </div>

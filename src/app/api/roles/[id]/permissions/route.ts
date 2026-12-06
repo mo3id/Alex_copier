@@ -197,15 +197,29 @@ async function PUT__raw(request: Request, { params }: Params) {
 
       if (newPageRows.length > 0) await tx.rolePage.createMany({ data: newPageRows });
       if (flippedPageIds.length > 0) {
-        // One statement per distinct value, rather than one per page.
-        await tx.rolePage.updateMany({
-          where: { roleId: id, pageId: { in: flippedPageIds }, canView: false },
-          data: { canView: true },
-        });
-        await tx.rolePage.updateMany({
-          where: { roleId: id, pageId: { in: flippedPageIds }, canView: true },
-          data: { canView: false },
-        });
+        // Two statements, one per target value, and each one names the pages
+        // that actually move in that direction. Filtering both statements by
+        // the *old* value (canView: false → true, then canView: true → false)
+        // made the second statement undo the first on the rows it had just
+        // written, so a page switched back on stayed off in the database while
+        // the screen said it was on.
+        const enablePageIds = flippedPageIds.filter((pageId) => incomingPages[
+          pages.find((page) => page.id === pageId)!.key
+        ] === true);
+        const disablePageIds = flippedPageIds.filter((pageId) => !enablePageIds.includes(pageId));
+
+        if (enablePageIds.length > 0) {
+          await tx.rolePage.updateMany({
+            where: { roleId: id, pageId: { in: enablePageIds } },
+            data: { canView: true },
+          });
+        }
+        if (disablePageIds.length > 0) {
+          await tx.rolePage.updateMany({
+            where: { roleId: id, pageId: { in: disablePageIds } },
+            data: { canView: false },
+          });
+        }
       }
 
       // Every action of every page, so a page switched off loses its actions.

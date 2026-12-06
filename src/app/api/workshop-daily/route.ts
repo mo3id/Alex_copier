@@ -66,7 +66,7 @@ async function GET__raw(request: Request) {
 
     const company = await getWorkshopCompany();
     if (!company) {
-      return NextResponse.json({ error: "شركة القطاعى غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
+      return NextResponse.json({ error: "شركة القطاعي غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
     }
 
     const today = startOfDay(new Date());
@@ -168,7 +168,7 @@ async function POST__raw(request: Request) {
 
     const company = await getWorkshopCompany();
     if (!company) {
-      return NextResponse.json({ error: "شركة القطاعى غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
+      return NextResponse.json({ error: "شركة القطاعي غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
     }
 
     const body = await request.json();
@@ -242,7 +242,7 @@ async function POST__raw(request: Request) {
       });
       if (!category) {
         return NextResponse.json(
-          { error: "التصنيف غير موجود أو لا يخص شركة القطاعى", code: "CATEGORY_INVALID" },
+          { error: "التصنيف غير موجود أو لا يخص شركة القطاعي", code: "CATEGORY_INVALID" },
           { status: 400 },
         );
       }

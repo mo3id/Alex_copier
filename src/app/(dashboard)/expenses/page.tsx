@@ -27,7 +27,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatEgyptDateISO } from "@/lib/datetime";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 
 interface Company { id: string; name: string; }
 interface Category { id: string; name: string; companyId?: string; }
@@ -54,7 +54,7 @@ interface ExpenseRow {
 }
 
 export default function FinancePage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const router = useRouter();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
@@ -468,10 +468,10 @@ export default function FinancePage() {
         <StatsCards
           columns={4}
           stats={[
-            { label: t("finance.stats.count"), value: stats.count.toLocaleString("en-US"), icon: <Receipt size={18} />, tone: "sky" },
-            { label: t("finance.stats.total"), value: `${stats.total.toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
-            { label: t("finance.stats.today"), value: `${stats.today.toLocaleString("en-US")} ج.م`, icon: <CalendarDays size={18} />, tone: "amber" },
-            { label: t("finance.stats.thisMonth"), value: `${stats.month.toLocaleString("en-US")} ج.م`, icon: <CalendarDays size={18} />, tone: "green" },
+            { label: t("finance.stats.count"), value: formatNumberByLocale(stats.count, locale), icon: <Receipt size={18} />, tone: "sky" },
+            { label: t("finance.stats.total"), value: `${formatNumberByLocale(stats.total, locale)} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
+            { label: t("finance.stats.today"), value: `${formatNumberByLocale(stats.today, locale)} ج.م`, icon: <CalendarDays size={18} />, tone: "amber" },
+            { label: t("finance.stats.thisMonth"), value: `${formatNumberByLocale(stats.month, locale)} ج.م`, icon: <CalendarDays size={18} />, tone: "green" },
           ]}
         />
 
@@ -685,7 +685,7 @@ export default function FinancePage() {
             <div className="sticky bottom-0 -mx-5 -mb-5 mt-2 flex flex-col gap-3 border-t border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <span className="text-slate-500">{t("finance.batchCount")}: <strong className="text-slate-800">{rows.length}</strong></span>
-                <span className="text-slate-500">{t("finance.batchTotal")}: <strong className="text-slate-900">{batchTotal.toLocaleString("en-US")} ج.م</strong></span>
+                <span className="text-slate-500">{t("finance.batchTotal")}: <strong className="text-slate-900">{formatNumberByLocale(batchTotal, locale)} ج.م</strong></span>
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"><X size={16} className="ms-1 inline-block" />{t("common.cancel")}</button>
@@ -746,8 +746,15 @@ export default function FinancePage() {
               <PrinterLoader size="md" label={t("common.loading")} />
             </div>
           ) : expenses.length === 0 ? (
-            <div className="flex min-h-[200px] items-center justify-center">
-              <p className="text-sm text-gray-400">{t("common.noData")}</p>
+            <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 py-8 text-center">
+              <p className="max-w-md text-sm text-gray-500">{t("finance.noExpensesHint")}</p>
+              <button
+                type="button"
+                onClick={() => router.push("/expenses/categories")}
+                className="inline-flex items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700 transition hover:bg-orange-100"
+              >
+                <Tags size={16} />{t("finance.openExpenseCategories")}
+              </button>
             </div>
           ) : filtered.length === 0 ? (
             <div className="flex min-h-[200px] items-center justify-center">

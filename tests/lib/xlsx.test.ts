@@ -32,3 +32,21 @@ describe("real xlsx export", () => {
     expect(sheet).not.toContain("<f>");
   });
 });
+
+describe("xlsx date cells", () => {
+  it("writes a date column as a real date, not a string", async () => {
+    const { buildXlsx, excelDateSerial } = await import("@/lib/xlsx");
+    const bytes = buildXlsx(["التاريخ", "المبلغ"], [["2026-12-05", "300"]], { columnTypes: ["date", "number"] });
+    const xml = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
+    // 2026-12-05 is 46361 days after the 1899-12-30 Excel epoch.
+    expect(excelDateSerial("2026-12-05")).toBe(46361);
+    expect(xml).toContain("46361");
+    expect(xml).not.toContain("2026-12-05");
+  });
+
+  it("leaves text that is not a date as text", async () => {
+    const { excelDateSerial } = await import("@/lib/xlsx");
+    expect(excelDateSerial("")).toBeNull();
+    expect(excelDateSerial("بدون تاريخ")).toBeNull();
+  });
+});

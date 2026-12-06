@@ -29,3 +29,20 @@ export function formatMoneyAr(value: number | string | null | undefined): string
 export function formatCountAr(value: number | string | null | undefined): string {
   return formatNumberAr(value, { maximumFractionDigits: 0 });
 }
+
+/**
+ * Numbers follow the interface language: Arabic-Indic digits in the Arabic UI,
+ * western digits in the English one. One function so a screen cannot pick its
+ * own style — that mix is what made the same total read 25,030 on a card and
+ * ٣٠ in the table under it.
+ */
+export function formatNumberByLocale(
+  value: number | string | null | undefined,
+  locale: string | undefined,
+  options?: Intl.NumberFormatOptions,
+): string {
+  const n = typeof value === "string" ? Number(value) : value;
+  const safe = typeof n === "number" && Number.isFinite(n) ? n : 0;
+  const tag = locale === "en" ? "en-US" : AR_LOCALE;
+  return new Intl.NumberFormat(tag, { maximumFractionDigits: 2, ...options }).format(safe);
+}

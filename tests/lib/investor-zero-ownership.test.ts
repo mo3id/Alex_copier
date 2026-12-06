@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     company: { findUnique: vi.fn() },
     investor: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
-    investorDistributionCycle: { create: vi.fn(), findMany: vi.fn() },
+    investorDistributionCycle: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -34,6 +34,7 @@ describe("0% investor ownership and profit distribution", () => {
     vi.clearAllMocks();
     mocks.requireAction.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER" });
     mocks.prisma.company.findUnique.mockResolvedValue({ id: "co1" });
+    mocks.prisma.investorDistributionCycle.findFirst.mockResolvedValue(null);
     mocks.prisma.$transaction.mockImplementation(async (fn: (tx: typeof mocks.prisma) => unknown) => fn(mocks.prisma));
   });
 

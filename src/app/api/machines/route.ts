@@ -1,10 +1,36 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
-async function GET__raw() {
+const DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
+
+/** The columns the machines table and its CSV export draw. */
+const MACHINE_LIST_SELECT = {
+  id: true,
+  serialNumber: true,
+  manufacturer: true,
+  model: true,
+  isColor: true,
+  paperSize: true,
+  currentStatus: true,
+  purchaseDate: true,
+  purchasePrice: true,
+  notes: true,
+  currentOwnerId: true,
+  deliveryBlack: true,
+  deliveryColor: true,
+  isPrinter: true,
+  productId: true,
+  createdAt: true,
+  currentOwner: { select: { id: true, name: true } },
+} as const;
+
+async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("machines");
     if (!user) {
@@ -14,17 +40,88 @@ async function GET__raw() {
         { status: authed ? 403 : 401 }
       );
     }
-    const machines = await prisma.machine.findMany({
-      include: {
-        history: true,
-        meterReadings: true,
-        currentOwner: true,
-        product: true,
-        customerLocation: true,
-      },
-      orderBy: { createdAt: "desc" },
+    // A machine belongs to a company through the product it was sold from, so
+    // that is the field the scope has to filter on. Machines with no product at
+    // all have no company claim either and stay visible.
+    //
+    // This only bites once Product.companyId is filled in: while it is empty for
+    // every row, a company-scoped user sees nothing here. scripts/backfill-
+    // machine-companies.ts reports (and, with --write, fills) the gap.
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    const scopeWhere = scopeCompanyId
+      ? { OR: [{ product: { companyId: scopeCompanyId } }, { productId: null }] }
+      : undefined;
+    const params = new URL(request?.url ?? "http://localhost/api/machines").searchParams;
+    const q = (params.get("q") ?? "").trim();
+    const statusFilter = (params.get("status") ?? "").trim();
+    const wantsPagedList = params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "";
+
+    if (!wantsPagedList) {
+      const machines = await prisma.machine.findMany({
+        where: scopeWhere,
+        include: {
+          history: true,
+          meterReadings: true,
+          currentOwner: true,
+          product: true,
+          customerLocation: true,
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      return NextResponse.json(machines);
+    }
+
+    const and: Prisma.MachineWhereInput[] = [];
+    // "service" is the screen's own grouping: two stored statuses shown as one.
+    if (statusFilter === "service") and.push({ currentStatus: { in: ["UNDER_MAINTENANCE", "UNDER_INSPECTION"] } });
+    else if (statusFilter) and.push({ currentStatus: statusFilter as Prisma.MachineWhereInput["currentStatus"] });
+    if (q) {
+      and.push({
+        OR: [
+          { serialNumber: { contains: q, mode: "insensitive" } },
+          { model: { contains: q, mode: "insensitive" } },
+          { manufacturer: { contains: q, mode: "insensitive" } },
+          { currentOwner: { name: { contains: q, mode: "insensitive" } } },
+        ],
+      });
+    }
+    const where: Prisma.MachineWhereInput = {
+      ...(scopeWhere ?? {}),
+      ...(and.length ? { AND: and } : {}),
+    };
+
+    const requestedPage = Number(params.get("page"));
+    const requestedSize = Number(params.get("pageSize"));
+    const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1;
+    const pageSize = Number.isFinite(requestedSize) && requestedSize > 0
+      ? Math.min(Math.floor(requestedSize), MAX_PAGE_SIZE)
+      : DEFAULT_PAGE_SIZE;
+
+    // The cards above the table count the whole book, not the current filter.
+    const [total, items, all, sold, inWarehouse, underMaintenance] = await Promise.all([
+      prisma.machine.count({ where }),
+      prisma.machine.findMany({
+        where,
+        select: MACHINE_LIST_SELECT,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.machine.count({ where: scopeWhere }),
+      prisma.machine.count({ where: { ...(scopeWhere ?? {}), currentStatus: "SOLD" } }),
+      prisma.machine.count({ where: { ...(scopeWhere ?? {}), currentStatus: "IN_WAREHOUSE" } }),
+      prisma.machine.count({
+        where: { ...(scopeWhere ?? {}), currentStatus: { in: ["UNDER_MAINTENANCE", "UNDER_INSPECTION"] } },
+      }),
+    ]);
+
+    return NextResponse.json({
+      items,
+      total,
+      page,
+      pageSize,
+      stats: { total: all, sold, inWarehouse, underMaintenance },
     });
-    return NextResponse.json(machines);
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch machines" }, { status: 500 });
   }

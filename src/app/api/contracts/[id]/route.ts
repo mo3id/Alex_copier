@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, reverseTreasuryTransaction, TreasuryError } from "@/lib/treasury";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(
   request: Request,
@@ -31,6 +32,9 @@ async function GET__raw(
     });
 
     if (!contract) {
+      return NextResponse.json({ error: "Contract not found" }, { status: 404 });
+    }
+    if (!canActOnCompany(user as CompanyScopedActor, contract.companyId)) {
       return NextResponse.json({ error: "Contract not found" }, { status: 404 });
     }
 

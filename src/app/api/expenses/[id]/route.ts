@@ -307,11 +307,25 @@ async function DELETE__raw(
           await reverseTreasuryTransaction(tx, voucher.id, actor.id, "حذف المصروف");
           return;
         }
+        // A live voucher that never posted has not moved money yet. It used to
+        // be left behind here, which is how the expense disappeared and the
+        // voucher stayed on the treasury screen. Retire it with the expense.
+        await tx.treasuryTransaction.update({
+          where: { id: voucher.id },
+          data: { isDeleted: true, expenseId: null },
+        });
         await tx.expense.deleteMany({ where: { id } });
         return;
       }
-      if (voucher?.isDeleted) {
+      if (voucher) {
+        // Already deleted, or already a reversal: the money is back already,
+        // only the link is left to clear.
         await tx.treasuryTransaction.update({ where: { id: voucher.id }, data: { expenseId: null } });
+      } else {
+        // No voucher at all is legitimate (an expense recorded without cash),
+        // but it has to be visible in the log so a missing voucher is never
+        // mistaken for a reversed one.
+        console.warn("[expenses:DELETE] deleting an expense with no linked treasury voucher", id);
       }
       await tx.expense.deleteMany({ where: { id } });
     });

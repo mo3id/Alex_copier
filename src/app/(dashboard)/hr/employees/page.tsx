@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition, useMemo, Suspense } from "react";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import { useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -15,7 +16,7 @@ import ExportButton from "@/components/ExportButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
-import { nextEmployeeCode } from "@/lib/hr-employee-code";
+import { isValidEmployeeCode, nextEmployeeCode, normalizeDigits } from "@/lib/hr-employee-code";
 import { Plus, Eye, Pencil, Trash2, Users, UserCheck, Wallet, Briefcase } from "lucide-react";
 
 interface JobTitle { id: string; title: string; titleAr?: string | null; }
@@ -203,10 +204,19 @@ function EmployeesContent() {
       return;
     }
 
+    // Digits typed in Arabic-Indic form are converted; a code that is still not
+    // EMP-NNN is refused here with the reason rather than saved in a second shape.
+    const normalizedCode = normalizeDigits(formData.code.trim());
+    if (!isValidEmployeeCode(normalizedCode)) {
+      setFormError(t("hr.employees.codeInvalid"));
+      return;
+    }
+
     startTransition(async () => {
       try {
         const payload = {
           ...formData,
+          code: normalizedCode,
           baseSalary: parseFloat(formData.baseSalary) || 0,
         };
 
@@ -349,10 +359,10 @@ function EmployeesContent() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("hr.employees.statTotal"), value: stats.total.toLocaleString("en-US"), icon: <Users size={18} />, tone: "sky" },
-          { label: t("hr.employees.statActive"), value: stats.active.toLocaleString("en-US"), icon: <UserCheck size={18} />, tone: "green" },
-          { label: t("hr.employees.statBaseTotal"), value: `${stats.totalBaseSalary.toLocaleString("en-US")} ${t("hr.currency")}`, icon: <Wallet size={18} />, tone: "emerald" },
-          { label: t("hr.employees.statTitles"), value: stats.jobTitlesCount.toLocaleString("en-US"), icon: <Briefcase size={18} />, tone: "purple" },
+          { label: t("hr.employees.statTotal"), value: formatNumberByLocale(stats.total, locale), icon: <Users size={18} />, tone: "sky" },
+          { label: t("hr.employees.statActive"), value: formatNumberByLocale(stats.active, locale), icon: <UserCheck size={18} />, tone: "green" },
+          { label: t("hr.employees.statBaseTotal"), value: `${formatNumberByLocale(stats.totalBaseSalary, locale)} ${t("hr.currency")}`, icon: <Wallet size={18} />, tone: "emerald" },
+          { label: t("hr.employees.statTitles"), value: formatNumberByLocale(stats.jobTitlesCount, locale), icon: <Briefcase size={18} />, tone: "purple" },
         ]}
       />
 
@@ -439,7 +449,7 @@ function EmployeesContent() {
                       <div className="text-xs text-gray-400"><span dir="ltr">{emp.nationalId || "-"}</span></div>
                     </td>
                     <td className="p-3 font-semibold text-emerald-700">
-                      {(emp.baseSalary || 0).toLocaleString("en-US")} {t("hr.currency")}
+                      {formatNumberByLocale(emp.baseSalary || 0, locale)} {t("hr.currency")}
                     </td>
                     <td className="p-3">
                       <span
@@ -725,7 +735,7 @@ function EmployeesContent() {
               </div>
               <div>
                 <span className="text-xs text-gray-500 block">{t("hr.employees.detailBaseSalary")}</span>
-                <span className="font-bold text-emerald-700">{selectedEmployee.baseSalary.toLocaleString("en-US")} {t("hr.currency")}</span>
+                <span className="font-bold text-emerald-700">{formatNumberByLocale(selectedEmployee.baseSalary, locale)} {t("hr.currency")}</span>
               </div>
             </div>
 

@@ -47,7 +47,9 @@ const notificationSchema = z.object({
 
 async function GET__raw(request: Request) {
   try {
-    const user = await requirePageAccess("dashboard");
+    // Notifications are per-user, so any signed-in account may read its own.
+    // Requiring the dashboard page hid them from roles that do not have it.
+    const user = await requireAuth();
     if (!user) {
       const authed = await requireAuth();
       return NextResponse.json(

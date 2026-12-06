@@ -167,4 +167,41 @@ async function POST__raw(request: Request) {
 }
 
 export const GET = withApiErrors(GET__raw);
+async function DELETE__raw(request: Request) {
+  try {
+    // Removing a record is its own permission: correcting yesterday's row must
+    // not be handed to whoever may merely add today's.
+    const actor = await requireAction("hrAttendance", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get("id");
+    if (!id) return NextResponse.json({ error: "id مطلوب", code: "ID_REQUIRED" }, { status: 400 });
+
+    const record = await prisma.dailyAttendanceRecord.findUnique({
+      where: { id },
+      select: { id: true, employeeId: true },
+    });
+    if (!record) return NextResponse.json({ error: "السجل غير موجود", code: "NOT_FOUND" }, { status: 404 });
+
+    // Same company rule as adding: the record belongs to an employee the actor
+    // may act for.
+    const employee = await findEmployeeForActor(actor, record.employeeId);
+    if (!employee) return employeeNotInCompanyResponse();
+
+    await prisma.dailyAttendanceRecord.delete({ where: { id } });
+    return NextResponse.json({ message: "Deleted" });
+  } catch (error) {
+    console.error("DELETE /api/hr/attendance error:", error);
+    return NextResponse.json({ error: "Failed to delete attendance record" }, { status: 500 });
+  }
+}
+
 export const POST = withApiErrors(POST__raw);
+export const DELETE = withApiErrors(DELETE__raw);
