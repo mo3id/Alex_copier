@@ -206,6 +206,20 @@ export const VIRTUAL_PAGE_ACTIONS: Partial<Record<Page, { actions: ActionKey[]; 
 };
 
 /**
+ * Extra actions a *routed* page carries that no HTTP verb can imply.
+ *
+ * `viewDebts` is a read capability, but the customers page already reads through
+ * GET /api/customers, which the scanner maps to plain "view". The debt figures
+ * are a field-level permission (they can be hidden while the customer list stays
+ * visible), so it cannot be derived from a verb and is declared here instead.
+ * The scanner unions these into the page's scanned actions, so a later
+ * `rbac:sync` creates the row rather than retiring it.
+ */
+export const EXTRA_PAGE_ACTIONS: Partial<Record<Page, ActionKey[]>> = {
+  customers: ["viewDebts"],
+};
+
+/**
  * Pages a route may legitimately be guarded by, in the order the codebase uses
  * them. A route can have more than one: /api/products is read as "products" but
  * written as "inventory", because the stock movement it records belongs to the

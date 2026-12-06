@@ -20,10 +20,12 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
   ACTION_KEYS,
+  EXTRA_PAGE_ACTIONS,
   IGNORED_ROUTE_PREFIXES,
   NO_ACTION_ROUTES,
   VIRTUAL_PAGE_ACTIONS,
@@ -34,7 +36,7 @@ import {
 import { ROLE_LABELS_AR, type Page } from "../src/lib/permissions";
 import { PAGE_ICON_NAMES } from "../src/components/roles/page-icons";
 
-const ROOT = path.join(__dirname, "..");
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const API_DIR = path.join(ROOT, "src", "app", "api");
 const SIDEBAR = path.join(ROOT, "src", "components", "Sidebar.tsx");
 const PERMISSIONS = path.join(ROOT, "src", "lib", "permissions.ts");
@@ -148,7 +150,16 @@ export function scanRoutes(): ScannedRoute[] {
         .replace(/\/route\.ts$/, "");
       return {
         route,
-        methods: verbs.filter((v) => new RegExp(`export\\s+async\\s+function\\s+${v}\\b`).test(src)),
+        // Routes are written as `export async function GET`, or — after the
+        // api-errors wrapper — as `export const GET = withApiErrors(GET__raw)`,
+        // or re-exported. Match all three, otherwise a refactored route looks
+        // like it exposes no verbs and a sync would retire its real actions.
+        methods: verbs.filter(
+          (v) =>
+            new RegExp(`export\\s+async\\s+function\\s+${v}\\b`).test(src) ||
+            new RegExp(`export\\s+const\\s+${v}\\b\\s*=`).test(src) ||
+            new RegExp(`export\\s*\\{[^}]*\\b${v}\\b[^}]*\\}`).test(src)
+        ),
       };
     })
     .filter((r) => r.methods.length > 0)
@@ -197,6 +208,16 @@ export function scan(): ScanResult {
     if (spec.verify.every((needed) => knownRoutes.has(needed))) {
       actionsByPage.set(page as Page, new Set<ActionKey>(spec.actions));
     }
+  }
+
+  // Actions a routed page carries that no HTTP verb can imply. Unioned after the
+  // verb scan so they add to the page's real capabilities rather than replacing
+  // them.
+  for (const [key, extras] of Object.entries(EXTRA_PAGE_ACTIONS)) {
+    if (!extras) continue;
+    const set = actionsByPage.get(key as Page) ?? new Set<ActionKey>();
+    for (const action of extras) set.add(action);
+    actionsByPage.set(key as Page, set);
   }
 
   // Several nav items can share one page key: the eight report routes all map
