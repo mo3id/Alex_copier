@@ -340,6 +340,7 @@ model Company {
   treasuries            Treasury[]
   treasuryTransactions  TreasuryTransaction[]
   contracts             Contract[]
+  investorDistributionCycles InvestorDistributionCycle[]
 }
 
 model Customer {
@@ -578,13 +579,19 @@ model Investor {
 
 model InvestorDistributionCycle {
   id          String   @id @default(cuid())
+  // Company the cycle was calculated for. Nullable so cycles created before
+  // this column existed stay valid; new cycles always set it.
+  companyId   String?
   cycleDate   DateTime
   totalProfit Float
   notes       String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  company       Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
   distributions InvestorDistribution[]
+
+  @@index([companyId])
 }
 
 model InvestorDistribution {

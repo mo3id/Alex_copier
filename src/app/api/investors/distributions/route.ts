@@ -29,7 +29,14 @@ async function GET__raw(request: Request) {
       where:
         allowedCompanyIds === null
           ? undefined
-          : { distributions: { some: { investor: { companyId: { in: allowedCompanyIds } } } } },
+          : {
+              // Cycles saved after the companyId column carry it; older rows
+              // (null) are still matched through their investors.
+              OR: [
+                { companyId: { in: allowedCompanyIds } },
+                { companyId: null, distributions: { some: { investor: { companyId: { in: allowedCompanyIds } } } } },
+              ],
+            },
       include: {
         distributions: {
           include: { investor: { include: { company: { select: { id: true, name: true, nameAr: true } } } } },
@@ -149,6 +156,7 @@ async function POST__raw(request: Request) {
 
     const cycle = await prisma.investorDistributionCycle.create({
       data: {
+        companyId,
         cycleDate: cycleDateValue,
         totalProfit,
         notes,
