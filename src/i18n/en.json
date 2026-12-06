@@ -684,6 +684,7 @@
       "active": "Active Contracts",
       "expiringSoon": "Expiring in 30 Days",
       "activeValue": "Active Contracts Value",
+      "totalValue": "Contract Value",
       "noValuesEntered": "No active contracts with a recorded value"
     }
   },
@@ -739,7 +740,8 @@
       "received": "Received",
       "pending": "Pending / Draft",
       "icTotal": "Inter-company Invoices"
-    }
+    },
+    "shipping": "Shipping"
   },
   "sales": {
     "title": "Sales",

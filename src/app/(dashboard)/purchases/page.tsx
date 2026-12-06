@@ -243,7 +243,11 @@ export default function PurchasesPage() {
   const icSafePage = Math.min(icPage, icTotalPages);
   const icPaged = icFiltered.slice((icSafePage - 1) * IC_PAGE_SIZE, icSafePage * IC_PAGE_SIZE);
 
-  const totalValue = filtered.reduce((sum, o) => sum + (o.total || 0), 0);
+  // `total` is net of the supplier discount; shipping is company-paid and kept
+  // apart on the record. The dashboard already adds the two, so the list has to
+  // as well, or the same order shows a different number on each screen.
+  const payableOf = (order: PurchaseOrder) => (Number(order.total) || 0) + (Number(order.shippingCost) || 0);
+  const totalValue = filtered.reduce((sum, o) => sum + payableOf(o), 0);
   const received = filtered.filter((o) => o.status === "RECEIVED").length;
   const pending = filtered.filter((o) => o.status !== "RECEIVED" && o.status !== "CANCELLED").length;
   const stats = {
@@ -268,7 +272,7 @@ export default function PurchasesPage() {
       order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
       order.supplier.name,
       STATUS_LABELS[order.status] || order.status,
-      String(order.total),
+      String(payableOf(order)),
       formatEgyptDateISO(order.orderDate || order.createdAt),
     ]),
   });
@@ -1192,7 +1196,12 @@ export default function PurchasesPage() {
                         );
                       })()}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">{formatNumberAr(order.total)} ج.م</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">
+                      {formatNumberAr(payableOf(order))} ج.م
+                      {Number(order.shippingCost) > 0 && (
+                        <span className="ms-1 text-xs font-normal text-gray-400">({t("purchases.shipping")} {formatNumberAr(Number(order.shippingCost))})</span>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm"><DateTimeCell value={order.orderDate || order.createdAt} /></td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-1.5">

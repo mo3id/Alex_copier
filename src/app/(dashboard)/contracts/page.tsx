@@ -24,7 +24,7 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { hasEnteredContractValues, sumActiveContractValue } from "@/lib/contract-metrics";
+import { hasEnteredContractValues, sumActiveContractValue, sumContractValue } from "@/lib/contract-metrics";
 import { formatNumberAr } from "@/lib/format-number";
 
 const CONTRACT_TYPE_OPTIONS = [
@@ -345,6 +345,9 @@ export default function ContractsPage() {
 
   const activeContracts = filtered.filter((c) => effectiveStatus(c) === "ACTIVE");
   const activeValue = sumActiveContractValue(activeContracts);
+  // The report page sums every contract it lists, so the card here has to use
+  // the same total or the two screens disagree about the same contracts.
+  const totalValue = sumContractValue(filtered);
   const hasActiveContractValues = hasEnteredContractValues(activeContracts.map((contract) => contract.value));
   const today = new Date();
   const soon = new Date();
@@ -358,6 +361,7 @@ export default function ContractsPage() {
     active: activeContracts.length,
     expiringSoon,
     activeValue,
+    totalValue,
   };
 
   const exportContracts = () => ({
@@ -403,7 +407,7 @@ export default function ContractsPage() {
           { label: t("contracts.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <FileText size={18} />, tone: "sky" },
           { label: t("contracts.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "green" },
           { label: t("contracts.stats.expiringSoon"), value: stats.expiringSoon.toLocaleString("ar-EG"), icon: <Clock size={18} />, tone: "amber" },
-          { label: t("contracts.stats.activeValue"), value: `${stats.activeValue.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("contracts.stats.totalValue"), value: `${stats.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
         ]}
       />
 
