@@ -746,8 +746,15 @@ export default function FinancePage() {
               <PrinterLoader size="md" label={t("common.loading")} />
             </div>
           ) : expenses.length === 0 ? (
-            <div className="flex min-h-[200px] items-center justify-center">
-              <p className="text-sm text-gray-400">{t("common.noData")}</p>
+            <div className="flex min-h-[200px] flex-col items-center justify-center gap-3 px-6 py-8 text-center">
+              <p className="max-w-md text-sm text-gray-500">{t("finance.noExpensesHint")}</p>
+              <button
+                type="button"
+                onClick={() => router.push("/expenses/categories")}
+                className="inline-flex items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700 transition hover:bg-orange-100"
+              >
+                <Tags size={16} />{t("finance.openExpenseCategories")}
+              </button>
             </div>
           ) : filtered.length === 0 ? (
             <div className="flex min-h-[200px] items-center justify-center">

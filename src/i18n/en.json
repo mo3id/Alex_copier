@@ -1032,7 +1032,9 @@
       "total": "Total Amount",
       "today": "Today",
       "thisMonth": "This Month"
-    }
+    },
+    "noExpensesHint": "No expenses for this company yet. If you have not added the expense items, add them first — each company has its own items.",
+    "openExpenseCategories": "Open expense items"
   },
   "settlements": {
     "title": "Settlements",

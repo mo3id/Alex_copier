@@ -21,7 +21,7 @@ async function PUT__raw(
 
     const company = await getWorkshopCompany();
     if (!company) {
-      return NextResponse.json({ error: "شركة القطاعى غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
+      return NextResponse.json({ error: "شركة القطاعي غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -74,7 +74,7 @@ async function DELETE__raw(
 
     const company = await getWorkshopCompany();
     if (!company) {
-      return NextResponse.json({ error: "شركة القطاعى غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
+      return NextResponse.json({ error: "شركة القطاعي غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
     }
 
     const category = await prisma.expenseCategory.findFirst({

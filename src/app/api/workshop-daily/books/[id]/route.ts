@@ -30,7 +30,7 @@ async function GET__raw(
 
     const company = await getWorkshopCompany();
     if (!company) {
-      return NextResponse.json({ error: "شركة القطاعى غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
+      return NextResponse.json({ error: "شركة القطاعي غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
     }
 
     const book = await prisma.workshopDailyBook.findFirst({

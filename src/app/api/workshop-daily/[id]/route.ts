@@ -98,7 +98,7 @@ async function resolveCategoryId(
   });
   if (!category) {
     return NextResponse.json(
-      { error: "التصنيف غير موجود أو لا يخص شركة القطاعى", code: "CATEGORY_INVALID" },
+      { error: "التصنيف غير موجود أو لا يخص شركة القطاعي", code: "CATEGORY_INVALID" },
       { status: 400 },
     );
   }

@@ -54,7 +54,7 @@ export const ACTION_LABELS_AR: Record<ActionKey, string> = {
   assign: "إسناد",
   share: "مشاركة",
   close: "إقفال",
-  scrap: "خدة (Scrap)",
+  scrap: "خردة (Scrap)",
   reset: "تصفير",
 };
 

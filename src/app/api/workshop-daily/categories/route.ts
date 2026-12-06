@@ -22,7 +22,7 @@ async function GET__raw(): Promise<NextResponse> {
 
     const company = await getWorkshopCompany();
     if (!company) {
-      return NextResponse.json({ error: "شركة القطاعى غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
+      return NextResponse.json({ error: "شركة القطاعي غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
     }
 
     const categories = await prisma.expenseCategory.findMany({
@@ -49,7 +49,7 @@ async function POST__raw(request: Request): Promise<NextResponse> {
 
     const company = await getWorkshopCompany();
     if (!company) {
-      return NextResponse.json({ error: "شركة القطاعى غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
+      return NextResponse.json({ error: "شركة القطاعي غير موجودة", code: "WORKSHOP_COMPANY_NOT_FOUND" }, { status: 500 });
     }
 
     const body = await request.json().catch(() => ({}));

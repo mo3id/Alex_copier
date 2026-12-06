@@ -75,3 +75,25 @@ npm run db:seed:rbac
 The seeder is idempotent: it creates what is missing and never overwrites grants
 that were already made from the roles screen. Until it runs, the new action fails
 closed, so nobody sees debt figures.
+
+## 4. The contracts profitability report reads 1,667 contracts worth 2,500 EGP (item 43)
+
+This is the data, not the report. The database really does add up to 2,500 EGP of
+contract value across all contracts: only one contract has a value entered, the
+rest carry no value. The report is right; the contracts themselves are missing
+their values, and the client will notice the number.
+
+Two ways to fix it, both the owner's call: enter the values on the existing
+contracts, or keep reporting the count of contracts that have a value so the
+average is not read as the whole book. The report already says how many
+contracts have a value.
+
+## 5. A dashboard briefly showed another account's numbers after a fast account switch (item 44)
+
+Reported once, not reproduced: after signing out and straight back in as another
+account, the dashboard showed 377 active / 18 expired / 7 low-stock instead of
+373 / 108 / 70, while the header already showed the new account. Repeating the
+same switch as Fatima showed the right numbers from the first moment.
+
+It stays recorded as unconfirmed. The client-side data cache is the place to
+look if it ever shows up again; nothing in this round changed it.
