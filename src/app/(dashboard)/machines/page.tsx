@@ -45,6 +45,7 @@ interface Machine {
   deliveryBlack?: number | null;
   deliveryColor?: number | null;
   isPrinter?: boolean;
+  productId?: string | null;
   createdAt: string;
 }
 
@@ -98,6 +99,7 @@ const emptyForm = {
   purchasePrice: "",
   notes: "",
   currentOwnerId: "",
+  productId: "",
 };
 
 export default function MachinesPage() {
@@ -112,6 +114,9 @@ export default function MachinesPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingMachine, setEditingMachine] = useState<Machine | null>(null);
   const [form, setForm] = useState(emptyForm);
+  // Products a machine can be attached to. A machine reaches a company through
+  // its product, so the form offers the link at creation time.
+  const [productOptions, setProductOptions] = useState<{ id: string; name: string; company?: { name: string } | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<MachineDetails | null>(null);
@@ -249,9 +254,24 @@ export default function MachinesPage() {
       deliveryBlack: machine.deliveryBlack != null ? String(machine.deliveryBlack) : "",
       deliveryColor: machine.deliveryColor != null ? String(machine.deliveryColor) : "",
       isPrinter: Boolean(machine.isPrinter),
+      productId: machine.productId || "",
     });
     setShowForm(true);
   };
+
+  useEffect(() => {
+    if (!showForm) return;
+    let cancelled = false;
+    fetch("/api/machines/product-options", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!cancelled) setProductOptions(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [showForm]);
 
   const closeForm = () => {
     setShowForm(false);
@@ -270,6 +290,7 @@ export default function MachinesPage() {
         deliveryBlack: form.deliveryBlack !== "" ? parseInt(String(form.deliveryBlack), 10) : null,
         deliveryColor: form.deliveryColor !== "" ? parseInt(String(form.deliveryColor), 10) : null,
         currentOwnerId: form.currentOwnerId || null,
+        productId: form.productId || null,
       };
       const res = await fetch(
         editingMachine ? `/api/machines/${editingMachine.id}` : "/api/machines",
@@ -375,6 +396,17 @@ export default function MachinesPage() {
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("machines.model")}</label>
             <input type="text" value={form.model} onChange={(e) => setField("model", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">المنتج</label>
+            <select value={form.productId} onChange={(e) => setField("productId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">بدون منتج</option>
+              {productOptions.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.company?.name ? `${product.name} — ${product.company.name}` : product.name}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">ملون</label>

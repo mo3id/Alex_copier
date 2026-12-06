@@ -1,5 +1,7 @@
 {
   "buildCommand": "prisma generate && prisma migrate deploy && next build",
   "framework": "nextjs",
-  "regions": ["cdg1"]
+  "regions": [
+    "fra1"
+  ]
 }

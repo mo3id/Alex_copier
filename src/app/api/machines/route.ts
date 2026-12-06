@@ -25,6 +25,7 @@ const MACHINE_LIST_SELECT = {
   deliveryBlack: true,
   deliveryColor: true,
   isPrinter: true,
+  productId: true,
   createdAt: true,
   currentOwner: { select: { id: true, name: true } },
 } as const;
