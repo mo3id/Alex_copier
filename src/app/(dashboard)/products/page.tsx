@@ -87,8 +87,6 @@ export default function ProductsPage() {
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
-  // Which machines a spare part fits. Empty for machine products.
-  const [compatibleMachineIds, setCompatibleMachineIds] = useState<string[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [inventoryByProduct, setInventoryByProduct] = useState<Record<string, number>>({});
   const [stockDetailsByProduct, setStockDetailsByProduct] = useState<Record<string, Array<{ warehouseName: string; isMain: boolean; companyName: string; quantity: number }>>>({});
@@ -222,7 +220,6 @@ export default function ProductsPage() {
   });
 
   const openCreate = () => {
-    setCompatibleMachineIds([]);
     setForm({ ...emptyForm, pricingTiers: { ...emptyPricingTiers } });
     setEditingId(null);
     setError("");
@@ -252,15 +249,6 @@ export default function ProductsPage() {
     setEditingId(product.id);
     setError("");
     setShowForm(true);
-    setCompatibleMachineIds([]);
-    if (product.productType === "SPARE_PART") {
-      fetch(`/api/products/${product.id}/compatibility`, { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data: { machineModelIds?: string[] } | null) => {
-          if (data?.machineModelIds) setCompatibleMachineIds(data.machineModelIds);
-        })
-        .catch(() => {});
-    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -290,23 +278,9 @@ export default function ProductsPage() {
         setError(apiErrorMessage(data, t));
         return;
       }
-      const savedId: string | undefined = data?.id ?? editingId ?? undefined;
-      if (savedId && form.productType === "SPARE_PART") {
-        const compatRes = await fetch(`/api/products/${savedId}/compatibility`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ machineModelIds: compatibleMachineIds }),
-        });
-        if (!compatRes.ok) {
-          const compatData = await compatRes.json().catch(() => null);
-          setError(apiErrorMessage(compatData, t));
-          return;
-        }
-      }
       setShowForm(false);
       setForm({ ...emptyForm, pricingTiers: { ...emptyPricingTiers } });
       setEditingId(null);
-      setCompatibleMachineIds([]);
       notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
       toastSuccess(t("common.savedSuccessfully"));
     } finally {
@@ -422,40 +396,6 @@ export default function ProductsPage() {
                 <input id="product-field-3" type="text" dir="ltr" value={form.egsCode} onChange={(e) => setForm({ ...form, egsCode: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
             </div>
-
-            {form.productType === "SPARE_PART" && (
-              <div className="rounded-lg border border-gray-200 p-4">
-                <div className="mb-2">
-                  <span className="block text-sm font-medium text-slate-700">{t("products.compatibleMachines")}</span>
-                  <span className="mt-1 block text-xs text-gray-500">{t("products.compatibleHint")}</span>
-                </div>
-                {products.filter((product) => product.productType === "MACHINE").length === 0 ? (
-                  <p className="text-xs text-gray-400">{t("products.noMachinesYet")}</p>
-                ) : (
-                  <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
-                    {products
-                      .filter((product) => product.productType === "MACHINE")
-                      .map((machine) => {
-                        const checked = compatibleMachineIds.includes(machine.id);
-                        return (
-                          <label key={machine.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) =>
-                                setCompatibleMachineIds((prev) =>
-                                  e.target.checked ? [...prev, machine.id] : prev.filter((id) => id !== machine.id),
-                                )
-                              }
-                            />
-                            <span>{machine.name}</span>
-                          </label>
-                        );
-                      })}
-                  </div>
-                )}
-              </div>
-            )}
 
             <div className="rounded-lg border border-gray-200 bg-slate-50 p-4">
               <h3 className="mb-3 text-sm font-semibold text-slate-700">أسعار المنتج</h3>

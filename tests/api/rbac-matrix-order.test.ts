@@ -67,7 +67,9 @@ describe("roles matrix follows sidebar order", () => {
     // The reports section holds the report routes, and stops at the next group.
     const block = sidebar.slice(groups[reports].at, groups[reports + 1].at);
     expect(block).toContain('href: "/reports/contracts"');
-    expect(block).toContain('href: "/reports/spare-parts"');
+    // The spare-parts report is names only now (item 29 is out of scope), so it
+    // left the menu on purpose.
+    expect(block).not.toContain('href: "/reports/spare-parts"');
     // Reports must not be filed under the admin section any more.
     expect(block).not.toContain("navigation.group.admin");
   });

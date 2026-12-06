@@ -146,7 +146,6 @@ const navGroups: NavGroup[] = [
       { key: "navigation.reportWarranties", href: "/reports/warranties", icon: ShieldCheck, page: "reports" },
       { key: "navigation.reportSatisfaction", href: "/reports/satisfaction", icon: Star, page: "reports" },
       { key: "navigation.reportInvestors", href: "/reports/investors", icon: PieChart, page: "reports" },
-      { key: "navigation.reportSpareParts", href: "/reports/spare-parts", icon: Package, page: "reports" },
       // Reached from the dashboard's negative-stock alert as well, so it needs
       // its own entry rather than living only behind that alert.
       { key: "navigation.reportNegativeStock", href: "/reports/negative-stock", icon: AlertTriangle, page: "reports" },
