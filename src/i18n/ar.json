@@ -44,6 +44,8 @@
     "workshopDaily": "يومية الورشة",
     "finance": "المالية",
     "treasury": "الخزينة",
+    "treasuryReceipt": "استلام نقدية",
+    "treasuryPayment": "صرف نقدية",
     "settlements": "التسويات",
     "reports": "التقارير",
     "settings": "الإعدادات",

@@ -27,6 +27,8 @@ const pageTitles: Record<string, string> = {
   "/workshop": "workshop.title",
   "/expenses": "finance.title",
   "/treasury": "treasury.title",
+  "/treasury/receipt": "navigation.treasuryReceipt",
+  "/treasury/payment": "navigation.treasuryPayment",
   "/settlements": "settlements.title",
   "/reports": "reports.title",
   "/reports/contracts": "reports.contractProfitability",

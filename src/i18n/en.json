@@ -44,6 +44,8 @@
     "workshopDaily": "Workshop daily book",
     "finance": "Finance",
     "treasury": "Treasury",
+    "treasuryReceipt": "Cash Receipt",
+    "treasuryPayment": "Cash Payment",
     "settlements": "Settlements",
     "reports": "Reports",
     "settings": "Settings",

@@ -44,6 +44,8 @@ import {
   ChevronDown,
   ChevronUp,
   Landmark,
+  ArrowDownLeft,
+  ArrowUpRight,
 } from "lucide-react";
 
 interface NavItem {
@@ -124,6 +126,8 @@ const navGroups: NavGroup[] = [
     key: "navigation.group.finance",
     items: [
       { key: "navigation.treasury", href: "/treasury", icon: Landmark, page: "treasury", canAdd: true },
+      { key: "navigation.treasuryReceipt", href: "/treasury/receipt", icon: ArrowDownLeft, page: "treasury" },
+      { key: "navigation.treasuryPayment", href: "/treasury/payment", icon: ArrowUpRight, page: "treasury" },
       { key: "navigation.expenses", href: "/expenses", icon: Wallet, page: "finance", canAdd: true },
       { key: "navigation.settlements", href: "/settlements", icon: Receipt, page: "settlements", canAdd: true },
       { key: "navigation.investors", href: "/investors", icon: PieChart, page: "investors", canAdd: true },

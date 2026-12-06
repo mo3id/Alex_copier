@@ -4,6 +4,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { localizeJournalDescription } from "@/lib/journal-description";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
@@ -1118,6 +1119,20 @@ export default function TreasuryPage() {
         <div className="flex flex-wrap items-center gap-2">
           {canAdd && (
             <>
+              <Link
+                href="/treasury/receipt"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100"
+              >
+                <ArrowDownLeft className="h-4 w-4" />
+                استلام نقدية
+              </Link>
+              <Link
+                href="/treasury/payment"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+                صرف نقدية
+              </Link>
               <button
                 type="button"
                 onClick={() => openVoucherModal("RECEIPT")}
