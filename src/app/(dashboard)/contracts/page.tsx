@@ -2,12 +2,12 @@
 
 import { formatEgyptDateISO } from "@/lib/datetime";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
-import SearchInput, { matchesQuery } from "@/components/SearchInput";
+import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import ExportButton from "@/components/ExportButton";
 import StatsCards from "@/components/StatsCards";
@@ -24,7 +24,6 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { hasEnteredContractValues, sumActiveContractValue, sumContractValue } from "@/lib/contract-metrics";
 import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 
 const CONTRACT_TYPE_OPTIONS = [
@@ -104,6 +103,12 @@ interface Customer { id: string; name: string; }
 interface Company { id: string; name: string; }
 interface Machine { id: string; serialNumber: string; model: string | null; currentOwnerId: string | null; }
 interface ContractMachine { id: string; machineId: string; machine: { id: string; serialNumber: string; model: string | null }; }
+interface ContractStats {
+  total: number; active: number; expiringSoon: number; activeValue: number; totalValue: number;
+}
+
+const EMPTY_STATS: ContractStats = { total: 0, active: 0, expiringSoon: 0, activeValue: 0, totalValue: 0 };
+
 interface Contract {
   id: string; contractNumber: string; customerId: string; companyId: string | null; company?: Company | null; contractType: string; status: string;
   startDate: string; endDate: string; value: number; amountPaid: number; paymentMethod: string; billingCycle: string;
@@ -164,7 +169,24 @@ export default function ContractsPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [form, setForm] = useState(makeBlankContractForm);
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState<ContractStats>(EMPTY_STATS);
+  const PAGE_SIZE = 25;
+  const searchParams = useSearchParams();
+  const urlFilter = searchParams.get("filter") || "";
+
+  // Filters and paging live on the server: the page only ever holds one page of
+  // contracts, so the list opens in seconds whatever the book size.
+  const buildContractsUrl = (pageNumber: number, pageSize: number) => {
+    const params = new URLSearchParams();
+    params.set("page", String(pageNumber));
+    params.set("pageSize", String(pageSize));
+    if (search) params.set("q", search);
+    if (statusFilter) params.set("status", statusFilter);
+    if (typeFilter) params.set("type", typeFilter);
+    if (urlFilter) params.set("filter", urlFilter);
+    return `/api/contracts?${params.toString()}`;
+  };
 
   const remainingAmount = Number(form.value || 0) - Number(form.amountPaid || 0);
   const billingCycleMonths: Record<string, number> = {
@@ -183,7 +205,7 @@ export default function ContractsPage() {
   const fetchData = async () => {
     try {
       const [cRes, custRes, machineRes, coRes, trRes] = await Promise.all([
-        fetch("/api/contracts", { cache: "no-store" }),
+        fetch(buildContractsUrl(page, PAGE_SIZE), { cache: "no-store" }),
         fetch("/api/customers", { cache: "no-store" }),
         fetch("/api/machines", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
@@ -198,7 +220,14 @@ export default function ContractsPage() {
         coRes.json(),
         trRes.ok ? trRes.json().catch(() => []) : Promise.resolve([]),
       ]);
-      setContracts(Array.isArray(contractsData) ? contractsData : []);
+      if (Array.isArray(contractsData)) {
+        setContracts(contractsData);
+      } else {
+        const list = contractsData as { items?: Contract[]; total?: number; stats?: ContractStats } | null;
+        setContracts(Array.isArray(list?.items) ? list.items : []);
+        setTotal(Number(list?.total) || 0);
+        setStats(list?.stats ?? EMPTY_STATS);
+      }
       setCustomers(Array.isArray(customersData) ? customersData : []);
       setMachines(Array.isArray(machinesData) ? machinesData : []);
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
@@ -219,6 +248,34 @@ export default function ContractsPage() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // A deep link (?focus=<id>) can point at a contract that is not on the first
+  // page; look its number up and let the server-side search find it.
+  useEffect(() => {
+    if (!urlParams.focus || focusedContract) return;
+    let cancelled = false;
+    fetch(`/api/contracts/${urlParams.focus}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { contractNumber?: string } | null) => {
+        if (!cancelled && body?.contractNumber) setSearchInput(body.contractNumber);
+      })
+      .catch(() => {
+        /* the list still opens; only the highlight is lost */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [urlParams.focus, focusedContract, setSearchInput]);
+
+  // A filter or page change is a new query, not a local slice.
+  const firstFilterRun = useRef(true);
+  useEffect(() => {
+    if (firstFilterRun.current) {
+      firstFilterRun.current = false;
+      return;
+    }
+    void refresh();
+  }, [search, statusFilter, typeFilter, urlFilter, page, refresh]);
 
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
@@ -322,49 +379,28 @@ export default function ContractsPage() {
     notifyDataChanged(["contracts", "machines", "customers", "treasury"]);
   };
 
-  const searchParams = useSearchParams();
-  const urlFilter = searchParams.get("filter") || "";
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  const soonLimit = new Date(todayStart);
-  soonLimit.setDate(soonLimit.getDate() + 30);
-
-  const filtered = contracts.filter(contract =>
-    (!statusFilter || effectiveStatus(contract) === statusFilter) &&
-    (!typeFilter || contract.contractType === typeFilter) &&
-    (urlFilter !== "expired" || (contract.status === "ACTIVE" && new Date(contract.endDate) < todayStart)) &&
-    (urlFilter !== "expiring" || (contract.status === "ACTIVE" && new Date(contract.endDate) >= todayStart && new Date(contract.endDate) <= soonLimit)) &&
-    (matchesQuery(contract.contractNumber, search) ||
-      matchesQuery(contract.customer?.name, search) ||
-      matchesQuery(TYPE_LABELS[contract.contractType], search))
-  );
+  // The server already applied the filters, so what it returned is the page.
   const hasActiveFilters = statusFilter !== "" || typeFilter !== "" || search !== "";
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const filtered = contracts;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paged = contracts;
 
-  const activeContracts = filtered.filter((c) => effectiveStatus(c) === "ACTIVE");
-  const activeValue = sumActiveContractValue(activeContracts);
-  // The report page sums every contract it lists, so the card here has to use
-  // the same total or the two screens disagree about the same contracts.
-  const totalValue = sumContractValue(filtered);
-  const hasActiveContractValues = hasEnteredContractValues(activeContracts.map((contract) => contract.value));
-  const today = new Date();
-  const soon = new Date();
-  soon.setDate(soon.getDate() + 30);
-  const expiringSoon = activeContracts.filter((c) => {
-    const end = new Date(c.endDate);
-    return end >= today && end <= soon;
-  }).length;
-  const stats = {
-    total: filtered.length,
-    active: activeContracts.length,
-    expiringSoon,
-    activeValue,
-    totalValue,
+  const exportContracts = async () => {
+    // The list is paged now, so the export walks the pages the filters match.
+    const rows: Contract[] = [];
+    const exportPageSize = 100;
+    for (let index = 0; index < 100; index += 1) {
+      const res = await fetch(buildContractsUrl(index + 1, exportPageSize), { cache: "no-store" });
+      const body = (await res.json().catch(() => null)) as { items?: Contract[]; total?: number } | null;
+      const items = Array.isArray(body?.items) ? body.items : [];
+      rows.push(...items);
+      if (items.length < exportPageSize || rows.length >= (body?.total ?? rows.length)) break;
+    }
+    return exportRows(rows);
   };
 
-  const exportContracts = () => ({
+  const exportRows = (filtered: Contract[]) => ({
     headers: [
       t("contracts.contractNumber"),
       t("serviceRequests.customer"),
@@ -587,7 +623,7 @@ export default function ContractsPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="contracts" getExport={exportContracts} disabled={filtered.length === 0} />
+            <ExportButton filename="contracts" getExport={exportContracts} disabled={total === 0} />
           </div>
         </div>
         {loading ? (
@@ -654,7 +690,7 @@ export default function ContractsPage() {
             </table>
           </div>
         )}
-        <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
+        <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={total} pageSize={PAGE_SIZE} />
       </div>
 
       <FormModal open={!!viewingContract} onClose={() => setViewingContract(null)} title={`${t("common.view")} — ${viewingContract?.contractNumber || ""}`} wide>
