@@ -6,7 +6,7 @@ import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { companyScopeFilter, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 
-async function GET__raw() {
+async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("customers");
     if (!user) {
@@ -36,6 +36,18 @@ async function GET__raw() {
     const where = engineerFilter && companyFilter
       ? { AND: [engineerFilter, companyFilter] }
       : engineerFilter ?? companyFilter;
+    // A dropdown only needs the id and the name. Eight screens were pulling the
+    // whole customer list (with ledgers and payments) just to fill a select, so
+    // they can ask for the light shape instead.
+    const wantsLightShape = new URL(request?.url ?? "http://localhost/api/customers").searchParams.get("fields") === "id,name";
+    if (wantsLightShape) {
+      const light = await prisma.customer.findMany({
+        where,
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      });
+      return NextResponse.json(light);
+    }
     const customers = await prisma.customer.findMany({
       where,
       include: {

@@ -123,7 +123,7 @@ export default function MachinesPage() {
 
   const fetchMachines = async () => {
     try {
-      const [mRes, cRes] = await Promise.all([fetch("/api/machines"), fetch("/api/customers")]);
+      const [mRes, cRes] = await Promise.all([fetch("/api/machines"), fetch("/api/customers?fields=id,name")]);
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.
       const [machinesData, customersData] = await Promise.all([mRes.json(), cRes.json()]);

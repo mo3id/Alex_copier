@@ -494,7 +494,7 @@ export default function SalesPage() {
     try {
       const [sRes, cRes, coRes, eRes, inventoryRes, catRes, vatRes, treasuryRes] = await Promise.all([
         fetch("/api/sales", { cache: "no-store" }),
-        fetch("/api/customers", { cache: "no-store" }),
+        fetch("/api/customers?fields=id,name", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/engineers/options", { cache: "no-store" }),
         fetch("/api/inventory?catalog=true", { cache: "no-store" }),
