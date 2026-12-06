@@ -83,7 +83,11 @@ export function isFullAccessRole(role: string | null | undefined): boolean {
  * FULL_ACCESS_ROLES keeps its other job: it is the profile the seed writes for
  * those roles and the list of roles allowed into the system settings screens.
  */
-export const IRREDUCIBLE_ROLES: Role[] = ["GENERAL_MANAGER"];
+export const IRREDUCIBLE_ROLES: Role[] = [
+  "GENERAL_MANAGER",
+  "ACCOUNTANT",
+  "COMPANY_MANAGER",
+];
 
 export function isIrreducibleRole(role: string | null | undefined): boolean {
   return !!role && (IRREDUCIBLE_ROLES as string[]).includes(role);
@@ -93,6 +97,7 @@ export function isIrreducibleRole(role: string | null | undefined): boolean {
 export const ROLES_ADMIN_ROLES: Role[] = [
   "GENERAL_MANAGER",
   "COMPANY_MANAGER",
+  "ACCOUNTANT",
 ];
 
 export function isRolesAdminRole(role: string | null | undefined): boolean {

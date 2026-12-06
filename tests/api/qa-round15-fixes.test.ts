@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isRolesAdminRole, ROLES_ADMIN_ROLES } from "@/lib/permissions";
+import { isIrreducibleRole, isRolesAdminRole, ROLES_ADMIN_ROLES } from "@/lib/permissions";
 
 const { findManyMock, requirePageAccessMock, requireAuthMock } = vi.hoisted(() => ({
   findManyMock: vi.fn(),
@@ -29,9 +29,12 @@ describe("QA Round 15 fixes", () => {
     vi.clearAllMocks();
   });
 
-  it("Bug 2: ROLES_ADMIN_ROLES excludes ACCOUNTANT and only allows GM / CM", () => {
-    expect(ROLES_ADMIN_ROLES).not.toContain("ACCOUNTANT");
-    expect(isRolesAdminRole("ACCOUNTANT")).toBe(false);
+  it("Requirement 1: ACCOUNTANT has full irreducible access and roles admin access alongside GM / CM", () => {
+    expect(ROLES_ADMIN_ROLES).toContain("ACCOUNTANT");
+    expect(isRolesAdminRole("ACCOUNTANT")).toBe(true);
+    expect(isIrreducibleRole("ACCOUNTANT")).toBe(true);
+    expect(isIrreducibleRole("COMPANY_MANAGER")).toBe(true);
+    expect(isIrreducibleRole("GENERAL_MANAGER")).toBe(true);
     expect(isRolesAdminRole("SALES")).toBe(false);
     expect(isRolesAdminRole("GENERAL_MANAGER")).toBe(true);
     expect(isRolesAdminRole("COMPANY_MANAGER")).toBe(true);

@@ -103,12 +103,15 @@ async function PUT__raw(
       data: {
         ...(userId !== undefined ? { userId } : {}),
         ...data,
-        ...(areas && {
+        ...(Array.isArray(areas) && areas.length > 0 && {
           areas: {
-            create: areas.map((a: { areaName: string; isDefault?: boolean }) => ({
-              areaName: a.areaName,
-              isDefault: a.isDefault ?? true,
-            })),
+            create: areas
+              .map((a: string | { areaName?: string; isDefault?: boolean }) =>
+                typeof a === "string"
+                  ? { areaName: a.trim(), isDefault: true }
+                  : { areaName: String(a?.areaName ?? "").trim(), isDefault: a?.isDefault ?? true },
+              )
+              .filter((a) => a.areaName.length > 0),
           },
         }),
         ...(skills && {
@@ -152,7 +155,7 @@ async function DELETE__raw(
       return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
     }
     const role = (actor as { role?: string }).role;
-    if (!["GENERAL_MANAGER", "COMPANY_MANAGER", "WORKSHOP_MANAGER"].includes(role ?? "")) {
+    if (!["GENERAL_MANAGER", "COMPANY_MANAGER", "ACCOUNTANT", "WORKSHOP_MANAGER"].includes(role ?? "")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const { id } = await params;

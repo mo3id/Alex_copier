@@ -11,7 +11,7 @@ import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
-import { CheckCircle2, ClipboardList, Save, Trash2, TriangleAlert, X } from "lucide-react";
+import { CheckCircle2, ClipboardList, Pencil, Save, Trash2, TriangleAlert, X } from "lucide-react";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import ExportButton from "@/components/ExportButton";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -112,6 +112,7 @@ export default function ServiceRequestsPage() {
   const [showForm, setShowForm] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [assignEngineerId, setAssignEngineerId] = useState("");
+  const [editingRequest, setEditingRequest] = useState<{ id: string; priority: string; description: string } | null>(null);
   const urlParams = useUrlParams(["focus", "scope"]);
   const focusedRequest = urlParams.focus ? requests.find((r) => r.id === urlParams.focus) : undefined;
   const [search, setSearchInput] = useSearchWithDefault(focusedRequest?.requestNumber ?? "");
@@ -381,12 +382,16 @@ export default function ServiceRequestsPage() {
             }}
           />
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("machineDetails.location")}</label>
-            <SearchableSelect value={form.locationId} onChange={(v) => setForm({ ...form, locationId: v, machineId: "" })} options={(customers.find(customer => customer.id === form.customerId)?.locations || []).map(location => ({ value: location.id, label: location.name }))} placeholder={t("common.selectOption")} />
+            <label htmlFor="sr-location" className="block text-sm font-medium text-slate-700">{t("machineDetails.location")}</label>
+            <div id="sr-location" aria-label={t("machineDetails.location")}>
+              <SearchableSelect value={form.locationId} onChange={(v) => setForm({ ...form, locationId: v, machineId: "" })} options={(customers.find(customer => customer.id === form.customerId)?.locations || []).map(location => ({ value: location.id, label: location.name }))} placeholder={t("common.selectOption")} />
+            </div>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("serviceRequests.machine")}</label>
-            <SearchableSelect value={form.machineId} onChange={(v) => setForm({ ...form, machineId: v })} options={machines.filter(machine => machine.currentOwnerId === form.customerId && (!form.locationId || machine.customerLocationId === form.locationId)).map(machine => ({ value: machine.id, label: `${machine.serialNumber}${machine.model ? ` · ${machine.model}` : ""}` }))} placeholder={t("common.selectOption")} />
+            <label htmlFor="sr-machine" className="block text-sm font-medium text-slate-700">{t("serviceRequests.machine")}</label>
+            <div id="sr-machine" aria-label={t("serviceRequests.machine")}>
+              <SearchableSelect value={form.machineId} onChange={(v) => setForm({ ...form, machineId: v })} options={machines.filter(machine => machine.currentOwnerId === form.customerId && (!form.locationId || machine.customerLocationId === form.locationId)).map(machine => ({ value: machine.id, label: `${machine.serialNumber}${machine.model ? ` · ${machine.model}` : ""}` }))} placeholder={t("common.selectOption")} />
+            </div>
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("serviceRequests.priority")}</label>
@@ -541,15 +546,33 @@ export default function ServiceRequestsPage() {
                           <button onClick={() => handleStatus(req.id, req.engineerId ? "ASSIGNED" : "NEW")} className="text-sky-600 hover:underline text-xs">إعادة فتح</button>
                         )}
                         {canManageRequests && (
-                          <button onClick={() => handleDelete(req.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}>
-                            <Trash2 size={12} />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setEditingRequest({ id: req.id, priority: req.priority, description: req.description })}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+                              title={t("common.edit")}
+                              aria-label={t("common.edit")}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                            <button onClick={() => handleDelete(req.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}>
+                              <Trash2 size={12} />
+                            </button>
+                          </>
                         )}
                       </div>
                       {assigningId === req.id && canManageRequests && (
                         <div className="mt-2 flex gap-1">
                           <SearchableSelect value={assignEngineerId} onChange={setAssignEngineerId} options={engineers.map((eng) => ({ value: eng.id, label: eng.name }))} placeholder={t("serviceRequests.selectEngineer")} className="min-w-44 flex-1" />
-                          <button onClick={() => handleAssign(req.id)} className="bg-blue-600 text-white px-2 py-1 rounded text-xs hover:bg-blue-700">{t("serviceRequests.ok")}</button>
+                          <button type="button" onClick={() => handleAssign(req.id)} className="bg-blue-600 text-white px-2 py-1 rounded text-xs hover:bg-blue-700">{t("serviceRequests.ok")}</button>
+                          <button
+                            type="button"
+                            onClick={() => { setAssigningId(null); setAssignEngineerId(""); }}
+                            className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                          >
+                            {t("common.cancel")}
+                          </button>
                         </div>
                       )}
                     </td>
@@ -562,6 +585,66 @@ export default function ServiceRequestsPage() {
           </>
         )}
       </div>
+      <FormModal open={Boolean(editingRequest)} onClose={() => setEditingRequest(null)} title={t("common.edit")}>
+        {editingRequest && (
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="edit-sr-priority" className="block text-sm font-medium text-slate-700">{t("serviceRequests.priority")}</label>
+              <select
+                id="edit-sr-priority"
+                value={editingRequest.priority}
+                onChange={(e) => setEditingRequest({ ...editingRequest, priority: e.target.value })}
+                className={inputClass}
+              >
+                <option value="NORMAL">{PRIORITY_LABELS.NORMAL}</option>
+                <option value="IMPORTANT">{PRIORITY_LABELS.IMPORTANT}</option>
+                <option value="URGENT">{PRIORITY_LABELS.URGENT}</option>
+                <option value="EMERGENCY">{PRIORITY_LABELS.EMERGENCY}</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="edit-sr-description" className="block text-sm font-medium text-slate-700">{t("common.description")}</label>
+              <textarea
+                id="edit-sr-description"
+                value={editingRequest.description}
+                onChange={(e) => setEditingRequest({ ...editingRequest, description: e.target.value })}
+                rows={4}
+                className={inputClass}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setEditingRequest(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("common.cancel")}</button>
+              <button
+                type="button"
+                disabled={!editingRequest.description.trim()}
+                onClick={async () => {
+                  if (!editingRequest) return;
+                  const res = await fetch(`/api/service-requests/${editingRequest.id}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      priority: editingRequest.priority,
+                      description: editingRequest.description.trim(),
+                    }),
+                  });
+                  if (res.ok) {
+                    toastSuccess(t("common.updatedSuccessfully"));
+                    setEditingRequest(null);
+                    await fetchData();
+                    notifyDataChanged(["service-requests"]);
+                  } else {
+                    const payload = await res.json().catch(() => null);
+                    toastError(apiErrorMessage(payload, t));
+                  }
+                }}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              >
+                {t("common.save")}
+              </button>
+            </div>
+          </div>
+        )}
+      </FormModal>
       <FormModal open={Boolean(resolvingId)} onClose={() => setResolvingId(null)} title="تأكيد حل الطلب">
         <div className="space-y-3">
           <p className="text-sm text-slate-600">سيتم تحويل الطلب إلى «تم الحل». اكتب ما الذي تم (إلزامي).</p>

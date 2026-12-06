@@ -105,7 +105,7 @@ const emptyForm = {
   ownershipPct: "",
   monthlyProfit: "",
   isActive: true,
-  postCapitalReceipt: true,
+  postCapitalReceipt: false,
 };
 
 const ALL_TAB = "";
@@ -212,7 +212,7 @@ export default function InvestorsPage() {
       ownershipPct: investor.ownershipPct == null ? "" : String(investor.ownershipPct),
       monthlyProfit: String(investor.monthlyProfit ?? 0),
       isActive: investor.isActive,
-      postCapitalReceipt: true,
+      postCapitalReceipt: false,
     });
     setShowForm(true);
   };

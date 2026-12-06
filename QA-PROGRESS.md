@@ -208,3 +208,24 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 | Bug 4 — Reverse & print actions on `/treasury/receipt` & `/treasury/payment` | done | Added `"عكس"` button + mandatory-reason dialog (`POST /api/treasury/transactions/[id]`) and `"طباعة"` button per row in `TreasuryVoucherWorkspace.tsx` |
 | Bug 5 — 5-minute `sessionStorage` permissions cache delay | done | Switched `PermissionsProvider.tsx` to stale-while-revalidate: renders cached permissions immediately and verifies `/api/permissions/stamp` on load, refetching `/api/permissions/me` on mismatch |
 | Bug 6 — `/api/machines` light payload size | done | Added `?q=` and `?limit=` (capped at 500) support and trimmed light-shape `select` to `{ id, serialNumber, model, currentStatus }` in `src/app/api/machines/route.ts` |
+
+## QA Final Merged progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Req 1 — Full permissions for `ACCOUNTANT` & `COMPANY_MANAGER` = `GENERAL_MANAGER` | done (code) | Added `ACCOUNTANT` & `COMPANY_MANAGER` to `IRREDUCIBLE_ROLES` and `ACCOUNTANT` back to `ROLES_ADMIN_ROLES` in `src/lib/permissions.ts`; updated `/api/roles` & `/api/roles/[id]/permissions` to report full counts/grants for irreducible roles; updated `verify-prod.ts` / `verify-rbac.ts` |
+| Bug 1 — User form missing company select | done | Added `<select id="user-company">` in `src/app/(dashboard)/settings/page.tsx` loading `/api/companies` |
+| Bug 2 — Cash sale & return on company without treasury | done | Added `requireCompanyTreasury` in `src/lib/treasury.ts` and wired `sales-treasury.ts`, `api/sales/route.ts`, `api/returns/[id]/route.ts`, and `returns-simple.ts` to reject with `NO_COMPANY_TREASURY` instead of silently marking PAID or auto-creating a treasury |
+| Bug 3 — Engineer creation with `areas` | done | Normalized `areas` to accept both `string` and `{ areaName }` in `POST /api/engineers` and `PUT /api/engineers/[id]` |
+| Bug 4 — Engineer phone without password | done | Only require/create login account when `accountPassword` or explicit `accountPhone` is provided in `POST /api/engineers` |
+| Bug 82 — Engineer delete warning for login account | done | Added linked login account notice in `engineers/page.tsx` delete confirmation and allowed `ACCOUNTANT` in `DELETE /api/engineers/[id]` |
+| Bug 9 — Settlement customer list + `?company=` filters | done | Filtered settlement customer picker via `customersForCompany` in `settlements/page.tsx`; added `?company=` support in `api/treasury/transactions` & `api/returns` |
+| Bug 10 — Service requests edit/cancel/labels | done | Added Edit modal/button, Cancel button in assign row, and accessible location/machine labels in `service-requests/page.tsx` |
+| Bug 11 — Investor capital receipt unchecked by default | done | Changed `postCapitalReceipt` default to `false` in `investors/page.tsx` |
+| Bug 12(a/e) & 80 — Treasury receipt/payment & add-treasury defaults | done | Removed default company/treasury pre-selection in `TreasuryVoucherWorkspace.tsx`; changed `openAddTreasuryModal` in `treasury/page.tsx` to avoid defaulting to shared treasury |
+| Bug 13 — Delete orphan inventory row | done | Added `DELETE /api/inventory?id=...` and gated delete button in `inventory/page.tsx` |
+| Bug 14 & 81 — Contract number reuse after delete | done | Updated `nextContractNumber` in `src/lib/contract-number.ts` to use `DocumentSequence` |
+| Bug 15 & 22 — Immediate list refresh after save/delete | done | Awaited `refresh()` after mutations in `settlements/page.tsx` |
+| Bug 24 — `/api/customers` light shape `?q=` & `?limit=` | done | Added optional `?q=` and `?limit=` (capped at 500) to light shape in `src/app/api/customers/route.ts` |
+| Bug 7 — `MAINTENANCE_MANAGER` / `WORKSHOP_MANAGER` / `HR_MANAGER` full access | open decision | Kept unchanged pending owner decision |
+| DB/Non-code items (Product.companyId, PO/STL backfills, zero payroll row, test data cleanup) | stopped (DB approval) | Production DB scripts/deletions require explicit owner approval |

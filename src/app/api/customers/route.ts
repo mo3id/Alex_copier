@@ -76,12 +76,21 @@ async function GET__raw(request?: Request) {
     const companyTab = (params.get("company") ?? "").trim();
     const wantsLightShape = params.get("fields") === "id,name";
     if (wantsLightShape) {
-      const lightWhere =
+      const q = (params.get("q") ?? "").trim();
+      const rawLimit = Number(params.get("limit"));
+      const take = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : undefined;
+      const baseWhere =
         companyTab === "__no_company__"
           ? { ...(where ?? {}), ledgers: { none: {} } }
           : companyTab
             ? { ...(where ?? {}), ledgers: { some: { companyId: companyTab } } }
             : where;
+      const lightWhere = q
+        ? {
+            ...(baseWhere ? { AND: [baseWhere] } : {}),
+            name: { contains: q, mode: "insensitive" as const },
+          }
+        : baseWhere;
       const light = await prisma.customer.findMany({
         where: lightWhere,
         select: {
@@ -90,6 +99,7 @@ async function GET__raw(request?: Request) {
           ledgers: { select: { companyId: true } },
         },
         orderBy: { name: "asc" },
+        ...(take ? { take } : {}),
       });
       return NextResponse.json(
         light.map((c) => ({

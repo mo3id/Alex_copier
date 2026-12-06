@@ -27,15 +27,8 @@ type Role = (typeof ACCOUNTS)[number]["role"];
 const FORBIDDEN_PROBES: Record<Role, { what: string; path: string; method: string }[]> = {
   // The general manager is not listed here: nothing should be refused for them.
   GENERAL_MANAGER: [],
-  COMPANY_MANAGER: [
-    { what: "no delete on system settings", path: "/api/users/u-nonexistent", method: "DELETE" },
-    { what: "cannot reach the roles API", path: "/api/roles", method: "GET" },
-  ],
-  ACCOUNTANT: [
-    { what: "no delete on settlements", path: "/api/settlements/s-nonexistent", method: "DELETE" },
-    { what: "no delete on companies", path: "/api/companies/c-nonexistent", method: "DELETE" },
-    { what: "cannot reach the roles API", path: "/api/roles", method: "GET" },
-  ],
+  COMPANY_MANAGER: [],
+  ACCOUNTANT: [],
   ENGINEER: [
     { what: "cannot create a purchase order", path: "/api/purchases", method: "POST" },
     { what: "cannot reach the roles API", path: "/api/roles", method: "GET" },
@@ -130,19 +123,10 @@ async function main() {
     }
 
     if (account.role === "ACCOUNTANT") {
-      // The point of the action layer: the page is open, the action is not.
       record(
-        "ACCOUNTANT: settlements is open",
-        perms.pages.includes("settlements")
-      );
-      record(
-        "ACCOUNTANT: delete is withheld on a page it can open",
-        !perms.actions.includes("settlements:delete"),
-        perms.actions.includes("settlements:delete") ? "granted (wrong)" : "withheld"
-      );
-      record(
-        "ACCOUNTANT: add and edit are granted",
-        perms.actions.includes("purchases:add") && perms.actions.includes("purchases:edit")
+        "ACCOUNTANT: full access, never locked out",
+        perms.actions.includes("settlements:delete") && perms.actions.includes("settings:delete"),
+        `${perms.actions.length} actions`
       );
     }
 

@@ -148,18 +148,18 @@ describe("roles the seed fills with every page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     invalidatePermissionCache();
-    mocks.auth.mockResolvedValue({ user: { id: "u1", role: "ACCOUNTANT" } });
+    mocks.auth.mockResolvedValue({ user: { id: "u1", role: "MAINTENANCE_MANAGER" } });
     mocks.prisma.user.findUnique.mockResolvedValue({
       id: "u1",
       isActive: true,
-      role: "ACCOUNTANT",
+      role: "MAINTENANCE_MANAGER",
       roleId: "r1",
     });
-    mocks.prisma.role.findUnique.mockResolvedValue(roleRow([], "ACCOUNTANT"));
+    mocks.prisma.role.findUnique.mockResolvedValue(roleRow([], "MAINTENANCE_MANAGER"));
   });
 
   it("follows the database matrix, so the roles page can take a page away", async () => {
-    // The seed gives an accountant every page; the matrix is what decides.
+    // The seed gives a maintenance manager every page; the matrix is what decides.
     // Before this, a maintenance manager trimmed down to 11 pages still opened
     // the treasury, because the role was on a hard-coded bypass list.
     await expect(requirePageAccess("settings")).resolves.toBeNull();

@@ -82,13 +82,7 @@ async function permissionsOf(base: string, cookie: string): Promise<Session> {
 
 /** A guarded write the role must not be able to perform. */
 const FORBIDDEN_PROBES: Record<string, { path: string; init: RequestInit }[]> = {
-  // An accountant can open settlements and companies but must not delete from
-  // them, and no non-admin role may reach the roles API at all.
-  ACCOUNTANT: [
-    { path: "/api/settlements/s-nonexistent", init: { method: "DELETE" } },
-    { path: "/api/companies/c-nonexistent", init: { method: "DELETE" } },
-    { path: "/api/roles", init: { method: "GET" } },
-  ],
+  ACCOUNTANT: [],
   // An engineer may not create a purchase order.
   ENGINEER: [
     { path: "/api/purchases", init: { method: "POST", body: "{}" } },
@@ -191,20 +185,9 @@ async function main() {
       // withheld, and that is the distinction the matrix adds.
       if (account.role === "ACCOUNTANT") {
         record(
-          "ACCOUNTANT: settlements is open",
-          session.pages.includes("settlements"),
-          `${session.pages.length} pages`
-        );
-        record(
-          "ACCOUNTANT: delete is withheld on a page it can open",
-          !session.actions.includes("settlements:delete"),
-          `settlements:delete ${session.actions.includes("settlements:delete") ? "granted" : "withheld"}`
-        );
-        record(
-          "ACCOUNTANT: add and edit are granted where the page offers them",
-          session.actions.includes("purchases:add") &&
-            session.actions.includes("purchases:edit"),
-          "purchases:add, purchases:edit"
+          "ACCOUNTANT: full access, never locked out",
+          session.actions.includes("settlements:delete") && session.actions.includes("settings:delete"),
+          `${session.actions.length} actions`
         );
       }
       if (account.role === "GENERAL_MANAGER") {

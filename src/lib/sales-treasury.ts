@@ -1,18 +1,10 @@
-import { postTreasuryTransaction, reverseTreasuryTransaction, type PrismaTx } from "@/lib/treasury";
+import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction, type PrismaTx } from "@/lib/treasury";
 import { displayOrderReference } from "@/lib/order-reference";
 
 async function findCompanyTreasuryId(tx: PrismaTx, companyId: string, preferredId?: string | null): Promise<string | null> {
   if (typeof tx.treasury?.findFirst !== "function") return null;
-  if (preferredId && typeof tx.treasury.findUnique === "function") {
-    const t = await tx.treasury.findUnique({ where: { id: preferredId }, select: { id: true, companyId: true, isActive: true } });
-    if (t && t.isActive && (!t.companyId || t.companyId === companyId)) return t.id;
-  }
-  const found = await tx.treasury.findFirst({
-    where: { companyId, isActive: true },
-    orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-    select: { id: true },
-  });
-  return found?.id ?? null;
+  const treasury = await requireCompanyTreasury(tx, companyId, preferredId);
+  return treasury.id;
 }
 
 export async function postSaleReceiptToTreasury(

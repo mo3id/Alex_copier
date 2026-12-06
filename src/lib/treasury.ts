@@ -55,6 +55,39 @@ export class TreasuryError extends Error {
 }
 
 /**
+ * Finds an active treasury belonging strictly to `companyId` (preferring `preferredId`
+ * if provided and owned by the same company), or throws TreasuryError if none exists.
+ */
+export async function requireCompanyTreasury(
+  tx: PrismaTx,
+  companyId: string,
+  preferredId?: string | null,
+) {
+  if (preferredId && typeof tx.treasury.findUnique === "function") {
+    const preferred = await tx.treasury.findUnique({ where: { id: preferredId } });
+    if (preferred && preferred.isActive && preferred.companyId === companyId) {
+      return preferred;
+    }
+  }
+  const existingDefault = await tx.treasury.findFirst({
+    where: { companyId, isDefault: true, isActive: true },
+  });
+  if (existingDefault) return existingDefault;
+
+  const firstActive = await tx.treasury.findFirst({
+    where: { companyId, isActive: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (firstActive) return firstActive;
+
+  throw new TreasuryError(
+    "الشركة لا تحتوي على خزينة نشطة — أنشئ خزينة للشركة أولاً",
+    "NO_COMPANY_TREASURY",
+    400,
+  );
+}
+
+/**
  * Ensures a company has an active default treasury ("الخزينة الرئيسية").
  * Returns the default treasury, or the first active treasury, or creates one.
  */

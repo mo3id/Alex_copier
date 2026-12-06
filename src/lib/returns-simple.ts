@@ -1,5 +1,5 @@
 import type { prisma } from "@/lib/prisma";
-import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -97,7 +97,7 @@ export async function postSimpleReturnEffects(
       data: { balance: isSale ? { decrement: cashAmount } : { increment: cashAmount } },
     });
 
-    const treasury = await ensureDefaultTreasury(tx, ret.companyId);
+    const treasury = await requireCompanyTreasury(tx, ret.companyId);
     settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
     const settlement = await tx.settlement.create({
       data: {

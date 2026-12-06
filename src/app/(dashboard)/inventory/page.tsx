@@ -9,10 +9,11 @@ import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
 import PrinterLoader from "@/components/PrinterLoader";
-import { useToast } from "@/components/UIProvider";
+import { useConfirm, useToast } from "@/components/UIProvider";
+import { usePermissions } from "@/components/PermissionsProvider";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
-import { AlertTriangle, Boxes, Package, Save, TrendingDown, Warehouse } from "lucide-react";
+import { AlertTriangle, Boxes, Package, Save, Trash2, TrendingDown, Warehouse } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import RefreshButton from "@/components/RefreshButton";
@@ -57,6 +58,9 @@ export default function InventoryPage() {
   const { t, dir } = useI18n();
   
   const { success: toastSuccess, error: toastError } = useToast();
+  const confirmAction = useConfirm();
+  const { canAct } = usePermissions();
+  const canDelete = canAct("inventory", "delete");
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -389,6 +393,7 @@ export default function InventoryPage() {
                   <th className="text-start px-4 py-3 text-sm font-semibold text-slate-600">{t("inventory.product")}</th>
                   <th className="text-start px-4 py-3 text-sm font-semibold text-slate-600">{t("inventory.warehouse")}</th>
                   <th className="text-start px-4 py-3 text-sm font-semibold text-slate-600">{t("inventory.quantity")}</th>
+                  {canDelete && <th className="text-start px-4 py-3 text-sm font-semibold text-slate-600">{t("common.actions")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -404,11 +409,36 @@ export default function InventoryPage() {
                         {item.quantity < 0 && <span className="text-[10px] font-bold uppercase">({t("inventory.negativeShort")})</span>}
                       </span>
                     </td>
+                    {canDelete && (
+                    <td className="px-4 py-3 text-sm">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!(await confirmAction({ message: `هل أنت متأكد من حذف صف المخزون للمنتج «${item.product?.name || item.productId}» في «${item.warehouse?.name || item.warehouseId}»؟` }))) return;
+                          const res = await fetch(`/api/inventory?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
+                          const payload = await res.json().catch(() => null);
+                          if (!res.ok) {
+                            toastError(apiErrorMessage(payload, t));
+                            return;
+                          }
+                          toastSuccess(t("common.deletedSuccessfully"));
+                          refresh();
+                          notifyDataChanged(["inventory", "warehouses"]);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100"
+                        title={t("common.delete")}
+                        aria-label={t("common.delete")}
+                      >
+                        <Trash2 size={13} />
+                        {t("common.delete")}
+                      </button>
+                    </td>
+                    )}
                   </tr>
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={3} className="px-4 py-8 text-center text-sm text-slate-400">
+                    <td colSpan={canDelete ? 4 : 3} className="px-4 py-8 text-center text-sm text-slate-400">
                       {negativeOnly ? t("inventory.negativeEmpty") : t("common.noData")}
                     </td>
                   </tr>

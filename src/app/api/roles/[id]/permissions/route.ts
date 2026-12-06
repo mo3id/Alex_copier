@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
+import { isIrreducibleRole } from "@/lib/permissions";
 import { invalidatePermissionCache } from "@/lib/permissions-server";
 import { isActionKey } from "@/lib/rbac-catalog";
 
@@ -50,6 +51,7 @@ async function GET__raw(_request: Request, { params }: Params) {
 
     const pageView = new Map(role.pages.map((p) => [p.pageId, p.canView]));
     const actionAllowed = new Map(role.actionPermissions.map((a) => [a.actionId, a.isAllowed]));
+    const full = isIrreducibleRole(role.key);
 
     return NextResponse.json({
       role: {
@@ -67,12 +69,12 @@ async function GET__raw(_request: Request, { params }: Params) {
         icon: page.icon,
         group: page.group,
         sortOrder: page.sortOrder,
-        canView: pageView.get(page.id) ?? false,
+        canView: full ? true : (pageView.get(page.id) ?? false),
         actions: page.actions.map((action) => ({
           id: action.id,
           key: action.key,
           name: action.name,
-          isAllowed: actionAllowed.get(action.id) ?? false,
+          isAllowed: full ? true : (actionAllowed.get(action.id) ?? false),
         })),
       })),
     });

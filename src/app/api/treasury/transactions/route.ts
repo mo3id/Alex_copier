@@ -46,7 +46,10 @@ async function GET__raw(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const scope = resolveTreasuryListScope(user, searchParams.get("companyId"));
+  const scope = resolveTreasuryListScope(
+    user,
+    searchParams.get("companyId") ?? searchParams.get("company"),
+  );
   if (scope.forbidden) {
     return NextResponse.json(
       { error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" },

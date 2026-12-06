@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
+import { isIrreducibleRole } from "@/lib/permissions";
 
 /** Reject non-admins with the same shape the rest of the app uses. */
 async function deny() {
@@ -21,27 +22,34 @@ async function GET__raw() {
   try {
     if (!(await requireSuperAdmin())) return deny();
 
-    const roles = await prisma.role.findMany({
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      include: {
-        _count: { select: { users: true } },
-        pages: { where: { canView: true }, select: { pageId: true } },
-        actionPermissions: { where: { isAllowed: true }, select: { actionId: true } },
-      },
-    });
+    const [roles, totalPages, totalActions] = await Promise.all([
+      prisma.role.findMany({
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        include: {
+          _count: { select: { users: true } },
+          pages: { where: { canView: true }, select: { pageId: true } },
+          actionPermissions: { where: { isAllowed: true }, select: { actionId: true } },
+        },
+      }),
+      prisma.page.count({ where: { isActive: true } }),
+      prisma.action.count({ where: { isActive: true } }),
+    ]);
 
     return NextResponse.json(
-      roles.map((role) => ({
-        id: role.id,
-        key: role.key,
-        name: role.name,
-        description: role.description,
-        isSystem: role.isSystem,
-        sortOrder: role.sortOrder,
-        userCount: role._count.users,
-        pageCount: role.pages.length,
-        actionCount: role.actionPermissions.length,
-      }))
+      roles.map((role) => {
+        const full = isIrreducibleRole(role.key);
+        return {
+          id: role.id,
+          key: role.key,
+          name: role.name,
+          description: role.description,
+          isSystem: role.isSystem,
+          sortOrder: role.sortOrder,
+          userCount: role._count.users,
+          pageCount: full ? totalPages : role.pages.length,
+          actionCount: full ? totalActions : role.actionPermissions.length,
+        };
+      })
     );
   } catch (error) {
     console.error("GET /api/roles failed", error);

@@ -7,6 +7,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote } from "@/lib/customer-credit";
 import { postSaleReceiptToTreasury } from "@/lib/sales-treasury";
+import { TreasuryError } from "@/lib/treasury";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -446,6 +447,9 @@ async function POST__raw(request: Request) {
     }
     if (error instanceof Error && error.message.startsWith(STOCK_BLOCKED)) {
       return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لهذه الحركة", code: STOCK_BLOCKED }, { status: 409 });
+    }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     return errorResponse(error);
   }

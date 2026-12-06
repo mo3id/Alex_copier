@@ -324,7 +324,11 @@ export default function EngineersPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("engineers.deleteConfirm") }))) return;
+    const target = engineers.find((e) => e.id === id);
+    const linkedNote = target?.user
+      ? `\nملاحظة: حساب الدخول المرتبط (${target.user.name}) سيبقى نشطًا ويمكن حذفه من صفحة المستخدمين.`
+      : "";
+    if (!(await confirmAction({ message: `${t("engineers.deleteConfirm")}${target ? ` (${target.name})` : ""}${linkedNote}` }))) return;
     const res = await fetch(`/api/engineers/${id}`, { method: "DELETE" });
     if (res.ok) {
       const payload = await res.json().catch(() => null);

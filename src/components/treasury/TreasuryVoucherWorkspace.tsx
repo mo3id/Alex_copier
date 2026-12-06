@@ -257,15 +257,12 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         setExpenseCategories(Array.isArray(catData) ? catData : []);
         staticLoadedRef.current = true;
 
-        if (!initAppliedRef.current && companiesList.length > 0) {
+        if (!initAppliedRef.current) {
           initAppliedRef.current = true;
-          const defaultComp =
-            pickDefaultCompanyId(companiesList) ||
-            treasuriesList.find((tr) => tr.companyId)?.companyId ||
-            "";
-          const defaultTr = pickDefaultTreasuryForCompany(defaultComp, treasuriesList);
-          setFormCompanyId(defaultComp);
-          setFormTreasuryId(defaultTr?.id || "");
+          // Do not pre-select a company or treasury by default so the user
+          // explicitly chooses where to post (prevents accidental posting to a real treasury).
+          setFormCompanyId("");
+          setFormTreasuryId("");
         }
         return;
       }

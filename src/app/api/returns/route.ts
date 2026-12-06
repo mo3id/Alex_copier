@@ -271,7 +271,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
   return NextResponse.json(full, { status: 201 });
 }
 
-async function GET__raw() {
+async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("returns");
     if (!user) {
@@ -283,8 +283,11 @@ async function GET__raw() {
     }
 
     const scope = companyScopeFilter(user as CompanyScopedActor);
+    const params = new URL(request?.url ?? "http://localhost/api/returns").searchParams;
+    const requestedCompany = (params.get("companyId") ?? params.get("company") ?? "").trim();
+    const companyFilter = scope ?? (requestedCompany || null);
     const returns = await prisma.returnTransaction.findMany({
-      where: scope ? { companyId: scope } : undefined,
+      where: companyFilter ? { companyId: companyFilter } : undefined,
       include: {
         company: true,
         customer: true,

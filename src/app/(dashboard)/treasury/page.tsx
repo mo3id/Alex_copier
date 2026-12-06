@@ -570,7 +570,7 @@ export default function TreasuryPage() {
   };
 
   const openAddTreasuryModal = () => {
-    setFormCompanyId(companyId || (isGroupManager ? "" : pickDefaultCompanyId(companies)));
+    setFormCompanyId(companyId || pickDefaultCompanyId(companies));
     setNewTrName("");
     setNewTrCode("");
     setNewTrType("CASH");

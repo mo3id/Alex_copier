@@ -70,6 +70,7 @@ export default function SettingsPage() {
   const isGeneralManager = meRole === "GENERAL_MANAGER";
 
   const [users, setUsers] = useState<User[]>([]);
+  const [companies, setCompanies] = useState<{ id: string; name: string; nameAr?: string | null }[]>([]);
   const [usersLoaded, setUsersLoaded] = useState(false);
   const loading = !usersLoaded;
   const [search, setSearch] = useState("");
@@ -143,6 +144,12 @@ setUsersLoaded(true);
         })
         .catch(() => {});
     }
+    fetch("/api/companies")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data)) setCompanies(data);
+      })
+      .catch(() => {});
     fetch("/api/settings/system", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -786,6 +793,21 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                 >
                   {ALL_ROLES.map((role) => (
                     <option key={role} value={role}>{roleLabel(role)}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="user-company" className="mb-1 block text-sm font-medium text-gray-700">الشركة</label>
+                <select
+                  id="user-company"
+                  value={form.companyId}
+                  onChange={(e) => setForm({ ...form, companyId: e.target.value })}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="">بدون شركة (مستوى المجموعة)</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
                   ))}
                 </select>
               </div>

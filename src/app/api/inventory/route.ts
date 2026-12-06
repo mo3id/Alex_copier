@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyLowStockAfterMovement } from "@/lib/notifications";
-import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -110,5 +110,38 @@ async function POST__raw(request: Request) {
   }
 }
 
+async function DELETE__raw(request: Request) {
+  try {
+    const actor = await requireAction("inventory", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 }
+      );
+    }
+    const id = new URL(request.url).searchParams.get("id")?.trim() ?? "";
+    if (!id) {
+      return NextResponse.json({ error: "معرف صف المخزون مطلوب", code: "ID_REQUIRED" }, { status: 400 });
+    }
+    const row = await prisma.warehouseInventory.findUnique({
+      where: { id },
+      include: { warehouse: { select: { companyId: true } } },
+    });
+    if (!row) {
+      return NextResponse.json({ error: "صف المخزون غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (!canActOnCompany(actor as CompanyScopedActor, row.warehouse.companyId)) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+    await prisma.warehouseInventory.delete({ where: { id } });
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch (error) {
+    console.error("DELETE /api/inventory failed", error);
+    return NextResponse.json({ error: "تعذر حذف صف المخزون" }, { status: 500 });
+  }
+}
+
 export const GET = withApiErrors(GET__raw);
 export const POST = withApiErrors(POST__raw);
+export const DELETE = withApiErrors(DELETE__raw);

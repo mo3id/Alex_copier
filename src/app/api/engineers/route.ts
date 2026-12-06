@@ -72,16 +72,15 @@ async function POST__raw(request: Request) {
     const name = String(data.name).trim();
     const linkUserId =
       typeof data.userId === "string" && data.userId !== "" ? data.userId : null;
-    const accountPhone = normalizePhone(
-      typeof data.accountPhone === "string" && data.accountPhone !== ""
-        ? data.accountPhone
-        : typeof data.phone === "string"
-          ? data.phone
-          : "",
-    );
+    const explicitAccountPhone =
+      typeof data.accountPhone === "string" ? data.accountPhone.trim() : "";
     const accountPassword = typeof data.accountPassword === "string" ? data.accountPassword : "";
+    const wantsAccount = Boolean(explicitAccountPhone || accountPassword);
+    const accountPhone = wantsAccount
+      ? normalizePhone(explicitAccountPhone || (typeof data.phone === "string" ? data.phone : ""))
+      : "";
 
-    if (linkUserId && (accountPhone || accountPassword)) {
+    if (linkUserId && wantsAccount) {
       return NextResponse.json(
         { error: "اختر إما ربط حساب موجود أو إنشاء حساب جديد — لا الاثنين معًا", code: "ACCOUNT_CHOICE_CONFLICT" },
         { status: 400 },
@@ -99,7 +98,7 @@ async function POST__raw(request: Request) {
       const taken = await prisma.engineer.findUnique({ where: { userId: linkedUser.id } });
       if (taken) return NextResponse.json({ error: "هذا الحساب مرتبط بمهندس آخر", code: "ACCOUNT_ALREADY_LINKED" }, { status: 409 });
       userId = linkedUser.id;
-    } else if (accountPassword || accountPhone) {
+    } else if (wantsAccount) {
       // A login account is optional: the dialog can create the engineer with a
       // password, link an existing user, or record the engineer with no login
       // at all. What is not allowed is a half-filled account — a password with
@@ -158,12 +157,15 @@ async function POST__raw(request: Request) {
           ...data,
           name,
           userId: linkedId,
-          ...(areas && {
+          ...(Array.isArray(areas) && areas.length > 0 && {
             areas: {
-              create: areas.map((a: { areaName: string; isDefault?: boolean }) => ({
-                areaName: a.areaName,
-                isDefault: a.isDefault ?? true,
-              })),
+              create: areas
+                .map((a: string | { areaName?: string; isDefault?: boolean }) =>
+                  typeof a === "string"
+                    ? { areaName: a.trim(), isDefault: true }
+                    : { areaName: String(a?.areaName ?? "").trim(), isDefault: a?.isDefault ?? true },
+                )
+                .filter((a) => a.areaName.length > 0),
             },
           }),
           ...(skills && {

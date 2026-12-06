@@ -8,7 +8,7 @@ import {
   postSimpleReturnEffects,
   reverseSimpleReturnEffects,
 } from "@/lib/returns-simple";
-import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
+import { TreasuryError, postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { displayOrderReference } from "@/lib/order-reference";
 import type { ReturnStatus } from "@/generated/prisma/enums";
@@ -361,7 +361,7 @@ async function PUT__raw(
             const refundCash = Math.round((existing.total - refundToDebt) * 100) / 100;
             refundToDebt = Math.round(refundToDebt * 100) / 100;
             if (refundCash > 0) {
-              const treasury = await ensureDefaultTreasury(tx, existing.companyId);
+              const treasury = await requireCompanyTreasury(tx, existing.companyId);
               const orderRef = order ? ` — فاتورة ${displayOrderReference(order.id, "SO")}` : "";
               await postTreasuryTransaction(tx, {
                 companyId: existing.companyId,
@@ -423,7 +423,7 @@ async function PUT__raw(
               },
             });
 
-            const treasury = await ensureDefaultTreasury(tx, existing.companyId);
+            const treasury = await requireCompanyTreasury(tx, existing.companyId);
             const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
             const settlement = await tx.settlement.create({
               data: {
@@ -502,6 +502,9 @@ async function PUT__raw(
     }
     if (error instanceof Error && error.message === "NO_WAREHOUSE") {
       return NextResponse.json({ error: "لا يوجد مستودع رئيسي للشركة", code: "NO_WAREHOUSE" }, { status: 400 });
+    }
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     if (error instanceof Error && error.message === "ACCOUNT_CHART_MISSING") {
       return NextResponse.json({ error: "حساب الصندوق (1001) غير موجود لهذه الشركة", code: "ACCOUNT_CHART_MISSING" }, { status: 400 });

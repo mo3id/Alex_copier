@@ -27,9 +27,10 @@ import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
+import { customersForCompany } from "@/lib/customer-company-tabs";
 
 interface Company { id: string; name: string; }
-interface Customer { id: string; name: string; remainingDebt?: number; }
+interface Customer { id: string; name: string; remainingDebt?: number; companyIds?: string[]; }
 interface Engineer { id: string; name: string; }
 interface User { id: string; name: string; }
 interface Settlement {
@@ -121,7 +122,7 @@ export default function SettlementsPage() {
     } else {
       toastSuccess(t("common.savedSuccessfully"));
     }
-    refresh();
+    await refresh();
     notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
   };
 
@@ -136,7 +137,7 @@ export default function SettlementsPage() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) toastError(apiErrorMessage(data, t));
     else toastSuccess(t("common.savedSuccessfully"));
-    refresh();
+    await refresh();
     notifyDataChanged(["settlements", "treasury"]);
   };
 
@@ -145,7 +146,7 @@ export default function SettlementsPage() {
     const res = await fetch(`/api/settlements/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
-    refresh();
+    await refresh();
     notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
     toastSuccess(t("common.deletedSuccessfully"));
   };
@@ -231,7 +232,17 @@ export default function SettlementsPage() {
         <form noValidate onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">{t("common.company")}</label>
-            <select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className={INPUT} required>
+            <select
+              value={form.companyId}
+              onChange={(e) => {
+                const nextCompanyId = e.target.value;
+                const scopedCustomers = customersForCompany(customers, nextCompanyId);
+                const keepCustomer = scopedCustomers.some((c) => c.id === form.customerId);
+                setForm({ ...form, companyId: nextCompanyId, customerId: keepCustomer ? form.customerId : "" });
+              }}
+              className={INPUT}
+              required
+            >
               <option value="">{t("settlements.selectCompany")}</option>
               {companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
             </select>
@@ -240,7 +251,7 @@ export default function SettlementsPage() {
             label={t("common.customer")}
             value={form.customerId}
             onChange={(v) => setForm({ ...form, customerId: v })}
-            options={customers.map((c) => ({ value: c.id, label: c.name }))}
+            options={customersForCompany(customers, form.companyId).map((c) => ({ value: c.id, label: c.name }))}
             placeholder={t("settlements.selectCustomer")}
             quickAddTitle="إضافة عميل جديد"
             quickAddFields={[
