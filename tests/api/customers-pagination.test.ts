@@ -58,8 +58,12 @@ describe("customers list — server-side paging", () => {
     const args = db.customer.findMany.mock.calls[0][0];
     expect(args.skip).toBe(25);
     expect(args.take).toBe(25);
-    expect(args.select.ledgers).toBeUndefined();
+    // The ledger rows themselves stay in the detail call; the list only gets the
+    // company ids it needs for the row's company names.
+    expect(args.select.ledgers).toEqual({ select: { companyId: true } });
     expect(args.select.payments).toBeUndefined();
+    expect("ledgers" in (body.items[0] as Record<string, unknown>)).toBe(false);
+    expect((body.items[0] as { companyIds?: string[] }).companyIds).toEqual([]);
   });
 
   it("keeps the statement token out of the paged rows", async () => {

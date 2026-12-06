@@ -132,7 +132,10 @@ async function GET__raw(request?: Request) {
           where: listWhere,
           select: {
             ...CUSTOMER_LIST_SELECT,
-            ...(wantsLedgers ? { ledgers: { select: { companyId: true, balance: true } } } : {}),
+            // Which companies the row belongs to is small and the table shows it;
+            // the balances behind it stay in the detail call.
+            ledgers: { select: { companyId: true } },
+            ...(wantsLedgers ? {} : {}),
             ...(wantsPayments ? { payments: { orderBy: { paymentDate: "desc" }, take: 1 } } : {}),
           },
           orderBy: { createdAt: "desc" },
@@ -160,11 +163,14 @@ async function GET__raw(request?: Request) {
         if (row.companyId) tabCounts[row.companyId] = row._count._all;
       }
 
-      const rows = items.map(({ statementToken: _t, statementTokenExpiresAt: _e, ...rest }) => {
+      const rows = items.map(({ statementToken: _t, statementTokenExpiresAt: _e, ledgers: _l, ...rest }) => {
         void _t;
         void _e;
+        // A flat list of company ids instead of the ledger rows they come from.
+        const companyIds = [...new Set((_l ?? []).map((ledger) => ledger.companyId).filter((id): id is string => Boolean(id)))];
+        const withCompanies = { ...rest, companyIds };
         if (!canViewDebts) {
-          const { remainingDebt: _r, totalDebt: _d, creditLimit: _c, ...withoutDebt } = rest as Record<string, unknown> & {
+          const { remainingDebt: _r, totalDebt: _d, creditLimit: _c, ...withoutDebt } = withCompanies as Record<string, unknown> & {
             remainingDebt?: unknown;
             totalDebt?: unknown;
             creditLimit?: unknown;
@@ -174,7 +180,7 @@ async function GET__raw(request?: Request) {
           void _c;
           return withoutDebt;
         }
-        return rest;
+        return withCompanies;
       });
 
       return NextResponse.json({
