@@ -79,6 +79,33 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "تاريخ التوزيع غير صالح", code: "INVALID_CYCLE_DATE" }, { status: 400 });
     }
 
+    // One distribution per company per cycle date. Saving the same month twice
+    // doubled every investor's owed balance with no warning, and the duplicate
+    // could not be undone from the screen.
+    const dayStart = new Date(Date.UTC(
+      cycleDateValue.getUTCFullYear(),
+      cycleDateValue.getUTCMonth(),
+      cycleDateValue.getUTCDate(),
+    ));
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    const duplicate = await prisma.investorDistributionCycle.findFirst({
+      where: {
+        cycleDate: { gte: dayStart, lt: dayEnd },
+        distributions: { some: { investor: { companyId } } },
+      },
+      select: { id: true },
+    });
+    if (duplicate) {
+      return NextResponse.json(
+        {
+          error: `يوجد توزيع أرباح مسجل بالفعل لهذه الشركة في نفس التاريخ (${cycleDateValue.toISOString().slice(0, 10)}). احذف التوزيع السابق قبل إعادة التوزيع.`,
+          code: "DUPLICATE_CYCLE",
+          cycleId: duplicate.id,
+        },
+        { status: 409 },
+      );
+    }
+
     const investors = await prisma.investor.findMany({
       where: { isActive: true, companyId },
     });

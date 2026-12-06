@@ -27,6 +27,7 @@ import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, countCustomersByCompanyTab, customerCompanyIds, isCustomerInCompanyTab, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
+import { csvText } from "@/lib/csv";
 
 interface CustomerLocation {
   id: string;
@@ -268,17 +269,21 @@ export default function CustomersPage() {
       t("customers.city"),
       t("customers.governorate"),
       t("customers.creditLimit"),
+      t("customers.totalDebt"),
+      t("customers.remainingDebt"),
       t("customers.type"),
       t("common.status"),
     ],
     rows: filtered.map((c) => [
       c.name,
-      c.phone || "",
+      csvText(c.phone || ""),
       c.engineer?.name || "",
       c.email || "",
       c.city || "",
       c.governorate || "",
       String(c.creditLimit),
+      String(c.totalDebt ?? 0),
+      String(c.remainingDebt ?? 0),
       TYPE_LABELS[c.customerType] || c.customerType,
       c.isActive ? t("common.yes") : t("common.no"),
     ]),

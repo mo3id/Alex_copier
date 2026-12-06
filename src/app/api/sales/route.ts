@@ -134,6 +134,20 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "بنود البيع غير صالحة", code: "INVALID_SALE_ITEMS" }, { status: 400 });
     }
 
+    // A line at zero price is allowed only when the caller says so. Without
+    // this a whole invoice could be saved for 0 ج.م with no warning at all.
+    const zeroPriceLines = items.filter((item: { unitPrice?: number }) => Number(item.unitPrice) === 0);
+    if (zeroPriceLines.length > 0 && raw.confirmZeroPrice !== true) {
+      return NextResponse.json(
+        {
+          error: "فيه بند بسعر صفر. أكّد الحفظ بسعر صفر لو ده مقصود.",
+          code: "ZERO_PRICE_CONFIRMATION_REQUIRED",
+          zeroPriceLines: zeroPriceLines.length,
+        },
+        { status: 409 },
+      );
+    }
+
     const companyId = String(raw.companyId).trim();
     if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
       return NextResponse.json({ error: "غير مصرح لك بالعمل على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });

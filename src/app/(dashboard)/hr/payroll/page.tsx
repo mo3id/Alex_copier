@@ -1536,11 +1536,13 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-3 font-semibold text-rose-600">{r.totalDeductions.toLocaleString("en-US")} ج.م</td>
                         <td className="p-3 font-extrabold text-blue-700">{r.totalNet.toLocaleString("en-US")} ج.م</td>
                         <td className="p-3">
-                          {canLockPayrollRun(r.status) && (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                              {payrollStatusLabel(r.status)}
-                            </span>
-                          )}
+                          {/* Every run states its status. The cell used to be
+                              blank for anything that was not lockable, next to a
+                              "غير مؤهل للقفل" note, so the user could not tell
+                              what the run actually was. */}
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                            {payrollStatusLabel(r.status)}
+                          </span>
                           {r.status === "LOCKED" && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
                               <Lock size={12} />

@@ -254,7 +254,7 @@ async function GET__raw() {
     const financeByCompany: Record<string, CompanyFinanceRaw> = {};
     await Promise.all(
       companies.map(async (company) => {
-        const [sales, purchases, expenses, collectionTxs, openRequests, icSold, icBought] = await Promise.all([
+        const [sales, purchases, expenses, collectionTxs, openRequests, icSold, icBought, approvedReturns] = await Promise.all([
           prisma.salesOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true, tradeInTotal: true } }),
           prisma.purchaseOrder.aggregate({ where: { companyId: company.id, orderDate: { gte: monthStart }, status: { notIn: ["DRAFT", "CANCELLED"] } }, _sum: { total: true, shippingCost: true } }),
           prisma.expense.aggregate({ where: { companyId: company.id, date: { gte: monthStart } }, _sum: { amount: true } }),
@@ -277,6 +277,18 @@ async function GET__raw() {
           // Internal sales: the source company sells to the destination, which books it as a purchase.
           prisma.interCompanyInvoice.aggregate({ where: { fromCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
           prisma.interCompanyInvoice.aggregate({ where: { toCompanyId: company.id, invoiceDate: { gte: monthStart } }, _sum: { total: true } }),
+          // Approved returns in the month. The dashboard used to be built from
+          // sales and purchases only, so a returned invoice kept counting as
+          // revenue.
+          prisma.returnTransaction.aggregate({
+            where: {
+              companyId: company.id,
+              type: "SALE_RETURN",
+              status: { in: ["APPROVED", "COMPLETED"] },
+              createdAt: { gte: monthStart },
+            },
+            _sum: { total: true },
+          }),
         ]);
         // Only reversal vouchers of this month's receipts matter. The old query
         // read every reversal in the company, which grows without bound.
@@ -300,6 +312,7 @@ async function GET__raw() {
           expenses,
           collections: computeConfirmedCollections(collectionTxs, reversedIds),
           openRequests,
+          returns: approvedReturns._sum.total ?? 0,
         };
       })
     );
@@ -320,6 +333,15 @@ async function GET__raw() {
     const managementView =
       showCompanyPerformance || canView("finance") || canView("treasury") || canView("purchases") || canView("suppliers");
 
+    const companyPerformance = showCompanyPerformance ? buildCompanyPerformance(companies, financeByCompany) : [];
+    const returnsTotal = Object.values(financeByCompany).reduce((sum, f) => sum + (f?.returns ?? 0), 0);
+    const netSalesTotal = Object.values(financeByCompany).reduce(
+      (sum, f) =>
+        sum +
+        ((f?.sales._sum.total ?? 0) - (f?.sales._sum.tradeInTotal ?? 0) - (f?.returns ?? 0)),
+      0,
+    );
+
     const payload = {
       role: userRole,
       // `view` follows the role's permissions, not the account type. A sales
@@ -336,11 +358,13 @@ async function GET__raw() {
         visitsThisMonth: monthVisits,
         activeContracts,
         machinesInService: machinesInService(machineStatuses),
+        returnsTotal,
+        netSalesTotal,
       },
       machineStatuses,
       // T3: company revenue is only for roles that may open the companies page.
       showCompanyPerformance,
-      companies: showCompanyPerformance ? buildCompanyPerformance(companies, financeByCompany) : [],
+      companies: companyPerformance,
       alerts: buildAlerts({
         urgentRequests,
         unassignedRequests,

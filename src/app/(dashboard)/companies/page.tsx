@@ -171,7 +171,14 @@ export default function CompaniesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("companies.deleteConfirm") }))) return;
+    const company = companies.find((c) => c.id === id);
+    if (
+      !(await confirmAction({
+        title: `${t("common.delete")}: ${company?.name || id}`,
+        message: t("companies.deleteConfirm"),
+      }))
+    )
+      return;
     const res = await fetch(`/api/companies/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) {

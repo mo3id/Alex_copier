@@ -263,6 +263,19 @@ export default function Dashboard() {
           href: "/machines?status=service",
           color: "bg-orange-500",
         },
+        // Returns were missing from every dashboard figure: an approved return
+        // lowered stock and the customer balance but left the month's sales
+        // untouched, so the dashboard disagreed with the reports.
+        ...(typeof data.kpis.returnsTotal === "number"
+          ? [
+              {
+                key: "returnsTotal",
+                value: data.kpis.returnsTotal,
+                href: "/returns",
+                color: "bg-rose-500",
+              },
+            ]
+          : []),
       ];
 
   const maxLoad = Math.max(

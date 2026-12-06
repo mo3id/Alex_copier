@@ -60,7 +60,7 @@ describe("off-cycle payroll run", () => {
     expect(() => parseOffCycleScope("ALL:x")).toThrow();
   });
 
-  it("filters one employee (EMP:<id>), excludes monthly-run employees, and computes run totals", async () => {
+  it("filters one employee (EMP:<id>) and computes run totals", async () => {
     m.runFindMany.mockResolvedValue([{ Items: [{ employeeId: "e9" }] }]);
     m.empFindMany.mockResolvedValue([
       {
@@ -77,7 +77,9 @@ describe("off-cycle payroll run", () => {
     await calculatePayrollRun({ companyId: "c1", month: 5, year: 2026, scope: "EMP:e1" });
 
     const where = m.empFindMany.mock.calls[0][0].where;
-    expect(where.id).toEqual({ in: ["e1"], notIn: ["e9"] });
+    // An employee named explicitly is not filtered out by the "already paid"
+    // rule; that combination is what produced an empty run.
+    expect(where.id).toBe("e1");
     expect(m.runCreate.mock.calls[0][0].data).toMatchObject({
       scopeKey: "EMP:e1",
       totalGross: 6000,
@@ -87,6 +89,17 @@ describe("off-cycle payroll run", () => {
 
   it("skips employees already in the monthly run and filters one department", async () => {
     m.runFindMany.mockResolvedValue([{ Items: [{ employeeId: "e9" }] }]);
+    m.empFindMany.mockResolvedValue([
+      {
+        id: "e1",
+        baseSalary: 6000,
+        socialInsuranceEligible: false,
+        socialInsuranceSalary: 0,
+        socialInsuranceEmpPct: 0,
+        socialInsuranceCompPct: 0,
+        SalaryComponents: [],
+      },
+    ]);
     await calculatePayrollRun({ companyId: "c1", month: 5, year: 2026, scope: "DEPT:d1" });
     const where = m.empFindMany.mock.calls[0][0].where;
     expect(where.departmentId).toBe("d1");
@@ -106,6 +119,17 @@ describe("off-cycle payroll run", () => {
 
   it("recalculates an existing DRAFT off-cycle run in place without creating a duplicate", async () => {
     m.runFindUnique.mockResolvedValue({ id: "r-draft", status: "DRAFT", scopeKey: "DEPT:d1" });
+    m.empFindMany.mockResolvedValue([
+      {
+        id: "e1",
+        baseSalary: 6000,
+        socialInsuranceEligible: false,
+        socialInsuranceSalary: 0,
+        socialInsuranceEmpPct: 0,
+        socialInsuranceCompPct: 0,
+        SalaryComponents: [],
+      },
+    ]);
     await calculatePayrollRun({ companyId: "c1", month: 5, year: 2026, scope: "DEPT:d1" });
     expect(m.runCreate).not.toHaveBeenCalled();
     expect(m.runUpdate).toHaveBeenCalledWith(expect.objectContaining({
@@ -115,6 +139,17 @@ describe("off-cycle payroll run", () => {
 
   it("monthly run skips employees paid off-cycle and keeps MONTHLY key", async () => {
     m.runFindMany.mockResolvedValue([{ Items: [{ employeeId: "e1" }] }]);
+    m.empFindMany.mockResolvedValue([
+      {
+        id: "e1",
+        baseSalary: 6000,
+        socialInsuranceEligible: false,
+        socialInsuranceSalary: 0,
+        socialInsuranceEmpPct: 0,
+        socialInsuranceCompPct: 0,
+        SalaryComponents: [],
+      },
+    ]);
     await calculatePayrollRun({ companyId: "c1", month: 5, year: 2026 });
     expect(m.empFindMany.mock.calls[0][0].where.id).toEqual({ notIn: ["e1"] });
     expect(m.runFindMany.mock.calls[0][0].where.scopeKey).toEqual({ not: "MONTHLY" });

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   serializeCsv,
   parseCsv,
+  csvText,
   stripBom,
   addBom,
   buildTemplateCsv,
@@ -84,5 +85,19 @@ describe("csv utils", () => {
     expect(parsed[1][1]).toBe("-250");
     expect(parsed[2][0]).toBe("'+SUM(1,2)");
     expect(parsed[2][1]).toBe("'@importdata(\"http://x\")");
+  });
+});
+
+describe("csvText", () => {
+  it("keeps a leading zero by writing the cell as a text formula", () => {
+    const csv = serializeCsv([["phone"], [csvText("01012345678")]]);
+    // "=""01012345678""" is what Excel reads as the string 01012345678.
+    expect(csv).toContain('"=""01012345678"""');
+  });
+
+  it("leaves ordinary values untouched", () => {
+    const csv = serializeCsv([["name"], ["مؤمن"]]);
+    expect(csv).toContain("مؤمن");
+    expect(csv).not.toContain("csv-text");
   });
 });

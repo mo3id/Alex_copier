@@ -63,7 +63,16 @@ async function POST__raw(request: Request) {
     });
 
     if (existing) {
-      return NextResponse.json({ error: "كود القسم مكرر" }, { status: 400 });
+      // The rule is per company: ACC exists once in each company, which is why
+      // the table shows the same code on several rows. Saying so stops the user
+      // from hunting for a duplicate they cannot see on their own company.
+      return NextResponse.json(
+        {
+          error: `كود القسم «${code}» مستخدم بالفعل في هذه الشركة. الأكواد فريدة داخل الشركة الواحدة، ويمكن استخدام نفس الكود في شركة أخرى.`,
+          code: "DUPLICATE_DEPARTMENT_CODE",
+        },
+        { status: 400 },
+      );
     }
 
     const department = await prisma.department.create({

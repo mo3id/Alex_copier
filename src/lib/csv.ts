@@ -21,7 +21,26 @@ function neutralizeFormula(s: string): string {
   return "'" + s;
 }
 
+/**
+ * Mark a value as text for the spreadsheet.
+ *
+ * Quoting alone does not help: Excel reads 01012345678 and stores 1012345678,
+ * dropping the leading zero of every phone number in the export. A cell written
+ * as an Excel text formula is what both Excel and Sheets display as text.
+ */
+const TEXT_PREFIX = "\u0000csv-text:";
+
+export function csvText(value: string | null | undefined): string {
+  return TEXT_PREFIX + (value ?? "");
+}
+
 function escapeField(value: string): string {
+  if (value.startsWith(TEXT_PREFIX)) {
+    const raw = value.slice(TEXT_PREFIX.length).replace(/"/g, '""');
+    const formula = '=' + '"' + raw + '"';
+    // The formula contains quotes, so the field itself has to be quoted too.
+    return '"' + formula.replace(/"/g, '""') + '"';
+  }
   const s = neutralizeFormula(value ?? "");
   if (/[",\r\n]/.test(s)) {
     return '"' + s.replace(/"/g, '""') + '"';

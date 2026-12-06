@@ -158,12 +158,23 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
     select: { Items: { select: { employeeId: true } } },
   });
   const excludedIds = otherRuns.flatMap((r) => r.Items.map((i) => i.employeeId));
+
+  // One employee named explicitly is a request for that employee. Applying the
+  // "already paid elsewhere" exclusion to them produced an empty run: the
+  // scope was stored as EMP:<id>, the employee was skipped, and the run was
+  // saved with zero employees and zero totals. Say so instead.
+  if (scope?.type === "EMP" && excludedIds.includes(scope.id)) {
+    throw new Error(
+      `الموظف مصروف بالفعل في كشف آخر لشهر ${month}/${year}. افتح ذلك الكشف أو اعكسه قبل احتسابه من جديد`,
+    );
+  }
+
   const employees = await prisma.employee.findMany({
     where: {
       companyId,
       status: "ACTIVE",
       ...(scope?.type === "EMP"
-        ? { id: { in: [scope.id], ...(excludedIds.length ? { notIn: excludedIds } : {}) } }
+        ? { id: scope.id }
         : excludedIds.length
           ? { id: { notIn: excludedIds } }
           : {}),
@@ -437,6 +448,17 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   });
 
   // 11. Aggregate totals
+  // A run with no employees is not a payroll run; it is a mistake that would
+  // otherwise be approved and filed. Refuse it while there is still someone to
+  // tell.
+  if (calculatedItems.length === 0) {
+    throw new Error(
+      scope
+        ? "النطاق المختار لا يحتوي على موظفين مستحقين لهذا الشهر — لم يتم إنشاء كشف"
+        : "لا يوجد موظفون نشطون مستحقون لهذا الشهر — لم يتم إنشاء كشف",
+    );
+  }
+
   const totalGross = Math.round(calculatedItems.reduce((sum, i) => sum + i.grossSalary, 0) * 100) / 100;
   const totalDeductions = Math.round(calculatedItems.reduce((sum, i) => sum + i.totalDeductions, 0) * 100) / 100;
   const totalNet = Math.round(calculatedItems.reduce((sum, i) => sum + i.netSalary, 0) * 100) / 100;
@@ -471,7 +493,12 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
       await tx.payrollRun.update({
         where: { id: runId },
         data: {
-          status: "APPROVED",
+          // Calculated, not approved: approval is a separate decision and a
+          // separate button. Saving straight to APPROVED put an unreviewed
+          // payroll in the books.
+          status: "DRAFT",
+          approvedAt: null,
+          approvedBy: null,
           totalGross,
           totalDeductions,
           totalNet,
@@ -490,8 +517,6 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
           employeeCount: calculatedItems.length,
           calculatedAt: new Date(),
           calculatedBy: actorId || null,
-          approvedAt: new Date(),
-          approvedBy: actorId || null,
         },
       });
     } else {
@@ -500,7 +525,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
           periodId: period.id,
           companyId,
           scopeKey,
-          status: "APPROVED",
+          status: "DRAFT",
           totalGross,
           totalDeductions,
           totalNet,
@@ -519,8 +544,6 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
           employeeCount: calculatedItems.length,
           calculatedAt: new Date(),
           calculatedBy: actorId || null,
-          approvedAt: new Date(),
-          approvedBy: actorId || null,
         },
       });
       runId = createdRun.id;

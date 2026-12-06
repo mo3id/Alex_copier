@@ -882,6 +882,19 @@ export default function SalesPage() {
         await submitSale({ ...payload, allowNegativeStock: true }, true);
         return;
       }
+      // A line priced at zero is a decision, not a mistake the form can catch:
+      // ask once, then send the confirmation the API expects.
+      if (
+        !confirmed &&
+        data?.code === "ZERO_PRICE_CONFIRMATION_REQUIRED" &&
+        (await confirmAction({
+          message: `فيه ${data?.zeroPriceLines ?? "بند"} بسعر صفر. تحب تحفظ الفاتورة بسعر صفر؟`,
+          confirmLabel: t("common.save"),
+        }))
+      ) {
+        await submitSale({ ...payload, confirmZeroPrice: true }, true);
+        return;
+      }
       toastError(apiErrorMessage(data, t));
       setSaving(false);
       return;

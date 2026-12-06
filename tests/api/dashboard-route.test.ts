@@ -13,6 +13,7 @@ const { requireAuth, db } = vi.hoisted(() => ({
     salesOrder: { aggregate: vi.fn() },
     purchaseOrder: { aggregate: vi.fn() },
     interCompanyInvoice: { aggregate: vi.fn() },
+    returnTransaction: { aggregate: vi.fn() },
     expense: { aggregate: vi.fn() },
     treasuryTransaction: { findMany: vi.fn() },
     warehouseInventory: { count: vi.fn(), findMany: vi.fn() },
@@ -130,6 +131,7 @@ function stubCleanQueries(overrides?: {
     sum(args.where.companyId === "c1" ? 5000 : 0)
   );
   db.interCompanyInvoice.aggregate.mockResolvedValue({ _sum: { total: null } });
+  db.returnTransaction.aggregate.mockResolvedValue({ _sum: { total: null } });
   db.expense.aggregate.mockImplementation((args: { where: { companyId: string } }) =>
     sumAmount(args.where.companyId === "c1" ? 1200 : 0)
   );
@@ -186,13 +188,15 @@ describe("GET /api/dashboard", () => {
       visitsThisMonth: 15,
       activeContracts: 12,
       machinesInService: 4,
+      returnsTotal: 0,
+      netSalesTotal: 12345,
     });
 
     expect(body.machineStatuses).toEqual({ UNDER_MAINTENANCE: 4, IN_WAREHOUSE: 9, SOLD: 30 });
 
     expect(body.companies).toEqual([
-      { id: "c1", name: "اليكس كوبير", sales: 12345, purchases: 5000, expenses: 1200, collected: 9000, openRequests: 3 },
-      { id: "c2", name: "الخليج كوبير", sales: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
+      { id: "c1", name: "اليكس كوبير", sales: 12345, returns: 0, purchases: 5000, expenses: 1200, collected: 9000, openRequests: 3 },
+      { id: "c2", name: "الخليج كوبير", sales: 0, returns: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
     ]);
 
     expect(body.alerts.map((alert: { kind: string }) => alert.kind)).toEqual([
