@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw() {
   try {
@@ -14,7 +15,18 @@ async function GET__raw() {
         { status: authed ? 403 : 401 }
       );
     }
+    // A machine belongs to a company through the product it was sold from, so
+    // that is the field the scope has to filter on. Machines with no product at
+    // all have no company claim either and stay visible.
+    //
+    // This only bites once Product.companyId is filled in: while it is empty for
+    // every row, a company-scoped user sees nothing here. scripts/backfill-
+    // machine-companies.ts reports (and, with --write, fills) the gap.
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const machines = await prisma.machine.findMany({
+      where: scopeCompanyId
+        ? { OR: [{ product: { companyId: scopeCompanyId } }, { productId: null }] }
+        : undefined,
       include: {
         history: true,
         meterReadings: true,

@@ -2,7 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { requireAuthWithPermissions, requireAuth } from "@/lib/auth-helpers";
 import { getPermissionStamp } from "@/lib/permissions-server";
-import { ALL_PAGES, isFullAccessRole } from "@/lib/permissions";
+import { ALL_PAGES, isIrreducibleRole } from "@/lib/permissions";
 import { ACTION_KEYS } from "@/lib/rbac-catalog";
 
 /**
@@ -33,10 +33,10 @@ async function GET__raw() {
     return NextResponse.json(
       {
         role: { key: user.permissions.roleKey, isSystem: user.permissions.isSystem },
-        pages: isFullAccessRole(user.permissions.roleKey)
+        pages: isIrreducibleRole(user.permissions.roleKey)
           ? ALL_PAGES
           : [...user.permissions.pages],
-        actions: isFullAccessRole(user.permissions.roleKey)
+        actions: isIrreducibleRole(user.permissions.roleKey)
           ? ALL_PAGES.flatMap((p) => ACTION_KEYS.map((a) => `${p}:${a}`))
           : [...user.permissions.actions],
       },

@@ -307,11 +307,26 @@ async function GET__raw() {
     const perms = (user as { permissions?: Parameters<typeof canViewPage>[0] }).permissions;
     // Without a resolved permission set (never the case in production) fail open
     // only for the page the caller already passed: dashboard.
-    const showCompanyPerformance = perms ? canViewPage(perms, "companies") : true;
+    const canView = (page: Parameters<typeof canViewPage>[1]) => (perms ? canViewPage(perms, page) : true);
+    const showCompanyPerformance = canView("companies");
+    // The management dashboard is built out of other pages: stock alerts belong
+    // to whoever may open inventory, the engineer workload to whoever may open
+    // engineers, and the finance cards to whoever may open a finance page.
+    // Rendering them for a self-service or sales role turned the dashboard into
+    // an admin screen for an account that cannot open any of it — and every
+    // alert link led to "غير مصرح".
+    const showStockAlerts = canView("inventory");
+    const showEngineerWorkload = canView("engineers");
+    const managementView =
+      showCompanyPerformance || canView("finance") || canView("treasury") || canView("purchases") || canView("suppliers");
 
     const payload = {
       role: userRole,
-      view: "MANAGEMENT" as const,
+      // `view` follows the role's permissions, not the account type. A sales
+      // employee and a self-service employee both get the service view.
+      view: managementView ? ("MANAGEMENT" as const) : ("SERVICE" as const),
+      showStockAlerts,
+      showEngineerWorkload,
       monthStart: monthStart.toISOString(),
       generatedAt: now.toISOString(),
       kpis: {
@@ -336,15 +351,17 @@ async function GET__raw() {
         expiringContracts: buildExpiringContracts(expiringContracts, now),
         expiringCount,
         expiredContracts,
-        lowStockItems,
-        negativeStockItems,
+        lowStockItems: showStockAlerts ? lowStockItems : 0,
+        negativeStockItems: showStockAlerts ? negativeStockItems : 0,
       }),
       recentRequests: toRecentRequestViews(recentRequests),
-      engineerWorkload: buildEngineerWorkload(
-        engineerVisits,
-        engineerAssigned.filter((item): item is { engineerId: string; _count: { _all: number } } => item.engineerId !== null),
-        engineers
-      ),
+      engineerWorkload: showEngineerWorkload
+        ? buildEngineerWorkload(
+            engineerVisits,
+            engineerAssigned.filter((item): item is { engineerId: string; _count: { _all: number } } => item.engineerId !== null),
+            engineers
+          )
+        : [],
     };
 
     return NextResponse.json(payload);

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
-import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { companyScopeFilter, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw() {
   try {
@@ -25,8 +25,13 @@ async function GET__raw() {
     // A sales employee tied to a company only sees that company's customers.
     // The link lives on the per-company ledger; a group-level user is unscoped.
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    // A customer saved without a company has no ledger row at all. Filtering on
+    // "has a ledger in my company" hid exactly those customers from every
+    // company-scoped role — the row was in the database, the toast said it was
+    // saved, and the list stayed empty. A customer with no ledger belongs to
+    // nobody yet, so it is shown to everyone until a company claims it.
     const companyFilter = scopeCompanyId
-      ? { ledgers: { some: { companyId: scopeCompanyId } } }
+      ? { OR: [{ ledgers: { some: { companyId: scopeCompanyId } } }, { ledgers: { none: {} } }] }
       : undefined;
     const where = engineerFilter && companyFilter
       ? { AND: [engineerFilter, companyFilter] }
@@ -73,8 +78,16 @@ async function POST__raw(request: Request) {
       }
     }
 
-    if (companyId) {
-      const company = await prisma.company.findUnique({ where: { id: String(companyId) }, select: { id: true } });
+    // A company-scoped user always files the customer under their own company,
+    // so the ledger row exists and the customer never lands in the "no company"
+    // limbo. A group-level user keeps whatever they picked (which may be none).
+    const resolvedCompanyId = resolveCompanyId(
+      actor as CompanyScopedActor,
+      companyId ? String(companyId) : null,
+    );
+
+    if (resolvedCompanyId) {
+      const company = await prisma.company.findUnique({ where: { id: resolvedCompanyId }, select: { id: true } });
       if (!company) {
         return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
       }
@@ -110,11 +123,11 @@ async function POST__raw(request: Request) {
       },
     });
 
-    if (companyId) {
+    if (resolvedCompanyId) {
       await prisma.customerLedger.upsert({
-        where: { customerId_companyId: { customerId: customer.id, companyId: String(companyId) } },
+        where: { customerId_companyId: { customerId: customer.id, companyId: resolvedCompanyId } },
         update: {},
-        create: { customerId: customer.id, companyId: String(companyId), balance: 0 },
+        create: { customerId: customer.id, companyId: resolvedCompanyId, balance: 0 },
       });
     }
 

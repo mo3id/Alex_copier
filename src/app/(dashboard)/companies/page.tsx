@@ -550,6 +550,8 @@ export default function CompaniesPage() {
                     <FileText size={16} />
                     {t("reports.financialReport")}
                   </button>
+                  {isGeneralManager && (
+                  <>
                   <button
                     onClick={() => setResetTarget(company)}
                     disabled={!resetEnabled || resettingId === company.id}
@@ -568,6 +570,8 @@ export default function CompaniesPage() {
                   </button>
                   {!resetEnabled && (
                     <p className="text-center text-xs text-slate-500">{t("companies.resetData.disabledHint")}</p>
+                  )}
+                  </>
                   )}
                 </div>
               </div>

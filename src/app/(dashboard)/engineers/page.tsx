@@ -79,6 +79,7 @@ const emptyForm = {
   commissionRate: "",
   areas: "",
   userId: "",
+  accountPassword: "",
 };
 
 export default function EngineersPage() {
@@ -92,6 +93,7 @@ export default function EngineersPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [selectedAccount, setSelectedAccount] = useState<LinkableUser | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<Engineer | null>(null);
@@ -179,6 +181,7 @@ export default function EngineersPage() {
       commissionRate: String(engineer.commissionRate || ""),
       areas: engineer.areas?.map((a) => a.areaName).join(", ") || "",
       userId: engineer.user?.id || "",
+      accountPassword: "",
     });
     setEditingId(engineer.id);
     setShowForm(true);
@@ -240,7 +243,7 @@ export default function EngineersPage() {
     headers: [
       t("engineers.name"),
       t("customers.phone"),
-      "رقم التليفون",
+      t("engineers.accountPhone"),
       t("engineers.baseSalary"),
       t("engineers.transportAllowance"),
       t("engineers.commissionRate"),
@@ -270,9 +273,11 @@ export default function EngineersPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setFieldErrors({});
     const body = {
       name: form.name,
       phone: form.phone || null,
+      accountPassword: form.userId ? undefined : form.accountPassword || undefined,
 
       baseSalary: form.baseSalary ? parseFloat(form.baseSalary) : 8000,
       transportAllowance: form.transportAllowance ? parseFloat(form.transportAllowance) : 2000,
@@ -290,11 +295,15 @@ export default function EngineersPage() {
     const payload = await res.json().catch(() => null);
     setSaving(false);
     if (!res.ok) {
-      toastError(apiErrorMessage(payload, t));
+      const message = apiErrorMessage(payload, t);
+      const field = (payload as { field?: string } | null)?.field;
+      if (field) setFieldErrors({ [field]: message });
+      else toastError(message);
       return;
     }
     toastSuccess(editingId ? t("common.updatedSuccessfully") : t("common.savedSuccessfully"));
     setForm(emptyForm);
+    setFieldErrors({});
     setSelectedAccount(null);
     setEditingId(null);
     setShowForm(false);
@@ -373,7 +382,10 @@ export default function EngineersPage() {
           </div>
           <div className="space-y-1.5">
             <label htmlFor="engineer-phone" className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
-            <input id="engineer-phone" type="tel" dir="ltr" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="01xxxxxxxxx" />
+            <input id="engineer-phone" type="tel" dir="ltr" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="01xxxxxxxxx" aria-invalid={Boolean(fieldErrors.accountPhone)} aria-describedby={fieldErrors.accountPhone ? "engineer-phone-error" : undefined} />
+            {fieldErrors.accountPhone && (
+              <p id="engineer-phone-error" className="text-xs font-medium text-red-600">{fieldErrors.accountPhone}</p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("engineers.linkedAccount")}</label>
@@ -388,6 +400,28 @@ export default function EngineersPage() {
               ))}
             </select>
           </div>
+
+          {!form.userId && !editingId && (
+            <div className="space-y-1.5">
+              <label htmlFor="engineer-account-password" className="block text-sm font-medium text-slate-700">{t("engineers.accountPassword")}</label>
+              <input
+                id="engineer-account-password"
+                type="password"
+                autoComplete="new-password"
+                dir="ltr"
+                value={form.accountPassword}
+                onChange={(e) => setField("accountPassword", e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder={t("engineers.accountPasswordHint")}
+                aria-invalid={Boolean(fieldErrors.accountPassword)}
+                aria-describedby={fieldErrors.accountPassword ? "engineer-account-password-error" : undefined}
+              />
+              {fieldErrors.accountPassword && (
+                <p id="engineer-account-password-error" className="text-xs font-medium text-red-600">{fieldErrors.accountPassword}</p>
+              )}
+              <p className="text-xs text-slate-500">{t("engineers.accountPasswordHint")}</p>
+            </div>
+          )}
 
           {selectedAccount && (
             <div className="md:col-span-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
@@ -433,7 +467,7 @@ export default function EngineersPage() {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-sm mb-4">
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "—"}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.phone")}</span><span className="mt-1 block font-medium text-slate-800"><span dir="ltr">{selected.user?.phone || selected.phone || "—"}</span></span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.accountPhone")}</span><span className="mt-1 block font-medium text-slate-800"><span dir="ltr">{selected.user?.phone || selected.phone || "—"}</span></span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.baseSalary")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.baseSalary)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.transportAllowance")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.transportAllowance)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("engineers.commissionRate")}</span><span className="mt-1 block font-medium text-slate-800">{selected.commissionRate}%</span></div>

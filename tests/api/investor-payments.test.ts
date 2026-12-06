@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => {
     requireAuth: vi.fn(),
     requirePageAccess: vi.fn(),
     requireAction: vi.fn(),
+    canPerformAction: vi.fn(),
     db,
     tx,
   };
@@ -36,6 +37,7 @@ vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
   requirePageAccess: mocks.requirePageAccess,
   requireAction: mocks.requireAction,
+  canPerformAction: mocks.canPerformAction,
 }));
 vi.mock("@/lib/api-errors", () => ({
   withApiErrors: (fn: unknown) => fn,
@@ -106,6 +108,10 @@ describe("Investor Payments & Profits APIs", () => {
   });
 
   it("POST /api/investors/[id]/payments posts Treasury PAYMENT linked to investor when negative treasury is explicitly allowed", async () => {
+    // The override is a treasury right, resolved on the server; the request
+    // body cannot grant it to itself.
+    mocks.canPerformAction.mockReturnValue(true);
+    mocks.requireAction.mockResolvedValue({ ...ACTOR, permissions: {} });
     mocks.db.investor.findUnique.mockResolvedValue({
       id: "inv-1",
       name: "محمد شحته",

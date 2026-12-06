@@ -78,6 +78,12 @@ async function GET__raw(
     if (!sale) {
       return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
     }
+    // A direct link to another company's invoice is still a read of that
+    // company's money. The list is filtered by company; the record path has to
+    // answer the same question, or the id in the URL is the whole guard.
+    if (!canActOnCompany(user as CompanyScopedActor, sale.companyId)) {
+      return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
+    }
 
     return NextResponse.json(sale);
   } catch {

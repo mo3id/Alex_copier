@@ -579,7 +579,10 @@
       "active": "Active Engineers",
       "salaries": "Total Salaries",
       "openRequests": "Open Requests"
-    }
+    },
+    "accountPhone": "Account phone",
+    "accountPassword": "Account password (optional)",
+    "accountPasswordHint": "At least 6 characters — leave empty if the engineer does not need a login"
   },
   "investors": {
     "title": "Investors",

@@ -16,7 +16,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { ACTION_KEYS, isActionKey, type ActionKey } from "@/lib/rbac-catalog";
-import { ALL_PAGES, ROLE_PERMISSIONS, isFullAccessRole, type Page, type Role } from "@/lib/permissions";
+import { ALL_PAGES, ROLE_PERMISSIONS, isFullAccessRole, isIrreducibleRole, type Page, type Role } from "@/lib/permissions";
 
 /** How long a resolved role is trusted before it is re-read. */
 export const PERMISSION_CACHE_TTL_MS = 15_000;
@@ -159,8 +159,10 @@ export async function resolvePermissions(input: {
 
 export function canViewPage(perms: ResolvedPermissions | null, page: Page): boolean {
   if (!perms) return false;
-  // Full-access roles are never locked out of a page, whatever the matrix says.
-  if (isFullAccessRole(perms.roleKey)) return true;
+  // Only the general manager bypasses the matrix. Every other role — including
+  // the ones the seed fills with everything — is governed by what the roles
+  // page last saved, which is what makes the page actually work.
+  if (isIrreducibleRole(perms.roleKey)) return true;
   return perms.pages.has(page);
 }
 
@@ -170,7 +172,7 @@ export function canPerformAction(
   action: ActionKey
 ): boolean {
   if (!perms) return false;
-  if (isFullAccessRole(perms.roleKey)) return true;
+  if (isIrreducibleRole(perms.roleKey)) return true;
   // No action means no page, so a hidden page cannot be acted on.
   if (!perms.pages.has(page)) return false;
 
