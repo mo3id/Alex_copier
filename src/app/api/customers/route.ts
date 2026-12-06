@@ -48,13 +48,22 @@ async function GET__raw(request?: Request) {
       });
       return NextResponse.json(light);
     }
+    // The list itself is light: ledgers and payments are per-customer detail and
+    // made the response grow with every customer ever created. Screens that show
+    // a customer's balances or its payment history ask for them explicitly
+    // (`?include=ledgers,payments`), and the customer detail route
+    // (`/api/customers/[id]`) returns them for a single customer.
+    const includeParam = new URL(request?.url ?? "http://localhost/api/customers").searchParams.get("include") ?? "";
+    const wanted = new Set(includeParam.split(",").map((v) => v.trim()).filter(Boolean));
+    const wantsLedgers = wanted.has("ledgers") || wanted.has("all");
+    const wantsPayments = wanted.has("payments") || wanted.has("all");
     const customers = await prisma.customer.findMany({
       where,
       include: {
         locations: true,
-        ledgers: true,
+        ...(wantsLedgers ? { ledgers: true } : {}),
         engineer: { select: { id: true, name: true } },
-        payments: { orderBy: { paymentDate: "desc" }, take: 1 },
+        ...(wantsPayments ? { payments: { orderBy: { paymentDate: "desc" }, take: 1 } } : {}),
       },
       orderBy: { createdAt: "desc" },
     });

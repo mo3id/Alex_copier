@@ -153,7 +153,7 @@ export default function CustomersPage() {
   const fetchCustomers = async () => {
     try {
       const [customersRes, companiesRes, engineersRes] = await Promise.all([
-        fetch("/api/customers", { cache: "no-store" }),
+        fetch("/api/customers?include=ledgers,payments", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/engineers/options", { cache: "no-store" }),
       ]);
