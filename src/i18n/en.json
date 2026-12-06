@@ -1438,7 +1438,10 @@
       "machines": "Machines",
       "spareParts": "Spare Parts",
       "stockQty": "Stock Quantity"
-    }
+    },
+    "compatibleMachines": "Compatible machines",
+    "compatibleHint": "Pick the machines this spare part fits",
+    "noMachinesYet": "No machines registered yet"
   },
   "errors": {
     "EXPENSE_LINKED_TO_VOUCHER": "This expense is linked to a treasury voucher and cannot be edited on its own. Edit the voucher from Treasury.",
