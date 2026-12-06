@@ -67,6 +67,8 @@ export function computeConfirmedCollections(txs: CollectionTxRow[], reversedIds:
 export interface CompanyPerformance {
   id: string;
   name: string;
+  /** The Arabic name when the company has one; screens pick by interface language. */
+  nameAr: string | null;
   sales: number;
   /** Approved returns inside the month, already subtracted from `sales`. */
   returns: number;
@@ -85,6 +87,7 @@ export function buildCompanyPerformance(
     return {
       id: company.id,
       name: company.nameAr || company.name,
+      nameAr: company.nameAr ?? null,
       // Net of trade-in value and of approved returns: a 300 invoice with a 200
       // machine taken back is 100 of sales, and a 50 return makes it 50.
       sales:

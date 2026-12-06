@@ -195,8 +195,8 @@ describe("GET /api/dashboard", () => {
     expect(body.machineStatuses).toEqual({ UNDER_MAINTENANCE: 4, IN_WAREHOUSE: 9, SOLD: 30 });
 
     expect(body.companies).toEqual([
-      { id: "c1", name: "اليكس كوبير", sales: 12345, returns: 0, purchases: 5000, expenses: 1200, collected: 9000, openRequests: 3 },
-      { id: "c2", name: "الخليج كوبير", sales: 0, returns: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
+      { id: "c1", name: "اليكس كوبير", nameAr: "اليكس كوبير", sales: 12345, returns: 0, purchases: 5000, expenses: 1200, collected: 9000, openRequests: 3 },
+      { id: "c2", name: "الخليج كوبير", nameAr: "الخليج كوبير", sales: 0, returns: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
     ]);
 
     expect(body.alerts.map((alert: { kind: string }) => alert.kind)).toEqual([
