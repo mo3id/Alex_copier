@@ -2127,7 +2127,8 @@
       "confirmReject": "Confirm Rejection",
       "toastRejectFailed": "Failed to reject.",
       "toastRejected": "Leave request rejected successfully.",
-      "toastRejectError": "An error occurred while rejecting."
+      "toastRejectError": "An error occurred while rejecting.",
+      "dateRangeInvalid": "End date is before the start date"
     },
     "payroll": {
       "loading": "Loading payroll sheets and runs...",

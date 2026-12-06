@@ -363,6 +363,10 @@ export default function CustomersPage() {
       setForm(emptyForm);
       setEditingId(null);
       setShowForm(false);
+      // The list refreshes itself right away; the broadcast is for the other
+      // screens. Waiting for the debounced auto-refresh left the saved row out
+      // of the table for a few seconds after the success toast.
+      refresh();
       notifyDataChanged(["customers", "sales"]);
       toastSuccess(t("common.savedSuccessfully"));
     } finally {
@@ -399,8 +403,9 @@ export default function CustomersPage() {
       toastError(apiErrorMessage(data, t));
       return;
     }
-    notifyDataChanged(["customers", "sales"]);
     setSelected(null);
+    refresh();
+    notifyDataChanged(["customers", "sales"]);
     toastSuccess(t("common.deletedSuccessfully"));
   };
 

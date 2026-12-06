@@ -57,6 +57,8 @@ export default function LeavesPage() {
   const [rejectReasonInput, setRejectReasonInput] = useState("");
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState("");
+  // A date mistake belongs next to the dates, not at the top of the dialog.
+  const [dateError, setDateError] = useState("");
 
   const [formData, setFormData] = useState({
     employeeId: "",
@@ -118,8 +120,13 @@ export default function LeavesPage() {
     e.preventDefault();
     setFormError("");
 
+    setDateError("");
     if (!formData.employeeId || !formData.startDate || !formData.endDate) {
       setFormError(t("hr.leaves.validFill"));
+      return;
+    }
+    if (formData.endDate < formData.startDate) {
+      setDateError(t("hr.leaves.dateRangeInvalid"));
       return;
     }
 
@@ -531,6 +538,11 @@ export default function LeavesPage() {
                 />
               </div>
             </div>
+            {dateError && (
+              <p className="text-xs font-medium text-rose-600" role="alert">
+                {dateError}
+              </p>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelReason")}</label>

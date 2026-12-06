@@ -2127,7 +2127,8 @@
       "confirmReject": "تأكيد الرفض",
       "toastRejectFailed": "فشل عملية الرفض",
       "toastRejected": "تم رفض طلب الإجازة بنجاح",
-      "toastRejectError": "حدث خطأ في الرفض"
+      "toastRejectError": "حدث خطأ في الرفض",
+      "dateRangeInvalid": "تاريخ النهاية قبل تاريخ البداية"
     },
     "payroll": {
       "loading": "جاري تحميل كشوف الرواتب...",
