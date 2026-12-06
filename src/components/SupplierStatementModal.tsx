@@ -90,7 +90,7 @@ export default function SupplierStatementModal({
       String(e.debit || 0),
       String(e.credit || 0),
       String(e.runningBalance || 0),
-    ]));
+    ]), { columnTypes: ["date", "text", "text", "text", "number", "number", "number"] });
   };
 
   const badgeColor = (docType?: string, debit = 0) => {
