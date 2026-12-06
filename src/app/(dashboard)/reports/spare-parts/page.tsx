@@ -36,7 +36,7 @@ export default function SparePartsMatrixPage() {
       },
       {
         key: "count",
-        header: t("reports.compatibleMachines"),
+        header: t("reports.compatibleCount"),
         align: "end",
         render: (r) => numberFormatter(r.compatibleMachines.length, locale),
         exportValue: (r) => r.compatibleMachines.length,

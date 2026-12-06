@@ -335,7 +335,7 @@ export default function InvestorDistributionPage() {
         0,
       );
       return [
-        { label: t("reports.investorDistribution"), value: numberFormatter(rows.length, locale), accent: "bg-violet-50 text-violet-700" },
+        { label: t("reports.distributionCycles"), value: numberFormatter(rows.length, locale), accent: "bg-violet-50 text-violet-700" },
         { label: t("reports.totalProfit"), value: moneyFormatter(totalProfit, locale), accent: "bg-emerald-50 text-emerald-700" },
         { label: t("reports.amount"), value: moneyFormatter(distributed, locale), accent: "bg-blue-50 text-blue-700" },
       ];

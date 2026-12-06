@@ -1198,7 +1198,9 @@
     "negativeStockEmptyHint": "This list shows items whose balance is below zero. Negative balances are only recorded when selling beyond available stock is enabled in inventory settings.",
     "allReports": "All reports",
     "browseReports": "Pick a report to see its full detail and export it.",
-    "reportsOverview": "Overview"
+    "reportsOverview": "Overview",
+    "compatibleCount": "Compatible machines (count)",
+    "distributionCycles": "Distribution cycles"
   },
   "users": {
     "title": "Users"
@@ -2000,7 +2002,10 @@
       "toastLoadFailed": "Failed to load attendance & fingerprints records.",
       "toastSubmitFailed": "Failed to record attendance.",
       "toastSaved": "Employee fingerprint recorded / updated successfully.",
-      "toastSaveError": "An error occurred while saving."
+      "toastSaveError": "An error occurred while saving.",
+      "deleteConfirm": "Delete this attendance record? This cannot be undone.",
+      "toastDeleteFailed": "Could not delete the record",
+      "toastDeleted": "Record deleted"
     },
     "departments": {
       "loading": "Loading departments and job titles...",

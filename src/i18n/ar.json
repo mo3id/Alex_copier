@@ -1191,7 +1191,9 @@
     "negativeStockEmptyHint": "تعرض هذه القائمة الأصناف التي رصيدها أقل من صفر. تُسجَّل الأرصدة السالبة فقط عندما يكون السماح بالبيع برصيد غير كافٍ مفعّلًا في إعدادات المخزون.",
     "allReports": "كل التقارير",
     "browseReports": "اختر تقريراً لعرض تفاصيله الكاملة وتصديره.",
-    "reportsOverview": "نظرة عامة"
+    "reportsOverview": "نظرة عامة",
+    "compatibleCount": "عدد الأجهزة المتوافقة",
+    "distributionCycles": "عدد دورات التوزيع"
   },
   "users": {
     "title": "المستخدمون"
@@ -2000,7 +2002,10 @@
       "toastLoadFailed": "فشل تحميل سجلات البصمة والحضور",
       "toastSubmitFailed": "فشل تسجيل الحضور",
       "toastSaved": "تم تسجيل / تحديث بصمة الموظف بنجاح",
-      "toastSaveError": "حدث خطأ أثناء الحفظ"
+      "toastSaveError": "حدث خطأ أثناء الحفظ",
+      "deleteConfirm": "هل تريد حذف سجل الحضور؟ لا يمكن التراجع.",
+      "toastDeleteFailed": "تعذر حذف السجل",
+      "toastDeleted": "تم حذف السجل"
     },
     "departments": {
       "loading": "جاري تحميل الأقسام والمسميات الوظيفية...",
