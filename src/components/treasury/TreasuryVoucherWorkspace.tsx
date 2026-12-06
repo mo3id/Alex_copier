@@ -14,12 +14,14 @@ import {
   MoreHorizontal,
   Printer,
   Receipt,
+  RotateCcw,
   Sparkles,
   TrendingUp,
   Truck,
   Users,
   Wallet,
   Wrench,
+  X,
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { formatEgyptDateISO } from "@/lib/datetime";
@@ -101,6 +103,9 @@ interface VoucherTx {
   amount: number;
   transactionDate: string;
   description: string;
+  status?: string;
+  isReversed?: boolean;
+  reversedTransactionId?: string | null;
   treasury?: { id: string; name: string; code: string } | null;
   company?: { id: string; name: string; nameAr?: string | null } | null;
   customer?: { id: string; name: string } | null;
@@ -194,8 +199,13 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
     data: PartyBalanceSummary;
   } | null>(null);
   const [partyBalanceFetchingKey, setPartyBalanceFetchingKey] = useState<string | null>(null);
+  const [reverseTx, setReverseTx] = useState<VoucherTx | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
+  const [reverseError, setReverseError] = useState("");
+  const [reversing, setReversing] = useState(false);
   const voucherRequestIdRef = useRef<string | null>(null);
   const initAppliedRef = useRef(false);
+  const staticLoadedRef = useRef(false);
 
   const pickDefaultTreasuryForCompany = useCallback(
     (cid: string, list: Treasury[]) => {
@@ -214,43 +224,59 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
 
   const fetchData = useCallback(async () => {
     try {
-      const [trRes, coRes, cuRes, suRes, catRes, txRes] = await Promise.all([
+      const dynamicRequests: [Promise<Response>, Promise<Response>] = [
         fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
-        fetch("/api/companies", { cache: "no-store" }),
-        fetch("/api/customers?fields=id,name", { cache: "no-store" }),
-        fetch("/api/suppliers", { cache: "no-store" }),
-        fetch("/api/expense-categories", { cache: "no-store" }),
         fetch(`/api/treasury/transactions?voucherType=${voucherType}&limit=12`, { cache: "no-store" }),
-      ]);
+      ];
 
-      const [trData, coData, cuData, suData, catData, txData] = await Promise.all([
+      if (!staticLoadedRef.current) {
+        const [trRes, txRes, coRes, cuRes, suRes, catRes] = await Promise.all([
+          ...dynamicRequests,
+          fetch("/api/companies", { cache: "no-store" }),
+          fetch("/api/customers?fields=id,name", { cache: "no-store" }),
+          fetch("/api/suppliers", { cache: "no-store" }),
+          fetch("/api/expense-categories", { cache: "no-store" }),
+        ]);
+
+        const [trData, txData, coData, cuData, suData, catData] = await Promise.all([
+          trRes.ok ? trRes.json().catch(() => []) : [],
+          txRes.ok ? txRes.json().catch(() => ({ transactions: [] })) : Promise.resolve({ transactions: [] }),
+          coRes.ok ? coRes.json().catch(() => []) : [],
+          cuRes.ok ? cuRes.json().catch(() => []) : [],
+          suRes.ok ? suRes.json().catch(() => []) : [],
+          catRes.ok ? catRes.json().catch(() => []) : [],
+        ]);
+
+        const treasuriesList: Treasury[] = Array.isArray(trData) ? trData : [];
+        const companiesList: Company[] = Array.isArray(coData) ? coData : [];
+        setAllTreasuries(treasuriesList);
+        setRecentVouchers(Array.isArray(txData?.transactions) ? txData.transactions : []);
+        setCompanies(companiesList);
+        setCustomers(Array.isArray(cuData) ? cuData : []);
+        setSuppliers(Array.isArray(suData) ? suData : []);
+        setExpenseCategories(Array.isArray(catData) ? catData : []);
+        staticLoadedRef.current = true;
+
+        if (!initAppliedRef.current && companiesList.length > 0) {
+          initAppliedRef.current = true;
+          const defaultComp =
+            pickDefaultCompanyId(companiesList) ||
+            treasuriesList.find((tr) => tr.companyId)?.companyId ||
+            "";
+          const defaultTr = pickDefaultTreasuryForCompany(defaultComp, treasuriesList);
+          setFormCompanyId(defaultComp);
+          setFormTreasuryId(defaultTr?.id || "");
+        }
+        return;
+      }
+
+      const [trRes, txRes] = await Promise.all(dynamicRequests);
+      const [trData, txData] = await Promise.all([
         trRes.ok ? trRes.json().catch(() => []) : [],
-        coRes.ok ? coRes.json().catch(() => []) : [],
-        cuRes.ok ? cuRes.json().catch(() => []) : [],
-        suRes.ok ? suRes.json().catch(() => []) : [],
-        catRes.ok ? catRes.json().catch(() => []) : [],
         txRes.ok ? txRes.json().catch(() => ({ transactions: [] })) : Promise.resolve({ transactions: [] }),
       ]);
-
-      const treasuriesList: Treasury[] = Array.isArray(trData) ? trData : [];
-      const companiesList: Company[] = Array.isArray(coData) ? coData : [];
-      setAllTreasuries(treasuriesList);
-      setCompanies(companiesList);
-      setCustomers(Array.isArray(cuData) ? cuData : []);
-      setSuppliers(Array.isArray(suData) ? suData : []);
-      setExpenseCategories(Array.isArray(catData) ? catData : []);
+      setAllTreasuries(Array.isArray(trData) ? trData : []);
       setRecentVouchers(Array.isArray(txData?.transactions) ? txData.transactions : []);
-
-      if (!initAppliedRef.current && companiesList.length > 0) {
-        initAppliedRef.current = true;
-        const defaultComp =
-          pickDefaultCompanyId(companiesList) ||
-          treasuriesList.find((tr) => tr.companyId)?.companyId ||
-          "";
-        const defaultTr = pickDefaultTreasuryForCompany(defaultComp, treasuriesList);
-        setFormCompanyId(defaultComp);
-        setFormTreasuryId(defaultTr?.id || "");
-      }
     } catch {
       toastError("تعذر تحميل بيانات الخزينة");
     } finally {
@@ -594,8 +620,11 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         return;
       }
 
-      const created = data?.transaction ?? data;
-      if (created?.id) setLastCreatedVoucher(created as VoucherTx);
+      const created = (data?.transaction ?? data) as VoucherTx | null;
+      if (created?.id) {
+        setLastCreatedVoucher(created);
+        setRecentVouchers((prev) => [created, ...prev.filter((item) => item.id !== created.id)].slice(0, 12));
+      }
       resetForNextVoucher();
       await fetchData();
       notifyDataChanged([
@@ -617,6 +646,50 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       setErrorMsg("تعذر الاتصال بالخادم أثناء حفظ الإذن");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const submitReverseVoucher = async () => {
+    if (!reverseTx || reversing) return;
+    if (!reverseReason.trim()) {
+      setReverseError("سبب العكس مطلوب");
+      return;
+    }
+    setReverseError("");
+    setReversing(true);
+    try {
+      const res = await fetch(`/api/treasury/transactions/${reverseTx.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reverse", reason: reverseReason.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setReverseError(data?.error || "تعذر عكس الإذن");
+        return;
+      }
+      const reversedId = reverseTx.id;
+      setReverseTx(null);
+      setReverseReason("");
+      setRecentVouchers((prev) =>
+        prev.map((item) => (item.id === reversedId ? { ...item, isReversed: true } : item)),
+      );
+      await fetchData();
+      notifyDataChanged([
+        "treasury",
+        "expenses",
+        "settlements",
+        "customers",
+        "suppliers",
+        "investors",
+        "contracts",
+        "hr",
+      ]);
+      toastSuccess("تم عكس الإذن وتحديث رصيد الخزينة بنجاح");
+    } catch {
+      setReverseError("حدث خطأ أثناء الاتصال بالخادم");
+    } finally {
+      setReversing(false);
     }
   };
 
@@ -1292,38 +1365,133 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
               {recentVouchers.length === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-400">لا توجد أذون مسجلة بعد</p>
               ) : (
-                recentVouchers.map((tx) => (
-                  <div key={tx.id} className="flex items-start justify-between gap-2 py-2.5 text-xs">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-slate-800" dir="ltr">
-                          {tx.voucherNumber}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                          {PARTY_LABELS[tx.partyType] || tx.partyType}
-                        </span>
+                recentVouchers.map((tx) => {
+                  const canReverse =
+                    !tx.isReversed && !tx.reversedTransactionId && (!tx.status || tx.status === "POSTED");
+                  return (
+                    <div key={tx.id} className="flex items-start justify-between gap-2 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono font-bold text-slate-800" dir="ltr">
+                            {tx.voucherNumber}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                            {PARTY_LABELS[tx.partyType] || tx.partyType}
+                          </span>
+                          {tx.isReversed && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                              معكوس
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate font-medium text-slate-700">{partyNameOf(tx)}</p>
+                        <p className="truncate text-[11px] text-slate-400">
+                          {tx.treasury?.name || "—"} · {tx.description}
+                        </p>
                       </div>
-                      <p className="mt-0.5 truncate font-medium text-slate-700">{partyNameOf(tx)}</p>
-                      <p className="truncate text-[11px] text-slate-400">
-                        {tx.treasury?.name || "—"} · {tx.description}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-end">
-                      <p className={`font-bold ${isReceipt ? "text-emerald-700" : "text-rose-700"}`}>
-                        {isReceipt ? "+" : "-"}
-                        {moneyFormatter(tx.amount, locale)}
-                      </p>
-                      <div className="mt-0.5 text-[10px] text-slate-400">
-                        <DateTimeCell value={tx.transactionDate} />
+                      <div className="shrink-0 text-end">
+                        <p className={`font-bold ${isReceipt ? "text-emerald-700" : "text-rose-700"}`}>
+                          {isReceipt ? "+" : "-"}
+                          {moneyFormatter(tx.amount, locale)}
+                        </p>
+                        <div className="mt-0.5 text-[10px] text-slate-400">
+                          <DateTimeCell value={tx.transactionDate} />
+                        </div>
+                        <div className="mt-1 flex items-center justify-end gap-1">
+                          {canReverse && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReverseTx(tx);
+                                setReverseReason("");
+                                setReverseError("");
+                              }}
+                              title="عكس الإذن"
+                              className="inline-flex items-center gap-0.5 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-100"
+                            >
+                              <RotateCcw size={11} />
+                              عكس
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => window.print()}
+                            title="طباعة الإذن"
+                            className="inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
+                          >
+                            <Printer size={11} />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
         </div>
       </div>
+
+      {reverseTx && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`تأكيد عكس الإذن ${reverseTx.voucherNumber}`}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900">
+                تأكيد عكس الإذن {reverseTx.voucherNumber}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setReverseTx(null)}
+                className="text-slate-400 hover:text-slate-600"
+                aria-label="إغلاق"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed text-slate-600">
+              سيتم إنشاء سند عكسي بقيمة {moneyFormatter(reverseTx.amount, locale)} وتعديل رصيد الخزينة وحساب الجهة المرتبطة تلقائياً.
+            </p>
+            {reverseError && (
+              <div className="rounded-xl bg-rose-50 p-2.5 text-xs font-medium text-rose-700">{reverseError}</div>
+            )}
+            <div>
+              <label htmlFor="ws-reverse-reason" className="mb-1 block text-xs font-semibold text-slate-700">
+                سبب العكس (إجباري) *
+              </label>
+              <textarea
+                id="ws-reverse-reason"
+                value={reverseReason}
+                onChange={(e) => setReverseReason(e.target.value)}
+                rows={3}
+                placeholder="اكتب سبب عكس الإذن..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReverseTx(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={submitReverseVoucher}
+                disabled={reversing}
+                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                {reversing ? "جاري العكس..." : "تأكيد العكس"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -169,12 +169,25 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const cached = readCachedPermissions(session?.user?.id);
     if (cached) {
+      // Stale-while-revalidate: render instantly from cache, then verify the server
+      // stamp immediately so any role or permission change applies on first load.
       void Promise.resolve(cached).then((res) => {
         if (cancelled) return;
         stampRef.current = res.stamp;
         setFetched(res.state);
         setLoaded(true);
       });
+      fetch("/api/permissions/stamp", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then(async (body: { stamp?: string } | null) => {
+          if (cancelled || !body?.stamp) return;
+          if (body.stamp !== cached.stamp) {
+            apply(await fetchPermissions());
+          }
+        })
+        .catch(() => {
+          /* keep cached state if offline */
+        });
       return () => {
         cancelled = true;
       };

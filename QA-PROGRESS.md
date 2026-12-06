@@ -197,3 +197,14 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 | T6 expenses list refresh | verified already fixed on main | the save handler updates the row from the response and then awaits fetchData(), so the edited row no longer keeps its old value |
 | T10 Arabic 404 | already fixed on main in round 9 | main already had `(dashboard)/not-found.tsx`; the duplicate was dropped in the cherry-pick |
 | returns-simple failing test | not a real failure on round-10 | it passes on main; the old branch was behind |
+
+## QA round 15 progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Bug 1 — Recent vouchers refresh on `/treasury/receipt` & `/treasury/payment` | done | Split one-time static lookups (`companies`, `customers?fields=id,name`, `suppliers`, `expense-categories`) from dynamic refresh (`treasury` + `treasury/transactions?voucherType=...&limit=12`) and prepended `created` immediately in `TreasuryVoucherWorkspace.tsx` |
+| Bug 2 — Accountant `/api/users` & `/settings/roles` exposure | done | Removed `"ACCOUNTANT"` from `ROLES_ADMIN_ROLES` in `src/lib/permissions.ts` (`GENERAL_MANAGER`, `COMPANY_MANAGER` only) |
+| Bug 3 — Backfill 50 legacy `PurchaseOrder` rows with `orderNumber = null` | stopped (DB approval) | Production DB backfill script cannot be run without explicit owner approval |
+| Bug 4 — Reverse & print actions on `/treasury/receipt` & `/treasury/payment` | done | Added `"عكس"` button + mandatory-reason dialog (`POST /api/treasury/transactions/[id]`) and `"طباعة"` button per row in `TreasuryVoucherWorkspace.tsx` |
+| Bug 5 — 5-minute `sessionStorage` permissions cache delay | done | Switched `PermissionsProvider.tsx` to stale-while-revalidate: renders cached permissions immediately and verifies `/api/permissions/stamp` on load, refetching `/api/permissions/me` on mismatch |
+| Bug 6 — `/api/machines` light payload size | done | Added `?q=` and `?limit=` (capped at 500) support and trimmed light-shape `select` to `{ id, serialNumber, model, currentStatus }` in `src/app/api/machines/route.ts` |

@@ -52,23 +52,38 @@ async function GET__raw(request?: Request) {
       ? { OR: [{ product: { companyId: scopeCompanyId } }, { productId: null }] }
       : undefined;
     const params = new URL(request?.url ?? "http://localhost/api/machines").searchParams;
+    const q = (params.get("q") ?? "").trim();
     const wantsLightShape = params.get("fields")?.startsWith("id,serialNumber");
     if (wantsLightShape) {
+      const requestedLimit = Number(params.get("limit"));
+      const lightWhere = q
+        ? {
+            AND: [
+              ...(scopeWhere ? [scopeWhere] : []),
+              {
+                OR: [
+                  { serialNumber: { contains: q, mode: "insensitive" as const } },
+                  { model: { contains: q, mode: "insensitive" as const } },
+                ],
+              },
+            ],
+          }
+        : scopeWhere;
       const light = await prisma.machine.findMany({
-        where: scopeWhere,
+        where: lightWhere,
         select: {
           id: true,
           serialNumber: true,
           model: true,
-          manufacturer: true,
           currentStatus: true,
-          currentOwnerId: true,
         },
         orderBy: { createdAt: "desc" },
+        ...(Number.isFinite(requestedLimit) && requestedLimit > 0
+          ? { take: Math.min(Math.floor(requestedLimit), 500) }
+          : {}),
       });
       return NextResponse.json(light);
     }
-    const q = (params.get("q") ?? "").trim();
     const statusFilter = (params.get("status") ?? "").trim();
     const wantsPagedList = params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "";
 

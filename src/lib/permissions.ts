@@ -93,7 +93,6 @@ export function isIrreducibleRole(role: string | null | undefined): boolean {
 export const ROLES_ADMIN_ROLES: Role[] = [
   "GENERAL_MANAGER",
   "COMPANY_MANAGER",
-  "ACCOUNTANT",
 ];
 
 export function isRolesAdminRole(role: string | null | undefined): boolean {
