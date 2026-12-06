@@ -434,20 +434,20 @@ export default function EngineersPage() {
             </div>
           )}
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("engineers.baseSalary")}</label>
-            <input type="number" value={form.baseSalary} onChange={(e) => setField("baseSalary", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label className="block text-sm font-medium text-slate-700" htmlFor="engineer-field-1">{t("engineers.baseSalary")}</label>
+            <input id="engineer-field-1" type="number" value={form.baseSalary} onChange={(e) => setField("baseSalary", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("engineers.transportAllowance")}</label>
-            <input type="number" value={form.transportAllowance} onChange={(e) => setField("transportAllowance", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label className="block text-sm font-medium text-slate-700" htmlFor="engineer-field-2">{t("engineers.transportAllowance")}</label>
+            <input id="engineer-field-2" type="number" value={form.transportAllowance} onChange={(e) => setField("transportAllowance", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("engineers.commissionRate")} %</label>
-            <input type="number" value={form.commissionRate} onChange={(e) => setField("commissionRate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label className="block text-sm font-medium text-slate-700" htmlFor="engineer-field-3">{t("engineers.commissionRate")} %</label>
+            <input id="engineer-field-3" type="number" value={form.commissionRate} onChange={(e) => setField("commissionRate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5 md:col-span-2">
-            <label className="block text-sm font-medium text-slate-700">{t("engineers.areas")}</label>
-            <input
+            <label className="block text-sm font-medium text-slate-700" htmlFor="engineer-field-4">{t("engineers.areas")}</label>
+            <input id="engineer-field-4"
               type="text"
               placeholder={locale === "ar" ? "مفصولة بفاصلة" : "comma separated"}
               value={form.areas}
