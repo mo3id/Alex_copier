@@ -25,7 +25,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { hasEnteredContractValues, sumActiveContractValue, sumContractValue } from "@/lib/contract-metrics";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 
 const CONTRACT_TYPE_OPTIONS = [
   { value: "ARCHIVE", label: "ارشيف" },
@@ -143,7 +143,7 @@ const makeBlankContractForm = () => ({
 });
 
 export default function ContractsPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
   const [contracts, setContracts] = useState<Contract[]>([]);
@@ -532,7 +532,7 @@ export default function ContractsPage() {
                         <option key={tr.id} value={tr.id}>
                           {tr.name}
                           {tr.companyId === null ? " (مشتركة)" : ""}
-                          {` — رصيد ${tr.currentBalance.toLocaleString("en-US")} ج.م`}
+                          {` — رصيد ${formatNumberByLocale(tr.currentBalance, locale)} ج.م`}
                         </option>
                       ))}
                   </select>

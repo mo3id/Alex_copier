@@ -23,7 +23,7 @@ import {
   sumCalculatedPayrollNet,
   sumDisbursedPayrollNet,
 } from "@/lib/payroll-status";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 import {
   Banknote,
   Calculator,
@@ -440,7 +440,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
 }
 
 export default function ComprehensivePayrollPage() {
-  const { dir } = useI18n();
+  const { dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { canAct } = usePermissions();
   const canDeleteRun = canAct("hrPayroll", "delete");
@@ -1049,11 +1049,11 @@ export default function ComprehensivePayrollPage() {
       const resolvedTreasuryId = advTreasuryId || pickDefaultTreasuryId(advEmployeeId);
       const resolvedTreasury = treasuries.find((tr) => tr.id === resolvedTreasuryId);
       const treasurySummary = resolvedTreasury
-        ? `${resolvedTreasury.name} (الرصيد: ${resolvedTreasury.currentBalance.toLocaleString("en-US")} ج.م)`
+        ? `${resolvedTreasury.name} (الرصيد: ${formatNumberByLocale(resolvedTreasury.currentBalance, locale)} ج.م)`
         : "الخزينة الافتراضية للشركة";
       const ok = await confirmAction({
         title: editingAdvanceId ? "تأكيد تعديل السلفة" : "تأكيد صرف السلفة",
-        message: `${empName ? `الموظف: ${empName}\n` : ""}المبلغ: ${parsedAmount.toLocaleString("en-US")} ج.م\nسيتم الصرف من: ${treasurySummary}`,
+        message: `${empName ? `الموظف: ${empName}\n` : ""}المبلغ: ${formatNumberByLocale(parsedAmount, locale)} ج.م\nسيتم الصرف من: ${treasurySummary}`,
         confirmLabel: editingAdvanceId ? "تأكيد التعديل" : "تأكيد الصرف",
       });
       if (!ok) return;
@@ -1491,11 +1491,11 @@ export default function ComprehensivePayrollPage() {
           <StatsCards
             columns={5}
             stats={[
-              { label: "إجمالي الكشوفات", value: runs.length.toLocaleString("en-US"), icon: <Banknote size={18} />, tone: "sky" },
-              { label: "المشمولون في آخر شهر", value: latestPeriodEmployeeCount(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")).toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
-              { label: "الموظفون النشطون", value: employees.filter((employee) => employee.status === "ACTIVE").length.toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
-              { label: "إجمالي الأجور المحتسبة", value: `${runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY").reduce((sum, r) => sum + (r.totalGross || 0), 0).toLocaleString("en-US")} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
-              { label: "الصافي المحتسب (مصروف: " + sumDisbursedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")).toLocaleString("en-US") + ")", value: `${sumCalculatedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")).toLocaleString("en-US")} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
+              { label: "إجمالي الكشوفات", value: formatNumberByLocale(runs.length, locale), icon: <Banknote size={18} />, tone: "sky" },
+              { label: "المشمولون في آخر شهر", value: formatNumberByLocale(latestPeriodEmployeeCount(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale), icon: <Users size={18} />, tone: "green" },
+              { label: "الموظفون النشطون", value: formatNumberByLocale(employees.filter((employee) => employee.status === "ACTIVE").length, locale), icon: <Users size={18} />, tone: "green" },
+              { label: "إجمالي الأجور المحتسبة", value: `${formatNumberByLocale(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY").reduce((sum, r) => sum + (r.totalGross || 0), 0), locale)} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
+              { label: "الصافي المحتسب (مصروف: " + formatNumberByLocale(sumDisbursedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale) + ")", value: `${formatNumberByLocale(sumCalculatedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale)} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
             ]}
           />
 
@@ -1532,9 +1532,9 @@ export default function ComprehensivePayrollPage() {
                           )}
                         </td>
                         <td className="p-3 font-medium text-gray-700">{r.employeeCount} موظف</td>
-                        <td className="p-3 font-semibold text-emerald-600">{r.totalGross.toLocaleString("en-US")} ج.م</td>
-                        <td className="p-3 font-semibold text-rose-600">{r.totalDeductions.toLocaleString("en-US")} ج.م</td>
-                        <td className="p-3 font-extrabold text-blue-700">{r.totalNet.toLocaleString("en-US")} ج.م</td>
+                        <td className="p-3 font-semibold text-emerald-600">{formatNumberByLocale(r.totalGross, locale)} ج.م</td>
+                        <td className="p-3 font-semibold text-rose-600">{formatNumberByLocale(r.totalDeductions, locale)} ج.م</td>
+                        <td className="p-3 font-extrabold text-blue-700">{formatNumberByLocale(r.totalNet, locale)} ج.م</td>
                         <td className="p-3">
                           {/* Every run states its status. The cell used to be
                               blank for anything that was not lockable, next to a
@@ -1850,7 +1850,7 @@ export default function ComprehensivePayrollPage() {
                                   <span className="block text-[11px] font-medium text-indigo-700">
                                     توزيع الخصم:{" "}
                                     {(adv as unknown as { Schedules: Array<{ month: number; year: number; amount: number }> }).Schedules
-                                      .map((s) => `${s.month}/${s.year}: ${Number(s.amount).toLocaleString("en-US")} ج.م`)
+                                      .map((s) => `${s.month}/${s.year}: ${formatNumberByLocale(Number(s.amount), locale)} ج.م`)
                                       .join(" | ")}
                                   </span>
                                 )}
@@ -2680,7 +2680,7 @@ export default function ComprehensivePayrollPage() {
                 <p className="font-bold mb-1">سيتم احتساب ({ocPreview.included.length})</p>
                 {ocPreview.included.length === 0 && <p>مفيش موظفين هيتحسبوا.</p>}
                 {ocPreview.included.map((e) => (
-                  <p key={e.id}>{"\u2066"}{e.code}{"\u2069"} - {e.fullNameAr || e.fullName} ({(e.baseSalary || 0).toLocaleString("en-US")} ج.م)</p>
+                  <p key={e.id}>{"\u2066"}{e.code}{"\u2069"} - {e.fullNameAr || e.fullName} ({formatNumberByLocale(e.baseSalary || 0, locale)} ج.م)</p>
                 ))}
               </div>
               {ocPreview.excluded.length > 0 && (
@@ -2730,7 +2730,7 @@ export default function ComprehensivePayrollPage() {
         }));
         const uniqueCompanies = companyOptions.filter((c, i, arr) => arr.findIndex((x) => x.id === c.id) === i);
         const companyName = selectedRunDetails.Company?.nameAr || selectedRunDetails.Company?.name || "";
-        const fmt = (v: unknown) => Number(v ?? 0).toLocaleString("en-US");
+        const fmt = (v: unknown) => formatNumberByLocale(Number(v ?? 0), locale);
         return (
         <FormModal
           open={true}

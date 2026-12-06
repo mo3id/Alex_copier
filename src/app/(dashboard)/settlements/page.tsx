@@ -26,7 +26,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 
 interface Company { id: string; name: string; }
 interface Customer { id: string; name: string; remainingDebt?: number; }
@@ -46,7 +46,7 @@ const STATUS_LABELS: Record<string, string> = { INITIAL: "أولي", VERIFIED: "
 const CAN_VERIFY_ROLES = ["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"];
 
 export default function SettlementsPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   
   const { success: toastSuccess, error: toastError } = useToast();
   const confirmAction = useConfirm();
@@ -128,7 +128,7 @@ export default function SettlementsPage() {
   const handlePostToTreasury = async (s: Settlement) => {
     const ok = await confirmAction({
       title: "ترحيل التسوية للخزينة",
-      message: `هذه التسوية (${s.settlementNumber}) مُعتمدة لكن بلا أثر في الخزينة. سيتم تسجيل ${s.direction === "SUBTRACTION" ? "صرف" : "قبض"} بمبلغ ${s.amount.toLocaleString("en-US")} ج.م في الخزينة الافتراضية للشركة. لن يتغير رصيد العميل. هل تريد المتابعة؟`,
+      message: `هذه التسوية (${s.settlementNumber}) مُعتمدة لكن بلا أثر في الخزينة. سيتم تسجيل ${s.direction === "SUBTRACTION" ? "صرف" : "قبض"} بمبلغ ${formatNumberByLocale(s.amount, locale)} ج.م في الخزينة الافتراضية للشركة. لن يتغير رصيد العميل. هل تريد المتابعة؟`,
       confirmLabel: "ترحيل",
     });
     if (!ok) return;

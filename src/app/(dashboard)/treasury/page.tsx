@@ -5,6 +5,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 import { localizeJournalDescription } from "@/lib/journal-description";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/context";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -642,7 +643,7 @@ export default function TreasuryPage() {
       Number(formAmount) > Number(selectedTr.currentBalance)
     ) {
       setErrorMsg(
-        `رصيد الخزينة (${Number(selectedTr.currentBalance).toLocaleString("en-US")} ج.م) لا يكفي، وهذه الخزينة لا تسمح بالسحب على المكشوف`,
+        `رصيد الخزينة (${formatNumberByLocale(Number(selectedTr.currentBalance), locale)} ج.م) لا يكفي، وهذه الخزينة لا تسمح بالسحب على المكشوف`,
       );
       return;
     }

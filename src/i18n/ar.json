@@ -1942,7 +1942,8 @@
       "detailEmail": "البريد:",
       "detailNationalId": "الرقم القومي:",
       "detailNotRegistered": "غير مسجل",
-      "detailNotes": "ملاحظات:"
+      "detailNotes": "ملاحظات:",
+      "codeInvalid": "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)"
     },
     "attendance": {
       "loading": "جاري تحميل سجل البصمات والحضور...",

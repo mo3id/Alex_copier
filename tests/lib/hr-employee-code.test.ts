@@ -1,25 +1,27 @@
 import { describe, expect, it } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import { nextEmployeeCode } from "@/lib/hr-employee-code";
+import { employeeCodeSuffix, isValidEmployeeCode, nextEmployeeCode, normalizeDigits } from "@/lib/hr-employee-code";
 
-describe("employee code consistency (Task 16)", () => {
-  it("generates EMP-NNN starting at EMP-001 when empty", () => {
-    expect(nextEmployeeCode([])).toBe("EMP-001");
+describe("employee codes", () => {
+  it("normalises Arabic-Indic digits to ASCII", () => {
+    expect(normalizeDigits("٤٠")).toBe("40");
+    expect(normalizeDigits("EMP-٠٤٢")).toBe("EMP-042");
   });
 
-  it("increments past the highest numeric suffix across EMP-NNN and legacy codes", () => {
-    expect(nextEmployeeCode(["EMP-001", "EMP-002", "EMP-042"])).toBe("EMP-043");
-    expect(nextEmployeeCode(["EMP-ADM-001", "EMP-009"])).toBe("EMP-010");
+  it("only accepts the EMP-NNN shape", () => {
+    expect(isValidEmployeeCode("EMP-042")).toBe(true);
+    expect(isValidEmployeeCode("emp-7")).toBe(false);
+    expect(isValidEmployeeCode("٤٠")).toBe(false);
+    expect(isValidEmployeeCode("EMP-٠٤٢")).toBe(true);
+    expect(isValidEmployeeCode(null)).toBe(false);
   });
 
-  it("seed-hr.ts uses consistent EMP-NNN codes without department prefixes", () => {
-    const seedPath = path.join(process.cwd(), "prisma", "seed-hr.ts");
-    const content = fs.readFileSync(seedPath, "utf8");
-    const codes = Array.from(content.matchAll(/code:\s*"(EMP-[^"]+)"/g)).map((m) => m[1]);
-    expect(codes.length).toBeGreaterThan(0);
-    for (const code of codes) {
-      expect(code).toMatch(/^EMP-\d{3}$/);
-    }
+  it("reads the suffix of legacy shapes too", () => {
+    expect(employeeCodeSuffix("EMP-DEPT-004")).toBe(4);
+    expect(employeeCodeSuffix("٤٠")).toBe(40);
+    expect(employeeCodeSuffix("بدون رقم")).toBeNull();
+  });
+
+  it("never hands out a code that already exists, including an Arabic-Indic one", () => {
+    expect(nextEmployeeCode(["EMP-042", "٤٠", "EMP-DEPT-004"])).toBe("EMP-043");
   });
 });

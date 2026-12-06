@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { useCallback, useEffect, useState, useTransition, useMemo } from "react";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -250,10 +251,10 @@ export default function AttendancePage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("hr.attendance.statToday"), value: filteredTodayEmployees.total.toLocaleString("en-US"), icon: <Users size={18} />, tone: "sky" },
-          { label: t("hr.attendance.statPresent"), value: filteredTodayEmployees.present.toLocaleString("en-US"), icon: <UserCheck size={18} />, tone: "green" },
-          { label: t("hr.attendance.statLate"), value: filteredTodayEmployees.late.toLocaleString("en-US"), icon: <Clock3 size={18} />, tone: "amber" },
-          { label: t("hr.attendance.statAbsent"), value: filteredTodayEmployees.absent.toLocaleString("en-US"), icon: <XCircle size={18} />, tone: "rose" },
+          { label: t("hr.attendance.statToday"), value: formatNumberByLocale(filteredTodayEmployees.total, locale), icon: <Users size={18} />, tone: "sky" },
+          { label: t("hr.attendance.statPresent"), value: formatNumberByLocale(filteredTodayEmployees.present, locale), icon: <UserCheck size={18} />, tone: "green" },
+          { label: t("hr.attendance.statLate"), value: formatNumberByLocale(filteredTodayEmployees.late, locale), icon: <Clock3 size={18} />, tone: "amber" },
+          { label: t("hr.attendance.statAbsent"), value: formatNumberByLocale(filteredTodayEmployees.absent, locale), icon: <XCircle size={18} />, tone: "rose" },
         ]}
       />
 

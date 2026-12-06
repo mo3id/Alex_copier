@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useTransition, useMemo } from "react";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -320,10 +321,10 @@ export default function LeavesPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("hr.leaves.statTotal"), value: stats.total.toLocaleString("en-US"), icon: <Calendar size={18} />, tone: "sky" },
-          { label: t("hr.leaves.statPending"), value: stats.pending.toLocaleString("en-US"), icon: <Clock size={18} />, tone: "amber" },
-          { label: t("hr.leaves.statApproved"), value: stats.approved.toLocaleString("en-US"), icon: <CheckCircle2 size={18} />, tone: "green" },
-          { label: t("hr.leaves.statRejected"), value: stats.rejected.toLocaleString("en-US"), icon: <XCircle size={18} />, tone: "rose" },
+          { label: t("hr.leaves.statTotal"), value: formatNumberByLocale(stats.total, locale), icon: <Calendar size={18} />, tone: "sky" },
+          { label: t("hr.leaves.statPending"), value: formatNumberByLocale(stats.pending, locale), icon: <Clock size={18} />, tone: "amber" },
+          { label: t("hr.leaves.statApproved"), value: formatNumberByLocale(stats.approved, locale), icon: <CheckCircle2 size={18} />, tone: "green" },
+          { label: t("hr.leaves.statRejected"), value: formatNumberByLocale(stats.rejected, locale), icon: <XCircle size={18} />, tone: "rose" },
         ]}
       />
 

@@ -1942,7 +1942,8 @@
       "detailEmail": "Email:",
       "detailNationalId": "National ID:",
       "detailNotRegistered": "Not registered",
-      "detailNotes": "Notes:"
+      "detailNotes": "Notes:",
+      "codeInvalid": "Employee code must look like EMP-000 (for example EMP-042)"
     },
     "attendance": {
       "loading": "Loading attendance and fingerprints log...",
