@@ -52,6 +52,22 @@ async function GET__raw(request?: Request) {
       ? { OR: [{ product: { companyId: scopeCompanyId } }, { productId: null }] }
       : undefined;
     const params = new URL(request?.url ?? "http://localhost/api/machines").searchParams;
+    const wantsLightShape = params.get("fields")?.startsWith("id,serialNumber");
+    if (wantsLightShape) {
+      const light = await prisma.machine.findMany({
+        where: scopeWhere,
+        select: {
+          id: true,
+          serialNumber: true,
+          model: true,
+          manufacturer: true,
+          currentStatus: true,
+          currentOwnerId: true,
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      return NextResponse.json(light);
+    }
     const q = (params.get("q") ?? "").trim();
     const statusFilter = (params.get("status") ?? "").trim();
     const wantsPagedList = params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "";

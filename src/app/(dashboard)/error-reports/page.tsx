@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/context";
@@ -7,6 +7,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { getErrorDefinition } from "@/lib/error-catalog";
 import RefreshButton from "@/components/RefreshButton";
 import { CheckCircle2, RotateCcw } from "lucide-react";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface ErrorReport {
   id: string;
@@ -25,6 +26,8 @@ interface ErrorReport {
 export default function ErrorReportsPage() {
   const { t, locale } = useI18n();
   const { success, error: toastError } = useToast();
+  const { canAct } = usePermissions();
+  const canEditReports = canAct("settings", "edit");
   const [reports, setReports] = useState<ErrorReport[]>([]);
   const [filter, setFilter] = useState("NEW");
   const [loading, setLoading] = useState(true);
@@ -34,6 +37,10 @@ export default function ErrorReportsPage() {
     try {
       const res = await fetch(`/api/error-reports?status=${filter}`);
       const data = await res.json();
+      if (res.status === 403) {
+        setReports([]);
+        return;
+      }
       if (!res.ok) {
         toastError(apiErrorMessage(data, t));
         return;
@@ -108,22 +115,26 @@ export default function ErrorReportsPage() {
                 <td className="p-3 font-mono text-xs text-slate-600" dir="ltr">{report.path || "—"}</td>
                 <td className="p-3 text-xs text-slate-600">{new Date(report.createdAt).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")}</td>
                 <td className="p-3">
-                  {report.status === "NEW" ? (
-                    <button
-                      type="button"
-                      onClick={() => setStatus(report.id, "RESOLVED")}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 size={14} /> {t("common.errorInbox.Resolve")}
-                    </button>
+                  {canEditReports ? (
+                    report.status === "NEW" ? (
+                      <button
+                        type="button"
+                        onClick={() => setStatus(report.id, "RESOLVED")}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <CheckCircle2 size={14} /> {t("common.errorInbox.Resolve")}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setStatus(report.id, "NEW")}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      >
+                        <RotateCcw size={14} /> {t("common.errorInbox.Reopen")}
+                      </button>
+                    )
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setStatus(report.id, "NEW")}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                    >
-                      <RotateCcw size={14} /> {t("common.errorInbox.Reopen")}
-                    </button>
+                    <span className="text-xs text-slate-400">—</span>
                   )}
                 </td>
               </tr>

@@ -67,11 +67,15 @@ describe("customers list — light payload", () => {
     expect(include.payments).toBeTruthy();
   });
 
-  it("keeps the id,name dropdown shape free of ledgers and payments", async () => {
-    mocks.prisma.customer.findMany.mockResolvedValue([{ id: "c1", name: "خالد" }]);
+  it("keeps the id,name dropdown shape free of ledgers and payments while returning companyIds", async () => {
+    mocks.prisma.customer.findMany.mockResolvedValue([
+      { id: "c1", name: "خالد", ledgers: [{ companyId: "cmp_1" }] },
+    ]);
     const res = await GET(new Request("http://localhost/api/customers?fields=id,name"));
     const rows = (await res.json()) as Array<Record<string, unknown>>;
     expect(res.status).toBe(200);
-    expect(rows).toEqual([{ id: "c1", name: "خالد" }]);
+    expect(rows).toEqual([{ id: "c1", name: "خالد", companyIds: ["cmp_1"] }]);
+    expect(rows[0]).not.toHaveProperty("ledgers");
+    expect(rows[0]).not.toHaveProperty("payments");
   });
 });

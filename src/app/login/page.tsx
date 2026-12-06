@@ -10,7 +10,9 @@ import PrinterLoader from "@/components/PrinterLoader";
  * Quick-login buttons for seeded/demo accounts.
  * Opt-in only through NEXT_PUBLIC_SHOW_TEST_ACCOUNTS="true".
  */
-const showTestAccounts = process.env.NEXT_PUBLIC_SHOW_TEST_ACCOUNTS === "true";
+const showTestAccounts =
+  process.env.NODE_ENV !== "production" &&
+  process.env.NEXT_PUBLIC_SHOW_TEST_ACCOUNTS === "true";
 
 const testAccounts = [
   { name: "رضا", phone: "01000000001", password: "password123", role: "المدير العام — كل الصلاحيات", color: "bg-purple-100 text-purple-700" },
@@ -178,7 +180,6 @@ export default function LoginPage() {
                       {account.role}
                     </span>
                   </div>
-                  <p className="text-gray-400 text-xs truncate" dir="ltr">{account.phone}</p>
                 </div>
                 <LogIn size={18} className="text-gray-500 group-hover:text-blue-400 transition-colors flex-shrink-0" />
               </button>

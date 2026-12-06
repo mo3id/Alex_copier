@@ -119,7 +119,7 @@ export default function ExpenseCategoriesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: `${t("finance.deleteCategoryConfirm")} ${t("common.deleteConfirm")}` }))) return;
+    if (!(await confirmAction({ message: t("finance.deleteCategoryConfirm") }))) return;
     const res = await fetch(`/api/expense-categories/${id}`, { method: "DELETE" });
     if (res.status === 401) {
       signOut({ callbackUrl: "/login" });

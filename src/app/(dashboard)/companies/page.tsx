@@ -317,8 +317,8 @@ export default function CompaniesPage() {
             ] as const
           ).map(([field, label]) => (
             <div key={field} className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700" htmlFor="company-field-1">{label}</label>
-              <input id="company-field-1"
+              <label className="block text-sm font-medium text-slate-700" htmlFor={`company-field-${field}`}>{label}</label>
+              <input id={`company-field-${field}`}
                 type={field === "email" ? "email" : "text"}
                 value={form[field]}
                 onChange={(e) => setForm({ ...form, [field]: e.target.value })}

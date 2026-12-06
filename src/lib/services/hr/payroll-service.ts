@@ -452,6 +452,24 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   // otherwise be approved and filed. Refuse it while there is still someone to
   // tell.
   if (calculatedItems.length === 0) {
+    if (scope?.type === "EMP") {
+      const targetEmp = await prisma.employee.findUnique({
+        where: { id: scope.id },
+        select: { fullNameAr: true, fullName: true, status: true, hireDate: true },
+      });
+      const label = targetEmp ? (targetEmp.fullNameAr || targetEmp.fullName) : "الموظف المختار";
+      if (!targetEmp) {
+        throw new Error("الموظف المختار غير موجود — لم يتم إنشاء كشف");
+      }
+      if (targetEmp.status !== "ACTIVE") {
+        throw new Error(`الموظف (${label}) حالته غير نشط (${targetEmp.status}) — لم يتم إنشاء كشف`);
+      }
+      if (targetEmp.hireDate && new Date(targetEmp.hireDate) > periodEnd) {
+        const hireStr = new Date(targetEmp.hireDate).toLocaleDateString("ar-EG");
+        throw new Error(`الموظف (${label}) متعيّن في ${hireStr} بعد فترة هذا الشهر — لم يتم إنشاء كشف`);
+      }
+      throw new Error(`الموظف (${label}) غير مستحق لكشف هذا الشهر (قد يكون مصروفاً أو بدون بنود مستحقة) — لم يتم إنشاء كشف`);
+    }
     throw new Error(
       scope
         ? "النطاق المختار لا يحتوي على موظفين مستحقين لهذا الشهر — لم يتم إنشاء كشف"

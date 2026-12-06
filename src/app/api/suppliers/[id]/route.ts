@@ -161,10 +161,19 @@ async function DELETE__raw(
     }
 
     // Check for purchase orders or financial vouchers/payments
+    const linkedOrders = await prisma.purchaseOrder.findMany({
+      where: { supplierId: id },
+      select: { id: true, orderNumber: true, invoiceNumber: true },
+      take: 3,
+      orderBy: { createdAt: "desc" },
+    });
     const poCount = await prisma.purchaseOrder.count({ where: { supplierId: id } });
     if (poCount > 0) {
+      const refs = linkedOrders
+        .map((o) => o.orderNumber || o.invoiceNumber || `PO-${o.id.slice(-8).toUpperCase()}`)
+        .join("، ");
       return NextResponse.json(
-        { error: `لا يمكن حذف المورد لأنه مرتبط بـ ${poCount} أمر شراء`, code: "HAS_PURCHASE_ORDERS" },
+        { error: `لا يمكن حذف المورد لأنه مرتبط بـ ${poCount} أمر شراء (${refs})`, code: "HAS_PURCHASE_ORDERS" },
         { status: 400 }
       );
     }

@@ -42,6 +42,61 @@ const PermissionsContext = createContext<PermissionsContextValue>({
 
 /** How often to ask whether the matrix moved. Cheap: one small JSON response. */
 const POLL_MS = 20_000;
+const PERM_CACHE_TTL_MS = 5 * 60_000;
+
+interface CachedPermsPayload {
+  userId: string;
+  stamp: string | null;
+  roleKey: string;
+  isSystem: boolean;
+  pages: string[];
+  actions: string[];
+  cachedAt: number;
+}
+
+function readCachedPermissions(userId?: string): FetchResult | null {
+  if (!userId || typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`erp_perm_cache_v1_${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedPermsPayload;
+    if (parsed.userId !== userId) return null;
+    if (Date.now() - parsed.cachedAt > PERM_CACHE_TTL_MS) return null;
+    return {
+      stamp: parsed.stamp,
+      state: {
+        roleKey: parsed.roleKey,
+        isSystem: parsed.isSystem,
+        pages: new Set(parsed.pages),
+        actions: new Set(parsed.actions),
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedPermissions(userId: string | undefined, result: FetchResult | null) {
+  if (!userId || typeof window === "undefined") return;
+  try {
+    if (!result || !result.state.roleKey) {
+      window.sessionStorage.removeItem(`erp_perm_cache_v1_${userId}`);
+      return;
+    }
+    const payload: CachedPermsPayload = {
+      userId,
+      stamp: result.stamp,
+      roleKey: result.state.roleKey,
+      isSystem: result.state.isSystem,
+      pages: [...result.state.pages],
+      actions: [...result.state.actions],
+      cachedAt: Date.now(),
+    };
+    window.sessionStorage.setItem(`erp_perm_cache_v1_${userId}`, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
 
 interface FetchResult {
   state: PermissionState;
@@ -91,7 +146,8 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     stampRef.current = result.stamp;
     setFetched(result.state);
     setLoaded(true);
-  }, []);
+    writeCachedPermissions(session?.user?.id, result);
+  }, [session?.user?.id]);
 
   const load = useCallback(async () => {
     try {
@@ -111,6 +167,18 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (status !== "authenticated") return;
     let cancelled = false;
+    const cached = readCachedPermissions(session?.user?.id);
+    if (cached) {
+      void Promise.resolve(cached).then((res) => {
+        if (cancelled) return;
+        stampRef.current = res.stamp;
+        setFetched(res.state);
+        setLoaded(true);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     // The setState calls live in the continuation, not the effect body.
     fetchPermissions()
       .then((result) => {

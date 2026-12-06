@@ -125,6 +125,36 @@ Known failing test on base (not from this branch): `tests/api/returns-simple.tes
 | R9-11 `/hr/payroll` Arabic bonuses/penalties tabs | done | Removed `(Bonuses)` and `(Penalties)` from sub-tab labels in `src/app/(dashboard)/hr/payroll/page.tsx` | pass | pass | pass | pass |
 | R9-12 Arabic 404 page inside `(dashboard)` | done | Added `src/app/(dashboard)/not-found.tsx` with Arabic 404 message and `"الرجوع إلى لوحة التحكم"` link while keeping sidebar & header | pass | pass | pass | pass |
 
+---
+
+## QA round 14 progress (Merged report execution on `main`)
+
+| Task | Status | Notes | tsc | Lint | Tests | Build |
+|---|---|---|---|---|---|---|
+| W3 (`واقف 1`) Empty customer dropdown in `/sales` & 5 screens | done | `/api/customers?fields=id,name` now returns `companyIds` (plus optional `?company=`); `customersForCompany` reads `companyIds` or `ledgers` | pass | pass | pass | pass |
+| W4 (`واقف 2`) Demo quick-login exposure on `/login` | done | Gated `showTestAccounts` by `NODE_ENV !== "production" && NEXT_PUBLIC_SHOW_TEST_ACCOUNTS === "true"` and removed phone display from cards | pass | pass | pass | pass |
+| Bug 3 (`64`) CASH draft purchase marked PAID | done | `normalizePurchasePayment` keeps `DRAFT`/`CANCELLED` orders as `paidAmount: 0, paymentStatus: "PENDING"` until received/paid | pass | pass | pass | pass |
+| Bug 4 (`65`) Missing company treasury falls back to shared | done | Removed `companyId: null` fallback in `ensureDefaultTreasury` so each company gets its own `MAIN` treasury | pass | pass | pass | pass |
+| Bug 5 (`72`) Negative company sales on dashboard | done | Clamped company `sales` and `netSalesTotal` at `>= 0` in `buildCompanyPerformance` and `/api/dashboard` | pass | pass | pass | pass |
+| Bug 6 (`12`) `dashboard.returnsTotal` raw key | done | Added `dashboard.returnsTotal` to `src/i18n/ar.json` and `src/i18n/en.json` | pass | pass | pass | pass |
+| Bug 7 (`66`) Search by purchase order number | done | Added `orderNumber`, `invoiceNumber`, and `id` matching in `/purchases` filter | pass | pass | pass | pass |
+| Bug 8 (`67`) Accountant draft cancellation & supplier delete reason | done | Added `"إلغاء"` button on `DRAFT` orders for `purchases:edit`; `DELETE /api/suppliers/[id]` lists linked PO numbers | pass | pass | pass | pass |
+| Bug 9 (`68`) PO number mismatch in treasury voucher | done | Forwarded `orderNumber: created.orderNumber` to `syncPurchasePayment` in `POST /api/purchases` | pass | pass | pass | pass |
+| Bug 11 (`33`) Title counts glued to title | done | Added explicit space before count `span` on `/customers`, `/suppliers`, `/expenses` | pass | pass | pass | pass |
+| Bug 12/13/79 (`23/24/79`) Locale-aware numerals in HR & `/trade-ins` | done | Wired `formatNumberByLocale` in `/hr`, `/hr/attendance`, `/hr/leaves`, `/trade-ins` | pass | pass | pass | pass |
+| Bug 14 (`35`) Truncated company name in product tiers | done | Fixed `"شركة قطاعي"` -> `"شركة القطاعي"` in `src/app/(dashboard)/products/page.tsx` | pass | pass | pass | pass |
+| Bug 16 (`76`) Spare parts report columns | done | Updated `loadSparePartMatrix` & `/reports/spare-parts` to display `name`, `sku`, `stockQty`, `purchasePrice` | pass | pass | pass | pass |
+| Bug 17 (`77`) Permanent 403 banner on `/error-reports` | done | Gated action buttons with `canAct("errorReports", "edit")` and suppressed 403 error toast on read | pass | pass | pass | pass |
+| Bug 18 (`78`) Empty treasury column in `/expenses` | done | Loaded `treasuryTransaction.treasury` in `/api/expenses` and rendered `"بدون سند"` fallback | pass | pass | pass | pass |
+| Bug 19 (`70`) Treasury modals accessibility | done | Added `role="dialog"`, `aria-modal="true"`, `aria-label`, and `htmlFor` in `treasury/page.tsx` | pass | pass | pass | pass |
+| Bug 20 (`52`) Duplicate field IDs in product & company modals | done | Replaced static `product-field-7` & `company-field-1` inside `.map()` loops with unique per-field IDs | pass | pass | pass | pass |
+| Bug 21 (`71`) Dialogs defaulting to newest test company | done | Added `pickDefaultCompanyId` in `src/lib/default-company.ts` and applied in `/hr/employees` and `/treasury` | pass | pass | pass | pass |
+| Bug 23 (`69`) Duplicate delete confirmation in expense categories | done | Removed concatenated `common.deleteConfirm` in `expenses/categories/page.tsx` | pass | pass | pass | pass |
+| Bug 25/26 (`40/61`) Machines dropdown payload & permissions cache | done | Added `/api/machines?fields=id,serialNumber,model` light shape for `/contracts` + 5-min `sessionStorage` cache in `PermissionsProvider` | pass | pass | pass | pass |
+| Bug 31 (`11`) Expiring contracts 42 vs 44 mismatch | done | Unified 30-day window + `startDate <= now` via `expiringContractWhere` across `/api/dashboard` and `/api/contracts` | pass | pass | pass | pass |
+| Bug 32 (`10`) Payroll empty-scope rejection reason | done | Enhanced `EMP` empty-scope error in `payroll-service.ts` to explain inactive status or future `hireDate` | pass | pass | pass | pass |
+| Bug 53 (`53`) Employee delete dialog naming | done | Included employee name and code in `/hr/employees` delete confirmation | pass | pass | pass | pass |
+
 
 ## QA round 10 (review of the round-10 list)
 

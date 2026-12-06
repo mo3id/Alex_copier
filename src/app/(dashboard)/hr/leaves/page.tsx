@@ -392,7 +392,7 @@ export default function LeavesPage() {
                     </td>
                     <td className="p-3">
                       <span className="font-extrabold text-blue-700 bg-blue-50 px-2.5 py-1 rounded whitespace-nowrap">
-                        {l.daysCount} {t("hr.leaves.day")}
+                        {formatNumberByLocale(l.daysCount, locale)} {t("hr.leaves.day")}
                       </span>
                     </td>
                     <td className="p-3 text-gray-600 max-w-xs truncate">

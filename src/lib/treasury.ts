@@ -70,12 +70,7 @@ export async function ensureDefaultTreasury(tx: PrismaTx, companyId: string) {
   });
   if (firstActive) return firstActive;
 
-  const sharedActive = await tx.treasury.findFirst({
-    where: { companyId: null, isActive: true },
-    orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-  });
-  if (sharedActive) return sharedActive;
-
+  // Never fall back to a shared (companyId: null) treasury: each company must use its own treasury.
   return tx.treasury.upsert({
     where: { companyId_code: { companyId, code: "MAIN" } },
     create: {

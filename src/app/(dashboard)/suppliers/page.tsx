@@ -306,8 +306,8 @@ export default function SuppliersPage() {
         <div>
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
-            {t("suppliers.title")}
-            <span className="ms-2 text-sm font-medium text-gray-400">({filtered.length})</span>
+            {t("suppliers.title")}{" "}
+            <span className="ms-1 text-sm font-medium text-gray-400">({filtered.length})</span>
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">

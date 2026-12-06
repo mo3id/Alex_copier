@@ -400,6 +400,9 @@ export async function loadInvestorDistribution(): Promise<InvestorDistributionRo
 export interface SparePartRow {
   id: string;
   name: string;
+  sku: string | null;
+  purchasePrice: number;
+  stockQty: number;
   compatibleMachines: string[];
 }
 
@@ -409,9 +412,9 @@ export async function loadSparePartMatrix(): Promise<SparePartRow[]> {
     select: {
       id: true,
       name: true,
-      sparePartCompatibilities: {
-        select: { machineModel: { select: { name: true } } },
-      },
+      sku: true,
+      purchasePrice: true,
+      inventoryItems: { select: { quantity: true } },
     },
     orderBy: { name: "asc" },
   });
@@ -419,7 +422,10 @@ export async function loadSparePartMatrix(): Promise<SparePartRow[]> {
   return parts.map((part) => ({
     id: part.id,
     name: part.name,
-    compatibleMachines: part.sparePartCompatibilities.map((compat) => compat.machineModel.name),
+    sku: part.sku ?? null,
+    purchasePrice: Number(part.purchasePrice ?? 0),
+    stockQty: (part.inventoryItems ?? []).reduce((sum, item) => sum + Number(item.quantity ?? 0), 0),
+    compatibleMachines: [],
   }));
 }
 

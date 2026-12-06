@@ -17,6 +17,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { isValidEmployeeCode, nextEmployeeCode, normalizeDigits } from "@/lib/hr-employee-code";
+import { pickDefaultCompanyId } from "@/lib/default-company";
 import { Plus, Eye, Pencil, Trash2, Users, UserCheck, Wallet, Briefcase } from "lucide-react";
 
 interface JobTitle { id: string; title: string; titleAr?: string | null; }
@@ -163,7 +164,7 @@ function EmployeesContent() {
       baseSalary: "0",
       jobTitleId: jobTitles[0]?.id || "",
       shiftId: "",
-      companyId: companyFilter || companies[0]?.id || "",
+      companyId: pickDefaultCompanyId(companies, companyFilter),
       notes: "",
     });
     setShowModal(true);
@@ -256,15 +257,16 @@ function EmployeesContent() {
     });
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (emp: Employee) => {
+    const empLabel = emp.fullNameAr || emp.fullName;
     const ok = await confirmAction({
       title: t("hr.employees.deleteTitle"),
-      message: t("hr.employees.deleteConfirm"),
+      message: `${t("hr.employees.deleteConfirm")} — ${empLabel} (${emp.code})`,
     });
     if (!ok) return;
 
     try {
-      const res = await fetch(`/api/hr/employees/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/hr/employees/${emp.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error(t("hr.employees.toastDeleteFailed"));
       toastSuccess(t("hr.employees.toastDeleted"));
       setFetchingEmployees(true);
@@ -487,7 +489,7 @@ function EmployeesContent() {
                           <Pencil size={18} />
                         </button>
                         <button
-                          onClick={() => handleDelete(emp.id)}
+                          onClick={() => handleDelete(emp)}
                           className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                           title={t("hr.employees.actionDelete")}
                         >

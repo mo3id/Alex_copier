@@ -42,9 +42,15 @@ function normalizePurchasePayment(input: {
   paymentMethod?: unknown;
   paidAmount?: unknown;
   total: number;
+  status?: unknown;
 }): { paymentMethod: "CASH" | "CREDIT" | "INSTALLMENT" | "MIXED"; paymentStatus: "PENDING" | "PARTIAL" | "PAID"; paidAmount: number } {
   const rawMethod = typeof input.paymentMethod === "string" ? input.paymentMethod.trim().toUpperCase() : "";
   const paymentMethod = (PAYMENT_METHOD_VALUES.has(rawMethod) ? rawMethod : "CASH") as "CASH" | "CREDIT" | "INSTALLMENT" | "MIXED";
+  const orderStatus = typeof input.status === "string" ? input.status.trim().toUpperCase() : "DRAFT";
+  // Draft or cancelled orders have no posted treasury disbursement yet, so they must stay PENDING/0.
+  if (orderStatus === "DRAFT" || orderStatus === "CANCELLED") {
+    return { paymentMethod, paymentStatus: "PENDING", paidAmount: 0 };
+  }
   const total = Number.isFinite(input.total) && input.total >= 0 ? input.total : 0;
   const provided = input.paidAmount !== undefined && input.paidAmount !== null && input.paidAmount !== "";
   let paidAmountRaw = provided ? Number(input.paidAmount) : NaN;
@@ -151,7 +157,12 @@ async function POST__raw(request: Request) {
       if (existingByRequest) return NextResponse.json(existingByRequest, { status: 200 });
     }
 
-    const payment = normalizePurchasePayment({ paymentMethod: rawPaymentMethod, paidAmount: rawPaidAmount, total });
+    const payment = normalizePurchasePayment({
+      paymentMethod: rawPaymentMethod,
+      paidAmount: rawPaidAmount,
+      total,
+      status: data.status,
+    });
 
     const purchaseOrder = await prisma.$transaction(async (tx) => {
       // Sequential PO-YYYY-NNNNNN per company (older orders keep their numbers).
@@ -206,6 +217,7 @@ async function POST__raw(request: Request) {
             companyId: created.companyId,
             orderDate: created.orderDate,
             invoiceNumber: created.invoiceNumber,
+            orderNumber: created.orderNumber,
             total: created.total,
             paymentMethod: created.paymentMethod || "CASH",
             paidAmount: created.paidAmount,

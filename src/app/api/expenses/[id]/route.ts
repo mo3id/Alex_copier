@@ -22,6 +22,7 @@ const expenseInclude = {
       isDeleted: true,
       status: true,
       reversedTransactionId: true,
+      treasury: { select: { id: true, name: true, code: true } },
     },
   },
 } as const;

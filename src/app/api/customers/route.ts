@@ -71,21 +71,39 @@ async function GET__raw(request?: Request) {
     // A dropdown only needs the id and the name. Eight screens were pulling the
     // whole customer list (with ledgers and payments) just to fill a select, so
     // they can ask for the light shape instead.
-    const wantsLightShape = new URL(request?.url ?? "http://localhost/api/customers").searchParams.get("fields") === "id,name";
+    const requestUrl = new URL(request?.url ?? "http://localhost/api/customers");
+    const params = requestUrl.searchParams;
+    const companyTab = (params.get("company") ?? "").trim();
+    const wantsLightShape = params.get("fields") === "id,name";
     if (wantsLightShape) {
+      const lightWhere =
+        companyTab === "__no_company__"
+          ? { ...(where ?? {}), ledgers: { none: {} } }
+          : companyTab
+            ? { ...(where ?? {}), ledgers: { some: { companyId: companyTab } } }
+            : where;
       const light = await prisma.customer.findMany({
-        where,
-        select: { id: true, name: true },
+        where: lightWhere,
+        select: {
+          id: true,
+          name: true,
+          ledgers: { select: { companyId: true } },
+        },
         orderBy: { name: "asc" },
       });
-      return NextResponse.json(light);
+      return NextResponse.json(
+        light.map((c) => ({
+          id: c.id,
+          name: c.name,
+          companyIds: [...new Set((c.ledgers ?? []).map((l) => l.companyId).filter(Boolean))],
+        })),
+      );
     }
     // The list itself is light: ledgers and payments are per-customer detail and
     // made the response grow with every customer ever created. Screens that show
     // a customer's balances or its payment history ask for them explicitly
     // (`?include=ledgers,payments`), and the customer detail route
     // (`/api/customers/[id]`) returns them for a single customer.
-    const params = new URL(request?.url ?? "http://localhost/api/customers").searchParams;
     const includeParam = params.get("include") ?? "";
     const wanted = new Set(includeParam.split(",").map((v) => v.trim()).filter(Boolean));
     const wantsLedgers = wanted.has("ledgers") || wanted.has("all");
@@ -96,7 +114,6 @@ async function GET__raw(request?: Request) {
     // gets the whole list, the way the other screens and the reports expect.
     const q = (params.get("q") ?? "").trim();
     const typeFilter = (params.get("type") ?? "").trim();
-    const companyTab = (params.get("company") ?? "").trim();
     const wantsPagedList =
       params.has("page") || params.has("pageSize") || q !== "" || typeFilter !== "" || companyTab !== "";
 

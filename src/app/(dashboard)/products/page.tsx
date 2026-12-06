@@ -51,7 +51,7 @@ const PRICE_TIER_OPTIONS = [
   { key: "newCustomer", label: "عميل جديد" },
   { key: "jumlaMachines", label: "شركة جملة آلات" },
   { key: "jumlaParts", label: "شركة جملة قطع غيار" },
-  { key: "sectori", label: "شركة قطاعي" },
+  { key: "sectori", label: "شركة القطاعي" },
   { key: "engineer", label: "مهندس" },
 ] as const;
 
@@ -421,8 +421,8 @@ export default function ProductsPage() {
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {PRICE_TIER_OPTIONS.map(({ key, label }) => (
                   <div key={key} className="space-y-1.5">
-                    <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor="product-field-7">{label}</label>
-                    <input id="product-field-7" type="number" min="0" step="0.01" value={form.pricingTiers[key] ?? ""} onChange={(e) => setForm({ ...form, pricingTiers: { ...form.pricingTiers, [key]: e.target.value } })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor={`product-tier-${key}`}>{label}</label>
+                    <input id={`product-tier-${key}`} type="number" min="0" step="0.01" value={form.pricingTiers[key] ?? ""} onChange={(e) => setForm({ ...form, pricingTiers: { ...form.pricingTiers, [key]: e.target.value } })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                   </div>
                 ))}
               </div>

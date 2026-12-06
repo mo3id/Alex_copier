@@ -3,35 +3,51 @@
 import { useCallback } from "react";
 import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
-import { numberFormatter } from "@/components/reports/format";
+import { moneyFormatter, numberFormatter } from "@/components/reports/format";
 
 interface Row {
   id: string;
   name: string;
+  sku: string | null;
+  purchasePrice: number;
+  stockQty: number;
 }
 
-/**
- * Spare parts, by name only.
- *
- * The compatibility matrix that used to live here was never asked for by the
- * client, so the column, its filters and its "no compatibility recorded" cells
- * are gone. The compatibility table and any rows already in it are untouched;
- * this screen just does not show them.
- */
 export default function SparePartsListPage() {
   const { t, locale } = useI18n();
 
   const columns = useCallback(
     (): ReportColumn<Row>[] => [
       { key: "name", header: t("reports.sparePart"), render: (r) => r.name, exportValue: (r) => r.name },
+      { key: "sku", header: "SKU", render: (r) => r.sku || "—", exportValue: (r) => r.sku || "" },
+      {
+        key: "stockQty",
+        header: locale === "ar" ? "الرصيد بالمخزون" : "Stock Qty",
+        render: (r) => numberFormatter(r.stockQty, locale),
+        exportValue: (r) => r.stockQty,
+      },
+      {
+        key: "purchasePrice",
+        header: locale === "ar" ? "سعر الشراء" : "Purchase Price",
+        render: (r) => moneyFormatter(r.purchasePrice, locale),
+        exportValue: (r) => r.purchasePrice,
+      },
     ],
-    [t],
+    [t, locale],
   );
 
   const summary = useCallback(
-    (rows: Row[]): ReportSummaryCard[] => [
-      { label: t("reports.sparePart"), value: numberFormatter(rows.length, locale), accent: "bg-blue-50 text-blue-700" },
-    ],
+    (rows: Row[]): ReportSummaryCard[] => {
+      const totalStock = rows.reduce((sum, r) => sum + Number(r.stockQty || 0), 0);
+      return [
+        { label: t("reports.sparePart"), value: numberFormatter(rows.length, locale), accent: "bg-blue-50 text-blue-700" },
+        {
+          label: locale === "ar" ? "إجمالي الوحدات بالمخزون" : "Total Stock Units",
+          value: numberFormatter(totalStock, locale),
+          accent: "bg-emerald-50 text-emerald-700",
+        },
+      ];
+    },
     [t, locale],
   );
 
@@ -39,12 +55,12 @@ export default function SparePartsListPage() {
     <ReportView<Row>
       endpoint="/api/reports/spare-parts"
       title={t("reports.sparePartsMatrix")}
-      filename="spare-parts-matrix"
+      filename="spare-parts-list"
       columns={columns}
       summary={summary}
-      refreshDeps={["products"]}
-      searchPlaceholder={`${t("common.search")} ${t("reports.sparePart")}...`}
-      searchFields={(r) => [r.name]}
+      refreshDeps={["products", "inventory"]}
+      searchPlaceholder={`${t("common.search")} ${t("reports.sparePart")} / SKU...`}
+      searchFields={(r) => [r.name, r.sku || ""]}
     />
   );
 }

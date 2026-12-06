@@ -355,7 +355,7 @@ export default function AttendancePage() {
                       <span dir="ltr">{formatTime(rec.lastOut)}</span>
                     </td>
                     <td className="p-3 text-gray-900 font-semibold">
-                      {Number.isFinite(rec.workedMinutes) && (rec.workedMinutes ?? 0) > 0 ? `${((rec.workedMinutes ?? 0) / 60).toFixed(1)} ${t("hr.attendance.hours")}` : "—"}
+                      {Number.isFinite(rec.workedMinutes) && (rec.workedMinutes ?? 0) > 0 ? `${formatNumberByLocale(((rec.workedMinutes ?? 0) / 60), locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${t("hr.attendance.hours")}` : "—"}
                     </td>
                     <td className="p-3">
                       {rec.lateMinutes > 0 ? (

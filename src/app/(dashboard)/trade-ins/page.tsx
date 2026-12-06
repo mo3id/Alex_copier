@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/context";
+import { formatNumberByLocale } from "@/lib/format-number";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -100,7 +101,7 @@ function typeLabel(t: (key: string) => string, productType: string): string {
 }
 
 export default function TradeInsPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
 
@@ -255,7 +256,7 @@ export default function TradeInsPage() {
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
             <Package size={13} className="shrink-0" />
-            {filtered.length} {t("tradeIns.itemsUnit")}
+            {formatNumberByLocale(filtered.length, locale)} {t("tradeIns.itemsUnit")}
           </span>
         </div>
       </div>

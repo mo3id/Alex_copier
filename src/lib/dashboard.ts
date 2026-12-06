@@ -2,6 +2,21 @@ export const OPEN_REQUEST_STATUSES = ["NEW", "ASSIGNED", "VISITED", "NOT_RESOLVE
 
 export const CONTRACT_EXPIRY_WINDOW_DAYS = 30;
 
+/**
+ * Single source of truth for "contracts expiring within 30 days" shared across
+ * the dashboard alert counter, the contracts page KPI card, and the `?filter=expiring` view.
+ */
+export function expiringContractWhere(now: Date) {
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const expiryLimit = new Date(todayStart.getTime() + CONTRACT_EXPIRY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+  return {
+    status: "ACTIVE" as const,
+    startDate: { lte: now },
+    endDate: { gte: todayStart, lte: expiryLimit },
+  };
+}
+
 export interface CompanyRecord {
   id: string;
   name: string;
@@ -88,12 +103,14 @@ export function buildCompanyPerformance(
       id: company.id,
       name: company.nameAr || company.name,
       nameAr: company.nameAr ?? null,
-      // Net of trade-in value and of approved returns: a 300 invoice with a 200
-      // machine taken back is 100 of sales, and a 50 return makes it 50.
-      sales:
+      // Net of trade-in value and of approved returns, clamped at 0 so an
+      // unlinked/orphan return never produces negative company sales on the KPI table.
+      sales: Math.max(
+        0,
         (finance?.sales._sum.total ?? 0) -
-        (finance?.sales._sum.tradeInTotal ?? 0) -
-        (finance?.returns ?? 0),
+          (finance?.sales._sum.tradeInTotal ?? 0) -
+          (finance?.returns ?? 0),
+      ),
       returns: finance?.returns ?? 0,
       purchases: finance?.purchases._sum.total ?? 0,
       expenses: finance?.expenses._sum.amount ?? 0,

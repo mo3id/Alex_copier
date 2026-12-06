@@ -37,7 +37,7 @@ interface Expense {
   payer?: { id: string; name?: string | null };
   expenseCategory?: { id: string; name: string } | null;
   treasury?: { id: string; name: string } | null;
-  treasuryTransaction?: { id: string; partyType: string; investorId: string | null; isDeleted?: boolean; status?: string } | null;
+  treasuryTransaction?: { id: string; partyType: string; investorId: string | null; isDeleted?: boolean; status?: string; treasury?: { id: string; name: string; code: string } | null } | null;
 }
 interface TreasuryOpt { id: string; name: string; companyId: string | null; isDefault?: boolean; }
 interface InvestorOpt { id: string; name: string; companyId: string | null; }
@@ -455,8 +455,8 @@ export default function FinancePage() {
           <div>
             <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
             <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
-              {t("finance.expenses")}
-              <span className="ms-2 text-sm font-medium text-gray-400">({filtered.length})</span>
+              {t("finance.expenses")}{" "}
+              <span className="ms-1 text-sm font-medium text-gray-400">({filtered.length})</span>
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -784,7 +784,7 @@ export default function FinancePage() {
                       <td className="px-4 py-3 text-sm">{expense.company?.name || "—"}</td>
                       <td className="px-4 py-3 text-sm">{formatNumberAr(expense.amount)}</td>
                       <td className="px-4 py-3 text-sm">
-                        {expense.treasury?.name || "—"}
+                        {expense.treasury?.name || expense.treasuryTransaction?.treasury?.name || "بدون سند"}
                         {expense.treasuryTransaction?.partyType === "INVESTOR" && (
                           <span className="ms-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-700">مستثمر</span>
                         )}

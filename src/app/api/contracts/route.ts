@@ -8,6 +8,7 @@ import { nextContractNumber } from "@/lib/contract-number";
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { expiringContractWhere } from "@/lib/dashboard";
 
 /**
  * Arabic type labels the contracts screen has always searched on. A search for
@@ -89,7 +90,6 @@ async function GET__raw(request?: Request) {
     }
 
     const now = new Date();
-    const soon = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
     const and: Prisma.ContractWhereInput[] = [];
     if (typeFilter) and.push({ contractType: typeFilter as ContractType });
     // "لم يبدأ" is not a stored status: it is an active contract whose start date
@@ -97,7 +97,7 @@ async function GET__raw(request?: Request) {
     if (statusFilter === "NOT_STARTED") and.push({ status: "ACTIVE", startDate: { gt: now } });
     else if (statusFilter) and.push({ status: statusFilter as Prisma.ContractWhereInput["status"] });
     if (quickFilter === "expired") and.push({ status: "ACTIVE", endDate: { lt: now } });
-    if (quickFilter === "expiring") and.push({ status: "ACTIVE", endDate: { gte: now, lte: soon } });
+    if (quickFilter === "expiring") and.push(expiringContractWhere(now));
     if (q) {
       const matchedTypes = Object.entries(SEARCHABLE_TYPE_LABELS)
         .filter(([, label]) => label.includes(q))
@@ -136,7 +136,7 @@ async function GET__raw(request?: Request) {
       prisma.contract.count({ where: activeWhere }),
       prisma.contract.aggregate({ where: { AND: [where, { status: "ACTIVE" }] }, _sum: { value: true } }),
       prisma.contract.count({
-        where: { AND: [where, { status: "ACTIVE", startDate: { lte: now }, endDate: { gte: now, lte: soon } }] },
+        where: { AND: [where, expiringContractWhere(now)] },
       }),
     ]);
 

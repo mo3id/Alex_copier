@@ -17,6 +17,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/format";
+import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import {
   ArrowDownLeft,
@@ -527,7 +528,7 @@ export default function TreasuryPage() {
 
   const openVoucherModal = (type: "RECEIPT" | "PAYMENT") => {
     const defaultComp =
-      companyId || companies[0]?.id || allTreasuries.find((tr) => tr.companyId)?.companyId || "";
+      pickDefaultCompanyId(companies, companyId) || allTreasuries.find((tr) => tr.companyId)?.companyId || "";
     const defTr = pickDefaultTreasuryForCompany(defaultComp);
     const todayIso = formatEgyptDateISO(new Date());
     const now = new Date();
@@ -553,7 +554,7 @@ export default function TreasuryPage() {
 
   const openTransferModal = () => {
     const defaultComp =
-      companyId || companies[0]?.id || allTreasuries.find((tr) => tr.companyId)?.companyId || "";
+      pickDefaultCompanyId(companies, companyId) || allTreasuries.find((tr) => tr.companyId)?.companyId || "";
     const compTreasuries = allTreasuries.filter(
       (tr) => tr.companyId === defaultComp || tr.companyId === null,
     );
@@ -568,7 +569,7 @@ export default function TreasuryPage() {
   };
 
   const openAddTreasuryModal = () => {
-    setFormCompanyId(companyId || (isGroupManager ? "" : companies[0]?.id || ""));
+    setFormCompanyId(companyId || (isGroupManager ? "" : pickDefaultCompanyId(companies)));
     setNewTrName("");
     setNewTrCode("");
     setNewTrType("CASH");
@@ -1450,7 +1451,12 @@ export default function TreasuryPage() {
 
       {/* Receipt / Payment Modal */}
       {voucherModal && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={voucherModal === "RECEIPT" ? t("treasury.receiptVoucher") : t("treasury.paymentVoucher")}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">
@@ -2176,7 +2182,12 @@ export default function TreasuryPage() {
 
       {/* Transfer Modal */}
       {transferModal && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("treasury.transferVoucher")}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">{t("treasury.transferVoucher")}</h2>
@@ -2295,7 +2306,12 @@ export default function TreasuryPage() {
 
       {/* Add Treasury Modal */}
       {addTreasuryModal && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("treasury.addTreasury")}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">{t("treasury.addTreasury")}</h2>
@@ -2406,15 +2422,20 @@ export default function TreasuryPage() {
       )}
 
       {editTx && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`تعديل السند ${editTx.voucherNumber}`}
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900">تعديل السند {editTx.voucherNumber}</h2>
               <button type="button" onClick={() => setEditTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
             </div>
             <div className="space-y-3">
-              <div><label className="text-xs font-medium text-slate-600">المبلغ</label><input type="number" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label className="text-xs font-medium text-slate-600">التاريخ</label><input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label htmlFor="edit-voucher-amount" className="text-xs font-medium text-slate-600">المبلغ</label><input id="edit-voucher-amount" type="number" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label htmlFor="edit-voucher-date" className="text-xs font-medium text-slate-600">التاريخ</label><input id="edit-voucher-date" type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               <div><label className="text-xs font-medium text-slate-600">الخزينة</label><select value={editTreasuryId} onChange={(e) => setEditTreasuryId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{treasuries.map(tr => <option key={tr.id} value={tr.id}>{tr.name}</option>)}</select></div>
               <div><label className="text-xs font-medium text-slate-600">البيان</label><input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               <div><label className="text-xs font-medium text-slate-600">سبب التعديل (إجباري)</label><textarea value={editReason} onChange={(e) => setEditReason(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" rows={2} /></div>
@@ -2498,7 +2519,12 @@ export default function TreasuryPage() {
 
       {/* Printable Voucher Modal */}
       {printTx && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="معاينة الإذن"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <div className="no-print mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold">معاينة الإذن</h2>

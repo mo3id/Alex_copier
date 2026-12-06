@@ -1,11 +1,15 @@
 export const NO_COMPANY_TAB = "__no_company__";
 
 export interface CustomerWithCompanyLedgers {
+  companyIds?: string[] | null;
   ledgers?: { balance: number; companyId?: string | null }[] | null;
   remainingDebt?: number | null;
 }
 
 export function customerCompanyIds(customer: CustomerWithCompanyLedgers): string[] {
+  if (Array.isArray(customer.companyIds)) {
+    return [...new Set(customer.companyIds.filter((id): id is string => Boolean(id)))];
+  }
   const ids = (customer.ledgers ?? [])
     .map((ledger) => ledger.companyId)
     .filter((id): id is string => Boolean(id));

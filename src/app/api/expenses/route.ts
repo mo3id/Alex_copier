@@ -32,7 +32,16 @@ async function GET__raw(request: Request) {
         payer: { select: { id: true, name: true } },
         expenseCategory: { select: { id: true, name: true } },
         treasury: { select: { id: true, name: true, code: true } },
-        treasuryTransaction: { select: { id: true, partyType: true, investorId: true, isDeleted: true, status: true } },
+        treasuryTransaction: {
+          select: {
+            id: true,
+            partyType: true,
+            investorId: true,
+            isDeleted: true,
+            status: true,
+            treasury: { select: { id: true, name: true, code: true } },
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     });

@@ -207,7 +207,7 @@ export default function ContractsPage() {
       const [cRes, custRes, machineRes, coRes, trRes] = await Promise.all([
         fetch(buildContractsUrl(page, PAGE_SIZE), { cache: "no-store" }),
         fetch("/api/customers", { cache: "no-store" }),
-        fetch("/api/machines", { cache: "no-store" }),
+        fetch("/api/machines?fields=id,serialNumber,model", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
       ]);

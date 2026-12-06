@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Users, UserCheck, Calendar, DollarSign, Building2, UserPlus, Clock, FileBadge, Briefcase } from "lucide-react";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useI18n } from "@/i18n/context";
+import { formatNumberByLocale } from "@/lib/format-number";
 
 interface SummaryData {
   totalEmployees: number;
@@ -28,7 +29,7 @@ interface AttendanceStatusRow {
 }
 
 export default function HRDashboardPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const [stats, setStats] = useState<SummaryData>({
     totalEmployees: 0,
     activeEmployees: 0,
@@ -95,10 +96,10 @@ export default function HRDashboardPage() {
   if (loading) return <PrinterLoader label={t("hr.dashboard.loading")} />;
 
   const statCards = [
-    { label: t("hr.dashboard.statTotalEmployees"), value: stats.totalEmployees, sub: `${stats.activeEmployees} ${t("hr.dashboard.activeSuffix")}`, icon: Users, color: "bg-blue-500", href: "/hr/employees" },
-    { label: t("hr.dashboard.statPresentToday"), value: stats.presentToday, sub: `${stats.lateToday} ${t("hr.dashboard.lateSuffix")}`, icon: UserCheck, color: "bg-emerald-500", href: "/hr/attendance" },
-    { label: t("hr.dashboard.statPendingLeaves"), value: stats.pendingLeaves, sub: `${stats.onLeaveToday} ${t("hr.dashboard.onLeaveSuffix")}`, icon: Calendar, color: "bg-amber-500", href: "/hr/leaves" },
-    { label: t("hr.dashboard.statAbsentToday"), value: stats.absentToday, sub: t("hr.dashboard.absentSub"), icon: Clock, color: "bg-rose-500", href: "/hr/attendance" },
+    { label: t("hr.dashboard.statTotalEmployees"), value: formatNumberByLocale(stats.totalEmployees, locale), sub: `${formatNumberByLocale(stats.activeEmployees, locale)} ${t("hr.dashboard.activeSuffix")}`, icon: Users, color: "bg-blue-500", href: "/hr/employees" },
+    { label: t("hr.dashboard.statPresentToday"), value: formatNumberByLocale(stats.presentToday, locale), sub: `${formatNumberByLocale(stats.lateToday, locale)} ${t("hr.dashboard.lateSuffix")}`, icon: UserCheck, color: "bg-emerald-500", href: "/hr/attendance" },
+    { label: t("hr.dashboard.statPendingLeaves"), value: formatNumberByLocale(stats.pendingLeaves, locale), sub: `${formatNumberByLocale(stats.onLeaveToday, locale)} ${t("hr.dashboard.onLeaveSuffix")}`, icon: Calendar, color: "bg-amber-500", href: "/hr/leaves" },
+    { label: t("hr.dashboard.statAbsentToday"), value: formatNumberByLocale(stats.absentToday, locale), sub: t("hr.dashboard.absentSub"), icon: Clock, color: "bg-rose-500", href: "/hr/attendance" },
   ];
 
   const quickLinks = [

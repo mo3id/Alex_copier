@@ -222,7 +222,10 @@ export default function PurchasesPage() {
     (!companyFilter || order.companyId === companyFilter) &&
     (!supplierFilter || order.supplierId === supplierFilter) &&
     inDateRange(order.orderDate || order.createdAt, dateFrom, dateTo) &&
-    (matchesQuery(order.supplier?.name, search) ||
+    (matchesQuery(order.orderNumber, search) ||
+      matchesQuery(order.invoiceNumber, search) ||
+      matchesQuery(order.id, search) ||
+      matchesQuery(order.supplier?.name, search) ||
       matchesQuery(order.company?.name, search) ||
       matchesQuery(STATUS_LABELS[order.status], search) ||
       matchesQuery(order.items.map(i => i.product?.name).join(" "), search))
@@ -1214,6 +1217,35 @@ export default function PurchasesPage() {
                           </button>
                         )}
                         <PrintMenu type="purchase" id={order.id} />
+                        {canEditOrder && order.status === "DRAFT" && (
+                          <button
+                            onClick={async () => {
+                              const ok = await confirmAction({
+                                title: "إلغاء أمر شراء مسودة",
+                                message: `هل تريد إلغاء أمر الشراء (${order.orderNumber || order.invoiceNumber || order.id})؟`,
+                                confirmLabel: "إلغاء الأمر",
+                              });
+                              if (!ok) return;
+                              const res = await fetch(`/api/purchases/${order.id}`, {
+                                method: "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ status: "CANCELLED" }),
+                              });
+                              if (!res.ok) {
+                                const d = await res.json().catch(() => null);
+                                toastError(apiErrorMessage(d, t));
+                                return;
+                              }
+                              await fetchData();
+                              notifyDataChanged(["purchases", "suppliers"]);
+                              toastSuccess("تم إلغاء أمر الشراء المسودة");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-100"
+                            title="إلغاء المسودة"
+                          >
+                            إلغاء
+                          </button>
+                        )}
                         {canDeleteOrder && (
                           <button onClick={() => handleDelete(order.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
                             <Trash2 size={14} />

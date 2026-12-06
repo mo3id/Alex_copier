@@ -667,8 +667,8 @@ export default function CustomersPage() {
         <div>
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
-            {t("customers.title")}
-            <span className="ms-2 text-sm font-medium text-gray-400" title={companyTabsTotal !== tabsAll ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}>({tabsAll})</span>
+            {t("customers.title")}{" "}
+            <span className="ms-1 text-sm font-medium text-gray-400" title={companyTabsTotal !== tabsAll ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}>({tabsAll})</span>
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">

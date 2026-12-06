@@ -27,12 +27,17 @@ describe("customers list — light shape for dropdowns", () => {
     mocks.prisma.customer.findMany.mockResolvedValue([{ id: "c1", name: "خالد" }]);
   });
 
-  it("selects only id and name when fields=id,name", async () => {
+  it("selects id, name, and ledger companyIds when fields=id,name", async () => {
+    mocks.prisma.customer.findMany.mockResolvedValue([
+      { id: "c1", name: "خالد", ledgers: [{ companyId: "cmp_1" }] },
+    ]);
     const res = await GET(new Request("http://localhost/api/customers?fields=id,name"));
     expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual([{ id: "c1", name: "خالد" }]);
+    await expect(res.json()).resolves.toEqual([{ id: "c1", name: "خالد", companyIds: ["cmp_1"] }]);
     expect(mocks.prisma.customer.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ select: { id: true, name: true } }),
+      expect.objectContaining({
+        select: { id: true, name: true, ledgers: { select: { companyId: true } } },
+      }),
     );
   });
 });

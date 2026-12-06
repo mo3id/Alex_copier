@@ -16,6 +16,7 @@ import {
   buildEngineerWorkload,
   buildExpiringContracts,
   computeConfirmedCollections,
+  expiringContractWhere,
   machinesInService,
   toRecentRequestViews,
   type CompanyFinanceRaw,
@@ -195,8 +196,7 @@ async function GET__raw() {
         // The window is part of the query: expired-but-ACTIVE contracts must not
         // fill the first 10 rows and hide what is actually expiring soon.
         where: {
-          status: "ACTIVE",
-          endDate: { gte: todayStart, lte: expiryLimit },
+          ...expiringContractWhere(now),
           ...companyFilter,
         },
         orderBy: { endDate: "asc" },
@@ -205,8 +205,7 @@ async function GET__raw() {
       }),
       prisma.contract.count({
         where: {
-          status: "ACTIVE",
-          endDate: { gte: todayStart, lte: expiryLimit },
+          ...expiringContractWhere(now),
           ...companyFilter,
         },
       }),
@@ -335,11 +334,14 @@ async function GET__raw() {
 
     const companyPerformance = showCompanyPerformance ? buildCompanyPerformance(companies, financeByCompany) : [];
     const returnsTotal = Object.values(financeByCompany).reduce((sum, f) => sum + (f?.returns ?? 0), 0);
-    const netSalesTotal = Object.values(financeByCompany).reduce(
-      (sum, f) =>
-        sum +
-        ((f?.sales._sum.total ?? 0) - (f?.sales._sum.tradeInTotal ?? 0) - (f?.returns ?? 0)),
+    const netSalesTotal = Math.max(
       0,
+      Object.values(financeByCompany).reduce(
+        (sum, f) =>
+          sum +
+          Math.max(0, (f?.sales._sum.total ?? 0) - (f?.sales._sum.tradeInTotal ?? 0) - (f?.returns ?? 0)),
+        0,
+      ),
     );
 
     const payload = {
