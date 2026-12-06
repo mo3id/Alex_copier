@@ -17,6 +17,10 @@ import type { Page } from "@/lib/permissions";
 /** Canonical action vocabulary. Order here is the order in the matrix UI. */
 export const ACTION_KEYS = [
   "view",
+  // Debt figures are money a customer owes, not the customer record itself.
+  // They can be hidden from a role that still needs the customer list (a
+  // sales employee, a workshop clerk) without hiding the customers.
+  "viewDebts",
   "add",
   "edit",
   "delete",
@@ -39,6 +43,7 @@ export function isActionKey(value: string): value is ActionKey {
 
 export const ACTION_LABELS_AR: Record<ActionKey, string> = {
   view: "عرض",
+  viewDebts: "عرض ديون العملاء",
   add: "إضافة",
   edit: "تعديل",
   delete: "حذف",
@@ -55,6 +60,7 @@ export const ACTION_LABELS_AR: Record<ActionKey, string> = {
 
 export const ACTION_LABELS_EN: Record<ActionKey, string> = {
   view: "View",
+  viewDebts: "View customer debts",
   add: "Add",
   edit: "Edit",
   delete: "Delete",

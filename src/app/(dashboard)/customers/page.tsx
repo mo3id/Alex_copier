@@ -497,6 +497,7 @@ export default function CustomersPage() {
     notifyDataChanged(["customers"]);
   };
 
+  const canViewDebts = canAct("customers", "viewDebts");
   const canRecordPayment = canAct("customers", "add");
   const canEditPayment = canAct("customers", "edit");
   const canDeletePayment = canAct("customers", "delete");
@@ -640,6 +641,7 @@ export default function CustomersPage() {
         </div>
       </div>
 
+      {canViewDebts && (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
           <p className="text-xs font-medium text-amber-600">{t("customers.statsTotalRemaining")}</p>
@@ -656,6 +658,7 @@ export default function CustomersPage() {
           </p>
         </div>
       </div>
+      )}
 
       {error && (
         <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="status">
@@ -793,7 +796,9 @@ export default function CustomersPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.city")}</span><span className="mt-1 block font-medium text-slate-800">{selected.city || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.governorate")}</span><span className="mt-1 block font-medium text-slate-800">{selected.governorate || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.taxNumber")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.taxNumber || "—"}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.creditLimit)}</span></div>
+              {canViewDebts && (
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.creditLimit)}</span></div>
+              )}
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.paymentTerms")}</span><span className="mt-1 block font-medium text-slate-800">{selected.paymentTerms || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.type")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${TYPE_BADGES[selected.customerType] || ""}`}>{TYPE_LABELS[selected.customerType] || selected.customerType}</span></div>
             </div>
@@ -824,6 +829,7 @@ export default function CustomersPage() {
                   </button>
                 </div>
               </div>
+              {canViewDebts && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-3">
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
                   <span className="block text-xs text-gray-500">الدين الكلي</span>
@@ -853,6 +859,7 @@ export default function CustomersPage() {
                   )}
                 </div>
               </div>
+              )}
               {selected.remainingDebt > 0 && selected.totalDebt > 0 && (
                 <div className="mb-3">
                   <div className="flex justify-between text-xs text-gray-500 mb-1">
@@ -1132,8 +1139,12 @@ export default function CustomersPage() {
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.companies")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.engineer")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الدين الكلي</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي</th>
+                  {canViewDebts && (
+                    <>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الدين الكلي</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي</th>
+                    </>
+                  )}
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">آخر دفعة</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                 </tr>
@@ -1157,7 +1168,10 @@ export default function CustomersPage() {
                       })()}
                     </td>
                     <td className="px-4 py-3 text-sm">{customer.engineer?.name ? (<span className="inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">{customer.engineer.name}</span>) : (<span className="text-gray-400">—</span>)}</td>
+                    {canViewDebts && (
                     <td className="px-4 py-3 text-sm font-medium">{customer.totalDebt > 0 ? `${customer.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}</td>
+                    )}
+                    {canViewDebts && (
                     <td className="px-4 py-3 text-sm">
                       {customer.remainingDebt !== 0 ? (
                         <span className={`inline-flex items-center gap-1.5 ${customer.remainingDebt > 0 ? "font-semibold text-red-600" : "font-semibold text-green-600"}`}>
@@ -1172,6 +1186,7 @@ export default function CustomersPage() {
                         </span>
                       ) : "—"}
                     </td>
+                    )}
                     <td className="px-4 py-3 text-sm">
                       {customer.payments?.[0] ? (
                         <div className="flex flex-col items-start gap-1">

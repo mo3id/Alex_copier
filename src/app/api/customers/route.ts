@@ -46,9 +46,25 @@ async function GET__raw() {
       },
       orderBy: { createdAt: "desc" },
     });
+    // Debt figures are their own permission: a role can hold the customer list
+    // without being allowed to see what each customer owes. When it is missing
+    // the fields are left out of the payload entirely rather than zeroed, so a
+    // screen cannot render a confident "0 ج.م" that means "hidden".
+    const canViewDebts = !!(await requireAction("customers", "viewDebts"));
     const safeCustomers = customers.map(({ statementToken: _t, statementTokenExpiresAt: _e, ...rest }) => {
       void _t;
       void _e;
+      if (!canViewDebts) {
+        const { remainingDebt: _r, totalDebt: _d, creditLimit: _c, ...withoutDebt } = rest as Record<string, unknown> & {
+          remainingDebt?: unknown;
+          totalDebt?: unknown;
+          creditLimit?: unknown;
+        };
+        void _r;
+        void _d;
+        void _c;
+        return withoutDebt;
+      }
       return rest;
     });
     return NextResponse.json(safeCustomers);
