@@ -283,3 +283,10 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 | P3-10 & 11 — `/error-reports` Arabic codes/paths & `DateTimeCell` | done | Mapped error codes & paths to Arabic labels and used `DateTimeCell` in `src/app/(dashboard)/error-reports/page.tsx` |
 | P3-12 — Product delete pre-check & Arabic archive message | done | Added `GET /api/products/[id]` usage check, Arabic archive message on `DELETE`, and pre-confirm warning in `src/app/(dashboard)/products/page.tsx` |
 | P3-14 — Inventory `ZERO_STOCK` vs `INSUFFICIENT_STOCK` | done | Distinguished `ZERO_STOCK` (`available === 0`) vs `INSUFFICIENT_STOCK` (`available < quantity` with both numbers) in `src/app/api/inventory/route.ts` |
+
+## Remaining tasks (post-a1dc810) progress
+
+| Task | Status | Notes |
+|---|---|---|
+| 1 — Hide English second line in `/hr/departments` | done | Updated departments & job titles table cells in `src/app/(dashboard)/hr/departments/page.tsx` to show Arabic only in RTL (`dir === "rtl"`) |
+| 2 — Clean remaining `تيست ١` DB records | done (DB backed up) | Backed up to `scratch/db-backup-remaining-test-2026-12-07.json` and deleted `cmxd2mgfg000008lafhs6pbex`, `cmxd39zcb000608l8bqp6rrpq`, `cmxd95bgv000007l70mnk51w9`, `cmxd2mhyd000208lajphmara8` + linked txs/treasuries/warehouses; verified 3 real companies, 6 treasuries (`-132,640`), 77 real users |

@@ -271,8 +271,7 @@ export default function DepartmentsPage() {
                     <tr key={d.id} className="hover:bg-gray-50">
                       <td className="p-2.5 font-bold text-gray-900"><span dir="ltr">{d.code}</span></td>
                       <td className="p-2.5">
-                        <div className="font-semibold text-gray-900">{d.nameAr || d.name}</div>
-                        {d.nameAr && <div className="text-xs text-gray-500">{d.name}</div>}
+                        <div className="font-semibold text-gray-900">{dir === "rtl" ? (d.nameAr || d.name) : d.name}</div>
                       </td>
                       <td className="p-2.5">
                         <div className="flex items-center justify-between gap-2">
@@ -348,8 +347,7 @@ export default function DepartmentsPage() {
                     <tr key={j.id} className="hover:bg-gray-50">
                       <td className="p-2.5 font-bold text-gray-900"><span dir="ltr">{j.code}</span></td>
                       <td className="p-2.5">
-                        <div className="font-semibold text-gray-900">{j.titleAr || j.title}</div>
-                        {j.titleAr && <div className="text-xs text-gray-500">{j.title}</div>}
+                        <div className="font-semibold text-gray-900">{dir === "rtl" ? (j.titleAr || j.title) : j.title}</div>
                       </td>
                       <td className="p-2.5 text-gray-600">
                         <div className="flex items-center justify-between gap-2">
