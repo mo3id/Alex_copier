@@ -255,3 +255,14 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 | Item 3 — Unlink non-exact machines & show unlinked badge | done (DB + UI) | Unlinked 232 spare-part/ambiguous machine-product links (kept 163 exact copier matches) and added `"غير مربوطة بشركة"` badge in `src/app/(dashboard)/machines/page.tsx` |
 | Item 4 — Clean leftover test company `cmxcxkpv0000008jsyx2nt79r` | done (DB backed up) | Backed up to `scratch/db-backup-work-order-2026-12-07.json`, deleted test company + its customer, ledger, 2 txs, warehouse, movement, inventory row, archived product, and disabled treasury; verified 3 real companies, 6 treasuries (`-132,640`), 77 real users |
 | Item 5 — v7 item 12 UI checklist | verified | `contract-start-date` `htmlFor` + `warehouses` delete naming fixed in `423f07e`; no `"Loading..."` strings in `machines/page.tsx` / `engineers/page.tsx` |
+
+## Build 94b401e fixes progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Item 1 — Product edit overwriting stock quantity | done | Removed `quantity` from `openEdit` / edit `PUT` payload and hid quantity input in edit mode in `src/app/(dashboard)/products/page.tsx`; added unit test |
+| Item 2 (v3) — Restore `product.purchasePrice` on PO delete/un-receive | done | Stored `[prevPrice:...]` in `PURCHASE_IN` `StockMovement.notes` inside `receivePurchaseIntoStock` and restored it (with prior-PO fallback) inside `reversePurchaseFromStock` in `src/lib/stock-movement-helper.ts` |
+| Item 2 — Inventory movement modal labels & validation | done | Added visible `*` labels (`htmlFor`) and inline `fieldErrors` under warehouse, product, and quantity in `src/app/(dashboard)/inventory/page.tsx` |
+| Item 3 — Warehouse archive (`PATCH`) & archived filter | done (migration + code) | Added `Warehouse.isActive` (`20261207133000_warehouse_is_active`), `PATCH /api/warehouses/[id]`, `isActive: true` default in `GET /api/warehouses` & `GET /api/inventory?catalog=true`, and archive/restore + filter UI in `src/app/(dashboard)/warehouses/page.tsx` |
+| Item 4 — Raw cuid in settlements reference | done | Added `formatSettlementRef` & `formatSettlementReason` in `src/app/(dashboard)/settlements/page.tsx` |
+| Item 5 — English `Loading...` messages | verified | `machines`, `service-requests`, `engineers`, and `expenses` all use `t("common.loading")` (`"جاري التحميل..."`) |

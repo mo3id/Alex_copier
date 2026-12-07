@@ -103,5 +103,42 @@ async function DELETE__raw(
   }
 }
 
+async function PATCH__raw(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const actor = await requireAction("inventory", "edit");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+
+    const { id } = await params;
+    const existing = await prisma.warehouse.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "المستودع غير موجود", code: "WAREHOUSE_NOT_FOUND" }, { status: 404 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const nextIsActive =
+      typeof body?.isActive === "boolean" ? body.isActive : !existing.isActive;
+
+    const updated = await prisma.warehouse.update({
+      where: { id },
+      data: { isActive: nextIsActive },
+      include: { company: true, _count: { select: { inventory: true } } },
+    });
+    return NextResponse.json(updated);
+  } catch (error) {
+    console.error("[warehouses] PATCH failed:", error);
+    return NextResponse.json({ error: "Failed to update warehouse status", code: "PATCH_FAILED" }, { status: 500 });
+  }
+}
+
 export const PUT = withApiErrors(PUT__raw);
+export const PATCH = withApiErrors(PATCH__raw);
 export const DELETE = withApiErrors(DELETE__raw);

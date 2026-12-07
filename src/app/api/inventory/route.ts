@@ -28,7 +28,7 @@ async function GET__raw(request: Request) {
       const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
       const scopeWhere = scopeCompanyId ? { companyId: scopeCompanyId } : {};
       const [warehouses, products] = await Promise.all([
-        prisma.warehouse.findMany({ where: scopeWhere, orderBy: { name: "asc" } }),
+        prisma.warehouse.findMany({ where: { isActive: true, ...scopeWhere }, orderBy: { name: "asc" } }),
         prisma.product.findMany({ where: { isActive: true, ...scopeWhere }, orderBy: { name: "asc" } }),
       ]);
       return NextResponse.json({ inventory, warehouses, products });

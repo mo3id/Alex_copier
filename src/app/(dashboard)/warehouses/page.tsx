@@ -6,7 +6,7 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
-import { Pencil, Plus, Save, Trash2, Box, ArrowDownToLine, ArrowUpFromLine, Warehouse as WarehouseIcon, Building2, Package } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Plus, Save, Trash2, Box, ArrowDownToLine, ArrowUpFromLine, Warehouse as WarehouseIcon, Building2, Package } from "lucide-react";
 import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -29,6 +29,7 @@ interface Warehouse {
   id: string;
   name: string;
   isMain: boolean;
+  isActive?: boolean;
   companyId: string;
   company?: Company;
   _count?: { inventory: number };
@@ -86,6 +87,7 @@ export default function WarehousesPage() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [search, setSearch] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
+  const [archiveFilter, setArchiveFilter] = useState<"active" | "archived" | "all">("active");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -103,7 +105,7 @@ export default function WarehousesPage() {
 
   const fetchData = async () => {
     try {
-      const [wRes, cRes] = await Promise.all([fetch("/api/warehouses"), fetch("/api/companies")]);
+      const [wRes, cRes] = await Promise.all([fetch("/api/warehouses?includeInactive=true"), fetch("/api/companies")]);
       const [wData, cData] = await Promise.all([wRes.json(), cRes.json()]);
       setWarehouses(Array.isArray(wData) ? wData : []);
       setCompanies(Array.isArray(cData) ? cData : []);
@@ -138,12 +140,13 @@ export default function WarehousesPage() {
 
   const filtered = warehouses.filter(
     (w) =>
+      (archiveFilter === "all" || (archiveFilter === "archived" ? w.isActive === false : w.isActive !== false)) &&
       (matchesQuery(w.name, search) ||
         matchesQuery(w.company?.nameAr, search) ||
         matchesQuery(w.company?.name, search)) &&
       (!companyFilter || w.companyId === companyFilter)
   );
-  const hasActiveFilters = companyFilter !== "" || search !== "";
+  const hasActiveFilters = companyFilter !== "" || search !== "" || archiveFilter !== "active";
 
   const stats = useMemo(() => {
     const items = filtered.reduce((sum, w) => sum + (w._count?.inventory || 0), 0);
@@ -225,6 +228,27 @@ export default function WarehousesPage() {
     refresh();
     notifyDataChanged(["warehouses", "inventory"]);
     toastSuccess(t("common.deletedSuccessfully"));
+  };
+
+  const handleToggleArchive = async (warehouse: Warehouse) => {
+    const nextActive = warehouse.isActive === false;
+    const msg = nextActive
+      ? `استعادة المستودع «${warehouse.name}» ليكون نشطًا في القوائم؟`
+      : `أرشفة المستودع «${warehouse.name}»؟ سيختفي من القوائم المنسدلة مع بقاء سجل الحركات والأرصدة.`;
+    if (!(await confirmAction({ message: msg }))) return;
+    const res = await fetch(`/api/warehouses/${warehouse.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: nextActive }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      toastError(apiErrorMessage(data, t));
+      return;
+    }
+    refresh();
+    notifyDataChanged(["warehouses", "inventory"]);
+    toastSuccess(nextActive ? "تمت استعادة المستودع" : "تمت أرشفة المستودع");
   };
 
   return (
@@ -428,9 +452,19 @@ export default function WarehousesPage() {
               placeholder={`${t("common.search")} ${t("warehouses.title")}`}
             />
           </div>
+          <select
+            aria-label="حالة المستودع"
+            value={archiveFilter}
+            onChange={(e) => { setArchiveFilter(e.target.value as "active" | "archived" | "all"); setPage(1); }}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-slate-700"
+          >
+            <option value="active">النشطة</option>
+            <option value="archived">المؤرشفة</option>
+            <option value="all">الكل</option>
+          </select>
           {hasActiveFilters && (
             <button
-              onClick={() => { setSearch(""); setCompanyFilter(""); }}
+              onClick={() => { setSearch(""); setCompanyFilter(""); setArchiveFilter("active"); }}
               className="text-sm text-gray-500 hover:text-gray-700 underline"
             >
               {t("common.resetFilters")}
@@ -466,7 +500,14 @@ export default function WarehousesPage() {
             <tbody className="divide-y divide-gray-200">
               {paged.map((warehouse) => (
                   <tr key={warehouse.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-sm font-medium">{warehouse.name}</td>
+                    <td className="px-4 py-3 text-sm font-medium">
+                      {warehouse.name}
+                      {warehouse.isActive === false && (
+                        <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                          مؤرشف
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-sm">{warehouse.company?.nameAr || warehouse.company?.name || "—"}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex whitespace-nowrap px-2 py-1 rounded-full text-xs font-medium ${warehouse.isMain ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>
@@ -489,6 +530,16 @@ export default function WarehousesPage() {
                           className="text-blue-600 hover:text-blue-800 text-sm"
                         >
                           <Pencil size={14} className="inline-block me-1" />{t("common.edit")}
+                        </button>
+                        <button
+                          onClick={() => handleToggleArchive(warehouse)}
+                          className="text-amber-600 hover:text-amber-800 text-sm"
+                        >
+                          {warehouse.isActive === false ? (
+                            <><ArchiveRestore size={14} className="inline-block me-1" />استعادة</>
+                          ) : (
+                            <><Archive size={14} className="inline-block me-1" />أرشفة</>
+                          )}
                         </button>
                         <button
                           onClick={() => handleDelete(warehouse.id)}

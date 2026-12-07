@@ -234,7 +234,7 @@ export default function ProductsPage() {
       sku: product.sku || "",
       egsCode: product.egsCode || "",
       purchasePrice: product.purchasePrice != null ? String(product.purchasePrice) : "",
-      quantity: String(inventoryByProduct[product.id] ?? 0),
+      quantity: "",
       minStock: product.minStock != null ? String(product.minStock) : "",
       pricingTiers: {
         legacyCustomer: product.pricingTiers?.legacyCustomer != null ? String(product.pricingTiers.legacyCustomer) : "",
@@ -263,7 +263,7 @@ export default function ProductsPage() {
     try {
       const payload = {
         ...form,
-        quantity: form.quantity === "" ? undefined : Number(form.quantity),
+        ...(editingId ? {} : { quantity: form.quantity === "" ? undefined : Number(form.quantity) }),
         pricingTiers: Object.fromEntries(
           PRICE_TIER_OPTIONS.map(({ key }) => [key, form.pricingTiers[key]])
         ),
@@ -404,10 +404,12 @@ export default function ProductsPage() {
                   <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-4">{t("products.purchasePrice")}</label>
                   <input id="product-field-4" type="number" min="0" step="0.01" value={form.purchasePrice} onChange={(e) => setForm({ ...form, purchasePrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
-                <div className="space-y-1.5">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-5">الكمية الحالية</label>
-                  <input id="product-field-5" type="number" min="0" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                </div>
+                {!editingId && (
+                  <div className="space-y-1.5">
+                    <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-5">الكمية الحالية</label>
+                    <input id="product-field-5" type="number" min="0" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-6">الحد الأدنى للمخزون</label>
                   <input id="product-field-6" type="number" min="0" step="1" placeholder="5" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />

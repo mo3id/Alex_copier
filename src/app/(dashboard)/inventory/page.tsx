@@ -84,6 +84,7 @@ export default function InventoryPage() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<{ warehouseId?: string; productId?: string; quantity?: string }>({});
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
@@ -164,6 +165,17 @@ export default function InventoryPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: { warehouseId?: string; productId?: string; quantity?: string } = {};
+    if (!form.warehouseId) nextErrors.warehouseId = "اختيار المستودع مطلوب";
+    if (!form.productId) nextErrors.productId = "اختيار الصنف مطلوب";
+    if (!Number.isFinite(form.quantity) || form.quantity <= 0) {
+      nextErrors.quantity = "الكمية يجب أن تكون أكبر من صفر";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+    setFieldErrors({});
     setSaving(true);
     const response = await fetch("/api/inventory", {
       method: "POST",
@@ -239,18 +251,27 @@ export default function InventoryPage() {
           </div>
           <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("inventory.warehouse")}</label>
+              <label htmlFor="inv-warehouse" className="block text-sm font-medium text-slate-700">{t("inventory.warehouse")} *</label>
               <select
+                id="inv-warehouse"
                 value={form.warehouseId}
-                onChange={(e) => setForm({ ...form, warehouseId: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, warehouseId: e.target.value });
+                  if (e.target.value) setFieldErrors((prev) => ({ ...prev, warehouseId: undefined }));
+                }}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-100"
                 required
               ><option value="">{t("common.selectOption")}</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select>
+              {fieldErrors.warehouseId && <p className="text-xs text-red-600" role="alert">{fieldErrors.warehouseId}</p>}
             </div>
+            <div className="space-y-1.5">
             <SelectWithAdd
-              label={t("inventory.product")}
+              label={`${t("inventory.product")} *`}
               value={form.productId}
-              onChange={(v) => setForm({ ...form, productId: v })}
+              onChange={(v) => {
+                setForm({ ...form, productId: v });
+                if (v) setFieldErrors((prev) => ({ ...prev, productId: undefined }));
+              }}
               options={products.map((product) => ({ value: product.id, label: `${product.name}${product.sku ? ` · ${product.sku}` : ""}` }))}
               placeholder={t("common.selectOption")}
               required
@@ -292,19 +313,28 @@ export default function InventoryPage() {
               onQuickAddSuccess={(item) => {
                 setProducts((prev) => (prev.some((p) => p.id === item.id) ? prev : [...prev, item]));
                 setForm((f) => ({ ...f, productId: item.id }));
+                setFieldErrors((prev) => ({ ...prev, productId: undefined }));
                 toastSuccess("تمت إضافة المنتج بنجاح");
               }}
             />
+            {fieldErrors.productId && <p className="text-xs text-red-600" role="alert">{fieldErrors.productId}</p>}
+            </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("inventory.quantity")}</label>
+              <label htmlFor="inv-quantity" className="block text-sm font-medium text-slate-700">{t("inventory.quantity")} *</label>
               <input
+                id="inv-quantity"
                 type="number"
                 min="1"
                 value={form.quantity}
-                onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setForm({ ...form, quantity: val });
+                  if (val > 0) setFieldErrors((prev) => ({ ...prev, quantity: undefined }));
+                }}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-100"
                 required
               />
+              {fieldErrors.quantity && <p className="text-xs text-red-600" role="alert">{fieldErrors.quantity}</p>}
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("inventory.movementType")}</label>

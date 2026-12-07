@@ -246,11 +246,22 @@ export async function receivePurchaseIntoStock(
     totals.set(item.productId, { quantity: (prev?.quantity ?? 0) + item.quantity, unitPrice: item.unitPrice ?? prev?.unitPrice });
   }
   const productIds = [...totals.keys()];
-  const existingRows = await tx.warehouseInventory.findMany({
-    where: { warehouseId: args.warehouseId, productId: { in: productIds } },
-    select: { productId: true, quantity: true },
-  });
+  const [existingRows, existingProducts] = await Promise.all([
+    tx.warehouseInventory.findMany({
+      where: { warehouseId: args.warehouseId, productId: { in: productIds } },
+      select: { productId: true, quantity: true },
+    }),
+    typeof tx.product?.findMany === "function"
+      ? tx.product.findMany({
+          where: { id: { in: productIds } },
+          select: { id: true, purchasePrice: true },
+        })
+      : Promise.resolve([]),
+  ]);
   const byProduct = new Map(existingRows.map((r) => [r.productId, r.quantity]));
+  const prevPriceByProduct = new Map(
+    existingProducts.map((p) => [p.id, p.purchasePrice ?? null]),
+  );
   for (const [productId, agg] of totals) {
     const available = byProduct.get(productId) ?? 0;
     const key = { warehouseId: args.warehouseId, productId };
@@ -259,6 +270,10 @@ export async function receivePurchaseIntoStock(
     } else {
       await tx.warehouseInventory.create({ data: { ...key, quantity: agg.quantity } });
     }
+    const baseNote = args.notes ?? `استلام أمر شراء ${args.purchaseOrderId}`;
+    const hasNewPrice = typeof agg.unitPrice === "number" && agg.unitPrice > 0;
+    const prevPrice = prevPriceByProduct.get(productId);
+    const prevPriceTag = hasNewPrice ? ` [prevPrice:${prevPrice === undefined ? "null" : prevPrice}]` : "";
     await tx.stockMovement.create({
       data: {
         warehouseId: args.warehouseId,
@@ -267,10 +282,10 @@ export async function receivePurchaseIntoStock(
         movementType: "PURCHASE_IN",
         purchaseOrderId: args.purchaseOrderId,
         referenceId: args.purchaseOrderId,
-        notes: args.notes ?? `استلام أمر شراء ${args.purchaseOrderId}`,
+        notes: `${baseNote}${prevPriceTag}`,
       },
     });
-    if (typeof agg.unitPrice === "number" && agg.unitPrice > 0) {
+    if (hasNewPrice) {
       await tx.product.update({ where: { id: productId }, data: { purchasePrice: agg.unitPrice } });
     }
   }
@@ -432,6 +447,31 @@ export async function reversePurchaseFromStock(tx: InventoryTx, purchaseOrderId:
         notes: `إلغاء استلام أمر شراء ${purchaseOrderId}`,
       },
     });
+
+    const match = /\[prevPrice:(null|-?\d+(?:\.\d+)?)\]/.exec(movement.notes ?? "");
+    if (match && typeof tx.product?.update === "function") {
+      const restored = match[1] === "null" ? null : Number(match[1]);
+      await tx.product.update({
+        where: { id: movement.productId },
+        data: { purchasePrice: restored },
+      });
+    } else if (typeof tx.purchaseOrderItem?.findFirst === "function" && typeof tx.product?.update === "function") {
+      const prevPoItem = await tx.purchaseOrderItem.findFirst({
+        where: {
+          productId: movement.productId,
+          purchaseOrderId: { not: purchaseOrderId },
+          purchaseOrder: { status: "RECEIVED" },
+        },
+        orderBy: [{ purchaseOrder: { orderDate: "desc" } }, { purchaseOrder: { createdAt: "desc" } }],
+        select: { unitPrice: true },
+      });
+      if (prevPoItem) {
+        await tx.product.update({
+          where: { id: movement.productId },
+          data: { purchasePrice: prevPoItem.unitPrice },
+        });
+      }
+    }
   }
   await tx.stockMovement.deleteMany({
     where: { purchaseOrderId, movementType: "PURCHASE_IN" },

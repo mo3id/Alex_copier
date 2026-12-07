@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 
-async function GET__raw() {
+async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("warehouses");
     if (!user) {
@@ -13,7 +13,11 @@ async function GET__raw() {
         { status: authed ? 403 : 401 }
       );
     }
+    const params = new URL(request?.url ?? "http://localhost/api/warehouses").searchParams;
+    const includeInactive = params.get("includeInactive") === "true";
+    const archivedOnly = params.get("archived") === "true";
     const warehouses = await prisma.warehouse.findMany({
+      where: archivedOnly ? { isActive: false } : includeInactive ? undefined : { isActive: true },
       include: {
         company: true,
         _count: { select: { inventory: true } },

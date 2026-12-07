@@ -46,6 +46,17 @@ const STATUS_LABELS: Record<string, string> = { INITIAL: "أولي", VERIFIED: "
 
 const CAN_VERIFY_ROLES = ["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"];
 
+function formatSettlementRef(ref: string): string {
+  if (/^(RET|STL)-c[a-z0-9]{15,}$/i.test(ref)) {
+    return "تسوية مرتجع";
+  }
+  return ref;
+}
+
+function formatSettlementReason(reason: string): string {
+  return reason.replace(/\s*—\s*c[a-z0-9]{15,}/gi, "").trim();
+}
+
 export default function SettlementsPage() {
   const { t, dir, locale } = useI18n();
   
@@ -377,7 +388,7 @@ export default function SettlementsPage() {
                 <tbody className="divide-y divide-gray-200">
                   {paged.map((s) => (
                     <tr key={s.id} className="hover:bg-gray-50">
-                      <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{s.settlementNumber}</span></td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{formatSettlementRef(s.settlementNumber)}</span></td>
                       <td className="px-4 py-3 text-sm">{s.company.name}</td>
                       <td className="px-4 py-3 text-sm">
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.direction === "SUBTRACTION" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>
@@ -388,7 +399,7 @@ export default function SettlementsPage() {
                         {s.direction === "SUBTRACTION" ? "−" : "+"}{formatNumberAr(s.amount)}
                       </td>
                       <td className="px-4 py-3 text-sm">{PAYMENT_METHOD_LABELS[s.paymentMethod] || s.paymentMethod}</td>
-                      <td className="px-4 py-3 text-sm">{s.reason}</td>
+                      <td className="px-4 py-3 text-sm">{formatSettlementReason(s.reason)}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${s.status === "VERIFIED" ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}`}>
                           {s.status === "VERIFIED" && "✓ "}{STATUS_LABELS[s.status] || s.status}
