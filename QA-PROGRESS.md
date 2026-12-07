@@ -266,3 +266,20 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 | Item 3 — Warehouse archive (`PATCH`) & archived filter | done (migration + code) | Added `Warehouse.isActive` (`20261207133000_warehouse_is_active`), `PATCH /api/warehouses/[id]`, `isActive: true` default in `GET /api/warehouses` & `GET /api/inventory?catalog=true`, and archive/restore + filter UI in `src/app/(dashboard)/warehouses/page.tsx` |
 | Item 4 — Raw cuid in settlements reference | done | Added `formatSettlementRef` & `formatSettlementReason` in `src/app/(dashboard)/settlements/page.tsx` |
 | Item 5 — English `Loading...` messages | verified | `machines`, `service-requests`, `engineers`, and `expenses` all use `t("common.loading")` (`"جاري التحميل..."`) |
+
+## Build a1dc8107 fixes progress
+
+| Task | Status | Notes |
+|---|---|---|
+| P1-1 — Paid/trade-in sale delete `INTERNAL_ERROR` | done | Added `{ maxWait: 10000, timeout: 60000 }`, clamped trade-in `PURCHASE_IN` stock reversal to available >= 0, and handled `TreasuryError` / `errorResponse` in `src/app/api/sales/[id]/route.ts` |
+| P1-2 — `EMPLOYEE` off-page actions (`114` -> `2`) | done (DB + guard) | Trimmed 112 off-page/non-view actions for `EMPLOYEE` in DB (now `2` pages, `2` view actions); verified `PUT /api/roles/[id]/permissions` clears off-page actions |
+| P1-3 — 6 unmapped routes in `route-access.ts` | done | Mapped `/`, `/dashboard`, `/notifications` to `"dashboard"`, declared `/guides` & `/unauthorized` in `PUBLIC_AUTHENTICATED_ROUTES` |
+| P2-4 — `EMPLOYEE` & `HR_MANAGER` Arabic labels in `/users` | done | Imported `ROLES` & `ROLE_LABELS_AR` in `src/app/(dashboard)/settings/page.tsx` and added badge styles for all 9 roles |
+| P2-5 — Matrix UI clarity for `IRREDUCIBLE_ROLES` | done | Marked `IRREDUCIBLE_ROLES` (`GENERAL_MANAGER`, `ACCOUNTANT`, `COMPANY_MANAGER`) read-only with Arabic status banner in `RolesPermissionsPage.tsx` |
+| P2-6 — HR departments Arabic names | done (DB + validation) | Backfilled Arabic `nameAr` on remaining English `Department` rows in DB and required `nameAr` in `hr/departments/page.tsx` |
+| P2-7 — Error catalog codes & hints | done | Added `DUPLICATE_PURCHASE_INVOICE`, `PRODUCT_COMPANY_MISMATCH`, `COMPANY_REQUIRED_FOR_RECEIVE`, `DRAFT_CANNOT_BE_PAID`, `NO_COMPANY_TREASURY` to `src/lib/error-catalog.ts` |
+| P2-8 — PO `DRAFT` + `CASH` silent drop | done | Rejected `DRAFT`/`CANCELLED` + `CASH`/`paidAmount > 0` with `DRAFT_CANNOT_BE_PAID` in `POST /api/purchases` and defaulted new `DRAFT` form to `CREDIT` in `purchases/page.tsx` |
+| P2-9 — `FormModal` focus trap & `aria-labelledby` | done | Added focus trap (`Tab`/`Shift+Tab`), initial focus, focus restoration, and `aria-labelledby` in `src/components/FormModal.tsx` |
+| P3-10 & 11 — `/error-reports` Arabic codes/paths & `DateTimeCell` | done | Mapped error codes & paths to Arabic labels and used `DateTimeCell` in `src/app/(dashboard)/error-reports/page.tsx` |
+| P3-12 — Product delete pre-check & Arabic archive message | done | Added `GET /api/products/[id]` usage check, Arabic archive message on `DELETE`, and pre-confirm warning in `src/app/(dashboard)/products/page.tsx` |
+| P3-14 — Inventory `ZERO_STOCK` vs `INSUFFICIENT_STOCK` | done | Distinguished `ZERO_STOCK` (`available === 0`) vs `INSUFFICIENT_STOCK` (`available < quantity` with both numbers) in `src/app/api/inventory/route.ts` |

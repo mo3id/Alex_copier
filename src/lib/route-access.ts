@@ -10,8 +10,14 @@ import type { Page } from "@/lib/permissions";
 
 export type RouteRule = { prefix: string; page: Page | "ADMIN" };
 
-/** Longest prefix wins. Routes not listed here are open to any signed-in user. */
+/** Routes explicitly open to any signed-in user without a page permission key. */
+export const PUBLIC_AUTHENTICATED_ROUTES = ["/guides", "/unauthorized"] as const;
+
+/** Longest prefix wins. Exact "/" maps to dashboard. */
 export const ROUTE_RULES: RouteRule[] = [
+  { prefix: "/", page: "dashboard" },
+  { prefix: "/dashboard", page: "dashboard" },
+  { prefix: "/notifications", page: "dashboard" },
   { prefix: "/machines", page: "machines" },
   { prefix: "/customers", page: "customers" },
   { prefix: "/engineers", page: "engineers" },
@@ -48,11 +54,15 @@ export const ROUTE_RULES: RouteRule[] = [
 ];
 
 function matches(pathname: string, prefix: string): boolean {
+  if (prefix === "/") return pathname === "/";
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-/** The page (or "ADMIN") a pathname requires, or null when it is open. */
+/** The page (or "ADMIN") a pathname requires, or null for explicitly public authenticated routes. */
 export function requiredPageForPath(pathname: string): Page | "ADMIN" | null {
+  if (PUBLIC_AUTHENTICATED_ROUTES.some((p) => matches(pathname, p))) {
+    return null;
+  }
   let best: RouteRule | null = null;
   for (const rule of ROUTE_RULES) {
     if (matches(pathname, rule.prefix) && (!best || rule.prefix.length > best.prefix.length)) {

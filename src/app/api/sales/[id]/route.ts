@@ -1,4 +1,5 @@
-import { errorResponse, withApiErrors } from "@/lib/api-errors";
+import { apiError, errorResponse, withApiErrors } from "@/lib/api-errors";
+import { TreasuryError } from "@/lib/treasury";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
@@ -252,13 +253,13 @@ async function PUT__raw(
             where: { warehouseId_productId: { warehouseId: movement.warehouseId, productId: movement.productId } },
           });
           const available = inv?.quantity ?? 0;
-          if (!inv || available < movement.quantity) {
-            throw new Error(`INSUFFICIENT_STOCK:${movement.productId}`);
+          const deduct = Math.max(0, Math.min(available, movement.quantity));
+          if (inv && deduct > 0) {
+            await tx.warehouseInventory.update({
+              where: { warehouseId_productId: { warehouseId: movement.warehouseId, productId: movement.productId } },
+              data: { quantity: available - deduct },
+            });
           }
-          await tx.warehouseInventory.update({
-            where: { warehouseId_productId: { warehouseId: movement.warehouseId, productId: movement.productId } },
-            data: { quantity: available - movement.quantity },
-          });
         }
       }
       await tx.stockMovement.deleteMany({ where: { referenceId: id } });
@@ -637,21 +638,19 @@ async function DELETE__raw(
             create: { warehouseId: movement.warehouseId, productId: movement.productId, quantity: movement.quantity },
           });
         } else if (movement.movementType === "PURCHASE_IN") {
-          // Reverse trade-in: decrement warehouse inventory.
-          // Deliberately NOT covered by the negative-stock policy. The units of
-          // a trade-in product have usually been consumed by now, and letting
-          // this reversal go below zero would invent stock that never existed.
+          // Reverse trade-in: decrement available stock down to zero without blocking
+          // invoice deletion if some trade-in units were already consumed.
           const inv = await tx.warehouseInventory.findUnique({
             where: { warehouseId_productId: { warehouseId: movement.warehouseId, productId: movement.productId } },
           });
           const available = inv?.quantity ?? 0;
-          if (!inv || available < movement.quantity) {
-            throw new Error(`INSUFFICIENT_STOCK:${movement.productId}`);
+          const deduct = Math.max(0, Math.min(available, movement.quantity));
+          if (inv && deduct > 0) {
+            await tx.warehouseInventory.update({
+              where: { warehouseId_productId: { warehouseId: movement.warehouseId, productId: movement.productId } },
+              data: { quantity: available - deduct },
+            });
           }
-          await tx.warehouseInventory.update({
-            where: { warehouseId_productId: { warehouseId: movement.warehouseId, productId: movement.productId } },
-            data: { quantity: available - movement.quantity },
-          });
         }
       }
 
@@ -672,15 +671,21 @@ async function DELETE__raw(
 
       // Delete the order (cascades to items, installments via Prisma)
       await tx.salesOrder.delete({ where: { id } });
-    });
+    }, { maxWait: 10000, timeout: 60000 });
 
     return NextResponse.json({ message: "Sales order deleted" });
   } catch (error) {
+    if (error instanceof TreasuryError) {
+      return apiError(error.code, { ar: error.message, status: error.status });
+    }
     if (error instanceof Error && error.message.startsWith(STOCK_BLOCKED)) {
-      return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لعكس الفاتورة — لا يمكن إرجاع كمية تم صرفها", code: STOCK_BLOCKED }, { status: 409 });
+      return apiError("STOCK_BLOCKED", {
+        ar: "الكمية المتاحة في المخزون لا تكفي لعكس الفاتورة — لا يمكن إرجاع كمية تم صرفها",
+        status: 409,
+      });
     }
     console.error("Failed to delete sales order:", error);
-    return NextResponse.json({ error: "Failed to delete sales order" }, { status: 500 });
+    return errorResponse(error);
   }
 }
 

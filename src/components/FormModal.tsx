@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 
 interface FormModalProps {
@@ -14,17 +14,72 @@ interface FormModalProps {
   maxWidthClass?: string;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export default function FormModal({ open, onClose, title, children, wide, xl, maxWidthClass }: FormModalProps) {
-  // Escape closes the dialog, the same as clicking the backdrop. Without this
-  // the read-only dialogs (invoice details, statements) trapped the user on a
-  // keyboard.
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const frame = requestAnimationFrame(() => {
+      const container = dialogRef.current;
+      if (!container) return;
+      const focusables = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+      const first = focusables[0] ?? container;
+      first.focus();
+    });
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      const container = dialogRef.current;
+      if (!container) return;
+      // Only handle keys if this is the topmost open dialog in the DOM.
+      const allDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (allDialogs.length > 0 && allDialogs[allDialogs.length - 1] !== container.parentElement) {
+        return;
+      }
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (event.key === "Tab") {
+        const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null || el.getClientRects().length > 0,
+        );
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey) {
+          if (document.activeElement === first || !container.contains(document.activeElement)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKey);
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected) {
+        prev.focus();
+      }
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -43,16 +98,21 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-labelledby={titleId}
     >
       <div
-        className={`w-full ${sizeClass} rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden sidebar-scroll transition-all`}
+        ref={dialogRef}
+        tabIndex={-1}
+        className={`w-full ${sizeClass} rounded-t-2xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden sidebar-scroll transition-all focus:outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+          <h2 id={titleId} className="text-lg font-semibold text-slate-900">{title}</h2>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="إغلاق"
+            title="إغلاق"
             className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
           >
             <X size={18} />

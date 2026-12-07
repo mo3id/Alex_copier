@@ -95,8 +95,8 @@ export default function DepartmentsPage() {
     e.preventDefault();
     setFormError("");
 
-    if (!deptForm.code || !deptForm.name) {
-      setFormError(t("hr.departments.deptValid"));
+    if (!deptForm.code || !deptForm.name || !deptForm.nameAr.trim()) {
+      setFormError("الكود والاسم الإنجليزي والاسم العربي للقسم مطلوبة");
       return;
     }
 

@@ -235,7 +235,7 @@ async function DELETE__raw(
       // Soft-disable instead: history must stay intact for reports.
       await prisma.product.update({ where: { id }, data: { isActive: false } });
       return NextResponse.json(
-        { message: "Product archived (in use)", archived: true },
+        { message: "المنتج مستخدم في سجلات — تم أرشفته بدلًا من حذفه", archived: true },
         { status: 200 },
       );
     }
@@ -255,5 +255,38 @@ async function DELETE__raw(
   }
 }
 
+async function GET__raw(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const user = await requireAction("products", "view");
+  if (!user) {
+    const authed = await requireAuth();
+    return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+  }
+  const { id } = await params;
+  const [nonZeroInventory, orderItemCount, purchaseItemCount, returnCount, machineCount, custodyCount] =
+    await Promise.all([
+      prisma.warehouseInventory.count({ where: { productId: id, quantity: { not: 0 } } }),
+      prisma.salesOrderItem.count({ where: { productId: id } }),
+      prisma.purchaseOrderItem.count({ where: { productId: id } }),
+      prisma.returnTransaction.count({ where: { productId: id } }),
+      prisma.machine.count({ where: { productId: id } }),
+      prisma.sparePartCustody.count({ where: { productId: id } }),
+    ]);
+  const referenced =
+    nonZeroInventory + orderItemCount + purchaseItemCount + returnCount + machineCount + custodyCount > 0;
+  return NextResponse.json({
+    referenced,
+    nonZeroInventory,
+    orderItemCount,
+    purchaseItemCount,
+    returnCount,
+    machineCount,
+    custodyCount,
+  });
+}
+
+export const GET = withApiErrors(GET__raw);
 export const PUT = withApiErrors(PUT__raw);
 export const DELETE = withApiErrors(DELETE__raw);

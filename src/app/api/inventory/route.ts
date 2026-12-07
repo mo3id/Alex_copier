@@ -60,7 +60,7 @@ async function POST__raw(request: Request) {
       });
       const available = existing?.quantity ?? 0;
       if (!incoming && available < quantity) {
-        throw new Error("INSUFFICIENT_STOCK");
+        throw new Error(`INSUFFICIENT_STOCK:${available}:${quantity}`);
       }
 
       if (existing) {
@@ -71,7 +71,7 @@ async function POST__raw(request: Request) {
       } else if (incoming) {
         await tx.warehouseInventory.create({ data: { warehouseId, productId, quantity } });
       } else {
-        throw new Error("INSUFFICIENT_STOCK");
+        throw new Error(`INSUFFICIENT_STOCK:0:${quantity}`);
       }
 
       return tx.stockMovement.create({
@@ -103,8 +103,26 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(movement, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && error.message === "INSUFFICIENT_STOCK") {
-      return NextResponse.json({ error: "الكمية المتاحة لا تكفي لهذه الحركة", code: "INSUFFICIENT_STOCK" }, { status: 409 });
+    if (error instanceof Error && error.message.startsWith("INSUFFICIENT_STOCK")) {
+      const parts = error.message.split(":");
+      const avail = Number(parts[1] ?? 0);
+      const reqQty = Number(parts[2] ?? 0);
+      if (avail <= 0) {
+        return NextResponse.json(
+          {
+            error: "لا يوجد رصيد لهذا المنتج في هذا المستودع. سجّل «وارد شراء» أو أضف رصيدًا أولاً.",
+            code: "ZERO_STOCK",
+          },
+          { status: 409 },
+        );
+      }
+      return NextResponse.json(
+        {
+          error: `الكمية المطلوبة (${reqQty}) أكبر من الرصيد المتاح في هذا المستودع (${avail}).`,
+          code: "INSUFFICIENT_STOCK",
+        },
+        { status: 409 },
+      );
     }
     return NextResponse.json({ error: "Failed to create stock movement" }, { status: 500 });
   }

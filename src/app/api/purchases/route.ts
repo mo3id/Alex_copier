@@ -157,6 +157,16 @@ async function POST__raw(request: Request) {
       if (existingByRequest) return NextResponse.json(existingByRequest, { status: 200 });
     }
 
+    if ((data.status === "DRAFT" || data.status === "CANCELLED") && (rawPaymentMethod === "CASH" || Number(rawPaidAmount ?? 0) > 0)) {
+      return NextResponse.json(
+        {
+          error: "أمر الشراء بحالة مسودة لا يمكن تسجيل دفعة نقدية عليه — اختر «تم الاستلام» أو غيّر طريقة الدفع إلى آجل",
+          code: "DRAFT_CANNOT_BE_PAID",
+        },
+        { status: 400 },
+      );
+    }
+
     const payment = normalizePurchasePayment({
       paymentMethod: rawPaymentMethod,
       paidAmount: rawPaidAmount,

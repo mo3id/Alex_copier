@@ -11,7 +11,7 @@ import PermissionsMatrix, {
   type MatrixState,
 } from "@/components/roles/PermissionsMatrix";
 import { apiErrorMessage } from "@/lib/api-client";
-import { roleLabel } from "@/lib/permissions";
+import { isIrreducibleRole, roleLabel } from "@/lib/permissions";
 import PrinterLoader from "@/components/PrinterLoader";
 import CompanyAccessSection from "@/components/roles/CompanyAccessSection";
 
@@ -153,7 +153,8 @@ export default function RolesPermissionsPage() {
   }, [pages, saved, draft]);
 
   const dirty = diff.pagesOn + diff.pagesOff + diff.actionsOn + diff.actionsOff > 0;
-  const readOnly = roleMeta?.isSystem ?? false;
+  const irreducible = isIrreducibleRole(roleMeta?.key);
+  const readOnly = (roleMeta?.isSystem ?? false) || irreducible;
 
   const save = async () => {
     if (!selectedId || !dirty) return;
@@ -278,6 +279,11 @@ export default function RolesPermissionsPage() {
         </p>
       ) : (
         <>
+          {irreducible && (
+            <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800" role="status">
+              هذا الدور محمي بصلاحية كاملة على جميع الصفحات والإجراءات (٣٣/٣٣ صفحة و١٢٣/١٢٣ إجراءً) ولا يمكن تقييده من المصفوفة.
+            </div>
+          )}
           <PermissionsMatrix
             pages={pages}
             state={draft}

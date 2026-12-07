@@ -171,6 +171,11 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   SALE_NOT_FOUND: { ar: "الفاتورة غير موجودة أو تم حذفها.", en: "The invoice does not exist or was deleted.", status: 404 },
   STOCK_BLOCKED: { ar: "حركة المخزون مرفوضة لأن الرصيد لا يكفي.", en: "The stock movement was blocked because the balance is insufficient.", status: 409 },
   COMPANY_REQUIRED: { ar: "يجب اختيار الشركة قبل المتابعة.", en: "Please choose a company before continuing.", status: 400 },
+  DUPLICATE_PURCHASE_INVOICE: { ar: "رقم بيان/فاتورة المورد مسجل بالفعل لهذا المورد.", en: "Supplier invoice number already exists for this supplier.", status: 409 },
+  PRODUCT_COMPANY_MISMATCH: { ar: "المنتج المختار لا يتبع الشركة المحددة.", en: "Selected product does not belong to the chosen company.", status: 400 },
+  COMPANY_REQUIRED_FOR_RECEIVE: { ar: "يجب اختيار الشركة قبل استلام أمر الشراء.", en: "Company is required before receiving a purchase order.", status: 400 },
+  DRAFT_CANNOT_BE_PAID: { ar: "أمر الشراء بحالة مسودة لا يمكن تسجيل دفعة نقدية عليه — اختر «تم الاستلام» أو غيّر طريقة الدفع إلى آجل.", en: "Draft purchase orders cannot record a cash payment.", status: 400 },
+  NO_COMPANY_TREASURY: { ar: "الشركة لا تحتوي على خزينة نشطة — أنشئ خزينة للشركة أولاً.", en: "This company has no active treasury. Create one first.", status: 400 },
 
   // ---- Generic CRUD messages used by many routes ----
   CREATE_FAILED: { ar: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", en: "Could not create the record. Nothing was saved.", status: 500 },

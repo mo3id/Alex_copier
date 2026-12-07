@@ -289,7 +289,24 @@ export default function ProductsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("products.deleteConfirm") }))) return;
+    const product = products.find((p) => p.id === id);
+    let message = product
+      ? `${t("products.deleteConfirm")} (${product.name})`
+      : t("products.deleteConfirm");
+    try {
+      const usageRes = await fetch(`/api/products/${id}?usage=1`, { cache: "no-store" });
+      if (usageRes.ok) {
+        const usage = await usageRes.json().catch(() => null);
+        if (usage?.referenced) {
+          message = dir === "rtl"
+            ? `المنتج «${product?.name || id}» مستخدم في سجلات (مخزون أو فواتير أو ماكينات) — سيتم أرشفته بدلًا من حذفه نهائيًا. هل تريد المتابعة؟`
+            : `Product "${product?.name || id}" is referenced in records and will be archived instead of deleted. Continue?`;
+        }
+      }
+    } catch {
+      // fall back to default confirm message
+    }
+    if (!(await confirmAction({ message }))) return;
     const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     setError("");

@@ -29,6 +29,8 @@ interface User {
   createdAt: string;
 }
 
+import { ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
+
 const ROLE_BADGES: Record<string, string> = {
   GENERAL_MANAGER: "bg-purple-100 text-purple-800",
   COMPANY_MANAGER: "bg-blue-100 text-blue-800",
@@ -37,20 +39,13 @@ const ROLE_BADGES: Record<string, string> = {
   WORKSHOP_MANAGER: "bg-orange-100 text-orange-800",
   ENGINEER: "bg-cyan-100 text-cyan-800",
   SALES_EMPLOYEE: "bg-pink-100 text-pink-800",
+  HR_MANAGER: "bg-teal-100 text-teal-800",
+  EMPLOYEE: "bg-slate-100 text-slate-700",
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  GENERAL_MANAGER: "مدير عام",
-  COMPANY_MANAGER: "مدير شركة",
-  ACCOUNTANT: "محاسب",
-  MAINTENANCE_MANAGER: "مدير صيانة",
-  WORKSHOP_MANAGER: "مدير ورشة",
-  ENGINEER: "مهندس",
-  SALES_EMPLOYEE: "موظف مبيعات",
-};
-
-const ALL_ROLES = Object.keys(ROLE_BADGES);
-const roleLabel = (role: string) => ROLE_LABELS[role] || role;
+const ALL_ROLES = ROLES;
+const roleLabel = (role: string) =>
+  (ROLE_LABELS_AR as Record<string, string>)[role] || role;
 
 const emptyForm = {
   name: "",

@@ -8,6 +8,46 @@ import { getErrorDefinition } from "@/lib/error-catalog";
 import RefreshButton from "@/components/RefreshButton";
 import { CheckCircle2, RotateCcw } from "lucide-react";
 import { usePermissions } from "@/components/PermissionsProvider";
+import { requiredPageForPath } from "@/lib/route-access";
+import { DateTimeCell } from "@/components/DateTimeCell";
+
+const PAGE_LABELS_AR: Record<string, string> = {
+  dashboard: "لوحة التحكم",
+  sales: "المبيعات",
+  purchases: "المشتريات",
+  suppliers: "الموردون",
+  customers: "العملاء",
+  contracts: "العقود",
+  machines: "الماكينات",
+  products: "المنتجات",
+  inventory: "المخزون",
+  warehouses: "المستودعات",
+  treasury: "الخزينة",
+  finance: "المصروفات",
+  returns: "المرتجعات",
+  settlements: "التسويات",
+  investors: "المستثمرون",
+  serviceRequests: "طلبات الصيانة",
+  engineers: "المهندسون",
+  reports: "التقارير",
+  companies: "الشركات",
+  settings: "المستخدمون والإعدادات",
+  ADMIN: "إدارة الأدوار والبلاغات",
+};
+
+function errorCodeLabel(code: string, locale: string): string {
+  const def = getErrorDefinition(code);
+  if (def && code !== "INTERNAL_ERROR") return locale === "ar" ? def.ar : def.en;
+  if (code === "INTERNAL_ERROR") return locale === "ar" ? "خطأ داخلي في الخادم" : "Internal server error";
+  return code;
+}
+
+function errorPathLabel(path: string | null | undefined, locale: string): string {
+  if (!path) return "—";
+  if (locale !== "ar") return path;
+  const page = requiredPageForPath(path);
+  return (page && PAGE_LABELS_AR[page]) || path;
+}
 
 interface ErrorReport {
   id: string;
@@ -106,14 +146,18 @@ export default function ErrorReportsPage() {
           <tbody className="divide-y divide-slate-100">
             {reports.map((report) => (
               <tr key={report.id} className="align-top hover:bg-slate-50/60">
-                <td className="p-3 font-mono text-xs text-slate-700">{report.code}</td>
+                <td className="p-3 text-xs font-medium text-slate-700" title={report.code}>
+                  {errorCodeLabel(report.code, locale)}
+                </td>
                 <td className="p-3">
                   <p dir="rtl" className="font-medium text-slate-900">{getErrorDefinition(report.code)?.[locale === "ar" ? "ar" : "en"] ?? report.messageAr}</p>
 
                   {report.requestId && <p dir="ltr" className="mt-1 text-start font-mono text-[11px] text-slate-400">#{report.requestId}</p>}
                 </td>
-                <td className="p-3 font-mono text-xs text-slate-600" dir="ltr">{report.path || "—"}</td>
-                <td className="p-3 text-xs text-slate-600">{new Date(report.createdAt).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")}</td>
+                <td className="p-3 text-xs text-slate-600" title={report.path || undefined}>
+                  {errorPathLabel(report.path, locale)}
+                </td>
+                <td className="p-3 text-xs text-slate-600"><DateTimeCell value={report.createdAt} /></td>
                 <td className="p-3">
                   {canEditReports ? (
                     report.status === "NEW" ? (
