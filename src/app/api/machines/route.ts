@@ -49,7 +49,22 @@ async function GET__raw(request?: Request) {
     // machine-companies.ts reports (and, with --write, fills) the gap.
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const scopeWhere = scopeCompanyId
-      ? { OR: [{ product: { companyId: scopeCompanyId } }, { productId: null }] }
+      ? {
+          OR: [
+            { product: { companyId: scopeCompanyId } },
+            {
+              AND: [
+                { productId: null },
+                {
+                  OR: [
+                    { contracts: { some: { contract: { companyId: scopeCompanyId } } } },
+                    { currentOwner: { ledgers: { some: { companyId: scopeCompanyId } } } },
+                  ],
+                },
+              ],
+            },
+          ],
+        }
       : undefined;
     const params = new URL(request?.url ?? "http://localhost/api/machines").searchParams;
     const q = (params.get("q") ?? "").trim();

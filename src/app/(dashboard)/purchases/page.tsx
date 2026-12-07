@@ -670,11 +670,16 @@ export default function PurchasesPage() {
 
 
   const handleDelete = async (id: string) => {
+    const target = orders.find((o) => o.id === id);
+    const orderRef = target
+      ? target.orderNumber || `PO-${target.id.slice(0, 8).toUpperCase()}`
+      : id;
+    const supplierLabel = target?.supplier?.name ? ` للمورد «${target.supplier.name}»` : "";
     if (!(await confirmAction({
-      title: dir === "rtl" ? "تأكيد حذف فاتورة الشراء" : "Confirm purchase deletion",
+      title: dir === "rtl" ? `حذف أمر الشراء ${orderRef}` : `Delete purchase order ${orderRef}`,
       message: dir === "rtl"
-        ? "سيُعاد المخزون ويُعكس سند دفع الفاتورة وسند الشحن بسندات عكسية ويُحدّث رصيد المورد."
-        : "Stock will be restored, the purchase shipping voucher reversed, and the supplier balance updated.",
+        ? `هل أنت متأكد من حذف أمر الشراء ${orderRef}${supplierLabel}؟ سيُعاد المخزون ويُعكس سند دفع الفاتورة وسند الشحن بسندات عكسية ويُحدّث رصيد المورد.`
+        : `Delete purchase order ${orderRef}? Stock will be restored, the purchase shipping voucher reversed, and the supplier balance updated.`,
     }))) return;
     try {
       const { response, data } = await apiFetch(`/api/purchases/${id}`, {

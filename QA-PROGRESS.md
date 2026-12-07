@@ -229,3 +229,19 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 | Bug 24 — `/api/customers` light shape `?q=` & `?limit=` | done | Added optional `?q=` and `?limit=` (capped at 500) to light shape in `src/app/api/customers/route.ts` |
 | Bug 7 — `MAINTENANCE_MANAGER` / `WORKSHOP_MANAGER` / `HR_MANAGER` full access | open decision | Kept unchanged pending owner decision |
 | DB/Non-code items (Product.companyId, PO/STL backfills, zero payroll row, test data cleanup) | stopped (DB approval) | Production DB scripts/deletions require explicit owner approval |
+
+## QA Final (v7) progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Bug 1 — Engineer delete leaves login account active | done | Updated `DELETE /api/engineers/[id]` to delete unreferenced `ENGINEER` `User` + sessions (or deactivate both engineer & user when visits/requests exist) |
+| Bug 2 — Company delete fails without blocker details & `customerLedger` | done | Updated `DELETE /api/companies/[id]` to return detailed `blockers` counts and auto-clean `customerLedger` when no other blockers exist |
+| Bug 3 & Section 5 — Clean test companies & test data from DB | done (DB backed up) | Backed up to scratch JSON, deleted `شركة مؤمن تيست` & `شركة مؤمن تيست كيو إيه` plus their 2 test customers, 2 ledgers, 1 test treasury, 5 txs, and 1 warehouse; verified 3 real companies, 6 treasuries (`-132,640`), 77 real users |
+| Bug 4 — Role action counts (`HR_MANAGER` vs `EMPLOYEE`) | done (HR) / open (EMPLOYEE) | Trimmed 94 off-page actions from `HR_MANAGER` (`29` actions on `11` pages); kept `EMPLOYEE` (`15` users) unchanged pending owner decision |
+| Bug 5 — Backfill 50 legacy `PurchaseOrder` `orderNumber` | done (DB) | Backfilled all 50 `PurchaseOrder` rows chronologically (`PO-2026-000001`..`000050`) and updated `DocumentSequence` (`lastNumber: 50`) |
+| Bug 6 — Machine company isolation | done (DB + code) | Linked 395 machines to 25 matching `Product` rows in DB; updated `GET /api/machines` scope to require `product.companyId` or `(productId: null AND (contracts OR currentOwner.ledgers))` |
+| Bug 7 — Delete customer after deleted cash sale (reversed vouchers) | done | Updated `DELETE /api/customers/[id]` to unlink fully-reversed vouchers (`customerId: null`) and allow deletion when no live vouchers/orders/contracts/machines remain |
+| Bug 8 — Purchase delete dialog naming PO & supplier | done | Updated `handleDelete` in `src/app/(dashboard)/purchases/page.tsx` to display PO number and supplier name |
+| Bug 9 — Warehouse delete message separating inventory vs movements | done | Updated `DELETE /api/warehouses/[id]` to report `inventoryCount` vs `movementCount` separately |
+| Bug 11 — Sales combobox accessibility (`listbox`/`option`) | verified | `SearchableSelect.tsx` already implements `role="listbox"`, `role="option"`, `aria-selected`, and arrow/Enter keyboard navigation |
+| Bug 12 — Small UI fixes (`contracts` startDate `htmlFor`, `warehouses` delete naming) | done | Added `htmlFor`/`id` on `contract-start-date` in `contracts/page.tsx` and warehouse name in `warehouses/page.tsx` delete confirmation |

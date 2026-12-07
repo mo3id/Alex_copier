@@ -83,8 +83,14 @@ async function DELETE__raw(
       prisma.stockMovement.count({ where: { warehouseId: id } }),
     ]);
     if (inventoryCount > 0 || movementCount > 0) {
+      const error =
+        inventoryCount > 0 && movementCount > 0
+          ? `لا يمكن حذف مستودع به مخزون (${inventoryCount} صنف) وحركات سابقة (${movementCount} حركة)`
+          : inventoryCount > 0
+            ? `لا يمكن حذف مستودع به مخزون (${inventoryCount} صنف)`
+            : `لا يمكن حذف مستودع به حركات مخزون سابقة (${movementCount} حركة)`;
       return NextResponse.json(
-        { error: "لا يمكن حذف مستودع به مخزون أو حركات سابقة", code: "WAREHOUSE_IN_USE" },
+        { error, code: "WAREHOUSE_IN_USE", inventoryCount, movementCount },
         { status: 409 },
       );
     }

@@ -211,7 +211,11 @@ export default function WarehousesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("warehouses.deleteConfirm") }))) return;
+    const target = warehouses.find((w) => w.id === id);
+    if (!(await confirmAction({
+      title: target ? `${t("common.delete")}: ${target.name}` : t("common.delete"),
+      message: target ? `${t("warehouses.deleteConfirm")} (${target.name})` : t("warehouses.deleteConfirm"),
+    }))) return;
     const res = await fetch(`/api/warehouses/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) {

@@ -326,7 +326,7 @@ export default function EngineersPage() {
   const handleDelete = async (id: string) => {
     const target = engineers.find((e) => e.id === id);
     const linkedNote = target?.user
-      ? `\nملاحظة: حساب الدخول المرتبط (${target.user.name}) سيبقى نشطًا ويمكن حذفه من صفحة المستخدمين.`
+      ? `\nسيتم أيضًا حذف أو تعطيل حساب الدخول المرتبط (${target.user.name}).`
       : "";
     if (!(await confirmAction({ message: `${t("engineers.deleteConfirm")}${target ? ` (${target.name})` : ""}${linkedNote}` }))) return;
     const res = await fetch(`/api/engineers/${id}`, { method: "DELETE" });

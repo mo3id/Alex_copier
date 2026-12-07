@@ -505,8 +505,8 @@ export default function ContractsPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("contracts.startDate")}</label>
-                <input type="date" value={form.startDate} onChange={(e) => {
+                <label htmlFor="contract-start-date" className="block text-sm font-medium text-slate-700">{t("contracts.startDate")}</label>
+                <input id="contract-start-date" type="date" value={form.startDate} onChange={(e) => {
                   const nextStart = e.target.value;
                   setForm((prev) => ({ ...prev, startDate: nextStart }));
                   if (nextStart) updateEndDateFromCycle(nextStart, form.billingCycle);

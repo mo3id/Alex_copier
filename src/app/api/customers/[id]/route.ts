@@ -245,14 +245,21 @@ async function DELETE__raw(
     const { actor, response } = await guardMutations("delete", id);
     if (!actor && response) return response;
 
-    const [machinesCount, requestsCount, contractsCount, salesOrdersCount, settlementsCount, treasuryCount] = await Promise.all([
+    const [machinesCount, requestsCount, contractsCount, salesOrdersCount, settlementsCount, allVouchers] = await Promise.all([
       prisma.machine.count({ where: { currentOwnerId: id } }),
       prisma.serviceRequest.count({ where: { customerId: id } }),
       prisma.contract.count({ where: { customerId: id } }),
       prisma.salesOrder.count({ where: { customerId: id } }),
       prisma.settlement.count({ where: { customerId: id } }),
-      prisma.treasuryTransaction.count({ where: { customerId: id, isDeleted: false } }),
+      prisma.treasuryTransaction.findMany({
+        where: { customerId: id, isDeleted: false },
+        select: { id: true, status: true, reversedTransactionId: true, amount: true },
+      }),
     ]);
+    const liveVouchers = allVouchers.filter(
+      (v) => v.status === "POSTED" && !v.reversedTransactionId,
+    );
+    const treasuryCount = liveVouchers.length;
     // ?check=1: report what ties the customer down without deleting (feeds the
     // delete dialog so it can show links and balance before confirming).
     if (new URL(request.url).searchParams.get("check") === "1") {
@@ -264,13 +271,18 @@ async function DELETE__raw(
         salesOrders: salesOrdersCount,
         settlements: settlementsCount,
         treasuryTransactions: treasuryCount,
+        reversedTreasuryTransactions: allVouchers.length - treasuryCount,
         remainingDebt: c?.remainingDebt ?? 0,
         blocked: machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount + treasuryCount > 0,
       });
     }
     if (treasuryCount > 0) {
+      const liveTotal = liveVouchers.reduce((sum, v) => sum + Number(v.amount || 0), 0);
       return NextResponse.json(
-        { error: "لا يمكن حذف العميل لأنه مرتبط بسندات خزينة", code: "CUSTOMER_HAS_VOUCHERS" },
+        {
+          error: `لا يمكن حذف العميل لأنه مرتبط بـ ${treasuryCount} سند خزينة نشط (بإجمالي ${liveTotal.toLocaleString("ar-EG")} ج.م) — راجع سندات العميل أولاً`,
+          code: "CUSTOMER_HAS_VOUCHERS",
+        },
         { status: 409 },
       );
     }
@@ -281,7 +293,19 @@ async function DELETE__raw(
       );
     }
 
-    await prisma.customer.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      if (allVouchers.length > 0) {
+        // Preserve reversed voucher audit trail in treasury while unlinking the deleted test/unused customer.
+        await tx.treasuryTransaction.updateMany({
+          where: { customerId: id },
+          data: { customerId: null },
+        });
+      }
+      await tx.customerLocation.deleteMany({ where: { customerId: id } });
+      await tx.customerPayment.deleteMany({ where: { customerId: id } });
+      await tx.customerLedger.deleteMany({ where: { customerId: id } });
+      await tx.customer.delete({ where: { id } });
+    });
     return NextResponse.json({ message: "Customer deleted" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {

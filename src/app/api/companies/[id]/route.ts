@@ -85,26 +85,108 @@ async function DELETE__raw(
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
     }
 
-    const [usersCount, productsCount, warehousesCount, machinesCount, customersLedgerCount, expensesCount] =
-      await Promise.all([
-        prisma.user.count({ where: { companyId: id } }),
-        prisma.product.count({ where: { companyId: id } }),
-        prisma.warehouse.count({ where: { companyId: id } }),
-        prisma.machine.count({ where: { product: { companyId: id } } }),
-        prisma.customerLedger.count({ where: { companyId: id } }),
-        prisma.expense.count({ where: { companyId: id } }),
-      ]);
+    const [
+      usersCount,
+      productsCount,
+      warehousesCount,
+      machinesCount,
+      customersLedgerCount,
+      expensesCount,
+      salesOrdersCount,
+      purchaseOrdersCount,
+      treasuryTxCount,
+      treasuriesCount,
+      contractsCount,
+      returnsCount,
+      settlementsCount,
+      investorsCount,
+    ] = await Promise.all([
+      prisma.user.count({ where: { companyId: id } }),
+      prisma.product.count({ where: { companyId: id } }),
+      prisma.warehouse.count({ where: { companyId: id } }),
+      prisma.machine.count({ where: { product: { companyId: id } } }),
+      prisma.customerLedger.count({ where: { companyId: id } }),
+      prisma.expense.count({ where: { companyId: id } }),
+      prisma.salesOrder.count({ where: { companyId: id } }),
+      prisma.purchaseOrder.count({ where: { companyId: id } }),
+      prisma.treasuryTransaction.count({ where: { companyId: id } }),
+      prisma.treasury.count({ where: { companyId: id } }),
+      prisma.contract.count({ where: { companyId: id } }),
+      prisma.returnTransaction.count({ where: { companyId: id } }),
+      prisma.settlement.count({ where: { companyId: id } }),
+      prisma.investor.count({ where: { companyId: id } }),
+    ]);
 
-    // The three seeded companies are the multi-company backbone; block deletion
-    // when anything references them (business rule: never orphan master data).
-    if (usersCount + productsCount + warehousesCount + machinesCount + customersLedgerCount + expensesCount > 0) {
+    const otherBlockersCount =
+      usersCount +
+      productsCount +
+      warehousesCount +
+      machinesCount +
+      expensesCount +
+      salesOrdersCount +
+      purchaseOrdersCount +
+      treasuryTxCount +
+      treasuriesCount +
+      contractsCount +
+      returnsCount +
+      settlementsCount +
+      investorsCount;
+
+    const blockers = {
+      users: usersCount,
+      products: productsCount,
+      warehouses: warehousesCount,
+      machines: machinesCount,
+      customerLedger: customersLedgerCount,
+      expenses: expensesCount,
+      salesOrders: salesOrdersCount,
+      purchaseOrders: purchaseOrdersCount,
+      treasuryTransactions: treasuryTxCount,
+      treasuries: treasuriesCount,
+      contracts: contractsCount,
+      returns: returnsCount,
+      settlements: settlementsCount,
+      investors: investorsCount,
+    };
+
+    if (otherBlockersCount > 0) {
+      const labels: [number, string][] = [
+        [usersCount, "مستخدمين"],
+        [productsCount, "منتجات"],
+        [warehousesCount, "مستودعات"],
+        [machinesCount, "ماكينات"],
+        [customersLedgerCount, "قيود دفتر عميل"],
+        [expensesCount, "مصروفات"],
+        [salesOrdersCount, "فواتير مبيعات"],
+        [purchaseOrdersCount, "أوامر شراء"],
+        [treasuryTxCount, "حركات خزينة"],
+        [treasuriesCount, "خزائن"],
+        [contractsCount, "عقود"],
+        [returnsCount, "مرتجعات"],
+        [settlementsCount, "تسويات"],
+        [investorsCount, "مستثمرين"],
+      ];
+      const details = labels
+        .filter(([count]) => count > 0)
+        .map(([count, label]) => `${label}: ${count}`)
+        .join("، ");
       return NextResponse.json(
-        { error: "لا يمكن حذف شركة مرتبطة ببيانات أخرى", code: "COMPANY_IN_USE" },
+        {
+          error: `لا يمكن حذف شركة مرتبطة ببيانات أخرى (${details})`,
+          code: "COMPANY_IN_USE",
+          blockers,
+        },
         { status: 409 },
       );
     }
 
-    await prisma.company.delete({ where: { id } });
+    await prisma.$transaction(async (tx) => {
+      if (customersLedgerCount > 0) {
+        await tx.customerLedger.deleteMany({ where: { companyId: id } });
+      }
+      await tx.userCompanyAccess.deleteMany({ where: { companyId: id } });
+      await tx.company.delete({ where: { id } });
+    });
     return NextResponse.json({ message: "Company deleted" });
   } catch (error) {
     console.error("[companies] DELETE failed:", error);
