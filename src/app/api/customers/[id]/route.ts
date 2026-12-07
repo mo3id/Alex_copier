@@ -256,8 +256,13 @@ async function DELETE__raw(
         select: { id: true, status: true, reversedTransactionId: true, amount: true },
       }),
     ]);
+    const reversedIds = new Set(
+      allVouchers
+        .map((v) => v.reversedTransactionId)
+        .filter((txId): txId is string => Boolean(txId)),
+    );
     const liveVouchers = allVouchers.filter(
-      (v) => v.status === "POSTED" && !v.reversedTransactionId,
+      (v) => v.status === "POSTED" && !v.reversedTransactionId && !reversedIds.has(v.id),
     );
     const treasuryCount = liveVouchers.length;
     // ?check=1: report what ties the customer down without deleting (feeds the

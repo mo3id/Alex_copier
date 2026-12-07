@@ -164,9 +164,12 @@ async function POST__raw(request: Request) {
       status: data.status,
     });
 
-    const purchaseOrder = await prisma.$transaction(async (tx) => {
-      // Sequential PO-YYYY-NNNNNN per company (older orders keep their numbers).
-      const orderNumber = await nextDocumentNumber(tx, "PURCHASE", new Date(), String(data.companyId));
+    let purchaseOrder = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        purchaseOrder = await prisma.$transaction(async (tx) => {
+          // Global sequential PO-YYYY-NNNNNN across all companies (orderNumber is globally @unique).
+          const orderNumber = await nextDocumentNumber(tx, "PURCHASE", new Date());
       const created = await tx.purchaseOrder.create({
         data: {
           orderNumber,
@@ -286,6 +289,17 @@ async function POST__raw(request: Request) {
         include: { supplier: true, company: true, items: { include: { product: true } }, invoices: true },
       });
     }, { maxWait: 10000, timeout: 60000 });
+        break;
+      } catch (err) {
+        const pErr = err as { code?: string; meta?: { target?: string | string[] } } | null;
+        const target = String(pErr?.meta?.target || "");
+        if (pErr?.code === "P2002" && target.includes("orderNumber") && attempt < 2) {
+          warnings.length = 0;
+          continue;
+        }
+        throw err;
+      }
+    }
 
     const uniqueWarnings = [...new Set(warnings)];
     return NextResponse.json(uniqueWarnings.length ? { ...purchaseOrder, warnings: uniqueWarnings } : purchaseOrder, { status: 201 });
@@ -311,6 +325,9 @@ async function POST__raw(request: Request) {
       }
       if (target.includes("invoiceNumber")) {
         return NextResponse.json({ error: "رقم بيان/فاتورة المورد مسجل بالفعل لهذا المورد", code: "DUPLICATE_PURCHASE_INVOICE" }, { status: 409 });
+      }
+      if (target.includes("orderNumber")) {
+        return NextResponse.json({ error: "تعذر توليد رقم أمر شراء فريد، يرجى المحاولة مرة أخرى", code: "DUPLICATE_ORDER_NUMBER" }, { status: 409 });
       }
     }
     return NextResponse.json({ error: "Failed to create purchase order" }, { status: traceError("[purchases:POST] create failed", error) });

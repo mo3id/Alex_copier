@@ -185,7 +185,7 @@ describe("QA v7 fixes", () => {
     );
   });
 
-  it("Bug 7: deleting a customer with only reversed vouchers unlinks vouchers and deletes customer", async () => {
+  it("Bug 7: deleting a customer with a POSTED original voucher and its reversal unlinks vouchers and deletes customer", async () => {
     prismaMock.customer.findUnique.mockResolvedValue({ id: "cust_1", remainingDebt: 0 });
     prismaMock.machine.count.mockResolvedValue(0);
     prismaMock.serviceRequest.count.mockResolvedValue(0);
@@ -193,7 +193,7 @@ describe("QA v7 fixes", () => {
     prismaMock.salesOrder.count.mockResolvedValue(0);
     prismaMock.settlement.count.mockResolvedValue(0);
     prismaMock.treasuryTransaction.findMany.mockResolvedValue([
-      { id: "tx_1", status: "REVERSED", reversedTransactionId: null, amount: 150 },
+      { id: "tx_1", status: "POSTED", reversedTransactionId: null, amount: 150 },
       { id: "tx_2", status: "POSTED", reversedTransactionId: "tx_1", amount: 150 },
     ]);
 
@@ -206,6 +206,26 @@ describe("QA v7 fixes", () => {
       data: { customerId: null },
     });
     expect(txMock.customer.delete).toHaveBeenCalledWith({ where: { id: "cust_1" } });
+  });
+
+  it("Bug 7: deleting a customer with an unreversed live voucher still fails with 409 and count", async () => {
+    prismaMock.customer.findUnique.mockResolvedValue({ id: "cust_2", remainingDebt: 0 });
+    prismaMock.machine.count.mockResolvedValue(0);
+    prismaMock.serviceRequest.count.mockResolvedValue(0);
+    prismaMock.contract.count.mockResolvedValue(0);
+    prismaMock.salesOrder.count.mockResolvedValue(0);
+    prismaMock.settlement.count.mockResolvedValue(0);
+    prismaMock.treasuryTransaction.findMany.mockResolvedValue([
+      { id: "tx_1", status: "POSTED", reversedTransactionId: null, amount: 250 },
+    ]);
+
+    const res = await deleteCustomer(new Request("http://localhost/api/customers/cust_2"), {
+      params: Promise.resolve({ id: "cust_2" }),
+    });
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.code).toBe("CUSTOMER_HAS_VOUCHERS");
+    expect(body.error).toContain("1");
   });
 
   it("Bug 9: warehouse delete distinguishes inventory items vs stock movements", async () => {

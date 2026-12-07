@@ -553,7 +553,11 @@ export default function MachinesPage() {
               <tbody className="divide-y divide-gray-200">
                 {paged.map((machine) => (
                   <tr key={machine.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-sm">{machine.serialNumber}{machine.isPrinter ? (<span className="ms-2 inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-700">{t("machines.printer")}</span>) : null}</td>
+                    <td className="px-4 py-3 text-sm">
+                      {machine.serialNumber}
+                      {machine.isPrinter ? (<span className="ms-2 inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-700">{t("machines.printer")}</span>) : null}
+                      {!machine.productId ? (<span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">غير مربوطة بشركة</span>) : null}
+                    </td>
                     <td className="px-4 py-3 text-sm">{machine.manufacturer}</td>
                     <td className="px-4 py-3 text-sm">{machine.model}</td>
                     <td className="px-4 py-3 text-sm whitespace-nowrap"><span dir="ltr">{machine.deliveryBlack != null || machine.deliveryColor != null ? `${machine.deliveryBlack ?? "—"} / ${machine.deliveryColor ?? "—"}` : "—"}</span></td>

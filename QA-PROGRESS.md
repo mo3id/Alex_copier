@@ -245,3 +245,13 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 | Bug 9 — Warehouse delete message separating inventory vs movements | done | Updated `DELETE /api/warehouses/[id]` to report `inventoryCount` vs `movementCount` separately |
 | Bug 11 — Sales combobox accessibility (`listbox`/`option`) | verified | `SearchableSelect.tsx` already implements `role="listbox"`, `role="option"`, `aria-selected`, and arrow/Enter keyboard navigation |
 | Bug 12 — Small UI fixes (`contracts` startDate `htmlFor`, `warehouses` delete naming) | done | Added `htmlFor`/`id` on `contract-start-date` in `contracts/page.tsx` and warehouse name in `warehouses/page.tsx` delete confirmation |
+
+## Work Order (`a713b53e`) progress
+
+| Task | Status | Notes |
+|---|---|---|
+| Item 1 — Global PO sequence & P2002 `orderNumber` retry/409 | done | Removed per-company `scope` from `nextDocumentNumber(tx, "PURCHASE", new Date())` in `src/app/api/purchases/route.ts`, added up-to-3 retries on `P2002` (`orderNumber`) and 409 Arabic error fallback |
+| Item 2 — Customer delete `reversedIds` live-voucher check | done | Excluded both `reversedTransactionId != null` and `reversedIds.has(v.id)` from `liveVouchers` in `src/app/api/customers/[id]/route.ts` |
+| Item 3 — Unlink non-exact machines & show unlinked badge | done (DB + UI) | Unlinked 232 spare-part/ambiguous machine-product links (kept 163 exact copier matches) and added `"غير مربوطة بشركة"` badge in `src/app/(dashboard)/machines/page.tsx` |
+| Item 4 — Clean leftover test company `cmxcxkpv0000008jsyx2nt79r` | done (DB backed up) | Backed up to `scratch/db-backup-work-order-2026-12-07.json`, deleted test company + its customer, ledger, 2 txs, warehouse, movement, inventory row, archived product, and disabled treasury; verified 3 real companies, 6 treasuries (`-132,640`), 77 real users |
+| Item 5 — v7 item 12 UI checklist | verified | `contract-start-date` `htmlFor` + `warehouses` delete naming fixed in `423f07e`; no `"Loading..."` strings in `machines/page.tsx` / `engineers/page.tsx` |
