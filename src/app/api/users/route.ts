@@ -18,6 +18,7 @@ async function GET__raw() {
       );
     }
     const scopeCompanyId = companyScopeFilter(admin as CompanyScopedActor);
+    const showPassword = admin.role === "GENERAL_MANAGER" || admin.role === "ACCOUNTANT" || admin.role === "COMPANY_MANAGER";
     const users = await prisma.user.findMany({
       where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
       select: {
@@ -28,6 +29,7 @@ async function GET__raw() {
         companyId: true,
         isActive: true,
         createdAt: true,
+        ...(showPassword ? { displayPassword: true } : {}),
       },
       orderBy: { createdAt: "desc" },
     });
@@ -92,7 +94,7 @@ async function POST__raw(request: Request) {
     // profile (assignments, visits, custody). Create both atomically.
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { name, phone, passwordHash, role, companyId },
+        data: { name, phone, passwordHash, displayPassword: password, role, companyId },
         select: {
           id: true,
           name: true,
@@ -100,6 +102,7 @@ async function POST__raw(request: Request) {
           role: true,
           companyId: true,
           isActive: true,
+          displayPassword: true,
           createdAt: true,
         },
       });

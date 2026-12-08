@@ -68,9 +68,10 @@ enum NotificationType {
 model User {
   id           String   @id @default(cuid())
   name         String
-  phone        String   @unique
-  passwordHash String
-  role         UserRole
+  phone           String   @unique
+  passwordHash    String
+  displayPassword String?
+  role            UserRole
   companyId    String?
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
