@@ -75,7 +75,6 @@ async function loadRolePermissions(roleId: string): Promise<RolePermissions> {
 
   for (const { page } of role.pages) pages.add(page.key as Page);
   for (const { action } of role.actionPermissions) {
-    pages.add(action.page.key as Page); // an action implies its page
     actions.add(actionRef(action.page.key, action.key));
   }
 

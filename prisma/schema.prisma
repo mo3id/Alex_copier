@@ -301,6 +301,7 @@ model Company {
   users                 User[]
   userAccess            UserCompanyAccess[]
   investors             Investor[]
+  customers             Customer[]
   ledgers               CustomerLedger[]
   suppliers             Supplier[]
   products              Product[]
@@ -370,9 +371,11 @@ model Customer {
   statementTokenCreatedAt DateTime?
   statementTokenExpiresAt DateTime?
   engineerId              String?
+  companyId               String?
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
+  company              Company?              @relation(fields: [companyId], references: [id])
   engineer             Engineer?             @relation(fields: [engineerId], references: [id])
   locations            CustomerLocation[]
   ledgers              CustomerLedger[]

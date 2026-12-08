@@ -3,6 +3,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 const PRODUCT_TYPES = ["MACHINE", "SPARE_PART"];
 const PRICE_FIELDS = ["purchasePrice", "wholesalePrice", "retailPrice"] as const;
@@ -63,10 +64,14 @@ async function GET__raw(request: Request) {
         { status: authed ? 403 : 401 }
       );
     }
-    const includeInactive = new URL(request.url).searchParams.get("all") === "true";
-    const tradeInOnly = new URL(request.url).searchParams.get("tradeIn") === "true";
+    const urlParams = new URL(request.url).searchParams;
+    const includeInactive = urlParams.get("all") === "true";
+    const tradeInOnly = urlParams.get("tradeIn") === "true";
+    const requestedCompanyId = urlParams.get("companyId");
+    const scopedCompanyId = companyScopeFilter(user as CompanyScopedActor, requestedCompanyId);
     const products = await prisma.product.findMany({
       where: {
+        ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
         ...(includeInactive ? {} : { isActive: true }),
         ...(tradeInOnly ? { isTradeIn: true } : {}),
       },

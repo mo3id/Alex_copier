@@ -2,8 +2,9 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
-async function GET__raw() {
+async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("suppliers");
     if (!user) {
@@ -13,7 +14,10 @@ async function GET__raw() {
         { status: authed ? 403 : 401 }
       );
     }
+    const requestedCompanyId = request ? new URL(request.url).searchParams.get("companyId") : null;
+    const scopedCompanyId = companyScopeFilter(user as CompanyScopedActor, requestedCompanyId);
     const suppliers = await prisma.supplier.findMany({
+      ...(scopedCompanyId ? { where: { companyId: scopedCompanyId } } : {}),
       include: {
         company: true,
         purchaseOrders: {

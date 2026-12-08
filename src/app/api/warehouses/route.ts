@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(request?: Request) {
   try {
@@ -16,8 +17,13 @@ async function GET__raw(request?: Request) {
     const params = new URL(request?.url ?? "http://localhost/api/warehouses").searchParams;
     const includeInactive = params.get("includeInactive") === "true";
     const archivedOnly = params.get("archived") === "true";
+    const requestedCompanyId = params.get("companyId");
+    const scopedCompanyId = companyScopeFilter(user as CompanyScopedActor, requestedCompanyId);
     const warehouses = await prisma.warehouse.findMany({
-      where: archivedOnly ? { isActive: false } : includeInactive ? undefined : { isActive: true },
+      where: {
+        ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
+        ...(archivedOnly ? { isActive: false } : includeInactive ? {} : { isActive: true }),
+      },
       include: {
         company: true,
         _count: { select: { inventory: true } },

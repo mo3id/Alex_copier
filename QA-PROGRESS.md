@@ -290,3 +290,16 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 |---|---|---|
 | 1 — Hide English second line in `/hr/departments` | done | Updated departments & job titles table cells in `src/app/(dashboard)/hr/departments/page.tsx` to show Arabic only in RTL (`dir === "rtl"`) |
 | 2 — Clean remaining `تيست ١` DB records | done (DB backed up) | Backed up to `scratch/db-backup-remaining-test-2026-12-07.json` and deleted `cmxd2mgfg000008lafhs6pbex`, `cmxd39zcb000608l8bqp6rrpq`, `cmxd95bgv000007l70mnk51w9`, `cmxd2mhyd000208lajphmara8` + linked txs/treasuries/warehouses; verified 3 real companies, 6 treasuries (`-132,640`), 77 real users |
+
+## Build d4069de fixes progress
+
+| Task | Status | Notes |
+|---|---|---|
+| 1 — Users list company isolation | done | Applied `companyScopeFilter` in `GET /api/users` (`src/app/api/users/route.ts`) |
+| 2 — Customer company ownership | done (migration + code) | Added `Customer.companyId` (`20261208104500_customer_company_id`), backfilled single-ledger customers, removed `{ ledgers: { none: {} } }` fallback for company-scoped callers, and saved `companyId` in `POST /api/customers` |
+| 3 — Guides `مين بيشوف إيه؟` section | done | Added `who-sees-what` guide entry in `src/lib/guides-content.ts` |
+| 4 — GM deletion & test GM cleanup | done (DB + code) | Allowed deleting/editing another `GENERAL_MANAGER` unless last active (`409 LAST_GENERAL_MANAGER`) in `src/app/api/users/[id]/route.ts`, surfaced delete error toast in `settings/page.tsx`, and deleted leftover test GM `cmxefuc5v000008ktl994uwdn` (`01000000204`) |
+| 5 — Sidebar permissions sync | done | Removed `pages.add(action.page.key)` implication in `loadRolePermissions` (`src/lib/permissions-server.ts`) |
+| 6 — Block `/users` UI for non-admin roles | done | Guarded `src/app/(dashboard)/settings/page.tsx` with `isRolesAdminRole` redirect to `/unauthorized` and `PrinterLoader` |
+| 7 — Company isolation on 5 screens | done | Applied `companyScopeFilter` to `GET /api/products`, `GET /api/warehouses`, `GET /api/suppliers`, `GET /api/trade-ins` (plus `GET /api/customers` in Task 2) |
+| 8 — Customers `NaN` balance display | done | Added `safeNum` finite guard for `totalDebt`, `remainingDebt`, and `ledger.balance` in `src/app/(dashboard)/customers/page.tsx` |

@@ -423,6 +423,22 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "عند توزيع الأرباح يحصل المستثمر بنسبة 0% على 0 ج.م دون أي أخطاء حسابية.",
         ],
       },
+      {
+        id: "who-sees-what",
+        category: "الصلاحيات ونطاق البيانات",
+        title: "مين بيشوف إيه؟",
+        summary: "الفصل بين ما يراه كل مستخدم حسب نطاق الشركة ومستوى الصلاحية على مستوى المجموعة.",
+        screens: ["المستخدمون", "العملاء", "المخزون", "المبيعات", "المشتريات", "الخزينة"],
+        steps: [
+          "المستخدم المربوط بشركة يرى بيانات شركته فقط في كل الشاشات والقوائم.",
+          "الأدوار على مستوى المجموعة (المدير العام والمحاسب) ترى بيانات كل الشركات.",
+          "بعض الشاشات مثل الموظفين والأدوار تخضع لصلاحيات الدور وليس نطاق الشركة فقط.",
+        ],
+        effects: [
+          "تظهر للمستخدم المربوط بشركة بيانات شركته وحدها دون تداخل مع الشركات الأخرى.",
+          "السجلات التي بدون شركة تبقى ظاهرة لأدوار المجموعة فقط.",
+        ],
+      },
     ],
   },
   en: {
@@ -767,6 +783,22 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "Capital contributions post to the treasury as usual.",
           "Profit distribution allocates 0 to 0% investors without errors or NaN.",
+        ],
+      },
+      {
+        id: "who-sees-what",
+        category: "Permissions & Data Scope",
+        title: "Who sees what?",
+        summary: "How company-level isolation and group-level roles control data visibility across screens.",
+        screens: ["Users", "Customers", "Inventory", "Sales", "Purchases", "Treasury"],
+        steps: [
+          "A user assigned to a company sees only that company's data across all screens and lists.",
+          "Group-level roles (General Manager and Accountant) see data across all companies.",
+          "Some screens such as Employees and Roles follow role permissions rather than company scope alone.",
+        ],
+        effects: [
+          "Company-scoped users never see records belonging to other companies.",
+          "Records without a company remain visible only to group-level roles.",
         ],
       },
     ],

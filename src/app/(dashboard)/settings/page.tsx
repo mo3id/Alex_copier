@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import { useSession } from "next-auth/react";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -8,7 +9,7 @@ import FilterSelect from "@/components/FilterSelect";
 import Pagination from "@/components/Pagination";
 import PrinterLoader from "@/components/PrinterLoader";
 import StatsCards from "@/components/StatsCards";
-import { useConfirm } from "@/components/UIProvider";
+import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server, Percent } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
@@ -29,7 +30,7 @@ interface User {
   createdAt: string;
 }
 
-import { ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
+import { isRolesAdminRole, ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
 
 const ROLE_BADGES: Record<string, string> = {
   GENERAL_MANAGER: "bg-purple-100 text-purple-800",
@@ -57,12 +58,21 @@ const emptyForm = {
 
 export default function SettingsPage() {
   const { t, dir } = useI18n();
+  const router = useRouter();
   const confirmAction = useConfirm();
+  const { error: toastError } = useToast();
 
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const meId = (session?.user as { id?: string })?.id;
   const meRole = (session?.user as { role?: string })?.role;
   const isGeneralManager = meRole === "GENERAL_MANAGER";
+  const canAccessUsers = isRolesAdminRole(meRole);
+
+  useEffect(() => {
+    if (status === "authenticated" && !canAccessUsers) {
+      router.replace("/unauthorized");
+    }
+  }, [status, canAccessUsers, router]);
 
   const [users, setUsers] = useState<User[]>([]);
   const [companies, setCompanies] = useState<{ id: string; name: string; nameAr?: string | null }[]>([]);
@@ -273,9 +283,11 @@ setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, isActive: !user.i
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
+        const msg = apiErrorMessage(data, t, "settings.actionFailed");
+        toastError(msg);
         setBanner({
           type: "error",
-          text: apiErrorMessage(data, t, "settings.actionFailed"),
+          text: msg,
         });
         return;
       }
@@ -386,6 +398,10 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
       setNotifSaving(false);
     }
   };
+
+  if (status === "loading" || !canAccessUsers) {
+    return <PrinterLoader fullScreen label="" />;
+  }
 
   return (
     <div dir={dir}>

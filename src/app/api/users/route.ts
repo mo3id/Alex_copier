@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { ROLES } from "@/lib/permissions";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
@@ -16,7 +17,9 @@ async function GET__raw() {
         { status: authed ? 403 : 401 }
       );
     }
+    const scopeCompanyId = companyScopeFilter(admin as CompanyScopedActor);
     const users = await prisma.user.findMany({
+      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
       select: {
         id: true,
         name: true,

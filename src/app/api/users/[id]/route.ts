@@ -37,10 +37,15 @@ async function DELETE__raw(
     }
 
     if (target.role === "GENERAL_MANAGER") {
-      return NextResponse.json(
-        { error: "لا يمكن حذف حساب مسؤول آخر" },
-        { status: 403 }
-      );
+      const otherActiveGm = await prisma.user.count({
+        where: { role: "GENERAL_MANAGER", isActive: true, id: { not: target.id } },
+      });
+      if (otherActiveGm === 0) {
+        return NextResponse.json(
+          { error: "لا يمكن حذف آخر حساب مدير عام نشط في النظام", code: "LAST_GENERAL_MANAGER" },
+          { status: 409 }
+        );
+      }
     }
 
     if (target.role === "ENGINEER") {
@@ -130,11 +135,19 @@ async function PUT__raw(
       );
     }
 
-    if (target.role === "GENERAL_MANAGER" && target.id !== admin.id) {
-      return NextResponse.json(
-        { error: "لا يمكن تعديل حساب مسؤول آخر" },
-        { status: 403 }
-      );
+    if (
+      target.role === "GENERAL_MANAGER" &&
+      (("role" in body && body.role !== "GENERAL_MANAGER") || body.isActive === false)
+    ) {
+      const otherActiveGm = await prisma.user.count({
+        where: { role: "GENERAL_MANAGER", isActive: true, id: { not: target.id } },
+      });
+      if (otherActiveGm === 0) {
+        return NextResponse.json(
+          { error: "لا يمكن تعطيل أو تغيير دور آخر حساب مدير عام نشط", code: "LAST_GENERAL_MANAGER" },
+          { status: 409 }
+        );
+      }
     }
 
     const data: Record<string, unknown> = {};

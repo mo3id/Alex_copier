@@ -57,13 +57,8 @@ async function GET__raw(request?: Request) {
     // A sales employee tied to a company only sees that company's customers.
     // The link lives on the per-company ledger; a group-level user is unscoped.
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
-    // A customer saved without a company has no ledger row at all. Filtering on
-    // "has a ledger in my company" hid exactly those customers from every
-    // company-scoped role — the row was in the database, the toast said it was
-    // saved, and the list stayed empty. A customer with no ledger belongs to
-    // nobody yet, so it is shown to everyone until a company claims it.
     const companyFilter = scopeCompanyId
-      ? { OR: [{ ledgers: { some: { companyId: scopeCompanyId } } }, { ledgers: { none: {} } }] }
+      ? { OR: [{ companyId: scopeCompanyId }, { ledgers: { some: { companyId: scopeCompanyId } } }] }
       : undefined;
     const where = engineerFilter && companyFilter
       ? { AND: [engineerFilter, companyFilter] }
@@ -81,9 +76,9 @@ async function GET__raw(request?: Request) {
       const take = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : undefined;
       const baseWhere =
         companyTab === "__no_company__"
-          ? { ...(where ?? {}), ledgers: { none: {} } }
+          ? { ...(where ?? {}), companyId: null, ledgers: { none: {} } }
           : companyTab
-            ? { ...(where ?? {}), ledgers: { some: { companyId: companyTab } } }
+            ? { ...(where ?? {}), OR: [{ companyId: companyTab }, { ledgers: { some: { companyId: companyTab } } }] }
             : where;
       const lightWhere = q
         ? {
@@ -301,6 +296,7 @@ async function POST__raw(request: Request) {
     const customer = await prisma.customer.create({
       data: {
         name: name.trim(),
+        companyId: resolvedCompanyId ?? undefined,
         statementToken: generateStatementToken(),
         phone: phone ?? undefined,
         email: email ?? undefined,

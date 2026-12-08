@@ -29,6 +29,11 @@ import { NO_COMPANY_TAB, customerCompanyIds, sumCustomerCompanyTabs } from "@/li
 import { formatNumberAr } from "@/lib/format-number";
 import { csvText } from "@/lib/csv";
 
+const safeNum = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
 interface CustomerLocation {
   id: string;
   name: string;
@@ -854,7 +859,7 @@ export default function CustomersPage() {
               <Summary label={t("customers.openRequests")} value={selected.serviceRequests?.filter(r => isOpen(r.status)).length || 0} />
               <Summary label={t("customers.contracts")} value={selected.contracts?.filter(c => c.status === "ACTIVE").length || 0} />
               <Summary label={t("customers.sales")} value={selected.orders?.length || 0} />
-              <Summary label={t("customers.outstandingBalance")} value={(selected.ledgers || []).reduce((total, ledger) => total + ledger.balance, 0).toLocaleString()} />
+              <Summary label={t("customers.outstandingBalance")} value={safeNum((selected.ledgers || []).reduce((total, ledger) => total + safeNum(ledger.balance), 0)).toLocaleString()} />
             </div>
 
             {/* Debt & Payment Section */}
@@ -879,12 +884,12 @@ export default function CustomersPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-3">
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
                   <span className="block text-xs text-gray-500">الدين الكلي</span>
-                  <span className="mt-1 block text-lg font-bold text-slate-800">{selected.totalDebt.toLocaleString("ar-EG")} ج.م</span>
+                  <span className="mt-1 block text-lg font-bold text-slate-800">{safeNum(selected.totalDebt).toLocaleString("ar-EG")} ج.م</span>
                 </div>
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
-                  <span className="block text-xs text-gray-500">{selected.remainingDebt < 0 ? t("customers.underAccount") : "المتبقي"}</span>
-                  <span className={`mt-1 block text-lg font-bold ${selected.remainingDebt > 0 ? "text-red-600" : "text-green-600"}`}>
-                    {(selected.remainingDebt < 0 ? Math.abs(selected.remainingDebt) : selected.remainingDebt).toLocaleString("ar-EG")} ج.م
+                  <span className="block text-xs text-gray-500">{safeNum(selected.remainingDebt) < 0 ? t("customers.underAccount") : "المتبقي"}</span>
+                  <span className={`mt-1 block text-lg font-bold ${safeNum(selected.remainingDebt) > 0 ? "text-red-600" : "text-green-600"}`}>
+                    {(safeNum(selected.remainingDebt) < 0 ? Math.abs(safeNum(selected.remainingDebt)) : safeNum(selected.remainingDebt)).toLocaleString("ar-EG")} ج.م
                   </span>
                 </div>
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
@@ -1215,18 +1220,18 @@ export default function CustomersPage() {
                     </td>
                     <td className="px-4 py-3 text-sm">{customer.engineer?.name ? (<span className="inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">{customer.engineer.name}</span>) : (<span className="text-gray-400">—</span>)}</td>
                     {canViewDebts && (
-                    <td className="px-4 py-3 text-sm font-medium">{customer.totalDebt > 0 ? `${customer.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}</td>
+                    <td className="px-4 py-3 text-sm font-medium">{safeNum(customer.totalDebt) > 0 ? `${safeNum(customer.totalDebt).toLocaleString("ar-EG")} ج.م` : "—"}</td>
                     )}
                     {canViewDebts && (
                     <td className="px-4 py-3 text-sm">
-                      {customer.remainingDebt !== 0 ? (
-                        <span className={`inline-flex items-center gap-1.5 ${customer.remainingDebt > 0 ? "font-semibold text-red-600" : "font-semibold text-green-600"}`}>
-                          {customer.remainingDebt > 0 ? (
-                            <>{customer.remainingDebt.toLocaleString("ar-EG")} ج.م</>
+                      {safeNum(customer.remainingDebt) !== 0 ? (
+                        <span className={`inline-flex items-center gap-1.5 ${safeNum(customer.remainingDebt) > 0 ? "font-semibold text-red-600" : "font-semibold text-green-600"}`}>
+                          {safeNum(customer.remainingDebt) > 0 ? (
+                            <>{safeNum(customer.remainingDebt).toLocaleString("ar-EG")} ج.م</>
                           ) : (
                             <>
                               <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">{t("customers.underAccount")}</span>
-                              {Math.abs(customer.remainingDebt).toLocaleString("ar-EG")} ج.م
+                              {Math.abs(safeNum(customer.remainingDebt)).toLocaleString("ar-EG")} ج.م
                             </>
                           )}
                         </span>
@@ -1300,13 +1305,13 @@ export default function CustomersPage() {
               {t("payments.editHint")}
             </p>
           )}
-          {paymentCustomer && paymentCustomer.totalDebt > 0 && (
+          {paymentCustomer && safeNum(paymentCustomer.totalDebt) > 0 && (
             <div className="rounded-lg bg-gray-50 p-3 text-sm">
-              <div className="flex justify-between"><span className="text-gray-500">الدين الكلي:</span><span className="font-medium">{paymentCustomer.totalDebt.toLocaleString("ar-EG")} ج.م</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">الدين الكلي:</span><span className="font-medium">{safeNum(paymentCustomer.totalDebt).toLocaleString("ar-EG")} ج.م</span></div>
               <div className="flex justify-between">
-                <span className="text-gray-500">{paymentCustomer.remainingDebt < 0 ? t("customers.underAccount") : "المتبقي:"}</span>
-                <span className={`font-bold ${paymentCustomer.remainingDebt > 0 ? "text-red-600" : "text-green-600"}`}>
-                  {(paymentCustomer.remainingDebt < 0 ? Math.abs(paymentCustomer.remainingDebt) : paymentCustomer.remainingDebt).toLocaleString("ar-EG")} ج.م
+                <span className="text-gray-500">{safeNum(paymentCustomer.remainingDebt) < 0 ? t("customers.underAccount") : "المتبقي:"}</span>
+                <span className={`font-bold ${safeNum(paymentCustomer.remainingDebt) > 0 ? "text-red-600" : "text-green-600"}`}>
+                  {(safeNum(paymentCustomer.remainingDebt) < 0 ? Math.abs(safeNum(paymentCustomer.remainingDebt)) : safeNum(paymentCustomer.remainingDebt)).toLocaleString("ar-EG")} ج.م
                 </span>
               </div>
             </div>

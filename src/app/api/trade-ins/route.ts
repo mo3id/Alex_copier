@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePageAccess } from "@/lib/auth-helpers";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { traceError } from "@/lib/prisma-errors";
 
 /**
@@ -24,11 +25,12 @@ async function GET__raw(request: Request) {
     }
 
     const companyId = new URL(request.url).searchParams.get("companyId");
+    const scopedCompanyId = companyScopeFilter(user as CompanyScopedActor, companyId);
 
     const products = await prisma.product.findMany({
       where: {
         isTradeIn: true,
-        ...(companyId ? { companyId } : {}),
+        ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
       },
       include: {
         company: { select: { id: true, name: true } },
