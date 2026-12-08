@@ -303,3 +303,18 @@ The five round-10 commits were cherry-picked onto a branch cut from current main
 | 6 — Block `/users` UI for non-admin roles | done | Guarded `src/app/(dashboard)/settings/page.tsx` with `isRolesAdminRole` redirect to `/unauthorized` and `PrinterLoader` |
 | 7 — Company isolation on 5 screens | done | Applied `companyScopeFilter` to `GET /api/products`, `GET /api/warehouses`, `GET /api/suppliers`, `GET /api/trade-ins` (plus `GET /api/customers` in Task 2) |
 | 8 — Customers `NaN` balance display | done | Added `safeNum` finite guard for `totalDebt`, `remainingDebt`, and `ledger.balance` in `src/app/(dashboard)/customers/page.tsx` |
+
+## Live QA follow-up (d4069de, Dec 8) progress
+
+| Task | Status | Notes |
+|---|---|---|
+| P1-1 — `HR_MANAGER` treasury/purchases/sales/inventory access | done (DB + code) | Removed `"HR_MANAGER"` from `FULL_ACCESS_ROLES` and set `ROLE_PERMISSIONS.HR_MANAGER` to HR pages only in `src/lib/permissions.ts`; revoked 16 `RoleActionPermission` rows on `treasury`, `purchases`, `sales`, `inventory`, `inventorySettings` for `HR_MANAGER` in DB |
+| P1-2 — Paid sale delete `ALREADY_REVERSED` (`SO-O3PMCBTF`) | done | Updated `reverseSaleTreasuryReceipts` in `src/lib/sales-treasury.ts` to skip receipts that already have a reversal voucher (`reversedTransactionId`) |
+| P2-1 — GM deletion & `تيست ٢ - مدير عام` cleanup | done (DB + code) | Deleted `cmxefnvwd000208l9ig8e7rpj` (`01555000262`) from DB; `DELETE /api/users/[id]` allows deleting non-last GM and `settings/page.tsx` surfaces API error toast |
+| P2-2 & P2-3 — Sidebar sync & Accountant `/api/users` / `/api/roles` | verified | `permissions-server.ts` no longer grants page view from off-page actions; `ROLES_ADMIN_ROLES` intentionally includes `ACCOUNTANT` per `roles-users-admin-guard.test.ts` |
+| P2-4 — Sales form empty quantity validation | done | Added `qtyErrors` inline field validation (`"الكمية مطلوبة"`) + toast in `src/app/(dashboard)/sales/page.tsx` |
+| P2-5 — Reversed returns delete button | verified | `returns/page.tsx` already renders `"حذف السجل (أثره المالي صفر)"` for `REJECTED` and `REVERSED` statuses |
+| P2-6 — Purchase order modal DOM tab order | done | Reordered `purchases/page.tsx` PO form DOM to match visual flow: items/discount/shipping -> payment/treasury -> notes -> actions |
+| P3-1 — Confirm dialog `aria-labelledby`, focus, `"رجوع"` label | done | Added `aria-labelledby="confirm-dialog-title"`, `Escape` & focus management, and `"رجوع"` secondary label for cancel confirmations in `src/components/UIProvider.tsx` |
+| P3-2 — HR departments & `workshop-daily` `dd/mm/yyyy` dates | done | Verified `Department` rows are already 1 per `(companyId, name)` in DB; added shared `formatEgyptDateDDMMYYYY` in `src/lib/datetime.ts` and used it in `src/app/(dashboard)/workshop-daily/page.tsx` |
+| P3-4 — Archived product (`T2STK02`) in active `/inventory` | done | Filtered `GET /api/inventory` to `product: { isActive: true }` and `warehouse: { isActive: true }` (unless `includeArchived=true`) plus `companyScopeFilter` |

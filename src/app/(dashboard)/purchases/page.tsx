@@ -782,133 +782,6 @@ export default function PurchasesPage() {
               )}
             </div>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                <Wallet size={16} className="text-purple-600" />
-                الدفع وشروط السداد للمورد
-              </h3>
-              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                form.paymentMethod === "CASH" ? "bg-emerald-100 text-emerald-800" : "bg-purple-100 text-purple-900"
-              }`}>
-                {form.paymentMethod === "CASH" ? "نقدًا (سداد فوري)" : "آجل (على الحساب)"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">طريقة الدفع <span className="text-red-500">*</span></label>
-                <select
-                  value={form.paymentMethod}
-                  onChange={(e) => {
-                    const pm = e.target.value;
-                    setForm((f) => ({ ...f, paymentMethod: pm, paidAmount: pm === "CASH" ? "" : f.paidAmount }));
-                  }}
-                  className={inputClass}
-                  required
-                >
-                  <option value="CASH">نقدًا (مدفوع الآن بالكامل)</option>
-                  <option value="CREDIT">آجل (على الحساب)</option>
-                </select>
-              </div>
-
-              {form.paymentMethod === "CASH" ? (
-                <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">المبلغ المدفوع للمورد</label>
-                  <div className="flex items-center justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
-                    <span>سداد نقدي كامل:</span>
-                    <span>{livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م</span>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-sm font-medium text-slate-700">
-                      قيمة المدفوع من الآجل (المقدم للمورد) <span className="text-xs text-slate-400 font-normal">— إن وجد</span>
-                    </label>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setForm((f) => ({ ...f, paidAmount: "0" }))}
-                        className="text-[11px] font-medium text-purple-700 hover:underline"
-                      >
-                        بدون مقدم (0)
-                      </button>
-                      <span className="text-slate-300">|</span>
-                      <button
-                        type="button"
-                        onClick={() => setForm((f) => ({ ...f, paidAmount: String(livePurchaseTotals.total) }))}
-                        className="text-[11px] font-medium text-emerald-700 hover:underline"
-                      >
-                        سداد كامل
-                      </button>
-                    </div>
-                  </div>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0 = آجل بالكامل بدون دفع مقدم"
-                    value={form.paidAmount}
-                    onChange={(e) => setForm((f) => ({ ...f, paidAmount: e.target.value }))}
-                    className={`${inputClass} ${
-                      livePurchaseTotals.isOverpaid ? "border-red-400 bg-red-50 text-red-900" : ""
-                    }`}
-                  />
-                  {livePurchaseTotals.isOverpaid && (
-                    <p className="text-xs font-medium text-red-600">
-                      ⚠️ تنبيه: المبلغ المدفوع ({livePurchaseTotals.paid.toLocaleString("ar-EG")} ج.م) أكبر من إجمالي أمر الشراء ({livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م)!
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {livePurchaseTotals.paid > 0 && treasuries.length > 0 && (
-              <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">الخزينة التي يُصرف منها المدفوع للمورد</label>
-                <SearchableSelect
-                  value={form.paymentTreasuryId}
-                  onChange={(v) => setForm((f) => ({ ...f, paymentTreasuryId: v }))}
-                  options={treasuries
-                    .filter((tr) => !form.companyId || tr.companyId === null || tr.companyId === form.companyId)
-                    .map((tr) => ({ value: tr.id, label: tr.name }))}
-                  placeholder="الخزينة الافتراضية إن تُركت فارغة"
-                />
-                <p className="text-xs text-slate-500">
-                  {editingLegacyPayment
-                    ? "هذه دفعة قديمة بدون خزينة. اتركها فارغة للحفاظ على السلوك القديم، أو اختر خزينة لتحويلها إلى حركة صرف حقيقية."
-                    : "الدفعة تسجَّل كحركة صرف حقيقية من الخزينة وفي كشف المورد."}
-                </p>
-              </div>
-            )}
-
-            {form.paymentMethod !== "CASH" && (
-              <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5 text-sm">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center sm:text-start">
-                  <div className="rounded-lg bg-white/80 p-2.5 border border-purple-200">
-                    <span className="text-xs text-slate-500 block">إجمالي أمر الشراء</span>
-                    <span className="text-sm font-bold text-slate-900">{livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م</span>
-                  </div>
-                  <div className="rounded-lg bg-white/80 p-2.5 border border-purple-200">
-                    <span className="text-xs text-slate-500 block">المدفوع مقدماً للمورد</span>
-                    <span className="text-sm font-bold text-emerald-700">{livePurchaseTotals.paid.toLocaleString("ar-EG")} ج.م</span>
-                  </div>
-                  <div className="rounded-lg bg-purple-100 p-2.5 border border-purple-300">
-                    <span className="text-xs text-purple-800 font-medium block">المتبقي للمورد (قبل الدفعات غير المخصصة)</span>
-                    <span className="text-base font-extrabold text-purple-950">{livePurchaseTotals.remaining.toLocaleString("ar-EG")} ج.م</span>
-                  </div>
-                </div>
-                <p className="mt-2 text-xs text-purple-800 leading-relaxed">
-                  ℹ️ سيتم قيد المبلغ المتبقي (<strong>{livePurchaseTotals.remaining.toLocaleString("ar-EG")} ج.م</strong>) في كشف حساب المورد كدين آجل مستحق، وسيتم إنشاء حركة سداد تلقائية لأي مبلغ مقدم تم دفعه الآن.
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
-            <textarea placeholder={t("common.notes")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputClass} rows={2} />
-          </div>
           <div className="rounded-xl border border-gray-200 bg-slate-50 p-4">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-700">{t("purchases.items")}</h3>
@@ -1088,6 +961,133 @@ export default function PurchasesPage() {
               <div><span className="block text-xs text-slate-500">المدفوع للمورد</span><b className="text-emerald-700">{livePurchaseTotals.paid.toLocaleString("ar-EG")}</b></div>
               <div><span className="block text-xs text-slate-500">المتبقي للمورد</span><b className="text-purple-800">{livePurchaseTotals.remaining.toLocaleString("ar-EG")}</b></div>
             </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <Wallet size={16} className="text-purple-600" />
+                الدفع وشروط السداد للمورد
+              </h3>
+              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                form.paymentMethod === "CASH" ? "bg-emerald-100 text-emerald-800" : "bg-purple-100 text-purple-900"
+              }`}>
+                {form.paymentMethod === "CASH" ? "نقدًا (سداد فوري)" : "آجل (على الحساب)"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-700">طريقة الدفع <span className="text-red-500">*</span></label>
+                <select
+                  value={form.paymentMethod}
+                  onChange={(e) => {
+                    const pm = e.target.value;
+                    setForm((f) => ({ ...f, paymentMethod: pm, paidAmount: pm === "CASH" ? "" : f.paidAmount }));
+                  }}
+                  className={inputClass}
+                  required
+                >
+                  <option value="CASH">نقدًا (مدفوع الآن بالكامل)</option>
+                  <option value="CREDIT">آجل (على الحساب)</option>
+                </select>
+              </div>
+
+              {form.paymentMethod === "CASH" ? (
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-medium text-slate-700">المبلغ المدفوع للمورد</label>
+                  <div className="flex items-center justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
+                    <span>سداد نقدي كامل:</span>
+                    <span>{livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-sm font-medium text-slate-700">
+                      قيمة المدفوع من الآجل (المقدم للمورد) <span className="text-xs text-slate-400 font-normal">— إن وجد</span>
+                    </label>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, paidAmount: "0" }))}
+                        className="text-[11px] font-medium text-purple-700 hover:underline"
+                      >
+                        بدون مقدم (0)
+                      </button>
+                      <span className="text-slate-300">|</span>
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, paidAmount: String(livePurchaseTotals.total) }))}
+                        className="text-[11px] font-medium text-emerald-700 hover:underline"
+                      >
+                        سداد كامل
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0 = آجل بالكامل بدون دفع مقدم"
+                    value={form.paidAmount}
+                    onChange={(e) => setForm((f) => ({ ...f, paidAmount: e.target.value }))}
+                    className={`${inputClass} ${
+                      livePurchaseTotals.isOverpaid ? "border-red-400 bg-red-50 text-red-900" : ""
+                    }`}
+                  />
+                  {livePurchaseTotals.isOverpaid && (
+                    <p className="text-xs font-medium text-red-600">
+                      ⚠️ تنبيه: المبلغ المدفوع ({livePurchaseTotals.paid.toLocaleString("ar-EG")} ج.م) أكبر من إجمالي أمر الشراء ({livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م)!
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {livePurchaseTotals.paid > 0 && treasuries.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-700">الخزينة التي يُصرف منها المدفوع للمورد</label>
+                <SearchableSelect
+                  value={form.paymentTreasuryId}
+                  onChange={(v) => setForm((f) => ({ ...f, paymentTreasuryId: v }))}
+                  options={treasuries
+                    .filter((tr) => !form.companyId || tr.companyId === null || tr.companyId === form.companyId)
+                    .map((tr) => ({ value: tr.id, label: tr.name }))}
+                  placeholder="الخزينة الافتراضية إن تُركت فارغة"
+                />
+                <p className="text-xs text-slate-500">
+                  {editingLegacyPayment
+                    ? "هذه دفعة قديمة بدون خزينة. اتركها فارغة للحفاظ على السلوك القديم، أو اختر خزينة لتحويلها إلى حركة صرف حقيقية."
+                    : "الدفعة تسجَّل كحركة صرف حقيقية من الخزينة وفي كشف المورد."}
+                </p>
+              </div>
+            )}
+
+            {form.paymentMethod !== "CASH" && (
+              <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5 text-sm">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center sm:text-start">
+                  <div className="rounded-lg bg-white/80 p-2.5 border border-purple-200">
+                    <span className="text-xs text-slate-500 block">إجمالي أمر الشراء</span>
+                    <span className="text-sm font-bold text-slate-900">{livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م</span>
+                  </div>
+                  <div className="rounded-lg bg-white/80 p-2.5 border border-purple-200">
+                    <span className="text-xs text-slate-500 block">المدفوع مقدماً للمورد</span>
+                    <span className="text-sm font-bold text-emerald-700">{livePurchaseTotals.paid.toLocaleString("ar-EG")} ج.م</span>
+                  </div>
+                  <div className="rounded-lg bg-purple-100 p-2.5 border border-purple-300">
+                    <span className="text-xs text-purple-800 font-medium block">المتبقي للمورد (قبل الدفعات غير المخصصة)</span>
+                    <span className="text-base font-extrabold text-purple-950">{livePurchaseTotals.remaining.toLocaleString("ar-EG")} ج.م</span>
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-purple-800 leading-relaxed">
+                  ℹ️ سيتم قيد المبلغ المتبقي (<strong>{livePurchaseTotals.remaining.toLocaleString("ar-EG")} ج.م</strong>) في كشف حساب المورد كدين آجل مستحق، وسيتم إنشاء حركة سداد تلقائية لأي مبلغ مقدم تم دفعه الآن.
+                </p>
+              </div>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
+            <textarea placeholder={t("common.notes")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputClass} rows={2} />
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"><X size={16} className="ms-1 inline-block" />{t("common.cancel")}</button>

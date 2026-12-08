@@ -1,4 +1,4 @@
-import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction, type PrismaTx } from "@/lib/treasury";
+import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction, TreasuryError, type PrismaTx } from "@/lib/treasury";
 import { displayOrderReference } from "@/lib/order-reference";
 
 async function findCompanyTreasuryId(tx: PrismaTx, companyId: string, preferredId?: string | null): Promise<string | null> {
@@ -62,7 +62,12 @@ export async function reverseSaleTreasuryReceipts(
   });
   if (!Array.isArray(linked) || linked.length === 0) return;
   for (const row of linked) {
-    await reverseTreasuryTransaction(tx, row.id, input.actorId, input.reason);
+    try {
+      await reverseTreasuryTransaction(tx, row.id, input.actorId, input.reason);
+    } catch (err) {
+      if (err instanceof TreasuryError && err.code === "ALREADY_REVERSED") continue;
+      throw err;
+    }
   }
 }
 

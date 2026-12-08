@@ -15,17 +15,26 @@ async function GET__raw(request: Request) {
         { status: authed ? 403 : 401 }
       );
     }
+    const url = new URL(request.url);
+    const includeArchived = url.searchParams.get("includeArchived") === "true";
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const inventory = await prisma.warehouseInventory.findMany({
+      where: {
+        ...(includeArchived ? {} : { product: { isActive: true } }),
+        warehouse: {
+          ...(includeArchived ? {} : { isActive: true }),
+          ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
+        },
+      },
       include: {
         product: true,
         warehouse: true,
       },
       orderBy: { warehouse: { name: "asc" } },
     });
-    if (new URL(request.url).searchParams.get("catalog") === "true") {
+    if (url.searchParams.get("catalog") === "true") {
       // A user tied to one company only gets that company's catalog. Without
       // this the product pickers listed every company's products.
-      const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
       const scopeWhere = scopeCompanyId ? { companyId: scopeCompanyId } : {};
       const [warehouses, products] = await Promise.all([
         prisma.warehouse.findMany({ where: { isActive: true, ...scopeWhere }, orderBy: { name: "asc" } }),

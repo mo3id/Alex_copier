@@ -65,6 +65,13 @@ export function formatEgyptDateISO(date: Date | string | null | undefined): stri
   return `${year}-${month}-${day}`;
 }
 
+export function formatEgyptDateDDMMYYYY(date: Date | string | null | undefined): string {
+  const iso = formatEgyptDateISO(date);
+  if (!iso) return "";
+  const [year, month, day] = iso.split("-");
+  return `${day}/${month}/${year}`;
+}
+
 /**
  * The month (1-12) in Egypt timezone.
  * Used for defaults that end up in a form field, where the server and the

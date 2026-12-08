@@ -63,7 +63,6 @@ export const FULL_ACCESS_ROLES: Role[] = [
   "ACCOUNTANT",
   "MAINTENANCE_MANAGER",
   "WORKSHOP_MANAGER",
-  "HR_MANAGER",
 ];
 
 export function isFullAccessRole(role: string | null | undefined): boolean {
@@ -128,7 +127,17 @@ export const ROLE_PERMISSIONS: Record<Role, Page[]> = {
     "hrSelfService",
   ],
 
-  HR_MANAGER: ALL_PAGES,
+  HR_MANAGER: [
+    "dashboard",
+    "hrDashboard",
+    "hrEmployees",
+    "hrAttendance",
+    "hrLeaves",
+    "hrPayroll",
+    "hrSettings",
+    "hrReports",
+    "hrSelfService",
+  ],
 
   // موظف — الخدمة الذاتية فقط
   EMPLOYEE: [

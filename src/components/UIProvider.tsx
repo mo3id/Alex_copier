@@ -27,6 +27,7 @@ interface ConfirmOptions {
   title?: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
 }
 
 interface ToastApi {
@@ -204,6 +205,30 @@ export default function UIProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(0);
   const resolveRef = useRef<((value: boolean) => void) | null>(null);
   const latestErrorRef = useRef<ClientErrorInfo | null>(null);
+  const confirmCancelRef = useRef<HTMLButtonElement | null>(null);
+  const previousConfirmFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!confirmState) return;
+    previousConfirmFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = requestAnimationFrame(() => {
+      confirmCancelRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setConfirmState(null);
+        resolveRef.current?.(false);
+        resolveRef.current = null;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", onKeyDown);
+      previousConfirmFocusRef.current?.focus();
+      previousConfirmFocusRef.current = null;
+    };
+  }, [confirmState]);
 
   const push = useCallback((kind: ToastKind, message: string, info?: ClientErrorInfo) => {
     const id = ++nextId.current;
@@ -311,6 +336,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
             <div
               role="dialog"
               aria-modal="true"
+              aria-labelledby="confirm-dialog-title"
               className="w-full max-w-md cursor-default overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
@@ -320,7 +346,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
                     <AlertTriangle size={20} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-lg font-semibold text-slate-900">
+                    <h2 id="confirm-dialog-title" className="text-lg font-semibold text-slate-900">
                       {confirmState.title || t("common.confirmTitle")}
                     </h2>
                     <p className="mt-2 text-sm leading-6 whitespace-pre-line text-slate-600">{confirmState.message}</p>
@@ -330,12 +356,13 @@ export default function UIProvider({ children }: { children: ReactNode }) {
 
               <div className="flex flex-col-reverse gap-2 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
                 <button
+                  ref={confirmCancelRef}
                   type="button"
                   onClick={() => settle(false)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400/40"
                 >
                   <X size={15} />
-                  {t("common.cancel")}
+                  {confirmState.cancelLabel || (confirmState.confirmLabel?.includes("إلغاء") ? "رجوع" : t("common.cancel"))}
                 </button>
                 <button
                   type="button"

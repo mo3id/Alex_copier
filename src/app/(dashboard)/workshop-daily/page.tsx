@@ -17,7 +17,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
 import SelectWithAdd from "@/components/SelectWithAdd";
-import { formatEgyptDateISO } from "@/lib/datetime";
+import { formatEgyptDateDDMMYYYY, formatEgyptDateISO } from "@/lib/datetime";
 
 interface Tx {
   id: string;
@@ -231,7 +231,7 @@ export default function WorkshopDailyPage() {
   const fmtMoney = (n: number) => `${n.toLocaleString(locale === "ar" ? "ar-EG" : "en-US")} ج.م`;
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB");
+  const fmtDate = (iso: string) => formatEgyptDateDDMMYYYY(iso);
   /**
    * The name of the day — "الاثنين". The timezone is fixed so the server and
    * the browser name the same day.

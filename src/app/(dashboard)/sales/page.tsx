@@ -274,6 +274,7 @@ export default function SalesPage() {
   const [viewingOrder, setViewingOrder] = useState<SalesOrder | null>(null);
   const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "" });
   const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", discount: "", priceTier: "newCustomer" }]);
+  const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
   const [showInterForm, setShowInterForm] = useState(false);
@@ -779,18 +780,27 @@ export default function SalesPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setQtyErrors({});
     // Empty leftover rows are ignored, but a half-filled line must be fixed
     // rather than silently dropped from the saved invoice.
     const completeRows: ItemRow[] = [];
     for (let index = 0; index < itemRows.length; index++) {
       const row = itemRows[index];
       if (!row.productId && !row.quantity.trim() && !row.unitPrice.trim() && !row.discount.trim()) continue;
+      if (!row.quantity.trim()) {
+        setQtyErrors({ [index]: "الكمية مطلوبة" });
+        toastError("الكمية مطلوبة");
+        return;
+      }
       const quantity = Number(row.quantity);
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        setQtyErrors({ [index]: "الكمية غير صالحة" });
+        toastError("الكمية غير صالحة");
+        return;
+      }
       const unitPrice = Number(row.unitPrice);
       const valid =
         Boolean(row.productId) &&
-        Number.isInteger(quantity) &&
-        quantity > 0 &&
         row.unitPrice.trim() !== "" &&
         Number.isFinite(unitPrice) &&
         unitPrice >= 0;
@@ -800,7 +810,11 @@ export default function SalesPage() {
       }
       completeRows.push(row);
     }
-    if (!completeRows.length) { toastError(t("errors.INVALID_SALE_ITEMS")); return; }
+    if (!completeRows.length) {
+      setQtyErrors({ 0: "الكمية مطلوبة" });
+      toastError("الكمية مطلوبة");
+      return;
+    }
     const items = completeRows.map((row) => ({
       productId: row.productId,
       quantity: Number(row.quantity),
@@ -1485,7 +1499,8 @@ export default function SalesPage() {
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.qty")}</label>
-                        <input aria-label={t("sales.qty")} type="number" min="1" value={row.quantity} onChange={(e) => updateItemRow(index, { quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <input aria-label={t("sales.qty")} type="number" min="1" value={row.quantity} onChange={(e) => { updateItemRow(index, { quantity: e.target.value }); if (qtyErrors[index]) setQtyErrors((prev) => { const next = { ...prev }; delete next[index]; return next; }); }} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${qtyErrors[index] ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
+                        {qtyErrors[index] && <p className="mt-1 text-xs font-medium text-red-600">{qtyErrors[index]}</p>}
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">حر</span>}</label>
