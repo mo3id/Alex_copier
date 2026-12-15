@@ -42,6 +42,21 @@ export interface XlsxOptions {
   hasTotalsRow?: boolean;
 }
 
+function normalizeExportDigits(value: string): string {
+  return value.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) =>
+    String(digit.charCodeAt(0) % 16),
+  );
+}
+
+function numericCandidate(value: string): string {
+  const text = value.trim().replace(/^[\u061C\u200E\u200F]+/, "");
+  // Strip grouping only from a complete Arabic-formatted number, never an identifier or name.
+  if (/^-?(?:\d{1,3}(?:٬\d{3})+|\d+)(?:٫\d+)?$/.test(text)) {
+    return text.replace(/٬/g, "").replace(/٫/g, ".");
+  }
+  return text;
+}
+
 function isPlainNumber(value: string): boolean {
   const trimmed = value.trim();
   if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return false;
@@ -82,7 +97,8 @@ function sheetXml(headers: string[], rows: string[][], options?: XlsxOptions): s
   const body = allRows.map((row, rowIndex) => {
     const excelRow = rowIndex + 1;
     const cells = columnNames.map((column, columnIndex) => {
-      const text = row[columnIndex] ?? "";
+      const rawText = row[columnIndex] ?? "";
+      const text = rowIndex === 0 ? rawText : normalizeExportDigits(rawText);
       const ref = `${column}${excelRow}`;
       const colType = columnTypes?.[columnIndex];
       const width = text.split(/\r?\n/).reduce((max, line) => Math.max(max, line.length), 0);
@@ -98,8 +114,9 @@ function sheetXml(headers: string[], rows: string[][], options?: XlsxOptions): s
           return `<c r="${ref}" s="${colType === "datetime" ? 4 : 3}"><v>${serial + fraction}</v></c>`;
         }
       }
-      if (rowIndex > 0 && colType !== "text" && colType !== "date" && colType !== "datetime" && isPlainNumber(text)) {
-        return `<c r="${ref}"><v>${escapeXml(text.trim())}</v></c>`;
+      const number = numericCandidate(text);
+      if (rowIndex > 0 && colType !== "text" && colType !== "date" && colType !== "datetime" && isPlainNumber(number)) {
+        return `<c r="${ref}"><v>${escapeXml(number)}</v></c>`;
       }
       const wrapStyle = rowIndex > 0 && (width > 56 || /[\r\n]/.test(text)) ? ' s="5"' : style;
       return `<c r="${ref}" t="inlineStr"${wrapStyle}><is><t xml:space="preserve">${escapeXml(cellText(text))}</t></is></c>`;

@@ -71,3 +71,10 @@ it("styles the header, filters data but not the last totals row, and preserves b
   expect(sheet).not.toContain('<row r="4"');
   expect(styles).toContain('<fgColor rgb="FF17476E"/>');
 });
+
+it("normalizes Arabic and Persian digits while preserving text identifiers", () => {
+  const files = unzipSync(buildXlsx(["المبلغ", "الكود"], [["؜-١٬٢٣٤٫٥٠", "۰١٢٣"]], { columnTypes: ["number", "text"] }));
+  const xml = strFromU8(files["xl/worksheets/sheet1.xml"]);
+  expect(xml).toContain('<c r="A2"><v>-1234.50</v></c>');
+  expect(xml).toContain('<c r="B2" t="inlineStr"><is><t xml:space="preserve">0123</t>');
+});
