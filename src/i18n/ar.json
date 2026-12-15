@@ -295,7 +295,10 @@
     "switchToEnglish": "التبديل إلى الإنجليزية",
     "switchToArabic": "التبديل إلى العربية",
     "openMenu": "فتح القائمة",
-    "defaultUserName": "المستخدم"
+    "defaultUserName": "المستخدم",
+    "exportFailed": "تعذر تصدير الملف. حاول مرة أخرى.",
+    "exporting": "جارٍ التصدير...",
+    "unknownStatus": "حالة غير معروفة"
   },
   "returns": {
     "title": "المرتجعات",
@@ -513,7 +516,8 @@
     "companies": "الشركات",
     "companiesHint": "حدد الشركات اللي العميل مسجّل فيها. ممكن يكون في أكثر من شركة، وتحويله من شركة لشركة بيضيف/يشيل الربط فقط من غير مساس بالأرصدة أو التعاملات.",
     "balancePerCompany": "الرصيد في الشركة",
-    "moveBlockedHint": "ملاحظة: مينفعش إزالة العميل من شركة له فيها رصيد غير صفري، علشان منضيعش أي رصيد. التكرار داخل نفس الشركة ممنوع."
+    "moveBlockedHint": "ملاحظة: مينفعش إزالة العميل من شركة له فيها رصيد غير صفري، علشان منضيعش أي رصيد. التكرار داخل نفس الشركة ممنوع.",
+    "remainingDebt": "المتبقي المستحق"
   },
   "suppliers": {
     "title": "الموردون",
@@ -737,7 +741,9 @@
       "pending": "معلقة / مسودة",
       "icTotal": "فواتير داخلية"
     },
-    "shipping": "الشحن"
+    "shipping": "الشحن",
+    "paid": "المدفوع",
+    "remaining": "المتبقي"
   },
   "sales": {
     "title": "المبيعات",
@@ -849,7 +855,10 @@
     "policyScopeNote": "الإعداد يؤثر على فواتير البيع فقط. حركات المخزون اليدوية (تسوية/مستهلك/مهمل) وعمليات الإرجاع تبقى مقيّدة بمنع الرصيد السالب.",
     "policyCurrent": "الوضع الحالي",
     "policyAllowed": "مسموح بالبيع مع رصيد سالب",
-    "policyBlocked": "البيع يُرفض عند نقص الرصيد"
+    "policyBlocked": "البيع يُرفض عند نقص الرصيد",
+    "purchasePrice": "سعر الشراء",
+    "stockValue": "قيمة المخزون بسعر الشراء",
+    "reorderLevel": "حد إعادة الطلب"
   },
   "workshopDaily": {
     "title": "يومية الورشة",
@@ -988,7 +997,9 @@
         "replacements": "عدد الاستبدال",
         "returns": "عدد المرتجع",
         "pendingReceipt": "بانتظار الاستلام"
-      }
+      },
+      "receivedBy": "القائم بالاستلام",
+      "receivedAt": "وقت الاستلام"
     }
   },
   "finance": {
@@ -1198,7 +1209,20 @@
     "browseReports": "اختر تقريراً لعرض تفاصيله الكاملة وتصديره.",
     "reportsOverview": "نظرة عامة",
     "compatibleCount": "عدد الأجهزة المتوافقة",
-    "distributionCycles": "عدد دورات التوزيع"
+    "distributionCycles": "عدد دورات التوزيع",
+    "item": "البند",
+    "contractTypes": {
+      "MAINTENANCE": "صيانة",
+      "MAINTENANCE_ONLY": "صيانة فقط",
+      "MAINTENANCE_AND_PARTS": "صيانة وقطع غيار",
+      "MAINTENANCE_AND_PRINTING": "صيانة وطباعة",
+      "RENTAL": "إيجار",
+      "VISIT": "زيارة",
+      "ARCHIVE": "أرشيف",
+      "WARRANTY": "ضمان",
+      "CONTRACT_REQUIRED": "مطلوب عقد",
+      "PENDING": "قيد الانتظار"
+    }
   },
   "users": {
     "title": "المستخدمون"
@@ -1446,7 +1470,8 @@
     },
     "compatibleMachines": "الأجهزة المتوافقة",
     "compatibleHint": "اختر الأجهزة التي تناسبها قطعة الغيار هذه",
-    "noMachinesYet": "لا توجد أجهزة مسجلة بعد"
+    "noMachinesYet": "لا توجد أجهزة مسجلة بعد",
+    "brand": "الماركة"
   },
   "errors": {
     "EXPENSE_LINKED_TO_VOUCHER": "لا يمكن تعديل هذا المصروف منفرداً لأنه مرتبط بسند خزينة. عدّل السند من صفحة الخزينة.",
@@ -1953,7 +1978,8 @@
       "detailNationalId": "الرقم القومي:",
       "detailNotRegistered": "غير مسجل",
       "detailNotes": "ملاحظات:",
-      "codeInvalid": "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)"
+      "codeInvalid": "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)",
+      "badgeResigned": "مستقيل"
     },
     "attendance": {
       "loading": "جاري تحميل سجل البصمات والحضور...",
@@ -2136,7 +2162,8 @@
       "toastRejectFailed": "فشل عملية الرفض",
       "toastRejected": "تم رفض طلب الإجازة بنجاح",
       "toastRejectError": "حدث خطأ في الرفض",
-      "dateRangeInvalid": "تاريخ النهاية قبل تاريخ البداية"
+      "dateRangeInvalid": "تاريخ النهاية قبل تاريخ البداية",
+      "badgeCancelled": "ملغى"
     },
     "payroll": {
       "loading": "جاري تحميل كشوف الرواتب...",
@@ -2204,7 +2231,24 @@
       "roleThDeductions": "إجمالي الخصم",
       "roleThNet": "الصافي",
       "dayWord": "يوم",
-      "toastDetailsFailed": "فشل تحميل تفاصيل مفردات الرواتب"
+      "toastDetailsFailed": "فشل تحميل تفاصيل مفردات الرواتب",
+      "workbook": {
+        "employee": "الموظف",
+        "code": "الكود",
+        "basic": "الأساسي",
+        "allowances": "البدلات",
+        "overtime": "الإضافي",
+        "bonuses": "الحوافز",
+        "absenceLate": "غياب/تأخير",
+        "penalties": "جزاءات",
+        "advances": "السلف",
+        "scheduledNextMonth": "مجدول للشهر القادم",
+        "insurance": "التأمين",
+        "tax": "الضريبة",
+        "net": "الصافي",
+        "remainingAdvances": "المتبقي سلف بعد الشهر",
+        "total": "الإجمالي"
+      }
     }
   },
   "statuses": {

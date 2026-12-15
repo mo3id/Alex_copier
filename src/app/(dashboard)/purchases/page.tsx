@@ -268,6 +268,9 @@ export default function PurchasesPage() {
       t("purchases.supplier"),
       t("common.status"),
       t("purchases.total"),
+      t("purchases.itemsCount"),
+      t("purchases.paid"),
+      t("purchases.remaining"),
       t("common.date"),
     ],
     rows: filtered.map((order) => [
@@ -276,6 +279,9 @@ export default function PurchasesPage() {
       order.supplier.name,
       STATUS_LABELS[order.status] || order.status,
       String(payableOf(order)),
+      String(Array.isArray(order.items) ? order.items.length : 0),
+      String(Number(order.paidAmount || 0)),
+      String(Math.round((payableOf(order) - Number(order.paidAmount || 0)) * 100) / 100),
       formatEgyptDateISO(order.orderDate || order.createdAt),
     ]),
   });
@@ -1138,7 +1144,7 @@ export default function PurchasesPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="purchase-orders" getExport={exportPurchases} disabled={filtered.length === 0} />
+            <ExportButton filename="purchase-orders" columnTypes={["text", "text", "text", "text", "number", "number", "number", "number", "date"]} getExport={exportPurchases} disabled={filtered.length === 0} />
           </div>
         </div>
         {loading ? (

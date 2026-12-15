@@ -33,7 +33,7 @@ function columnName(index: number): string {
   return name;
 }
 
-export type XlsxColumnType = "text" | "number" | "date";
+export type XlsxColumnType = "text" | "number" | "date" | "datetime";
 
 export interface XlsxOptions {
   columnTypes?: XlsxColumnType[];
@@ -100,15 +100,16 @@ function sheetXml(headers: string[], rows: string[][], columnTypes?: XlsxColumnT
           const colType = columnTypes?.[columnIndex];
           // The first row is the header and uses the bold style (s="1").
           const style = rowIndex === 0 ? ' s="1"' : "";
-          if (rowIndex > 0 && colType === "date") {
+          if (rowIndex > 0 && (colType === "date" || colType === "datetime")) {
             const serial = excelDateSerial(text);
             if (serial !== null) {
-              return `<c r="${ref}" s="3"><v>${serial}</v></c>`;
+              const time = colType === "datetime" ? /T(\d{2}):(\d{2})$/.exec(text) : null;
+              const fraction = time ? (Number(time[1]) * 60 + Number(time[2])) / 1440 : 0;
+              return `<c r="${ref}" s="${colType === "datetime" ? 4 : 3}"><v>${serial + fraction}</v></c>`;
             }
           }
-          if (rowIndex > 0 && colType !== "text" && colType !== "date" && isPlainNumber(text)) {
-            const numStyle = colType === "number" ? ' s="2"' : style;
-            return `<c r="${ref}"${numStyle}><v>${escapeXml(text.trim())}</v></c>`;
+          if (rowIndex > 0 && colType !== "text" && colType !== "date" && colType !== "datetime" && isPlainNumber(text)) {
+            return `<c r="${ref}"${style}><v>${escapeXml(text.trim())}</v></c>`;
           }
           return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${escapeXml(cellText(text))}</t></is></c>`;
         })
@@ -137,7 +138,7 @@ function workbookXml(sheetName?: string): string {
 
 const WORKBOOK_RELS = `${XML_HEADER}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
 
-const STYLES = `${XML_HEADER}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+const STYLES = `${XML_HEADER}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
 /** Build the bytes of a one-sheet workbook (exported for tests). */
 export function buildXlsx(headers: string[], rows: string[][], options?: XlsxOptions): Uint8Array {

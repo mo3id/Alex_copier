@@ -1,30 +1,49 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
-import { exportRowsToCsv } from "@/lib/csv";
+import { useToast } from "@/components/UIProvider";
+import { exportRowsToXlsx, type XlsxColumnType } from "@/lib/xlsx";
+
+export interface ExportPayload {
+  headers: string[];
+  rows: string[][];
+  /** Per-column cell types; defaults to text for every column. */
+  columnTypes?: XlsxColumnType[];
+  /** Worksheet name; defaults to the export filename. */
+  sheetName?: string;
+}
 
 interface ExportButtonProps {
   filename: string;
   // A page that lists rows from the server hands back a promise: the export has
   // to walk every matching page, not just the one on screen.
-  getExport: () => { headers: string[]; rows: string[][] } | Promise<{ headers: string[]; rows: string[][] }>;
+  getExport: () => ExportPayload | Promise<ExportPayload>;
   disabled?: boolean;
+  /** Per-column cell types, when the page knows its columns are dates or amounts. */
+  columnTypes?: XlsxColumnType[];
 }
 
-export default function ExportButton({ filename, getExport, disabled }: ExportButtonProps) {
+export default function ExportButton({ filename, getExport, disabled, columnTypes }: ExportButtonProps) {
   const { t, locale } = useI18n();
+  const toast = useToast();
   const [exporting, setExporting] = useState(false);
 
   const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
     try {
-      setExporting(true);
-      const { headers, rows } = await getExport();
+      const payload = await getExport();
       const dateTag = new Date().toISOString().slice(0, 10);
-      exportRowsToCsv(`${filename}-${dateTag}`, headers, rows);
+      exportRowsToXlsx(`${filename}-${dateTag}`, payload.headers, payload.rows, {
+        columnTypes: payload.columnTypes ?? columnTypes,
+        sheetName: payload.sheetName ?? filename,
+      });
     } catch {
-      // The page reports the failure; the button just stops spinning.
+      // The page used to swallow this: the user clicked and nothing happened.
+      // Say so instead, in the page's own language.
+      toast.error(t("common.exportFailed"));
     } finally {
       setExporting(false);
     }
@@ -34,11 +53,12 @@ export default function ExportButton({ filename, getExport, disabled }: ExportBu
     <button
       onClick={handleExport}
       disabled={disabled || exporting}
-      title={locale === "ar" ? "تصدير النتائج الحالية إلى CSV (يفتح في Excel)" : "Export current results to CSV"}
+      aria-busy={exporting}
+      title={locale === "ar" ? "تصدير النتائج الحالية إلى ملف إكسل" : "Export current results to Excel"}
       className="border border-green-600 text-green-700 hover:bg-green-50 disabled:opacity-50 px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-2"
     >
-      <Download size={15} />
-      {t("common.export")}
+      {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+      {exporting ? t("common.exporting") : t("common.export")}
     </button>
   );
 }

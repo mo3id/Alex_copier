@@ -50,3 +50,13 @@ describe("xlsx date cells", () => {
     expect(excelDateSerial("بدون تاريخ")).toBeNull();
   });
 });
+
+it("keeps a timestamp sortable and writes raw amounts without forced decimals", () => {
+  const bytes = buildXlsx(["الوقت", "القيمة"], [["2026-12-05T12:00", "1234.5"]], {
+    columnTypes: ["datetime", "number"],
+  });
+  const files = unzipSync(bytes);
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+  expect(sheet).toContain('<c r="A2" s="4"><v>46361.5</v></c>');
+  expect(sheet).toContain('<c r="B2"><v>1234.5</v></c>');
+});

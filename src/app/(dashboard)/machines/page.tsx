@@ -513,7 +513,7 @@ export default function MachinesPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="machines" getExport={exportMachines} disabled={total === 0} />
+            <ExportButton filename="machines" columnTypes={["text", "text", "text", "text", "text", "text", "text", "number", "date", "text"]} getExport={exportMachines} disabled={total === 0} />
             <button
               onClick={() => setShowImport(true)}
               className="border border-blue-600 text-blue-700 hover:bg-blue-50 px-3 py-2 rounded-lg text-sm font-medium"

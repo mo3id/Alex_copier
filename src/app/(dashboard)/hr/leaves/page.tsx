@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, useTransition, useMemo } from "react";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { leaveStatusLabel } from "@/lib/hr-labels";
+import { formatEgyptDateISO } from "@/lib/datetime";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -301,17 +303,17 @@ export default function LeavesPage() {
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
           <ExportButton
-            filename="leaves_export"
+            filename="leaves_export" columnTypes={["text", "text", "text", "date", "date", "number", "text"]}
             getExport={() => ({
               headers: [t("hr.leaves.exportCode"), t("hr.leaves.exportName"), t("hr.leaves.exportType"), t("hr.leaves.exportFrom"), t("hr.leaves.exportTo"), t("hr.leaves.exportDays"), t("hr.leaves.exportStatus")],
               rows: filtered.map((l) => [
                 l.Employee?.code || "",
                 l.Employee?.fullNameAr || l.Employee?.fullName || "",
                 getLeaveTypeLabel(l.category),
-                new Date(l.startDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
-                new Date(l.endDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
+                formatEgyptDateISO(l.startDate),
+                formatEgyptDateISO(l.endDate),
                 String(l.daysCount),
-                l.status,
+                leaveStatusLabel(t, l.status),
               ]),
             })}
           />
@@ -404,17 +406,22 @@ export default function LeavesPage() {
                     <td className="p-3">
                       {l.status === "PENDING" && (
                         <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 flex items-center gap-1 w-fit whitespace-nowrap">
-                          <Clock size={14} className="shrink-0" /> {t("hr.leaves.badgePending")}
+                          <Clock size={14} className="shrink-0" /> {leaveStatusLabel(t, l.status)}
                         </span>
                       )}
                       {l.status === "APPROVED" && (
                         <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1 w-fit whitespace-nowrap">
-                          <CheckCircle2 size={14} className="shrink-0" /> {t("hr.leaves.badgeApproved")}
+                          <CheckCircle2 size={14} className="shrink-0" /> {leaveStatusLabel(t, l.status)}
                         </span>
                       )}
                       {l.status === "REJECTED" && (
                         <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 flex items-center gap-1 w-fit whitespace-nowrap">
-                          <XCircle size={14} className="shrink-0" /> {t("hr.leaves.badgeRejected")}
+                          <XCircle size={14} className="shrink-0" /> {leaveStatusLabel(t, l.status)}
+                        </span>
+                      )}
+                      {l.status === "CANCELLED" && (
+                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">
+                          {leaveStatusLabel(t, l.status)}
                         </span>
                       )}
                     </td>

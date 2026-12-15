@@ -65,6 +65,15 @@ export function formatEgyptDateISO(date: Date | string | null | undefined): stri
   return `${year}-${month}-${day}`;
 }
 
+/** Cairo wall-clock timestamp, represented without an offset for spreadsheets. */
+export function formatEgyptDateTimeISO(date: string | null | undefined): string {
+  if (!date) return "";
+  const parsed = new Date(date);
+  if (!Number.isFinite(parsed.getTime())) return "";
+  const local = new Date(parsed.getTime() + egyptOffsetMinutes(parsed) * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
 export function formatEgyptDateDDMMYYYY(date: Date | string | null | undefined): string {
   const iso = formatEgyptDateISO(date);
   if (!iso) return "";

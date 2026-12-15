@@ -7,7 +7,7 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
-import ExportButton from "@/components/ExportButton";
+import ExportButton, { type ExportPayload } from "@/components/ExportButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
@@ -20,14 +20,14 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { stockLevel } from "@/lib/stock-level";
+import { effectiveMinStock, stockLevel } from "@/lib/stock-level";
 
 interface InventoryItem {
   id: string;
   productId: string;
   warehouseId: string;
   quantity: number;
-  product?: { id: string; name: string; sku?: string | null; productType: string; minStock?: number | null; isActive?: boolean };
+  product?: { id: string; name: string; sku?: string | null; productType: string; purchasePrice?: number | null; minStock?: number | null; isActive?: boolean };
   warehouse?: { id: string; name: string; companyId?: string };
 }
 interface Warehouse { id: string; name: string; companyId?: string; }
@@ -127,19 +127,32 @@ export default function InventoryPage() {
     negative,
   };
 
-  const exportInventory = () => ({
+  const exportInventory = (): ExportPayload => ({
     headers: [
       t("inventory.product"),
       t("inventory.product") + " SKU",
       t("inventory.warehouse"),
+      t("common.company"),
       t("inventory.quantity"),
+      t("inventory.purchasePrice"),
+      t("inventory.stockValue"),
+      t("inventory.reorderLevel"),
     ],
-    rows: filtered.map((item) => [
-      item.product?.name || item.productId,
-      item.product?.sku || "",
-      item.warehouse?.name || item.warehouseId,
-      String(item.quantity),
-    ]),
+    columnTypes: ["text", "text", "text", "text", "number", "number", "number", "number"],
+    rows: filtered.map((item) => {
+      const unitCost = item.product?.purchasePrice;
+      const company = companies.find((entry) => entry.id === item.warehouse?.companyId);
+      return [
+        item.product?.name || item.productId,
+        item.product?.sku || "",
+        item.warehouse?.name || item.warehouseId,
+        (dir === "rtl" ? company?.nameAr || company?.name : company?.name) || "",
+        String(item.quantity),
+        unitCost == null ? "" : String(unitCost),
+        unitCost == null ? "" : (unitCost * item.quantity).toFixed(2),
+        String(effectiveMinStock(item.product?.minStock)),
+      ];
+    }),
   });
 
   const fetchInventory = () => {

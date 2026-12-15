@@ -66,6 +66,33 @@ describe("customers list — server-side paging", () => {
     expect((body.items[0] as { companyIds?: string[] }).companyIds).toEqual([]);
   });
 
+  it("allows bounded larger export pages without dropping company filtering or debt permissions", async () => {
+    db.requireAction.mockResolvedValue(null);
+    db.customer.findMany.mockResolvedValue([{ id: row.id, name: row.name, isActive: true }]);
+    const res = await call("?export=1&page=2&pageSize=2500&company=co1");
+    const data = await res.json();
+    expect(data.pageSize).toBe(1000);
+    expect(data.items[0]).not.toHaveProperty("remainingDebt");
+    expect(data.items[0]).not.toHaveProperty("statementToken");
+    const args = db.customer.findMany.mock.calls[0][0];
+    expect(args.take).toBe(1000);
+    expect(args.skip).toBe(1000);
+    expect(args.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
+    expect(args.select).toMatchObject({ isActive: true, remainingDebt: false, creditLimit: false, totalDebt: false });
+    expect(args.select).not.toHaveProperty("statementToken");
+    expect(args.select).not.toHaveProperty("notes");
+    expect(db.customer.aggregate).not.toHaveBeenCalled();
+    expect(db.customerLedger.groupBy).not.toHaveBeenCalled();
+    expect(JSON.stringify(args.where)).toContain("co1");
+  });
+
+  it("keeps ordinary and payment-enriched paging capped at 100", async () => {
+    const ordinary = await call("?pageSize=1000");
+    const enriched = await call("?export=1&pageSize=1000&include=payments");
+    expect((await ordinary.json()).pageSize).toBe(100);
+    expect((await enriched.json()).pageSize).toBe(100);
+  });
+
   it("keeps the statement token out of the paged rows", async () => {
     const res = await call("?page=1");
     const body = (await res.json()) as { items: Array<Record<string, unknown>> };
