@@ -13,6 +13,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import ExportButton from "@/components/ExportButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import {
@@ -2757,6 +2758,85 @@ export default function ComprehensivePayrollPage() {
                   )}
                 </select>
               </div>
+              <ExportButton
+                filename={`payroll-${companyName || "run"}-${selectedRunDetails.Period?.month}-${selectedRunDetails.Period?.year}`}
+                disabled={!selectedRunDetails.Items || selectedRunDetails.Items.length === 0}
+                getExport={() => {
+                  const items = selectedRunDetails.Items || [];
+                  const num = (value: number | null | undefined) => Number(value || 0);
+                  const nextMonthOf = (item: PayrollItem) =>
+                    Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0);
+                  const totals = items.reduce(
+                    (acc, item) => ({
+                      basic: acc.basic + num(item.basicSalary),
+                      allowances: acc.allowances + num(item.allowancesAmount),
+                      overtime: acc.overtime + num(item.overtimeAmount),
+                      bonuses: acc.bonuses + num(item.bonusesAmount),
+                      absLate: acc.absLate + num(item.absenceAmount) + num(item.lateAmount),
+                      penalties: acc.penalties + num(item.penaltiesAmount),
+                      advLoans: acc.advLoans + num(item.advancesAmount) + num(item.loansAmount),
+                      nextMonth: acc.nextMonth + nextMonthOf(item),
+                      insurance: acc.insurance + num(item.employeeInsuranceAmount),
+                      tax: acc.tax + num(item.taxAmount),
+                      net: acc.net + num(item.netSalary),
+                      remaining: acc.remaining + num(item.remainingAdvanceLoanBalance),
+                    }),
+                    { basic: 0, allowances: 0, overtime: 0, bonuses: 0, absLate: 0, penalties: 0, advLoans: 0, nextMonth: 0, insurance: 0, tax: 0, net: 0, remaining: 0 }
+                  );
+                  return {
+                    headers: [
+                      "الموظف",
+                      "الكود",
+                      "الأساسي",
+                      "البدلات",
+                      "الإضافي",
+                      "الحوافز",
+                      "غياب/تأخير",
+                      "جزاءات",
+                      "السلف",
+                      "مجدول للشهر القادم",
+                      "التأمين",
+                      "الضريبة",
+                      "الصافي",
+                      "المتبقي سلف بعد الشهر",
+                    ],
+                    rows: [
+                      ...items.map((item) => [
+                        item.Employee?.fullNameAr || item.Employee?.fullName || "",
+                        item.Employee?.code || "",
+                        String(num(item.basicSalary)),
+                        String(num(item.allowancesAmount)),
+                        String(num(item.overtimeAmount)),
+                        String(num(item.bonusesAmount)),
+                        String(num(item.absenceAmount) + num(item.lateAmount)),
+                        String(num(item.penaltiesAmount)),
+                        String(num(item.advancesAmount) + num(item.loansAmount)),
+                        String(nextMonthOf(item)),
+                        String(num(item.employeeInsuranceAmount)),
+                        String(num(item.taxAmount)),
+                        String(num(item.netSalary)),
+                        String(num(item.remainingAdvanceLoanBalance)),
+                      ]),
+                      [
+                        `الإجمالي (${items.length})`,
+                        "",
+                        String(totals.basic),
+                        String(totals.allowances),
+                        String(totals.overtime),
+                        String(totals.bonuses),
+                        String(totals.absLate),
+                        String(totals.penalties),
+                        String(totals.advLoans),
+                        String(totals.nextMonth),
+                        String(totals.insurance),
+                        String(totals.tax),
+                        String(totals.net),
+                        String(totals.remaining),
+                      ],
+                    ],
+                  };
+                }}
+              />
               <button
                 type="button"
                 onClick={() => handlePrintPayroll(selectedRunDetails)}
