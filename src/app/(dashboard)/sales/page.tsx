@@ -391,8 +391,14 @@ export default function SalesPage() {
   const [paymentFilter, setPaymentFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
-  // Opens on the current month so every figure in the sales cards has its rows on screen.
-  const [dateFrom, setDateFrom] = useState(() => `${formatEgyptDateISO(new Date()).slice(0, 8)}01`);
+  // A customer's card links here with ?customer=<id>; the list and its count
+  // then come from the server already narrowed to that customer.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const customerFilter = searchParams.get("customer") ?? "";
+  // Opens on the current month so every figure in the sales cards has its rows on screen,
+  // except when a customer's card sent us here: his older invoices are the point, so no month cut.
+  const [dateFrom, setDateFrom] = useState(() => (customerFilter ? "" : `${formatEgyptDateISO(new Date()).slice(0, 8)}01`));
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
@@ -492,12 +498,6 @@ export default function SalesPage() {
       ];
     }),
   });
-
-  // A customer's card links here with ?customer=<id>; the list and its count
-  // then come from the server already narrowed to that customer.
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const customerFilter = searchParams.get("customer") ?? "";
 
   const fetchData = async () => {
     try {
