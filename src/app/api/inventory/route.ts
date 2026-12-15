@@ -41,7 +41,8 @@ async function GET__raw(request: Request) {
 
     const where: Prisma.WarehouseInventoryWhereInput = {
       ...scopeWhere,
-      ...(companyParam ? { warehouse: { ...(scopeWhere.warehouse as object), companyId: companyParam } } : {}),
+      // The scope wins: a user tied to one company cannot widen it with a param.
+      ...(companyParam && !scopeCompanyId ? { warehouse: { ...(scopeWhere.warehouse as object), companyId: companyParam } } : {}),
       ...(warehouseParam ? { warehouseId: warehouseParam } : {}),
       ...(productParam ? { productId: productParam } : {}),
       ...(searchParam
@@ -68,7 +69,7 @@ async function GET__raw(request: Request) {
             JOIN "Warehouse" w ON w."id" = wi."warehouseId"
             WHERE ${includeArchived ? Prisma.sql`TRUE` : Prisma.sql`p."isActive" = TRUE AND w."isActive" = TRUE`}
               ${scopeCompanyId ? Prisma.sql`AND w."companyId" = ${scopeCompanyId}` : Prisma.empty}
-              ${companyParam ? Prisma.sql`AND w."companyId" = ${companyParam}` : Prisma.empty}
+              ${companyParam && !scopeCompanyId ? Prisma.sql`AND w."companyId" = ${companyParam}` : Prisma.empty}
               ${warehouseParam ? Prisma.sql`AND wi."warehouseId" = ${warehouseParam}` : Prisma.empty}
               ${productParam ? Prisma.sql`AND wi."productId" = ${productParam}` : Prisma.empty}
               ${searchParam
