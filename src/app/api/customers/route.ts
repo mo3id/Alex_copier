@@ -8,6 +8,7 @@ import { companyScopeFilter, resolveCompanyId, type CompanyScopedActor } from "@
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
+const MAX_EXPORT_PAGE_SIZE = 1_000;
 
 /** The columns the customers table draws. Ledgers, payments and locations are
  *  per-customer detail and load from /api/customers/[id] when a row is opened. */
@@ -119,8 +120,9 @@ async function GET__raw(request?: Request) {
     // gets the whole list, the way the other screens and the reports expect.
     const q = (params.get("q") ?? "").trim();
     const typeFilter = (params.get("type") ?? "").trim();
+    const isExport = params.get("export") === "1";
     const wantsPagedList =
-      params.has("page") || params.has("pageSize") || q !== "" || typeFilter !== "" || companyTab !== "";
+      isExport || params.has("page") || params.has("pageSize") || q !== "" || typeFilter !== "" || companyTab !== "";
 
     if (wantsPagedList) {
       const searchAndType: Record<string, unknown> = {};
@@ -143,11 +145,32 @@ async function GET__raw(request?: Request) {
       const requestedPage = Number(params.get("page"));
       const requestedSize = Number(params.get("pageSize"));
       const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1;
+      // Keep normal table and detail-enriched requests on the existing cap.
+      const exportOnly = isExport && !wantsPayments && !wantsLedgers;
+      const limit = exportOnly ? MAX_EXPORT_PAGE_SIZE : MAX_PAGE_SIZE;
       const pageSize = Number.isFinite(requestedSize) && requestedSize > 0
-        ? Math.min(Math.floor(requestedSize), MAX_PAGE_SIZE)
+        ? Math.min(Math.floor(requestedSize), limit)
         : DEFAULT_PAGE_SIZE;
 
       const canViewDebts = !!(await requireAction("customers", "viewDebts"));
+      if (exportOnly) {
+        // No list-card aggregates, tokens, notes, or nested lists are needed in the workbook.
+        const [total, items] = await Promise.all([
+          prisma.customer.count({ where: listWhere }),
+          prisma.customer.findMany({
+            where: listWhere,
+            select: {
+              id: true, name: true, phone: true, email: true, city: true, governorate: true,
+              customerType: true, isActive: true, engineer: { select: { name: true } },
+              creditLimit: canViewDebts, totalDebt: canViewDebts, remainingDebt: canViewDebts,
+            },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            skip: (page - 1) * pageSize,
+            take: pageSize,
+          }),
+        ]);
+        return NextResponse.json({ items, total, page, pageSize });
+      }
       const [total, items, allCount, noCompanyCount, ledgerCounts, remaining, debtors, credit] = await Promise.all([
         prisma.customer.count({ where: listWhere }),
         prisma.customer.findMany({

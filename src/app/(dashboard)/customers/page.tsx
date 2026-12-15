@@ -171,10 +171,11 @@ export default function CustomersPage() {
 
   // The list is filtered, counted and paged on the server; a customer's ledgers
   // and payments load from /api/customers/[id] when one is opened.
-  const buildCustomersUrl = (pageNumber: number, pageSize: number) => {
+  const buildCustomersUrl = (pageNumber: number, pageSize: number, forExport = false) => {
     const params = new URLSearchParams();
     params.set("page", String(pageNumber));
     params.set("pageSize", String(pageSize));
+    if (forExport) params.set("export", "1");
     if (search) params.set("q", search);
     if (typeFilter) params.set("type", typeFilter);
     if (companyTab) params.set("company", companyTab);
@@ -287,15 +288,19 @@ export default function CustomersPage() {
 
   const exportCustomers = async () => {
     const rows: Customer[] = [];
-    const exportPageSize = 100;
+    const exportPageSize = 1_000;
     for (let index = 0; index < 100; index += 1) {
-      const res = await fetch(buildCustomersUrl(index + 1, exportPageSize), { cache: "no-store" });
-      const body = (await res.json().catch(() => null)) as { items?: Customer[]; total?: number } | null;
-      const items = Array.isArray(body?.items) ? body.items : [];
-      rows.push(...items);
-      if (items.length < exportPageSize || rows.length >= (body?.total ?? rows.length)) break;
+      const res = await fetch(buildCustomersUrl(index + 1, exportPageSize, true), { cache: "no-store" });
+      if (!res.ok) throw new Error(`Customer export request failed (${res.status})`);
+      const body = (await res.json()) as { items?: Customer[]; total?: number } | null;
+      if (!body || !Array.isArray(body.items) || typeof body.total !== "number" || !Number.isSafeInteger(body.total) || body.total < 0) {
+        throw new Error("Invalid customer export response");
+      }
+      rows.push(...body.items);
+      if (rows.length >= body.total) return exportRows(rows);
+      if (body.items.length === 0) throw new Error("Incomplete customer export response");
     }
-    return exportRows(rows);
+    throw new Error("Customer export exceeded its page limit");
   };
 
   const exportRows = (filtered: Customer[]) => ({
@@ -319,9 +324,9 @@ export default function CustomersPage() {
       c.email || "",
       c.city || "",
       c.governorate || "",
-      String(c.creditLimit),
-      String(c.totalDebt ?? 0),
-      String(c.remainingDebt ?? 0),
+      c.creditLimit == null ? "" : String(c.creditLimit),
+      c.totalDebt == null ? "" : String(c.totalDebt),
+      c.remainingDebt == null ? "" : String(c.remainingDebt),
       TYPE_LABELS[c.customerType] || c.customerType,
       c.isActive ? t("common.yes") : t("common.no"),
     ]),
