@@ -1,6 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { archivedBecauseUsedMessage, supplierUsage } from "@/lib/record-usage";
 import { requireAuth, requireAction, requirePageAccess } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 
@@ -160,43 +161,29 @@ async function DELETE__raw(
       return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
     }
 
-    // Check for purchase orders or financial vouchers/payments
-    const linkedOrders = await prisma.purchaseOrder.findMany({
-      where: { supplierId: id },
-      select: { id: true, orderNumber: true, invoiceNumber: true },
-      take: 3,
-      orderBy: { createdAt: "desc" },
-    });
-    const poCount = await prisma.purchaseOrder.count({ where: { supplierId: id } });
-    if (poCount > 0) {
-      const refs = linkedOrders
-        .map((o) => o.orderNumber || o.invoiceNumber || `PO-${o.id.slice(-8).toUpperCase()}`)
-        .join("، ");
-      return NextResponse.json(
-        { error: `لا يمكن حذف المورد لأنه مرتبط بـ ${poCount} أمر شراء (${refs})`, code: "HAS_PURCHASE_ORDERS" },
-        { status: 400 }
-      );
-    }
-    const [txCount, payCount] = await Promise.all([
-      typeof prisma.treasuryTransaction?.count === "function"
-        ? prisma.treasuryTransaction.count({ where: { supplierId: id, isDeleted: false } })
-        : Promise.resolve(0),
-      typeof prisma.supplierPayment?.count === "function"
-        ? prisma.supplierPayment.count({ where: { supplierId: id } })
-        : Promise.resolve(0),
-    ]);
-    if (txCount > 0 || payCount > 0) {
+    // Only references that still carry an effect block a hard delete. A fully
+    // reversed voucher pair nets to zero, so it must not keep the supplier
+    // alive: that used to make a supplier undeletable forever.
+    const usage = await supplierUsage(id);
+    if (usage.live > 0) {
+      const archived = await prisma.supplier.update({
+        where: { id },
+        data: { isActive: false },
+      });
       return NextResponse.json(
         {
-          error: "لا يمكن حذف المورد لأنه مرتبط بسندات خزينة أو دفعات مالية. احذف أو اعكس السندات أولاً.",
-          code: "HAS_SUPPLIER_TRANSACTIONS",
+          archived: true,
+          supplier: archived,
+          message: archivedBecauseUsedMessage("المورد", usage),
+          code: "SUPPLIER_ARCHIVED",
+          usage: usage.details,
         },
-        { status: 409 },
+        { status: 200 },
       );
     }
 
     await prisma.supplier.delete({ where: { id } });
-    return NextResponse.json({ message: "Supplier deleted" });
+    return NextResponse.json({ message: "تم حذف المورد", archived: false });
   } catch (error) {
     console.error("Failed to delete supplier:", error);
     return NextResponse.json({ error: "Failed to delete supplier" }, { status: 500 });

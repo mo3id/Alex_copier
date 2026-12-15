@@ -292,7 +292,9 @@ export default function SuppliersPage() {
     setSelected(null);
     refresh();
     notifyDataChanged(["suppliers", "purchases"]);
-    toastSuccess(t("common.deletedSuccessfully"));
+    // A supplier that still carries live records is archived, not deleted, and
+    // the server says why: show that instead of a plain "deleted" toast.
+    toastSuccess(data?.archived && data?.message ? data.message : t("common.deletedSuccessfully"));
   };
 
   const setField = (field: string, value: string) => {
