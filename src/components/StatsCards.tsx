@@ -42,9 +42,10 @@ const GRID: Record<string, string> = {
   3: "sm:grid-cols-3",
   4: "grid-cols-2 lg:grid-cols-4",
   5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
+  6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6",
 };
 
-export default function StatsCards({ stats, columns = 4, loading = false }: { stats: StatItem[]; columns?: 2 | 3 | 4 | 5; loading?: boolean }) {
+export default function StatsCards({ stats, columns = 4, loading = false }: { stats: StatItem[]; columns?: 2 | 3 | 4 | 5 | 6; loading?: boolean }) {
   return (
     <div className={`grid grid-cols-1 gap-3 ${GRID[columns]}`}>
       {stats.map((stat, index) => {

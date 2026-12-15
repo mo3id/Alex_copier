@@ -329,6 +329,8 @@
     "documentNumber": "Return number",
     "salesReturns": "Sales Returns",
     "purchaseReturns": "Purchase Returns",
+    "approvedValue": "Approved returns value",
+    "reversedReturns": "Reversed returns",
     "rejectedReturns": "Rejected returns",
     "totalValue": "Total Value",
     "searchPlaceholder": "Search by customer, order number, or product...",

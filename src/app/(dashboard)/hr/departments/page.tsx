@@ -263,8 +263,9 @@ export default function DepartmentsPage() {
         columns={3}
         stats={[
           // Counted the same way as the list below it: the «بدون قسم» bucket is a
-          // row in that list, so leaving it out of the card made 19 and 20.
-          { label: t("hr.departments.statDepartments"), value: formatNumberByLocale(displayDepartments.length, locale), icon: <Building2 size={18} />, tone: "sky" },
+          // row in that list, so leaving it out of the card made 19 and 20. The
+          // label says which rows it counts so the extra one is not a surprise.
+          { label: `${t("hr.departments.statDepartments")} + بدون قسم`, value: formatNumberByLocale(displayDepartments.length, locale), icon: <Building2 size={18} />, tone: "sky" },
           { label: t("hr.departments.statJobTitles"), value: formatNumberByLocale(jobTitles.length, locale), icon: <Briefcase size={18} />, tone: "green" },
           { label: t("hr.departments.statEmployees"), value: formatNumberByLocale(departmentCounts.total, locale), icon: <Users size={18} />, tone: "purple" },
         ]}
