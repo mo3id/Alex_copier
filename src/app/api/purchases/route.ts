@@ -14,7 +14,7 @@ import { syncPurchaseJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
-async function GET__raw() {
+async function GET__raw(request?: Request) {
   try {
     const user = await requirePageAccess("purchases");
     if (!user) {
@@ -26,7 +26,9 @@ async function GET__raw() {
     }
 
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
-    const feed = await getPurchasesFeed(scopeCompanyId);
+    const params = new URL(request?.url ?? "http://localhost/api/purchases").searchParams;
+    const supplierFilter = (params.get("supplier") ?? "").trim();
+    const feed = await getPurchasesFeed(scopeCompanyId, supplierFilter || null);
     return NextResponse.json(feed);
   } catch (error) {
     return NextResponse.json(

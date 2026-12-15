@@ -5,6 +5,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { localizeJournalDescription } from "@/lib/journal-description";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
@@ -393,6 +394,9 @@ export default function TreasuryPage() {
     const seq = ++fetchSeqRef.current;
     try {
       const txParams = new URLSearchParams();
+      // Links from a customer or a supplier arrive as ?customer= / ?supplier=.
+      if (linkCustomer) txParams.set("customer", linkCustomer);
+      if (linkSupplier) txParams.set("supplier", linkSupplier);
       if (companyId) txParams.set("companyId", companyId);
       if (selectedTreasuryId) txParams.set("treasuryId", selectedTreasuryId);
       if (voucherTypeFilter) txParams.set("voucherType", voucherTypeFilter);
@@ -426,6 +430,11 @@ export default function TreasuryPage() {
       }
     }
   }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate, includeDeleted]);
+
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const linkCustomer = searchParams.get("customer") ?? "";
+  const linkSupplier = searchParams.get("supplier") ?? "";
 
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["treasury", "expenses", "settlements", "hr"]);
 

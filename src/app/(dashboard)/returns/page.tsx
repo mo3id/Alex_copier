@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { Plus, RotateCcw, Trash2, Pencil, Eye, Save, Undo2, BadgeCheck, Ban } from "lucide-react";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -181,10 +182,23 @@ export default function ReturnsPage() {
   const [viewingReturn, setViewingReturn] = useState<ReturnRecord | null>(null);
   const [editingReturn, setEditingReturn] = useState<ReturnRecord | null>(null);
 
+  // Links from a customer or a supplier arrive as ?customer= / ?supplier=.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const customerFilter = searchParams.get("customer") ?? "";
+  const supplierFilter = searchParams.get("supplier") ?? "";
+  const returnsUrl = (() => {
+    const params = new URLSearchParams();
+    if (customerFilter) params.set("customer", customerFilter);
+    if (supplierFilter) params.set("supplier", supplierFilter);
+    const query = params.toString();
+    return query ? `/api/returns?${query}` : "/api/returns";
+  })();
+
   const fetchData = async () => {
     try {
       const [returnsRes, companiesRes] = await Promise.all([
-        fetch("/api/returns", { cache: "no-store" }),
+        fetch(returnsUrl, { cache: "no-store" }),
         fetch("/api/companies"),
       ]);
 
@@ -580,6 +594,15 @@ export default function ReturnsPage() {
           { label: t("returns.reversedReturns"), value: `${totals.reversedCount.toLocaleString("ar-EG")} (${totals.reversedValue.toLocaleString("ar-EG")} ج.م)`, icon: <Undo2 size={18} />, tone: "purple" },
         ]}
       />
+
+      {(customerFilter || supplierFilter) && (
+        <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
+          <span>{customerFilter ? "معروض: مرتجعات عميل واحد فقط" : "معروض: مرتجعات مورد واحد فقط"}</span>
+          <button onClick={() => router.replace("/returns")} className="self-start text-xs font-semibold text-sky-700 underline">
+            عرض كل المرتجعات
+          </button>
+        </div>
+      )}
 
       <CompanyTabs
         companies={companies}

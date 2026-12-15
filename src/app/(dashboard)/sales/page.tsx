@@ -3,6 +3,7 @@
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -492,10 +493,16 @@ export default function SalesPage() {
     }),
   });
 
+  // A customer's card links here with ?customer=<id>; the list and its count
+  // then come from the server already narrowed to that customer.
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const customerFilter = searchParams.get("customer") ?? "";
+
   const fetchData = async () => {
     try {
       const [sRes, cRes, coRes, eRes, inventoryRes, catRes, vatRes, treasuryRes] = await Promise.all([
-        fetch("/api/sales", { cache: "no-store" }),
+        fetch(customerFilter ? `/api/sales?customer=${encodeURIComponent(customerFilter)}` : "/api/sales", { cache: "no-store" }),
         fetch("/api/customers?fields=id,name", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/engineers/options", { cache: "no-store" }),
@@ -1067,6 +1074,15 @@ export default function SalesPage() {
     reportAcceptedDeficit(data);
   };
 
+  const filterBanner = customerFilter ? (
+    <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
+      <span>معروض: فواتير عميل واحد فقط</span>
+      <button onClick={() => router.replace("/sales")} className="self-start text-xs font-semibold text-sky-700 underline">
+        عرض كل المبيعات
+      </button>
+    </div>
+  ) : null;
+
   return (
     <div dir={dir} className="space-y-5">
       <AddFormBoundary />
@@ -1092,6 +1108,8 @@ export default function SalesPage() {
           { label: t("sales.stats.unpaid"), value: stats.unpaid.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "amber" },
         ]}
       />
+
+      {filterBanner}
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? `تعديل فاتورة بيع${editingRef ? ` — ${editingRef}` : ""}` : formMode === "tradeIn" ? "إضافة فاتورة استبدال" : t("sales.addOrder")} wide>
         <form noValidate onSubmit={handleCreate} className="space-y-5">

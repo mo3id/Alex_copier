@@ -629,7 +629,29 @@ export default function ContractsPage() {
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
           <div className="w-full md:w-80 md:flex-none"><SearchInput value={search} onChange={setSearchInput} placeholder={t("contracts.searchPlaceholder")} /></div>
-          <FilterSelect value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1); }} options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-40" />
+          {/* A quick filter that arrives from a link (the dashboard tiles) shows in
+              this control, not only in the chip beside it: otherwise the box
+              reads «الكل» while the list is filtered. */}
+          <FilterSelect
+            value={urlFilter ? `quick:${urlFilter}` : statusFilter}
+            onChange={(v) => {
+              if (v.startsWith("quick:")) {
+                router.replace(`/contracts?filter=${v.slice(6)}`);
+                setStatusFilter("");
+                setPage(1);
+                return;
+              }
+              if (urlFilter) router.replace("/contracts");
+              setStatusFilter(v);
+              setPage(1);
+            }}
+            options={[
+              ...Object.entries(QUICK_FILTER_LABELS).map(([value, label]) => ({ value: `quick:${value}`, label })),
+              ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
+            ]}
+            allLabel={`${t("common.status")} — ${t("common.all")}`}
+            className="md:w-44"
+          />
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={CONTRACT_TYPE_OPTIONS} allLabel={`${t("contracts.typeFilter")} — ${t("common.all")}`} className="md:w-44" />
           {/* A filter that arrived from a link has to be visible in the controls:
               otherwise the status box reads «الكل» while the list is filtered. */}

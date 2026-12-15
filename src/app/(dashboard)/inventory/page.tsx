@@ -65,7 +65,7 @@ export default function InventoryPage() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const urlParams = useUrlParams(["q", "filter"]);
+  const urlParams = useUrlParams(["q", "filter", "product"]);
   const [search, setSearchInput] = useSearchWithDefault(urlParams.q ?? "");
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
@@ -73,7 +73,6 @@ export default function InventoryPage() {
   const [stockFilterOverride, setStockFilterOverride] = useState<string | null>(null);
   const stockFilter = stockFilterOverride ?? (["low", "out", "negative"].includes(urlParams.filter ?? "") ? (urlParams.filter as string) : "");
   const setStockFilter = (value: string) => setStockFilterOverride(value);
-  const negativeOnly = stockFilter === "negative";
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<StockMovementForm>({
     warehouseId: "",
@@ -86,48 +85,36 @@ export default function InventoryPage() {
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ warehouseId?: string; productId?: string; quantity?: string }>({});
   const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [serverStats, setServerStats] = useState<{ items: number; totalQty: number; warehouses: number; outOfStock: number; negative: number } | null>(null);
   const PAGE_SIZE = 10;
 
-  const filtered = inventory
-    .filter((item) => {
-      const matchesCompany = !companyFilter || item.warehouse?.companyId === companyFilter;
-
-      return (
-        matchesCompany &&
-        (!warehouseFilter || item.warehouseId === warehouseFilter) &&
-        // A deficit is a real balance, so it is filtered on like any other
-        // quantity rather than being hidden behind "out of stock".
-        (!stockFilter ||
-          ((stockFilter !== "low" || item.product?.isActive !== false) &&
-            stockLevel(item.quantity || 0, item.product?.minStock) === stockFilter)) &&
-        (matchesQuery(item.product?.name, search) ||
-          matchesQuery(item.product?.sku, search) ||
-          matchesQuery(item.warehouse?.name, search))
-      );
-    })
-    .filter((item, idx, arr) => {
-      const key = `${item.warehouseId}:${item.productId}`;
-      return arr.findIndex((i) => `${i.warehouseId}:${i.productId}` === key) === idx;
-    });
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  // The list, its count and its cards all come from one server query, so a
+  // heading and the rows under it can never disagree.
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  // Follows the filters above, so the cards describe the rows on screen.
-  const totalQty = filtered.reduce((sum, item) => sum + (item.quantity || 0), 0);
-  const outOfStock = filtered.filter((item) => (item.quantity || 0) === 0).length;
-  // Counted from the whole list, not `filtered`: switching the filter on
-  // would otherwise report "1 deficit" and hide the other seven.
-  const negative = inventory.filter((item) => (item.quantity || 0) < 0).length;
-  const stats = {
-    items: filtered.length,
-    totalQty,
+  const paged = inventory;
+  const negativeOnly = stockFilter === "negative";
+  const stats = serverStats ?? {
+    items: total,
+    totalQty: 0,
     warehouses: warehouses.length,
-    outOfStock,
-    negative,
+    outOfStock: 0,
+    negative: 0,
   };
 
-  const exportInventory = (): ExportPayload => ({
+  const exportInventory = async (): Promise<ExportPayload> => {
+    const rows: InventoryItem[] = [];
+    const pageSize = 500;
+    for (let index = 0; index < 40; index += 1) {
+      const res = await fetch(inventoryQuery(index + 1, pageSize), { cache: "no-store" });
+      if (!res.ok) break;
+      const body = (await res.json()) as { items?: InventoryItem[]; total?: number };
+      const batch = Array.isArray(body?.items) ? body.items : [];
+      rows.push(...batch);
+      if (batch.length < pageSize || rows.length >= (body?.total ?? 0)) break;
+    }
+    return {
     headers: [
       t("inventory.product"),
       t("inventory.product") + " SKU",
@@ -139,7 +126,7 @@ export default function InventoryPage() {
       t("inventory.reorderLevel"),
     ],
     columnTypes: ["text", "text", "text", "text", "number", "number", "number", "number"],
-    rows: filtered.map((item) => {
+    rows: rows.map((item) => {
       const unitCost = item.product?.purchasePrice;
       const company = companies.find((entry) => entry.id === item.warehouse?.companyId);
       return [
@@ -153,19 +140,33 @@ export default function InventoryPage() {
         String(effectiveMinStock(item.product?.minStock)),
       ];
     }),
-  });
+    };
+  };
+
+  const inventoryQuery = (pageNumber: number, pageSize: number) => {
+    const params = new URLSearchParams({ page: String(pageNumber), pageSize: String(pageSize), catalog: "true" });
+    if (companyFilter) params.set("company", companyFilter);
+    if (warehouseFilter) params.set("warehouse", warehouseFilter);
+    if (search.trim()) params.set("q", search.trim());
+    if (stockFilter) params.set("stock", stockFilter);
+    // A product's record links here with ?product=<id>.
+    if (urlParams.product) params.set("product", urlParams.product);
+    return `/api/inventory?${params.toString()}`;
+  };
 
   const fetchInventory = () => {
     Promise.all([
-      fetch("/api/inventory?catalog=true"),
+      fetch(inventoryQuery(page, PAGE_SIZE), { cache: "no-store" }),
       fetch("/api/companies"),
     ])
       .then(async ([inventoryRes, companiesRes]) => {
         const data = await inventoryRes.json();
         const companyData = await companiesRes.json();
-        setInventory(Array.isArray(data.inventory) ? data.inventory : []);
-        setWarehouses(Array.isArray(data.warehouses) ? data.warehouses : []);
-        setProducts(Array.isArray(data.products) ? data.products : []);
+        setInventory(Array.isArray(data?.items) ? data.items : []);
+        setTotal(Number(data?.total) || 0);
+        setServerStats(data?.stats ?? null);
+        setWarehouses(Array.isArray(data?.warehouses) ? data.warehouses : []);
+        setProducts(Array.isArray(data?.products) ? data.products : []);
         setCompanies(Array.isArray(companyData) ? companyData : []);
       })
       .finally(() => setLoading(false));
@@ -173,7 +174,8 @@ export default function InventoryPage() {
 
   useEffect(() => {
     fetchInventory();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, companyFilter, warehouseFilter, stockFilter, search, urlParams.product]);
   const { refresh, refreshing } = useAutoRefresh(fetchInventory, ["inventory", "products", "purchases", "returns", "warehouses", "sales"]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -421,7 +423,7 @@ export default function InventoryPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="inventory" getExport={exportInventory} disabled={filtered.length === 0} />
+            <ExportButton filename="inventory" getExport={exportInventory} disabled={total === 0} />
           </div>
         </div>
         {loading ? (
@@ -479,7 +481,7 @@ export default function InventoryPage() {
                     )}
                   </tr>
                 ))}
-                {filtered.length === 0 && (
+                {inventory.length === 0 && (
                   <tr>
                     <td colSpan={canDelete ? 4 : 3} className="px-4 py-8 text-center text-sm text-slate-400">
                       {negativeOnly ? t("inventory.negativeEmpty") : t("common.noData")}
@@ -491,7 +493,7 @@ export default function InventoryPage() {
           </div>
         )}
         <div className="border-t border-slate-200 bg-slate-50/60 p-3">
-          <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
+          <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={total} pageSize={PAGE_SIZE} />
         </div>
       </div>
     </div>

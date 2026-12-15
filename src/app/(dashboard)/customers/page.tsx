@@ -856,6 +856,19 @@ export default function CustomersPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.type")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${TYPE_BADGES[selected.customerType] || ""}`}>{TYPE_LABELS[selected.customerType] || selected.customerType}</span></div>
             </div>
 
+            {/* Each of these lands on that customer's own rows, not the whole list. */}
+            <div className="mb-4 flex flex-wrap gap-2">
+              <Link href={`/sales?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
+                فواتيره
+              </Link>
+              <Link href={`/returns?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
+                مرتجعاته
+              </Link>
+              <Link href={`/treasury?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
+                حركاته في الخزينة
+              </Link>
+            </div>
+
             <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
               <Summary label={t("customers.machines")} value={selected.machines?.length || 0} />
               <Summary label={t("customers.openRequests")} value={selected.serviceRequests?.filter(r => isOpen(r.status)).length || 0} />

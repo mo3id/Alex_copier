@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -452,6 +453,13 @@ export default function ProductsPage() {
       </FormModal>
 
       <FormModal open={!!viewProduct} onClose={() => setViewProduct(null)} title={t("common.view") + " — " + (viewProduct?.name ?? "")} wide>
+        {viewProduct && (
+          <div className="mb-3">
+            <Link href={`/inventory?product=${viewProduct.id}`} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
+              صفوف مخزونه في المستودعات
+            </Link>
+          </div>
+        )}
         {viewProduct && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

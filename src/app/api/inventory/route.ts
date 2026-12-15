@@ -1,6 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyLowStockAfterMovement } from "@/lib/notifications";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
@@ -16,33 +17,167 @@ async function GET__raw(request: Request) {
       );
     }
     const url = new URL(request.url);
-    const includeArchived = url.searchParams.get("includeArchived") === "true";
+    const params = url.searchParams;
+    const includeArchived = params.get("includeArchived") === "true";
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
-    const inventory = await prisma.warehouseInventory.findMany({
-      where: {
-        ...(includeArchived ? {} : { product: { isActive: true } }),
-        warehouse: {
-          ...(includeArchived ? {} : { isActive: true }),
-          ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
-        },
+
+    const companyParam = (params.get("company") ?? "").trim();
+    const warehouseParam = (params.get("warehouse") ?? "").trim();
+    const productParam = (params.get("product") ?? "").trim();
+    const searchParam = (params.get("q") ?? "").trim();
+    const stockParam = ["low", "out", "negative", "ok"].includes(params.get("stock") ?? "")
+      ? (params.get("stock") as string)
+      : "";
+    const wantsCatalog = params.get("catalog") === "true";
+
+    // The scope every card and every row shares: what this user may see at all.
+    const scopeWhere: Prisma.WarehouseInventoryWhereInput = {
+      ...(includeArchived ? {} : { product: { isActive: true } }),
+      warehouse: {
+        ...(includeArchived ? {} : { isActive: true }),
+        ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
       },
-      include: {
-        product: true,
-        warehouse: true,
-      },
-      orderBy: { warehouse: { name: "asc" } },
-    });
-    if (url.searchParams.get("catalog") === "true") {
-      // A user tied to one company only gets that company's catalog. Without
-      // this the product pickers listed every company's products.
-      const scopeWhere = scopeCompanyId ? { companyId: scopeCompanyId } : {};
-      const [warehouses, products] = await Promise.all([
-        prisma.warehouse.findMany({ where: { isActive: true, ...scopeWhere }, orderBy: { name: "asc" } }),
-        prisma.product.findMany({ where: { isActive: true, ...scopeWhere }, orderBy: { name: "asc" } }),
+    };
+
+    const where: Prisma.WarehouseInventoryWhereInput = {
+      ...scopeWhere,
+      ...(companyParam ? { warehouse: { ...(scopeWhere.warehouse as object), companyId: companyParam } } : {}),
+      ...(warehouseParam ? { warehouseId: warehouseParam } : {}),
+      ...(productParam ? { productId: productParam } : {}),
+      ...(searchParam
+        ? {
+            OR: [
+              { product: { name: { contains: searchParam, mode: "insensitive" } } },
+              { product: { sku: { contains: searchParam, mode: "insensitive" } } },
+              { warehouse: { name: { contains: searchParam, mode: "insensitive" } } },
+            ],
+          }
+        : {}),
+    };
+
+    // A stock level compares a row's quantity with its product's minimum, which
+    // Prisma cannot express across a relation. One query mirrors stockLevel()
+    // exactly (negative < 0, out = 0, low 0 < q <= minStock, default 5) and the
+    // list is narrowed to those ids, so the rows and the count agree.
+    const stockIds = stockParam
+      ? (
+          await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+            SELECT wi."id"
+            FROM "WarehouseInventory" wi
+            JOIN "Product" p ON p."id" = wi."productId"
+            JOIN "Warehouse" w ON w."id" = wi."warehouseId"
+            WHERE ${includeArchived ? Prisma.sql`TRUE` : Prisma.sql`p."isActive" = TRUE AND w."isActive" = TRUE`}
+              ${scopeCompanyId ? Prisma.sql`AND w."companyId" = ${scopeCompanyId}` : Prisma.empty}
+              ${companyParam ? Prisma.sql`AND w."companyId" = ${companyParam}` : Prisma.empty}
+              ${warehouseParam ? Prisma.sql`AND wi."warehouseId" = ${warehouseParam}` : Prisma.empty}
+              ${productParam ? Prisma.sql`AND wi."productId" = ${productParam}` : Prisma.empty}
+              ${searchParam
+                ? Prisma.sql`AND (p."name" ILIKE ${"%" + searchParam + "%"} OR p."sku" ILIKE ${"%" + searchParam + "%"} OR w."name" ILIKE ${"%" + searchParam + "%"})`
+                : Prisma.empty}
+              AND ${
+                stockParam === "negative"
+                  ? Prisma.sql`wi."quantity" < 0`
+                  : stockParam === "out"
+                    ? Prisma.sql`wi."quantity" = 0`
+                    : stockParam === "low"
+                      ? Prisma.sql`wi."quantity" > 0 AND wi."quantity" <= COALESCE(p."minStock", 5)`
+                      : Prisma.sql`wi."quantity" > 0 AND wi."quantity" > COALESCE(p."minStock", 5)`
+              }
+          `)
+        ).map((row) => row.id)
+      : null;
+
+    const listWhere: Prisma.WarehouseInventoryWhereInput = stockIds
+      ? { ...where, id: { in: stockIds } }
+      : where;
+
+    // The row's product and warehouse come back with only the columns the table
+    // and its export render: the full product row was most of the payload.
+    const itemSelect = {
+      id: true,
+      warehouseId: true,
+      productId: true,
+      quantity: true,
+      product: { select: { id: true, name: true, sku: true, minStock: true, purchasePrice: true, isActive: true } },
+      warehouse: { select: { id: true, name: true, companyId: true } },
+    } as const;
+
+    const paged = params.has("page") || params.has("pageSize") || Boolean(companyParam || warehouseParam || productParam || searchParam || stockParam);
+    if (!paged && wantsCatalog) {
+      // The older catalog shape other screens still ask for: the whole list plus
+      // the pickers' lists. Kept byte-compatible so those callers do not change.
+      const catalogScopeOnly = scopeCompanyId ? { companyId: scopeCompanyId } : {};
+      const [inventory, warehouses, products] = await Promise.all([
+        prisma.warehouseInventory.findMany({
+          where: listWhere,
+          select: itemSelect,
+          orderBy: [{ warehouse: { name: "asc" } }, { product: { name: "asc" } }],
+        }),
+        prisma.warehouse.findMany({ where: { isActive: true, ...catalogScopeOnly }, select: { id: true, name: true, companyId: true }, orderBy: { name: "asc" } }),
+        prisma.product.findMany({
+          where: { isActive: true, ...catalogScopeOnly },
+          select: { id: true, name: true, sku: true, companyId: true, minStock: true, purchasePrice: true, isActive: true },
+          orderBy: { name: "asc" },
+        }),
       ]);
       return NextResponse.json({ inventory, warehouses, products });
     }
-    return NextResponse.json(inventory);
+
+    if (!paged && !wantsCatalog) {
+      // Callers that ask for nothing in particular still get the plain list.
+      const inventory = await prisma.warehouseInventory.findMany({
+        where: listWhere,
+        select: itemSelect,
+        orderBy: [{ warehouse: { name: "asc" } }, { product: { name: "asc" } }],
+      });
+      return NextResponse.json(inventory);
+    }
+
+    const requestedPage = Number(params.get("page"));
+    const requestedSize = Number(params.get("pageSize"));
+    const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1;
+    const pageSize = Number.isFinite(requestedSize) && requestedSize > 0 ? Math.min(Math.floor(requestedSize), 500) : 25;
+
+    const catalogScope = scopeCompanyId ? { companyId: scopeCompanyId } : {};
+    const [total, qtyAgg, outOfStock, negative, items, warehouses, products] = await Promise.all([
+      prisma.warehouseInventory.count({ where: listWhere }),
+      prisma.warehouseInventory.aggregate({ where: listWhere, _sum: { quantity: true } }),
+      prisma.warehouseInventory.count({ where: { ...listWhere, quantity: 0 } }),
+      // Counted over the whole visible stock, not the filtered slice: turning a
+      // filter on must not hide the other deficits.
+      prisma.warehouseInventory.count({ where: { ...scopeWhere, quantity: { lt: 0 } } }),
+      prisma.warehouseInventory.findMany({
+        where: listWhere,
+        select: itemSelect,
+        orderBy: [{ warehouse: { name: "asc" } }, { product: { name: "asc" } }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.warehouse.findMany({ where: { isActive: true, ...catalogScope }, select: { id: true, name: true, companyId: true }, orderBy: { name: "asc" } }),
+      wantsCatalog
+        ? prisma.product.findMany({
+            where: { isActive: true, ...catalogScope },
+            select: { id: true, name: true, sku: true, companyId: true, minStock: true, purchasePrice: true, isActive: true },
+            orderBy: { name: "asc" },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    return NextResponse.json({
+      items,
+      total,
+      page,
+      pageSize,
+      stats: {
+        items: total,
+        totalQty: Number(qtyAgg._sum.quantity ?? 0),
+        outOfStock,
+        negative,
+        warehouses: warehouses.length,
+      },
+      warehouses,
+      products,
+    });
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch inventory" }, { status: 500 });
   }

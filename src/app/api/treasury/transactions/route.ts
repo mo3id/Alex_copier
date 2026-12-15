@@ -67,6 +67,9 @@ async function GET__raw(request: Request) {
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
   const includeDeleted = searchParams.get("includeDeleted") === "true";
+  // Links from a customer or a supplier land here with their id.
+  const customerFilter = (searchParams.get("customer") ?? "").trim();
+  const supplierFilter = (searchParams.get("supplier") ?? "").trim();
   const requestedLimit = Number(searchParams.get("pageSize") ?? searchParams.get("limit") ?? 100);
   const limit = Math.min(Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.floor(requestedLimit) : 100, 500);
 
@@ -86,6 +89,8 @@ async function GET__raw(request: Request) {
     ...(voucherType && ["RECEIPT", "PAYMENT", "TRANSFER"].includes(voucherType) ? { voucherType } : {}),
     ...(direction && ["IN", "OUT"].includes(direction) ? { direction } : {}),
     ...(partyType ? { partyType } : {}),
+    ...(customerFilter ? { customerId: customerFilter } : {}),
+    ...(supplierFilter ? { supplierId: supplierFilter } : {}),
     ...(from || to
       ? {
           transactionDate: {

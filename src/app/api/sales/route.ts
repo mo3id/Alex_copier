@@ -40,10 +40,16 @@ async function GET__raw(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
+    // A customer's card links here with ?customer=<id>; the filter belongs in the
+    // query so the rows and the count under them come from the same read.
+    const customerFilter = (searchParams.get("customer") ?? "").trim();
 
     const [sales, invoices, liveIcTreasuryLegs] = await Promise.all([
       prisma.salesOrder.findMany({
-        where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
+        where: {
+          ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
+          ...(customerFilter ? { customerId: customerFilter } : {}),
+        },
         include: {
           customer: true,
           company: true,

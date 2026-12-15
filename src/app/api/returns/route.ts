@@ -286,8 +286,14 @@ async function GET__raw(request?: Request) {
     const params = new URL(request?.url ?? "http://localhost/api/returns").searchParams;
     const requestedCompany = (params.get("companyId") ?? params.get("company") ?? "").trim();
     const companyFilter = scope ?? (requestedCompany || null);
+    const customerFilter = (params.get("customer") ?? "").trim();
+    const supplierFilter = (params.get("supplier") ?? "").trim();
     const returns = await prisma.returnTransaction.findMany({
-      where: companyFilter ? { companyId: companyFilter } : undefined,
+      where: {
+        ...(companyFilter ? { companyId: companyFilter } : {}),
+        ...(customerFilter ? { customerId: customerFilter } : {}),
+        ...(supplierFilter ? { supplierId: supplierFilter } : {}),
+      },
       include: {
         company: true,
         customer: true,
