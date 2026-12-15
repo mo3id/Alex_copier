@@ -1445,7 +1445,9 @@
       "main": "Main Warehouses",
       "items": "Items in Stock",
       "companies": "Companies"
-    }
+    },
+    "exportArchived": "Archived",
+    "exportActive": "Active"
   },
   "products": {
     "title": "Products & Spare Parts",

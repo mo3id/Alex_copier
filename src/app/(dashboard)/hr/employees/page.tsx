@@ -337,14 +337,18 @@ function EmployeesContent() {
           <RefreshButton onRefresh={refreshAll} refreshing={loading || fetchingEmployees} />
           <ExportButton
             filename="employees_export"
+            columnTypes={["text", "text", "text", "text", "text", "text", "text", "number", "text"]}
             getExport={() => ({
-              headers: [t("hr.employees.exportCode"), t("hr.employees.exportName"), t("hr.employees.exportFingerprint"), t("hr.employees.exportJobTitle"), t("hr.employees.exportBaseSalary"), t("hr.employees.exportStatus")],
+              headers: [t("hr.employees.exportCode"), t("hr.employees.exportName"), t("hr.employees.exportFingerprint"), t("common.company"), t("hr.employees.exportJobTitle"), t("hr.employees.labelPhone"), t("hr.employees.labelNationalId"), t("hr.employees.exportBaseSalary"), t("hr.employees.exportStatus")],
               rows: filtered.map((e) => [
                 e.code,
                 e.fullNameAr || e.fullName,
                 e.fingerprintId || "",
+                companyNameMap.get(e.companyId) || "",
                 e.JobTitle?.titleAr || e.JobTitle?.title || "",
-                String(e.baseSalary || 0),
+                e.phone || "",
+                e.nationalId || "",
+                e.baseSalary == null ? "" : String(e.baseSalary),
                 employeeStatusLabel(t, e.status),
               ]),
             })}

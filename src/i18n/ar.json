@@ -1445,7 +1445,9 @@
       "main": "مستودعات رئيسية",
       "items": "أصناف داخل المستودعات",
       "companies": "شركات"
-    }
+    },
+    "exportArchived": "مؤرشف",
+    "exportActive": "نشط"
   },
   "products": {
     "title": "المنتجات وقطع الغيار",
