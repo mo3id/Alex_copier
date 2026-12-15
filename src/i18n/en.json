@@ -861,7 +861,10 @@
     "policyScopeNote": "This setting affects sales invoices only. Manual stock movements (adjustment / consumed / scrap) and every reversal stay blocked at zero.",
     "policyCurrent": "Current mode",
     "policyAllowed": "Selling below zero is allowed",
-    "policyBlocked": "Sales are refused when stock is short"
+    "policyBlocked": "Sales are refused when stock is short",
+    "purchasePrice": "Purchase price",
+    "stockValue": "Stock value at purchase price",
+    "reorderLevel": "Reorder level"
   },
   "workshopDaily": {
     "title": "Workshop daily book",
