@@ -91,14 +91,26 @@ async function POST__raw(request: Request) {
       return NextResponse.json(summary([]));
     }
 
-    const result = await prisma.supplier.createMany({
-      data: valid as { name: string; companyId: string; [key: string]: unknown }[],
+    // Only real columns reach the write. companyName is the file's way of
+    // naming the owner and is resolved to companyId above; passing it on made
+    // Prisma reject the whole batch and the screen showed an English 500.
+    const rows = valid.map((row) => {
+      const { companyName: _companyName, ...rest } = row as Record<string, unknown>;
+      return rest as { name: string; companyId: string };
     });
+
+    const result = await prisma.supplier.createMany({ data: rows });
 
     return NextResponse.json(summary([], result.count));
   } catch (error) {
     console.error("Supplier import failed:", error);
-    return NextResponse.json({ error: "Failed to import suppliers" }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: "تعذر استيراد الموردين. راجع البيانات وحاول مرة أخرى، ولو تكرر الخطأ أبلغ الدعم.",
+        code: "IMPORT_FAILED",
+      },
+      { status: 500 },
+    );
   }
 }
 

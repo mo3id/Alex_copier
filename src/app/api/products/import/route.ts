@@ -45,7 +45,10 @@ async function POST__raw(request: Request) {
     return NextResponse.json({ ...result, mode });
   } catch (error) {
     console.error("Product import failed:", error);
-    return NextResponse.json({ error: "Failed to import products" }, { status: 500 });
+    return NextResponse.json(
+      { error: "تعذر استيراد المنتجات. راجع البيانات وحاول مرة أخرى، ولو تكرر الخطأ أبلغ الدعم.", code: "IMPORT_FAILED" },
+      { status: 500 },
+    );
   }
 }
 

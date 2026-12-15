@@ -132,7 +132,10 @@ async function POST__raw(request: Request) {
     return NextResponse.json(summary([], created));
   } catch (error) {
     console.error("Customer import failed:", error);
-    return NextResponse.json({ error: "Failed to import customers" }, { status: 500 });
+    return NextResponse.json(
+      { error: "تعذر استيراد العملاء. راجع البيانات وحاول مرة أخرى، ولو تكرر الخطأ أبلغ الدعم.", code: "IMPORT_FAILED" },
+      { status: 500 },
+    );
   }
 }
 

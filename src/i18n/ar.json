@@ -297,6 +297,7 @@
     "openMenu": "فتح القائمة",
     "defaultUserName": "المستخدم",
     "exportFailed": "تعذر تصدير الملف. حاول مرة أخرى.",
+    "nothingToExport": "لا توجد بيانات للتصدير.",
     "exporting": "جارٍ التصدير...",
     "unknownStatus": "حالة غير معروفة",
     "printFailed": "تعذّر تجهيز الطباعة. حاول مرة أخرى.",

@@ -36,6 +36,12 @@ export default function ExportButton({ filename, getExport, disabled, columnType
     setExporting(true);
     try {
       const payload = await getExport();
+      // An empty table used to be a dead button: the click did nothing at all.
+      // Say why, in the page's own language, instead of staying silent.
+      if (!payload.rows.length) {
+        toast.info(t("common.nothingToExport"));
+        return;
+      }
       const dateTag = new Date().toISOString().slice(0, 10);
       exportRowsToXlsx(`${filename}-${dateTag}`, payload.headers, payload.rows, {
         columnTypes: payload.columnTypes ?? columnTypes,
@@ -54,7 +60,9 @@ export default function ExportButton({ filename, getExport, disabled, columnType
   return (
     <button
       onClick={handleExport}
-      disabled={disabled || exporting}
+      // Styled as inactive when the page has no rows, but still clickable so the
+      // reason is explained rather than swallowed.
+      aria-disabled={disabled || exporting}
       aria-busy={exporting}
       title={locale === "ar" ? "تصدير النتائج الحالية إلى ملف إكسل" : "Export current results to Excel"}
       className="border border-green-600 text-green-700 hover:bg-green-50 disabled:opacity-50 px-3 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-2"

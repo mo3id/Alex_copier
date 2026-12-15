@@ -297,6 +297,7 @@
     "openMenu": "Open menu",
     "defaultUserName": "User",
     "exportFailed": "Could not export the file. Try again.",
+    "nothingToExport": "There is nothing to export.",
     "exporting": "Exporting...",
     "unknownStatus": "Unknown status",
     "printFailed": "Could not prepare the print document. Try again.",

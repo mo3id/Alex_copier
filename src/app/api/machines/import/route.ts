@@ -62,7 +62,10 @@ async function POST__raw(request: Request) {
     return NextResponse.json(summary([], result.count));
   } catch (error) {
     console.error("Machine import failed:", error);
-    return NextResponse.json({ error: "Failed to import machines" }, { status: 500 });
+    return NextResponse.json(
+      { error: "تعذر استيراد الماكينات. راجع البيانات وحاول مرة أخرى، ولو تكرر الخطأ أبلغ الدعم.", code: "IMPORT_FAILED" },
+      { status: 500 },
+    );
   }
 }
 
