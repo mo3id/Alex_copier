@@ -8,6 +8,7 @@ import FilterSelect from "@/components/FilterSelect";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import Pagination from "@/components/Pagination";
 import ExportButton from "@/components/ExportButton";
+import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -193,6 +194,7 @@ export default function ReportView<T>({
         <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
         <div className="flex items-center gap-2">
           <ExportButton filename={filename} getExport={getExport} disabled={filtered.length === 0} />
+          <ReportPrintButton title={title} getRows={getExport} disabled={filtered.length === 0} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

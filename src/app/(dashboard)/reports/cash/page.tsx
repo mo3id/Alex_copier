@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
+import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { moneyFormatter } from "@/components/reports/format";
@@ -107,6 +108,7 @@ export default function CashPositionPage() {
         <h1 className="text-xl font-bold sm:text-2xl">{t("reports.liveCashPosition")}</h1>
         <div className="flex items-center gap-2">
           <ExportButton filename="live-cash-position" getExport={getExport} disabled={loading} />
+          <ReportPrintButton title={t("reports.liveCashPosition")} getRows={getExport} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>
