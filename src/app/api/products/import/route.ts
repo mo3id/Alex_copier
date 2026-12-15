@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { importProductsCsv } from "@/lib/products-import";
+import { base64ToBytes, xlsxToCsv } from "@/lib/xlsx-import";
 
 /**
  * Bulk-creates products from a CSV in the shape the products page exports. The
@@ -21,12 +22,27 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
-    if (typeof body?.csv !== "string" || body.csv.trim() === "") {
-      return NextResponse.json({ error: "Missing csv content" }, { status: 400 });
+
+    // A workbook the page exported is accepted as-is; the reader turns its first
+    // sheet into the same CSV text the header matching already understands.
+    let csv: string | null = typeof body?.csv === "string" ? body.csv : null;
+    if ((!csv || csv.trim() === "") && typeof body?.xlsx === "string" && body.xlsx.trim() !== "") {
+      try {
+        csv = xlsxToCsv(base64ToBytes(body.xlsx));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "ملف إكسل غير صالح";
+        return NextResponse.json({ error: message, code: "INVALID_WORKBOOK" }, { status: 400 });
+      }
+    }
+    if (!csv || csv.trim() === "") {
+      return NextResponse.json({ error: "الملف فاضي أو مش مقروء", code: "EMPTY_FILE" }, { status: 400 });
     }
 
-    const result = await importProductsCsv(body.csv);
-    return NextResponse.json(result);
+    // "preview" checks the file and writes nothing; the dialog only offers the
+    // commit once the client has seen how many rows would land.
+    const mode = body?.mode === "commit" ? "commit" : "preview";
+    const result = await importProductsCsv(csv, { preview: mode === "preview" });
+    return NextResponse.json({ ...result, mode });
   } catch (error) {
     console.error("Product import failed:", error);
     return NextResponse.json({ error: "Failed to import products" }, { status: 500 });

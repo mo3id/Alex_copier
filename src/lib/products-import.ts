@@ -4,6 +4,14 @@ import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import
 export interface ProductImportResult {
   created: number;
   errors: ImportError[];
+  /** Rows read from the file, including the ones that failed. */
+  total: number;
+  /** Rows that pass validation and would be created. */
+  ready: number;
+  /** Rows carrying at least one error. */
+  rejected: number;
+  /** True when the call only checked the file and wrote nothing. */
+  preview: boolean;
 }
 
 /**
@@ -13,10 +21,26 @@ export interface ProductImportResult {
  * same code — a seed that drifts from the endpoint it is meant to prove is
  * worse than no seed at all.
  */
-export async function importProductsCsv(csv: string): Promise<ProductImportResult> {
+export async function importProductsCsv(
+  csv: string,
+  options: { preview?: boolean } = {},
+): Promise<ProductImportResult> {
   const parsed = parseCsvRecords(csv, "products");
+  const total = parsed.records.length;
+  const summary = (errors: ImportError[], created = 0): ProductImportResult => {
+    const rejectedRows = new Set(errors.filter((error) => error.row > 0).map((error) => error.row));
+    return {
+      created,
+      errors,
+      total,
+      ready: Math.max(0, total - rejectedRows.size),
+      rejected: rejectedRows.size,
+      preview: options.preview === true,
+    };
+  };
+
   if (parsed.errors.length > 0) {
-    return { created: 0, errors: parsed.errors };
+    return summary(parsed.errors);
   }
 
   const companies = await prisma.company.findMany({ select: { id: true, name: true, nameAr: true } });
@@ -42,7 +66,7 @@ export async function importProductsCsv(csv: string): Promise<ProductImportResul
     }
   }
   if (resolveErrors.length > 0) {
-    return { created: 0, errors: resolveErrors };
+    return summary(resolveErrors);
   }
 
   const normalized = records.map(({ record, companyId }) => ({ ...record, companyId: companyId as string }));
@@ -56,8 +80,13 @@ export async function importProductsCsv(csv: string): Promise<ProductImportResul
     existingKeys,
     passthroughKeys: ["companyId"],
   });
+  // A preview stops here: the caller sees how many rows would land and why the
+  // rest would not, without a single write.
+  if (options.preview) {
+    return summary(errors, 0);
+  }
   if (errors.length > 0 || valid.length === 0) {
-    return { created: 0, errors };
+    return summary(errors);
   }
 
   // Each company needs a main warehouse before a product can be stocked, so
@@ -157,7 +186,7 @@ export async function importProductsCsv(csv: string): Promise<ProductImportResul
         await tx.warehouseInventory.createMany({ data: movements, skipDuplicates: true });
       }
 
-      return { created: rows.length, errors: [] };
+      return summary([], rows.length);
     },
     { timeout: 120_000, maxWait: 30_000 }
   );

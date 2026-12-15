@@ -7,6 +7,8 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
+import ReportPrintButton from "@/components/reports/ReportPrintButton";
+import { buildExportPayload } from "@/lib/entity-columns";
 import ImportDialog from "@/components/ImportDialog";
 import { Eye, Package, Printer, Pencil, Plus, Save, Trash2, Upload, Wrench } from "lucide-react";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -83,7 +85,7 @@ const TYPE_BADGES: Record<string, string> = {
 };
 
 export default function ProductsPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
@@ -194,30 +196,17 @@ export default function ProductsPage() {
   // without dropping the prices. The lifecycle status is deliberately left out:
   // an import creates active products, and round-tripping a translated
   // "inactive" label would silently archive rows instead of copying them.
-  const exportProducts = () => ({
-    headers: [
-      t("products.name"),
-      t("warehouses.company"),
-      t("products.type"),
-      t("products.sku"),
-      t("products.brand"),
-      t("products.purchasePrice"),
-      t("products.wholesalePrice"),
-      t("products.retailPrice"),
-      t("inventory.quantity"),
-    ],
-    rows: filtered.map((p) => [
-      p.name,
-      p.company?.nameAr || p.company?.name || "",
-      p.productType === "MACHINE" ? t("products.machine") : t("products.sparePart"),
-      p.sku || "",
-      p.brand || "",
-      p.purchasePrice != null ? String(p.purchasePrice) : "",
-      p.wholesalePrice != null ? String(p.wholesalePrice) : "",
-      p.retailPrice != null ? String(p.retailPrice) : "",
-      String(inventoryByProduct[p.id] ?? 0),
-    ]),
-  });
+  // One payload feeds the workbook, the print button and the importer: the
+  // columns come from the shared registry, so the file the page writes is the
+  // file the page can read back.
+  const exportPayload = () =>
+    buildExportPayload(
+      "products",
+      filtered.map((p) => ({ ...p, __stock: inventoryByProduct[p.id] ?? 0 })),
+      locale === "en" ? "en" : "ar",
+      { machine: t("products.machine"), sparePart: t("products.sparePart") },
+      "products",
+    );
 
   const openCreate = () => {
     setForm({ ...emptyForm, pricingTiers: { ...emptyPricingTiers } });
@@ -522,7 +511,7 @@ export default function ProductsPage() {
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={[{ value: "SPARE_PART", label: t("products.sparePart") }, { value: "MACHINE", label: t("products.machine") }]} allLabel={`${t("products.type")} — ${t("common.all")}`} className="md:w-44" />
           <FilterSelect value={activeFilter} onChange={(v) => { setActiveFilter(v); setPage(1); }} options={[{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }]} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-36" />
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setTypeFilter(""); setCompanyFilter(""); setActiveFilter(""); }} className="text-sm text-slate-500 underline transition hover:text-slate-700">{t("common.resetFilters")}</button>)}
-          <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="products" columnTypes={["text", "text", "text", "text", "text", "number", "number", "number", "number"]} getExport={exportProducts} disabled={filtered.length === 0} />
+          <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="products" getExport={exportPayload} disabled={filtered.length === 0} /><ReportPrintButton title={t("products.title")} filename="products" getRows={exportPayload} disabled={filtered.length === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}
             </button>

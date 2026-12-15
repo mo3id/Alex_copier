@@ -299,7 +299,16 @@
     "exportFailed": "تعذر تصدير الملف. حاول مرة أخرى.",
     "exporting": "جارٍ التصدير...",
     "unknownStatus": "حالة غير معروفة",
-    "printFailed": "تعذّر تجهيز الطباعة. حاول مرة أخرى."
+    "printFailed": "تعذّر تجهيز الطباعة. حاول مرة أخرى.",
+    "importPreview": "معاينة الملف",
+    "importRowsRead": "صفوف في الملف",
+    "importRowsReady": "جاهزة للإضافة",
+    "importRowsRejected": "فيها أخطاء",
+    "importDownloadErrors": "تنزيل تقرير الأخطاء",
+    "importErrorReason": "السبب",
+    "importErrorsSheet": "أخطاء الاستيراد",
+    "importMoreErrorsPrefix": "و",
+    "importMoreErrorsSuffix": "خطأ إضافي — نزّل تقرير الأخطاء لرؤيتهم كلهم"
   },
   "returns": {
     "title": "المرتجعات",
