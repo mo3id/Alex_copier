@@ -21,3 +21,12 @@ describe("print documents", () => {
     expect(fetcher).toHaveBeenCalledWith("/api/invoices?type=sale&id=id+with+%26&format=receipt80&lang=ar&dir=rtl", { cache: "no-store", redirect: "error" });
   });
 });
+
+it("estimates pages by arithmetic so a large print never renders first", async () => {
+  const { estimatePrintPages } = await import("@/lib/print-document");
+  expect(estimatePrintPages(0)).toBe(1);
+  expect(estimatePrintPages(1)).toBe(1);
+  expect(estimatePrintPages(40)).toBe(1);
+  expect(estimatePrintPages(41)).toBe(2);
+  expect(estimatePrintPages(1667)).toBe(42);
+});

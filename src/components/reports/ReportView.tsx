@@ -194,7 +194,7 @@ export default function ReportView<T>({
         <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
         <div className="flex items-center gap-2">
           <ExportButton filename={filename} getExport={getExport} disabled={filtered.length === 0} />
-          <ReportPrintButton title={title} getRows={getExport} disabled={filtered.length === 0} />
+          <ReportPrintButton title={title} filename={filename} getRows={getExport} disabled={filtered.length === 0} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

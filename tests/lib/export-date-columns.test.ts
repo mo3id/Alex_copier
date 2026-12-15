@@ -86,3 +86,67 @@ describe("export date columns", () => {
     });
   }
 });
+
+// Report pages declare their columns as objects, and the export takes its
+// header list from those same columns, so the date type has to sit on the
+// column whose header is the date — not merely somewhere in the file.
+const REPORT_PAGES: { file: string; header: string }[] = [
+  { file: "src/app/(dashboard)/reports/warranties/page.tsx", header: 't("reports.warrantyEnd")' },
+  { file: "src/app/(dashboard)/reports/investors/page.tsx", header: 't("reports.cycleDate")' },
+];
+
+function columnObject(source: string, header: string): string {
+  const at = source.indexOf(`header: ${header}`);
+  expect(at, `no column with ${header}`).toBeGreaterThan(-1);
+  const start = source.lastIndexOf("{", at);
+  let depth = 0;
+  for (let i = start; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}") {
+      depth--;
+      if (depth === 0) return source.slice(start, i + 1);
+    }
+  }
+  throw new Error("unbalanced column object");
+}
+
+describe("report date columns", () => {
+  for (const { file, header } of REPORT_PAGES) {
+    it(`${file} types ${header} as a date on that column`, () => {
+      const source = readFileSync(file, "utf8");
+      const column = columnObject(source, header);
+      expect(column).toContain('exportType: "date"');
+      // exactly one date column per report, so a type cannot drift to a sibling
+      const typed = source.match(/exportType: "date"/g) ?? [];
+      expect(typed).toHaveLength(1);
+    });
+  }
+});
+
+describe("report date values", () => {
+  const REPORT_DATES = [
+    { file: "src/app/(dashboard)/reports/warranties/page.tsx", header: 't("reports.warrantyEnd")' },
+    { file: "src/app/(dashboard)/reports/investors/page.tsx", header: 't("reports.cycleDate")' },
+  ];
+  for (const { file, header } of REPORT_DATES) {
+    it(`${file} exports ${header} through the Cairo date helper`, () => {
+      const column = columnObject(readFileSync(file, "utf8"), header);
+      expect(column).toContain("formatEgyptDateISO");
+      expect(column).not.toContain(".slice(0, 10)");
+    });
+  }
+
+  it("no export slices a date off its UTC string", () => {
+    const pages = [
+      "src/app/(dashboard)/treasury/page.tsx",
+      "src/app/(dashboard)/reports/warranties/page.tsx",
+      "src/app/(dashboard)/reports/investors/page.tsx",
+      "src/app/(dashboard)/customers/balances/page.tsx",
+      "src/app/(dashboard)/suppliers/balances/page.tsx",
+    ];
+    for (const page of pages) {
+      const source = readFileSync(page, "utf8");
+      expect(source, `${page} still slices a date string`).not.toMatch(/(transactionDate|warrantyEnd|cycleDate|lastPaymentDate|lastOrderDate)\.slice\(0, 10\)/);
+    }
+  });
+});

@@ -147,15 +147,43 @@ const WORKBOOK_RELS = `${XML_HEADER}<Relationships xmlns="http://schemas.openxml
 
 const STYLES = `${XML_HEADER}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17476E"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
+/**
+ * A column whose every data cell is empty is dropped from the sheet. An export
+ * that carries a real value keeps the column; one where the field is empty
+ * everywhere does not ship a blank heading the reader has to ignore.
+ */
+function dropEmptyColumns(
+  headers: string[],
+  rows: string[][],
+  columnTypes?: (XlsxColumnType | undefined)[],
+): { headers: string[]; rows: string[][]; columnTypes?: (XlsxColumnType | undefined)[] } {
+  if (rows.length === 0) return { headers, rows, columnTypes };
+  const width = rows.reduce((max, row) => Math.max(max, row.length), headers.length);
+  const keep: number[] = [];
+  for (let column = 0; column < width; column++) {
+    if (rows.some((row) => (row[column] ?? "").trim() !== "")) keep.push(column);
+  }
+  if (keep.length === width) return { headers, rows, columnTypes };
+  return {
+    headers: keep.map((column) => headers[column] ?? ""),
+    rows: rows.map((row) => keep.map((column) => row[column] ?? "")),
+    columnTypes: columnTypes ? keep.map((column) => columnTypes[column]) : undefined,
+  };
+}
+
 /** Build the bytes of a one-sheet workbook (exported for tests). */
 export function buildXlsx(headers: string[], rows: string[][], options?: XlsxOptions): Uint8Array {
+  const sheet = dropEmptyColumns(headers, rows, options?.columnTypes);
+  const sheetOptions: XlsxOptions | undefined = options
+    ? { ...options, columnTypes: sheet.columnTypes }
+    : undefined;
   const files: Record<string, Uint8Array> = {
     "[Content_Types].xml": strToU8(CONTENT_TYPES),
     "_rels/.rels": strToU8(ROOT_RELS),
     "xl/workbook.xml": strToU8(workbookXml(options?.sheetName)),
     "xl/_rels/workbook.xml.rels": strToU8(WORKBOOK_RELS),
     "xl/styles.xml": strToU8(STYLES),
-    "xl/worksheets/sheet1.xml": strToU8(sheetXml(headers, rows, options)),
+    "xl/worksheets/sheet1.xml": strToU8(sheetXml(sheet.headers, sheet.rows, sheetOptions)),
   };
   return zipSync(files, { level: 6 });
 }

@@ -423,12 +423,12 @@ export default function InvestorsPage() {
       i.name,
       i.phone || "",
       companyName(i.companyId) || i.company?.nameAr || i.company?.name || "",
-      String(i.investedAmount ?? 0),
+      i.investedAmount == null ? "" : String(i.investedAmount),
       i.ownershipPct == null ? "" : String(i.ownershipPct),
-      String(i.monthlyProfit ?? 0),
-      String(i.totalProfits ?? 0),
-      String(i.totalPaid ?? 0),
-      String(i.profitBalance ?? 0),
+      i.monthlyProfit == null ? "" : String(i.monthlyProfit),
+      i.totalProfits == null ? "" : String(i.totalProfits),
+      i.totalPaid == null ? "" : String(i.totalPaid),
+      i.profitBalance == null ? "" : String(i.profitBalance),
     ]),
   });
 

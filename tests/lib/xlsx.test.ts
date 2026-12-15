@@ -62,7 +62,9 @@ it("keeps a timestamp sortable and writes raw amounts without forced decimals", 
 });
 
 it("styles the header, filters data but not the last totals row, and preserves blank cell positions", () => {
-  const files = unzipSync(buildXlsx(["Name", "Phone", "Amount"], [["A", "", "0"], ["", "", ""], ["Total", "", "0"]], { hasTotalsRow: true }));
+  // The middle column holds a value only in the totals row, which keeps it in
+  // the sheet and still leaves the data cell above it empty.
+  const files = unzipSync(buildXlsx(["Name", "Phone", "Amount"], [["A", "", "0"], ["", "", ""], ["Total", "0912", "0"]], { hasTotalsRow: true }));
   const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
   const styles = strFromU8(files["xl/styles.xml"]);
   expect(sheet).toContain('<autoFilter ref="A1:C2"/>');
@@ -77,4 +79,18 @@ it("normalizes Arabic and Persian digits while preserving text identifiers", () 
   const xml = strFromU8(files["xl/worksheets/sheet1.xml"]);
   expect(xml).toContain('<c r="A2"><v>-1234.50</v></c>');
   expect(xml).toContain('<c r="B2" t="inlineStr"><is><t xml:space="preserve">0123</t>');
+});
+
+it("drops a column whose every cell is empty and keeps one that has values", () => {
+  const files = unzipSync(buildXlsx(
+    ["Name", "SKU", "Amount"],
+    [["A", "", "10"], ["B", "", ""]],
+    { columnTypes: ["text", "text", "number"] },
+  ));
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+  expect(sheet).toContain('<autoFilter ref="A1:B3"/>');
+  expect(sheet).toContain(">Name<");
+  expect(sheet).toContain(">Amount<");
+  expect(sheet).not.toContain(">SKU<");
+  expect(sheet).toContain('<c r="B2"><v>10</v></c>');
 });
