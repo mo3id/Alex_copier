@@ -94,7 +94,7 @@ export default function CashPositionPage() {
 
   const getExport = useCallback(
     () => ({
-      headers: [t("reports.title"), t("reports.amount")],
+      headers: [t("reports.item"), t("reports.value")],
       rows: cards.map((card) => [card.label, String(card.value)]),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -63,7 +63,7 @@ export default function CustomerSatisfactionPage() {
 
   const getExport = useCallback(
     () => ({
-      headers: [t("reports.title"), t("reports.amount")],
+      headers: [t("reports.item"), t("reports.value")],
       rows: cards.map((card) => [card.label, String(card.value)]),
     }),
     // `cards` is rebuilt each render from `summary`, so depend on the values.
