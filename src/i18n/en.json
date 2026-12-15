@@ -298,7 +298,8 @@
     "defaultUserName": "User",
     "exportFailed": "Could not export the file. Try again.",
     "exporting": "Exporting...",
-    "unknownStatus": "Unknown status"
+    "unknownStatus": "Unknown status",
+    "printFailed": "Could not prepare the print document. Try again."
   },
   "pagination": {
     "showing": "Showing",

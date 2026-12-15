@@ -1,5 +1,6 @@
 "use client";
 
+import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { localizeJournalDescription } from "@/lib/journal-description";
@@ -245,7 +246,6 @@ export default function TreasuryPage() {
   const [voucherModal, setVoucherModal] = useState<null | "RECEIPT" | "PAYMENT">(null);
   const [transferModal, setTransferModal] = useState(false);
   const [addTreasuryModal, setAddTreasuryModal] = useState(false);
-  const [printTx, setPrintTx] = useState<TreasuryTxItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -1108,6 +1108,23 @@ export default function TreasuryPage() {
     slate: "border-slate-200 bg-slate-50 text-slate-700",
   };
 
+  const printTransaction = (tx: TreasuryTxItem) => {
+    const label = locale === "en"
+      ? tx.voucherType === "RECEIPT" ? "Cash receipt" : tx.voucherType === "PAYMENT" ? "Cash payment" : "Treasury transfer"
+      : tx.voucherType === "RECEIPT" ? "إذن استلام نقدية" : tx.voucherType === "PAYMENT" ? "إذن صرف نقدية" : "إذن تحويل";
+    const title = `${label} ${tx.voucherNumber ?? ""}`.trim();
+    const rows = [
+      [t("common.company"), tx.company?.nameAr || tx.company?.name || ""],
+      [t("navigation.treasury"), tx.treasury?.name || ""],
+      [t("common.date"), formatEgyptDateISO(tx.transactionDate)],
+      [t("treasury.party"), partyDisplayName(tx)],
+      [t("treasury.amount"), moneyFormatter(tx.amount, locale)],
+      [t("treasury.description"), tx.description || ""],
+    ];
+    void printHtmlDocument(buildPrintTable(title, [t("reports.item"), t("reports.value")], rows, locale), title)
+      .catch(() => toastError(t("common.printFailed")));
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -1417,7 +1434,7 @@ export default function TreasuryPage() {
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setPrintTx(tx)}
+                            onClick={() => printTransaction(tx)}
                             title={t("treasury.print")}
                             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                           >
@@ -2532,66 +2549,6 @@ export default function TreasuryPage() {
         </div>
       )}
 
-      {/* Printable Voucher Modal */}
-      {printTx && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="معاينة الإذن"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-        >
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <div className="no-print mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">معاينة الإذن</h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white"
-                >
-                  <Printer className="h-4 w-4" />
-                  طباعة
-                </button>
-                <button type="button" onClick={() => setPrintTx(null)} className="text-slate-400 hover:text-slate-600">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-            <div className="space-y-3 rounded-xl border border-slate-200 p-5 text-sm">
-              <div className="flex items-center justify-between border-b pb-3">
-                <div>
-                  <div className="text-base font-bold">{printTx.company?.nameAr || printTx.company?.name}</div>
-                  <div className="text-xs text-slate-500">{printTx.treasury?.name}</div>
-                </div>
-                <div className="text-end">
-                  <div className="font-bold text-sky-700">
-                    {printTx.voucherType === "RECEIPT"
-                      ? "إذن استلام نقدية"
-                      : printTx.voucherType === "PAYMENT"
-                        ? "إذن صرف نقدية"
-                        : "إذن تحويل"}
-                  </div>
-                  <div className="font-mono text-xs text-slate-600">{printTx.voucherNumber}</div>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div>التاريخ: {new Date(printTx.transactionDate).toLocaleDateString("ar-EG")}</div>
-                <div>
-                  الجهة: {partyDisplayName(printTx)}
-                </div>
-              </div>
-              <div className="rounded-lg bg-slate-50 p-3">
-                <div className="text-xs text-slate-500">المبلغ</div>
-                <div className="text-xl font-bold text-slate-900">{moneyFormatter(printTx.amount, locale)}</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-500">البيان</div>
-                <div className="font-medium text-slate-800">{printTx.description}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

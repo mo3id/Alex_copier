@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { displayOrderReference } from "@/lib/order-reference";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import {
   generateInvoiceHtml,
   generateReceiptHtml,
@@ -35,11 +36,13 @@ async function GET__raw(request: Request) {
       return NextResponse.json({ error: "type and id are required" }, { status: 400 });
     }
 
+    const companyId = companyScopeFilter(user as CompanyScopedActor);
+    const where = { id, ...(companyId ? { companyId } : {}) };
     let invoiceData: InvoiceData | null = null;
 
     if (type === "sale") {
       const order = await prisma.salesOrder.findUnique({
-        where: { id },
+        where,
         include: {
           company: true,
           customer: true,
@@ -132,7 +135,7 @@ async function GET__raw(request: Request) {
       };
     } else if (type === "purchase") {
       const order = await prisma.purchaseOrder.findUnique({
-        where: { id },
+        where,
         include: {
           company: true,
           supplier: true,
@@ -199,7 +202,7 @@ async function GET__raw(request: Request) {
       };
     } else if (type === "contract") {
       const contract = await prisma.contract.findUnique({
-        where: { id },
+        where,
         include: {
           customer: true,
           machines: { include: { machine: true } },
@@ -260,7 +263,7 @@ async function GET__raw(request: Request) {
       };
     } else if (type === "return") {
       const ret = await prisma.returnTransaction.findUnique({
-        where: { id },
+        where,
         include: {
           company: true,
           customer: true,
@@ -328,6 +331,7 @@ async function GET__raw(request: Request) {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {

@@ -23,6 +23,7 @@ import ProductFormModal from "@/components/ProductFormModal";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
 import PrintMenu from "@/components/PrintMenu";
+import { printInvoiceDocument } from "@/lib/print-document";
 import SubmitButton from "@/components/SubmitButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
@@ -250,7 +251,7 @@ const ORDER_KIND_LABEL: Record<OrderKind, string> = {
 };
 
 export default function SalesPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const { canAct } = usePermissions();
 
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
@@ -1954,7 +1955,7 @@ export default function SalesPage() {
             <div className="flex items-center justify-between pt-2 border-t border-gray-100">
               <button
                 type="button"
-                onClick={() => window.open(`/api/invoices?type=sale&id=${viewingOrder.id}`, "_blank")}
+                onClick={() => void printInvoiceDocument("sale", viewingOrder.id, "invoice", locale, t("common.print")).catch(() => toastError(t("common.printFailed")))}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 shadow-xs"
               >
                 <Printer size={14} /> طباعة الفاتورة والريسيت
