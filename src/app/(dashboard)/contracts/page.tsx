@@ -413,7 +413,7 @@ export default function ContractsPage() {
     ],
     rows: filtered.map((c) => [
       c.contractNumber,
-      c.customer.name,
+      c.customer?.name || "",
       TYPE_LABELS[c.contractType] || c.contractType,
       STATUS_LABELS[effectiveStatus(c)] || c.status,
       String(c.value),

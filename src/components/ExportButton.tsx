@@ -27,7 +27,7 @@ interface ExportButtonProps {
 
 export default function ExportButton({ filename, getExport, disabled, columnTypes }: ExportButtonProps) {
   const { t, locale } = useI18n();
-  const { toastError } = useToast();
+  const toast = useToast();
   const [exporting, setExporting] = useState(false);
 
   const handleExport = async () => {
@@ -43,7 +43,7 @@ export default function ExportButton({ filename, getExport, disabled, columnType
     } catch {
       // The page used to swallow this: the user clicked and nothing happened.
       // Say so instead, in the page's own language.
-      toastError(t("common.exportFailed"));
+      toast.error(t("common.exportFailed"));
     } finally {
       setExporting(false);
     }
