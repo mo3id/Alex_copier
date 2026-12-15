@@ -29,9 +29,26 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "Missing csv content" }, { status: 400 });
     }
 
+    // "preview" checks the file and writes nothing; the dialog only offers the
+    // commit once the client has seen how many rows would land.
+    const mode = body?.mode === "commit" ? "commit" : "preview";
     const parsed = parseCsvRecords(body.csv, "customers");
+    const total = parsed.records.length;
+    const summary = (errors: ImportError[], created = 0) => {
+      const rejectedRows = new Set(errors.filter((error) => error.row > 0).map((error) => error.row));
+      return {
+        created,
+        errors,
+        warnings: parsed.warnings,
+        total,
+        ready: Math.max(0, total - rejectedRows.size),
+        rejected: rejectedRows.size,
+        preview: mode === "preview",
+      };
+    };
+
     if (parsed.errors.length > 0) {
-      return NextResponse.json({ created: 0, errors: parsed.errors, warnings: parsed.warnings });
+      return NextResponse.json(summary(parsed.errors));
     }
 
     const [existing, companies] = await Promise.all([
@@ -73,12 +90,15 @@ async function POST__raw(request: Request) {
       return { companyIds, cell };
     });
     if (resolveErrors.length > 0) {
-      return NextResponse.json({ created: 0, errors: resolveErrors, warnings: parsed.warnings });
+      return NextResponse.json(summary(resolveErrors));
     }
 
     const { valid, errors } = validateRecords("customers", parsed.records, { existingKeys });
     if (errors.length > 0 || valid.length === 0) {
-      return NextResponse.json({ created: 0, errors, warnings: parsed.warnings });
+      return NextResponse.json(summary(errors));
+    }
+    if (mode === "preview") {
+      return NextResponse.json(summary([]));
     }
 
     // createMany cannot return ids, and each row may need a ledger per company,
@@ -87,9 +107,12 @@ async function POST__raw(request: Request) {
       let count = 0;
       for (const [index, data] of valid.entries()) {
         const { companyIds, cell } = links[index];
+        // companyNames is an import-only column: it resolves to ledger rows and
+        // is not a field on the customer itself.
+        const { companyNames: _companyNames, ...fields } = data as Record<string, unknown>;
         const customer = await tx.customer.create({
           data: {
-            ...(data as Prisma.CustomerUncheckedCreateInput),
+            ...(fields as Prisma.CustomerUncheckedCreateInput),
             companyId: companyIds[0] ?? null,
             companyName: cell || null,
           },
@@ -106,7 +129,7 @@ async function POST__raw(request: Request) {
       return count;
     });
 
-    return NextResponse.json({ created, errors: [], warnings: parsed.warnings });
+    return NextResponse.json(summary([], created));
   } catch (error) {
     console.error("Customer import failed:", error);
     return NextResponse.json({ error: "Failed to import customers" }, { status: 500 });

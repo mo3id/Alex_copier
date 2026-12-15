@@ -86,7 +86,7 @@ describe("POST /api/customers/import", () => {
         ["شركة النيل، فرع سموحة", "01112223334"],
       ]
     );
-    const res = await POST(makeRequest({ csv }));
+    const res = await POST(makeRequest({ csv, mode: "commit" }));
     const data = await res.json();
 
     expect(res.status).toBe(200);
@@ -121,7 +121,7 @@ describe("POST /api/customers/import", () => {
         "آجل 30 يوم",
       ]]
     );
-    const res = await POST(makeRequest({ csv }));
+    const res = await POST(makeRequest({ csv, mode: "commit" }));
     const data = await res.json();
 
     expect(data.created).toBe(1);
@@ -188,11 +188,25 @@ describe("POST /api/customers/import", () => {
     mocks.requireAuth.mockResolvedValue(manager);
 
     const csv = buildTemplateCsv(["name", "phone"], [["عميل موجود", "01000000000"]]);
-    const res = await POST(makeRequest({ csv }));
+    const res = await POST(makeRequest({ csv, mode: "commit" }));
     const data = await res.json();
 
     expect(data.created).toBe(0);
     expect(data.errors[0].message).toContain("موجود بالفعل");
+    expect(mocks.tx.customer.create).not.toHaveBeenCalled();
+  });
+
+  it("previews a file without writing anything", async () => {
+    mocks.requireAuth.mockResolvedValue(manager);
+
+    const csv = buildTemplateCsv(["name", "phone"], [["عميل معاينة", "01005556667"]]);
+    const res = await POST(makeRequest({ csv, mode: "preview" }));
+    const data = await res.json();
+
+    // The dialog shows a preview first, so a preview must never create rows.
+    expect(data.created).toBe(0);
+    expect(data.ready).toBe(1);
+    expect(data.preview).toBe(true);
     expect(mocks.tx.customer.create).not.toHaveBeenCalled();
   });
 
@@ -201,7 +215,7 @@ describe("POST /api/customers/import", () => {
     mocks.prisma.customer.findMany.mockResolvedValue([]);
 
     const csv = buildTemplateCsv(["name", "mystery_col"], [["أحمد", "قيمة"]]);
-    const res = await POST(makeRequest({ csv }));
+    const res = await POST(makeRequest({ csv, mode: "commit" }));
     const data = await res.json();
 
     // An extra column from a newer build no longer rejects the file, but it is

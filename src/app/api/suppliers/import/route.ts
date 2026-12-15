@@ -20,9 +20,25 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "Missing csv content" }, { status: 400 });
     }
 
+    // "preview" checks the file and writes nothing; the dialog only offers the
+    // commit once the client has seen how many rows would land.
+    const mode = body?.mode === "commit" ? "commit" : "preview";
     const parsed = parseCsvRecords(body.csv, "suppliers");
+    const total = parsed.records.length;
+    const summary = (errors: ImportError[], created = 0) => {
+      const rejectedRows = new Set(errors.filter((error) => error.row > 0).map((error) => error.row));
+      return {
+        created,
+        errors,
+        warnings: parsed.warnings,
+        total,
+        ready: Math.max(0, total - rejectedRows.size),
+        rejected: rejectedRows.size,
+        preview: mode === "preview",
+      };
+    };
     if (parsed.errors.length > 0) {
-      return NextResponse.json({ created: 0, errors: parsed.errors, warnings: parsed.warnings });
+      return NextResponse.json(summary(parsed.errors));
     }
 
     const [existingSuppliers, companies] = await Promise.all([
@@ -55,7 +71,7 @@ async function POST__raw(request: Request) {
       }
     }
     if (resolveErrors.length > 0) {
-      return NextResponse.json({ created: 0, errors: resolveErrors, warnings: parsed.warnings });
+      return NextResponse.json(summary(resolveErrors));
     }
 
     const normalized = records.map(({ record, companyId }) => ({
@@ -68,14 +84,18 @@ async function POST__raw(request: Request) {
       passthroughKeys: ["companyId"],
     });
     if (errors.length > 0 || valid.length === 0) {
-      return NextResponse.json({ created: 0, errors, warnings: parsed.warnings });
+      return NextResponse.json(summary(errors));
+    }
+
+    if (mode === "preview") {
+      return NextResponse.json(summary([]));
     }
 
     const result = await prisma.supplier.createMany({
       data: valid as { name: string; companyId: string; [key: string]: unknown }[],
     });
 
-    return NextResponse.json({ created: result.count, errors: [], warnings: parsed.warnings });
+    return NextResponse.json(summary([], result.count));
   } catch (error) {
     console.error("Supplier import failed:", error);
     return NextResponse.json({ error: "Failed to import suppliers" }, { status: 500 });

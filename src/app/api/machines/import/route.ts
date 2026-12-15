@@ -2,7 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
-import { parseCsvRecords, validateRecords } from "@/lib/import-schemas";
+import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import-schemas";
 
 async function POST__raw(request: Request) {
   try {
@@ -20,9 +20,25 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "Missing csv content" }, { status: 400 });
     }
 
+    // "preview" checks the file and writes nothing; the dialog only offers the
+    // commit once the client has seen how many rows would land.
+    const mode = body?.mode === "commit" ? "commit" : "preview";
     const parsed = parseCsvRecords(body.csv, "machines");
+    const total = parsed.records.length;
+    const summary = (errors: ImportError[], created = 0) => {
+      const rejectedRows = new Set(errors.filter((error) => error.row > 0).map((error) => error.row));
+      return {
+        created,
+        errors,
+        warnings: parsed.warnings,
+        total,
+        ready: Math.max(0, total - rejectedRows.size),
+        rejected: rejectedRows.size,
+        preview: mode === "preview",
+      };
+    };
     if (parsed.errors.length > 0) {
-      return NextResponse.json({ created: 0, errors: parsed.errors, warnings: parsed.warnings });
+      return NextResponse.json(summary(parsed.errors));
     }
 
     const existing = await prisma.machine.findMany({
@@ -32,14 +48,18 @@ async function POST__raw(request: Request) {
 
     const { valid, errors } = validateRecords("machines", parsed.records, { existingKeys });
     if (errors.length > 0 || valid.length === 0) {
-      return NextResponse.json({ created: 0, errors, warnings: parsed.warnings });
+      return NextResponse.json(summary(errors));
+    }
+
+    if (mode === "preview") {
+      return NextResponse.json(summary([]));
     }
 
     const result = await prisma.machine.createMany({
       data: valid as { serialNumber: string; [key: string]: unknown }[],
     });
 
-    return NextResponse.json({ created: result.count, errors: [], warnings: parsed.warnings });
+    return NextResponse.json(summary([], result.count));
   } catch (error) {
     console.error("Machine import failed:", error);
     return NextResponse.json({ error: "Failed to import machines" }, { status: 500 });
