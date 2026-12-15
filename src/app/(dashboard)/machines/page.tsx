@@ -563,7 +563,13 @@ export default function MachinesPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm">{machine.paperSize}</td>
-                    <td className="px-4 py-3 text-sm">{machine.currentOwner?.name || "—"}</td>
+                    <td className="px-4 py-3 text-sm">
+                      {machine.currentOwner?.name ? (
+                        <Link href={`/customers?q=${encodeURIComponent(machine.currentOwner.name)}`} className="font-medium text-blue-600 hover:underline">
+                          {machine.currentOwner.name}
+                        </Link>
+                      ) : "—"}
+                    </td>
                     <td className="px-4 py-3 text-sm">
                       <DateTimeCell value={machine.createdAt} />
                     </td>

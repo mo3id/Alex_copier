@@ -74,6 +74,9 @@ export default function SettlementsPage() {
   const urlParams = useUrlParams(["focus"]);
   const focusedSettlement = urlParams.focus ? settlements.find((s) => s.id === urlParams.focus) : undefined;
   const [search, setSearchInput] = useSearchWithDefault(focusedSettlement?.settlementNumber ?? "");
+  // The row had no way to open the settlement itself; this is that view.
+  const [viewSettlement, setViewSettlement] = useState<Settlement | null>(null);
+  const [viewLoading, setViewLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -122,6 +125,22 @@ export default function SettlementsPage() {
       toastError(t("common.error"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openSettlement = async (settlement: Settlement) => {
+    setViewSettlement(settlement);
+    setViewLoading(true);
+    try {
+      const res = await fetch(`/api/settlements/${settlement.id}`, { cache: "no-store" });
+      if (res.ok) {
+        const detail = (await res.json()) as Settlement;
+        if (detail && detail.id) setViewSettlement({ ...settlement, ...detail });
+      }
+    } catch {
+      // the row we already have is enough to show the settlement
+    } finally {
+      setViewLoading(false);
     }
   };
 
@@ -411,6 +430,9 @@ export default function SettlementsPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-sm"><DateTimeCell value={s.createdAt} /></td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm">
                         <div className="flex items-center gap-1.5">
+                          <button onClick={() => void openSettlement(s)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
+                            {t("common.view")}
+                          </button>
                           {s.status === "INITIAL" && canVerify && s.collectedBy === session?.user?.id && (<span className="text-xs text-amber-700" title="يجب أن يتحقق شخص آخر من تسوية قمت بتحصيلها">يتحقق منها شخص آخر</span>)}
                           {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => handleVerify(s.id)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
                           {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={12} /></button>)}
@@ -432,6 +454,23 @@ export default function SettlementsPage() {
           </>
         )}
       </div>
+
+      <FormModal open={Boolean(viewSettlement)} onClose={() => setViewSettlement(null)} title={`${t("settlements.title")} — ${viewSettlement?.settlementNumber || ""}`}>
+        {viewSettlement && (
+          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+            <div><dt className="text-xs text-gray-500">الشركة</dt><dd className="font-medium">{viewSettlement.company?.name || "—"}</dd></div>
+            <div><dt className="text-xs text-gray-500">الاتجاه</dt><dd className="font-medium">{t(viewSettlement.direction === "SUBTRACTION" ? "settlements.directionSubtraction" : "settlements.directionAddition")}</dd></div>
+            <div><dt className="text-xs text-gray-500">المبلغ</dt><dd className="font-bold">{formatNumberAr(viewSettlement.amount)}</dd></div>
+            <div><dt className="text-xs text-gray-500">طريقة الدفع</dt><dd className="font-medium">{PAYMENT_METHOD_LABELS[viewSettlement.paymentMethod] || viewSettlement.paymentMethod}</dd></div>
+            <div><dt className="text-xs text-gray-500">السبب</dt><dd className="font-medium">{formatSettlementReason(viewSettlement.reason)}</dd></div>
+            <div><dt className="text-xs text-gray-500">الحالة</dt><dd className="font-medium">{STATUS_LABELS[viewSettlement.status] || viewSettlement.status}</dd></div>
+            <div><dt className="text-xs text-gray-500">المحصّل</dt><dd className="font-medium">{viewSettlement.collector?.name || "—"}</dd></div>
+            <div><dt className="text-xs text-gray-500">المحقّق</dt><dd className="font-medium">{viewSettlement.verifier?.name || "—"}</dd></div>
+            <div><dt className="text-xs text-gray-500">التاريخ</dt><dd className="font-medium"><DateTimeCell value={viewSettlement.createdAt} /></dd></div>
+            {viewLoading && <div className="text-xs text-gray-400">جارٍ تحميل التفاصيل…</div>}
+          </dl>
+        )}
+      </FormModal>
     </div>
   );
 }

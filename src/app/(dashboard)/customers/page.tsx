@@ -1205,7 +1205,11 @@ export default function CustomersPage() {
               <tbody className="divide-y divide-gray-200">
                 {paged.map((customer) => (
                   <tr key={customer.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => openDetails(customer.id)}>
-                    <td className="px-4 py-3 text-sm font-medium">{customer.name}</td>
+                    <td className="px-4 py-3 text-sm font-medium">
+                      <button onClick={() => openDetails(customer.id)} className="text-blue-700 hover:underline">
+                        {customer.name}
+                      </button>
+                    </td>
                     <td className="px-4 py-3 text-sm">{customer.phone || "—"}</td>
                     <td className="px-4 py-3 text-sm">
                       {(() => {

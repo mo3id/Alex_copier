@@ -725,7 +725,11 @@ export default function SuppliersPage() {
               <tbody className="divide-y divide-gray-200">
                 {paged.map((supplier) => (
                   <tr key={supplier.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-sm font-semibold text-slate-900">{supplier.name}</td>
+                    <td className="px-4 py-3 text-sm font-semibold text-slate-900">
+                      <button onClick={() => openDetails(supplier)} className="text-blue-700 hover:underline">
+                        {supplier.name}
+                      </button>
+                    </td>
                     <td className="px-4 py-3 text-sm">
                       <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                         {supplier.company?.name || "—"}
