@@ -198,7 +198,10 @@ export const CUSTOMER_COLUMNS: EntityColumn[] = [
     value: (row) => text(row.phone),
   },
   {
-    key: "companyNames", labelAr: "الشركات", labelEn: "Companies", type: "text", role: "readOnly",
+    // A relation, not a read-only column: the importer resolves the names and
+    // links the customer to every company listed, so the row shows up under
+    // each of those company tabs.
+    key: "companyNames", labelAr: "الشركات", labelEn: "Companies", type: "text", role: "relation",
     aliases: ["الشركة", "الشركات التابعة", "companies", "company"],
     value: (row) => text(row.__companies),
   },

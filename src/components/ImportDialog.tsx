@@ -44,7 +44,9 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
   const columns = getColumns(entity);
 
   const downloadTemplate = () => {
-    const headers = columns.map((c) => c.key);
+    // The template has to be the file the page exports, so it carries the same
+    // labels: English keys here meant a template the importer had to guess at.
+    const headers = columns.map((c) => (locale === "en" ? c.labelEn : c.labelAr));
     const sampleRows = [columns.map((c) => c.sample)];
     downloadFile(`${entity}-template.csv`, buildTemplateCsv(headers, sampleRows), "text/csv;charset=utf-8;");
   };

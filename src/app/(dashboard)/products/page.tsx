@@ -9,6 +9,7 @@ import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
 import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import { buildExportPayload } from "@/lib/entity-columns";
+import { duplicateProductMessage } from "@/lib/product-name";
 import ImportDialog from "@/components/ImportDialog";
 import { Eye, Package, Printer, Pencil, Plus, Save, Trash2, Upload, Wrench } from "lucide-react";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -374,7 +375,9 @@ export default function ProductsPage() {
                 <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-1">{t("products.name")}</label>
                 <input id="product-field-1" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
                 {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
-                {hasDuplicateName && <p className="text-xs text-amber-700" role="status">{dir === "rtl" ? "يوجد منتج بالاسم نفسه في هذه الشركة؛ راجع رمز SKU قبل الحفظ." : "A product with this name exists in this company; check the SKU before saving."}</p>}
+                {hasDuplicateName && (
+                  <p className="text-xs text-amber-700" role="status">{duplicateProductMessage(form.name, locale)}</p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.type")}</label>
