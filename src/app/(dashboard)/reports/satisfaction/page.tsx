@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
+import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { numberFormatter } from "@/components/reports/format";
 
@@ -77,6 +78,7 @@ export default function CustomerSatisfactionPage() {
         <h1 className="text-xl font-bold sm:text-2xl">{t("reports.customerSatisfaction")}</h1>
         <div className="flex items-center gap-2">
           <ExportButton filename="customer-satisfaction" getExport={getExport} disabled={loading} />
+          <ReportPrintButton title={t("reports.customerSatisfaction")} getRows={getExport} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

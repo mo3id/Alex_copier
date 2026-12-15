@@ -1,5 +1,6 @@
 "use client";
 
+import { printHtmlDocument } from "@/lib/print-document";
 import { useState } from "react";
 import {
   Printer,
@@ -78,13 +79,7 @@ export default function InvestorStatementModal({
       statement,
       new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
     );
-    const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=700");
-    if (!w) {
-      toastError("المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.");
-      return;
-    }
-    w.document.write(html);
-    w.document.close();
+    void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
   };
 
   const handleExport = () => {

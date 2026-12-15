@@ -124,6 +124,8 @@ const addMonths = (date: Date, months: number) => {
 
 const toInputDate = (date: Date) => date.toISOString().slice(0, 10);
 
+type ContractExportRow = Pick<Contract, "contractNumber" | "customer" | "contractType" | "status" | "value" | "startDate" | "endDate"> & { _count: { machines: number } };
+
 interface ContractTreasury {
   id: string;
   name: string;
@@ -177,10 +179,11 @@ export default function ContractsPage() {
 
   // Filters and paging live on the server: the page only ever holds one page of
   // contracts, so the list opens in seconds whatever the book size.
-  const buildContractsUrl = (pageNumber: number, pageSize: number) => {
+  const buildContractsUrl = (pageNumber: number, pageSize: number, forExport = false) => {
     const params = new URLSearchParams();
     params.set("page", String(pageNumber));
     params.set("pageSize", String(pageSize));
+    if (forExport) params.set("export", "1");
     if (search) params.set("q", search);
     if (statusFilter) params.set("status", statusFilter);
     if (typeFilter) params.set("type", typeFilter);
@@ -388,12 +391,12 @@ export default function ContractsPage() {
 
   const exportContracts = async () => {
     // The list is paged now, so the export walks the pages the filters match.
-    const rows: Contract[] = [];
-    const exportPageSize = 100;
+    const rows: ContractExportRow[] = [];
+    const exportPageSize = 1_000;
     for (let index = 0; index < 100; index += 1) {
-      const res = await fetch(buildContractsUrl(index + 1, exportPageSize), { cache: "no-store" });
+      const res = await fetch(buildContractsUrl(index + 1, exportPageSize, true), { cache: "no-store" });
       if (!res.ok) throw new Error(`Contract export request failed (${res.status})`);
-      const body = (await res.json()) as { items?: Contract[]; total?: number } | null;
+      const body = (await res.json()) as { items?: ContractExportRow[]; total?: number } | null;
       if (!body || !Array.isArray(body.items) || typeof body.total !== "number" || !Number.isSafeInteger(body.total) || body.total < 0) {
         throw new Error("Invalid contract export response");
       }
@@ -404,7 +407,7 @@ export default function ContractsPage() {
     throw new Error("Contract export exceeded its page limit");
   };
 
-  const exportRows = (filtered: Contract[]) => ({
+  const exportRows = (filtered: ContractExportRow[]) => ({
     headers: [
       t("contracts.contractNumber"),
       t("serviceRequests.customer"),
@@ -423,7 +426,7 @@ export default function ContractsPage() {
       String(c.value),
       formatEgyptDateISO(c.startDate),
       formatEgyptDateISO(c.endDate),
-      String(c.machines.length),
+      String(c._count.machines),
     ]),
   });
 

@@ -298,7 +298,8 @@
     "defaultUserName": "المستخدم",
     "exportFailed": "تعذر تصدير الملف. حاول مرة أخرى.",
     "exporting": "جارٍ التصدير...",
-    "unknownStatus": "حالة غير معروفة"
+    "unknownStatus": "حالة غير معروفة",
+    "printFailed": "تعذّر تجهيز الطباعة. حاول مرة أخرى."
   },
   "returns": {
     "title": "المرتجعات",
@@ -1445,7 +1446,9 @@
       "main": "مستودعات رئيسية",
       "items": "أصناف داخل المستودعات",
       "companies": "شركات"
-    }
+    },
+    "exportArchived": "مؤرشف",
+    "exportActive": "نشط"
   },
   "products": {
     "title": "المنتجات وقطع الغيار",

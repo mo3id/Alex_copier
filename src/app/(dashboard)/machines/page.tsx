@@ -49,6 +49,8 @@ interface Machine {
   createdAt: string;
 }
 
+type MachineExportRow = Pick<Machine, "serialNumber" | "manufacturer" | "model" | "deliveryBlack" | "deliveryColor" | "isPrinter" | "isColor" | "currentStatus" | "purchasePrice" | "purchaseDate" | "currentOwner">;
+
 interface MachineStats {
   total: number;
   sold: number;
@@ -138,10 +140,11 @@ export default function MachinesPage() {
   const PAGE_SIZE = 25;
 
   // The list is filtered and paged on the server; the page only holds one page.
-  const buildMachinesUrl = (pageNumber: number, pageSize: number) => {
+  const buildMachinesUrl = (pageNumber: number, pageSize: number, forExport = false) => {
     const params = new URLSearchParams();
     params.set("page", String(pageNumber));
     params.set("pageSize", String(pageSize));
+    if (forExport) params.set("export", "1");
     if (search) params.set("q", search);
     if (statusFilter) params.set("status", statusFilter);
     return `/api/machines?${params.toString()}`;
@@ -200,19 +203,23 @@ export default function MachinesPage() {
   const paged = machines;
 
   const exportMachines = async () => {
-    const rows: Machine[] = [];
-    const exportPageSize = 100;
+    const rows: MachineExportRow[] = [];
+    const exportPageSize = 1_000;
     for (let index = 0; index < 100; index += 1) {
-      const res = await fetch(buildMachinesUrl(index + 1, exportPageSize), { cache: "no-store" });
-      const body = (await res.json().catch(() => null)) as { items?: Machine[]; total?: number } | null;
-      const items = Array.isArray(body?.items) ? body.items : [];
-      rows.push(...items);
-      if (items.length < exportPageSize || rows.length >= (body?.total ?? rows.length)) break;
+      const res = await fetch(buildMachinesUrl(index + 1, exportPageSize, true), { cache: "no-store" });
+      if (!res.ok) throw new Error(`Machine export request failed (${res.status})`);
+      const body = (await res.json()) as { items?: MachineExportRow[]; total?: number } | null;
+      if (!body || !Array.isArray(body.items) || typeof body.total !== "number" || !Number.isSafeInteger(body.total) || body.total < 0) {
+        throw new Error("Invalid machine export response");
+      }
+      rows.push(...body.items);
+      if (rows.length >= body.total) return exportRows(rows);
+      if (body.items.length === 0) throw new Error("Incomplete machine export response");
     }
-    return exportRows(rows);
+    throw new Error("Machine export exceeded its page limit");
   };
 
-  const exportRows = (filtered: Machine[]) => ({
+  const exportRows = (filtered: MachineExportRow[]) => ({
     headers: [
       t("machines.serialNumber"),
       t("machines.manufacturer"),
@@ -229,7 +236,7 @@ export default function MachinesPage() {
       m.serialNumber,
       m.manufacturer || "",
       m.model || "",
-      m.deliveryBlack ?? m.deliveryColor ?? null ? `${m.deliveryBlack ?? ""}/${m.deliveryColor ?? ""}` : "",
+      m.deliveryBlack != null || m.deliveryColor != null ? `${m.deliveryBlack ?? ""}/${m.deliveryColor ?? ""}` : "",
       m.isPrinter ? t("machines.printer") : "",
       m.isColor ? t("common.yes") : t("common.no"),
       STATUS_LABELS[m.currentStatus] || m.currentStatus,

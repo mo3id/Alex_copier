@@ -2,7 +2,9 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { displayOrderReference } from "@/lib/order-reference";
-import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { requireAuth, requireAnyPage, requirePageAccess } from "@/lib/auth-helpers";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import type { Page } from "@/lib/permissions";
 import {
   generateInvoiceHtml,
   generateReceiptHtml,
@@ -11,35 +13,65 @@ import {
   type InvoiceLang,
 } from "@/lib/invoice-template";
 
+/**
+ * Each printed document belongs to the page that owns it. The finance page is
+ * the accountant's broad allowance; anything else is gated on its own page, so
+ * a sales employee prints sales orders without also reading purchase costs.
+ */
+const PRINT_PAGE_BY_TYPE: Record<string, Page> = {
+  sale: "sales",
+  purchase: "purchases",
+  contract: "contracts",
+  return: "returns",
+};
+
 async function GET__raw(request: Request) {
   try {
-    const user = await requirePageAccess("finance");
-    if (!user) {
-      const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+    const authed = await requireAuth();
+    if (!authed) {
+      return NextResponse.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type");
     const id = searchParams.get("id");
+    const ownerPage = type ? PRINT_PAGE_BY_TYPE[type] : undefined;
+    if (!ownerPage) {
+      // Nothing printable was named, so there is no page to gate on: anyone
+      // without the finance page is still refused, and the rest get a 400.
+      const financeUser = await requirePageAccess("finance");
+      if (!financeUser) {
+        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      }
+      return NextResponse.json(
+        { error: "Unsupported document type", code: "INVALID_DOCUMENT_TYPE" },
+        { status: 400 }
+      );
+    }
+
+    // The button lives on the document's own page (or finance), and the record
+    // is still looked up inside the reader's company below.
+    const user = await requireAnyPage("finance", ownerPage);
+    if (!user) {
+      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    }
+    if (!id) {
+      return NextResponse.json({ error: "type and id are required" }, { status: 400 });
+    }
+
     const format = searchParams.get("format") || "invoice";
     const lang: InvoiceLang = searchParams.get("lang") === "en" ? "en" : "ar";
     const dirParam = searchParams.get("dir");
     const dir: InvoiceDir =
       dirParam === "ltr" || dirParam === "rtl" ? dirParam : lang === "en" ? "ltr" : "rtl";
 
-    if (!type || !id) {
-      return NextResponse.json({ error: "type and id are required" }, { status: 400 });
-    }
-
+    const companyId = companyScopeFilter(user as CompanyScopedActor);
+    const where = { id, ...(companyId ? { companyId } : {}) };
     let invoiceData: InvoiceData | null = null;
 
     if (type === "sale") {
       const order = await prisma.salesOrder.findUnique({
-        where: { id },
+        where,
         include: {
           company: true,
           customer: true,
@@ -132,7 +164,7 @@ async function GET__raw(request: Request) {
       };
     } else if (type === "purchase") {
       const order = await prisma.purchaseOrder.findUnique({
-        where: { id },
+        where,
         include: {
           company: true,
           supplier: true,
@@ -199,7 +231,7 @@ async function GET__raw(request: Request) {
       };
     } else if (type === "contract") {
       const contract = await prisma.contract.findUnique({
-        where: { id },
+        where,
         include: {
           customer: true,
           machines: { include: { machine: true } },
@@ -260,7 +292,7 @@ async function GET__raw(request: Request) {
       };
     } else if (type === "return") {
       const ret = await prisma.returnTransaction.findUnique({
-        where: { id },
+        where,
         include: {
           company: true,
           customer: true,
@@ -328,6 +360,7 @@ async function GET__raw(request: Request) {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {

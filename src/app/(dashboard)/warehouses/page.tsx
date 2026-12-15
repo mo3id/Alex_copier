@@ -164,12 +164,13 @@ export default function WarehousesPage() {
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const exportWarehouses = () => ({
-    headers: [t("warehouses.name"), t("warehouses.company"), t("warehouses.isMain"), t("warehouses.itemsCount")],
+    headers: [t("warehouses.name"), t("warehouses.company"), t("warehouses.isMain"), t("warehouses.itemsCount"), t("common.status")],
     rows: filtered.map((w) => [
       w.name,
       w.company?.nameAr || w.company?.name || "",
       w.isMain ? t("common.yes") : t("common.no"),
-      String(w._count?.inventory ?? 0),
+      w._count?.inventory == null ? "" : String(w._count.inventory),
+      w.isActive === false ? t("warehouses.exportArchived") : t("warehouses.exportActive"),
     ]),
   });
 

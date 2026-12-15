@@ -154,7 +154,7 @@ async function GET__raw(request?: Request) {
 
       const canViewDebts = !!(await requireAction("customers", "viewDebts"));
       if (exportOnly) {
-        // No list-card aggregates, tokens, notes, or nested lists are needed in the workbook.
+        // Skip list-card aggregates and include only the fields the workbook uses.
         const [total, items] = await Promise.all([
           prisma.customer.count({ where: listWhere }),
           prisma.customer.findMany({
@@ -162,6 +162,7 @@ async function GET__raw(request?: Request) {
             select: {
               id: true, name: true, phone: true, email: true, city: true, governorate: true,
               customerType: true, isActive: true, engineer: { select: { name: true } },
+              lastPaymentDate: true, ledgers: { select: { companyId: true } },
               creditLimit: canViewDebts, totalDebt: canViewDebts, remainingDebt: canViewDebts,
             },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -169,7 +170,11 @@ async function GET__raw(request?: Request) {
             take: pageSize,
           }),
         ]);
-        return NextResponse.json({ items, total, page, pageSize });
+        const rows = items.map(({ ledgers, ...customer }) => ({
+          ...customer,
+          companyIds: [...new Set((ledgers ?? []).map((ledger) => ledger.companyId).filter(Boolean))],
+        }));
+        return NextResponse.json({ items: rows, total, page, pageSize });
       }
       const [total, items, allCount, noCompanyCount, ledgerCounts, remaining, debtors, credit] = await Promise.all([
         prisma.customer.count({ where: listWhere }),

@@ -257,8 +257,8 @@ export default function EngineersPage() {
     rows: filtered.map((e) => [
       e.name,
       e.phone || "",
-
-      String(e.baseSalary),
+      e.user?.phone || "",
+      e.baseSalary == null ? "" : String(e.baseSalary),
       String(e.transportAllowance),
       String(e.commissionRate),
       e.areas.map((a) => a.areaName).join("، "),
@@ -580,7 +580,7 @@ export default function EngineersPage() {
           )}
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="engineers" getExport={exportEngineers} disabled={filtered.length === 0} />
+            <ExportButton filename="engineers" columnTypes={["text", "text", "text", "number", "number", "number", "text", "text", "text", "number", "number", "text"]} getExport={exportEngineers} disabled={filtered.length === 0} />
           </div>
         </div>
 

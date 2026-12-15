@@ -10,9 +10,10 @@ export interface ExportPayload {
   headers: string[];
   rows: string[][];
   /** Per-column cell types; defaults to text for every column. */
-  columnTypes?: XlsxColumnType[];
+  columnTypes?: (XlsxColumnType | undefined)[];
   /** Worksheet name; defaults to the export filename. */
   sheetName?: string;
+  hasTotalsRow?: boolean;
 }
 
 interface ExportButtonProps {
@@ -22,7 +23,7 @@ interface ExportButtonProps {
   getExport: () => ExportPayload | Promise<ExportPayload>;
   disabled?: boolean;
   /** Per-column cell types, when the page knows its columns are dates or amounts. */
-  columnTypes?: XlsxColumnType[];
+  columnTypes?: (XlsxColumnType | undefined)[];
 }
 
 export default function ExportButton({ filename, getExport, disabled, columnTypes }: ExportButtonProps) {
@@ -39,6 +40,7 @@ export default function ExportButton({ filename, getExport, disabled, columnType
       exportRowsToXlsx(`${filename}-${dateTag}`, payload.headers, payload.rows, {
         columnTypes: payload.columnTypes ?? columnTypes,
         sheetName: payload.sheetName ?? filename,
+        hasTotalsRow: payload.hasTotalsRow,
       });
     } catch {
       // The page used to swallow this: the user clicked and nothing happened.

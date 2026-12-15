@@ -8,11 +8,13 @@ import FilterSelect from "@/components/FilterSelect";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import Pagination from "@/components/Pagination";
 import ExportButton from "@/components/ExportButton";
+import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { DataEntity } from "@/lib/data-events";
 import type { ReactNode } from "react";
+import type { XlsxColumnType } from "@/lib/xlsx";
 
 const PAGE_SIZE = 15;
 
@@ -23,6 +25,7 @@ export interface ReportColumn<T> {
   render: (row: T) => ReactNode;
   /** Value written to CSV; defaults to the rendered text. */
   exportValue?: (row: T) => string | number;
+  exportType?: XlsxColumnType;
   align?: "start" | "end" | "center";
 }
 
@@ -174,6 +177,7 @@ export default function ReportView<T>({
     const exportColumns = columns();
     return {
       headers: exportColumns.map((column) => column.header),
+      columnTypes: exportColumns.map((column) => column.exportType),
       rows: filtered.map((row) =>
         exportColumns.map((column) => {
           if (column.exportValue) return String(column.exportValue(row));
@@ -190,6 +194,7 @@ export default function ReportView<T>({
         <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
         <div className="flex items-center gap-2">
           <ExportButton filename={filename} getExport={getExport} disabled={filtered.length === 0} />
+          <ReportPrintButton title={title} getRows={getExport} disabled={filtered.length === 0} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

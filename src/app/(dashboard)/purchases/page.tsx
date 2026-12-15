@@ -18,6 +18,7 @@ import StatsCards from "@/components/StatsCards";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
 import PrintMenu from "@/components/PrintMenu";
+import { printInvoiceDocument } from "@/lib/print-document";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import { apiFetch } from "@/lib/fetch-client";
@@ -116,7 +117,7 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
 };
 
 export default function PurchasesPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const { canAct } = usePermissions();
   const canAddOrder = canAct("purchases", "add");
   const canEditOrder = canAct("purchases", "edit");
@@ -1460,7 +1461,7 @@ export default function PurchasesPage() {
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">
-              <button onClick={() => window.open(`/api/invoices?type=purchase&id=${viewingOrder.id}`, "_blank")} className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"><Printer size={15} />طباعة</button>
+              <button onClick={() => void printInvoiceDocument("purchase", viewingOrder.id, "invoice", locale, t("common.print")).catch(() => toastError(t("common.printFailed")))} className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"><Printer size={15} />طباعة</button>
               {canEditOrder && (
                 <button onClick={() => { const o = viewingOrder; setViewingOrder(null); openEditOrder(o); }} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"><Pencil size={15} />{t("common.edit")}</button>
               )}

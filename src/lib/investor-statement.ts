@@ -419,6 +419,5 @@ export function buildInvestorStatementPrintHtml(
       <p>• كشف الحساب صادر من نظام Alex Copier ERP. الرصيد التراكمي يمثل صافي الأرباح المستحقة للمستثمر بعد خصم الدفعات المصروفة.</p>
     </div>
 
-    <script>window.onload=()=>window.print()</script>
     </body></html>`;
 }

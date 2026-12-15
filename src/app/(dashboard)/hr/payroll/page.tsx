@@ -14,6 +14,7 @@ import StatsCards from "@/components/StatsCards";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import ExportButton from "@/components/ExportButton";
+import { printHtmlDocument } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import {
@@ -932,22 +933,6 @@ export default function ComprehensivePayrollPage() {
     return res.json();
   };
 
-  const openPrintWindow = (html: string) => {
-    const w = window.open("", "_blank");
-    if (!w) {
-      toastError("المتصفح منع نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مرة أخرى.");
-      return;
-    }
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-    w.focus();
-    // Give the browser a moment to render before printing.
-    setTimeout(() => {
-      w.print();
-    }, 250);
-  };
-
   const handlePrintPayroll = async (run?: PayrollRunDetail | null) => {
     const base = run || selectedRunDetails;
     if (!base) return;
@@ -964,7 +949,7 @@ export default function ComprehensivePayrollPage() {
       } else if (printCompanyId === "__current__" || printCompanyId === base.companyId) {
         targetRuns = samePeriodRuns.filter((r) => r.companyId === base.companyId);
         if (targetRuns.length === 0) {
-          openPrintWindow(buildPayrollPrintHtml([base]));
+          await printHtmlDocument(buildPayrollPrintHtml([base]), t("common.print"));
           return;
         }
       } else {
@@ -972,13 +957,13 @@ export default function ComprehensivePayrollPage() {
       }
 
       if (targetRuns.length === 0) {
-        openPrintWindow(buildPayrollPrintHtml([base]));
+        await printHtmlDocument(buildPayrollPrintHtml([base]), t("common.print"));
         return;
       }
 
       const details = await Promise.all(targetRuns.map((r) => fetchRunDetailById(r.id)));
       const okDetails = details.filter((d): d is PayrollRunDetail => Boolean(d && Array.isArray(d.Items)));
-      if (okDetails.length === 0) {
+      if (okDetails.length !== targetRuns.length) {
         toastError("تعذر تجهيز بيانات الطباعة");
         return;
       }
@@ -990,7 +975,7 @@ export default function ComprehensivePayrollPage() {
         return an.localeCompare(bn, "ar");
       });
 
-      openPrintWindow(buildPayrollPrintHtml(okDetails));
+      await printHtmlDocument(buildPayrollPrintHtml(okDetails), t("common.print"));
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ أثناء تجهيز الطباعة"));
     } finally {
@@ -1008,7 +993,7 @@ export default function ComprehensivePayrollPage() {
         toastError("تعذر جلب تفاصيل كشف الرواتب");
         return;
       }
-      openPrintWindow(buildPayrollPrintHtml([detail]));
+      await printHtmlDocument(buildPayrollPrintHtml([detail]), t("common.print"));
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ أثناء تجهيز الطباعة"));
     } finally {
@@ -2784,6 +2769,7 @@ export default function ComprehensivePayrollPage() {
                     { basic: 0, allowances: 0, overtime: 0, bonuses: 0, absLate: 0, penalties: 0, advLoans: 0, nextMonth: 0, insurance: 0, tax: 0, net: 0, remaining: 0 }
                   );
                   return {
+                    hasTotalsRow: true,
                     headers: [
                       t("hr.payroll.workbook.employee"),
                       t("hr.payroll.workbook.code"),

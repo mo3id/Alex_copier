@@ -3,6 +3,7 @@
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { useCallback, useEffect, useState, useTransition, useMemo } from "react";
+import { formatEgyptDateTimeISO } from "@/lib/datetime";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -203,20 +204,26 @@ export default function AttendancePage() {
     };
   }, [records]);
 
+  const statusLabel = (status: string) => ({
+    PRESENT: t("hr.attendance.badgePresent"), LATE: t("hr.attendance.badgeLate"),
+    ABSENT: t("hr.attendance.badgeAbsent"), ON_LEAVE: t("hr.attendance.badgeOnLeave"),
+    HOLIDAY: t("hr.attendance.badgeHoliday"),
+  } as Record<string, string>)[status] ?? t("common.unknownStatus");
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "PRESENT":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap">{t("hr.attendance.badgePresent")}</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap">{statusLabel(status)}</span>;
       case "LATE":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 whitespace-nowrap">{t("hr.attendance.badgeLate")}</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 whitespace-nowrap">{statusLabel(status)}</span>;
       case "ABSENT":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 whitespace-nowrap">{t("hr.attendance.badgeAbsent")}</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 whitespace-nowrap">{statusLabel(status)}</span>;
       case "ON_LEAVE":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 whitespace-nowrap">{t("hr.attendance.badgeOnLeave")}</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 whitespace-nowrap">{statusLabel(status)}</span>;
       case "HOLIDAY":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 whitespace-nowrap">{t("hr.attendance.badgeHoliday")}</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800 whitespace-nowrap">{statusLabel(status)}</span>;
       default:
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-800">{status}</span>;
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-800">{statusLabel(status)}</span>;
     }
   };
 
@@ -245,15 +252,17 @@ export default function AttendancePage() {
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
           <ExportButton
             filename={`attendance_${date}`}
+            disabled={filtered.length === 0}
+            columnTypes={["text", "text", "datetime", "datetime", "number", "text"]}
             getExport={() => ({
               headers: [t("hr.attendance.exportCode"), t("hr.attendance.exportName"), t("hr.attendance.exportIn"), t("hr.attendance.exportOut"), t("hr.attendance.exportLateMinutes"), t("hr.attendance.exportStatus")],
               rows: filtered.map((r) => [
                 r.Employee?.code || "",
                 r.Employee?.fullNameAr || r.Employee?.fullName || "",
-                formatTime(r.firstIn),
-                formatTime(r.lastOut),
-                String(r.lateMinutes || 0),
-                r.status,
+                formatEgyptDateTimeISO(r.firstIn),
+                formatEgyptDateTimeISO(r.lastOut),
+                r.lateMinutes == null ? "" : String(r.lateMinutes),
+                statusLabel(r.status),
               ]),
             })}
           />
