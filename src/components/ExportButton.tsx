@@ -10,7 +10,7 @@ export interface ExportPayload {
   headers: string[];
   rows: string[][];
   /** Per-column cell types; defaults to text for every column. */
-  columnTypes?: XlsxColumnType[];
+  columnTypes?: (XlsxColumnType | undefined)[];
   /** Worksheet name; defaults to the export filename. */
   sheetName?: string;
   hasTotalsRow?: boolean;
@@ -23,7 +23,7 @@ interface ExportButtonProps {
   getExport: () => ExportPayload | Promise<ExportPayload>;
   disabled?: boolean;
   /** Per-column cell types, when the page knows its columns are dates or amounts. */
-  columnTypes?: XlsxColumnType[];
+  columnTypes?: (XlsxColumnType | undefined)[];
 }
 
 export default function ExportButton({ filename, getExport, disabled, columnTypes }: ExportButtonProps) {

@@ -13,6 +13,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { DataEntity } from "@/lib/data-events";
 import type { ReactNode } from "react";
+import type { XlsxColumnType } from "@/lib/xlsx";
 
 const PAGE_SIZE = 15;
 
@@ -23,6 +24,7 @@ export interface ReportColumn<T> {
   render: (row: T) => ReactNode;
   /** Value written to CSV; defaults to the rendered text. */
   exportValue?: (row: T) => string | number;
+  exportType?: XlsxColumnType;
   align?: "start" | "end" | "center";
 }
 
@@ -174,6 +176,7 @@ export default function ReportView<T>({
     const exportColumns = columns();
     return {
       headers: exportColumns.map((column) => column.header),
+      columnTypes: exportColumns.map((column) => column.exportType),
       rows: filtered.map((row) =>
         exportColumns.map((column) => {
           if (column.exportValue) return String(column.exportValue(row));

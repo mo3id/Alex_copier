@@ -19,7 +19,7 @@ export default function SparePartsListPage() {
   const columns = useCallback(
     (): ReportColumn<Row>[] => [
       { key: "name", header: t("reports.sparePart"), render: (r) => r.name, exportValue: (r) => r.name },
-      { key: "sku", header: "SKU", render: (r) => r.sku || "—", exportValue: (r) => r.sku || "" },
+      { key: "sku", header: "SKU", render: (r) => r.sku || "—", exportValue: (r) => r.sku || "", exportType: "text" },
       {
         key: "stockQty",
         header: locale === "ar" ? "الرصيد بالمخزون" : "Stock Qty",

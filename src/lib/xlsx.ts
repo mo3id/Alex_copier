@@ -36,7 +36,7 @@ function columnName(index: number): string {
 export type XlsxColumnType = "text" | "number" | "date" | "datetime";
 
 export interface XlsxOptions {
-  columnTypes?: XlsxColumnType[];
+  columnTypes?: (XlsxColumnType | undefined)[];
   sheetName?: string;
   /** Keep a final totals row outside the filter range. */
   hasTotalsRow?: boolean;
