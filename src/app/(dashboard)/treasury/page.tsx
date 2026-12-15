@@ -443,6 +443,12 @@ export default function TreasuryPage() {
     [treasuries],
   );
 
+  /** The balance card is opening balances plus movement, and says so on the card. */
+  const totalOpening = useMemo(
+    () => treasuries.reduce((sum, item) => sum + (item.openingBalance || 0), 0),
+    [treasuries],
+  );
+
   const formCompanyTreasuries = useMemo(() => {
     if (!formCompanyId) return allTreasuries;
     return allTreasuries
@@ -1208,10 +1214,13 @@ export default function TreasuryPage() {
         <div className="rounded-2xl border border-slate-200 bg-sky-50 p-4 text-sky-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalBalance")}</div>
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(totalBalance, locale)}</div>
+          <div className="mt-1 text-[11px] font-medium opacity-70">
+            {`= الرصيد الافتتاحي ${moneyFormatter(totalOpening, locale)} + صافي التدفق ${moneyFormatter(summary.netFlow, locale)}`}
+          </div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-violet-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">الرصيد الافتتاحي</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(treasuries.reduce((sum, treasury) => sum + (treasury.openingBalance || 0), 0), locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(totalOpening, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-emerald-50 p-4 text-emerald-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalIn")}</div>

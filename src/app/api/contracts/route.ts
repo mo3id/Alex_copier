@@ -98,6 +98,7 @@ async function GET__raw(request?: Request) {
     // is still in the future, the same rule the screen applies.
     if (statusFilter === "NOT_STARTED") and.push({ status: "ACTIVE", startDate: { gt: now } });
     else if (statusFilter) and.push({ status: statusFilter as Prisma.ContractWhereInput["status"] });
+    if (quickFilter === "active") and.push({ status: "ACTIVE", startDate: { lte: now } });
     if (quickFilter === "expired") and.push({ status: "ACTIVE", endDate: { lt: now } });
     if (quickFilter === "expiring") and.push(expiringContractWhere(now));
     if (q) {
