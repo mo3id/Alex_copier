@@ -349,7 +349,7 @@ export default function SettlementsPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="settlements" getExport={exportSettlements} disabled={filtered.length === 0} />
+            <ExportButton filename="settlements" getExport={exportSettlements} columnTypes={["text", "text", "text", "number", "text", "text", "text", "text", "date"]} disabled={filtered.length === 0} />
           </div>
         </div>
         {loading ? (
