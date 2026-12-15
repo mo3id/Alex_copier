@@ -40,7 +40,7 @@ export default function NegativeStockReportPage() {
   const columns = useCallback(
     (): ReportColumn<Row>[] => [
       { key: "product", header: t("reports.sparePart"), render: (r) => r.productName, exportValue: (r) => r.productName },
-      { key: "sku", header: "SKU", render: (r) => r.sku || "—" },
+      { key: "sku", header: "SKU", render: (r) => r.sku || "—", exportValue: (r) => r.sku || "", exportType: "text" },
       { key: "company", header: t("navigation.companies"), render: (r) => r.companyName, exportValue: (r) => r.companyName },
       { key: "warehouse", header: t("inventory.warehouse"), render: (r) => r.warehouseName, exportValue: (r) => r.warehouseName },
       {
