@@ -10,6 +10,8 @@ import { CheckCircle2, RotateCcw } from "lucide-react";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { requiredPageForPath } from "@/lib/route-access";
 import { DateTimeCell } from "@/components/DateTimeCell";
+import ExportButton from "@/components/ExportButton";
+import { formatEgyptDateISO } from "@/lib/datetime";
 
 const PAGE_LABELS_AR: Record<string, string> = {
   dashboard: "لوحة التحكم",
@@ -128,6 +130,26 @@ export default function ErrorReportsPage() {
             <option value="RESOLVED">{t("common.errorInbox.Resolved")}</option>
             <option value="ALL">{t("common.all")}</option>
           </select>
+          <ExportButton
+            filename="error-reports"
+            disabled={reports.length === 0}
+            getExport={() => ({
+              headers: [
+                t("common.errorInbox.Code"),
+                t("common.errorInbox.Message"),
+                t("common.page"),
+                t("common.time"),
+                t("common.status"),
+              ],
+              rows: reports.map((report) => [
+                errorCodeLabel(report.code, locale),
+                locale === "en" ? report.messageEn || report.messageAr : report.messageAr,
+                report.path || "",
+                formatEgyptDateISO(report.createdAt),
+                report.status === "RESOLVED" ? t("common.errorInbox.Resolved") : t("common.errorInbox.New"),
+              ]),
+            })}
+          />
           <RefreshButton onRefresh={load} refreshing={loading} />
         </div>
       </div>

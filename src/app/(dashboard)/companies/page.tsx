@@ -14,6 +14,7 @@ import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
+import ExportButton from "@/components/ExportButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 
@@ -116,6 +117,30 @@ export default function CompaniesPage() {
   const totalPurchases = companies.reduce((s, c) => s + c.totalPurchases, 0);
   const totalExpenses = companies.reduce((s, c) => s + (c.totalExpenses || 0), 0);
   const totalNetProfit = companies.reduce((s, c) => s + c.netProfit, 0);
+
+  // The cards show one company's figures at a time; the workbook carries the
+  // same numbers for every company on screen so the client can total them.
+  const getExport = () => ({
+    headers: [
+      t("companies.name"),
+      t("companies.taxNumber"),
+      t("customers.phone"),
+      t("companies.revenue"),
+      t("companies.purchases"),
+      t("companies.expenses"),
+      t("companies.netProfit"),
+    ],
+    rows: filtered.map((company) => [
+      company.nameAr || company.name,
+      company.taxNumber || "",
+      company.phone || "",
+      String(company.totalSales || 0),
+      String(company.totalPurchases || 0),
+      String(company.totalExpenses || 0),
+      String(company.netProfit || 0),
+    ]),
+    columnTypes: ["text", "text", "text", "number", "number", "number", "number"] as ("text" | "number")[],
+  });
 
   const filtered = companies.filter((c) =>
     matchesQuery(c.name, search) ||
@@ -444,6 +469,7 @@ export default function CompaniesPage() {
           />
         </div>
         <div className="flex items-center gap-3">
+          <ExportButton filename="companies" getExport={getExport} disabled={filtered.length === 0} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
           <p className="text-sm text-gray-500">
             {t("pagination.showing")} {filtered.length} {t("pagination.of")} {companies.length}
