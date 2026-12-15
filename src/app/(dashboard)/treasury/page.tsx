@@ -987,7 +987,7 @@ export default function TreasuryPage() {
       ],
       rows: transactions.map((tx) => [
         tx.voucherNumber,
-        tx.transactionDate.slice(0, 10),
+        formatEgyptDateISO(tx.transactionDate),
         tx.company?.nameAr || tx.company?.name || "",
         tx.direction === "IN" ? "وارد" : "صادر",
         PARTY_LABELS[tx.partyType] || tx.partyType,
@@ -1184,7 +1184,7 @@ export default function TreasuryPage() {
               </button>
             </>
           )}
-          <ExportButton filename="treasury-ledger" getExport={getExport} disabled={loading} />
+          <ExportButton filename="treasury-ledger" getExport={getExport} columnTypes={["text", "date", "text", "text", "text", "text", "number", "number"]} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

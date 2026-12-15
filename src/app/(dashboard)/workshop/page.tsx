@@ -568,7 +568,7 @@ export default function WorkshopPage() {
                 )}
                 <div className="flex flex-wrap gap-2 ms-auto">
                   <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-                  <ExportButton filename="workshop-movements" getExport={exportMovements} disabled={filteredMovements.length === 0} />
+                  <ExportButton filename="workshop-movements" getExport={exportMovements} columnTypes={["date", "text", "text", "text", "text", "number", "number", "number", "text", "text", "text"]} disabled={filteredMovements.length === 0} />
                 </div>
               </div>
             </div>
