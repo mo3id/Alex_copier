@@ -113,9 +113,11 @@ describe("product import schema", () => {
     expect(valid[0].stock).toBe(0);
   });
 
-  it("rejects an unknown column so a mismatched export fails loudly", () => {
-    const { errors } = parseProductCsv(["MPC 3050,شركة جملة آلات,آلة,0,0,0,1"], "اسم المنتج,الشركة التابعة,النوع,سعر الشراء,سعر الجملة,سعر التجزئة,عمود غريب");
-    expect(errors.length).toBeGreaterThan(0);
+  it("reports an unknown column as a warning instead of rejecting the file", () => {
+    const { records, errors, warnings } = parseProductCsv(["MPC 3050,شركة جملة آلات,آلة,0,0,0,1"], "اسم المنتج,الشركة التابعة,النوع,سعر الشراء,سعر الجملة,سعر التجزئة,عمود غريب");
+    expect(errors).toEqual([]);
+    expect(warnings.some((warning) => warning.field === "عمود غريب")).toBe(true);
+    expect(records).toHaveLength(1);
   });
 
   // The products page writes these exact headers, in this order, so switching

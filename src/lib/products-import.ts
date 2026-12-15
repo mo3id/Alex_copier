@@ -5,6 +5,8 @@ import { normalizeProductName } from "@/lib/product-uniqueness";
 export interface ProductImportResult {
   created: number;
   errors: ImportError[];
+  /** Columns in the file that the schema does not know: reported, never fatal. */
+  warnings: ImportError[];
   /** Rows read from the file, including the ones that failed. */
   total: number;
   /** Rows that pass validation and would be created. */
@@ -33,6 +35,7 @@ export async function importProductsCsv(
     return {
       created,
       errors,
+      warnings: parsed.warnings,
       total,
       ready: Math.max(0, total - rejectedRows.size),
       rejected: rejectedRows.size,

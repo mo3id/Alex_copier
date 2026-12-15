@@ -9,8 +9,8 @@ import { prisma } from "@/lib/prisma";
  * repeated name; the create and update endpoints did not, which is how the
  * catalogue ended up with duplicated rows.
  */
-export function normalizeProductName(name: string): string {
-  return name.trim().toLowerCase();
+export function normalizeProductName(name: string | null | undefined): string {
+  return (name ?? "").trim().toLowerCase();
 }
 
 export interface DuplicateProduct {
@@ -35,6 +35,6 @@ export async function findProductWithSameName(
   return candidates.find((candidate) => normalizeProductName(candidate.name) === wanted) ?? null;
 }
 
-export function duplicateProductMessage(name: string): string {
-  return `يوجد بالفعل منتج بنفس الاسم «${name.trim()}» في نفس الشركة. غيّر الاسم، أو عدّل المنتج الموجود بدل إضافة منتج جديد.`;
+export function duplicateProductMessage(name: string | null | undefined): string {
+  return `يوجد بالفعل منتج بنفس الاسم «${(name ?? "").trim()}» في نفس الشركة. غيّر الاسم، أو عدّل المنتج الموجود بدل إضافة منتج جديد.`;
 }

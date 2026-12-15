@@ -34,10 +34,12 @@ describe("import parsing", () => {
     expect(records[0].name).toBe("Ali");
   });
 
-  it("reports unknown headers and missing required columns without crashing", () => {
+  it("reports unknown headers as warnings and missing required columns as errors", () => {
     const csv = "name,bogus_col\nx,y";
-    const { errors } = parseCsvRecords(csv, "customers");
-    expect(errors.some((e) => e.field === "bogus_col")).toBe(true);
+    const { errors, warnings } = parseCsvRecords(csv, "customers");
+    // An extra column from a newer build is reported, never fatal.
+    expect(warnings.some((w) => w.field === "bogus_col")).toBe(true);
+    expect(errors.some((e) => e.field === "bogus_col")).toBe(false);
     // name column present; no required-missing error
     expect(errors.some((e) => e.message.includes("مطلوب مفقود"))).toBe(false);
   });

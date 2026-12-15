@@ -22,7 +22,7 @@ async function POST__raw(request: Request) {
 
     const parsed = parseCsvRecords(body.csv, "machines");
     if (parsed.errors.length > 0) {
-      return NextResponse.json({ created: 0, errors: parsed.errors });
+      return NextResponse.json({ created: 0, errors: parsed.errors, warnings: parsed.warnings });
     }
 
     const existing = await prisma.machine.findMany({
@@ -32,14 +32,14 @@ async function POST__raw(request: Request) {
 
     const { valid, errors } = validateRecords("machines", parsed.records, { existingKeys });
     if (errors.length > 0 || valid.length === 0) {
-      return NextResponse.json({ created: 0, errors });
+      return NextResponse.json({ created: 0, errors, warnings: parsed.warnings });
     }
 
     const result = await prisma.machine.createMany({
       data: valid as { serialNumber: string; [key: string]: unknown }[],
     });
 
-    return NextResponse.json({ created: result.count, errors: [] });
+    return NextResponse.json({ created: result.count, errors: [], warnings: parsed.warnings });
   } catch (error) {
     console.error("Machine import failed:", error);
     return NextResponse.json({ error: "Failed to import machines" }, { status: 500 });

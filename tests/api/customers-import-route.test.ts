@@ -124,14 +124,19 @@ describe("POST /api/customers/import", () => {
     expect(mocks.prisma.customer.createMany).not.toHaveBeenCalled();
   });
 
-  it("reports unknown headers without inserting anything silently", async () => {
+  it("reports an unknown header as a warning instead of dropping it silently", async () => {
     mocks.requireAuth.mockResolvedValue(manager);
+    mocks.prisma.customer.findMany.mockResolvedValue([]);
+    mocks.prisma.customer.createMany.mockResolvedValue({ count: 1 });
 
     const csv = buildTemplateCsv(["name", "mystery_col"], [["أحمد", "قيمة"]]);
     const res = await POST(makeRequest({ csv }));
     const data = await res.json();
 
-    expect(data.errors.some((e: { field: string }) => e.field === "mystery_col")).toBe(true);
-    expect(mocks.prisma.customer.createMany).not.toHaveBeenCalled();
+    // An extra column from a newer build no longer rejects the file, but it is
+    // never swallowed: the response names it so the screen can show it.
+    expect(data.warnings.some((w: { field: string }) => w.field === "mystery_col")).toBe(true);
+    expect(data.errors).toEqual([]);
+    expect(mocks.prisma.customer.createMany).toHaveBeenCalled();
   });
 });

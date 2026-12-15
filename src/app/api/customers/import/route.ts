@@ -22,7 +22,7 @@ async function POST__raw(request: Request) {
 
     const parsed = parseCsvRecords(body.csv, "customers");
     if (parsed.errors.length > 0) {
-      return NextResponse.json({ created: 0, errors: parsed.errors });
+      return NextResponse.json({ created: 0, errors: parsed.errors, warnings: parsed.warnings });
     }
 
     const existing = await prisma.customer.findMany({
@@ -34,14 +34,14 @@ async function POST__raw(request: Request) {
 
     const { valid, errors } = validateRecords("customers", parsed.records, { existingKeys });
     if (errors.length > 0 || valid.length === 0) {
-      return NextResponse.json({ created: 0, errors });
+      return NextResponse.json({ created: 0, errors, warnings: parsed.warnings });
     }
 
     const result = await prisma.customer.createMany({
       data: valid as { name: string; [key: string]: unknown }[],
     });
 
-    return NextResponse.json({ created: result.count, errors: [] });
+    return NextResponse.json({ created: result.count, errors: [], warnings: parsed.warnings });
   } catch (error) {
     console.error("Customer import failed:", error);
     return NextResponse.json({ error: "Failed to import customers" }, { status: 500 });

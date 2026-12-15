@@ -18,6 +18,8 @@ interface ImportDialogProps {
 interface ImportResponse {
   created: number;
   errors: ImportError[];
+  /** Columns the schema did not recognise: reported, but they do not block the import. */
+  warnings?: ImportError[];
   total?: number;
   ready?: number;
   rejected?: number;
@@ -199,6 +201,19 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
             {result.created > 0 && (result.errors?.length ?? 0) === 0 && (
               <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg p-3 text-sm">
                 {`${t("common.importSuccessPrefix")} ${result.created} ${t("common.rowsUnit")}`}
+              </div>
+            )}
+
+            {(result.warnings?.length ?? 0) > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-900">
+                <p className="font-semibold mb-1">
+                  {locale === "ar"
+                    ? `أعمدة في الملف غير معروفة وتم تجاهلها (${result.warnings?.length}):`
+                    : `Columns in the file that were ignored (${result.warnings?.length}):`}
+                </p>
+                <p dir={locale === "ar" ? "rtl" : "ltr"}>
+                  {(result.warnings ?? []).map((warning) => warning.field).join("، ")}
+                </p>
               </div>
             )}
 

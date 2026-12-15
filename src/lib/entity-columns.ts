@@ -55,7 +55,20 @@ export const PRODUCT_COLUMNS: EntityColumn[] = [
   {
     key: "productType", labelAr: "النوع", labelEn: "Type", type: "enum", role: "field",
     aliases: ["نوع المنتج", "النوع", "producttype", "product type"],
-    enumMap: { ماكينة: "MACHINE", "قطعة غيار": "SPARE_PART", machine: "MACHINE", "spare part": "SPARE_PART", sparepart: "SPARE_PART" },
+    // Every Arabic label the importer accepted before the registry existed:
+    // dropping one turned an ordinary catalogue into "قيمة غير صالحة".
+    enumMap: {
+      "آلة": "MACHINE",
+      "ماكين": "MACHINE",
+      "ماكينة": "MACHINE",
+      "قطعة غيار": "SPARE_PART",
+      "قطع غيار": "SPARE_PART",
+      "قطع": "SPARE_PART",
+      machine: "MACHINE",
+      "spare part": "SPARE_PART",
+      sparepart: "SPARE_PART",
+      spare_part: "SPARE_PART",
+    },
     sample: "ماكينة",
     value: (row, ctx) => (row.productType === "SPARE_PART" ? ctx.labels.sparePart : ctx.labels.machine),
   },
@@ -94,7 +107,9 @@ export const PRODUCT_COLUMNS: EntityColumn[] = [
   {
     // Stock is the sum across warehouses, which an import cannot set directly:
     // it is exported and printed, and ignored when a file is read back.
-    key: "stock", labelAr: "الكمية", labelEn: "Quantity", type: "number", role: "readOnly",
+    // Importable: the import seeds the company's main warehouse from this
+    // column, so treating it as read-only silently dropped the quantity.
+    key: "stock", labelAr: "الكمية", labelEn: "Quantity", type: "number", role: "field",
     aliases: ["الكمية المتاحة", "الرصيد", "quantity", "qty"], sample: "0",
     value: (row, ctx) => {
       const stock = row.__stock as number | undefined;
@@ -171,6 +186,13 @@ export const CUSTOMER_COLUMNS: EntityColumn[] = [
     value: (row) => text(row.name),
   },
   {
+    // The importer has always accepted a contact person; without the column
+    // here an imported sheet would drop it silently.
+    key: "contactPerson", labelAr: "جهة الاتصال", labelEn: "Contact person", type: "text", role: "field",
+    aliases: ["contactperson", "contact person"], sample: "أ. سعيد",
+    value: (row) => text(row.contactPerson),
+  },
+  {
     key: "phone", labelAr: "الهاتف", labelEn: "Phone", type: "text", role: "field",
     aliases: ["التليفون", "الموبايل", "phone", "mobile"], sample: "01001234567",
     value: (row) => text(row.phone),
@@ -194,6 +216,11 @@ export const CUSTOMER_COLUMNS: EntityColumn[] = [
     value: (row) => text(row.email),
   },
   {
+    key: "address", labelAr: "العنوان", labelEn: "Address", type: "text", role: "field",
+    aliases: ["address"], sample: "شارع الجمهورية، محطة الرمل",
+    value: (row) => text(row.address),
+  },
+  {
     key: "city", labelAr: "المدينة", labelEn: "City", type: "text", role: "field",
     aliases: ["city"], sample: "الإسكندرية",
     value: (row) => text(row.city),
@@ -204,9 +231,19 @@ export const CUSTOMER_COLUMNS: EntityColumn[] = [
     value: (row) => text(row.governorate),
   },
   {
+    key: "taxNumber", labelAr: "الرقم الضريبي", labelEn: "Tax number", type: "text", role: "field",
+    aliases: ["taxnumber", "tax number"], sample: "123-456-789",
+    value: (row) => text(row.taxNumber),
+  },
+  {
     key: "creditLimit", labelAr: "حد الائتمان", labelEn: "Credit limit", type: "number", role: "field",
     aliases: ["creditlimit"], sample: "50000",
     value: (row) => (row.creditLimit == null ? "" : String(row.creditLimit)),
+  },
+  {
+    key: "paymentTerms", labelAr: "شروط الدفع", labelEn: "Payment terms", type: "text", role: "field",
+    aliases: ["paymentterms", "payment terms"], sample: "آجل 30 يوم",
+    value: (row) => text(row.paymentTerms),
   },
   {
     key: "totalDebt", labelAr: "إجمالي المديونية", labelEn: "Total debt", type: "number", role: "readOnly",

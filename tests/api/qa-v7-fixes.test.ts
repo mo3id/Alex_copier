@@ -45,7 +45,7 @@ const {
     returnTransaction: { count: vi.fn() },
     settlement: { count: vi.fn() },
     investor: { count: vi.fn() },
-    customer: { findUnique: vi.fn(), count: vi.fn() },
+    customer: { findUnique: vi.fn(), count: vi.fn(), update: vi.fn() },
     serviceRequest: { count: vi.fn() },
   };
   return {
@@ -208,7 +208,7 @@ describe("QA v7 fixes", () => {
     expect(txMock.customer.delete).toHaveBeenCalledWith({ where: { id: "cust_1" } });
   });
 
-  it("Bug 7: deleting a customer with an unreversed live voucher still fails with 409 and count", async () => {
+  it("Bug 7: deleting a customer with an unreversed live voucher archives it instead of refusing", async () => {
     prismaMock.customer.findUnique.mockResolvedValue({ id: "cust_2", remainingDebt: 0 });
     prismaMock.machine.count.mockResolvedValue(0);
     prismaMock.serviceRequest.count.mockResolvedValue(0);
@@ -219,13 +219,23 @@ describe("QA v7 fixes", () => {
       { id: "tx_1", status: "POSTED", reversedTransactionId: null, amount: 250 },
     ]);
 
+    prismaMock.customer.update.mockResolvedValue({ id: "cust_2", isActive: false });
+
     const res = await deleteCustomer(new Request("http://localhost/api/customers/cust_2"), {
       params: Promise.resolve({ id: "cust_2" }),
     });
-    expect(res.status).toBe(409);
+    // Live records keep the row: it is archived so the name is free again and
+    // the history stays readable, rather than refused with a dead-end message.
+    expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.code).toBe("CUSTOMER_HAS_VOUCHERS");
-    expect(body.error).toContain("1");
+    expect(body.code).toBe("CUSTOMER_ARCHIVED");
+    expect(body.archived).toBe(true);
+    expect(prismaMock.customer.update).toHaveBeenCalledWith({
+      where: { id: "cust_2" },
+      data: { isActive: false },
+    });
+    // The message names the record that kept it alive.
+    expect(body.message).toContain("سند");
   });
 
   it("Bug 9: warehouse delete distinguishes inventory items vs stock movements", async () => {

@@ -132,6 +132,6 @@ describe("QA a1dc810 fixes", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.archived).toBe(true);
-    expect(body.message).toContain("تم أرشفته");
+    expect(body.message).toContain("أرشفة المنتج");
   });
 });

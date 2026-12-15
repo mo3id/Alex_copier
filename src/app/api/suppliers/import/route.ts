@@ -22,7 +22,7 @@ async function POST__raw(request: Request) {
 
     const parsed = parseCsvRecords(body.csv, "suppliers");
     if (parsed.errors.length > 0) {
-      return NextResponse.json({ created: 0, errors: parsed.errors });
+      return NextResponse.json({ created: 0, errors: parsed.errors, warnings: parsed.warnings });
     }
 
     const [existingSuppliers, companies] = await Promise.all([
@@ -55,7 +55,7 @@ async function POST__raw(request: Request) {
       }
     }
     if (resolveErrors.length > 0) {
-      return NextResponse.json({ created: 0, errors: resolveErrors });
+      return NextResponse.json({ created: 0, errors: resolveErrors, warnings: parsed.warnings });
     }
 
     const normalized = records.map(({ record, companyId }) => ({
@@ -68,14 +68,14 @@ async function POST__raw(request: Request) {
       passthroughKeys: ["companyId"],
     });
     if (errors.length > 0 || valid.length === 0) {
-      return NextResponse.json({ created: 0, errors });
+      return NextResponse.json({ created: 0, errors, warnings: parsed.warnings });
     }
 
     const result = await prisma.supplier.createMany({
       data: valid as { name: string; companyId: string; [key: string]: unknown }[],
     });
 
-    return NextResponse.json({ created: result.count, errors: [] });
+    return NextResponse.json({ created: result.count, errors: [], warnings: parsed.warnings });
   } catch (error) {
     console.error("Supplier import failed:", error);
     return NextResponse.json({ error: "Failed to import suppliers" }, { status: 500 });
