@@ -1381,6 +1381,7 @@
     "unauthorizedMessage": "You do not have permission to open this page. Ask the system administrator to review your account permissions."
   },
   "companies": {
+    "name": "Company",
     "title": "Companies",
     "overview": "Overview",
     "statsCount": "Companies",

@@ -15,6 +15,7 @@ import SubmitButton from "@/components/SubmitButton";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import RefreshButton from "@/components/RefreshButton";
+import ExportButton from "@/components/ExportButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 
@@ -77,6 +78,11 @@ export default function SalesCategoriesPage() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const getExport = () => ({
+    headers: [t("sales.categoryName"), t("common.company")],
+    rows: filtered.map((cat) => [cat.name, cat.company?.name || ""]),
+  });
 
   const openCreate = () => {
     setForm({ name: "", companyId: "" });
@@ -183,7 +189,10 @@ export default function SalesCategoriesPage() {
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
           <div className="w-full md:w-80 md:flex-none"><SearchInput value={search} onChange={setSearch} placeholder={t("sales.searchCategoryPlaceholder")} /></div>
-          <div className="md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /></div>
+          <div className="md:ms-auto mt-2 md:mt-0 flex items-center gap-2">
+            <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <ExportButton filename="sales-categories" getExport={getExport} disabled={filtered.length === 0} />
+          </div>
         </div>
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
