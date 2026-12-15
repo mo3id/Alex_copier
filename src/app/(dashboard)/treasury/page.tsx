@@ -1310,6 +1310,21 @@ export default function TreasuryPage() {
         </div>
       )}
 
+      {/* A customer's or supplier's record links here with ?customer= / ?supplier=;
+          the rows below are then already narrowed on the server, so say so and offer the way back. */}
+      {(linkCustomer || linkSupplier) && (
+        <div className="no-print flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
+          <span>{linkSupplier ? "معروض: حركات مورد واحد فقط" : "معروض: حركات عميل واحد فقط"}</span>
+          <button
+            type="button"
+            onClick={() => router.replace("/treasury")}
+            className="self-start text-xs font-semibold text-sky-700 underline"
+          >
+            عرض كل حركات الخزينة
+          </button>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="no-print flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
         <input
