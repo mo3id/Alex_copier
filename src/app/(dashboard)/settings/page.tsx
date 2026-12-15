@@ -16,6 +16,7 @@ import SubmitButton from "@/components/SubmitButton";
 import FormModal from "@/components/FormModal";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
+import ExportButton from "@/components/ExportButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { useSetBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
@@ -543,6 +544,28 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                 {t("settings.addUser")}
               </button>
               <RefreshButton onRefresh={refresh} refreshing={refreshing} className="md:ms-2" />
+              <ExportButton
+                filename="users"
+                disabled={users.length === 0}
+                getExport={() => ({
+                  headers: [
+                    t("settings.fullName"),
+                    t("settings.colUser"),
+                    t("settings.colRole"),
+                    t("settings.colCompany"),
+                    t("settings.colStatus"),
+                  ],
+                  rows: users.map((u) => [
+                    u.name,
+                    u.phone,
+                    ROLE_LABELS_AR[u.role as keyof typeof ROLE_LABELS_AR] || u.role,
+                    companies.find((c) => c.id === u.companyId)?.nameAr
+                      || companies.find((c) => c.id === u.companyId)?.name
+                      || t("settings.noCompany"),
+                    u.isActive ? t("settings.active") : t("settings.inactive"),
+                  ]),
+                })}
+              />
             </div>
 
             {loading ? (
