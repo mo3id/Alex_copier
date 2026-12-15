@@ -1,9 +1,12 @@
 import { parseCsv } from "@/lib/csv";
+import { PRODUCT_COLUMNS as PRODUCT_REGISTRY_COLUMNS, toImportColumns } from "@/lib/entity-columns";
 
 export type FieldType = "text" | "email" | "number" | "date" | "boolean" | "enum";
 
 export interface ImportColumn {
   key: string;
+  /** Exported for reference only: matched so the file is not "unknown", never imported. */
+  readOnly?: boolean;
   labelAr: string;
   labelEn: string;
   aliases: string[];
@@ -96,35 +99,10 @@ export const SUPPLIER_COLUMNS: ImportColumn[] = [
  * what the products export writes, so a file exported from one company can be
  * edited and imported straight back without losing the prices.
  */
-export const PRODUCT_COLUMNS: ImportColumn[] = [
-  { key: "name", labelAr: "اسم المنتج", labelEn: "Product name", aliases: ["اسم المنتج", "المنتج", "الاسم", "name", "product name", "product"], required: true, type: "text", sample: "كيوسيرا 406" },
-  { key: "companyName", labelAr: "الشركة التابعة", labelEn: "Belongs to company", aliases: ["الشركة التابعة", "الشركة", "companyname", "company", "belongs to company"], required: true, type: "text", sample: "شركة جملة آلات" },
-  {
-    key: "productType",
-    labelAr: "النوع",
-    labelEn: "Type",
-    aliases: ["النوع", "نوع المنتج", "producttype", "type"],
-    type: "enum",
-    enumMap: {
-      "آلة": "MACHINE",
-      "ماكين": "MACHINE",
-      "ماكينة": "MACHINE",
-      "قطع غيار": "SPARE_PART",
-      "قطعة غيار": "SPARE_PART",
-      "قطع": "SPARE_PART",
-      machine: "MACHINE",
-      spare_part: "SPARE_PART",
-    },
-    sample: "آلة",
-  },
-  { key: "sku", labelAr: "كود المنتج", labelEn: "SKU", aliases: ["كود المنتج", "الكود", "sku", "code"], type: "text", sample: "KYC-406" },
-  { key: "brand", labelAr: "الماركة", labelEn: "Brand", aliases: ["الماركة", "المصنع", "brand", "manufacturer"], type: "text", sample: "Kyocera" },
-  { key: "purchasePrice", labelAr: "سعر الشراء", labelEn: "Purchase price", aliases: ["سعر الشراء", "purchaseprice"], type: "number", sample: "0" },
-  { key: "wholesalePrice", labelAr: "سعر الجملة", labelEn: "Wholesale price", aliases: ["سعر الجملة", "الجملة", "wholesaleprice"], type: "number", sample: "0" },
-  { key: "retailPrice", labelAr: "سعر التجزئة", labelEn: "Retail price", aliases: ["سعر التجزئة", "سعر البيع", "التجزئة", "retailprice"], type: "number", sample: "0" },
-  { key: "description", labelAr: "الوصف", labelEn: "Description", aliases: ["الوصف", "description", "notes"], type: "text", sample: "" },
-  { key: "stock", labelAr: "الكمية", labelEn: "Quantity", aliases: ["الكمية", "الكمية المتاحة", "الرصيد", "quantity", "stock", "qty"], type: "number", sample: "0" },
-];
+// The products catalogue is the first entity on the shared column registry:
+// export, import and print all read the same list, so an exported workbook
+// comes back with columns the importer recognises.
+export const PRODUCT_COLUMNS: ImportColumn[] = toImportColumns(PRODUCT_REGISTRY_COLUMNS);
 
 const ENTITY_COLUMNS: Record<EntityKey, ImportColumn[]> = {
   customers: CUSTOMER_COLUMNS,
@@ -144,16 +122,19 @@ export function getColumns(entity: EntityKey): ImportColumn[] {
 export interface ParsedTable {
   records: Record<string, string>[];
   errors: ImportError[];
+  /** Columns that exist in the file but not in the schema: reported, never fatal. */
+  warnings: ImportError[];
 }
 
 export function parseCsvRecords(csv: string, entity: EntityKey): ParsedTable {
   const columns = getColumns(entity);
   const rows = parseCsv(csv);
   const errors: ImportError[] = [];
+  const warnings: ImportError[] = [];
 
   if (rows.length === 0) {
     errors.push({ row: 0, field: "", message: "الملف فارغ أو لا يحتوي على بيانات" });
-    return { records: [], errors };
+    return { records: [], errors, warnings };
   }
 
   const headerRow = rows[0];
@@ -183,7 +164,9 @@ export function parseCsvRecords(csv: string, entity: EntityKey): ParsedTable {
 
   headerRow.forEach((header, index) => {
     if (!matched.has(index) && header.trim() !== "") {
-      errors.push({ row: 0, field: header.trim(), message: `عمود غير معروف وسيتم تجاهله: ${header.trim()}` });
+      // An extra column is not a reason to reject the whole file: say so and
+      // carry on, otherwise a workbook from a newer build stops importing.
+      warnings.push({ row: 0, field: header.trim(), message: `عمود غير معروف وسيتم تجاهله: ${header.trim()}` });
     }
   });
 
@@ -203,7 +186,7 @@ export function parseCsvRecords(csv: string, entity: EntityKey): ParsedTable {
     errors.push({ row: 0, field: "", message: "لا توجد صفوف بيانات في الملف" });
   }
 
-  return { records, errors };
+  return { records, errors, warnings };
 }
 
 function isValidEmail(value: string): boolean {
@@ -304,6 +287,7 @@ export function validateRecords(
     }
 
     for (const column of columns) {
+      if (column.readOnly) continue;
       const raw = record[column.key] ?? "";
 
       if (raw === "") {

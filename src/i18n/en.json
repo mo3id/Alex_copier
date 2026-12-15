@@ -299,7 +299,16 @@
     "exportFailed": "Could not export the file. Try again.",
     "exporting": "Exporting...",
     "unknownStatus": "Unknown status",
-    "printFailed": "Could not prepare the print document. Try again."
+    "printFailed": "Could not prepare the print document. Try again.",
+    "importPreview": "Preview file",
+    "importRowsRead": "Rows in file",
+    "importRowsReady": "Ready to import",
+    "importRowsRejected": "With errors",
+    "importDownloadErrors": "Download error report",
+    "importErrorReason": "Reason",
+    "importErrorsSheet": "Import errors",
+    "importMoreErrorsPrefix": "and",
+    "importMoreErrorsSuffix": "more errors — download the report to see them all"
   },
   "pagination": {
     "showing": "Showing",

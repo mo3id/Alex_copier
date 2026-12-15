@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import { buildTemplateCsv, downloadFile } from "@/lib/csv";
 import { getColumns, type EntityKey, type ImportError } from "@/lib/import-schemas";
+import { exportRowsToXlsx } from "@/lib/xlsx";
 import FormModal from "@/components/FormModal";
 
 interface ImportDialogProps {
@@ -17,14 +18,23 @@ interface ImportDialogProps {
 interface ImportResponse {
   created: number;
   errors: ImportError[];
+  total?: number;
+  ready?: number;
+  rejected?: number;
+  preview?: boolean;
+  error?: string;
 }
+
+const PREVIEW_LIMIT = 20;
 
 export default function ImportDialog({ open, onClose, entity, title, onImported }: ImportDialogProps) {
   const { t, locale } = useI18n();
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<ImportResponse | null>(null);
+  const [checked, setChecked] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [failureMessage, setFailureMessage] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!open) return null;
@@ -40,47 +50,69 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
   const pickFile = (f: File | null) => {
     setFile(f);
     setResult(null);
+    setChecked(false);
     setFailed(false);
+    setFailureMessage("");
   };
 
-  const readFileText = (f: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? ""));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsText(f, "UTF-8");
-    });
+  const isWorkbook = (f: File) => /\.xlsx$/i.test(f.name);
 
-  const handleSubmit = async () => {
+  const readPayload = async (f: File): Promise<{ csv?: string; xlsx?: string }> => {
+    if (isWorkbook(f)) {
+      const buffer = new Uint8Array(await f.arrayBuffer());
+      let binary = "";
+      for (const byte of buffer) binary += String.fromCharCode(byte);
+      return { xlsx: btoa(binary) };
+    }
+    const text = await f.text();
+    return { csv: text };
+  };
+
+  const send = async (mode: "preview" | "commit") => {
     if (!file || submitting) return;
     setSubmitting(true);
     setFailed(false);
+    setFailureMessage("");
     try {
-      const csv = await readFileText(file);
+      const payload = await readPayload(file);
       const res = await fetch(`/api/${entity}/import`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ csv }),
+        body: JSON.stringify({ ...payload, mode }),
       });
-      const data: ImportResponse & { error?: string } = await res.json();
+      const data: ImportResponse = await res.json();
       if (!res.ok) {
-        setResult(null);
         setFailed(true);
-      } else {
-        setResult(data);
-        if ((data.created ?? 0) > 0 && (!data.errors || data.errors.length === 0)) {
-          onImported();
-          setFile(null);
-          if (fileInputRef.current) fileInputRef.current.value = "";
-        }
+        setFailureMessage(data.error || "");
+        return;
+      }
+      setResult(data);
+      setChecked(true);
+      if (mode === "commit" && (data.created ?? 0) > 0 && (data.errors?.length ?? 0) === 0) {
+        onImported();
+        setFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
       }
     } catch {
-      setResult(null);
       setFailed(true);
     } finally {
       setSubmitting(false);
     }
   };
+
+  /** The same rows the preview lists, as a workbook the client can fix and re-upload. */
+  const downloadErrors = () => {
+    if (!result?.errors?.length) return;
+    exportRowsToXlsx(
+      `${entity}-import-errors-${new Date().toISOString().slice(0, 10)}`,
+      [t("common.rowWord"), t("common.column"), t("common.importErrorReason")],
+      result.errors.map((err) => [String(err.row), err.field, err.message]),
+      { columnTypes: ["number", "text", "text"], sheetName: t("common.importErrorsSheet") },
+    );
+  };
+
+  const errorRows = result?.errors ?? [];
+  const canCommit = checked && (result?.ready ?? 0) > 0;
 
   return (
     <FormModal open={open} onClose={onClose} title={title} wide>
@@ -116,18 +148,25 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
         <input
           ref={fileInputRef}
           type="file"
-          accept=".csv,text/csv,.txt"
+          accept=".csv,text/csv,.txt,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
           className="block w-full text-sm border border-gray-300 rounded-lg p-2 cursor-pointer"
         />
 
-        <div className="mt-4 flex gap-2 justify-start">
+        <div className="mt-4 flex flex-wrap gap-2 justify-start">
           <button
-            onClick={handleSubmit}
+            onClick={() => void send("preview")}
             disabled={!file || submitting}
+            className="border border-blue-600 text-blue-700 px-4 py-2 rounded-lg hover:bg-blue-50 disabled:opacity-50"
+          >
+            {submitting && !checked ? t("common.loading") : t("common.importPreview")}
+          </button>
+          <button
+            onClick={() => void send("commit")}
+            disabled={!canCommit || submitting}
             className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
           >
-            {submitting ? t("common.loading") : t("common.importSubmit")}
+            {submitting && checked ? t("common.loading") : t("common.importSubmit")}
           </button>
           <button onClick={onClose} className="border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50">
             {t("common.close")}
@@ -136,34 +175,53 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
 
         {failed && (
           <div className="mt-4 bg-red-50 border border-red-200 text-red-800 rounded-lg p-3 text-sm">
-            {t("common.importErrorGeneric")}
+            {failureMessage || t("common.importErrorGeneric")}
           </div>
         )}
 
         {result && (
-          <div className="mt-4">
-            {(result.errors?.length ?? 0) === 0 ? (
+          <div className="mt-4 space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-sm">
+              <div className="rounded-lg border border-gray-200 p-2 text-center">
+                <div className="text-gray-500 text-xs">{t("common.importRowsRead")}</div>
+                <div className="font-bold">{result.total ?? 0}</div>
+              </div>
+              <div className="rounded-lg border border-green-200 bg-green-50 p-2 text-center">
+                <div className="text-gray-500 text-xs">{t("common.importRowsReady")}</div>
+                <div className="font-bold text-green-800">{result.ready ?? 0}</div>
+              </div>
+              <div className="rounded-lg border border-red-200 bg-red-50 p-2 text-center">
+                <div className="text-gray-500 text-xs">{t("common.importRowsRejected")}</div>
+                <div className="font-bold text-red-800">{result.rejected ?? 0}</div>
+              </div>
+            </div>
+
+            {result.created > 0 && (result.errors?.length ?? 0) === 0 && (
               <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg p-3 text-sm">
                 {`${t("common.importSuccessPrefix")} ${result.created} ${t("common.rowsUnit")}`}
               </div>
-            ) : result.created > 0 ? (
-              <div className="bg-yellow-50 border border-yellow-200 text-yellow-900 rounded-lg p-3 text-sm">
-                {result.errors.map((err, i) => (
-                  <p key={i}>
-                    {`${t("common.rowWord")} ${err.row}${err.field ? ` (${err.field})` : ""}: ${err.message}`}
-                  </p>
-                ))}
-              </div>
-            ) : (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm max-h-64 overflow-y-auto">
-                <p className="font-semibold text-red-800 mb-2">{t("common.importFailedTitle")}</p>
-                <ul className="space-y-1 text-red-800">
-                  {result.errors.map((err, i) => (
+            )}
+
+            {errorRows.length > 0 && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <p className="font-semibold text-red-800">{t("common.importFailedTitle")}</p>
+                  <button onClick={downloadErrors} className="border border-red-300 text-red-800 rounded px-2 py-1 text-xs hover:bg-red-100">
+                    {t("common.importDownloadErrors")}
+                  </button>
+                </div>
+                <ul className="space-y-1 text-red-800 max-h-64 overflow-y-auto">
+                  {errorRows.slice(0, PREVIEW_LIMIT).map((err, i) => (
                     <li key={i} dir={locale === "ar" ? "rtl" : "ltr"}>
                       {`${t("common.rowWord")} ${err.row}${err.field ? ` (${err.field})` : ""}: ${err.message}`}
                     </li>
                   ))}
                 </ul>
+                {errorRows.length > PREVIEW_LIMIT && (
+                  <p className="text-xs text-red-700 mt-2">
+                    {`${t("common.importMoreErrorsPrefix")} ${errorRows.length - PREVIEW_LIMIT} ${t("common.importMoreErrorsSuffix")}`}
+                  </p>
+                )}
               </div>
             )}
           </div>
