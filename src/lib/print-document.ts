@@ -63,6 +63,14 @@ export async function printInvoiceDocument(
   await printHtmlDocument(await response.text(), title);
 }
 
+/** Rows that fit one A4 page at this print style. */
+export const ROWS_PER_PRINT_PAGE = 40;
+
+/** A cheap page estimate: arithmetic only, never a rendered document. */
+export function estimatePrintPages(rows: number): number {
+  return Math.max(1, Math.ceil(rows / ROWS_PER_PRINT_PAGE));
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { formatEgyptDateISO } from "@/lib/datetime";
 import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
 import { dateFormatter, numberFormatter } from "@/components/reports/format";
@@ -25,7 +26,7 @@ export default function ExpiringWarrantiesPage() {
 (): ReportColumn<Row>[] => [
       { key: "serialNumber", header: t("reports.serialNumber"), render: (r) => r.serialNumber, exportValue: (r) => r.serialNumber },
       { key: "machineName", header: t("reports.machine"), render: (r) => r.machineName, exportValue: (r) => r.machineName },
-      { key: "warrantyEnd", header: t("reports.warrantyEnd"), render: (r) => dateFormatter(r.warrantyEnd, locale), exportValue: (r) => r.warrantyEnd.slice(0, 10) },
+      { key: "warrantyEnd", header: t("reports.warrantyEnd"), render: (r) => dateFormatter(r.warrantyEnd, locale), exportValue: (r) => formatEgyptDateISO(r.warrantyEnd), exportType: "date" },
       {
         key: "daysLeft",
         header: t("reports.daysLeft"),

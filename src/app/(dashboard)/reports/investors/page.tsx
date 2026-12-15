@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatEgyptDateISO } from "@/lib/datetime";
 import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
 import { dateFormatter, moneyFormatter, numberFormatter } from "@/components/reports/format";
@@ -295,7 +296,7 @@ export default function InvestorDistributionPage() {
 
   const columns = useCallback(
 (): ReportColumn<Row>[] => [
-      { key: "cycleDate", header: t("reports.cycleDate"), render: (r) => dateFormatter(r.cycleDate, locale), exportValue: (r) => r.cycleDate.slice(0, 10) },
+      { key: "cycleDate", header: t("reports.cycleDate"), render: (r) => dateFormatter(r.cycleDate, locale), exportValue: (r) => formatEgyptDateISO(r.cycleDate), exportType: "date" },
       { key: "totalProfit", header: t("reports.totalProfit"), align: "end", render: (r) => moneyFormatter(r.totalProfit, locale), exportValue: (r) => r.totalProfit },
       {
         key: "investor",

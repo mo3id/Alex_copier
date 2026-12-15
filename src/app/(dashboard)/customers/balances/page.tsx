@@ -213,10 +213,10 @@ export default function CustomerBalancesPage() {
       c.name,
       c.phone || "",
       TYPE_LABELS[c.customerType] || c.customerType,
-      String(c.totalDebt || 0),
+      c.totalDebt == null ? "" : String(c.totalDebt),
       String(rowBalance(c)),
       c.lastPaymentDate ? formatEgyptDateISO(c.lastPaymentDate) : "",
-      String(c.payments?.[0]?.amount || 0),
+      c.payments?.[0]?.amount == null ? "" : String(c.payments[0].amount),
     ]),
   });
 
