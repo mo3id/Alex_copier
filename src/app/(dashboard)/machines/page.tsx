@@ -11,6 +11,7 @@ import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import { Plus, Trash2, Upload, Save, Printer, Boxes, Hammer, BadgeCheck, RefreshCcw, Pencil } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
+import { buildExportPayload } from "@/lib/entity-columns";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
 import SelectWithAdd from "@/components/SelectWithAdd";
@@ -105,7 +106,7 @@ const emptyForm = {
 };
 
 export default function MachinesPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
   
@@ -219,32 +220,16 @@ export default function MachinesPage() {
     throw new Error("Machine export exceeded its page limit");
   };
 
-  const exportRows = (filtered: MachineExportRow[]) => ({
-    headers: [
-      t("machines.serialNumber"),
-      t("machines.manufacturer"),
-      t("machines.model"),
-      t("machines.deliveryCounters"),
-      t("machines.printer"),
-      t("machines.isColor"),
-      t("machines.status"),
-      t("machines.purchasePrice"),
-      t("machines.purchaseDate"),
-      t("machines.currentOwner"),
-    ],
-    rows: filtered.map((m) => [
-      m.serialNumber,
-      m.manufacturer || "",
-      m.model || "",
-      m.deliveryBlack != null || m.deliveryColor != null ? `${m.deliveryBlack ?? ""}/${m.deliveryColor ?? ""}` : "",
-      m.isPrinter ? t("machines.printer") : "",
-      m.isColor ? t("common.yes") : t("common.no"),
-      STATUS_LABELS[m.currentStatus] || m.currentStatus,
-      m.purchasePrice != null ? String(m.purchasePrice) : "",
-      m.purchaseDate ? formatEgyptDateISO(m.purchaseDate) : "",
-      m.currentOwner?.name || "",
-    ]),
-  });
+  // Same registry the importer reads. The delivery counters are two columns now
+  // instead of one "black/color" string, so the file comes back readable.
+  const exportRows = (rows: MachineExportRow[]) =>
+    buildExportPayload(
+      "machines",
+      rows.map((m) => ({ ...m, __purchaseDate: m.purchaseDate ? formatEgyptDateISO(m.purchaseDate) : "" })) as unknown as Record<string, unknown>[],
+      locale === "en" ? "en" : "ar",
+      { machine: t("products.machine"), sparePart: t("products.sparePart") },
+      "machines",
+    );
 
   const openEdit = (machine: Machine) => {
     setEditingMachine(machine);
@@ -520,7 +505,7 @@ export default function MachinesPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="machines" columnTypes={["text", "text", "text", "text", "text", "text", "text", "number", "date", "text"]} getExport={exportMachines} disabled={total === 0} />
+            <ExportButton filename="machines" getExport={exportMachines} disabled={total === 0} />
             <button
               onClick={() => setShowImport(true)}
               className="border border-blue-600 text-blue-700 hover:bg-blue-50 px-3 py-2 rounded-lg text-sm font-medium"

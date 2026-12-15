@@ -1,5 +1,11 @@
 import { parseCsv } from "@/lib/csv";
-import { PRODUCT_COLUMNS as PRODUCT_REGISTRY_COLUMNS, toImportColumns } from "@/lib/entity-columns";
+import {
+  CUSTOMER_COLUMNS as CUSTOMER_REGISTRY_COLUMNS,
+  MACHINE_COLUMNS as MACHINE_REGISTRY_COLUMNS,
+  PRODUCT_COLUMNS as PRODUCT_REGISTRY_COLUMNS,
+  SUPPLIER_COLUMNS as SUPPLIER_REGISTRY_COLUMNS,
+  toImportColumns,
+} from "@/lib/entity-columns";
 
 export type FieldType = "text" | "email" | "number" | "date" | "boolean" | "enum";
 
@@ -24,74 +30,11 @@ export interface ImportError {
 
 export type EntityKey = "customers" | "machines" | "suppliers" | "products";
 
-export const CUSTOMER_COLUMNS: ImportColumn[] = [
-  { key: "name", labelAr: "الاسم", labelEn: "Name", aliases: ["الاسم", "اسم العميل", "name"], required: true, type: "text", sample: "محمد أحمد علي" },
-  { key: "contactPerson", labelAr: "جهة الاتصال", labelEn: "Contact person", aliases: ["جهة الاتصال", "contactperson"], type: "text", sample: "أ. سعيد" },
-  { key: "phone", labelAr: "الهاتف", labelEn: "Phone", aliases: ["الهاتف", "التليفون", "الموبايل", "phone"], type: "text", sample: "01001234567" },
-  { key: "email", labelAr: "البريد الإلكتروني", labelEn: "Email", aliases: ["البريد الإلكتروني", "الايميل", "email"], type: "email", sample: "client@example.com" },
-  { key: "address", labelAr: "العنوان", labelEn: "Address", aliases: ["العنوان", "address"], type: "text", sample: "شارع الجمهورية، محطة الرمل" },
-  { key: "city", labelAr: "المدينة", labelEn: "City", aliases: ["المدينة", "city"], type: "text", sample: "الإسكندرية" },
-  { key: "governorate", labelAr: "المحافظة", labelEn: "Governorate", aliases: ["المحافظة", "governorate"], type: "text", sample: "الإسكندرية" },
-  { key: "taxNumber", labelAr: "الرقم الضريبي", labelEn: "Tax number", aliases: ["الرقم الضريبي", "taxnumber"], type: "text", sample: "123-456-789" },
-  { key: "creditLimit", labelAr: "حد الائتمان", labelEn: "Credit limit", aliases: ["حد الائتمان", "creditlimit"], type: "number", sample: "50000" },
-  { key: "paymentTerms", labelAr: "شروط الدفع", labelEn: "Payment terms", aliases: ["شروط الدفع", "paymentterms"], type: "text", sample: "آجل 30 يوم" },
-  {
-    key: "customerType",
-    labelAr: "نوع العميل",
-    labelEn: "Customer type",
-    aliases: ["نوع العميل", "النوع", "customertype"],
-    type: "enum",
-    enumMap: {
-      فرد: "INDIVIDUAL",
-      شركة: "COMPANY",
-      individual: "INDIVIDUAL",
-      company: "COMPANY",
-    },
-    sample: "فرد",
-  },
-];
+export const CUSTOMER_COLUMNS: ImportColumn[] = toImportColumns(CUSTOMER_REGISTRY_COLUMNS);
 
-export const MACHINE_COLUMNS: ImportColumn[] = [
-  { key: "serialNumber", labelAr: "رقم التسلسل", labelEn: "Serial number", aliases: ["رقم التسلسل", "السيريال", "serialnumber", "serial"], required: true, type: "text", sample: "SN-2024-001" },
-  { key: "manufacturer", labelAr: "الماركة", labelEn: "Manufacturer", aliases: ["الماركة", "المصنع", "manufacturer", "brand"], type: "text", sample: "Canon" },
-  { key: "model", labelAr: "الموديل", labelEn: "Model", aliases: ["الموديل", "model"], type: "text", sample: "IR2525" },
-  { key: "isColor", labelAr: "ملون؟", labelEn: "Color?", aliases: ["ملون", "ملون؟", "iscolor"], type: "boolean", sample: "لا" },
-  { key: "purchasePrice", labelAr: "سعر الشراء", labelEn: "Purchase price", aliases: ["سعر الشراء", "purchaseprice"], type: "number", sample: "45000" },
-  { key: "purchaseDate", labelAr: "تاريخ الشراء", labelEn: "Purchase date", aliases: ["تاريخ الشراء", "purchasedate"], type: "date", sample: "2024-05-15" },
-  {
-    key: "currentStatus",
-    labelAr: "الحالة",
-    labelEn: "Status",
-    aliases: ["الحالة", "currentstatus", "status"],
-    type: "enum",
-    enumMap: {
-      "في المستودع": "IN_WAREHOUSE",
-      مستودع: "IN_WAREHOUSE",
-      مباع: "SOLD",
-      مؤجر: "RENTED",
-      "تحت الصيانة": "UNDER_MAINTENANCE",
-      "تحت الفحص": "UNDER_INSPECTION",
-      مهمل: "SCRAPPED",
-      scrapped: "SCRAPPED",
-      in_warehouse: "IN_WAREHOUSE",
-      sold: "SOLD",
-      rented: "RENTED",
-      under_maintenance: "UNDER_MAINTENANCE",
-      under_inspection: "UNDER_INSPECTION",
-    },
-    sample: "في المستودع",
-  },
-];
+export const MACHINE_COLUMNS: ImportColumn[] = toImportColumns(MACHINE_REGISTRY_COLUMNS);
 
-export const SUPPLIER_COLUMNS: ImportColumn[] = [
-  { key: "name", labelAr: "اسم المورد", labelEn: "Supplier name", aliases: ["اسم المورد", "الاسم", "name"], required: true, type: "text", sample: "شركة المستقبل للتوريدات" },
-  { key: "companyName", labelAr: "الشركة التابعة", labelEn: "Belongs to company", aliases: ["الشركة التابعة", "الشركة", "companyname", "company"], required: true, type: "text", sample: "اليكس كوبير" },
-  { key: "contactName", labelAr: "جهة الاتصال", labelEn: "Contact person", aliases: ["جهة الاتصال", "contactname"], type: "text", sample: "أ. كريم" },
-  { key: "phone", labelAr: "الهاتف", labelEn: "Phone", aliases: ["الهاتف", "التليفون", "phone"], type: "text", sample: "01112223334" },
-  { key: "email", labelAr: "البريد الإلكتروني", labelEn: "Email", aliases: ["البريد الإلكتروني", "الايميل", "email"], type: "email", sample: "supplier@example.com" },
-  { key: "address", labelAr: "العنوان", labelEn: "Address", aliases: ["العنوان", "address"], type: "text", sample: "سموحة، الإسكندرية" },
-  { key: "taxNumber", labelAr: "الرقم الضريبي", labelEn: "Tax number", aliases: ["الرقم الضريبي", "taxnumber"], type: "text", sample: "987-654-321" },
-];
+export const SUPPLIER_COLUMNS: ImportColumn[] = toImportColumns(SUPPLIER_REGISTRY_COLUMNS);
 
 /**
  * Products are owned by a company, so `companyName` is required and resolves to

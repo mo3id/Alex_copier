@@ -7,6 +7,8 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
+import ReportPrintButton from "@/components/reports/ReportPrintButton";
+import { buildExportPayload } from "@/lib/entity-columns";
 import { Eye, FileText, Pencil, Plus, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package } from "lucide-react";
 import ImportDialog from "@/components/ImportDialog";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -68,7 +70,7 @@ const emptyForm = {
 };
 
 export default function SuppliersPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
 
@@ -143,30 +145,16 @@ export default function SuppliersPage() {
   const totalBalance = filtered.reduce((s, x) => s + (x.balance || 0), 0);
   const stats = { total: filtered.length, active, companiesCount, totalBalance };
 
-  const exportSuppliers = () => ({
-    headers: [
-      t("suppliers.name"),
-      t("common.company"),
-      t("suppliers.contactName"),
-      t("suppliers.phone"),
-      t("suppliers.ordersCount"),
-      t("suppliers.balanceDue"),
-      t("suppliers.email"),
-      t("suppliers.address"),
-      t("suppliers.taxNumber"),
-    ],
-    rows: filtered.map((s) => [
-      s.name,
-      s.company?.name || "",
-      s.contactName || "",
-      s.phone || "",
-      s.ordersCount == null && s.purchaseOrders?.length == null ? "" : String(s.ordersCount ?? s.purchaseOrders?.length),
-      s.balance == null ? "" : String(s.balance),
-      s.email || "",
-      s.address || "",
-      s.taxNumber || "",
-    ]),
-  });
+  // One payload for the workbook, the print button and the importer, built from
+  // the shared column registry: whatever this page exports, it can read back.
+  const exportSuppliers = () =>
+    buildExportPayload(
+      "suppliers",
+      filtered as unknown as Record<string, unknown>[],
+      locale === "en" ? "en" : "ar",
+      { machine: t("products.machine"), sparePart: t("products.sparePart") },
+      "suppliers",
+    );
 
   const openCreate = () => {
     setForm(emptyForm);
@@ -696,6 +684,7 @@ export default function SuppliersPage() {
         <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
           <ExportButton filename="suppliers" getExport={exportSuppliers} disabled={filtered.length === 0} />
+          <ReportPrintButton title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} disabled={filtered.length === 0} />
           <button
             onClick={() => setShowImport(true)}
             className="border border-blue-600 text-blue-700 hover:bg-blue-50 px-3 py-2 rounded-lg text-sm font-medium"

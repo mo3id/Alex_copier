@@ -34,7 +34,7 @@ export interface EntityColumn {
   value: (row: Record<string, unknown>, ctx: { locale: "ar" | "en"; labels: { machine: string; sparePart: string } }) => string;
 }
 
-export type EntityKey = "products";
+export type EntityKey = "products" | "suppliers" | "customers" | "machines" | "warehouses";
 
 const text = (value: unknown): string => (value == null ? "" : String(value));
 
@@ -103,8 +103,292 @@ export const PRODUCT_COLUMNS: EntityColumn[] = [
   },
 ];
 
+/**
+ * Suppliers. Stored fields are writable; the order count and the balance are
+ * computed from documents, so they are exported and printed but never imported.
+ * The company is a relation, resolved by name on import.
+ */
+export const SUPPLIER_COLUMNS: EntityColumn[] = [
+  {
+    key: "name", labelAr: "اسم المورد", labelEn: "Supplier name", type: "text", role: "field",
+    required: true, aliases: ["اسم المورد", "الاسم", "name", "supplier name"], sample: "شركة المستقبل للتوريدات",
+    value: (row) => text(row.name),
+  },
+  {
+    key: "companyName", labelAr: "الشركة التابعة", labelEn: "Belongs to company", type: "text", role: "relation",
+    required: true, aliases: ["الشركة التابعة", "الشركة", "companyname", "company", "belongs to company"], sample: "شركة جملة آلات",
+    value: (row) => {
+      const company = row.company as { name?: string; nameAr?: string | null } | null | undefined;
+      return company?.nameAr || company?.name || "";
+    },
+  },
+  {
+    key: "contactName", labelAr: "جهة الاتصال", labelEn: "Contact person", type: "text", role: "field",
+    aliases: ["جهة الاتصال", "contactname", "contact person"], sample: "أ. كريم",
+    value: (row) => text(row.contactName),
+  },
+  {
+    key: "phone", labelAr: "الهاتف", labelEn: "Phone", type: "text", role: "field",
+    aliases: ["الهاتف", "التليفون", "phone", "mobile"], sample: "01112223334",
+    value: (row) => text(row.phone),
+  },
+  {
+    key: "email", labelAr: "البريد الإلكتروني", labelEn: "Email", type: "email", role: "field",
+    aliases: ["البريد الإلكتروني", "الايميل", "email"], sample: "supplier@example.com",
+    value: (row) => text(row.email),
+  },
+  {
+    key: "address", labelAr: "العنوان", labelEn: "Address", type: "text", role: "field",
+    aliases: ["العنوان", "address"], sample: "سموحة، الإسكندرية",
+    value: (row) => text(row.address),
+  },
+  {
+    key: "taxNumber", labelAr: "الرقم الضريبي", labelEn: "Tax number", type: "text", role: "field",
+    aliases: ["الرقم الضريبي", "taxnumber", "tax number"], sample: "987-654-321",
+    value: (row) => text(row.taxNumber),
+  },
+  {
+    key: "ordersCount", labelAr: "عدد الفواتير", labelEn: "Orders", type: "number", role: "readOnly",
+    value: (row) => (row.ordersCount == null ? "" : String(row.ordersCount)),
+  },
+  {
+    key: "balance", labelAr: "الرصيد المستحق", labelEn: "Balance due", type: "number", role: "readOnly",
+    value: (row) => (row.balance == null ? "" : String(row.balance)),
+  },
+];
+
+/**
+ * Customers. These are the columns the customers page has always written, so a
+ * file it exports imports back instead of being rejected for columns the
+ * importer did not know. The company list is exported and printed but
+ * read-only: a customer's company links live in their own table, and importing
+ * a joined string would attach the wrong company or none.
+ */
+export const CUSTOMER_COLUMNS: EntityColumn[] = [
+  {
+    key: "name", labelAr: "الاسم", labelEn: "Name", type: "text", role: "field",
+    required: true, aliases: ["اسم العميل", "name", "customer name"], sample: "محمد أحمد علي",
+    value: (row) => text(row.name),
+  },
+  {
+    key: "phone", labelAr: "الهاتف", labelEn: "Phone", type: "text", role: "field",
+    aliases: ["التليفون", "الموبايل", "phone", "mobile"], sample: "01001234567",
+    value: (row) => text(row.phone),
+  },
+  {
+    key: "companyNames", labelAr: "الشركات", labelEn: "Companies", type: "text", role: "readOnly",
+    aliases: ["الشركة", "الشركات التابعة", "companies", "company"],
+    value: (row) => text(row.__companies),
+  },
+  {
+    key: "engineerName", labelAr: "المهندس المسؤول", labelEn: "Responsible engineer", type: "text", role: "readOnly",
+    aliases: ["المهندس", "engineer"],
+    value: (row) => {
+      const engineer = row.engineer as { name?: string } | null | undefined;
+      return text(engineer?.name);
+    },
+  },
+  {
+    key: "email", labelAr: "البريد الإلكتروني", labelEn: "Email", type: "email", role: "field",
+    aliases: ["الايميل", "email"], sample: "client@example.com",
+    value: (row) => text(row.email),
+  },
+  {
+    key: "city", labelAr: "المدينة", labelEn: "City", type: "text", role: "field",
+    aliases: ["city"], sample: "الإسكندرية",
+    value: (row) => text(row.city),
+  },
+  {
+    key: "governorate", labelAr: "المحافظة", labelEn: "Governorate", type: "text", role: "field",
+    aliases: ["governorate"], sample: "الإسكندرية",
+    value: (row) => text(row.governorate),
+  },
+  {
+    key: "creditLimit", labelAr: "حد الائتمان", labelEn: "Credit limit", type: "number", role: "field",
+    aliases: ["creditlimit"], sample: "50000",
+    value: (row) => (row.creditLimit == null ? "" : String(row.creditLimit)),
+  },
+  {
+    key: "totalDebt", labelAr: "إجمالي المديونية", labelEn: "Total debt", type: "number", role: "readOnly",
+    aliases: ["totaldebt"],
+    value: (row) => (row.totalDebt == null ? "" : String(row.totalDebt)),
+  },
+  {
+    key: "remainingDebt", labelAr: "المديونية المتبقية", labelEn: "Remaining debt", type: "number", role: "readOnly",
+    aliases: ["remainingdebt"],
+    value: (row) => (row.remainingDebt == null ? "" : String(row.remainingDebt)),
+  },
+  {
+    key: "lastPaymentDate", labelAr: "آخر دفعة", labelEn: "Last payment", type: "date", role: "readOnly",
+    aliases: ["lastpayment"],
+    value: (row) => text(row.__lastPayment),
+  },
+  {
+    key: "customerType", labelAr: "نوع العميل", labelEn: "Customer type", type: "enum", role: "field",
+    aliases: ["النوع", "customertype", "type"],
+    enumMap: { فرد: "INDIVIDUAL", شركة: "COMPANY", individual: "INDIVIDUAL", company: "COMPANY" },
+    sample: "فرد",
+    value: (row, ctx) => {
+      if (row.customerType === "COMPANY") return ctx.locale === "en" ? "Company" : "شركة";
+      return ctx.locale === "en" ? "Individual" : "فرد";
+    },
+  },
+  {
+    key: "isActive", labelAr: "الحالة", labelEn: "Status", type: "boolean", role: "readOnly",
+    aliases: ["status"],
+    value: (row, ctx) => {
+      const active = row.isActive !== false;
+      if (ctx.locale === "en") return active ? "Active" : "Inactive";
+      return active ? "نشط" : "غير نشط";
+    },
+  },
+];
+
+/**
+ * Machines. The delivery counters used to be one column holding "black/color",
+ * which the importer could not read back; they are two columns now. The current
+ * owner is exported and printed but read-only, because it points at a customer
+ * record and importing a name would attach the wrong one.
+ */
+export const MACHINE_COLUMNS: EntityColumn[] = [
+  {
+    key: "serialNumber", labelAr: "رقم التسلسل", labelEn: "Serial number", type: "text", role: "field",
+    required: true, aliases: ["السيريال", "serialnumber", "serial", "serial number"], sample: "SN-2024-001",
+    value: (row) => text(row.serialNumber),
+  },
+  {
+    key: "manufacturer", labelAr: "الماركة", labelEn: "Manufacturer", type: "text", role: "field",
+    aliases: ["المصنع", "manufacturer", "brand"], sample: "Canon",
+    value: (row) => text(row.manufacturer),
+  },
+  {
+    key: "model", labelAr: "الموديل", labelEn: "Model", type: "text", role: "field",
+    aliases: ["model"], sample: "IR2525",
+    value: (row) => text(row.model),
+  },
+  {
+    key: "deliveryBlack", labelAr: "عداد أسود", labelEn: "Black counter", type: "number", role: "field",
+    aliases: ["عداد اسود", "deliveryblack", "black counter"], sample: "12000",
+    value: (row) => (row.deliveryBlack == null ? "" : String(row.deliveryBlack)),
+  },
+  {
+    key: "deliveryColor", labelAr: "عداد ألوان", labelEn: "Colour counter", type: "number", role: "field",
+    aliases: ["عداد الوان", "deliverycolor", "colour counter", "color counter"], sample: "4000",
+    value: (row) => (row.deliveryColor == null ? "" : String(row.deliveryColor)),
+  },
+  {
+    key: "isPrinter", labelAr: "طابعة", labelEn: "Printer", type: "boolean", role: "field",
+    aliases: ["isprinter", "printer"], sample: "لا",
+    value: (row, ctx) => {
+      const yes = row.isPrinter === true;
+      if (ctx.locale === "en") return yes ? "Yes" : "No";
+      return yes ? "نعم" : "لا";
+    },
+  },
+  {
+    key: "isColor", labelAr: "ملون؟", labelEn: "Colour?", type: "boolean", role: "field",
+    aliases: ["ملون", "iscolor", "color"], sample: "لا",
+    value: (row, ctx) => {
+      const yes = row.isColor === true;
+      if (ctx.locale === "en") return yes ? "Yes" : "No";
+      return yes ? "نعم" : "لا";
+    },
+  },
+  {
+    key: "currentStatus", labelAr: "الحالة", labelEn: "Status", type: "enum", role: "field",
+    aliases: ["currentstatus", "status"],
+    enumMap: {
+      "في المستودع": "IN_WAREHOUSE", مستودع: "IN_WAREHOUSE", مباع: "SOLD", مؤجر: "RENTED",
+      "تحت الصيانة": "UNDER_MAINTENANCE", "تحت الفحص": "UNDER_INSPECTION", مهمل: "SCRAPPED",
+      scrapped: "SCRAPPED", in_warehouse: "IN_WAREHOUSE", sold: "SOLD", rented: "RENTED",
+    },
+    sample: "في المستودع",
+    value: (row, ctx) => {
+      const labels: Record<string, [string, string]> = {
+        IN_WAREHOUSE: ["في المستودع", "In warehouse"],
+        SOLD: ["مباع", "Sold"],
+        RENTED: ["مؤجر", "Rented"],
+        UNDER_MAINTENANCE: ["تحت الصيانة", "Under maintenance"],
+        UNDER_INSPECTION: ["تحت الفحص", "Under inspection"],
+        SCRAPPED: ["مهمل", "Scrapped"],
+      };
+      const pair = labels[String(row.currentStatus)];
+      return pair ? pair[ctx.locale === "en" ? 1 : 0] : text(row.currentStatus);
+    },
+  },
+  {
+    key: "purchasePrice", labelAr: "سعر الشراء", labelEn: "Purchase price", type: "number", role: "field",
+    aliases: ["purchaseprice", "cost"], sample: "45000",
+    value: (row) => (row.purchasePrice == null ? "" : String(row.purchasePrice)),
+  },
+  {
+    key: "purchaseDate", labelAr: "تاريخ الشراء", labelEn: "Purchase date", type: "date", role: "field",
+    aliases: ["purchasedate"], sample: "2024-05-15",
+    value: (row) => text(row.__purchaseDate),
+  },
+  {
+    key: "currentOwner", labelAr: "المالك الحالي", labelEn: "Current owner", type: "text", role: "readOnly",
+    aliases: ["currentowner", "owner"],
+    value: (row) => {
+      const owner = row.currentOwner as { name?: string } | null | undefined;
+      return text(owner?.name);
+    },
+  },
+];
+
+/**
+ * Warehouses. Exported and printed only: a warehouse is infrastructure, not
+ * data to bulk-create, and importing one would silently duplicate the stock
+ * containers the inventory rows already point at.
+ */
+export const WAREHOUSE_COLUMNS: EntityColumn[] = [
+  {
+    key: "name", labelAr: "اسم المستودع", labelEn: "Warehouse name", type: "text", role: "field",
+    required: true, aliases: ["الاسم", "name"], sample: "مخزن قطع الغيار",
+    value: (row) => text(row.name),
+  },
+  {
+    key: "companyName", labelAr: "الشركة", labelEn: "Company", type: "text", role: "relation",
+    required: true, aliases: ["الشركة التابعة", "company"], sample: "شركة جملة آلات",
+    value: (row) => {
+      const company = row.company as { name?: string; nameAr?: string | null } | null | undefined;
+      return company?.nameAr || company?.name || "";
+    },
+  },
+  {
+    key: "isMain", labelAr: "المستودع الرئيسي", labelEn: "Main warehouse", type: "boolean", role: "field",
+    aliases: ["رئيسي", "ismain"],
+    value: (row, ctx) => {
+      const yes = row.isMain === true;
+      if (ctx.locale === "en") return yes ? "Yes" : "No";
+      return yes ? "نعم" : "لا";
+    },
+  },
+  {
+    key: "itemsCount", labelAr: "عدد الأصناف", labelEn: "Items", type: "number", role: "readOnly",
+    aliases: ["items", "itemscount"],
+    value: (row) => {
+      const count = (row._count as { inventory?: number } | null | undefined)?.inventory;
+      return count == null ? "" : String(count);
+    },
+  },
+  {
+    key: "isActive", labelAr: "الحالة", labelEn: "Status", type: "boolean", role: "readOnly",
+    aliases: ["status"],
+    value: (row, ctx) => {
+      const active = row.isActive !== false;
+      if (ctx.locale === "en") return active ? "Active" : "Archived";
+      return active ? "نشط" : "مؤرشف";
+    },
+  },
+];
+
 export const ENTITY_COLUMNS: Record<EntityKey, EntityColumn[]> = {
   products: PRODUCT_COLUMNS,
+  suppliers: SUPPLIER_COLUMNS,
+  customers: CUSTOMER_COLUMNS,
+  machines: MACHINE_COLUMNS,
+  warehouses: WAREHOUSE_COLUMNS,
 };
 
 export function getEntityColumns(entity: EntityKey): EntityColumn[] {

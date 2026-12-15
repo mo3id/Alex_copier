@@ -6,6 +6,8 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
+import ReportPrintButton from "@/components/reports/ReportPrintButton";
+import { buildExportPayload } from "@/lib/entity-columns";
 import { Archive, ArchiveRestore, Pencil, Plus, Save, Trash2, Box, ArrowDownToLine, ArrowUpFromLine, Warehouse as WarehouseIcon, Building2, Package } from "lucide-react";
 import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -79,7 +81,7 @@ function isIncoming(type: string) {
 const emptyForm = { name: "", companyId: "", isMain: false };
 
 export default function WarehousesPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const lang = dir === "rtl" ? "ar" : "en";
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
@@ -163,16 +165,15 @@ export default function WarehousesPage() {
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const exportWarehouses = () => ({
-    headers: [t("warehouses.name"), t("warehouses.company"), t("warehouses.isMain"), t("warehouses.itemsCount"), t("common.status")],
-    rows: filtered.map((w) => [
-      w.name,
-      w.company?.nameAr || w.company?.name || "",
-      w.isMain ? t("common.yes") : t("common.no"),
-      w._count?.inventory == null ? "" : String(w._count.inventory),
-      w.isActive === false ? t("warehouses.exportArchived") : t("warehouses.exportActive"),
-    ]),
-  });
+  // Shared registry, so the workbook and the print button describe one table.
+  const exportWarehouses = () =>
+    buildExportPayload(
+      "warehouses",
+      filtered as unknown as Record<string, unknown>[],
+      locale === "en" ? "en" : "ar",
+      { machine: t("products.machine"), sparePart: t("products.sparePart") },
+      "warehouses",
+    );
 
   const openCreate = () => {
     setForm(emptyForm);
@@ -471,7 +472,7 @@ export default function WarehousesPage() {
               {t("common.resetFilters")}
             </button>
           )}
-          <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="warehouses" getExport={exportWarehouses} disabled={filtered.length === 0} /></div>
+          <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="warehouses" getExport={exportWarehouses} disabled={filtered.length === 0} /><ReportPrintButton title={t("warehouses.title")} filename="warehouses" getRows={exportWarehouses} disabled={filtered.length === 0} /></div>
         </div>
 
         {loading ? (

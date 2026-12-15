@@ -11,6 +11,7 @@ import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import { Camera, Pencil, Plus, Save, Trash2, Upload, Wallet } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
+import { buildExportPayload } from "@/lib/entity-columns";
 import ImportDialog from "@/components/ImportDialog";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -126,7 +127,7 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export default function CustomersPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const router = useRouter();
   const { canAct } = usePermissions();
   const confirmAction = useConfirm();
@@ -303,38 +304,21 @@ export default function CustomersPage() {
     throw new Error("Customer export exceeded its page limit");
   };
 
-  const exportRows = (filtered: Customer[]) => ({
-    headers: [
-      t("customers.name"),
-      t("customers.phone"),
-      t("navigation.companies"),
-      t("customers.engineer"),
-      t("customers.email"),
-      t("customers.city"),
-      t("customers.governorate"),
-      t("customers.creditLimit"),
-      t("customers.totalDebt"),
-      t("customers.remainingDebt"),
-      t("customers.lastPayment"),
-      t("customers.type"),
-      t("common.status"),
-    ],
-    rows: filtered.map((c) => [
-      c.name,
-      c.phone || "",
-      customerCompanies(c).join("، "),
-      c.engineer?.name || "",
-      c.email || "",
-      c.city || "",
-      c.governorate || "",
-      c.creditLimit == null ? "" : String(c.creditLimit),
-      c.totalDebt == null ? "" : String(c.totalDebt),
-      c.remainingDebt == null ? "" : String(c.remainingDebt),
-      formatEgyptDateISO(c.lastPaymentDate),
-      TYPE_LABELS[c.customerType] || c.customerType,
-      c.isActive ? t("common.yes") : t("common.no"),
-    ]),
-  });
+  // Same registry the importer reads, so a file this page exports imports back.
+  // The company list and the last payment are prepared per row because they are
+  // computed, not stored.
+  const exportRows = (rows: Customer[]) =>
+    buildExportPayload(
+      "customers",
+      rows.map((c) => ({
+        ...c,
+        __companies: customerCompanies(c).join("، "),
+        __lastPayment: formatEgyptDateISO(c.lastPaymentDate),
+      })) as unknown as Record<string, unknown>[],
+      locale === "en" ? "en" : "ar",
+      { machine: t("products.machine"), sparePart: t("products.sparePart") },
+      "customers",
+    );
 
   useAutoAddForm(() => { setForm(emptyForm); setEditingId(null); setEditingBalances({}); setError(""); setShowForm(true); });
 
@@ -1170,7 +1154,7 @@ export default function CustomersPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="customers" columnTypes={["text", "text", "text", "text", "text", "text", "text", "number", "number", "number", "date", "text", "text"]} getExport={exportCustomers} disabled={total === 0} />
+            <ExportButton filename="customers" getExport={exportCustomers} disabled={total === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}
             </button>
