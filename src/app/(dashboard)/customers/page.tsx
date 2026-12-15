@@ -307,6 +307,7 @@ export default function CustomersPage() {
     headers: [
       t("customers.name"),
       t("customers.phone"),
+      t("navigation.companies"),
       t("customers.engineer"),
       t("customers.email"),
       t("customers.city"),
@@ -314,12 +315,14 @@ export default function CustomersPage() {
       t("customers.creditLimit"),
       t("customers.totalDebt"),
       t("customers.remainingDebt"),
+      t("customers.lastPayment"),
       t("customers.type"),
       t("common.status"),
     ],
     rows: filtered.map((c) => [
       c.name,
       c.phone || "",
+      customerCompanies(c).join("، "),
       c.engineer?.name || "",
       c.email || "",
       c.city || "",
@@ -327,6 +330,7 @@ export default function CustomersPage() {
       c.creditLimit == null ? "" : String(c.creditLimit),
       c.totalDebt == null ? "" : String(c.totalDebt),
       c.remainingDebt == null ? "" : String(c.remainingDebt),
+      formatEgyptDateISO(c.lastPaymentDate),
       TYPE_LABELS[c.customerType] || c.customerType,
       c.isActive ? t("common.yes") : t("common.no"),
     ]),
@@ -1166,7 +1170,7 @@ export default function CustomersPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="customers" columnTypes={["text", "text", "text", "text", "text", "text", "number", "number", "number", "text", "text"]} getExport={exportCustomers} disabled={total === 0} />
+            <ExportButton filename="customers" columnTypes={["text", "text", "text", "text", "text", "text", "text", "number", "number", "number", "date", "text", "text"]} getExport={exportCustomers} disabled={total === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}
             </button>

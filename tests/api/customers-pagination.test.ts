@@ -68,12 +68,15 @@ describe("customers list — server-side paging", () => {
 
   it("allows bounded larger export pages without dropping company filtering or debt permissions", async () => {
     db.requireAction.mockResolvedValue(null);
-    db.customer.findMany.mockResolvedValue([{ id: row.id, name: row.name, isActive: true }]);
+    db.customer.findMany.mockResolvedValue([{ id: row.id, name: row.name, isActive: true, lastPaymentDate: null, ledgers: [{ companyId: "co1" }] }]);
     const res = await call("?export=1&page=2&pageSize=2500&company=co1");
     const data = await res.json();
     expect(data.pageSize).toBe(1000);
     expect(data.items[0]).not.toHaveProperty("remainingDebt");
     expect(data.items[0]).not.toHaveProperty("statementToken");
+    expect(data.items[0].companyIds).toEqual(["co1"]);
+    expect(data.items[0]).not.toHaveProperty("ledgers");
+    expect(data.items[0].lastPaymentDate).toBeNull();
     const args = db.customer.findMany.mock.calls[0][0];
     expect(args.take).toBe(1000);
     expect(args.skip).toBe(1000);
