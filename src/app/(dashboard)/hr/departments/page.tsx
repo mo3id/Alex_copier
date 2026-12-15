@@ -19,7 +19,13 @@ interface Department {
   code: string;
   name: string;
   nameAr?: string | null;
+  companyId?: string | null;
   _count?: { Employees: number };
+}
+
+interface Company {
+  id: string;
+  name: string;
 }
 
 interface JobTitle {
@@ -41,6 +47,7 @@ export default function DepartmentsPage() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [noDepartmentCount, setNoDepartmentCount] = useState(0);
   const [jobTitles, setJobTitles] = useState<JobTitle[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [deptPage, setDeptPage] = useState(1);
   const [jobPage, setJobPage] = useState(1);
@@ -52,7 +59,7 @@ export default function DepartmentsPage() {
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState("");
 
-  const [deptForm, setDeptForm] = useState({ code: "", name: "", nameAr: "" });
+  const [deptForm, setDeptForm] = useState({ code: "", name: "", nameAr: "", companyId: "" });
   const [jobForm, setJobForm] = useState({ code: "", title: "", titleAr: "", departmentId: "" });
 
   // A promise chain rather than `async`/`await`: the mount effect calls this, and
@@ -63,14 +70,22 @@ export default function DepartmentsPage() {
   // `loading` already starts true, so only the reload path flips it on; doing it
   // here instead would set state synchronously inside the mount effect.
   const fetchData = useCallback(() => {
-    Promise.all([fetch("/api/hr/departments", { cache: "no-store" }), fetch("/api/hr/job-titles", { cache: "no-store" })])
-      .then(async ([dRes, jRes]) => {
+    Promise.all([
+      fetch("/api/hr/departments", { cache: "no-store" }),
+      fetch("/api/hr/job-titles", { cache: "no-store" }),
+      fetch("/api/companies", { cache: "no-store" }),
+    ])
+      .then(async ([dRes, jRes, cRes]) => {
         if (dRes.ok) {
           const departmentData = await dRes.json();
           setDepartments(Array.isArray(departmentData) ? departmentData : departmentData.departments ?? []);
           setNoDepartmentCount(Array.isArray(departmentData) ? 0 : Number(departmentData.noDepartmentCount) || 0);
         }
         if (jRes.ok) setJobTitles(dedupeJobTitles(await jRes.json()));
+        if (cRes.ok) {
+          const companyData = await cRes.json();
+          if (Array.isArray(companyData)) setCompanies(companyData);
+        }
       })
       .catch((err: unknown) => {
         console.error("Error loading departments & job titles:", err);
@@ -100,6 +115,13 @@ export default function DepartmentsPage() {
       return;
     }
 
+    // The same code may exist in another company, so the company has to be
+    // chosen explicitly instead of falling back to the signed-in user's.
+    if (!editingDeptId && !deptForm.companyId) {
+      setFormError("اختر الشركة التي سيتبعها القسم");
+      return;
+    }
+
     startTransition(async () => {
       try {
         const res = await fetch(editingDeptId ? `/api/hr/departments/${editingDeptId}` : "/api/hr/departments", {
@@ -114,7 +136,7 @@ export default function DepartmentsPage() {
         toastSuccess(editingDeptId ? t("common.updatedSuccessfully") : t("hr.departments.toastDeptAdded"));
         setShowDeptModal(false);
         setEditingDeptId(null);
-        setDeptForm({ code: "", name: "", nameAr: "" });
+        setDeptForm({ code: "", name: "", nameAr: "", companyId: "" });
         reload();
       } catch (err) {
         setFormError(errorMessage(err, t("hr.departments.toastAddError")));
@@ -202,6 +224,9 @@ export default function DepartmentsPage() {
 
   if (loading) return <PrinterLoader label={t("hr.departments.loading")} />;
 
+  const companyName = (companyId?: string | null) =>
+    companies.find((c) => c.id === companyId)?.name ?? "";
+
   return (
     <div dir={dir} className="space-y-6">
       {/* Header */}
@@ -218,7 +243,7 @@ export default function DepartmentsPage() {
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
           <button
-            onClick={() => { setFormError(""); setEditingDeptId(null); setDeptForm({ code: "", name: "", nameAr: "" }); setShowDeptModal(true); }}
+            onClick={() => { setFormError(""); setEditingDeptId(null); setDeptForm({ code: "", name: "", nameAr: "", companyId: "" }); setShowDeptModal(true); }}
             className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
           >
             <Plus size={18} className="shrink-0" />
@@ -256,13 +281,14 @@ export default function DepartmentsPage() {
                 <tr>
                   <th className="p-2.5 font-semibold text-start">{t("hr.departments.deptCodeTh")}</th>
                   <th className="p-2.5 font-semibold text-start">{t("hr.departments.deptNameTh")}</th>
+                  <th className="p-2.5 font-semibold text-start">{t("hr.departments.deptCompanyTh")}</th>
                   <th className="p-2.5 font-semibold text-start">{t("hr.departments.deptCountTh")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {displayDepartments.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="p-6 text-center text-gray-500">
+                    <td colSpan={4} className="p-6 text-center text-gray-500">
                       {t("hr.departments.noDepts")}
                     </td>
                   </tr>
@@ -272,6 +298,9 @@ export default function DepartmentsPage() {
                       <td className="p-2.5 font-bold text-gray-900"><span dir="ltr">{d.code}</span></td>
                       <td className="p-2.5">
                         <div className="font-semibold text-gray-900">{dir === "rtl" ? (d.nameAr || d.name) : d.name}</div>
+                      </td>
+                      <td className="p-2.5 text-gray-600">
+                        {companyName(d.companyId) || t("hr.departments.deptCompanyMissing")}
                       </td>
                       <td className="p-2.5">
                         <div className="flex items-center justify-between gap-2">
@@ -286,7 +315,7 @@ export default function DepartmentsPage() {
                                 onClick={() => {
                                   setFormError("");
                                   setEditingDeptId(d.id);
-                                  setDeptForm({ code: d.code, name: d.name, nameAr: d.nameAr || "" });
+                                  setDeptForm({ code: d.code, name: d.name, nameAr: d.nameAr || "", companyId: d.companyId || "" });
                                   setShowDeptModal(true);
                                 }}
                                 className="rounded p-1.5 text-gray-500 hover:bg-blue-50 hover:text-blue-600"
@@ -411,6 +440,22 @@ export default function DepartmentsPage() {
                 {formError}
               </div>
             )}
+
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptCompanyLabel")}</label>
+              <select
+                value={deptForm.companyId}
+                onChange={(e) => setDeptForm({ ...deptForm, companyId: e.target.value })}
+                disabled={!!editingDeptId}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
+              >
+                <option value="">{t("hr.departments.deptCompanyPlaceholder")}</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-gray-500 mt-1">{t("hr.departments.deptCompanyHint")}</p>
+            </div>
 
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptCodeLabel")}</label>
