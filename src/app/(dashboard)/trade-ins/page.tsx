@@ -12,6 +12,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import FormModal from "@/components/FormModal";
+import { formatEgyptDateTimeISO } from "@/lib/datetime";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import {
   Boxes,
@@ -29,7 +30,6 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { formatEgyptDateTimeFull } from "@/lib/datetime";
 
 interface Company {
   id: string;
@@ -229,14 +229,14 @@ export default function TradeInsPage() {
       p.name,
       machineLabel(p),
       p.condition ? conditionText[p.condition] : t("tradeIns.unclassified"),
-      String(p.tradeInValue ?? 0),
+      p.tradeInValue == null ? "" : String(p.tradeInValue),
       mainWarehouseOf(p)?.name || "",
       String(stockOf(p)),
       p.machineReplacement?.[0]?.contract?.customer?.name || "",
       p.machineReplacement?.[0]?.contract?.contractNumber || "",
       p.company?.name || "",
       typeLabel(t, p.productType),
-      formatEgyptDateTimeFull(p.createdAt),
+      formatEgyptDateTimeISO(p.createdAt),
     ]),
   });
 
@@ -319,7 +319,7 @@ export default function TradeInsPage() {
           )}
           <div className="flex flex-wrap items-center gap-2 md:ms-auto">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="products-trade-in" getExport={exportData} disabled={filtered.length === 0} />
+            <ExportButton filename="products-trade-in" columnTypes={["text", "text", "text", "number", "text", "number", "text", "text", "text", "text", "datetime"]} getExport={exportData} disabled={filtered.length === 0} />
           </div>
         </div>
 
