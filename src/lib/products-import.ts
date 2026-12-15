@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import-schemas";
+import { normalizeProductName } from "@/lib/product-uniqueness";
 
 export interface ProductImportResult {
   created: number;
@@ -73,8 +74,15 @@ export async function importProductsCsv(
 
   // The duplicate key is scoped per company, so the existing names have to be
   // gathered the same way or every row would look like a duplicate.
-  const existing = await prisma.product.findMany({ select: { name: true, companyId: true } });
-  const existingKeys = new Set(existing.map((p) => `${p.companyId}|${p.name.trim().toLowerCase()}`));
+  // Archived rows keep their name for history but do not reserve it, matching
+  // the partial unique index on active rows.
+  const existing = await prisma.product.findMany({
+    where: { isActive: true },
+    select: { name: true, companyId: true },
+  });
+  // Same normalisation as the create endpoint, so an import cannot slip a
+  // duplicate past the rule the UI enforces.
+  const existingKeys = new Set(existing.map((p) => `${p.companyId}|${normalizeProductName(p.name)}`));
 
   const { valid, errors } = validateRecords("products", normalized, {
     existingKeys,
