@@ -295,7 +295,9 @@
     "switchToEnglish": "Switch to English",
     "switchToArabic": "Switch to Arabic",
     "openMenu": "Open menu",
-    "defaultUserName": "User"
+    "defaultUserName": "User",
+    "exportFailed": "Could not export the file. Try again.",
+    "exporting": "Exporting..."
   },
   "pagination": {
     "showing": "Showing",
@@ -520,7 +522,8 @@
     "companies": "Companies",
     "companiesHint": "Choose which companies this customer is registered in. A customer can belong to multiple companies; moving between companies only changes the link, never balances or transactions.",
     "balancePerCompany": "Balance in this company",
-    "moveBlockedHint": "Note: you can't remove a customer from a company where they have a non-zero balance, so no balance is lost. Duplicate inside one company is not allowed."
+    "moveBlockedHint": "Note: you can't remove a customer from a company where they have a non-zero balance, so no balance is lost. Duplicate inside one company is not allowed.",
+    "remainingDebt": "Remaining balance"
   },
   "suppliers": {
     "title": "Suppliers",
@@ -744,7 +747,9 @@
       "pending": "Pending / Draft",
       "icTotal": "Inter-company Invoices"
     },
-    "shipping": "Shipping"
+    "shipping": "Shipping",
+    "paid": "Paid",
+    "remaining": "Remaining"
   },
   "sales": {
     "title": "Sales",
@@ -995,7 +1000,9 @@
         "replacements": "Replacements",
         "returns": "Returns",
         "pendingReceipt": "Pending Receipt"
-      }
+      },
+      "receivedBy": "Received by",
+      "receivedAt": "Received at"
     }
   },
   "finance": {
@@ -1205,7 +1212,8 @@
     "browseReports": "Pick a report to see its full detail and export it.",
     "reportsOverview": "Overview",
     "compatibleCount": "Compatible machines (count)",
-    "distributionCycles": "Distribution cycles"
+    "distributionCycles": "Distribution cycles",
+    "item": "Item"
   },
   "users": {
     "title": "Users"
@@ -1446,7 +1454,8 @@
     },
     "compatibleMachines": "Compatible machines",
     "compatibleHint": "Pick the machines this spare part fits",
-    "noMachinesYet": "No machines registered yet"
+    "noMachinesYet": "No machines registered yet",
+    "brand": "Brand"
   },
   "errors": {
     "EXPENSE_LINKED_TO_VOUCHER": "This expense is linked to a treasury voucher and cannot be edited on its own. Edit the voucher from Treasury.",
