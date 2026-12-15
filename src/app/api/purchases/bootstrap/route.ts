@@ -19,7 +19,7 @@ import { resolveTreasuryListScope } from "@/lib/company-scope";
  * into a `Failed to fetch` rejection. Here the same data is read once, with lean
  * selects and the existing page permissions preserved for every pick list.
  */
-async function GET__raw() {
+async function GET__raw(request?: Request) {
   const actor = await requirePageAccess("purchases");
   if (!actor) {
     const authed = await requireAuth();
@@ -33,8 +33,11 @@ async function GET__raw() {
   const selfEngineerId = actor.role === "ENGINEER" ? await ownEngineerId(actor.id) : null;
   const treasuryScope = mayView("treasury") ? resolveTreasuryListScope(actor, null, true) : null;
 
+  // A supplier's record links here with ?supplier=<id>.
+  const supplierFilter = (new URL(request?.url ?? "http://localhost/api/purchases/bootstrap").searchParams.get("supplier") ?? "").trim();
+
   const [feed, suppliers, companies, customers, engineers, products, treasuries] = await Promise.all([
-    getPurchasesFeed(),
+    getPurchasesFeed(undefined, supplierFilter || null),
     mayView("suppliers")
       ? prisma.supplier.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } })
       : Promise.resolve([]),

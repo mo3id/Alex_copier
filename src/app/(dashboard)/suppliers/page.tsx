@@ -755,6 +755,12 @@ export default function SuppliersPage() {
                         <button onClick={() => openStatement(supplier.id)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("suppliers.statement")}>
                           <FileText size={14} />{t("suppliers.statement")}
                         </button>
+                        <Link href={`/purchases?supplier=${supplier.id}`} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 transition hover:bg-violet-100" title="أوامر الشراء">
+                          مشترياته
+                        </Link>
+                        <Link href={`/treasury?supplier=${supplier.id}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100" title="حركات الخزينة">
+                          حركاته في الخزينة
+                        </Link>
                         <button onClick={() => openDetails(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
                           <Eye size={14} />{t("common.view")}
                         </button>
