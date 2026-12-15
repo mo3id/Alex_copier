@@ -376,7 +376,6 @@ export default function ReturnsPage() {
     const reversed = returns.filter((i) => i.status === "REVERSED");
     const reversedValue = reversed.reduce((sum, i) => sum + Number(i.total || 0), 0);
     return {
-      allCount: returns.length,
       approvedCount: approved.length,
       rejectedCount: rejected.length,
       reversedCount: reversed.length,
@@ -572,8 +571,8 @@ export default function ReturnsPage() {
         columns={6}
         stats={[
           // Every row in the table is counted exactly once across these cards:
-          // approved + rejected + reversed = total.
-          { label: t("returns.totalReturns"), value: totals.allCount.toLocaleString("ar-EG"), icon: <Undo2 size={18} />, tone: "violet" },
+          // approved + rejected + reversed = the rows below.
+          { label: t("returns.totalReturns"), value: totals.approvedCount.toLocaleString("ar-EG"), icon: <Undo2 size={18} />, tone: "violet" },
           { label: t("returns.salesReturns"), value: totals.saleReturns.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "green" },
           { label: t("returns.purchaseReturns"), value: totals.purchaseReturns.toLocaleString("ar-EG"), icon: <Ban size={18} />, tone: "rose" },
           { label: t("returns.approvedValue"), value: `${totals.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <RotateCcw size={18} />, tone: "amber" },
