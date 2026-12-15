@@ -1400,6 +1400,79 @@ async function softDeleteSingleTreasuryTransaction(
   return updated;
 }
 
+/**
+ * A reversal and the voucher it undoes are one unit that nets to zero.
+ * Deleting the pair leaves every balance exactly where it was, so it is safe
+ * even though each half is individually immutable. Without this, a voucher
+ * that had been reversed once could never be removed, and any supplier,
+ * customer or product it pointed at stayed undeletable forever.
+ */
+async function softDeleteReversalPair(
+  tx: PrismaTx,
+  first: { id: string; treasuryId: string; companyId: string; amount: number; direction: string; status: string; voucherNumber: string | null; description: string | null },
+  second: { id: string; treasuryId: string; companyId: string; amount: number; direction: string; status: string; voucherNumber: string | null; description: string | null },
+  actorId: string,
+  reason: string,
+) {
+  const netsToZero =
+    Math.abs(Number(first.amount) - Number(second.amount)) < 0.005 && first.direction !== second.direction;
+  if (!netsToZero) {
+    throw new TreasuryError(
+      "السند الأصلي والسند العكسي غير متطابقين في المبلغ أو الاتجاه، فلا يمكن حذفهما كوحدة واحدة.",
+      "REVERSAL_PAIR_MISMATCH",
+      409,
+    );
+  }
+  if (first.treasuryId !== second.treasuryId) {
+    // A reversal is always written in the same treasury as the voucher it
+    // undoes. If a pair ever spans two treasuries, removing it would move both
+    // stored balances, so refuse instead of guessing.
+    throw new TreasuryError(
+      "السند الأصلي والسند العكسي في خزينتين مختلفتين، فلا يمكن حذفهما كوحدة واحدة. احذف كل سند من شاشته.",
+      "REVERSAL_PAIR_SPLIT_TREASURY",
+      409,
+    );
+  }
+  for (const row of [first, second]) {
+    await lockTreasuryTransaction(tx, row.id);
+    const fresh = await tx.treasuryTransaction.findUnique({ where: { id: row.id } });
+    if (!fresh || fresh.isDeleted) {
+      throw new TreasuryError("لا يمكن حذف حركة محذوفة", "TX_DELETED", 409);
+    }
+    await tx.treasuryTransaction.update({
+      where: { id: row.id },
+      data: {
+        isDeleted: true,
+        deletedAt: new Date(),
+        deletedBy: actorId,
+        deleteReason: reason,
+        status: "CANCELLED",
+      },
+    });
+    await writeTreasuryAudit(tx, {
+      transactionId: row.id,
+      companyId: row.companyId,
+      action: "DELETE",
+      actorId,
+      reason,
+      oldValues: {
+        status: row.status,
+        amount: row.amount,
+        treasuryId: row.treasuryId,
+        direction: row.direction,
+        description: row.description,
+        deletedAs: "REVERSAL_PAIR",
+      },
+      newValues: { status: "CANCELLED", isDeleted: true },
+    });
+  }
+  // The two rows cancel out (+amount and -amount in the same treasury), so the
+  // stored balance is already correct once both are gone; only the running
+  // balanceAfter labels need recalculating.
+  await recomputeTreasuryBalanceAfter(tx, first.treasuryId);
+  return tx.treasuryTransaction.findUnique({ where: { id: first.id } });
+}
+
 export async function softDeleteTreasuryTransaction(
   tx: PrismaTx,
   transactionId: string,
@@ -1409,6 +1482,19 @@ export async function softDeleteTreasuryTransaction(
   if (!reason?.trim()) throw new TreasuryError("سبب الحذف مطلوب", "DELETE_REASON_REQUIRED", 400);
   const trimmedReason = reason.trim();
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
+  if (!original) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
+  if (original.isDeleted) throw new TreasuryError("لا يمكن حذف حركة محذوفة", "TX_DELETED", 409);
+
+  const counterpart = original.reversedTransactionId
+    ? await tx.treasuryTransaction.findUnique({ where: { id: original.reversedTransactionId } })
+    : await tx.treasuryTransaction.findFirst({
+        where: { reversedTransactionId: transactionId, isDeleted: false },
+      });
+  if (counterpart) {
+    const [first, second] = original.reversedTransactionId ? [counterpart, original] : [original, counterpart];
+    return softDeleteReversalPair(tx, first, second, actorId, trimmedReason);
+  }
+
   assertTreasuryTxMutable(original, "حذف");
 
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {

@@ -1,6 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { archivedBecauseUsedMessage, customerUsage } from "@/lib/record-usage";
 import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
@@ -281,20 +282,25 @@ async function DELETE__raw(
         blocked: machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount + treasuryCount > 0,
       });
     }
-    if (treasuryCount > 0) {
-      const liveTotal = liveVouchers.reduce((sum, v) => sum + Number(v.amount || 0), 0);
+    // A customer that still carries live records is archived, not refused: the
+    // row leaves every list and its name is free again, while the history stays
+    // readable. Refusing outright left people unable to remove a customer they
+    // had just created by mistake.
+    const usage = await customerUsage(id);
+    if (usage.live > 0) {
+      const archived = await prisma.customer.update({
+        where: { id },
+        data: { isActive: false },
+      });
       return NextResponse.json(
         {
-          error: `لا يمكن حذف العميل لأنه مرتبط بـ ${treasuryCount} سند خزينة نشط (بإجمالي ${liveTotal.toLocaleString("ar-EG")} ج.م) — راجع سندات العميل أولاً`,
-          code: "CUSTOMER_HAS_VOUCHERS",
+          archived: true,
+          customer: archived,
+          message: archivedBecauseUsedMessage("العميل", usage),
+          code: "CUSTOMER_ARCHIVED",
+          usage: usage.details,
         },
-        { status: 409 },
-      );
-    }
-    if (machinesCount + requestsCount + contractsCount + salesOrdersCount + settlementsCount > 0) {
-      return NextResponse.json(
-        { error: "لا يمكن حذف عميل مرتبط بماكينات أو عقود أو طلبات صيانة أو أوامر بيع أو تسوية", code: "CUSTOMER_IN_USE" },
-        { status: 409 },
+        { status: 200 },
       );
     }
 

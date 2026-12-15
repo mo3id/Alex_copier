@@ -7,6 +7,7 @@ import {
   findProductWithSameName,
   normalizeProductName,
 } from "@/lib/product-uniqueness";
+import { archivedBecauseUsedMessage, productUsage } from "@/lib/record-usage";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 
 const PRODUCT_TYPES = ["MACHINE", "SPARE_PART"];
@@ -235,30 +236,18 @@ async function DELETE__raw(
       return NextResponse.json({ error: "المنتج غير موجود", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
     }
 
-    const [
-      nonZeroInventory,
-      orderItemCount,
-      purchaseItemCount,
-      returnCount,
-      machineCount,
-      custodyCount,
-    ] = await Promise.all([
-      prisma.warehouseInventory.count({ where: { productId: id, quantity: { not: 0 } } }),
-      prisma.salesOrderItem.count({ where: { productId: id } }),
-      prisma.purchaseOrderItem.count({ where: { productId: id } }),
-      prisma.returnTransaction.count({ where: { productId: id } }),
-      prisma.machine.count({ where: { productId: id } }),
-      prisma.sparePartCustody.count({ where: { productId: id } }),
-    ]);
-
-    const referenced =
-      nonZeroInventory + orderItemCount + purchaseItemCount + returnCount + machineCount + custodyCount > 0;
-
-    if (referenced) {
-      // Soft-disable instead: history must stay intact for reports.
+    const usage = await productUsage(id);
+    if (usage.live > 0) {
+      // Soft-disable instead: history must stay intact for reports. Archived
+      // rows are excluded from the name-uniqueness rule, so the name is free.
       await prisma.product.update({ where: { id }, data: { isActive: false } });
       return NextResponse.json(
-        { message: "المنتج مستخدم في سجلات — تم أرشفته بدلًا من حذفه", archived: true },
+        {
+          message: archivedBecauseUsedMessage("المنتج", usage),
+          archived: true,
+          code: "PRODUCT_ARCHIVED",
+          usage: usage.details,
+        },
         { status: 200 },
       );
     }

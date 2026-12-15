@@ -425,7 +425,7 @@ export default function CustomersPage() {
         if (links.serviceRequests) parts.push(`${links.serviceRequests} طلب صيانة`);
         if (links.salesOrders) parts.push(`${links.salesOrders} فاتورة بيع`);
         if (links.settlements) parts.push(`${links.settlements} تسوية`);
-        if (parts.length) detail += `\nالعميل مرتبط بـ: ${parts.join("، ")}. لن يُسمح بالحذف قبل فك هذه الارتباطات.`;
+        if (parts.length) detail += `\nالعميل مرتبط بـ: ${parts.join("، ")}. سيتم أرشفته بدل حذفه، ولن يظهر في القوائم.`;
         if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += `\nرصيد العميل الحالي: ${Number(links.remainingDebt).toLocaleString("ar-EG")} ج.م.`;
       }
     } catch {
@@ -444,7 +444,9 @@ export default function CustomersPage() {
     setSelected(null);
     refresh();
     notifyDataChanged(["customers", "sales"]);
-    toastSuccess(t("common.deletedSuccessfully"));
+    // Archived rather than deleted when live records remain: show the server's
+    // reason so nobody believes the history disappeared.
+    toastSuccess(data?.archived && data?.message ? data.message : t("common.deletedSuccessfully"));
   };
 
   const setField = (field: string, value: string) => {

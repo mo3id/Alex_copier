@@ -1460,7 +1460,7 @@ export default function TreasuryPage() {
                               <RotateCcw className="h-4 w-4" />
                             </button>
                           )}
-                          {canDelete && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
+                          {canDelete && !tx.isDeleted && (
                             <button
                               type="button"
                               onClick={() => handleDeleteTx(tx)}
@@ -2527,7 +2527,9 @@ export default function TreasuryPage() {
               <button type="button" onClick={() => setDeleteTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
             </div>
             <p className="text-sm text-slate-600">
-              سيتم عكس الأثر المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً، مع حفظ السبب والمنفذ في سجل التدقيق.
+              {(deleteTx.isReversed || deleteTx.reversedTransactionId)
+                ? "هذا السند جزء من زوج عكسي: سيُحذف السند الأصلي والسند العكسي معًا كوحدة واحدة صافية أثرها صفر، فلن يتغيّر أي رصيد. سيُحفظ السبب والمنفذ في سجل التدقيق."
+                : "سيتم عكس الأثر المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً، مع حفظ السبب والمنفذ في سجل التدقيق."}
             </p>
             {deleteError && <div className="rounded-xl bg-rose-50 p-2.5 text-xs font-medium text-rose-700">{deleteError}</div>}
             <div>
