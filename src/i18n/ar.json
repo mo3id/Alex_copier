@@ -322,6 +322,8 @@
     "documentNumber": "رقم المرتجع",
     "salesReturns": "مرتجعات المبيعات",
     "purchaseReturns": "مرتجعات المشتريات",
+    "approvedValue": "قيمة المرتجعات المعتمدة",
+    "reversedReturns": "مرتجعة معكوسة",
     "rejectedReturns": "المرتجعات المرفوضة",
     "totalValue": "القيمة الإجمالية",
     "searchPlaceholder": "ابحث باسم العميل أو المنتج أو رقم الفاتورة...",

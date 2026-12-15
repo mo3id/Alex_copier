@@ -254,7 +254,7 @@ export default function Dashboard() {
         {
           key: "activeContracts",
           value: data.kpis.activeContracts,
-          href: "/contracts",
+          href: "/contracts?filter=active",
           color: "bg-purple-500",
         },
         {

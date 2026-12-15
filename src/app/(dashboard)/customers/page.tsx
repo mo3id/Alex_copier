@@ -667,7 +667,15 @@ export default function CustomersPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("customers.title")}{" "}
-            <span className="ms-1 text-sm font-medium text-gray-400" title={companyTabsTotal !== tabsAll ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}>({tabsAll})</span>
+            {/* With a company tab on, the heading counts that tab's rows, not the
+                whole customer list: the number beside the title has to match the
+                table under it. */}
+            <span
+              className="ms-1 text-sm font-medium text-gray-400"
+              title={companyTab ? "عدد العملاء في الشركة المختارة" : companyTabsTotal !== tabsAll ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}
+            >
+              ({companyTab ? total : tabsAll})
+            </span>
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -1197,7 +1205,11 @@ export default function CustomersPage() {
               <tbody className="divide-y divide-gray-200">
                 {paged.map((customer) => (
                   <tr key={customer.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => openDetails(customer.id)}>
-                    <td className="px-4 py-3 text-sm font-medium">{customer.name}</td>
+                    <td className="px-4 py-3 text-sm font-medium">
+                      <button onClick={() => openDetails(customer.id)} className="text-blue-700 hover:underline">
+                        {customer.name}
+                      </button>
+                    </td>
                     <td className="px-4 py-3 text-sm">{customer.phone || "—"}</td>
                     <td className="px-4 py-3 text-sm">
                       {(() => {
@@ -1277,6 +1289,7 @@ export default function CustomersPage() {
           onPageChange={setPage}
           totalItems={total}
           pageSize={PAGE_SIZE}
+          showSummaryWhenSinglePage
         />
       </div>
 

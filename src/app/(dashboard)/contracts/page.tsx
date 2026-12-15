@@ -3,7 +3,7 @@
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -53,6 +53,13 @@ const NOT_STARTED = "NOT_STARTED";
 function effectiveStatus(c: { status: string; startDate: string }): string {
   return c.status === "ACTIVE" && new Date(c.startDate).getTime() > Date.now() ? NOT_STARTED : c.status;
 }
+
+/** The quick filters a link can carry, in the words the tile uses. */
+const QUICK_FILTER_LABELS: Record<string, string> = {
+  active: "العقود النشطة",
+  expired: "منتهي ولسه نشط",
+  expiring: "تنتهي خلال ٣٠ يوم",
+};
 
 const STATUS_LABELS: Record<string, string> = {
   ACTIVE: "نشط",
@@ -176,6 +183,7 @@ export default function ContractsPage() {
   const PAGE_SIZE = 25;
   const searchParams = useSearchParams();
   const urlFilter = searchParams.get("filter") || "";
+  const router = useRouter();
 
   // Filters and paging live on the server: the page only ever holds one page of
   // contracts, so the list opens in seconds whatever the book size.
@@ -383,7 +391,7 @@ export default function ContractsPage() {
   };
 
   // The server already applied the filters, so what it returned is the page.
-  const hasActiveFilters = statusFilter !== "" || typeFilter !== "" || search !== "";
+  const hasActiveFilters = statusFilter !== "" || typeFilter !== "" || search !== "" || urlFilter !== "";
   const filtered = contracts;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -623,6 +631,21 @@ export default function ContractsPage() {
           <div className="w-full md:w-80 md:flex-none"><SearchInput value={search} onChange={setSearchInput} placeholder={t("contracts.searchPlaceholder")} /></div>
           <FilterSelect value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1); }} options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-40" />
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={CONTRACT_TYPE_OPTIONS} allLabel={`${t("contracts.typeFilter")} — ${t("common.all")}`} className="md:w-44" />
+          {/* A filter that arrived from a link has to be visible in the controls:
+              otherwise the status box reads «الكل» while the list is filtered. */}
+          {urlFilter && (
+            <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
+              {`الفلتر المطبّق: ${QUICK_FILTER_LABELS[urlFilter] || urlFilter}`}
+              <button
+                type="button"
+                onClick={() => router.replace("/contracts")}
+                className="text-blue-500 hover:text-blue-800"
+                aria-label={t("common.resetFilters")}
+              >
+                ×
+              </button>
+            </span>
+          )}
           {hasActiveFilters && (
             <button onClick={() => { setSearchInput(null); setStatusFilter(""); setTypeFilter(""); }} className="text-sm text-gray-500 hover:text-gray-700 underline">
               {t("common.resetFilters")}

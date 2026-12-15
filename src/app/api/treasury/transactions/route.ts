@@ -67,7 +67,8 @@ async function GET__raw(request: Request) {
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
   const includeDeleted = searchParams.get("includeDeleted") === "true";
-  const limit = Math.min(Number(searchParams.get("limit") || 100), 500);
+  const requestedLimit = Number(searchParams.get("pageSize") ?? searchParams.get("limit") ?? 100);
+  const limit = Math.min(Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.floor(requestedLimit) : 100, 500);
 
   const from = fromParam ? new Date(`${fromParam}T00:00:00.000`) : null;
   const to = toParam
@@ -125,22 +126,48 @@ async function GET__raw(request: Request) {
     ...(reversedOriginalIds.length ? { id: { notIn: reversedOriginalIds } } : {}),
   };
 
+  // Only the fields the treasury table and its edit dialog render. The row used
+  // to come back whole, with every id column and every timestamp, which made a
+  // 100-row page 154 KB of JSON.
+  const rowSelect = {
+    id: true,
+    voucherNumber: true,
+    companyId: true,
+    treasuryId: true,
+    direction: true,
+    voucherType: true,
+    status: true,
+    amount: true,
+    currency: true,
+    balanceAfter: true,
+    transactionDate: true,
+    description: true,
+    partyType: true,
+    reversedTransactionId: true,
+    employeePaymentKind: true,
+    isDeleted: true,
+    deleteReason: true,
+    deletedAt: true,
+    deletedBy: true,
+    editedAt: true,
+    editedBy: true,
+    treasury: { select: { id: true, name: true, code: true, type: true, currency: true } },
+    company: { select: { id: true, name: true, nameAr: true } },
+    customer: { select: { id: true, name: true } },
+    supplier: { select: { id: true, name: true } },
+    employee: { select: { id: true, code: true, fullName: true, fullNameAr: true } },
+    advance: { select: { id: true, amount: true, status: true } },
+    loan: { select: { id: true, totalAmount: true, status: true } },
+    investor: { select: { id: true, name: true } },
+    contract: { select: { id: true, contractNumber: true, contractType: true, value: true, amountPaid: true } },
+    expenseCategory: { select: { id: true, name: true } },
+    createdByUser: { select: { id: true, name: true } },
+  } as const;
+
   const [transactions, inAgg, outAgg] = await Promise.all([
     prisma.treasuryTransaction.findMany({
       where,
-      include: {
-        treasury: { select: { id: true, name: true, code: true, type: true, currency: true } },
-        company: { select: { id: true, name: true, nameAr: true } },
-        customer: { select: { id: true, name: true } },
-        supplier: { select: { id: true, name: true } },
-        employee: { select: { id: true, code: true, fullName: true, fullNameAr: true } },
-        advance: { select: { id: true, amount: true, status: true } },
-        loan: { select: { id: true, totalAmount: true, status: true } },
-        investor: { select: { id: true, name: true } },
-        contract: { select: { id: true, contractNumber: true, contractType: true, value: true, amountPaid: true } },
-        expenseCategory: { select: { id: true, name: true } },
-        createdByUser: { select: { id: true, name: true } },
-      },
+      select: rowSelect,
       orderBy: [{ createdAt: "desc" }],
       take: limit,
     }),

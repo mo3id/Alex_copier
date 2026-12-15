@@ -8,11 +8,24 @@ interface PaginationProps {
   onPageChange: (page: number) => void;
   totalItems?: number;
   pageSize?: number;
+  /** Keep the «عرض 1 - n من n» line when everything fits on one page. */
+  showSummaryWhenSinglePage?: boolean;
 }
 
-export default function Pagination({ currentPage, totalPages, onPageChange, totalItems, pageSize }: PaginationProps) {
+export default function Pagination({ currentPage, totalPages, onPageChange, totalItems, pageSize, showSummaryWhenSinglePage }: PaginationProps) {
   const { t } = useI18n();
-  if (totalPages <= 1) return null;
+  if (totalPages <= 1) {
+    // A filtered list that fits on one page still has to say how many rows it
+    // shows: without this the count vanished exactly when a filter was applied.
+    if (!showSummaryWhenSinglePage || totalItems == null || pageSize == null) return null;
+    return (
+      <div className="flex items-center mt-4 px-4 py-3 bg-white rounded-xl shadow-sm">
+        <span className="text-xs sm:text-sm text-gray-500 text-center">
+          {t("pagination.showing")} {totalItems === 0 ? 0 : 1} - {Math.min(totalItems, pageSize)} {t("pagination.of")} {totalItems}
+        </span>
+      </div>
+    );
+  }
 
   const pages: (number | "...")[] = [];
   if (totalPages <= 7) {

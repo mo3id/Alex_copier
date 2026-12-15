@@ -371,7 +371,21 @@ export default function ReturnsPage() {
     const purchaseReturns = approved.filter((i) => i.type === "PURCHASE_RETURN").length;
     const totalValue = approved.reduce((sum, i) => sum + Number(i.total || 0), 0);
     const rejectedValue = rejected.reduce((sum, i) => sum + Number(i.total || 0), 0);
-    return { approvedCount: approved.length, rejectedCount: rejected.length, saleReturns, purchaseReturns, totalValue, rejectedValue };
+    // A reversed return is neither approved nor rejected; without its own card it
+    // disappeared from every count while still sitting in the table.
+    const reversed = returns.filter((i) => i.status === "REVERSED");
+    const reversedValue = reversed.reduce((sum, i) => sum + Number(i.total || 0), 0);
+    return {
+      allCount: returns.length,
+      approvedCount: approved.length,
+      rejectedCount: rejected.length,
+      reversedCount: reversed.length,
+      saleReturns,
+      purchaseReturns,
+      totalValue,
+      rejectedValue,
+      reversedValue,
+    };
   }, [returns]);
 
   const formTotal = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0), 0);
@@ -555,13 +569,16 @@ export default function ReturnsPage() {
       </div>
 
       <StatsCards
-        columns={5}
+        columns={6}
         stats={[
-          { label: t("returns.totalReturns"), value: totals.approvedCount.toLocaleString("ar-EG"), icon: <Undo2 size={18} />, tone: "violet" },
+          // Every row in the table is counted exactly once across these cards:
+          // approved + rejected + reversed = total.
+          { label: t("returns.totalReturns"), value: totals.allCount.toLocaleString("ar-EG"), icon: <Undo2 size={18} />, tone: "violet" },
           { label: t("returns.salesReturns"), value: totals.saleReturns.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "green" },
           { label: t("returns.purchaseReturns"), value: totals.purchaseReturns.toLocaleString("ar-EG"), icon: <Ban size={18} />, tone: "rose" },
-          { label: t("returns.totalValue"), value: `${totals.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <RotateCcw size={18} />, tone: "amber" },
+          { label: t("returns.approvedValue"), value: `${totals.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <RotateCcw size={18} />, tone: "amber" },
           { label: t("returns.rejectedReturns"), value: `${totals.rejectedCount.toLocaleString("ar-EG")} (${totals.rejectedValue.toLocaleString("ar-EG")} ج.م)`, icon: <Ban size={18} />, tone: "slate" },
+          { label: t("returns.reversedReturns"), value: `${totals.reversedCount.toLocaleString("ar-EG")} (${totals.reversedValue.toLocaleString("ar-EG")} ج.م)`, icon: <Undo2 size={18} />, tone: "purple" },
         ]}
       />
 

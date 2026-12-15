@@ -36,7 +36,7 @@ async function GET__raw(request: Request) {
 
     const companiesWithFinance = await Promise.all(
       companies.map(async (company) => {
-        const [salesAgg, purchaseAgg, expenseAgg, salesReturnAgg, purchaseReturnAgg, settlementCount, salesCount, purchaseCount] = await Promise.all([
+        const [salesAgg, purchaseAgg, expenseAgg, salesReturnAgg, purchaseReturnAgg, settlementCount, salesCount, purchaseCount, purchaseShippingAgg] = await Promise.all([
           prisma.salesOrder.aggregate({
             where: { companyId: company.id },
             _sum: { total: true },
@@ -66,10 +66,18 @@ async function GET__raw(request: Request) {
           prisma.purchaseOrder.count({
             where: { companyId: company.id },
           }),
+          // The purchases page and its export count what the company owes:
+          // total + shippingCost. Summing `total` alone left the two pages
+          // 50 apart, so the shipping is summed here too.
+          prisma.purchaseOrder.aggregate({
+            where: { companyId: company.id },
+            _sum: { shippingCost: true },
+          }),
         ]);
 
         const totalSales = salesAgg._sum?.total ?? 0;
-        const totalPurchases = purchaseAgg._sum?.total ?? 0;
+        const purchaseShipping = purchaseShippingAgg._sum?.shippingCost ?? 0;
+        const totalPurchases = (purchaseAgg._sum?.total ?? 0) + purchaseShipping;
         const totalExpenses = expenseAgg._sum?.amount ?? 0;
         const salesReturns = salesReturnAgg._sum?.total ?? 0;
         const purchaseReturns = purchaseReturnAgg._sum?.total ?? 0;
@@ -81,6 +89,7 @@ async function GET__raw(request: Request) {
         return {
           ...company,
           totalSales,
+          purchaseShipping,
           totalPurchases,
           totalExpenses,
           salesReturns,
