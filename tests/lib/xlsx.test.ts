@@ -60,3 +60,14 @@ it("keeps a timestamp sortable and writes raw amounts without forced decimals", 
   expect(sheet).toContain('<c r="A2" s="4"><v>46361.5</v></c>');
   expect(sheet).toContain('<c r="B2"><v>1234.5</v></c>');
 });
+
+it("styles the header, filters data but not the last totals row, and preserves blank cell positions", () => {
+  const files = unzipSync(buildXlsx(["Name", "Phone", "Amount"], [["A", "", "0"], ["", "", ""], ["Total", "", "0"]], { hasTotalsRow: true }));
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+  const styles = strFromU8(files["xl/styles.xml"]);
+  expect(sheet).toContain('<autoFilter ref="A1:C2"/>');
+  expect(sheet).toContain('<c r="B2"/>');
+  expect(sheet).toContain('<c r="C2"><v>0</v></c>');
+  expect(sheet).not.toContain('<row r="4"');
+  expect(styles).toContain('<fgColor rgb="FF17476E"/>');
+});

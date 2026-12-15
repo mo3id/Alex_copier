@@ -2784,6 +2784,7 @@ export default function ComprehensivePayrollPage() {
                     { basic: 0, allowances: 0, overtime: 0, bonuses: 0, absLate: 0, penalties: 0, advLoans: 0, nextMonth: 0, insurance: 0, tax: 0, net: 0, remaining: 0 }
                   );
                   return {
+                    hasTotalsRow: true,
                     headers: [
                       t("hr.payroll.workbook.employee"),
                       t("hr.payroll.workbook.code"),

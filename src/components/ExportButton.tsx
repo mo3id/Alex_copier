@@ -13,6 +13,7 @@ export interface ExportPayload {
   columnTypes?: XlsxColumnType[];
   /** Worksheet name; defaults to the export filename. */
   sheetName?: string;
+  hasTotalsRow?: boolean;
 }
 
 interface ExportButtonProps {
@@ -39,6 +40,7 @@ export default function ExportButton({ filename, getExport, disabled, columnType
       exportRowsToXlsx(`${filename}-${dateTag}`, payload.headers, payload.rows, {
         columnTypes: payload.columnTypes ?? columnTypes,
         sheetName: payload.sheetName ?? filename,
+        hasTotalsRow: payload.hasTotalsRow,
       });
     } catch {
       // The page used to swallow this: the user clicked and nothing happened.
