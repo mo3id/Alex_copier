@@ -204,7 +204,9 @@ export default function SettlementsPage() {
       t("common.date"),
     ],
     rows: filtered.map((s) => [
-      s.settlementNumber,
+      // The table already hides the raw cuid behind a readable label; the
+      // workbook has to say the same thing instead of exporting the id.
+      formatSettlementRef(s.settlementNumber),
       s.company.name,
       s.direction === "SUBTRACTION" ? "طرح" : "إضافة",
       String(s.amount),
