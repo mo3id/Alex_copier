@@ -42,6 +42,16 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
   if (!open) return null;
 
   const columns = getColumns(entity);
+  const fileInputId = `import-file-${entity}`;
+
+  /** Errors carry the stored field key; show the label the template writes instead. */
+  const fieldLabel = (field?: string) => {
+    if (!field) return "";
+    const column = columns.find(
+      (c) => c.key === field || c.labelAr === field || c.labelEn === field
+    );
+    return column ? (locale === "en" ? column.labelEn : column.labelAr) : field;
+  };
 
   const downloadTemplate = () => {
     // The template has to be the file the page exports, so it carries the same
@@ -110,7 +120,7 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
     exportRowsToXlsx(
       `${entity}-import-errors-${new Date().toISOString().slice(0, 10)}`,
       [t("common.rowWord"), t("common.column"), t("common.importErrorReason")],
-      result.errors.map((err) => [String(err.row), err.field, err.message]),
+      result.errors.map((err) => [String(err.row), fieldLabel(err.field), err.message]),
       { columnTypes: ["number", "text", "text"], sheetName: t("common.importErrorsSheet") },
     );
   };
@@ -134,28 +144,49 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
           <thead className="bg-gray-50">
             <tr>
               <th className="px-2 py-1.5 text-start">{t("common.column")}</th>
-              <th className="px-2 py-1.5 text-start">{t("common.description")}</th>
               <th className="px-2 py-1.5 text-center">{t("common.required")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {columns.map((c) => (
               <tr key={c.key}>
-                <td className="px-2 py-1.5 font-mono">{c.key}</td>
-                <td className="px-2 py-1.5">{locale === "ar" ? c.labelAr : c.labelEn}</td>
+                {/* The label is the header the template writes, so the list and
+                    the file the user downloads name the same column. */}
+                <td className="px-2 py-1.5">
+                  <span className="font-medium">{locale === "en" ? c.labelEn : c.labelAr}</span>{" "}
+                  <span className="text-gray-400 font-mono text-[10px]" dir="ltr">
+                    ({c.key})
+                  </span>
+                </td>
                 <td className="px-2 py-1.5 text-center">{c.required ? "✓" : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".csv,text/csv,.txt,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-          className="block w-full text-sm border border-gray-300 rounded-lg p-2 cursor-pointer"
-        />
+        {/* The native input prints the browser's own "Choose File / No file
+            chosen" text, which is English chrome and cannot be relabelled. The
+            input stays in the DOM for the picker and its ref, and the visible
+            label and file name are ours, so both read Arabic. */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <label
+            htmlFor={fileInputId}
+            className="border border-gray-300 rounded-lg px-3 py-2 text-sm font-medium cursor-pointer hover:bg-gray-50"
+          >
+            {t("common.importChooseFile")}
+          </label>
+          <span className="text-sm text-gray-600 break-all">
+            {file ? file.name : t("common.importNoFileChosen")}
+          </span>
+          <input
+            id={fileInputId}
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,text/csv,.txt,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+            className="sr-only"
+          />
+        </div>
 
         <div className="mt-4 flex flex-wrap gap-2 justify-start">
           <button
@@ -230,7 +261,7 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                 <ul className="space-y-1 text-red-800 max-h-64 overflow-y-auto">
                   {errorRows.slice(0, PREVIEW_LIMIT).map((err, i) => (
                     <li key={i} dir={locale === "ar" ? "rtl" : "ltr"}>
-                      {`${t("common.rowWord")} ${err.row}${err.field ? ` (${err.field})` : ""}: ${err.message}`}
+                      {`${t("common.rowWord")} ${err.row}${err.field ? ` (${fieldLabel(err.field)})` : ""}: ${err.message}`}
                     </li>
                   ))}
                 </ul>

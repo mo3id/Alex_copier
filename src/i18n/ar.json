@@ -301,6 +301,8 @@
     "exporting": "جارٍ التصدير...",
     "unknownStatus": "حالة غير معروفة",
     "printFailed": "تعذّر تجهيز الطباعة. حاول مرة أخرى.",
+    "importChooseFile": "اختر ملفاً",
+    "importNoFileChosen": "لم يتم اختيار ملف",
     "importPreview": "معاينة الملف",
     "importRowsRead": "صفوف في الملف",
     "importRowsReady": "جاهزة للإضافة",

@@ -301,6 +301,8 @@
     "exporting": "Exporting...",
     "unknownStatus": "Unknown status",
     "printFailed": "Could not prepare the print document. Try again.",
+    "importChooseFile": "Choose a file",
+    "importNoFileChosen": "No file chosen",
     "importPreview": "Preview file",
     "importRowsRead": "Rows in file",
     "importRowsReady": "Ready to import",
