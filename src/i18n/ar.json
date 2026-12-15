@@ -297,7 +297,8 @@
     "openMenu": "فتح القائمة",
     "defaultUserName": "المستخدم",
     "exportFailed": "تعذر تصدير الملف. حاول مرة أخرى.",
-    "exporting": "جارٍ التصدير..."
+    "exporting": "جارٍ التصدير...",
+    "unknownStatus": "حالة غير معروفة"
   },
   "returns": {
     "title": "المرتجعات",
@@ -1977,7 +1978,8 @@
       "detailNationalId": "الرقم القومي:",
       "detailNotRegistered": "غير مسجل",
       "detailNotes": "ملاحظات:",
-      "codeInvalid": "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)"
+      "codeInvalid": "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)",
+      "badgeResigned": "مستقيل"
     },
     "attendance": {
       "loading": "جاري تحميل سجل البصمات والحضور...",
@@ -2160,7 +2162,8 @@
       "toastRejectFailed": "فشل عملية الرفض",
       "toastRejected": "تم رفض طلب الإجازة بنجاح",
       "toastRejectError": "حدث خطأ في الرفض",
-      "dateRangeInvalid": "تاريخ النهاية قبل تاريخ البداية"
+      "dateRangeInvalid": "تاريخ النهاية قبل تاريخ البداية",
+      "badgeCancelled": "ملغى"
     },
     "payroll": {
       "loading": "جاري تحميل كشوف الرواتب...",

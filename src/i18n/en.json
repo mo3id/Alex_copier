@@ -297,7 +297,8 @@
     "openMenu": "Open menu",
     "defaultUserName": "User",
     "exportFailed": "Could not export the file. Try again.",
-    "exporting": "Exporting..."
+    "exporting": "Exporting...",
+    "unknownStatus": "Unknown status"
   },
   "pagination": {
     "showing": "Showing",
@@ -1977,7 +1978,8 @@
       "detailNationalId": "National ID:",
       "detailNotRegistered": "Not registered",
       "detailNotes": "Notes:",
-      "codeInvalid": "Employee code must look like EMP-000 (for example EMP-042)"
+      "codeInvalid": "Employee code must look like EMP-000 (for example EMP-042)",
+      "badgeResigned": "Resigned"
     },
     "attendance": {
       "loading": "Loading attendance and fingerprints log...",
@@ -2160,7 +2162,8 @@
       "toastRejectFailed": "Failed to reject.",
       "toastRejected": "Leave request rejected successfully.",
       "toastRejectError": "An error occurred while rejecting.",
-      "dateRangeInvalid": "End date is before the start date"
+      "dateRangeInvalid": "End date is before the start date",
+      "badgeCancelled": "Cancelled"
     },
     "payroll": {
       "loading": "Loading payroll sheets and runs...",

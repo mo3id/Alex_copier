@@ -419,6 +419,11 @@ export default function LeavesPage() {
                           <XCircle size={14} className="shrink-0" /> {leaveStatusLabel(t, l.status)}
                         </span>
                       )}
+                      {l.status === "CANCELLED" && (
+                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">
+                          {leaveStatusLabel(t, l.status)}
+                        </span>
+                      )}
                     </td>
                     <td className="p-3 text-center">
                       {l.status === "PENDING" ? (
