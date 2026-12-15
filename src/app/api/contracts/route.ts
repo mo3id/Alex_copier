@@ -26,6 +26,7 @@ const SEARCHABLE_TYPE_LABELS: Record<string, string> = {
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
+const MAX_EXPORT_PAGE_SIZE = 1_000;
 
 /** The columns the contracts table renders — nothing else leaves the server. */
 const CONTRACT_LIST_SELECT = {
@@ -68,8 +69,9 @@ async function GET__raw(request?: Request) {
 
     // A caller that sends none of these still gets the whole list, the way every
     // other screen and the reports expect.
+    const forExport = params.get("export") === "1";
     const wantsPagedList =
-      params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "" || typeFilter !== "" || quickFilter !== "";
+      forExport || params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "" || typeFilter !== "" || quickFilter !== "";
 
     if (!wantsPagedList) {
       const contracts = await prisma.contract.findMany({
@@ -119,8 +121,26 @@ async function GET__raw(request?: Request) {
     const requestedSize = Number(params.get("pageSize"));
     const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1;
     const pageSize = Number.isFinite(requestedSize) && requestedSize > 0
-      ? Math.min(Math.floor(requestedSize), MAX_PAGE_SIZE)
+      ? Math.min(Math.floor(requestedSize), forExport ? MAX_EXPORT_PAGE_SIZE : MAX_PAGE_SIZE)
       : DEFAULT_PAGE_SIZE;
+
+    if (forExport) {
+      const [total, items] = await Promise.all([
+        prisma.contract.count({ where }),
+        prisma.contract.findMany({
+          where,
+          select: {
+            contractNumber: true, customer: { select: { name: true } }, contractType: true,
+            status: true, value: true, startDate: true, endDate: true,
+            _count: { select: { machines: true } },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ]);
+      return NextResponse.json({ items, total, page, pageSize });
+    }
 
     const activeWhere: Prisma.ContractWhereInput = { AND: [where, { status: "ACTIVE", startDate: { lte: now } }] };
     const [total, totals, items, activeCount, activeTotals, expiringCount] = await Promise.all([

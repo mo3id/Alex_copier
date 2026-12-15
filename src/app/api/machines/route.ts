@@ -8,6 +8,7 @@ import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
+const MAX_EXPORT_PAGE_SIZE = 1_000;
 
 /** The columns the machines table and its CSV export draw. */
 const MACHINE_LIST_SELECT = {
@@ -100,7 +101,8 @@ async function GET__raw(request?: Request) {
       return NextResponse.json(light);
     }
     const statusFilter = (params.get("status") ?? "").trim();
-    const wantsPagedList = params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "";
+    const forExport = params.get("export") === "1";
+    const wantsPagedList = forExport || params.has("page") || params.has("pageSize") || q !== "" || statusFilter !== "";
 
     if (!wantsPagedList) {
       const machines = await prisma.machine.findMany({
@@ -140,8 +142,26 @@ async function GET__raw(request?: Request) {
     const requestedSize = Number(params.get("pageSize"));
     const page = Number.isFinite(requestedPage) && requestedPage > 0 ? Math.floor(requestedPage) : 1;
     const pageSize = Number.isFinite(requestedSize) && requestedSize > 0
-      ? Math.min(Math.floor(requestedSize), MAX_PAGE_SIZE)
+      ? Math.min(Math.floor(requestedSize), forExport ? MAX_EXPORT_PAGE_SIZE : MAX_PAGE_SIZE)
       : DEFAULT_PAGE_SIZE;
+
+    if (forExport) {
+      const [total, items] = await Promise.all([
+        prisma.machine.count({ where }),
+        prisma.machine.findMany({
+          where,
+          select: {
+            serialNumber: true, manufacturer: true, model: true, deliveryBlack: true, deliveryColor: true,
+            isPrinter: true, isColor: true, currentStatus: true, purchasePrice: true, purchaseDate: true,
+            currentOwner: { select: { name: true } },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+      ]);
+      return NextResponse.json({ items, total, page, pageSize });
+    }
 
     // The cards above the table count the whole book, not the current filter.
     const [total, items, all, sold, inWarehouse, underMaintenance] = await Promise.all([
