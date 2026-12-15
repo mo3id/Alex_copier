@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
@@ -22,17 +22,62 @@ export default function ReportPrintButton({ title, filename, getRows, disabled }
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Rows | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const printRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasBusy = useRef(false);
 
   // Escape and a click on the backdrop both dismiss without doing anything:
   // only the buttons inside decide between printing and exporting.
   useEffect(() => {
     if (!pending) return;
+    // Land on the primary action, and keep Tab inside the dialog until it closes.
+    printRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setPending(null);
+      if (event.key === "Escape") {
+        setPending(null);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>("button");
+      if (!focusable || focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      // Focus can land on the page behind (clicking the heading or the backdrop
+      // text leaves body active), so pull it back before the wrap checks.
+      if (!dialogRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      // Closing returns the caret to the button that opened the dialog.
+      triggerRef.current?.focus();
+    };
   }, [pending]);
+
+  // The trigger is disabled while printing, so it cannot take focus during the
+  // close; restore it once the button is enabled again.
+  useEffect(() => {
+    if (busy) {
+      wasBusy.current = true;
+      return;
+    }
+    if (!wasBusy.current) return;
+    wasBusy.current = false;
+    const frame = window.requestAnimationFrame(() => triggerRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [busy]);
 
   const print = async (data: Rows) => {
     setBusy(true);
@@ -61,7 +106,7 @@ export default function ReportPrintButton({ title, filename, getRows, disabled }
 
   return (
     <>
-      <button type="button" disabled={disabled || busy} aria-busy={busy}
+      <button ref={triggerRef} type="button" disabled={disabled || busy} aria-busy={busy}
         className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         onClick={start}>
         <Printer size={15} /> {t("common.print")}
@@ -69,9 +114,9 @@ export default function ReportPrintButton({ title, filename, getRows, disabled }
 
       {pending && (
         <div role="dialog" aria-modal="true" aria-labelledby="report-print-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4"
           onClick={() => setPending(null)}>
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
+          <div ref={dialogRef} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" onClick={(event) => event.stopPropagation()}>
             <h2 id="report-print-title" className="text-base font-bold text-slate-900">
               {locale === "en" ? "Large report" : "تقرير كبير"}
             </h2>
@@ -89,7 +134,7 @@ export default function ReportPrintButton({ title, filename, getRows, disabled }
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 {locale === "en" ? "Download Excel" : "تنزيل Excel"}
               </button>
-              <button type="button" onClick={() => { const data = pending; setPending(null); void print(data); }}
+              <button ref={printRef} type="button" onClick={() => { const data = pending; setPending(null); void print(data); }}
                 className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">
                 {locale === "en" ? "Print" : "طباعة"}
               </button>
