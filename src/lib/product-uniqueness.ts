@@ -25,8 +25,11 @@ export async function findProductWithSameName(
 ): Promise<DuplicateProduct | null> {
   const wanted = normalizeProductName(name);
   if (!wanted) return null;
+  // Only active rows hold the name. An archived duplicate keeps its row for the
+  // history but must not stop the name being used again, which is also why the
+  // database index is partial on isActive.
   const candidates = await prisma.product.findMany({
-    where: { companyId, ...(excludeId ? { id: { not: excludeId } } : {}) },
+    where: { companyId, isActive: true, ...(excludeId ? { id: { not: excludeId } } : {}) },
     select: { id: true, name: true },
   });
   return candidates.find((candidate) => normalizeProductName(candidate.name) === wanted) ?? null;
