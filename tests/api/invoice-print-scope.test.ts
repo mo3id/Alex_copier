@@ -11,6 +11,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: db }));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: vi.fn(async () => auth.user),
   requirePageAccess: vi.fn(async () => auth.user),
+  requireAnyPage: vi.fn(async () => auth.user),
   requireAction: vi.fn(async () => auth.user),
 }));
 
