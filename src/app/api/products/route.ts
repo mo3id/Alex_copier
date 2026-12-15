@@ -2,6 +2,7 @@ import { parseMinStock } from "@/lib/stock-level";
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { duplicateProductMessage, findProductWithSameName } from "@/lib/product-uniqueness";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -117,6 +118,16 @@ async function POST__raw(request: Request) {
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
     if (!company) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
+    }
+
+    // The same rule the importer applies: one product name per company. A
+    // second row with the same name splits the stock and the history.
+    const duplicate = await findProductWithSameName(companyId, name);
+    if (duplicate) {
+      return NextResponse.json(
+        { error: duplicateProductMessage(name), code: "DUPLICATE_PRODUCT_NAME", productId: duplicate.id },
+        { status: 409 },
+      );
     }
 
     const prices = extractPrices(body);

@@ -2,6 +2,11 @@ import { parseMinStock } from "@/lib/stock-level";
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import {
+  duplicateProductMessage,
+  findProductWithSameName,
+  normalizeProductName,
+} from "@/lib/product-uniqueness";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 
 const PRODUCT_TYPES = ["MACHINE", "SPARE_PART"];
@@ -99,6 +104,24 @@ async function PUT__raw(
       }
       data.companyId = companyId;
     }
+    // Renaming (or moving a product to another company) must not create a
+    // second row with a name the target company already holds.
+    const effectiveName = typeof data.name === "string" ? data.name : existing.name;
+    const effectiveCompany = typeof data.companyId === "string" ? data.companyId : existing.companyId;
+    const nameChanged = normalizeProductName(effectiveName) !== normalizeProductName(existing.name);
+    const companyChanged = effectiveCompany !== existing.companyId;
+    // Only a name (or company) change can create a duplicate. Editing the price
+    // of a row that is already duplicated must stay possible, so it can be fixed.
+    if (nameChanged || companyChanged) {
+      const duplicate = await findProductWithSameName(effectiveCompany, effectiveName, id);
+      if (duplicate) {
+        return NextResponse.json(
+          { error: duplicateProductMessage(effectiveName), code: "DUPLICATE_PRODUCT_NAME", productId: duplicate.id },
+          { status: 409 },
+        );
+      }
+    }
+
     for (const field of ["description", "sku", "gs1Code", "egsCode"] as const) {
       if (field in body) {
         const value = body[field];
