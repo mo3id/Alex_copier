@@ -441,7 +441,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
 }
 
 export default function ComprehensivePayrollPage() {
-  const { dir, locale } = useI18n();
+  const { dir, locale, t } = useI18n();
   const confirmAction = useConfirm();
   const { canAct } = usePermissions();
   const canDeleteRun = canAct("hrPayroll", "delete");
@@ -2785,20 +2785,20 @@ export default function ComprehensivePayrollPage() {
                   );
                   return {
                     headers: [
-                      "الموظف",
-                      "الكود",
-                      "الأساسي",
-                      "البدلات",
-                      "الإضافي",
-                      "الحوافز",
-                      "غياب/تأخير",
-                      "جزاءات",
-                      "السلف",
-                      "مجدول للشهر القادم",
-                      "التأمين",
-                      "الضريبة",
-                      "الصافي",
-                      "المتبقي سلف بعد الشهر",
+                      t("hr.payroll.workbook.employee"),
+                      t("hr.payroll.workbook.code"),
+                      t("hr.payroll.workbook.basic"),
+                      t("hr.payroll.workbook.allowances"),
+                      t("hr.payroll.workbook.overtime"),
+                      t("hr.payroll.workbook.bonuses"),
+                      t("hr.payroll.workbook.absenceLate"),
+                      t("hr.payroll.workbook.penalties"),
+                      t("hr.payroll.workbook.advances"),
+                      t("hr.payroll.workbook.scheduledNextMonth"),
+                      t("hr.payroll.workbook.insurance"),
+                      t("hr.payroll.workbook.tax"),
+                      t("hr.payroll.workbook.net"),
+                      t("hr.payroll.workbook.remainingAdvances"),
                     ],
                     columnTypes: ["text", "text", "number", "number", "number", "number", "number", "number", "number", "number", "number", "number", "number", "number"],
                     rows: [
@@ -2819,7 +2819,7 @@ export default function ComprehensivePayrollPage() {
                         String(num(item.remainingAdvanceLoanBalance)),
                       ]),
                       [
-                        `الإجمالي (${items.length})`,
+                        `${t("hr.payroll.workbook.total")} (${items.length})`,
                         "",
                         String(totals.basic),
                         String(totals.allowances),

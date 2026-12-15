@@ -1209,7 +1209,19 @@
     "reportsOverview": "نظرة عامة",
     "compatibleCount": "عدد الأجهزة المتوافقة",
     "distributionCycles": "عدد دورات التوزيع",
-    "item": "البند"
+    "item": "البند",
+    "contractTypes": {
+      "MAINTENANCE": "صيانة",
+      "MAINTENANCE_ONLY": "صيانة فقط",
+      "MAINTENANCE_AND_PARTS": "صيانة وقطع غيار",
+      "MAINTENANCE_AND_PRINTING": "صيانة وطباعة",
+      "RENTAL": "إيجار",
+      "VISIT": "زيارة",
+      "ARCHIVE": "أرشيف",
+      "WARRANTY": "ضمان",
+      "CONTRACT_REQUIRED": "مطلوب عقد",
+      "PENDING": "قيد الانتظار"
+    }
   },
   "users": {
     "title": "المستخدمون"
@@ -2216,7 +2228,24 @@
       "roleThDeductions": "إجمالي الخصم",
       "roleThNet": "الصافي",
       "dayWord": "يوم",
-      "toastDetailsFailed": "فشل تحميل تفاصيل مفردات الرواتب"
+      "toastDetailsFailed": "فشل تحميل تفاصيل مفردات الرواتب",
+      "workbook": {
+        "employee": "الموظف",
+        "code": "الكود",
+        "basic": "الأساسي",
+        "allowances": "البدلات",
+        "overtime": "الإضافي",
+        "bonuses": "الحوافز",
+        "absenceLate": "غياب/تأخير",
+        "penalties": "جزاءات",
+        "advances": "السلف",
+        "scheduledNextMonth": "مجدول للشهر القادم",
+        "insurance": "التأمين",
+        "tax": "الضريبة",
+        "net": "الصافي",
+        "remainingAdvances": "المتبقي سلف بعد الشهر",
+        "total": "الإجمالي"
+      }
     }
   },
   "statuses": {

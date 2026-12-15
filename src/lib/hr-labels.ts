@@ -6,16 +6,25 @@
  */
 
 /** Employee work status -> i18n key under `hr.employees`. */
-export const EMPLOYEE_STATUS_LABELS: Record<string, string> = {
-  ACTIVE: "hr.employees.statusActive",
-  ON_LEAVE: "hr.employees.statusOnLeave",
-  SUSPENDED: "hr.employees.statusSuspended",
-  TERMINATED: "hr.employees.statusTerminated",
+const EMPLOYEE_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: "hr.employees.badgeActive",
+  ON_LEAVE: "hr.employees.badgeOnLeave",
+  SUSPENDED: "hr.employees.badgeSuspended",
+  TERMINATED: "hr.employees.badgeTerminated",
 };
 
 /** Leave request status -> i18n key under `hr.leaves`. */
-export const LEAVE_STATUS_LABELS: Record<string, string> = {
-  PENDING: "hr.leaves.statPending",
-  APPROVED: "hr.leaves.statApproved",
-  REJECTED: "hr.leaves.statRejected",
+const LEAVE_STATUS_LABELS: Record<string, string> = {
+  PENDING: "hr.leaves.badgePending",
+  APPROVED: "hr.leaves.badgeApproved",
+  REJECTED: "hr.leaves.badgeRejected",
 };
+
+export function employeeStatusLabel(t: (key: string) => string, status: string): string {
+  return t(EMPLOYEE_STATUS_LABELS[status] ?? "hr.employees.badgeTerminated");
+}
+
+export function leaveStatusLabel(t: (key: string) => string, status: string): string {
+  const key = LEAVE_STATUS_LABELS[status];
+  return key ? t(key) : status;
+}

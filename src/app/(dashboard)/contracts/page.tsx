@@ -392,12 +392,16 @@ export default function ContractsPage() {
     const exportPageSize = 100;
     for (let index = 0; index < 100; index += 1) {
       const res = await fetch(buildContractsUrl(index + 1, exportPageSize), { cache: "no-store" });
-      const body = (await res.json().catch(() => null)) as { items?: Contract[]; total?: number } | null;
-      const items = Array.isArray(body?.items) ? body.items : [];
-      rows.push(...items);
-      if (items.length < exportPageSize || rows.length >= (body?.total ?? rows.length)) break;
+      if (!res.ok) throw new Error(`Contract export request failed (${res.status})`);
+      const body = (await res.json()) as { items?: Contract[]; total?: number } | null;
+      if (!body || !Array.isArray(body.items) || typeof body.total !== "number" || !Number.isSafeInteger(body.total) || body.total < 0) {
+        throw new Error("Invalid contract export response");
+      }
+      rows.push(...body.items);
+      if (rows.length >= body.total) return exportRows(rows);
+      if (body.items.length === 0) throw new Error("Incomplete contract export response");
     }
-    return exportRows(rows);
+    throw new Error("Contract export exceeded its page limit");
   };
 
   const exportRows = (filtered: Contract[]) => ({
@@ -623,7 +627,7 @@ export default function ContractsPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="contracts" getExport={exportContracts} disabled={total === 0} />
+            <ExportButton filename="contracts" columnTypes={["text", "text", "text", "text", "number", "date", "date", "number"]} getExport={exportContracts} disabled={total === 0} />
           </div>
         </div>
         {loading ? (

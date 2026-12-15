@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition, useMemo, Suspense } from "react";
 import { formatNumberByLocale } from "@/lib/format-number";
-import { EMPLOYEE_STATUS_LABELS } from "@/lib/hr-labels";
+import { employeeStatusLabel } from "@/lib/hr-labels";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import { useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -345,7 +345,7 @@ function EmployeesContent() {
                 e.fingerprintId || "",
                 e.JobTitle?.titleAr || e.JobTitle?.title || "",
                 String(e.baseSalary || 0),
-                EMPLOYEE_STATUS_LABELS[e.status] ? t(EMPLOYEE_STATUS_LABELS[e.status]) : e.status,
+                employeeStatusLabel(t, e.status),
               ]),
             })}
           />
@@ -464,13 +464,7 @@ function EmployeesContent() {
                             : "bg-rose-100 text-rose-800"
                         }`}
                       >
-                        {emp.status === "ACTIVE"
-                          ? t("hr.employees.badgeActive")
-                          : emp.status === "ON_LEAVE"
-                          ? t("hr.employees.badgeOnLeave")
-                          : emp.status === "SUSPENDED"
-                          ? t("hr.employees.badgeSuspended")
-                          : t("hr.employees.badgeTerminated")}
+                        {employeeStatusLabel(t, emp.status)}
                       </span>
                     </td>
                     <td className="p-3 text-center">

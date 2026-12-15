@@ -30,6 +30,12 @@ const CONTRACT_TYPES = [
   "PENDING",
 ];
 
+function contractTypeText(t: (key: string) => string, type: string): string {
+  const key = `reports.contractTypes.${type}`;
+  const label = t(key);
+  return label === key ? type : label;
+}
+
 export default function ContractProfitabilityPage() {
   const { t, locale } = useI18n();
 
@@ -38,7 +44,7 @@ export default function ContractProfitabilityPage() {
       { key: "contractNumber", header: t("reports.contractNumber"), render: (r) => r.contractNumber, exportValue: (r) => r.contractNumber },
       { key: "customer", header: t("reports.customer"), render: (r) => r.customer, exportValue: (r) => r.customer },
       { key: "company", header: t("common.company"), render: (r) => r.company || "—", exportValue: (r) => r.company || "" },
-      { key: "contractType", header: t("reports.type"), render: (r) => r.contractType, exportValue: (r) => r.contractType },
+      { key: "contractType", header: t("reports.type"), render: (r) => contractTypeText(t, r.contractType), exportValue: (r) => contractTypeText(t, r.contractType) },
       { key: "value", header: t("reports.value"), align: "end", render: (r) => moneyFormatter(r.value, locale), exportValue: (r) => r.value },
       { key: "estimatedProfit", header: t("reports.estimatedProfit"), align: "end", render: (r) => moneyFormatter(r.estimatedProfit, locale), exportValue: (r) => r.estimatedProfit },
       {
@@ -53,7 +59,7 @@ export default function ContractProfitabilityPage() {
         key: "status",
         header: t("reports.status"),
         render: (r) => <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusClass(r.status)}`}>{statusText(t, r.status)}</span>,
-        exportValue: (r) => r.status,
+        exportValue: (r) => statusText(t, r.status),
       },
     ],
     [t, locale],

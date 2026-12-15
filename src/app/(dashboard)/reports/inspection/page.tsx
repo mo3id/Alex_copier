@@ -34,7 +34,7 @@ export default function MachineInspectionPage() {
         key: "currentStatus",
         header: t("reports.currentStatus"),
         render: (r) => <span className={`rounded-full px-2 py-1 text-xs font-medium ${statusClass(r.currentStatus)}`}>{statusText(t, r.currentStatus)}</span>,
-        exportValue: (r) => r.currentStatus,
+        exportValue: (r) => statusText(t, r.currentStatus),
       },
     ],
     [t],

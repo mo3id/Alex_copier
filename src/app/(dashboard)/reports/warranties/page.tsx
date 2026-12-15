@@ -14,6 +14,10 @@ interface Row {
   isExpiringSoon: boolean;
 }
 
+function warrantyStateKey(row: Row): string {
+  return row.daysLeft < 0 ? "reports.expired" : row.isExpiringSoon ? "reports.expiringSoon" : "reports.valid";
+}
+
 export default function ExpiringWarrantiesPage() {
   const { t, locale } = useI18n();
 
@@ -34,13 +38,13 @@ export default function ExpiringWarrantiesPage() {
         header: t("reports.status"),
         render: (r) =>
           r.daysLeft < 0 ? (
-            <span className="rounded-full bg-rose-100 px-2 py-1 text-xs font-medium text-rose-700">{t("reports.expired")}</span>
+            <span className="rounded-full bg-rose-100 px-2 py-1 text-xs font-medium text-rose-700">{t(warrantyStateKey(r))}</span>
           ) : r.isExpiringSoon ? (
-            <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700">{t("reports.expiringSoon")}</span>
+            <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700">{t(warrantyStateKey(r))}</span>
           ) : (
-            <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{t("reports.valid")}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{t(warrantyStateKey(r))}</span>
           ),
-        exportValue: (r) => (r.daysLeft < 0 ? "EXPIRED" : r.isExpiringSoon ? "EXPIRING_SOON" : "VALID"),
+        exportValue: (r) => t(warrantyStateKey(r)),
       },
     ],
     [t, locale],

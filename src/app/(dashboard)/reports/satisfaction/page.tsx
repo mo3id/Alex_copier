@@ -55,10 +55,10 @@ export default function CustomerSatisfactionPage() {
   }, []);
 
   const cards = [
-    { label: t("reports.averageRatings"), value: `★ ${numberFormatter(Math.round(summary.averageRating * 10) / 10, locale)}`, accent: "bg-blue-50 text-blue-700" },
-    { label: t("reports.ratedRequests"), value: numberFormatter(summary.ratedRequests, locale), accent: "bg-violet-50 text-violet-700" },
-    { label: t("reports.totalRequests"), value: numberFormatter(summary.totalRequests, locale), accent: "bg-slate-50 text-slate-700" },
-    { label: t("reports.openRequests"), value: numberFormatter(summary.openRequests, locale), accent: "bg-amber-50 text-amber-700" },
+    { label: t("reports.averageRatings"), value: Math.round(summary.averageRating * 10) / 10, star: true, accent: "bg-blue-50 text-blue-700" },
+    { label: t("reports.ratedRequests"), value: summary.ratedRequests, accent: "bg-violet-50 text-violet-700" },
+    { label: t("reports.totalRequests"), value: summary.totalRequests, accent: "bg-slate-50 text-slate-700" },
+    { label: t("reports.openRequests"), value: summary.openRequests, accent: "bg-amber-50 text-amber-700" },
   ];
 
   const getExport = useCallback(
@@ -90,7 +90,7 @@ export default function CustomerSatisfactionPage() {
           {cards.map((card) => (
             <div key={card.label} className={`rounded-2xl border border-slate-200 p-4 shadow-sm ${card.accent}`}>
               <div className="text-xs font-medium opacity-80">{card.label}</div>
-              <div className="mt-2 text-xl font-bold sm:text-2xl">{card.value}</div>
+              <div className="mt-2 text-xl font-bold sm:text-2xl">{card.star ? "★ " : ""}{numberFormatter(card.value, locale)}</div>
             </div>
           ))}
         </div>

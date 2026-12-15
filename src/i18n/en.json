@@ -1216,7 +1216,19 @@
     "reportsOverview": "Overview",
     "compatibleCount": "Compatible machines (count)",
     "distributionCycles": "Distribution cycles",
-    "item": "Item"
+    "item": "Item",
+    "contractTypes": {
+      "MAINTENANCE": "Maintenance",
+      "MAINTENANCE_ONLY": "Maintenance only",
+      "MAINTENANCE_AND_PARTS": "Maintenance and parts",
+      "MAINTENANCE_AND_PRINTING": "Maintenance and printing",
+      "RENTAL": "Rental",
+      "VISIT": "Visit",
+      "ARCHIVE": "Archive",
+      "WARRANTY": "Warranty",
+      "CONTRACT_REQUIRED": "Contract required",
+      "PENDING": "Pending"
+    }
   },
   "users": {
     "title": "Users"
@@ -2216,7 +2228,24 @@
       "roleThDeductions": "Total Deductions",
       "roleThNet": "Net",
       "dayWord": "day",
-      "toastDetailsFailed": "Failed to load payroll item details."
+      "toastDetailsFailed": "Failed to load payroll item details.",
+      "workbook": {
+        "employee": "Employee",
+        "code": "Code",
+        "basic": "Basic salary",
+        "allowances": "Allowances",
+        "overtime": "Overtime",
+        "bonuses": "Bonuses",
+        "absenceLate": "Absence / lateness",
+        "penalties": "Penalties",
+        "advances": "Advances",
+        "scheduledNextMonth": "Scheduled next month",
+        "insurance": "Insurance",
+        "tax": "Tax",
+        "net": "Net pay",
+        "remainingAdvances": "Remaining advances after month",
+        "total": "Total"
+      }
     }
   },
   "statuses": {

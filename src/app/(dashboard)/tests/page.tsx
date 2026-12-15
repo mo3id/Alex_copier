@@ -28,7 +28,7 @@ import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
-import { formatEgyptDateISO } from "@/lib/datetime";
+import { formatEgyptDateTimeISO } from "@/lib/datetime";
 
 const PAGE_SIZE = 15;
 
@@ -616,6 +616,7 @@ export default function CopierTestsPage() {
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <ExportButton
               filename={t("copierTests.exportFilename")}
+              columnTypes={["datetime", "text", "text", "text", "number", "number", "text", "text", "number", "text", "text", "text"]}
               disabled={rows.length === 0}
               getExport={() => ({
                 headers: [
@@ -633,7 +634,7 @@ export default function CopierTestsPage() {
                   t("copierTests.image"),
                 ],
                 rows: rows.map((r) => [
-                  formatEgyptDateISO(r.testDate ?? r.createdAt),
+                  formatEgyptDateTimeISO(r.testDate ?? r.createdAt),
                   r.customer?.name ?? "",
                   r.engineer?.name ?? "",
                   r.machine?.serialNumber ?? "",
