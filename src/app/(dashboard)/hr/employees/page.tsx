@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition, useMemo, Suspense } from "react";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { EMPLOYEE_STATUS_LABELS } from "@/lib/hr-labels";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import { useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -344,7 +345,7 @@ function EmployeesContent() {
                 e.fingerprintId || "",
                 e.JobTitle?.titleAr || e.JobTitle?.title || "",
                 String(e.baseSalary || 0),
-                e.status,
+                EMPLOYEE_STATUS_LABELS[e.status] ? t(EMPLOYEE_STATUS_LABELS[e.status]) : e.status,
               ]),
             })}
           />

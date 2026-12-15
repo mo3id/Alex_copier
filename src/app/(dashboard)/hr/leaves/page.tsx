@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, useTransition, useMemo } from "react";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { LEAVE_STATUS_LABELS } from "@/lib/hr-labels";
+import { formatEgyptDateISO } from "@/lib/datetime";
 import { useI18n } from "@/i18n/context";
 import { errorMessage } from "@/lib/prisma-errors";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -308,10 +310,10 @@ export default function LeavesPage() {
                 l.Employee?.code || "",
                 l.Employee?.fullNameAr || l.Employee?.fullName || "",
                 getLeaveTypeLabel(l.category),
-                new Date(l.startDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
-                new Date(l.endDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
+                formatEgyptDateISO(l.startDate),
+                formatEgyptDateISO(l.endDate),
                 String(l.daysCount),
-                l.status,
+                LEAVE_STATUS_LABELS[l.status] ? t(LEAVE_STATUS_LABELS[l.status]) : l.status,
               ]),
             })}
           />
