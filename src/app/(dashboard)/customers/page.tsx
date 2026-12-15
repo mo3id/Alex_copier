@@ -27,7 +27,6 @@ import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
-import { csvText } from "@/lib/csv";
 
 const safeNum = (v: unknown): number => {
   const n = Number(v);
@@ -315,7 +314,7 @@ export default function CustomersPage() {
     ],
     rows: filtered.map((c) => [
       c.name,
-      csvText(c.phone || ""),
+      c.phone || "",
       c.engineer?.name || "",
       c.email || "",
       c.city || "",
@@ -1162,7 +1161,7 @@ export default function CustomersPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="customers" getExport={exportCustomers} disabled={total === 0} />
+            <ExportButton filename="customers" columnTypes={["text", "text", "text", "text", "text", "text", "number", "number", "number", "text", "text"]} getExport={exportCustomers} disabled={total === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}
             </button>
