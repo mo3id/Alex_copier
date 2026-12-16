@@ -576,8 +576,10 @@ export default function CopierTestsPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-violet-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("copierTests.pageTitle")}
+            {/* The count is its own element with a separator inside the text, so it
+                never reads as part of the title («اختبارات العملاء١٧٬١٨٨»). */}
             <span className="ms-2 align-middle rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
-              {formatNum(total)}
+              {`· ${formatNum(total)}`}
             </span>
           </h1>
           <p className="mt-1 text-sm text-gray-500">{t("copierTests.subtitle")}</p>

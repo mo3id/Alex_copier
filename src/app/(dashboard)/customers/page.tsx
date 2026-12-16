@@ -406,7 +406,13 @@ export default function CustomersPage() {
       // of the table for a few seconds after the success toast.
       refresh();
       notifyDataChanged(["customers", "sales"]);
-      toastSuccess(t("common.savedSuccessfully"));
+      // Name the document so the user knows what was saved and where it went.
+      const savedName = data?.name || form.name || "";
+      toastSuccess(
+        savedName
+          ? `اتحفظ ${editingId ? "تعديل " : ""}العميل «${savedName}» — ظاهر دلوقتي في القائمة`
+          : t("common.savedSuccessfully"),
+      );
     } finally {
       setSaving(false);
     }
