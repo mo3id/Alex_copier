@@ -13,7 +13,7 @@ import CompanyTabs from "@/components/CompanyTabs";
 import FormModal from "@/components/FormModal";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
-import { CheckCircle2, Plus, Save, Trash2, Wallet, Clock3, BadgeCheck } from "lucide-react";
+import { CheckCircle2, Plus, Save, Trash2, Wallet, Clock3, BadgeCheck, Undo2 } from "lucide-react";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import ExportButton from "@/components/ExportButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -77,6 +77,10 @@ export default function SettlementsPage() {
   // The row had no way to open the settlement itself; this is that view.
   const [viewSettlement, setViewSettlement] = useState<Settlement | null>(null);
   const [viewLoading, setViewLoading] = useState(false);
+  // إلغاء التحقق: تسوية اتعملت غلط كانت بتقعد متحققة للأبد.
+  const [unverifyTarget, setUnverifyTarget] = useState<Settlement | null>(null);
+  const [unverifyReason, setUnverifyReason] = useState("");
+  const [unverifyBusy, setUnverifyBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -171,6 +175,34 @@ export default function SettlementsPage() {
     notifyDataChanged(["settlements", "treasury"]);
   };
 
+  const handleUnverify = async () => {
+    if (!unverifyTarget) return;
+    if (unverifyReason.trim().length < 3) {
+      toastError("اكتب سبب إلغاء التحقق الأول");
+      return;
+    }
+    setUnverifyBusy(true);
+    try {
+      const res = await fetch(`/api/settlements/${unverifyTarget.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unverify: true, reason: unverifyReason.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
+      toastSuccess("اتلغى التحقق ورجع أثر التسوية زي ما كان");
+      setUnverifyTarget(null);
+      setUnverifyReason("");
+      await refresh();
+      notifyDataChanged(["settlements", "customers", "treasury"]);
+    } finally {
+      setUnverifyBusy(false);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
     const res = await fetch(`/api/settlements/${id}`, { method: "DELETE" });
@@ -253,12 +285,19 @@ export default function SettlementsPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("settlements.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <CheckCircle2 size={18} />, tone: "sky" },
-          { label: t("settlements.stats.netAmount"), value: `${stats.netAmount.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: stats.netAmount >= 0 ? "emerald" : "rose" },
-          { label: t("settlements.stats.pending"), value: stats.pending.toLocaleString("ar-EG"), icon: <Clock3 size={18} />, tone: "amber" },
-          { label: t("settlements.stats.collected"), value: `${stats.collected.toLocaleString("ar-EG")} ج.م`, icon: <BadgeCheck size={18} />, tone: "green" },
+          { label: t("settlements.stats.total"), value: loading ? "…" : stats.total.toLocaleString("ar-EG"), icon: <CheckCircle2 size={18} />, tone: "sky" },
+          { label: t("settlements.stats.netAmount"), value: loading ? "…" : `${stats.netAmount.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: stats.netAmount >= 0 ? "emerald" : "rose" },
+          { label: t("settlements.stats.pending"), value: loading ? "…" : stats.pending.toLocaleString("ar-EG"), icon: <Clock3 size={18} />, tone: "amber" },
+          { label: t("settlements.stats.collected"), value: loading ? "…" : `${stats.collected.toLocaleString("ar-EG")} ج.م`, icon: <BadgeCheck size={18} />, tone: "green" },
         ]}
       />
+
+      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-700">
+        <span className="font-semibold text-slate-900">المصطلحات: </span>
+        «التحقق» = شخص تاني (غير اللي حصّل) يعتمد التسوية، وساعتها بتأثر على حساب العميل والخزينة ·
+        «بلا أثر في الخزينة · ترحيل» = التسوية معتمدة بس مافيش عليها حركة خزينة، والزرار بيسجّل الحركة ·
+        «إلغاء التحقق» = بيرجّع التسوية غير معتمدة ويرجّع رصيد العميل وحركة الخزينة زي ما كانوا.
+      </div>
 
       <FormModal open={showForm} onClose={() => setShowForm(false)} title={t("settlements.newSettlement")} wide>
         <form noValidate onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -437,7 +476,16 @@ export default function SettlementsPage() {
                           {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => handleVerify(s.id)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
                           {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={12} /></button>)}
                           {s.status === "VERIFIED" && s.verifier && (<span className="text-green-600 text-xs">{t("settlements.by")} {s.verifier.name}</span>)}
-                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && (<span className="text-xs text-slate-500">في الخزينة</span>)}
+                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && (<span className="text-xs text-slate-500" title="اتسجلت حركة في الخزينة بنفس المبلغ">في الخزينة</span>)}
+                          {s.status === "VERIFIED" && canVerify && (
+                            <button
+                              onClick={() => { setUnverifyTarget(s); setUnverifyReason(""); }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
+                              title="يرجّع التسوية غير متحقق منها، ويرجّع رصيد العميل وحركة الخزينة زي ما كانوا"
+                            >
+                              <Undo2 size={12} />إلغاء التحقق
+                            </button>
+                          )}
                           {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction === null && (
                             canVerify
                               ? (<button onClick={() => void handlePostToTreasury(s)} className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100" title="التسوية معتمدة بلا أثر في الخزينة">بلا أثر في الخزينة · ترحيل</button>)
@@ -469,6 +517,44 @@ export default function SettlementsPage() {
             <div><dt className="text-xs text-gray-500">التاريخ</dt><dd className="font-medium"><DateTimeCell value={viewSettlement.createdAt} /></dd></div>
             {viewLoading && <div className="text-xs text-gray-400">جارٍ تحميل التفاصيل…</div>}
           </dl>
+        )}
+      </FormModal>
+
+      <FormModal
+        open={Boolean(unverifyTarget)}
+        onClose={() => { if (!unverifyBusy) { setUnverifyTarget(null); setUnverifyReason(""); } }}
+        title={`إلغاء التحقق — ${unverifyTarget ? formatSettlementRef(unverifyTarget.settlementNumber) : ""}`}
+      >
+        {unverifyTarget && (
+          <div className="space-y-4 text-sm">
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+              التسوية هترجع «غير متحقق منها»، ورصيد العميل وحركة الخزينة (لو موجودة) هيرجعوا زي ما كانوا قبل التحقق.
+              بعد كده تقدر تعدّلها أو تحذفها.
+            </p>
+            <ul className="space-y-1 text-slate-700">
+              <li>المبلغ: <span className="font-bold">{formatNumberAr(unverifyTarget.amount)}</span></li>
+              <li>العميل: <span className="font-medium">{unverifyTarget.customer?.name || "—"}</span></li>
+              <li>الاتجاه: <span className="font-medium">{t(unverifyTarget.direction === "SUBTRACTION" ? "settlements.directionSubtraction" : "settlements.directionAddition")}</span></li>
+            </ul>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-slate-700">سبب إلغاء التحقق</label>
+              <textarea
+                value={unverifyReason}
+                onChange={(e) => setUnverifyReason(e.target.value)}
+                rows={3}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                placeholder="مثال: اتحسبت على العميل الغلط"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => { setUnverifyTarget(null); setUnverifyReason(""); }} disabled={unverifyBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
+                {t("common.cancel")}
+              </button>
+              <button type="button" onClick={() => void handleUnverify()} disabled={unverifyBusy} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
+                {unverifyBusy ? "جارٍ الإلغاء…" : "إلغاء التحقق"}
+              </button>
+            </div>
+          </div>
         )}
       </FormModal>
     </div>

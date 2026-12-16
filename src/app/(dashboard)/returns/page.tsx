@@ -629,6 +629,11 @@ export default function ReturnsPage() {
             />
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <ExportButton filename="returns" getExport={exportReturns} disabled={filteredReturns.length === 0} />
+            <span className="text-[11px] leading-4 text-gray-500" title="التصدير بيجيب كل حالات المرتجعات">
+              التصدير بيجيب كل الحالات
+              <br />
+              مش المعتمدة بس
+            </span>
           </div>
         </div>
 
