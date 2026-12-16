@@ -373,8 +373,10 @@
     "stats": {
       "total": "إجمالي الماكينات",
       "sold": "مباع",
+      "rented": "مؤجر",
       "inWarehouse": "في المستودع",
-      "underMaintenance": "تحت الصيانة أو الفحص"
+      "underMaintenance": "تحت الصيانة أو الفحص",
+      "scrapped": "مهمل"
     }
   },
   "replacement": {

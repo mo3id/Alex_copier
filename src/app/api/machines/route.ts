@@ -164,7 +164,7 @@ async function GET__raw(request?: Request) {
     }
 
     // The cards above the table count the whole book, not the current filter.
-    const [total, items, all, sold, inWarehouse, underMaintenance] = await Promise.all([
+    const [total, items, all, sold, rented, inWarehouse, underMaintenance, scrapped] = await Promise.all([
       prisma.machine.count({ where }),
       prisma.machine.findMany({
         where,
@@ -175,10 +175,12 @@ async function GET__raw(request?: Request) {
       }),
       prisma.machine.count({ where: scopeWhere }),
       prisma.machine.count({ where: { ...(scopeWhere ?? {}), currentStatus: "SOLD" } }),
+      prisma.machine.count({ where: { ...(scopeWhere ?? {}), currentStatus: "RENTED" } }),
       prisma.machine.count({ where: { ...(scopeWhere ?? {}), currentStatus: "IN_WAREHOUSE" } }),
       prisma.machine.count({
         where: { ...(scopeWhere ?? {}), currentStatus: { in: ["UNDER_MAINTENANCE", "UNDER_INSPECTION"] } },
       }),
+      prisma.machine.count({ where: { ...(scopeWhere ?? {}), currentStatus: "SCRAPPED" } }),
     ]);
 
     return NextResponse.json({
@@ -186,7 +188,8 @@ async function GET__raw(request?: Request) {
       total,
       page,
       pageSize,
-      stats: { total: all, sold, inWarehouse, underMaintenance },
+      // Every stored status has a card, so the cards add up to the total.
+      stats: { total: all, sold, rented, inWarehouse, underMaintenance, scrapped },
     });
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch machines" }, { status: 500 });

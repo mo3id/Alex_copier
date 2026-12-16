@@ -65,7 +65,7 @@ interface Company { id: string; name: string; }
 interface Engineer { id: string; name: string; email?: string | null; }
 interface SalesCategory { id: string; name: string; companyId: string; }
 interface Treasury { id: string; name: string; companyId: string | null; currentBalance?: number; }
-interface Product { id: string; name: string; companyId?: string; retailPrice?: number | null; wholesalePrice?: number | null; purchasePrice?: number | null; pricingTiers?: Record<string, number | null> | null; description?: string | null; brand?: string | null; condition?: string | null; }
+interface Product { id: string; name: string; companyId?: string; productType?: string | null; retailPrice?: number | null; wholesalePrice?: number | null; purchasePrice?: number | null; pricingTiers?: Record<string, number | null> | null; description?: string | null; brand?: string | null; condition?: string | null; }
 /**
  * A machine the customer handed over as part of the deal. It becomes a real
  * Product row, so the API returns it under `tradeInProduct` on the invoice
@@ -869,9 +869,29 @@ export default function SalesPage() {
       }
     }
 
+    // The type follows the products. A spare part can no longer be saved as a
+    // machine sale because the select was left on its default value.
+    const productTypes = new Set(
+      items
+        .map((item) => products.find((product) => product.id === item.productId)?.productType)
+        .filter((type): type is "MACHINE" | "SPARE_PART" => type === "MACHINE" || type === "SPARE_PART"),
+    );
+    const effectiveOrderType =
+      productTypes.size === 1 ? (productTypes.has("SPARE_PART") ? "SPARE_PART_SALE" : "MACHINE_SALE") : form.orderType;
+
+    // A line at zero is never a sale: stop it here, where the user can still fix
+    // it, instead of saving an invoice that reports nothing.
+    const zeroPriced = items.find((item) => item.productId && !(Number(item.unitPrice) > 0));
+    if (zeroPriced) {
+      const name = products.find((product) => product.id === zeroPriced.productId)?.name || "الصنف";
+      toastError(`سعر الوحدة للصنف «${name}» صفر. حدّد السعر قبل الحفظ.`);
+      return;
+    }
+
     const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate, defaultVatRate);
     const payload = {
       ...form,
+      orderType: effectiveOrderType,
       engineerId: form.engineerId || undefined,
       discount: parseFloat(form.discount) || 0,
       taxRate: safeTaxRate,
@@ -1450,7 +1470,16 @@ export default function SalesPage() {
                         <SelectWithAdd
                           label={t("sales.product")}
                           value={row.productId}
-                          onChange={(v) => updateItemRow(index, { productId: v, priceTier: row.priceTier || "newCustomer" })}
+                          onChange={(v) => {
+                            // The order type follows the product the user picked,
+                            // so a spare part never keeps «بيع جهاز».
+                            const picked = products.find((product) => product.id === v);
+                            if (picked) {
+                              const nextType = picked.productType === "SPARE_PART" ? "SPARE_PART_SALE" : "MACHINE_SALE";
+                              if (nextType !== form.orderType) setForm((prev) => ({ ...prev, orderType: nextType }));
+                            }
+                            updateItemRow(index, { productId: v, priceTier: row.priceTier || "newCustomer" });
+                          }}
                           options={rowProductOptions}
                           placeholder={form.companyId ? t("purchases.selectProduct") : t("sales.selectCompanyFirstShort")}
                           onCustomAdd={() => {
