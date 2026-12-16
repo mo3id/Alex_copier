@@ -1001,6 +1001,142 @@ export interface DisbursePayrollOptions {
  * time (employee insurance, tax, advance and loan recovery) are owed to
  * third parties and stay open as liabilities until they are remitted.
  */
+/**
+ * Cancels a payroll run: every effect the run put on the books is reversed and
+ * the run goes back to DRAFT so the month can be recalculated.
+ *
+ * Reversing means, in one transaction:
+ * - delete the accrual journal entry and the disbursement journal entry it posted;
+ * - give back the advance schedules it marked DEDUCTED (and fold back the split
+ *   remainder it pushed into the next month);
+ * - return advances and loan installments it consumed to their open state;
+ * - unlink the bonuses and penalties it pulled into payslips.
+ *
+ * The run itself is kept, as a draft, with an approval-log row carrying the
+ * reason — a payroll run is never erased.
+ */
+export async function cancelPayrollRun(runId: string, actorId: string, reason: string) {
+  const trimmedReason = (reason || "").trim();
+  if (trimmedReason.length < 3) {
+    throw new Error("سبب إلغاء كشف الرواتب مطلوب");
+  }
+
+  const run = await prisma.payrollRun.findUnique({
+    where: { id: runId },
+    include: { Period: true, Items: { select: { id: true, employeeId: true } } },
+  });
+  if (!run) throw new Error("كشف الرواتب غير موجود");
+
+  const nextMonth = run.Period.month === 12 ? 1 : run.Period.month + 1;
+  const nextYear = run.Period.month === 12 ? run.Period.year + 1 : run.Period.year;
+
+  return prisma.$transaction(async (tx) => {
+    // 1. The two journal entries this run posted.
+    for (const journalId of [run.journalEntryId, run.disbursementJournalEntryId]) {
+      if (!journalId) continue;
+      await tx.journalEntryItem.deleteMany({ where: { journalEntryId: journalId } }).catch(() => undefined);
+      await tx.journalEntry.delete({ where: { id: journalId } }).catch(() => undefined);
+    }
+
+    const itemIds = run.Items.map((item) => item.id);
+
+    // 2. Advance schedules taken by this run.
+    if (itemIds.length > 0) {
+      const deducted = await tx.employeeAdvanceSchedule.findMany({
+        where: { payrollItemId: { in: itemIds }, status: "DEDUCTED" },
+        select: { id: true, advanceId: true, amount: true, month: true, year: true },
+      });
+      for (const schedule of deducted) {
+        // When the schedule was split, the remainder was parked as a PENDING row
+        // for the following month. Fold it back so the advance is whole again.
+        const deferred = await tx.employeeAdvanceSchedule.findFirst({
+          where: {
+            advanceId: schedule.advanceId,
+            status: "PENDING",
+            month: nextMonth,
+            year: nextYear,
+          },
+          select: { id: true, amount: true },
+        });
+        if (deferred) {
+          await tx.employeeAdvanceSchedule.update({
+            where: { id: schedule.id },
+            data: { amount: Math.round((Number(schedule.amount) + Number(deferred.amount)) * 100) / 100 },
+          });
+          await tx.employeeAdvanceSchedule.delete({ where: { id: deferred.id } }).catch(() => undefined);
+        }
+        await tx.employeeAdvanceSchedule.update({
+          where: { id: schedule.id },
+          data: { status: "PENDING", payrollItemId: null },
+        });
+      }
+
+      // 3. Advances this run closed or started deducting go back to approved.
+      await tx.employeeAdvance.updateMany({
+        where: { payrollItemId: { in: itemIds } },
+        data: { status: "APPROVED", payrollItemId: null },
+      });
+
+      // 4. Loan installments this run marked paid.
+      const paidInstallments = await tx.loanInstallment.findMany({
+        where: { payrollItemId: { in: itemIds }, status: "PAID" },
+        select: { id: true, loanId: true },
+      });
+      await tx.loanInstallment.updateMany({
+        where: { payrollItemId: { in: itemIds }, status: "PAID" },
+        data: { status: "PENDING_PAY", paidDate: null, paidMonth: null, paidYear: null, payrollItemId: null },
+      });
+      for (const loanId of Array.from(new Set(paidInstallments.map((row) => row.loanId)))) {
+        const loan = await tx.employeeLoan.findUnique({ where: { id: loanId }, select: { id: true, status: true } });
+        if (loan && loan.status === "COMPLETED") {
+          await tx.employeeLoan.update({ where: { id: loanId }, data: { status: "APPROVED" } });
+        }
+      }
+
+      // 5. Bonuses and penalties pulled into payslips.
+      await tx.employeeBonus.updateMany({
+        where: { payrollItemId: { in: itemIds } },
+        data: { payrollItemId: null },
+      });
+      await tx.employeePenalty.updateMany({
+        where: { payrollItemId: { in: itemIds } },
+        data: { payrollItemId: null },
+      });
+    }
+
+    // 6. The run goes back to draft: kept, visible, and ready to recalculate.
+    const cancelled = await tx.payrollRun.update({
+      where: { id: runId },
+      data: {
+        status: "DRAFT",
+        approvedBy: null,
+        approvedAt: null,
+        lockedBy: null,
+        lockedAt: null,
+        journalEntryId: null,
+        totalPaid: 0,
+        disbursedAt: null,
+        disbursedBy: null,
+        disbursementMethod: null,
+        treasuryAccountId: null,
+        disbursementJournalEntryId: null,
+      },
+    });
+
+    await tx.approvalLog.create({
+      data: {
+        userId: actorId,
+        action: "CANCEL_PAYROLL_RUN",
+        entityType: "PayrollRun",
+        entityId: runId,
+        notes: trimmedReason,
+      },
+    }).catch(() => undefined);
+
+    return cancelled;
+  }, { timeout: 60_000, maxWait: 15_000 });
+}
+
 export async function disbursePayrollRun(options: DisbursePayrollOptions) {
   const { runId, actorId } = options;
 

@@ -887,6 +887,40 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  // Cancelling a run reverses everything it posted. The dialog lists what will
+  // be undone before anything happens, and the reason is kept with the run.
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelBusy, setCancelBusy] = useState(false);
+
+  const handleCancelRun = async () => {
+    if (!cancelTarget) return;
+    if (cancelReason.trim().length < 3) {
+      toastError("اكتب سبب إلغاء الكشف الأول");
+      return;
+    }
+    setCancelBusy(true);
+    try {
+      const res = await fetch(`/api/hr/payroll/${cancelTarget.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: cancelReason.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(data.error || "فشل إلغاء الكشف");
+        return;
+      }
+      toastSuccess("اتلغى الكشف ورجع مسودة — كل أثره اترجع زي ما كان");
+      setCancelTarget(null);
+      setCancelReason("");
+      await fetchRuns();
+      notifyDataChanged(["hr", "treasury"]);
+    } finally {
+      setCancelBusy(false);
+    }
+  };
+
   const handleDisburseRun = async (runId: string) => {
     const ok = await confirmAction({
       title: "صرف رواتب الكشف",
@@ -1573,6 +1607,20 @@ export default function ComprehensivePayrollPage() {
                               <span className="text-xs text-gray-400" title="يجب أن يكون الكشف محسوباً قبل القفل">
                                 غير مؤهل للقفل
                               </span>
+                            )}
+
+                            {canDeleteRun && (r.status === "LOCKED" || r.status === "APPROVED" || Boolean(r.disbursedAt)) && (
+                              <button
+                                onClick={() => {
+                                  const period = r.Period ? `شهر ${r.Period.month}/${r.Period.year}` : "";
+                                  setCancelTarget({ id: r.id, label: `كشف ${period}`.trim() });
+                                  setCancelReason("");
+                                }}
+                                className="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100"
+                                title="يرجّع الكشف مسودة ويصفّر كل أثره المحاسبي"
+                              >
+                                إلغاء الكشف
+                              </button>
                             )}
 
                             {r.status !== "LOCKED" && canDeleteRun && (
@@ -3526,6 +3574,42 @@ export default function ComprehensivePayrollPage() {
             </button>
           </div>
         </form>
+      </FormModal>
+
+      <FormModal
+        open={Boolean(cancelTarget)}
+        onClose={() => { if (!cancelBusy) { setCancelTarget(null); setCancelReason(""); } }}
+        title={`إلغاء ${cancelTarget?.label ?? "كشف الرواتب"}`}
+      >
+        <div className="space-y-4 text-sm">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+            <p className="font-semibold">اللي هيحصل بالظبط:</p>
+            <ul className="mt-1 list-disc space-y-1 pe-5">
+              <li>قيد الاستحقاق اللي اتولد وقت القفل هيتشال، وكمان قيد الصرف لو الرواتب اتصرفت.</li>
+              <li>السلف اللي اتخصمت في الكشف هترجع مستحقة زي ما كانت، والقسط اللي اتأجل لشهر جاي هيرجع مكانه.</li>
+              <li>أقساط السلف اللي اتعلّمت مدفوعة هترجع «مستحقة»، والحوافز والجزاءات هتتشال من الكشف.</li>
+              <li>الكشف نفسه هيفضل موجود بحالة «مسودة» ومش هيتمسح، وتقدر تحسبه من جديد.</li>
+            </ul>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">سبب الإلغاء <span className="text-rose-600">*</span></label>
+            <textarea
+              rows={3}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="مثال: اتحسب على موظفين الشركة الغلط"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => { setCancelTarget(null); setCancelReason(""); }} disabled={cancelBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
+              رجوع
+            </button>
+            <button type="button" onClick={() => void handleCancelRun()} disabled={cancelBusy} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
+              {cancelBusy ? "جارٍ الإلغاء…" : "إلغاء الكشف"}
+            </button>
+          </div>
+        </div>
       </FormModal>
     </div>
   );

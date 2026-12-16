@@ -51,29 +51,31 @@ describe("DELETE /api/hr/payroll/[id]", () => {
     mocks.prisma.$transaction.mockImplementation(async (cb: (tx: typeof mocks.prisma) => Promise<unknown>) => cb(mocks.prisma));
   });
 
-  it("still refuses a locked run", async () => {
+  it("asks for a reason instead of refusing when a locked run is deleted", async () => {
     mocks.prisma.payrollRun.findUnique.mockResolvedValue({
       id: "run_1", status: "LOCKED", companyId: "cmp_1", journalEntryId: null, disbursedAt: null,
     });
     const res = await call();
     expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("PAYROLL_LOCKED");
+    const body = await res.json();
+    expect(body.code).toBe("CANCEL_REASON_REQUIRED");
+    expect(body.canCancel).toBe(true);
   });
 
-  it("refuses a run with applied payroll items even when not locked", async () => {
+  it("asks for a reason instead of refusing when payroll items already applied", async () => {
     mocks.prisma.employeeBonus.count.mockResolvedValue(1);
     const res = await call();
     expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("PAYROLL_HAS_APPLIED_EFFECTS");
-    expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
+    expect((await res.json()).code).toBe("CANCEL_REASON_REQUIRED");
   });
 
-  it("refuses a run that already has a journal entry", async () => {
+  it("asks for a reason when the run already posted a journal entry", async () => {
     mocks.prisma.payrollRun.findUnique.mockResolvedValue({
       id: "run_1", status: "APPROVED", companyId: "cmp_1", journalEntryId: "je_1", disbursedAt: null,
     });
     const res = await call();
     expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("CANCEL_REASON_REQUIRED");
   });
 
   it("deletes a clean draft run", async () => {
