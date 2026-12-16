@@ -217,6 +217,64 @@ async function PATCH__raw(request: Request) {
   }
 }
 
+async function DELETE__raw(request: Request) {
+  try {
+    const actor = await requireAction("hrPayroll", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+
+    const url = new URL(request.url);
+    const id = url.searchParams.get("id");
+    const reason = (url.searchParams.get("reason") || "").trim();
+    if (!id) return NextResponse.json({ error: "id required", code: "ID_REQUIRED" }, { status: 400 });
+    if (reason.length < 3) {
+      return NextResponse.json({ error: "سبب الحذف مطلوب", code: "DELETE_REASON_REQUIRED" }, { status: 400 });
+    }
+
+    const loan = await prisma.employeeLoan.findUnique({
+      where: { id },
+      include: { Installments: { select: { id: true, status: true, payrollItemId: true } } },
+    });
+    if (!loan) return NextResponse.json({ error: "القرض غير موجود", code: "LOAN_NOT_FOUND" }, { status: 404 });
+
+    const scoped = await scopedRecord(actor, "القرض", async () => loan);
+    if ("response" in scoped) return scoped.response;
+
+    // A loan that has been paid out or deducted is history, not a mistake: it is
+    // cancelled (which reverses the payout), never erased.
+    const touched = loan.Installments.some((i) => i.status === "PAID" || i.payrollItemId);
+    const vouchers = await prisma.treasuryTransaction.count({ where: { loanId: id } });
+    if (touched || vouchers > 0) {
+      return NextResponse.json(
+        {
+          error: "القرض ده اتصرف أو اتخصم منه قسط، فمش بيتمسح. استخدم «إلغاء القرض» وهو بيرجّع أثره المالي ويسيبه في السجل.",
+          code: "LOAN_HAS_HISTORY",
+        },
+        { status: 409 },
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.loanInstallment.deleteMany({ where: { loanId: id } });
+      await tx.employeeLoan.delete({ where: { id } });
+      await tx.approvalLog.create({
+        data: { userId: actor.id, action: "DELETE_LOAN", entityType: "EmployeeLoan", entityId: id, notes: reason },
+      }).catch(() => undefined);
+    });
+
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch (error) {
+    console.error("DELETE /api/hr/loans error:", error);
+    return NextResponse.json({ error: errorMessage(error, "Failed to delete loan") }, { status: 400 });
+  }
+}
+
 export const GET = withApiErrors(GET__raw);
 export const POST = withApiErrors(POST__raw);
 export const PATCH = withApiErrors(PATCH__raw);
+export const DELETE = withApiErrors(DELETE__raw);

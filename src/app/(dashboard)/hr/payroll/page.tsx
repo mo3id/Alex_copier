@@ -202,6 +202,7 @@ interface Bonus {
   reason: string | null;
   approvedAt: string | null;
   createdAt: string;
+  payrollItemId?: string | null;
   Employee: HREmployeeRef;
 }
 
@@ -219,6 +220,7 @@ interface Penalty {
   reason: string;
   approvedAt: string | null;
   createdAt: string;
+  payrollItemId?: string | null;
   Employee: HREmployeeRef;
 }
 
@@ -887,6 +889,40 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  // Cancelling a run reverses everything it posted. The dialog lists what will
+  // be undone before anything happens, and the reason is kept with the run.
+  const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelBusy, setCancelBusy] = useState(false);
+
+  const handleCancelRun = async () => {
+    if (!cancelTarget) return;
+    if (cancelReason.trim().length < 3) {
+      toastError("اكتب سبب إلغاء الكشف الأول");
+      return;
+    }
+    setCancelBusy(true);
+    try {
+      const res = await fetch(`/api/hr/payroll/${cancelTarget.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: cancelReason.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(data.error || "فشل إلغاء الكشف");
+        return;
+      }
+      toastSuccess("اتلغى الكشف ورجع مسودة — كل أثره اترجع زي ما كان");
+      setCancelTarget(null);
+      setCancelReason("");
+      await fetchRuns();
+      notifyDataChanged(["hr", "treasury"]);
+    } finally {
+      setCancelBusy(false);
+    }
+  };
+
   const handleDisburseRun = async (runId: string) => {
     const ok = await confirmAction({
       title: "صرف رواتب الكشف",
@@ -1356,6 +1392,41 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  // A bonus or a penalty that never reached a payroll run can be removed for
+  // real; one that is already inside a run is refused by the API. The reason is
+  // required and kept in the approval log either way.
+  const [rowDelete, setRowDelete] = useState<{ kind: "bonus" | "penalty"; id: string; label: string } | null>(null);
+  const [rowDeleteReason, setRowDeleteReason] = useState("");
+  const [rowDeleteBusy, setRowDeleteBusy] = useState(false);
+
+  const handleRowDelete = async () => {
+    if (!rowDelete) return;
+    if (rowDeleteReason.trim().length < 3) {
+      toastError("اكتب سبب الحذف الأول (٣ حروف على الأقل)");
+      return;
+    }
+    setRowDeleteBusy(true);
+    try {
+      const path = rowDelete.kind === "bonus" ? "/api/hr/bonuses" : "/api/hr/penalties";
+      const res = await fetch(`${path}?id=${encodeURIComponent(rowDelete.id)}&reason=${encodeURIComponent(rowDeleteReason.trim())}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(data.error || "فشل الحذف");
+        return;
+      }
+      toastSuccess(rowDelete.kind === "bonus" ? "اتحذفت المكافأة نهائياً" : "اتحذف الجزاء نهائياً");
+      setRowDelete(null);
+      setRowDeleteReason("");
+      await fetchBonusesAndPenalties();
+    } catch (err) {
+      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+    } finally {
+      setRowDeleteBusy(false);
+    }
+  };
+
   // ─────────────────────────────────────────────
   // SETTINGS & ACCOUNTS SAVE
   // ─────────────────────────────────────────────
@@ -1573,6 +1644,20 @@ export default function ComprehensivePayrollPage() {
                               <span className="text-xs text-gray-400" title="يجب أن يكون الكشف محسوباً قبل القفل">
                                 غير مؤهل للقفل
                               </span>
+                            )}
+
+                            {canDeleteRun && (r.status === "LOCKED" || r.status === "APPROVED" || Boolean(r.disbursedAt)) && (
+                              <button
+                                onClick={() => {
+                                  const period = r.Period ? `شهر ${r.Period.month}/${r.Period.year}` : "";
+                                  setCancelTarget({ id: r.id, label: `كشف ${period}`.trim() });
+                                  setCancelReason("");
+                                }}
+                                className="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100"
+                                title="يرجّع الكشف مسودة ويصفّر كل أثره المحاسبي"
+                              >
+                                إلغاء الكشف
+                              </button>
                             )}
 
                             {r.status !== "LOCKED" && canDeleteRun && (
@@ -2098,14 +2183,28 @@ export default function ComprehensivePayrollPage() {
                           {b.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغاة</span>}
                         </td>
                         <td className="p-3 text-center">
-                          {(b.status === "PENDING" || b.status === "APPROVED") && (
-                            <button
-                              onClick={() => handleBonusAction(b.id, "cancel")}
-                              className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
-                            >
-                              إلغاء
-                            </button>
-                          )}
+                          <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                            {(b.status === "PENDING" || b.status === "APPROVED") && (
+                              <button
+                                onClick={() => handleBonusAction(b.id, "cancel")}
+                                className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
+                              >
+                                إلغاء
+                              </button>
+                            )}
+                            {!b.payrollItemId && (
+                              <button
+                                onClick={() => { setRowDelete({ kind: "bonus", id: b.id, label: b.title }); setRowDeleteReason(""); }}
+                                className="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs font-semibold"
+                                title="حذف المكافأة نهائياً"
+                              >
+                                حذف
+                              </button>
+                            )}
+                            {b.payrollItemId && (
+                              <span className="text-[11px] text-gray-500">داخل كشف رواتب</span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -2159,14 +2258,28 @@ export default function ComprehensivePayrollPage() {
                           {p.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغي</span>}
                         </td>
                         <td className="p-3 text-center">
-                          {(p.status === "PENDING" || p.status === "APPROVED") && (
-                            <button
-                              onClick={() => handlePenaltyAction(p.id, "cancel")}
-                              className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-semibold"
-                            >
-                              إلغاء
-                            </button>
-                          )}
+                          <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                            {(p.status === "PENDING" || p.status === "APPROVED") && (
+                              <button
+                                onClick={() => handlePenaltyAction(p.id, "cancel")}
+                                className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-semibold"
+                              >
+                                إلغاء
+                              </button>
+                            )}
+                            {!p.payrollItemId && (
+                              <button
+                                onClick={() => { setRowDelete({ kind: "penalty", id: p.id, label: p.title }); setRowDeleteReason(""); }}
+                                className="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs font-semibold"
+                                title="حذف الجزاء نهائياً"
+                              >
+                                حذف
+                              </button>
+                            )}
+                            {p.payrollItemId && (
+                              <span className="text-[11px] text-gray-500">داخل كشف رواتب</span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -3526,6 +3639,76 @@ export default function ComprehensivePayrollPage() {
             </button>
           </div>
         </form>
+      </FormModal>
+
+      <FormModal
+        open={Boolean(cancelTarget)}
+        onClose={() => { if (!cancelBusy) { setCancelTarget(null); setCancelReason(""); } }}
+        title={`إلغاء ${cancelTarget?.label ?? "كشف الرواتب"}`}
+      >
+        <div className="space-y-4 text-sm">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+            <p className="font-semibold">اللي هيحصل بالظبط:</p>
+            <ul className="mt-1 list-disc space-y-1 pe-5">
+              <li>قيد الاستحقاق اللي اتولد وقت القفل هيتشال، وكمان قيد الصرف لو الرواتب اتصرفت.</li>
+              <li>السلف اللي اتخصمت في الكشف هترجع مستحقة زي ما كانت، والقسط اللي اتأجل لشهر جاي هيرجع مكانه.</li>
+              <li>أقساط السلف اللي اتعلّمت مدفوعة هترجع «مستحقة»، والحوافز والجزاءات هتتشال من الكشف.</li>
+              <li>الكشف نفسه هيفضل موجود بحالة «مسودة» ومش هيتمسح، وتقدر تحسبه من جديد.</li>
+            </ul>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">سبب الإلغاء <span className="text-rose-600">*</span></label>
+            <textarea
+              rows={3}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="مثال: اتحسب على موظفين الشركة الغلط"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => { setCancelTarget(null); setCancelReason(""); }} disabled={cancelBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
+              رجوع
+            </button>
+            <button type="button" onClick={() => void handleCancelRun()} disabled={cancelBusy} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
+              {cancelBusy ? "جارٍ الإلغاء…" : "إلغاء الكشف"}
+            </button>
+          </div>
+        </div>
+      </FormModal>
+      <FormModal
+        open={Boolean(rowDelete)}
+        onClose={() => { if (!rowDeleteBusy) { setRowDelete(null); setRowDeleteReason(""); } }}
+        title={rowDelete?.kind === "penalty" ? "حذف الجزاء نهائياً" : "حذف المكافأة نهائياً"}
+      >
+        <div className="space-y-4 text-sm">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+            <p className="font-semibold">اللي هيحصل بالظبط:</p>
+            <ul className="mt-1 list-disc space-y-1 pe-5">
+              <li>السجل ({rowDelete?.label ?? ""}) هيتشال من القائمة نهائياً، مش هيفضل في السجل كملغي.</li>
+              <li>مش هيتحسب في أي كشف رواتب، ولو كان جوه كشف النظام هيرفض الحذف ويطلب إلغاء الكشف الأول.</li>
+              <li>سبب الحذف هيتسجل في سجل الاعتمادات باسمك.</li>
+            </ul>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">سبب الحذف <span className="text-rose-600">*</span></label>
+            <textarea
+              rows={3}
+              value={rowDeleteReason}
+              onChange={(e) => setRowDeleteReason(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="مثال: اتسجلت مرتين بالغلط على نفس الموظف"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => { setRowDelete(null); setRowDeleteReason(""); }} disabled={rowDeleteBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
+              رجوع
+            </button>
+            <button type="button" onClick={() => void handleRowDelete()} disabled={rowDeleteBusy} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
+              {rowDeleteBusy ? "جارٍ الحذف…" : "حذف نهائي"}
+            </button>
+          </div>
+        </div>
       </FormModal>
     </div>
   );

@@ -100,7 +100,7 @@ async function PATCH__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -110,6 +110,23 @@ async function DELETE__raw(
     }
 
     const { id } = await params;
+
+    // Deleting a movement removes it from the daily book and from the workshop
+    // numbers, so the reason travels with it. The screen sends it in the body;
+    // the query string still works for anything that already calls it that way.
+    const url = new URL(request.url);
+    let reason = (url.searchParams.get("reason") || "").trim();
+    if (!reason) {
+      const body = await request.json().catch(() => ({}));
+      reason = String((body as { reason?: string } | null)?.reason || "").trim();
+    }
+    if (reason.length < 3) {
+      return NextResponse.json(
+        { error: "سبب الحذف مطلوب", code: "DELETE_REASON_REQUIRED" },
+        { status: 400 }
+      );
+    }
+
     const existing = await prisma.workshopPartMovement.findFirst({
       where: { id, deletedAt: null },
     });
@@ -117,13 +134,29 @@ async function DELETE__raw(
       return NextResponse.json({ error: "Movement not found" }, { status: 404 });
     }
 
-    await prisma.workshopPartMovement.update({
-      where: { id },
-      data: { deletedAt: new Date(), updatedById: actor.id },
+    await prisma.$transaction(async (tx) => {
+      await tx.workshopPartMovement.update({
+        where: { id },
+        data: { deletedAt: new Date(), updatedById: actor.id },
+      });
+      await tx.approvalLog
+        .create({
+          data: {
+            userId: actor.id,
+            action: "DELETE_WORKSHOP_MOVEMENT",
+            entityType: "WorkshopPartMovement",
+            entityId: id,
+            notes: existing.receivedAt
+              ? `${reason} (الحركة كانت مؤكدة الاستلام في الورشة)`
+              : reason,
+          },
+        })
+        .catch(() => undefined);
     });
 
-    return NextResponse.json({ success: true });
-  } catch {
+    return NextResponse.json({ success: true, deleted: true });
+  } catch (error) {
+    console.error("Delete movement error:", error);
     return NextResponse.json({ error: "Failed to delete movement" }, { status: 500 });
   }
 }

@@ -139,6 +139,67 @@ async function PATCH__raw(request: Request) {
   }
 }
 
+async function DELETE__raw(request: Request) {
+  try {
+    const actor = await requireAction("hrPayroll", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+
+    const url = new URL(request.url);
+    const id = url.searchParams.get("id");
+    const reason = (url.searchParams.get("reason") || "").trim();
+    if (!id) return NextResponse.json({ error: "id required", code: "ID_REQUIRED" }, { status: 400 });
+    if (reason.length < 3) {
+      return NextResponse.json({ error: "سبب الحذف مطلوب", code: "DELETE_REASON_REQUIRED" }, { status: 400 });
+    }
+
+    const bonus = await prisma.employeeBonus.findUnique({
+      where: { id },
+      select: { id: true, status: true, payrollItemId: true, employeeId: true, companyId: true, amount: true },
+    });
+    if (!bonus) return NextResponse.json({ error: "الحافز غير موجود", code: "BONUS_NOT_FOUND" }, { status: 404 });
+
+    const scoped = await scopedRecord(actor, "الحافز", async () => bonus);
+    if ("response" in scoped) return scoped.response;
+
+    // A bonus already pulled into a payroll run is part of a payslip; it has to
+    // be taken out of that run first, not deleted from underneath it.
+    if (bonus.payrollItemId) {
+      return NextResponse.json(
+        {
+          error: "الحافز ده داخل في كشف رواتب. الغِ الكشف أو شيل الحافز منه الأول، وبعدين احذفه.",
+          code: "BONUS_IN_PAYROLL",
+        },
+        { status: 409 },
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.employeeBonus.delete({ where: { id } });
+      await tx.approvalLog.create({
+        data: {
+          userId: actor.id,
+          action: "DELETE_BONUS",
+          entityType: "EmployeeBonus",
+          entityId: id,
+          notes: reason,
+        },
+      }).catch(() => undefined);
+    });
+
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch (error) {
+    console.error("DELETE /api/hr/bonuses error:", error);
+    return NextResponse.json({ error: errorMessage(error, "Failed to delete bonus") }, { status: 400 });
+  }
+}
+
 export const GET = withApiErrors(GET__raw);
 export const POST = withApiErrors(POST__raw);
 export const PATCH = withApiErrors(PATCH__raw);
+export const DELETE = withApiErrors(DELETE__raw);

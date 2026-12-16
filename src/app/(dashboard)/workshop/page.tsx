@@ -379,20 +379,44 @@ export default function WorkshopPage() {
     }
   };
 
-  const handleDelete = async (m: Movement) => {
-    if (!(await confirmAction({ message: `${t("common.deleteConfirm")} — ${m.description || m.id}` }))) return;
+  // Deleting a movement takes it out of the daily book and out of the workshop
+  // numbers, so the screen asks for the reason and keeps it with the record.
+  const [deleteTarget, setDeleteTarget] = useState<Movement | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const handleDelete = (m: Movement) => {
+    setDeleteTarget(m);
+    setDeleteReason("");
+  };
+
+  const handleDeleteConfirmed = async () => {
+    if (!deleteTarget) return;
+    if (deleteReason.trim().length < 3) {
+      toastError(t("workshop.movements.deleteReasonRequired"));
+      return;
+    }
+    setDeleteBusy(true);
     try {
-      const res = await fetch(`/api/workshop/movements/${m.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/workshop/movements/${deleteTarget.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: deleteReason.trim() }),
+      });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         toastError(apiErrorMessage(data, t));
         return;
       }
       toastSuccess(t("common.deletedSuccessfully"));
+      setDeleteTarget(null);
+      setDeleteReason("");
       refresh();
       notifyDataChanged(["workshop"]);
     } catch {
       toastError(t("common.error"));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -663,6 +687,50 @@ export default function WorkshopPage() {
             )}
             <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filteredMovements.length} pageSize={PAGE_SIZE} />
           </div>
+
+          {/* Delete confirmation: the reason is required and kept with the record */}
+          <FormModal
+            open={Boolean(deleteTarget)}
+            onClose={() => { if (!deleteBusy) { setDeleteTarget(null); setDeleteReason(""); } }}
+            title={t("workshop.movements.deleteTitle")}
+          >
+            <div className="space-y-4 text-sm">
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                <p className="font-semibold">{t("workshop.movements.deleteWhat")}</p>
+                <p className="mt-1 text-xs leading-relaxed">{deleteTarget?.description}</p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-sm font-medium text-slate-700">
+                  {t("workshop.movements.deleteReason")} <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder={t("workshop.movements.deleteReasonPlaceholder")}
+                />
+              </div>
+              <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => { setDeleteTarget(null); setDeleteReason(""); }}
+                  disabled={deleteBusy}
+                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                >
+                  {t("common.cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteConfirmed()}
+                  disabled={deleteBusy}
+                  className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+                >
+                  {deleteBusy ? t("common.saving") : t("common.delete")}
+                </button>
+              </div>
+            </div>
+          </FormModal>
 
           {/* Add/Edit Form Modal */}
           <FormModal

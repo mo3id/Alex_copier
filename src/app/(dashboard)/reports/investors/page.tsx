@@ -293,6 +293,25 @@ function DistributionForm() {
 
 export default function InvestorDistributionPage() {
   const { t, locale } = useI18n();
+  // The investors screen shows each investor's agreed monthly profit; this
+  // report only lists distributions that were actually recorded. Both numbers
+  // are right, so the screen has to say what each one is instead of leaving
+  // the reader to guess why 40,000 here and 0 there.
+  const [agreedMonthly, setAgreedMonthly] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/investors", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: { monthlyProfit?: number | null; isActive?: boolean }[]) => {
+        if (cancelled || !Array.isArray(data)) return;
+        const total = data
+          .filter((investor) => investor.isActive !== false)
+          .reduce((sum, investor) => sum + Number(investor.monthlyProfit || 0), 0);
+        setAgreedMonthly(Math.round(total * 100) / 100);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
 
   const columns = useCallback(
 (): ReportColumn<Row>[] => [
@@ -347,6 +366,15 @@ export default function InvestorDistributionPage() {
   return (
     <div>
       <DistributionForm />
+      <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-700">
+        {t("reports.investorDistributionExplainer")}
+        {agreedMonthly !== null && (
+          <>
+            {" "}
+            {t("reports.agreedMonthlyProfit")}: <span className="font-bold">{moneyFormatter(agreedMonthly, locale)}</span>.
+          </>
+        )}
+      </p>
       <ReportView<Row>
         endpoint="/api/reports/investors"
         title={t("reports.investorDistribution")}

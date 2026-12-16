@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
 import { errorMessage } from "@/lib/prisma-errors";
+import { cancelPayrollRun } from "@/lib/services/hr/payroll-service";
 import { scopedRecord } from "@/lib/services/hr/company-scope";
 
 async function GET__raw(
@@ -128,7 +129,7 @@ async function GET__raw(
 export const GET = withApiErrors(GET__raw);
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -150,9 +151,6 @@ async function DELETE__raw(
     }
     const denied = crossCompanyResponse(actor, run.companyId);
     if (denied) return denied;
-    if (run.status === "LOCKED") {
-      return NextResponse.json({ error: "لا يمكن حذف كشف رواتب مقفل", code: "PAYROLL_LOCKED" }, { status: 409 });
-    }
 
     // Defence in depth: an approved run may already carry financial effects even
     // if it is not locked (or if a future change stops marking it LOCKED).
@@ -166,14 +164,32 @@ async function DELETE__raw(
           prisma.employeePenalty.count({ where: { payrollItemId: { in: itemIds } } }),
         ])
       : [0, 0, 0, 0];
-    if (run.journalEntryId || run.disbursedAt || advances + loanInstallments + bonuses + penalties > 0) {
-      return NextResponse.json(
-        {
-          error: "لا يمكن حذف كشف رواتب تم تطبيق آثاره المالية (قيود/صرف/سلف/أقساط/مكافآت/جزاءات).",
-          code: "PAYROLL_HAS_APPLIED_EFFECTS",
-        },
-        { status: 409 },
-      );
+    const hasEffects =
+      Boolean(run.journalEntryId || run.disbursedAt) ||
+      advances + loanInstallments + bonuses + penalties > 0 ||
+      // A locked run always posted its accrual; never erase one, even if the
+      // journal link is somehow missing.
+      run.status === "LOCKED";
+
+    if (hasEffects) {
+      // A run that already moved money is not erased: it is cancelled, every
+      // effect it posted is reversed, and it goes back to draft. The reason is
+      // required because that reversal has to be explainable later.
+      const body = await request.json().catch(() => ({}));
+      const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+      if (reason.length < 3) {
+        return NextResponse.json(
+          {
+            error:
+              "كشف الرواتب ده ليه أثر مالي، فمش بيتمسح — بيتلغى ويرجع مسودة. اكتب سبب الإلغاء الأول.",
+            code: "CANCEL_REASON_REQUIRED",
+            canCancel: true,
+          },
+          { status: 409 },
+        );
+      }
+      const cancelled = await cancelPayrollRun(id, actor.id, reason);
+      return NextResponse.json({ ok: true, cancelled: true, run: cancelled });
     }
 
     await prisma.$transaction(async (tx) => {
