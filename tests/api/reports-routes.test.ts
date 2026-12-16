@@ -128,7 +128,8 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â envelope", () => 
     expect(body).toEqual({
       summary: {
         totalCollected: 500, totalPendingVerification: 120, totalExpenses: 300, netCash: 200,
-        treasuryBalance: 0, treasuryIn: 0, treasuryOut: 0, treasuries: [],
+        treasuryBalance: 0, treasuryIn: 0, treasuryOut: 0,
+        treasuryNetMovement: 0, treasuryOpeningBalance: 0, treasuries: [],
       },
     });
   });

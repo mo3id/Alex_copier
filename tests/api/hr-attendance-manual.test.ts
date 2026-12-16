@@ -49,6 +49,23 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
     expect(where.date.lt.toISOString()).toBe("2026-12-04T22:00:00.000Z");
   });
 
+  it("refuses a manual attendance override with no written reason", async () => {
+    const res = await POST(new Request("http://localhost/api/hr/attendance", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        employeeId: "e1",
+        date: "2026-12-04",
+        firstIn: "2026-12-04T09:00",
+        lastOut: "2026-12-04T17:30",
+      }),
+    }));
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.code).toBe("ATTENDANCE_REASON_REQUIRED");
+    expect(mocks.attendanceUpsert).not.toHaveBeenCalled();
+  });
+
   it("computes workedMinutes without NaN and handles Egypt local times across midnight", async () => {
     const res = await POST(new Request("http://localhost/api/hr/attendance", {
       method: "POST",
@@ -56,6 +73,7 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
       body: JSON.stringify({
         employeeId: "e1",
         date: "2026-12-04",
+        notes: "البصمة ما اشتغلتش",
         firstIn: "2026-12-04T09:00",
         lastOut: "2026-12-04T17:30",
       }),
@@ -74,6 +92,7 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
       body: JSON.stringify({
         employeeId: "e1",
         date: "2026-12-04",
+        notes: "البصمة ما اشتغلتش",
         firstIn: "2026-12-04T09:00",
       }),
     }));
@@ -87,6 +106,7 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
       body: JSON.stringify({
         employeeId: "e1",
         date: "2026-12-04",
+        notes: "البصمة ما اشتغلتش",
         status: "ABSENT",
       }),
     }));
@@ -101,6 +121,7 @@ describe("manual attendance Cairo-day and workedMinutes (Task 3)", () => {
       body: JSON.stringify({
         employeeId: "e1",
         date: "2026-12-04",
+        notes: "البصمة ما اشتغلتش",
         firstIn: "2026-12-04T17:00",
         lastOut: "2026-12-04T09:00",
       }),
