@@ -17,18 +17,33 @@ function readParams(names: readonly string[]): Record<string, string> {
  * Returns {} initially, then the actual param values shortly after mount.
  */
 export function useUrlParams(names: readonly string[]): Record<string, string> {
-  const [params, setParams] = useState<Record<string, string>>({});
+  return useResolvedUrlParams(names)[0];
+}
+
+/**
+ * Same read, but also says whether it has happened yet. A page whose first
+ * fetch must already carry the param has to wait for `ready`: fetching before
+ * it lands sends one request without the filter and one with it, and whichever
+ * response arrives last wins on screen.
+ */
+export function useResolvedUrlParams(
+  names: readonly string[],
+): [Record<string, string>, boolean] {
+  const [state, setState] = useState<{ params: Record<string, string>; ready: boolean }>({
+    params: {},
+    ready: false,
+  });
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) setParams(readParams(names));
+      if (!cancelled) setState({ params: readParams(names), ready: true });
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- names is a static literal per call site
   }, []);
-  return params;
+  return [state.params, state.ready];
 }
 
 /**

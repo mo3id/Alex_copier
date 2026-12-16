@@ -42,7 +42,13 @@ async function GET__raw(request: Request) {
     const image = (params.get("image") ?? "").trim();
     const collected = (params.get("collected") ?? "").trim();
     const page = Math.max(1, Number(params.get("page")) || 1);
-    const pageSize = Math.min(100, Math.max(5, Number(params.get("pageSize")) || 15));
+    // The list caps at 100 rows a page. An export has to walk the whole filter
+    // result, so it may ask for bigger pages instead of making 170 round trips.
+    const exportMode = params.get("export") === "1";
+    const requestedPageSize = Number(params.get("pageSize")) || 15;
+    const pageSize = exportMode
+      ? Math.min(1000, Math.max(5, requestedPageSize))
+      : Math.min(100, Math.max(5, requestedPageSize));
 
     // Engineers are scoped to the customers assigned to them (Customer.engineerId).
     const role = (user as { role?: string }).role;

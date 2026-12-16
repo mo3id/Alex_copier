@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -11,7 +11,8 @@ import ExportButton, { type ExportPayload } from "@/components/ExportButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
-import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
+import { useRouter } from "next/navigation";
+import { useResolvedUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
 import { AlertTriangle, Boxes, Package, Save, Trash2, TrendingDown, Warehouse } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
@@ -65,7 +66,10 @@ export default function InventoryPage() {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const urlParams = useUrlParams(["q", "filter", "product"]);
+  // `ready` matters here: the first request has to carry ?product= already, or
+  // a slower unfiltered response can land on top of the filtered one.
+  const [urlParams, urlParamsReady] = useResolvedUrlParams(["q", "filter", "product"]);
+  const router = useRouter();
   const [search, setSearchInput] = useSearchWithDefault(urlParams.q ?? "");
   const [warehouseFilter, setWarehouseFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
@@ -102,6 +106,14 @@ export default function InventoryPage() {
     outOfStock: 0,
     negative: 0,
   };
+
+  // The banner names the product when the catalogue has it, so the page says
+  // what it is showing instead of only that it is showing less.
+  const productFilterName = urlParams.product
+    ? products.find((product) => product.id === urlParams.product)?.name ||
+      inventory.find((item) => item.productId === urlParams.product)?.product?.name ||
+      ""
+    : "";
 
   const exportInventory = async (): Promise<ExportPayload> => {
     const rows: InventoryItem[] = [];
@@ -154,7 +166,13 @@ export default function InventoryPage() {
     return `/api/inventory?${params.toString()}`;
   };
 
+  // Only the newest request may paint the screen. Without this, a refresh that
+  // started before the URL filter was known can land after the filtered one and
+  // quietly replace one product's rows with the whole catalogue.
+  const requestSeq = useRef(0);
   const fetchInventory = () => {
+    const seq = requestSeq.current + 1;
+    requestSeq.current = seq;
     Promise.all([
       fetch(inventoryQuery(page, PAGE_SIZE), { cache: "no-store" }),
       fetch("/api/companies"),
@@ -162,6 +180,7 @@ export default function InventoryPage() {
       .then(async ([inventoryRes, companiesRes]) => {
         const data = await inventoryRes.json();
         const companyData = await companiesRes.json();
+        if (seq !== requestSeq.current) return;
         setInventory(Array.isArray(data?.items) ? data.items : []);
         setTotal(Number(data?.total) || 0);
         setServerStats(data?.stats ?? null);
@@ -169,13 +188,18 @@ export default function InventoryPage() {
         setProducts(Array.isArray(data?.products) ? data.products : []);
         setCompanies(Array.isArray(companyData) ? companyData : []);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (seq === requestSeq.current) setLoading(false);
+      });
   };
 
   useEffect(() => {
+    // Wait for the URL params: firing before they are read sends the request
+    // without ?product=, and the screen then shows the whole catalogue.
+    if (!urlParamsReady) return;
     fetchInventory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, companyFilter, warehouseFilter, stockFilter, search, urlParams.product]);
+  }, [urlParamsReady, page, companyFilter, warehouseFilter, stockFilter, search, urlParams.product]);
   const { refresh, refreshing } = useAutoRefresh(fetchInventory, ["inventory", "products", "purchases", "returns", "warehouses", "sales"]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -379,6 +403,23 @@ export default function InventoryPage() {
               <SubmitButton loading={saving} label={t("common.save")} loadingLabel={t("common.saving")} className="bg-emerald-600 hover:bg-emerald-700 text-white"><Save size={16} /></SubmitButton>
             </div>
           </form>
+        </div>
+      )}
+
+      {urlParams.product && (
+        <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            {productFilterName
+              ? `معروض: صفوف مخزون المنتج «${productFilterName}» فقط`
+              : "معروض: صفوف مخزون منتج واحد فقط"}
+          </span>
+          <button
+            type="button"
+            onClick={() => router.replace("/inventory")}
+            className="self-start text-xs font-semibold text-sky-700 underline"
+          >
+            عرض كل المخزون
+          </button>
         </div>
       )}
 

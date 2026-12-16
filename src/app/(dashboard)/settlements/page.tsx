@@ -455,7 +455,7 @@ export default function SettlementsPage() {
         )}
       </div>
 
-      <FormModal open={Boolean(viewSettlement)} onClose={() => setViewSettlement(null)} title={`${t("settlements.title")} — ${viewSettlement?.settlementNumber || ""}`}>
+      <FormModal open={Boolean(viewSettlement)} onClose={() => setViewSettlement(null)} title={`${t("settlements.title")} — ${viewSettlement ? formatSettlementRef(viewSettlement.settlementNumber) : ""}`}>
         {viewSettlement && (
           <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
             <div><dt className="text-xs text-gray-500">الشركة</dt><dd className="font-medium">{viewSettlement.company?.name || "—"}</dd></div>

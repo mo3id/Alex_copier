@@ -21,7 +21,7 @@ import FilterSelect from "@/components/FilterSelect";
 import DateRangeFilter from "@/components/DateRangeFilter";
 import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
-import ExportButton from "@/components/ExportButton";
+import ExportButton, { type ExportPayload } from "@/components/ExportButton";
 import RefreshButton from "@/components/RefreshButton";
 import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
@@ -104,7 +104,9 @@ export default function CopierTestsPage() {
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [engineers, setEngineers] = useState<EngineerOption[]>([]);
 
-  const query = useMemo(() => {
+  // One definition of what the filters say, used by the list and by the export,
+  // so a workbook can never be built from a different filter than the screen.
+  const filterParams = () => {
     const sp = new URLSearchParams();
     if (search) sp.set("q", search);
     if (customerFilter) sp.set("customerId", customerFilter);
@@ -113,9 +115,15 @@ export default function CopierTestsPage() {
     if (collectedFilter) sp.set("collected", collectedFilter);
     if (dateFrom) sp.set("from", dateFrom);
     if (dateTo) sp.set("to", dateTo);
+    return sp;
+  };
+
+  const query = useMemo(() => {
+    const sp = filterParams();
     sp.set("page", String(page));
     sp.set("pageSize", String(PAGE_SIZE));
     return sp.toString();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filterParams reads the values listed here
   }, [search, customerFilter, engineerFilter, imageFilter, collectedFilter, dateFrom, dateTo, page]);
 
   // Promise chain (no synchronous setState) so the effect below stays lint-clean.
@@ -140,6 +148,56 @@ export default function CopierTestsPage() {
         setLoadError(t("copierTests.loadError"));
         setLoading(false);
       });
+  };
+
+  // The screen holds one page; the workbook has to hold every row the filter
+  // matches, so the export walks pages of 1000 until it has them all.
+  const exportTests = async (): Promise<ExportPayload> => {
+    const collected: TestRow[] = [];
+    const exportPageSize = 1000;
+    for (let index = 1; index <= 100; index += 1) {
+      const sp = filterParams();
+      sp.set("export", "1");
+      sp.set("page", String(index));
+      sp.set("pageSize", String(exportPageSize));
+      const res = await fetch(`/api/tests?${sp.toString()}`, { cache: "no-store" });
+      if (!res.ok) break;
+      const body = (await res.json()) as ListResponse;
+      const batch = Array.isArray(body?.rows) ? body.rows : [];
+      collected.push(...batch);
+      const matched = Number(body?.total) || 0;
+      if (batch.length < exportPageSize || collected.length >= matched) break;
+    }
+    return {
+      headers: [
+        t("copierTests.date"),
+        t("common.customer"),
+        t("copierTests.engineer"),
+        t("copierTests.machine"),
+        t("copierTests.blackCounter"),
+        t("copierTests.colorCounter"),
+        t("copierTests.repairStatement"),
+        t("copierTests.spareParts"),
+        t("copierTests.collectedAmount"),
+        t("copierTests.collectionNote"),
+        t("copierTests.notes"),
+        t("copierTests.image"),
+      ],
+      rows: collected.map((r) => [
+        formatEgyptDateTimeISO(r.testDate ?? r.createdAt),
+        r.customer?.name ?? "",
+        r.engineer?.name ?? "",
+        r.machine?.serialNumber ?? "",
+        r.blackCounter != null ? String(r.blackCounter) : "",
+        r.colorCounter != null ? String(r.colorCounter) : "",
+        r.repairStatement ?? "",
+        r.spareParts ?? "",
+        r.collectedAmount != null ? String(r.collectedAmount) : "",
+        r.collectionNote ?? "",
+        r.notes ?? "",
+        r.imageUrl ?? "",
+      ]),
+    };
   };
 
   const { refresh, refreshing } = useAutoRefresh(load, ["customers", "sales", "payments", "settlements"]);
@@ -617,37 +675,8 @@ export default function CopierTestsPage() {
             <ExportButton
               filename={t("copierTests.exportFilename")}
               columnTypes={["datetime", "text", "text", "text", "number", "number", "text", "text", "number", "text", "text", "text"]}
-              disabled={rows.length === 0}
-              getExport={() => ({
-                headers: [
-                  t("copierTests.date"),
-                  t("common.customer"),
-                  t("copierTests.engineer"),
-                  t("copierTests.machine"),
-                  t("copierTests.blackCounter"),
-                  t("copierTests.colorCounter"),
-                  t("copierTests.repairStatement"),
-                  t("copierTests.spareParts"),
-                  t("copierTests.collectedAmount"),
-                  t("copierTests.collectionNote"),
-                  t("copierTests.notes"),
-                  t("copierTests.image"),
-                ],
-                rows: rows.map((r) => [
-                  formatEgyptDateTimeISO(r.testDate ?? r.createdAt),
-                  r.customer?.name ?? "",
-                  r.engineer?.name ?? "",
-                  r.machine?.serialNumber ?? "",
-                  r.blackCounter != null ? String(r.blackCounter) : "",
-                  r.colorCounter != null ? String(r.colorCounter) : "",
-                  r.repairStatement ?? "",
-                  r.spareParts ?? "",
-                  r.collectedAmount != null ? String(r.collectedAmount) : "",
-                  r.collectionNote ?? "",
-                  r.notes ?? "",
-                  r.imageUrl ?? "",
-                ]),
-              })}
+              disabled={total === 0}
+              getExport={exportTests}
             />
           </div>
         </div>
