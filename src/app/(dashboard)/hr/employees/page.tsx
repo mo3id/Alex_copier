@@ -236,7 +236,16 @@ function EmployeesContent() {
           throw new Error(data.error || t("hr.employees.toastSaveError"));
         }
 
-        toastSuccess(editingEmployee ? t("hr.employees.toastUpdated") : t("hr.employees.toastAdded"));
+        {
+          const savedName = data?.fullNameAr || data?.fullName || formData.fullNameAr || formData.fullName || "";
+          toastSuccess(
+            savedName
+              ? `اتحفظ ${editingEmployee ? "تعديل " : ""}الموظف «${savedName}» — ظاهر دلوقتي في القائمة`
+              : editingEmployee
+                ? t("hr.employees.toastUpdated")
+                : t("hr.employees.toastAdded"),
+          );
+        }
         const movedCompanyId =
           editingEmployee && data.companyId && data.companyId !== editingEmployee.companyId
             ? data.companyId

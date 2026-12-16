@@ -115,6 +115,16 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "employeeId and date are required" }, { status: 400 });
     }
 
+    // A manual record is an override of the machine's own punch, so it needs a
+    // written reason on the row: without it nobody can explain the day later.
+    const manualReason = typeof notes === "string" ? notes.trim() : "";
+    if (manualReason.length < 3) {
+      return NextResponse.json(
+        { error: "سبب التعديل اليدوي مطلوب (٣ حروف على الأقل)", code: "ATTENDANCE_REASON_REQUIRED" },
+        { status: 400 },
+      );
+    }
+
     // The attendance record belongs to an employee — it must be an employee the
     // actor may act for.
     const employee = await findEmployeeForActor(actor, employeeId);

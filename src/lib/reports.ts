@@ -172,10 +172,19 @@ export interface CashPosition {
   totalCollected: number;
   totalPendingVerification: number;
   totalExpenses: number;
+  /**
+   * Settlements collected minus expenses. It is NOT the treasury movement, and
+   * the screen used to show it as «صافي النقد» next to treasury figures it did
+   * not follow from. Kept, renamed, and paired with the treasury figures below.
+   */
   netCash: number;
   treasuryBalance?: number;
   treasuryIn?: number;
   treasuryOut?: number;
+  /** treasuryIn − treasuryOut: the period's own movement. */
+  treasuryNetMovement?: number;
+  /** treasuryBalance − treasuryNetMovement: where the treasury started. */
+  treasuryOpeningBalance?: number;
   treasuries?: {
     id: string;
     name: string;
@@ -270,14 +279,22 @@ export async function loadCashPosition(
   const totalExpenses = Number(expenses._sum.amount ?? 0);
   const treasuryBalance = treasuries.reduce((sum, t) => sum + t.currentBalance, 0);
 
+  const treasuryIn = Number(treasuryInAgg._sum.amount ?? 0);
+  const treasuryOut = Number(treasuryOutAgg._sum.amount ?? 0);
+  const treasuryNetMovement = Math.round((treasuryIn - treasuryOut) * 100) / 100;
+
   return {
     totalCollected,
     totalPendingVerification: Number(pendingAdditions._sum.amount ?? 0) - Number(pendingSubtractions._sum.amount ?? 0),
     totalExpenses,
     netCash: totalCollected - totalExpenses,
     treasuryBalance,
-    treasuryIn: Number(treasuryInAgg._sum.amount ?? 0),
-    treasuryOut: Number(treasuryOutAgg._sum.amount ?? 0),
+    treasuryIn,
+    treasuryOut,
+    treasuryNetMovement,
+    // The opening balance is derived, not stored: closing − movement. That way
+    // the four treasury figures on the screen always add up to each other.
+    treasuryOpeningBalance: Math.round((treasuryBalance - treasuryNetMovement) * 100) / 100,
     treasuries,
   };
 }

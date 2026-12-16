@@ -144,6 +144,10 @@ export default function AttendancePage() {
       setFormError(t("hr.attendance.validSelect"));
       return;
     }
+    if (formData.notes.trim().length < 3) {
+      setFormError("سبب التعديل اليدوي مطلوب — اكتب ليه بتعدّل الحضور");
+      return;
+    }
 
     startTransition(async () => {
       try {
@@ -486,14 +490,18 @@ export default function AttendancePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelNotes")}</label>
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                {t("hr.attendance.labelNotes")} <span className="text-rose-600">*</span>
+              </label>
               <textarea
                 rows={2}
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
-                placeholder={t("hr.attendance.notesPlaceholder")}
+                placeholder="مثال: البصمة ما اشتغلتش، اتحسب بإذن المدير"
+                required
               />
+              <p className="mt-1 text-[11px] text-gray-500">السبب مطلوب — هو اللي بيفسّر التعديل اليدوي في سجل التحضير.</p>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-gray-200">

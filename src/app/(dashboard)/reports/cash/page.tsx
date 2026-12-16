@@ -29,6 +29,8 @@ interface CashSummary {
   treasuryBalance?: number;
   treasuryIn?: number;
   treasuryOut?: number;
+  treasuryNetMovement?: number;
+  treasuryOpeningBalance?: number;
   treasuries?: TreasurySummaryItem[];
 }
 
@@ -83,14 +85,19 @@ export default function CashPositionPage() {
     fetchSummary();
   }, [fetchSummary]);
 
+  // Read top to bottom as one sum: opening + in − out = closing. The
+  // settlements and expenses figures below are a different question (what was
+  // collected and spent through settlements), so they are labelled as such.
   const cards = [
-    { label: t("treasury.totalBalance"), value: summary.treasuryBalance ?? 0, accent: "bg-sky-50 text-sky-700" },
+    { label: t("reports.treasuryOpening"), value: summary.treasuryOpeningBalance ?? 0, accent: "bg-slate-50 text-slate-700" },
     { label: t("treasury.totalIn"), value: summary.treasuryIn ?? 0, accent: "bg-emerald-50 text-emerald-700" },
     { label: t("treasury.totalOut"), value: summary.treasuryOut ?? 0, accent: "bg-rose-50 text-rose-700" },
-    { label: t("reports.totalCollected"), value: summary.totalCollected, accent: "bg-teal-50 text-teal-700" },
+    { label: t("reports.treasuryNetMovement"), value: summary.treasuryNetMovement ?? 0, accent: (summary.treasuryNetMovement ?? 0) >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700" },
+    { label: t("treasury.totalBalance"), value: summary.treasuryBalance ?? 0, accent: "bg-sky-50 text-sky-700" },
+    { label: t("reports.settlementsCollected"), value: summary.totalCollected, accent: "bg-teal-50 text-teal-700" },
     { label: t("reports.totalPendingVerification"), value: summary.totalPendingVerification, accent: "bg-amber-50 text-amber-700" },
     { label: t("reports.totalExpenses"), value: summary.totalExpenses, accent: "bg-orange-50 text-orange-700" },
-    { label: t("reports.netCash"), value: summary.netCash, accent: summary.netCash >= 0 ? "bg-blue-50 text-blue-700" : "bg-rose-50 text-rose-700" },
+    { label: t("reports.settlementsNet"), value: summary.netCash, accent: summary.netCash >= 0 ? "bg-blue-50 text-blue-700" : "bg-rose-50 text-rose-700" },
   ];
 
   const getExport = useCallback(
@@ -131,6 +138,9 @@ export default function CashPositionPage() {
               </div>
             ))}
           </div>
+          <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-700">
+            {t("reports.cashExplainer")}
+          </p>
 
           {summary.treasuries && summary.treasuries.length > 0 && (
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
