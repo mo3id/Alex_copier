@@ -1046,29 +1046,51 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
         where: { payrollItemId: { in: itemIds }, status: "DEDUCTED" },
         select: { id: true, advanceId: true, amount: true, month: true, year: true },
       });
-      for (const schedule of deducted) {
-        // When the schedule was split, the remainder was parked as a PENDING row
-        // for the following month. Fold it back so the advance is whole again.
-        const deferred = await tx.employeeAdvanceSchedule.findFirst({
+
+      if (deducted.length > 0) {
+        // When a schedule was split, the remainder was parked as a PENDING row for
+        // the following month. Read every parked row in one query, then fold each
+        // one back; the rest of the schedules go back in a single statement.
+        const advanceIds = Array.from(new Set(deducted.map((schedule) => schedule.advanceId)));
+        const deferredRows = await tx.employeeAdvanceSchedule.findMany({
           where: {
-            advanceId: schedule.advanceId,
+            advanceId: { in: advanceIds },
             status: "PENDING",
             month: nextMonth,
             year: nextYear,
           },
-          select: { id: true, amount: true },
+          select: { id: true, advanceId: true, amount: true },
         });
-        if (deferred) {
+        const deferredByAdvance = new Map<string, { id: string; amount: number }>();
+        for (const row of deferredRows) {
+          if (!deferredByAdvance.has(row.advanceId)) {
+            deferredByAdvance.set(row.advanceId, { id: row.id, amount: Number(row.amount) });
+          }
+        }
+
+        const foldedIds = new Set<string>();
+        for (const schedule of deducted) {
+          const deferred = deferredByAdvance.get(schedule.advanceId);
+          if (!deferred) continue;
           await tx.employeeAdvanceSchedule.update({
             where: { id: schedule.id },
-            data: { amount: Math.round((Number(schedule.amount) + Number(deferred.amount)) * 100) / 100 },
+            data: {
+              amount: Math.round((Number(schedule.amount) + deferred.amount) * 100) / 100,
+              status: "PENDING",
+              payrollItemId: null,
+            },
           });
           await tx.employeeAdvanceSchedule.delete({ where: { id: deferred.id } }).catch(() => undefined);
+          foldedIds.add(schedule.id);
         }
-        await tx.employeeAdvanceSchedule.update({
-          where: { id: schedule.id },
-          data: { status: "PENDING", payrollItemId: null },
-        });
+
+        const untouched = deducted.map((schedule) => schedule.id).filter((id) => !foldedIds.has(id));
+        if (untouched.length > 0) {
+          await tx.employeeAdvanceSchedule.updateMany({
+            where: { id: { in: untouched } },
+            data: { status: "PENDING", payrollItemId: null },
+          });
+        }
       }
 
       // 3. Advances this run closed or started deducting go back to approved.
@@ -1080,17 +1102,18 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
       // 4. Loan installments this run marked paid.
       const paidInstallments = await tx.loanInstallment.findMany({
         where: { payrollItemId: { in: itemIds }, status: "PAID" },
-        select: { id: true, loanId: true },
+        select: { loanId: true },
       });
       await tx.loanInstallment.updateMany({
         where: { payrollItemId: { in: itemIds }, status: "PAID" },
         data: { status: "PENDING_PAY", paidDate: null, paidMonth: null, paidYear: null, payrollItemId: null },
       });
-      for (const loanId of Array.from(new Set(paidInstallments.map((row) => row.loanId)))) {
-        const loan = await tx.employeeLoan.findUnique({ where: { id: loanId }, select: { id: true, status: true } });
-        if (loan && loan.status === "COMPLETED") {
-          await tx.employeeLoan.update({ where: { id: loanId }, data: { status: "APPROVED" } });
-        }
+      const loanIds = Array.from(new Set(paidInstallments.map((row) => row.loanId)));
+      if (loanIds.length > 0) {
+        await tx.employeeLoan.updateMany({
+          where: { id: { in: loanIds }, status: "COMPLETED" },
+          data: { status: "APPROVED" },
+        });
       }
 
       // 5. Bonuses and penalties pulled into payslips.

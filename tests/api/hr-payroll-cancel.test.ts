@@ -12,10 +12,10 @@ const mocks = vi.hoisted(() => {
     payrollRun: { findUnique: vi.fn(), update: vi.fn() },
     journalEntry: { delete: vi.fn() },
     journalEntryItem: { deleteMany: vi.fn() },
-    employeeAdvanceSchedule: { findMany: vi.fn(), findFirst: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    employeeAdvanceSchedule: { findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
     employeeAdvance: { updateMany: vi.fn() },
     loanInstallment: { findMany: vi.fn(), updateMany: vi.fn() },
-    employeeLoan: { findUnique: vi.fn(), update: vi.fn() },
+    employeeLoan: { updateMany: vi.fn() },
     employeeBonus: { updateMany: vi.fn() },
     employeePenalty: { updateMany: vi.fn() },
     approvalLog: { create: vi.fn() },
@@ -46,13 +46,12 @@ describe("cancelPayrollRun", () => {
     db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
     db.payrollRun.findUnique.mockResolvedValue({ ...run });
     db.payrollRun.update.mockResolvedValue({ ...run, status: "DRAFT" });
-    db.employeeAdvanceSchedule.findMany.mockResolvedValue([
-      { id: "sch1", advanceId: "adv1", amount: 300, month: 12, year: 2026 },
-    ]);
-    // The split remainder the lock parked in the following month.
-    db.employeeAdvanceSchedule.findFirst.mockResolvedValue({ id: "sch1-deferred", amount: 200 });
-    db.loanInstallment.findMany.mockResolvedValue([{ id: "inst1", loanId: "loan1" }]);
-    db.employeeLoan.findUnique.mockResolvedValue({ id: "loan1", status: "COMPLETED" });
+    // First read: the schedules this run deducted. Second read: the parked
+    // remainders in the following month.
+    db.employeeAdvanceSchedule.findMany
+      .mockResolvedValueOnce([{ id: "sch1", advanceId: "adv1", amount: 300, month: 12, year: 2026 }])
+      .mockResolvedValueOnce([{ id: "sch1-deferred", advanceId: "adv1", amount: 200 }]);
+    db.loanInstallment.findMany.mockResolvedValue([{ loanId: "loan1" }]);
     db.approvalLog.create.mockResolvedValue({ id: "log1" });
     // The service tolerates a missing journal row with .catch(), so the fakes
     // have to return promises like the real client does.
@@ -62,7 +61,8 @@ describe("cancelPayrollRun", () => {
     db.employeeAdvanceSchedule.delete.mockResolvedValue({});
     db.employeeAdvance.updateMany.mockResolvedValue({ count: 1 });
     db.loanInstallment.updateMany.mockResolvedValue({ count: 1 });
-    db.employeeLoan.update.mockResolvedValue({});
+    db.employeeAdvanceSchedule.updateMany.mockResolvedValue({ count: 0 });
+    db.employeeLoan.updateMany.mockResolvedValue({ count: 1 });
     db.employeeBonus.updateMany.mockResolvedValue({ count: 1 });
     db.employeePenalty.updateMany.mockResolvedValue({ count: 1 });
   });
@@ -75,15 +75,13 @@ describe("cancelPayrollRun", () => {
 
   it("gives an advance back whole: folds the deferred remainder into the deducted schedule", async () => {
     await cancelPayrollRun("run1", "u1", "اتعمل بالغلط");
+    // The deducted row and the parked remainder are folded into one row that is
+    // back to PENDING in the same write.
     expect(db.employeeAdvanceSchedule.update).toHaveBeenCalledWith({
       where: { id: "sch1" },
-      data: { amount: 500 },
+      data: { amount: 500, status: "PENDING", payrollItemId: null },
     });
     expect(db.employeeAdvanceSchedule.delete).toHaveBeenCalledWith({ where: { id: "sch1-deferred" } });
-    expect(db.employeeAdvanceSchedule.update).toHaveBeenCalledWith({
-      where: { id: "sch1" },
-      data: { status: "PENDING", payrollItemId: null },
-    });
     expect(db.employeeAdvance.updateMany).toHaveBeenCalledWith({
       where: { payrollItemId: { in: ["item1"] } },
       data: { status: "APPROVED", payrollItemId: null },
@@ -96,7 +94,40 @@ describe("cancelPayrollRun", () => {
       where: { payrollItemId: { in: ["item1"] }, status: "PAID" },
       data: { status: "PENDING_PAY", paidDate: null, paidMonth: null, paidYear: null, payrollItemId: null },
     });
-    expect(db.employeeLoan.update).toHaveBeenCalledWith({ where: { id: "loan1" }, data: { status: "APPROVED" } });
+    expect(db.employeeLoan.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["loan1"] }, status: "COMPLETED" },
+      data: { status: "APPROVED" },
+    });
+  });
+
+  it("reads every schedule in two queries and folds only the split ones one by one", async () => {
+    db.payrollRun.findUnique.mockResolvedValue({
+      ...run,
+      Items: [
+        { id: "item1", employeeId: "e1" },
+        { id: "item2", employeeId: "e2" },
+        { id: "item3", employeeId: "e3" },
+      ],
+    });
+    db.employeeAdvanceSchedule.findMany
+      .mockReset()
+      .mockResolvedValueOnce([
+        { id: "sch1", advanceId: "adv1", amount: 300 },
+        { id: "sch2", advanceId: "adv2", amount: 400 },
+        { id: "sch3", advanceId: "adv3", amount: 500 },
+      ])
+      // Only adv1 had its schedule split; the other two are whole.
+      .mockResolvedValueOnce([{ id: "sch1-deferred", advanceId: "adv1", amount: 200 }]);
+
+    await cancelPayrollRun("run1", "u1", "اتعمل بالغلط");
+
+    // One query for the deducted rows, one for the parked remainders — not one per row.
+    expect(db.employeeAdvanceSchedule.findMany).toHaveBeenCalledTimes(2);
+    expect(db.employeeAdvanceSchedule.update).toHaveBeenCalledTimes(1);
+    expect(db.employeeAdvanceSchedule.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["sch2", "sch3"] } },
+      data: { status: "PENDING", payrollItemId: null },
+    });
   });
 
   it("unlinks bonuses and penalties from the payslips", async () => {
