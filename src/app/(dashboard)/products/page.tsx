@@ -273,7 +273,12 @@ export default function ProductsPage() {
       setForm({ ...emptyForm, pricingTiers: { ...emptyPricingTiers } });
       setEditingId(null);
       notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
-      toastSuccess(t("common.savedSuccessfully"));
+      const savedProduct = data?.name || form.name || "";
+      toastSuccess(
+        savedProduct
+          ? `اتحفظ ${editingId ? "تعديل " : ""}الصنف «${savedProduct}» — ظاهر دلوقتي في القائمة`
+          : t("common.savedSuccessfully"),
+      );
     } finally {
       setSaving(false);
     }

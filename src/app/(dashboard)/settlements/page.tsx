@@ -38,7 +38,7 @@ interface Settlement {
   amount: number; paymentMethod: string; reason: string; status: string; collectedBy: string; direction?: string;
   verifiedBy: string | null; createdAt: string; company: Company; customer: Customer | null;
   engineer: Engineer | null; collector: User; verifier: User | null;
-  treasuryTransaction?: { id: string } | null;
+  treasuryTransaction?: { id: string; isDeleted?: boolean } | null;
 }
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = { CASH: "كاش", CREDIT: "أجل", INSTALLMENT: "أجل", MIXED: "أجل" };
@@ -124,7 +124,12 @@ export default function SettlementsPage() {
       setShowForm(false);
       await refresh();
       notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
-      toastSuccess(t("common.savedSuccessfully"));
+      const savedNumber = data?.settlementNumber || "";
+      toastSuccess(
+        savedNumber
+          ? `اتحفظت التسوية ${formatSettlementRef(savedNumber)} — ظاهرة دلوقتي في القائمة`
+          : t("common.savedSuccessfully"),
+      );
     } catch {
       toastError(t("common.error"));
     } finally {
@@ -148,13 +153,31 @@ export default function SettlementsPage() {
     }
   };
 
-  const handleVerify = async (id: string) => {
-    const res = await fetch(`/api/settlements/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "VERIFIED", postToTreasury: true }) });
+  const handleVerify = async (settlement: Settlement) => {
+    // Verification moves money: it posts the settlement to the treasury and
+    // shifts the customer's balance. Say so before it happens instead of
+    // verifying on a single click.
+    const cashEffect = settlement.paymentMethod === "CASH";
+    const ok = await confirmAction({
+      title: "تحقق من التسوية",
+      message: `اللي هيحصل لما تدوس «تحقق» على التسوية ${formatSettlementRef(settlement.settlementNumber)} بمبلغ ${formatNumberByLocale(settlement.amount, locale)} ج.م:`
+        + "\n• التسوية هتتحول من «أولي» لـ«تم التحقق»."
+        + (settlement.customer
+          ? `\n• رصيد العميل «${settlement.customer.name}» هيتحرك: ${settlement.direction === "SUBTRACTION" ? "مديونيته هتزيد" : "مديونيته هتقل"} بمقدار ${formatNumberByLocale(settlement.amount, locale)} ج.م، وبيتكتب قيد في دفتر العميل.`
+          : "")
+        + (cashEffect
+          ? `\n• هيتعمل سند ${settlement.direction === "SUBTRACTION" ? "صرف" : "قبض"} في الخزينة بنفس المبلغ، ورقمه هيظهر في سجل الخزينة.`
+          : "\n• التسوية مش كاش، فمفيش سند خزينة هيتعمل.")
+        + "\nولو غلطت بعد كده، «إلغاء التحقق» بيرجّع كل ده زي ما كان.",
+      confirmLabel: "تحقق",
+    });
+    if (!ok) return;
+    const res = await fetch(`/api/settlements/${settlement.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "VERIFIED", postToTreasury: true }) });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
       toastError(apiErrorMessage(data, t));
     } else {
-      toastSuccess(t("common.savedSuccessfully"));
+      toastSuccess(`اتعتمدت التسوية ${formatSettlementRef(settlement.settlementNumber)} — ظاهرة دلوقتي في القائمة`);
     }
     await refresh();
     notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
@@ -473,10 +496,10 @@ export default function SettlementsPage() {
                             {t("common.view")}
                           </button>
                           {s.status === "INITIAL" && canVerify && s.collectedBy === session?.user?.id && (<span className="text-xs text-amber-700" title="يجب أن يتحقق شخص آخر من تسوية قمت بتحصيلها">يتحقق منها شخص آخر</span>)}
-                          {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => handleVerify(s.id)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
+                          {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => void handleVerify(s)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
                           {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={12} /></button>)}
                           {s.status === "VERIFIED" && s.verifier && (<span className="text-green-600 text-xs">{t("settlements.by")} {s.verifier.name}</span>)}
-                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && (<span className="text-xs text-slate-500" title="اتسجلت حركة في الخزينة بنفس المبلغ">في الخزينة</span>)}
+                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && !s.treasuryTransaction.isDeleted && (<span className="text-xs text-slate-500" title="اتسجلت حركة في الخزينة بنفس المبلغ">في الخزينة</span>)}
                           {s.status === "VERIFIED" && canVerify && (
                             <button
                               onClick={() => { setUnverifyTarget(s); setUnverifyReason(""); }}
@@ -486,7 +509,7 @@ export default function SettlementsPage() {
                               <Undo2 size={12} />إلغاء التحقق
                             </button>
                           )}
-                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction === null && (
+                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && (!s.treasuryTransaction || s.treasuryTransaction.isDeleted) && (
                             canVerify
                               ? (<button onClick={() => void handlePostToTreasury(s)} className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100" title="التسوية معتمدة بلا أثر في الخزينة">بلا أثر في الخزينة · ترحيل</button>)
                               : (<span className="text-xs text-amber-700">بلا أثر في الخزينة</span>)
@@ -527,10 +550,24 @@ export default function SettlementsPage() {
       >
         {unverifyTarget && (
           <div className="space-y-4 text-sm">
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-              التسوية هترجع «غير متحقق منها»، ورصيد العميل وحركة الخزينة (لو موجودة) هيرجعوا زي ما كانوا قبل التحقق.
-              بعد كده تقدر تعدّلها أو تحذفها.
-            </p>
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+              <p className="font-semibold">اللي هيحصل بالظبط:</p>
+              <ul className="mt-1 list-disc space-y-1 pe-5">
+                {unverifyTarget.customer && (
+                  <li>
+                    رصيد العميل «{unverifyTarget.customer.name}» هيرجع زي ما كان قبل التحقق، وقيد دفتر العميل هيتعكس.
+                  </li>
+                )}
+                {unverifyTarget.treasuryTransaction && !unverifyTarget.treasuryTransaction.isDeleted ? (
+                  <li>
+                    سند الخزينة اللي اتعمل وقت التحقق هيتلغي، والمبلغ هيرجع لرصيد الخزينة. السند هيفضل ظاهر في سجل الخزينة كسند ملغي — مش بيتمسح.
+                  </li>
+                ) : (
+                  <li>مفيش سند خزينة على التسوية دي، فمش هيتغير أي رصيد في الخزينة.</li>
+                )}
+                <li>التسوية هترجع «أولي» (غير متحققة)، وبعدها تقدر تعدّلها أو تحذفها.</li>
+              </ul>
+            </div>
             <ul className="space-y-1 text-slate-700">
               <li>المبلغ: <span className="font-bold">{formatNumberAr(unverifyTarget.amount)}</span></li>
               <li>العميل: <span className="font-medium">{unverifyTarget.customer?.name || "—"}</span></li>

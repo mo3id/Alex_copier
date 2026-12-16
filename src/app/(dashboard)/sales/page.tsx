@@ -465,7 +465,16 @@ export default function SalesPage() {
         seen.add(product.id);
         return true;
       })
-      .map((product) => ({ value: product.id, label: product.name }));
+      // Name alone left two «307» rows looking identical in the picker. The
+      // kind and the price the customer would pay tell them apart.
+      .map((product) => {
+        const kind = product.productType === "SPARE_PART" ? "قطعة غيار" : "ماكينة";
+        const price = getProductTierPrice(product, "newCustomer");
+        return {
+          value: product.id,
+          label: `${product.name} — ${kind}${price > 0 ? ` · ${price.toLocaleString("ar-EG")} ج.م` : ""}`,
+        };
+      });
   }, [products, form.companyId, itemRows]);
 
   const exportSales = () => ({

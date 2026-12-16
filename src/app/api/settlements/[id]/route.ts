@@ -124,6 +124,10 @@ async function PUT__raw(
         return NextResponse.json({ error: "اكتب سبب إلغاء التحقق", code: "UNVERIFY_REASON_REQUIRED" }, { status: 400 });
       }
       const amount = Number(existing.amount);
+      // Undoing a treasury voucher walks the whole treasury to renumber the
+      // running balances, which takes longer than Prisma's five-second default
+      // and used to surface as «حدث خطأ غير متوقع». The work is still one
+      // transaction; it just gets the time it needs.
       const reverted = await prisma.$transaction(async (tx) => {
         if (existing.customerId && Number.isFinite(amount) && amount > 0) {
           const effect = existing.direction === "SUBTRACTION" ? amount : -amount;
@@ -146,13 +150,20 @@ async function PUT__raw(
             actor.id,
             `إلغاء التحقق من التسوية ${existing.settlementNumber}: ${unverifyReason}`,
           );
+          // The voucher stays in the ledger as a cancelled record, but it must
+          // stop owning the settlement: settlementId is unique, so leaving it
+          // set would block the next verification from posting its own entry.
+          await tx.treasuryTransaction.update({
+            where: { id: linked.id },
+            data: { settlementId: null },
+          });
         }
         return tx.settlement.update({
           where: { id },
           data: { status: "INITIAL", verifiedBy: null, treasuryId: null },
           include: { company: true, customer: true, engineer: true, collector: true, verifier: true },
         });
-      });
+      }, { timeout: 30_000, maxWait: 15_000 });
       return NextResponse.json(reverted);
     }
 

@@ -117,7 +117,23 @@ async function GET__raw(request: Request) {
         prisma.warehouse.findMany({ where: { isActive: true, ...catalogScopeOnly }, select: { id: true, name: true, companyId: true }, orderBy: { name: "asc" } }),
         prisma.product.findMany({
           where: { isActive: true, ...catalogScopeOnly },
-          select: { id: true, name: true, sku: true, companyId: true, minStock: true, purchasePrice: true, isActive: true },
+          // The sales screen prices a line from the product's own tier table and
+          // derives the order type from its kind, so the catalog has to carry
+          // both. Without them every line opened at zero and every invoice
+          // defaulted to "machine sale".
+          select: {
+            id: true,
+            name: true,
+            sku: true,
+            companyId: true,
+            minStock: true,
+            purchasePrice: true,
+            retailPrice: true,
+            wholesalePrice: true,
+            pricingTiers: true,
+            productType: true,
+            isActive: true,
+          },
           orderBy: { name: "asc" },
         }),
       ]);
