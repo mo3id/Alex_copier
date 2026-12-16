@@ -380,8 +380,10 @@
     "stats": {
       "total": "Total Machines",
       "sold": "Sold",
+      "rented": "Rented",
       "inWarehouse": "In Warehouse",
-      "underMaintenance": "Under Maintenance / Inspection"
+      "underMaintenance": "Under Maintenance / Inspection",
+      "scrapped": "Scrapped"
     }
   },
   "replacement": {

@@ -65,7 +65,7 @@ interface Company { id: string; name: string; }
 interface Engineer { id: string; name: string; email?: string | null; }
 interface SalesCategory { id: string; name: string; companyId: string; }
 interface Treasury { id: string; name: string; companyId: string | null; currentBalance?: number; }
-interface Product { id: string; name: string; companyId?: string; retailPrice?: number | null; wholesalePrice?: number | null; purchasePrice?: number | null; pricingTiers?: Record<string, number | null> | null; description?: string | null; brand?: string | null; condition?: string | null; }
+interface Product { id: string; name: string; companyId?: string; productType?: string | null; retailPrice?: number | null; wholesalePrice?: number | null; purchasePrice?: number | null; pricingTiers?: Record<string, number | null> | null; description?: string | null; brand?: string | null; condition?: string | null; }
 /**
  * A machine the customer handed over as part of the deal. It becomes a real
  * Product row, so the API returns it under `tradeInProduct` on the invoice
@@ -199,6 +199,20 @@ const getProductTierPrice = (product: Product | undefined, tier: string) => {
   return product?.retailPrice ?? product?.wholesalePrice ?? 0;
 };
 
+/**
+ * The first price this product actually has, so a line never opens at zero just
+ * because the tier it defaulted to was never filled in. Returns 0 only when the
+ * product carries no price at all, which the save guard then refuses.
+ */
+const firstPricedTier = (product: Product | undefined): { tier: string; price: number } => {
+  if (!product) return { tier: "newCustomer", price: 0 };
+  for (const tier of ["newCustomer", "legacyCustomer", "jumlaMachines", "jumlaParts", "sectori", "engineer"]) {
+    const price = getProductTierPrice(product, tier);
+    if (price > 0) return { tier, price };
+  }
+  return { tier: "newCustomer", price: 0 };
+};
+
 const TIER_ORDER = ["newCustomer", "legacyCustomer", "jumlaMachines", "jumlaParts", "sectori", "engineer"];
 
 /**
@@ -264,6 +278,9 @@ export default function SalesPage() {
   const [salesCategories, setSalesCategories] = useState<SalesCategory[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [inventoryByProductPerCompany, setInventoryByProductPerCompany] = useState<Record<string, Record<string, number>>>({});
+  // «المتاح» reads «…» until the stock map has actually arrived, so a line never
+  // shows 0 (or nothing) for the second before the fetch lands.
+  const [inventoryReady, setInventoryReady] = useState(false);
   const [totalStockByProduct, setTotalStockByProduct] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -542,6 +559,7 @@ export default function SalesPage() {
       }
       setInventoryByProductPerCompany(perCompanyStock);
       setTotalStockByProduct(allWarehousesStock);
+      setInventoryReady(true);
     } finally {
       setLoading(false);
     }
@@ -593,9 +611,21 @@ export default function SalesPage() {
         if (selectedProduct) {
           if (merged.priceTier === "custom") {
             // free price: keep what user typed; suggest default price only for a newly picked product
-            if (productChanged) merged.unitPrice = String(getProductTierPrice(selectedProduct, "newCustomer"));
+            if (productChanged) {
+              const fallback = firstPricedTier(selectedProduct);
+              merged.unitPrice = String(fallback.price);
+            }
           } else {
-            merged.unitPrice = String(getProductTierPrice(selectedProduct, merged.priceTier || "newCustomer"));
+            const tierPrice = getProductTierPrice(selectedProduct, merged.priceTier || "newCustomer");
+            if (tierPrice > 0) {
+              merged.unitPrice = String(tierPrice);
+            } else {
+              // The chosen tier was never priced: take the price the product does
+              // have and say which tier that is, rather than opening at zero.
+              const fallback = firstPricedTier(selectedProduct);
+              merged.unitPrice = String(fallback.price);
+              if (fallback.price > 0) merged.priceTier = fallback.tier;
+            }
           }
         }
       }
@@ -869,9 +899,29 @@ export default function SalesPage() {
       }
     }
 
+    // The type follows the products. A spare part can no longer be saved as a
+    // machine sale because the select was left on its default value.
+    const productTypes = new Set(
+      items
+        .map((item) => products.find((product) => product.id === item.productId)?.productType)
+        .filter((type): type is "MACHINE" | "SPARE_PART" => type === "MACHINE" || type === "SPARE_PART"),
+    );
+    const effectiveOrderType =
+      productTypes.size === 1 ? (productTypes.has("SPARE_PART") ? "SPARE_PART_SALE" : "MACHINE_SALE") : form.orderType;
+
+    // A line at zero is never a sale: stop it here, where the user can still fix
+    // it, instead of saving an invoice that reports nothing.
+    const zeroPriced = items.find((item) => item.productId && !(Number(item.unitPrice) > 0));
+    if (zeroPriced) {
+      const name = products.find((product) => product.id === zeroPriced.productId)?.name || "الصنف";
+      toastError(`سعر الوحدة للصنف «${name}» صفر. حدّد السعر قبل الحفظ.`);
+      return;
+    }
+
     const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate, defaultVatRate);
     const payload = {
       ...form,
+      orderType: effectiveOrderType,
       engineerId: form.engineerId || undefined,
       discount: parseFloat(form.discount) || 0,
       taxRate: safeTaxRate,
@@ -1450,7 +1500,16 @@ export default function SalesPage() {
                         <SelectWithAdd
                           label={t("sales.product")}
                           value={row.productId}
-                          onChange={(v) => updateItemRow(index, { productId: v, priceTier: row.priceTier || "newCustomer" })}
+                          onChange={(v) => {
+                            // The order type follows the product the user picked,
+                            // so a spare part never keeps «بيع جهاز».
+                            const picked = products.find((product) => product.id === v);
+                            if (picked) {
+                              const nextType = picked.productType === "SPARE_PART" ? "SPARE_PART_SALE" : "MACHINE_SALE";
+                              if (nextType !== form.orderType) setForm((prev) => ({ ...prev, orderType: nextType }));
+                            }
+                            updateItemRow(index, { productId: v, priceTier: row.priceTier || "newCustomer" });
+                          }}
                           options={rowProductOptions}
                           placeholder={form.companyId ? t("purchases.selectProduct") : t("sales.selectCompanyFirstShort")}
                           onCustomAdd={() => {
@@ -1496,7 +1555,7 @@ export default function SalesPage() {
                         />
                         {selectedProduct && (
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-slate-500">
-                            <span>المتاح: <span className={`font-semibold ${!form.companyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!form.companyId ? "اختر الشركة أولاً" : availableQty}</span>
+                            <span>المتاح: <span className={`font-semibold ${!form.companyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!form.companyId ? "اختر الشركة أولاً" : inventoryReady ? availableQty : "…"}</span>
                               {form.companyId && totalAllWarehouses !== availableQty && (
                                 <span className="ms-1 text-xs text-slate-400">(من أصل {totalAllWarehouses} في كل المستودعات)</span>
                               )}

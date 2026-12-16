@@ -402,13 +402,18 @@ export default function ProductsPage() {
                 <input id="product-field-2" type="text" dir="ltr" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-3">EGS</label>
-                <input id="product-field-3" type="text" dir="ltr" value={form.egsCode} onChange={(e) => setForm({ ...form, egsCode: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-3">كود EGS</label>
+                <input id="product-field-3" type="text" dir="ltr" value={form.egsCode} onChange={(e) => setForm({ ...form, egsCode: e.target.value })} placeholder="اختياري" className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <p className="text-[11px] text-slate-500">كود المنتج في نظام EGS، اختياري، ويُبحث به مع الكود الداخلي.</p>
               </div>
             </div>
 
             <div className="rounded-lg border border-gray-200 bg-slate-50 p-4">
-              <h3 className="mb-3 text-sm font-semibold text-slate-700">أسعار المنتج</h3>
+              <h3 className="mb-1 text-sm font-semibold text-slate-700">أسعار المنتج</h3>
+              <p className="mb-3 text-[11px] leading-5 text-slate-500">
+                كل سعر لفئة عميل معيّنة: «عميل جديد» لمن لم يشترِ قبل كده، «عميل قديم» لمن اشترى، وأسعار الشركات والمهندس
+                للفئة المطابقة. فاتورة البيع تاخد سعر فئة العميل تلقائيًا، ولو الفئة دي فاضية تاخد سعر القطاعي.
+              </p>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
                   <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-4">{t("products.purchasePrice")}</label>
