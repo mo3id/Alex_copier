@@ -207,6 +207,16 @@ async function POST__raw(request: Request) {
         const body = await request.json();
     const { currentOwnerId, companyId, ...data } = body;
 
+    // The form marks the serial required, so the server has to hold the same
+    // rule: a machine without a serial cannot be told apart from another one.
+    if (typeof data.serialNumber !== "string" || data.serialNumber.trim() === "") {
+      return NextResponse.json(
+        { error: "رقم الماكينة (السيريال) مطلوب — اكتبه قبل الحفظ", code: "SERIAL_REQUIRED" },
+        { status: 400 },
+      );
+    }
+    data.serialNumber = data.serialNumber.trim();
+
     for (const key of ["deliveryBlack", "deliveryColor"] as const) {
       if (data[key] != null && data[key] !== "") data[key] = Number(data[key]);
       else if (key in data) data[key] = null;

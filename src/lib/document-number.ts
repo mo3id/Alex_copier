@@ -5,17 +5,39 @@ export type DocumentNumberType = "RETURN" | "SETTLEMENT" | "PURCHASE" | "SERVICE
 const PREFIX: Record<DocumentNumberType, string> = { RETURN: "RET", SETTLEMENT: "STL", PURCHASE: "PO", SERVICE_REQUEST: "SR" };
 
 /** Allocate a year-scoped document number while holding a transaction-scoped
- * PostgreSQL lock for this document type (and company, when `scope` is given). */
+ * PostgreSQL lock for this document type (and company, when `scope` is given).
+ *
+ * `seedLastNumber` is only called the first time a scope gets a number in a
+ * year: a company that already has orders keeps counting from its own highest
+ * number instead of restarting at 1 and colliding with its own history. */
 export async function nextDocumentNumber(
   tx: PrismaTx,
   type: DocumentNumberType,
   date = new Date(),
   scope?: string,
+  seedLastNumber?: () => Promise<number>,
 ): Promise<string> {
   const year = date.getFullYear();
   const documentType = scope ? `${type}:${scope}` : type;
   const key = `document-sequence:${documentType}:${year}`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key})::bigint)`;
+
+  // A scope that has never been used in this year starts from what its history
+  // already holds. Everything else keeps the plain upsert path.
+  if (seedLastNumber) {
+    const existing = await tx.documentSequence.findUnique({
+      where: { documentType_year: { documentType, year } },
+      select: { lastNumber: true },
+    });
+    if (!existing) {
+      const seed = await seedLastNumber();
+      const created = await tx.documentSequence.create({
+        data: { documentType, year, lastNumber: (Number.isFinite(seed) ? seed : 0) + 1 },
+        select: { lastNumber: true },
+      });
+      return `${PREFIX[type]}-${year}-${String(created.lastNumber).padStart(6, "0")}`;
+    }
+  }
 
   const sequence = await tx.documentSequence.upsert({
     where: { documentType_year: { documentType, year } },

@@ -925,8 +925,8 @@ model PurchaseOrder {
   companyId       String
   supplierId      String
   invoiceNumber   String?
-  /// Sequential PO-YYYY-NNNNNN per company. Null on orders created before it existed (never renumbered).
-  orderNumber     String?             @unique
+  /// Sequential PO-YYYY-NNNNNN per company and year. Null on orders created before it existed (never renumbered).
+  orderNumber     String?
   clientRequestId String?
   status          PurchaseOrderStatus @default(DRAFT)
   total           Float               @default(0)
@@ -946,6 +946,8 @@ model PurchaseOrder {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
+  /// A number is unique inside its company, not across the group.
+  @@unique([companyId, orderNumber])
   company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
   supplier  Supplier            @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   items     PurchaseOrderItem[]
