@@ -281,19 +281,25 @@ export default function ProductFormModal({
               />
             </div>
             <div className="space-y-1.5">
-              <label className="mb-1 block text-sm font-medium text-slate-700">EGS</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">كود EGS</label>
               <input
                 type="text"
                 dir="ltr"
+                placeholder="اختياري"
                 value={form.egsCode}
                 onChange={(e) => setForm({ ...form, egsCode: e.target.value })}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              <p className="text-[11px] text-slate-500">كود المنتج في نظام EGS، اختياري، ويُبحث به مع الكود الداخلي.</p>
             </div>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-slate-50 p-4">
-            <h3 className="mb-3 text-sm font-semibold text-slate-700">أسعار المنتج</h3>
+            <h3 className="mb-1 text-sm font-semibold text-slate-700">أسعار المنتج</h3>
+            <p className="mb-3 text-[11px] leading-5 text-slate-500">
+              كل سعر لفئة عميل معيّنة: «عميل جديد» لمن لم يشترِ قبل كده، «عميل قديم» لمن اشترى، وأسعار الشركات والمهندس
+              للفئة المطابقة. فاتورة البيع تاخد سعر فئة العميل تلقائيًا، ولو الفئة دي فاضية تاخد سعر القطاعي.
+            </p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
                 <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.purchasePrice")}</label>

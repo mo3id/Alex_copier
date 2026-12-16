@@ -161,7 +161,11 @@ export default function SelectWithAdd({
     }
   };
 
-  const titleText = buttonTitle || (label ? `${t("common.add")} ${label}` : t("common.add"));
+  // The label is sometimes the field's placeholder («اختر المورد»), and gluing
+  // «إضافة» onto that produced «إضافة اختر المورد». Use the dialog's own title
+  // when the caller gives one, and never repeat the word «اختر» in a button.
+  const addTitle = quickAddTitle || (label ? `${t("common.add")} ${label.replace(/^اختر\s+/, "")}` : t("common.add"));
+  const titleText = buttonTitle || addTitle;
 
   return (
     <div className={`space-y-1.5 ${className}`}>

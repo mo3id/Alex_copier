@@ -723,7 +723,7 @@ export default function CustomersPage() {
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("customers.editCustomer") : t("customers.addCustomer")} wide>
         <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("customers.name")}</label>
+            <label className="block text-sm font-medium text-slate-700">{t("customers.name")} <span className="text-rose-600">*</span></label>
             <input type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
             {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
           </div>
@@ -767,7 +767,7 @@ export default function CustomersPage() {
             <input id="customer-contactPerson" name="contactPerson" type="text" value={form.contactPerson} onChange={(e) => setField("contactPerson", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="customer-phone" className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
+            <label htmlFor="customer-phone" className="block text-sm font-medium text-slate-700">{t("customers.phone")} <span className="text-rose-600">*</span></label>
             <input id="customer-phone" name="phone" type="text" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
@@ -819,10 +819,13 @@ export default function CustomersPage() {
             <label htmlFor="customer-notes" className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
             <textarea id="customer-notes" name="notes" value={form.notes} onChange={(e) => setField("notes", e.target.value)} rows={2} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">الدين الكلي (ج.م)</label>
-            <input type="number" min="0" step="0.01" value={form.totalDebt} onChange={(e) => setField("totalDebt", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" />
-          </div>
+          {editingId && (
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700">الدين الكلي (ج.م)</label>
+              <input type="number" min="0" step="0.01" value={form.totalDebt} onChange={(e) => setField("totalDebt", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" />
+              <p className="text-[11px] text-slate-500">يُعدّل من هنا فقط لتصحيح رصيد قديم. الرصيد يتغيّر وحده مع الفواتير والتحصيل.</p>
+            </div>
+          )}
           {editingId && (
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">المتبقي من الدين (ج.م)</label>

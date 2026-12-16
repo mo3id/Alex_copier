@@ -34,6 +34,13 @@ export default function ExportButton({ filename, getExport, disabled, columnType
   const handleExport = async () => {
     if (exporting) return;
     setExporting(true);
+    // A long export walks every page and can take half a minute. Say so at the
+    // click, so the button does not look dead while it works.
+    toast.info(
+      locale === "ar"
+        ? "جارٍ تجهيز الملف… التصدير الكامل بياخد لحد نصف دقيقة."
+        : "Preparing the file… a full export can take up to half a minute.",
+    );
     try {
       const payload = await getExport();
       // An empty table used to be a dead button: the click did nothing at all.
@@ -48,6 +55,11 @@ export default function ExportButton({ filename, getExport, disabled, columnType
         sheetName: payload.sheetName ?? filename,
         hasTotalsRow: payload.hasTotalsRow,
       });
+      toast.success(
+        locale === "ar"
+          ? `تم تصدير ${payload.rows.length.toLocaleString("ar-EG")} صف إلى الملف`
+          : `Exported ${payload.rows.length.toLocaleString("en-US")} rows`,
+      );
     } catch {
       // The page used to swallow this: the user clicked and nothing happened.
       // Say so instead, in the page's own language.
