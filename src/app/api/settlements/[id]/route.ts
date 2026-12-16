@@ -8,6 +8,7 @@ import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import {
   ensureDefaultTreasury,
   postTreasuryTransaction,
+  softDeleteTreasuryTransaction,
   TreasuryError,
   validateTreasuryForCompany,
 } from "@/lib/treasury";
@@ -107,6 +108,52 @@ async function PUT__raw(
         return NextResponse.json({ error: "التسوية مرحّلة للخزينة بالفعل", code: "ALREADY_POSTED" }, { status: 409 });
       }
       return NextResponse.json({ ok: true, posted: true });
+    }
+
+    // إلغاء التحقق: التسوية ترجع «غير متحقق منها» وأثرها يترجع بالكامل
+    // (رصيد العميل + دفتر العميل + حركة الخزينة) في نفس المعاملة، بسبب مكتوب.
+    if (body.unverify === true) {
+      if (!["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"].includes((actor as { role?: string }).role ?? "")) {
+        return NextResponse.json({ error: "لا تملك صلاحية إلغاء التحقق من التسويات", code: "FORBIDDEN" }, { status: 403 });
+      }
+      if (existing.status !== "VERIFIED") {
+        return NextResponse.json({ error: "التسوية غير متحقق منها أصلاً", code: "SETTLEMENT_NOT_VERIFIED" }, { status: 409 });
+      }
+      const unverifyReason = typeof body.reason === "string" ? body.reason.trim() : "";
+      if (unverifyReason.length < 3) {
+        return NextResponse.json({ error: "اكتب سبب إلغاء التحقق", code: "UNVERIFY_REASON_REQUIRED" }, { status: 400 });
+      }
+      const amount = Number(existing.amount);
+      const reverted = await prisma.$transaction(async (tx) => {
+        if (existing.customerId && Number.isFinite(amount) && amount > 0) {
+          const effect = existing.direction === "SUBTRACTION" ? amount : -amount;
+          const reversal = -effect;
+          await tx.customer.update({
+            where: { id: existing.customerId },
+            data: { remainingDebt: { increment: reversal } },
+          });
+          await tx.customerLedger.upsert({
+            where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
+            update: { balance: { increment: reversal } },
+            create: { customerId: existing.customerId, companyId: existing.companyId, balance: reversal },
+          });
+        }
+        const linked = await tx.treasuryTransaction.findUnique({ where: { settlementId: id } });
+        if (linked && !linked.isDeleted) {
+          await softDeleteTreasuryTransaction(
+            tx,
+            linked.id,
+            actor.id,
+            `إلغاء التحقق من التسوية ${existing.settlementNumber}: ${unverifyReason}`,
+          );
+        }
+        return tx.settlement.update({
+          where: { id },
+          data: { status: "INITIAL", verifiedBy: null, treasuryId: null },
+          include: { company: true, customer: true, engineer: true, collector: true, verifier: true },
+        });
+      });
+      return NextResponse.json(reverted);
     }
 
     if (body.status === "VERIFIED") {

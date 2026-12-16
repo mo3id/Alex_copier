@@ -943,6 +943,7 @@ export default function SalesPage() {
    * answer is shown as an error instead of asking again.
    */
   const submitSale = async (payload: Record<string, unknown>, confirmed: boolean) => {
+    const wasEditing = Boolean(editingId);
     const response = await fetch(editingId ? `/api/sales/${editingId}` : "/api/sales", {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -982,7 +983,10 @@ export default function SalesPage() {
     setPriceHistoryLoading({});
     await fetchData();
     notifyDataChanged(["sales", "products", "inventory", "customers", "companies", "trade-ins", "notifications"]);
-    toastSuccess(t("common.savedSuccessfully"));
+    // Say where it went: the dialog closes and the list refreshes, so the user
+    // needs the reference of the document he just created, not a bare "saved".
+    const savedRef = data?.orderNumber || data?.order?.orderNumber || (typeof data?.id === "string" ? displayOrderReference(data.id, "SO") : "");
+    toastSuccess(savedRef ? `اتحفظت ${wasEditing ? "التعديلات على " : ""}${savedRef} — ظاهرة دلوقتي في القائمة` : t("common.savedSuccessfully"));
     reportAcceptedDeficit(data);
   };
 
@@ -1152,14 +1156,20 @@ export default function SalesPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("sales.stats.totalOrders"), value: stats.totalOrders.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "sky" },
-          { label: t("sales.stats.totalValue"), value: `${stats.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "green" },
-          { label: t("sales.stats.paid"), value: stats.paid.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "blue" },
-          { label: t("sales.stats.unpaid"), value: stats.unpaid.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "amber" },
+          { label: t("sales.stats.totalOrders"), value: loading ? "…" : stats.totalOrders.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "sky" },
+          { label: t("sales.stats.totalValue"), value: loading ? "…" : `${stats.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "green" },
+          { label: t("sales.stats.paid"), value: loading ? "…" : stats.paid.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "blue" },
+          { label: t("sales.stats.unpaid"), value: loading ? "…" : stats.unpaid.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "amber" },
         ]}
       />
 
       {filterBanner}
+
+      <div className="rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-3 text-xs leading-6 text-slate-700">
+        <span className="font-semibold text-sky-900">الفرق بين الأنواع: </span>
+        «طلب مبيعات» = حجز أو أمر لسه مااتسلّمش · «فاتورة» = بيع نهائي بيأثر على المخزون وحساب العميل ·
+        «فاتورة استبدال» = العميل بيسلّم جهاز قديم ويدفع الفرق · «بيع داخلي» = نقل بين شركاتك مش بيع لعميل.
+      </div>
 
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? `تعديل فاتورة بيع${editingRef ? ` — ${editingRef}` : ""}` : formMode === "tradeIn" ? "إضافة فاتورة استبدال" : t("sales.addOrder")} wide>
         <form noValidate onSubmit={handleCreate} className="space-y-5">
