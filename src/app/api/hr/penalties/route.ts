@@ -139,6 +139,59 @@ async function PATCH__raw(request: Request) {
   }
 }
 
+async function DELETE__raw(request: Request) {
+  try {
+    const actor = await requireAction("hrPayroll", "delete");
+    if (!actor) {
+      const authed = await requireAuth();
+      return NextResponse.json(
+        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { status: authed ? 403 : 401 },
+      );
+    }
+
+    const url = new URL(request.url);
+    const id = url.searchParams.get("id");
+    const reason = (url.searchParams.get("reason") || "").trim();
+    if (!id) return NextResponse.json({ error: "id required", code: "ID_REQUIRED" }, { status: 400 });
+    if (reason.length < 3) {
+      return NextResponse.json({ error: "سبب الحذف مطلوب", code: "DELETE_REASON_REQUIRED" }, { status: 400 });
+    }
+
+    const penalty = await prisma.employeePenalty.findUnique({
+      where: { id },
+      select: { id: true, status: true, payrollItemId: true, companyId: true },
+    });
+    if (!penalty) return NextResponse.json({ error: "الجزاء غير موجود", code: "PENALTY_NOT_FOUND" }, { status: 404 });
+
+    const scoped = await scopedRecord(actor, "الجزاء", async () => penalty);
+    if ("response" in scoped) return scoped.response;
+
+    if (penalty.payrollItemId) {
+      return NextResponse.json(
+        {
+          error: "الجزاء ده داخل في كشف رواتب. الغِ الكشف أو شيل الجزاء منه الأول، وبعدين احذفه.",
+          code: "PENALTY_IN_PAYROLL",
+        },
+        { status: 409 },
+      );
+    }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.employeePenalty.delete({ where: { id } });
+      await tx.approvalLog.create({
+        data: { userId: actor.id, action: "DELETE_PENALTY", entityType: "EmployeePenalty", entityId: id, notes: reason },
+      }).catch(() => undefined);
+    });
+
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch (error) {
+    console.error("DELETE /api/hr/penalties error:", error);
+    return NextResponse.json({ error: errorMessage(error, "Failed to delete penalty") }, { status: 400 });
+  }
+}
+
 export const GET = withApiErrors(GET__raw);
 export const POST = withApiErrors(POST__raw);
 export const PATCH = withApiErrors(PATCH__raw);
+export const DELETE = withApiErrors(DELETE__raw);
