@@ -151,11 +151,24 @@ export default function EngineersPage() {
     }
   };
 
+  // The token comes back from the server, and a window opened after that await
+  // is blocked by the browser as a popup — which is why the button looked dead.
+  // Open the tab inside the click first, then point it at the statement.
   const openStatement = async (engineer: Engineer) => {
+    const tab = window.open("", "_blank");
     const token = await getStatementToken(engineer);
-    if (!token) return;
-    const origin = window.location.origin;
-    window.open(`${origin}/e/${encodeURIComponent(token)}`, "_blank", "noopener,noreferrer");
+    if (!token) {
+      tab?.close();
+      return;
+    }
+    const url = `${window.location.origin}/e/${encodeURIComponent(token)}`;
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else {
+      // A blocker still refused the tab: go there in this window instead.
+      window.location.assign(url);
+    }
   };
 
   const copyStatementLink = async (engineer: Engineer) => {

@@ -724,6 +724,9 @@ export default function PurchasesPage() {
         <div>
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("purchases.title")}</h1>
+          <p className="mt-1 text-xs text-slate-500">
+            أرقام أوامر الشراء بتتولد لكل شركة لوحدها ولكل سنة، وبتكمل من أعلى رقم عند نفس الشركة — فممكن تشوف نفس الرقم في شركتين مختلفتين، ومش هيتكرر جوه الشركة الواحدة.
+          </p>
         </div>
         {canAddOrder && (
           <button onClick={openCreateOrder} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("purchases.addOrder")}</button>

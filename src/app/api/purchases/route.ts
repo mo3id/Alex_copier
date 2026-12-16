@@ -180,8 +180,19 @@ async function POST__raw(request: Request) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         purchaseOrder = await prisma.$transaction(async (tx) => {
-          // Global sequential PO-YYYY-NNNNNN across all companies (orderNumber is globally @unique).
-          const orderNumber = await nextDocumentNumber(tx, "PURCHASE", new Date());
+          // PO-YYYY-NNNNNN per company and year: each company keeps its own
+          // books, so each company counts from its own highest number and a
+          // number is unique inside the company rather than across the group.
+          const poYear = new Date().getFullYear();
+          const orderNumber = await nextDocumentNumber(tx, "PURCHASE", new Date(), data.companyId, async () => {
+            const last = await tx.purchaseOrder.findFirst({
+              where: { companyId: data.companyId, orderNumber: { startsWith: `PO-${poYear}-` } },
+              orderBy: { orderNumber: "desc" },
+              select: { orderNumber: true },
+            });
+            const parsed = Number(last?.orderNumber?.split("-").pop() ?? 0);
+            return Number.isFinite(parsed) ? parsed : 0;
+          });
       const created = await tx.purchaseOrder.create({
         data: {
           orderNumber,

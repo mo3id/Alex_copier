@@ -889,6 +889,28 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  // Printing from the row asks which company first: the same period can hold a
+  // run per company, and the row itself only knows its own.
+  const [printRunTarget, setPrintRunTarget] = useState<PayrollRun | null>(null);
+  const [printRunScope, setPrintRunScope] = useState("__current__");
+  const [printRunBusy, setPrintRunBusy] = useState(false);
+
+  const handleRowPrintConfirmed = async () => {
+    if (!printRunTarget || printRunBusy) return;
+    setPrintRunBusy(true);
+    try {
+      const detail = await fetchRunDetailById(printRunTarget.id);
+      if (!detail) {
+        toastError("تعذر جلب تفاصيل كشف الرواتب");
+        return;
+      }
+      await handlePrintPayroll(detail, printRunScope);
+      setPrintRunTarget(null);
+    } finally {
+      setPrintRunBusy(false);
+    }
+  };
+
   // Cancelling a run reverses everything it posted. The dialog lists what will
   // be undone before anything happens, and the reason is kept with the run.
   const [cancelTarget, setCancelTarget] = useState<{ id: string; label: string } | null>(null);
@@ -969,9 +991,12 @@ export default function ComprehensivePayrollPage() {
     return res.json();
   };
 
-  const handlePrintPayroll = async (run?: PayrollRunDetail | null) => {
+  // `scopeOverride` lets the row action print with the company the user picked
+  // in its dialog; the details modal keeps using the stored choice.
+  const handlePrintPayroll = async (run?: PayrollRunDetail | null, scopeOverride?: string) => {
     const base = run || selectedRunDetails;
     if (!base) return;
+    const companyScope = scopeOverride ?? printCompanyId;
     if (printingPayroll) return;
     setPrintingPayroll(true);
     try {
@@ -980,16 +1005,16 @@ export default function ComprehensivePayrollPage() {
       );
 
       let targetRuns: PayrollRun[] = [];
-      if (printCompanyId === "__all__") {
+      if (companyScope === "__all__") {
         targetRuns = samePeriodRuns;
-      } else if (printCompanyId === "__current__" || printCompanyId === base.companyId) {
+      } else if (companyScope === "__current__" || companyScope === base.companyId) {
         targetRuns = samePeriodRuns.filter((r) => r.companyId === base.companyId);
         if (targetRuns.length === 0) {
           await printHtmlDocument(buildPayrollPrintHtml([base]), t("common.print"));
           return;
         }
       } else {
-        targetRuns = samePeriodRuns.filter((r) => r.companyId === printCompanyId);
+        targetRuns = samePeriodRuns.filter((r) => r.companyId === companyScope);
       }
 
       if (targetRuns.length === 0) {
@@ -1012,24 +1037,6 @@ export default function ComprehensivePayrollPage() {
       });
 
       await printHtmlDocument(buildPayrollPrintHtml(okDetails), t("common.print"));
-    } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ أثناء تجهيز الطباعة"));
-    } finally {
-      setPrintingPayroll(false);
-    }
-  };
-
-  // ─────────────────────────────────────────────
-  const handlePrintRunRow = async (runId: string) => {
-    if (printingPayroll) return;
-    setPrintingPayroll(true);
-    try {
-      const detail = await fetchRunDetailById(runId);
-      if (!detail) {
-        toastError("تعذر جلب تفاصيل كشف الرواتب");
-        return;
-      }
-      await printHtmlDocument(buildPayrollPrintHtml([detail]), t("common.print"));
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ أثناء تجهيز الطباعة"));
     } finally {
@@ -1622,7 +1629,7 @@ export default function ComprehensivePayrollPage() {
                               <Eye size={18} />
                             </button>
                             <button
-                              onClick={() => handlePrintRunRow(r.id)}
+                              onClick={() => { setPrintRunTarget(r); setPrintRunScope("__current__"); }}
                               disabled={printingPayroll}
                               className="p-1.5 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
                               title="طباعة كشف الرواتب"
@@ -3639,6 +3646,44 @@ export default function ComprehensivePayrollPage() {
             </button>
           </div>
         </form>
+      </FormModal>
+
+      <FormModal
+        open={Boolean(printRunTarget)}
+        onClose={() => { if (!printRunBusy) setPrintRunTarget(null); }}
+        title="طباعة كشف الرواتب"
+      >
+        <div className="space-y-4 text-sm">
+          <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sky-900">
+            هيتم الطباعة من بيانات الكشف اللي اخترته هو نفسه، مش من الفلتر اللي على الشاشة.
+          </p>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">نطاق الطباعة</label>
+            <select
+              value={printRunScope}
+              onChange={(e) => setPrintRunScope(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            >
+              <option value="__current__">الشركة الحالية بس</option>
+              {Array.from(new Map(
+                runs
+                  .filter((r) => r.Period?.month === printRunTarget?.Period?.month && r.Period?.year === printRunTarget?.Period?.year)
+                  .filter((r) => r.companyId && r.companyId !== printRunTarget?.companyId)
+                  .map((r) => [r.companyId, r.Company?.nameAr || r.Company?.name || r.companyId] as const),
+              ).entries()).map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+              <option value="__all__">كل الشركات معاً</option>
+            </select>
+            <p className="mt-1 text-xs text-gray-500">كل شركة بتطلع في كشف منفصل في نفس الصفحة.</p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setPrintRunTarget(null)} disabled={printRunBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">رجوع</button>
+            <button type="button" onClick={() => void handleRowPrintConfirmed()} disabled={printRunBusy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+              {printRunBusy ? "جارٍ تجهيز الطباعة…" : "طباعة"}
+            </button>
+          </div>
+        </div>
       </FormModal>
 
       <FormModal

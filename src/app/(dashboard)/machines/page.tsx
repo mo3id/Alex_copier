@@ -382,8 +382,28 @@ export default function MachinesPage() {
       <FormModal open={showForm} onClose={closeForm} title={editingMachine ? `${t("common.edit")} — ${editingMachine.serialNumber}` : t("machines.addMachine")} wide>
         <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("machines.serialNumber")}</label>
-            <input type="text" value={form.serialNumber} onChange={(e) => setField("serialNumber", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+            <label className="block text-sm font-medium text-slate-700">
+              {t("machines.serialNumber")} <span className="text-red-600">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.serialNumber}
+              onChange={(e) => {
+                // Clear the custom message as soon as the user types, otherwise
+                // the browser keeps the field invalid.
+                e.currentTarget.setCustomValidity("");
+                setField("serialNumber", e.target.value);
+              }}
+              onInvalid={(e) => {
+                // The browser speaks English by default; this form is Arabic.
+                const input = e.currentTarget;
+                input.setCustomValidity(
+                  input.validity.valueMissing ? "رقم الماكينة (السيريال) مطلوب" : "راجع رقم الماكينة (السيريال)",
+                );
+              }}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("machines.manufacturer")}</label>

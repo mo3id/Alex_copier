@@ -434,6 +434,18 @@ export default function InvestorsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // 0% is allowed, but it means the investor takes no share of the profit at
+    // all — the guide promises the warning, so the form has to say it.
+    const ownershipValue = form.ownershipPct.trim() !== "" ? parseFloat(form.ownershipPct) : null;
+    if (ownershipValue === 0) {
+      const ok = await confirmAction({
+        title: "نسبة ملكية 0%",
+        message:
+          "المستثمر بنسبة 0% مش هياخد أي حصة من الأرباح الشهرية، ورصيد أرباحه هيفضل صفر في كل دورة توزيع. مساهمته في رأس المال والتوريد للخزينة بتتسجل عادي. تحب تكمل بالنسبة 0%؟",
+        confirmLabel: "أيوه، كمّل",
+      });
+      if (!ok) return;
+    }
     setSaving(true);
     try {
       const payload = {
