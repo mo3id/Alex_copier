@@ -50,14 +50,22 @@ const NotificationsContext = createContext<NotificationsValue>(EMPTY);
 
 const POLL_MS = 30_000;
 
-export function NotificationsProvider({ children }: { children: ReactNode }) {
+export function NotificationsProvider({
+  children,
+  initial,
+}: {
+  children: ReactNode;
+  /** Unread count and on/off flag the server already resolved for this load. */
+  initial?: { unreadCount: number; disabled: boolean } | null;
+}) {
   const { status } = useSession();
   const backgroundTasksEnabled = useBackgroundTasksEnabled();
   const [items, setItems] = useState<NotificationItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [disabled, setDisabled] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [unreadCount, setUnreadCount] = useState(initial?.unreadCount ?? 0);
+  const [disabled, setDisabled] = useState(initial?.disabled ?? false);
+  const [loading, setLoading] = useState(!initial);
   const inFlight = useRef(false);
+  const seeded = useRef(false);
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return;
@@ -102,6 +110,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (status !== "authenticated") return;
+    // The count already came down with the page, so a fresh load makes no
+    // notifications request at all; the list loads when the bell is opened.
+    if (initial && !seeded.current) {
+      seeded.current = true;
+      const timer = backgroundTasksEnabled ? window.setInterval(() => void refresh(), POLL_MS) : null;
+      return () => {
+        if (timer !== null) window.clearInterval(timer);
+      };
+    }
     let cancelled = false;
     void Promise.resolve().then(() => {
       if (!cancelled) void refresh();
@@ -111,7 +128,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       if (timer !== null) window.clearInterval(timer);
     };
-  }, [status, backgroundTasksEnabled, refresh]);
+  }, [status, backgroundTasksEnabled, refresh, initial]);
 
   const value = useMemo<NotificationsValue>(
     () => ({ items, unreadCount, disabled, loading, refresh, markAllRead, markOneRead }),

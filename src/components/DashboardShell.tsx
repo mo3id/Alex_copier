@@ -83,9 +83,11 @@ const pageTitlePrefixes: [string, string][] = [
 export default function DashboardShell({
   children,
   initialPermissions,
+  initialNotifications,
 }: {
   children: React.ReactNode;
   initialPermissions: InitialPermissions | null;
+  initialNotifications: { unreadCount: number; disabled: boolean } | null;
 }) {
   const pathname = usePathname();
   const { t, dir } = useI18n();
@@ -100,7 +102,7 @@ export default function DashboardShell({
     >
       <PermissionsProvider initial={initialPermissions}>
         <SidebarProvider>
-          <NotificationsProvider>
+          <NotificationsProvider initial={initialNotifications}>
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col min-h-0">
             <Header title={t(titleKey)} />

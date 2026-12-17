@@ -52,6 +52,7 @@ export default function Header({ title }: { title: string }) {
     loading: notificationsLoading,
     markAllRead,
     markOneRead,
+    refresh: refreshNotifications,
   } = useNotifications();
   const [soundEnabled, setSoundEnabled] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -131,6 +132,14 @@ export default function Header({ title }: { title: string }) {
     await markOneRead(id);
   };
 
+  // The badge arrives with the page; the list is fetched the first time the
+  // bell is opened, so a fresh load costs nothing.
+  const openNotifications = async () => {
+    const next = !notificationOpen;
+    setNotificationOpen(next);
+    if (next) await refreshNotifications();
+  };
+
   const markAllAsRead = async () => {
     await markAllRead();
   };
@@ -186,7 +195,7 @@ export default function Header({ title }: { title: string }) {
         <div className="relative" ref={notificationRef} hidden={notificationsDisabled}>
           <button
             aria-label={t("notifications.title")}
-            onClick={() => setNotificationOpen((value) => !value)}
+            onClick={() => void openNotifications()}
             className="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2
             text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700
             dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
