@@ -5,7 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { canPerformAction } from "@/lib/permissions-server";
 import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
-import { companyScopeFilter, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
+import { companyScopeFilter, isGroupLevelRole, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -57,21 +57,22 @@ async function GET__raw(request?: Request) {
     // A sales employee tied to a company only sees that company's customers.
     // The link lives on the per-company ledger; a group-level user is unscoped.
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
-    // companyScopeFilter answers null for a group-level reader AND for a reader
-    // who simply has no company of their own. The second case must not fall
-    // through to "every company": a company manager without a home company was
-    // reading the whole group's customers.
-    if (!scopeCompanyId) {
-      const role = (user as { role?: string }).role;
-      if (role !== "GENERAL_MANAGER" && role !== "ACCOUNTANT") {
-        return NextResponse.json(
-          {
-            error: "حسابك غير مرتبط بشركة، فلا يمكن عرض قائمة العملاء. حدّد شركة الحساب من شاشة المستخدمين ثم أعد المحاولة.",
-            code: "COMPANY_REQUIRED",
-          },
-          { status: 403 },
-        );
-      }
+    // companyScopeFilter answers null in two different situations: a group-level
+    // reader (who is meant to see every company) and a reader whose role is
+    // company-scoped but who has no company set (who was falling through to
+    // "every company" as well). The role decides which one this is — the same
+    // list the rest of the system uses for group-level roles, so a general
+    // manager or an accountant is never caught here.
+    // An engineer is scoped by assignment above, not by company, so they are not
+    // part of this decision.
+    if (!scopeCompanyId && !isGroupLevelRole(role) && role !== "ENGINEER") {
+      return NextResponse.json(
+        {
+          error: "حسابك غير مرتبط بشركة، فلا يمكن عرض قائمة العملاء. حدّد شركة الحساب من شاشة المستخدمين ثم أعد المحاولة.",
+          code: "COMPANY_REQUIRED",
+        },
+        { status: 403 },
+      );
     }
     const companyFilter = scopeCompanyId
       ? { OR: [{ companyId: scopeCompanyId }, { ledgers: { some: { companyId: scopeCompanyId } } }] }

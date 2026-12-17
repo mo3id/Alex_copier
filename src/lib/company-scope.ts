@@ -37,6 +37,16 @@ const GROUP_LEVEL_ROLES = ["GENERAL_MANAGER", "ACCOUNTANT"];
  * The general manager owns the group, so a company they belong to is only
  * their home company — not a limit on where they may work.
  */
+/**
+ * Roles that work across the whole group. Separate from `isGroupLevelActor`,
+ * which also answers true for any account with no company: a screen that has to
+ * tell "authorised group-wide" apart from "company-scoped but no company set"
+ * needs the role, not the company.
+ */
+export function isGroupLevelRole(role: string | null | undefined): boolean {
+  return GROUP_LEVEL_ROLES.includes(role ?? "");
+}
+
 export function isGroupLevelActor(actor: CompanyScopedActor): boolean {
   if (!actor.companyId) return true;
   return GROUP_LEVEL_ROLES.includes(actor.role ?? "");
