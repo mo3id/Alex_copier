@@ -1,5 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
-import { reverseTreasuryTransaction } from "@/lib/treasury";
+import { reverseTreasuryTransaction, writeTreasuryAudit } from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
@@ -223,7 +223,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string; paymentId: string }> },
 ) {
   try {
@@ -234,6 +234,19 @@ async function DELETE__raw(
     }
 
     const { id, paymentId } = await params;
+    // Deleting a payment moves money: it restores the customer's debt and
+    // reverses the receipt voucher. Every other money-moving delete in the app
+    // demands a written reason and records it, so this one does too.
+    const body = await request.json().catch(() => ({}));
+    const reason = typeof (body as { reason?: unknown })?.reason === "string"
+      ? ((body as { reason: string }).reason).trim()
+      : "";
+    if (reason.length < 3) {
+      return NextResponse.json(
+        { error: "سبب الحذف مطلوب (٣ حروف على الأقل)", code: "DELETE_REASON_REQUIRED" },
+        { status: 400 },
+      );
+    }
     const denied = await denyForeignCustomer(actor, id);
     if (denied) return denied;
     const payment = await loadPayment(paymentId, id);
@@ -261,11 +274,34 @@ async function DELETE__raw(
     // on its own, so the cash and the debt always come back together.
     const voucher = await prisma.treasuryTransaction.findFirst({
       where: { customerPaymentId: paymentId, status: "POSTED", reversedTransactionId: null },
-      select: { id: true },
+      select: { id: true, companyId: true },
     });
     if (voucher) {
       await prisma.$transaction(async (tx) => {
-        await reverseTreasuryTransaction(tx, voucher.id, actor.id, "حذف دفعة عميل");
+        const reversal = await reverseTreasuryTransaction(tx, voucher.id, actor.id, reason);
+        // The reason lands in the audit trail next to the voucher it cancelled,
+        // so the money movement and the "why" are read in the same place.
+        await writeTreasuryAudit(tx, {
+          transactionId: voucher.id,
+          companyId: voucher.companyId,
+          action: "REVERSE",
+          actorId: actor.id,
+          reason,
+          oldValues: { status: "POSTED", customerPaymentId: paymentId, amount },
+          newValues: {
+            deletedPayment: true,
+            reversalVoucherNumber: (reversal as { voucherNumber?: string } | undefined)?.voucherNumber ?? null,
+          },
+        });
+        await tx.approvalLog.create({
+          data: {
+            userId: actor.id,
+            action: "DELETE",
+            entityType: "CustomerPayment",
+            entityId: paymentId,
+            notes: `حذف دفعة عميل بمبلغ ${amount} — السبب: ${reason}`,
+          },
+        });
         // The stamp has to follow the payments that still exist, otherwise the
         // list shows «آخر دفعة» for a payment that was deleted.
         const latest = await tx.customerPayment.findFirst({
@@ -283,6 +319,16 @@ async function DELETE__raw(
 
     await prisma.$transaction(async (tx) => {
       await tx.customerPayment.delete({ where: { id: paymentId } });
+
+      await tx.approvalLog.create({
+        data: {
+          userId: actor.id,
+          action: "DELETE",
+          entityType: "CustomerPayment",
+          entityId: paymentId,
+          notes: `حذف دفعة عميل بمبلغ ${amount} (بدون سند خزينة) — السبب: ${reason}`,
+        },
+      });
 
       await tx.customer.update({
         where: { id },
