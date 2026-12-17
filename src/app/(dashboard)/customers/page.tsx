@@ -776,16 +776,18 @@ export default function CustomersPage() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
           <p className="text-xs font-medium text-amber-600">{t("customers.statsTotalRemaining")}</p>
-          <p className="mt-1 text-lg font-bold text-amber-700">{stats.totalRemaining.toLocaleString("ar-EG")} ج.م</p>
+          {/* A failed load must not leave yesterday's totals standing over a
+              table that says it could not load. */}
+          <p className="mt-1 text-lg font-bold text-amber-700">{loadError ? "—" : `${stats.totalRemaining.toLocaleString("ar-EG")} ج.م`}</p>
         </div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-3">
           <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
-          <p className="mt-1 text-lg font-bold text-red-600">{stats.debtorsCount}</p>
+          <p className="mt-1 text-lg font-bold text-red-600">{loadError ? "—" : stats.debtorsCount}</p>
         </div>
         <div className="rounded-xl border border-green-200 bg-green-50 p-3">
           <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
           <p className="mt-1 text-lg font-bold text-green-700">
-            {stats.creditCount > 0 ? `${stats.totalCredit.toLocaleString("ar-EG")} ج.م (${stats.creditCount})` : "—"}
+            {loadError ? "—" : stats.creditCount > 0 ? `${stats.totalCredit.toLocaleString("ar-EG")} ج.م (${stats.creditCount})` : "—"}
           </p>
         </div>
       </div>
