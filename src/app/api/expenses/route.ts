@@ -125,10 +125,11 @@ async function POST__raw(request: Request) {
           expenseId: created.id,
           createdBy: actor.id,
           skipSideEffects: true,
-          // Default was "allow", which is how an expense could take a treasury
-          // below zero with no question. Now the guard applies unless the user
-          // accepted the overdraft with a reason.
-          allowNegativeOverride: false,
+          // A treasury may go below zero only when the person accepted it and
+          // wrote why. The expenses screen already asks for both and retries
+          // with them; refusing here made that dialog pointless, because no
+          // expense could ever be recorded from a treasury that was short.
+          allowNegativeOverride: readOverdraftConfirmation(body).confirmInsufficientBalance,
           ...readOverdraftConfirmation(body),
         });
       }
