@@ -27,6 +27,7 @@ import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import RowAction from "@/components/RowAction";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -547,18 +548,8 @@ export default function ServiceRequestsPage() {
                         )}
                         {canManageRequests && (
                           <>
-                            <button
-                              type="button"
-                              onClick={() => setEditingRequest({ id: req.id, priority: req.priority, description: req.description })}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-                              title={t("common.edit")}
-                              aria-label={t("common.edit")}
-                            >
-                              <Pencil size={12} />
-                            </button>
-                            <button onClick={() => handleDelete(req.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}>
-                              <Trash2 size={12} />
-                            </button>
+                            <RowAction label={t("common.edit")} icon={<Pencil size={12} />} onClick={() => setEditingRequest({ id: req.id, priority: req.priority, description: req.description })} />
+                            <RowAction label={t("common.delete")} icon={<Trash2 size={12} />} onClick={() => handleDelete(req.id)} tone="danger" />
                           </>
                         )}
                       </div>

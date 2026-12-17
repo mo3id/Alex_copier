@@ -21,6 +21,7 @@ import { isValidEmployeeCode, nextEmployeeCode, normalizeDigits } from "@/lib/hr
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import { Plus, Eye, Pencil, Trash2, Users, UserCheck, Wallet, Briefcase } from "lucide-react";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
+import RowAction from "@/components/RowAction";
 
 interface JobTitle { id: string; title: string; titleAr?: string | null; }
 interface Shift { id: string; name: string; startTime: string; endTime: string; }
@@ -501,27 +502,9 @@ function EmployeesContent() {
                     </td>
                     <td className="p-3 text-center">
                       <div className="flex items-center justify-center gap-1">
-                        <button
-                          onClick={() => setSelectedEmployee(emp)}
-                          className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                          title={t("hr.employees.actionView")}
-                        >
-                          <Eye size={18} />
-                        </button>
-                        <button
-                          onClick={() => openEditModal(emp)}
-                          className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                          title={t("hr.employees.actionEdit")}
-                        >
-                          <Pencil size={18} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(emp)}
-                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                          title={t("hr.employees.actionDelete")}
-                        >
-                          <Trash2 size={18} />
-                        </button>
+                        <RowAction label={t("hr.employees.actionView")} icon={<Eye size={18} />} onClick={() => setSelectedEmployee(emp)} tone="primary" />
+                        <RowAction label={t("hr.employees.actionEdit")} icon={<Pencil size={18} />} onClick={() => openEditModal(emp)} tone="warning" />
+                        <RowAction label={t("hr.employees.actionDelete")} icon={<Trash2 size={18} />} onClick={() => handleDelete(emp)} tone="danger" />
                       </div>
                     </td>
                   </tr>

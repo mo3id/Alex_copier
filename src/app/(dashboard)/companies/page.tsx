@@ -17,6 +17,7 @@ import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import RowAction from "@/components/RowAction";
 
 interface CompanyData {
   id: string;
@@ -502,22 +503,8 @@ export default function CompaniesPage() {
                       </div>
                     </div>
                     <div className="flex flex-none items-center gap-1">
-                      <button
-                        onClick={() => openEdit(company)}
-                        title={t("common.edit")}
-                        aria-label={t("common.edit")}
-                        className="rounded-lg p-2 text-gray-400 transition hover:bg-blue-50 hover:text-blue-600"
-                      >
-                        <Pencil size={18} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(company.id)}
-                        title={t("common.delete")}
-                        aria-label={t("common.delete")}
-                        className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                      <RowAction label={t("common.edit")} icon={<Pencil size={18} />} onClick={() => openEdit(company)} tone="primary" />
+                      <RowAction label={t("common.delete")} icon={<Trash2 size={18} />} onClick={() => handleDelete(company.id)} tone="danger" />
                     </div>
                   </div>
                 </div>

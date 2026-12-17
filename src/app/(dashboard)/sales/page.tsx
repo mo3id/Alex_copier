@@ -33,6 +33,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { displayOrderReference } from "@/lib/order-reference";
 import { customersForCompany } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
+import RowAction from "@/components/RowAction";
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: "نقدي",
@@ -2194,9 +2195,7 @@ export default function SalesPage() {
                             </button>
                           )}
                             {canAct("sales", "delete") && (
-                              <button onClick={() => handleDelete(order)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
-                                <Trash2 size={14} />
-                              </button>
+                              <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(order)} tone="danger" />
                             )}
                         </div>
                       </td>

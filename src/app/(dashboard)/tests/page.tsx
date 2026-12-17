@@ -29,6 +29,7 @@ import SubmitButton from "@/components/SubmitButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatEgyptDateTimeISO } from "@/lib/datetime";
+import RowAction from "@/components/RowAction";
 
 const PAGE_SIZE = 15;
 
@@ -766,22 +767,8 @@ export default function CopierTestsPage() {
                         </button>
                         {canWrite && (
                           <>
-                            <button
-                              onClick={() => openEditForm(row)}
-                              className="rounded-lg p-1.5 text-gray-400 transition hover:bg-blue-50 hover:text-blue-600"
-                              title={t("common.edit")}
-                              aria-label={t("common.edit")}
-                            >
-                              <Pencil size={16} className="shrink-0" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(row)}
-                              className="rounded-lg p-1.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                            >
-                              <Trash2 size={16} className="shrink-0" />
-                            </button>
+                            <RowAction label={t("common.edit")} icon={<Pencil size={16} className="shrink-0" />} onClick={() => openEditForm(row)} tone="primary" />
+                            <RowAction label={t("common.delete")} icon={<Trash2 size={16} className="shrink-0" />} onClick={() => handleDelete(row)} tone="danger" />
                           </>
                         )}
                       </div>

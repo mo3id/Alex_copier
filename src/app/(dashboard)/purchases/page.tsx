@@ -33,6 +33,7 @@ import { displayOrderReference } from "@/lib/order-reference";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { previewPurchaseTotals } from "@/lib/purchase-pricing";
 import { formatNumberAr } from "@/lib/format-number";
+import RowAction from "@/components/RowAction";
 
 interface Supplier { id: string; name: string; }
 interface Company { id: string; name: string; }
@@ -1257,13 +1258,9 @@ export default function PurchasesPage() {
                     <td className="whitespace-nowrap px-4 py-3 text-sm"><DateTimeCell value={order.orderDate || order.createdAt} /></td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-1.5">
-                        <button onClick={() => setViewingOrder(order)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.view")}>
-                          <Eye size={14} />
-                        </button>
+                        <RowAction label={t("common.view")} icon={<Eye size={14} />} onClick={() => setViewingOrder(order)} tone="primary" />
                         {canEditOrder && (
-                          <button onClick={() => openEditOrder(order)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2 text-xs font-medium text-sky-600 transition hover:bg-sky-100" title={t("common.edit")}>
-                            <Pencil size={14} />
-                          </button>
+                          <RowAction label={t("common.edit")} icon={<Pencil size={14} />} onClick={() => openEditOrder(order)} tone="primary" />
                         )}
                         <PrintMenu type="purchase" id={order.id} />
                         {canEditOrder && order.status === "DRAFT" && (
@@ -1296,9 +1293,7 @@ export default function PurchasesPage() {
                           </button>
                         )}
                         {canDeleteOrder && (
-                          <button onClick={() => handleDelete(order.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
-                            <Trash2 size={14} />
-                          </button>
+                          <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(order.id)} tone="danger" />
                         )}
                       </div>
                     </td>
@@ -1370,13 +1365,9 @@ export default function PurchasesPage() {
                     <td className="whitespace-nowrap px-4 py-3 text-sm"><DateTimeCell value={ic.invoiceDate || ic.createdAt} /></td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <div className="flex items-center gap-1.5">
-                        <button onClick={() => setViewingIc(ic)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.view")}>
-                          <Eye size={14} />
-                        </button>
+                        <RowAction label={t("common.view")} icon={<Eye size={14} />} onClick={() => setViewingIc(ic)} tone="primary" />
                         {canEditIntercompany && (
-                          <button onClick={() => openEditIc(ic)} className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-medium text-indigo-600 transition hover:bg-indigo-100" title={t("common.edit")}>
-                            <Pencil size={14} />
-                          </button>
+                          <RowAction label={t("common.edit")} icon={<Pencil size={14} />} onClick={() => openEditIc(ic)} tone="primary" />
                         )}
                       </div>
                     </td>

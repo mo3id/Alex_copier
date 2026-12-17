@@ -25,6 +25,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { apiErrorMessage } from "@/lib/api-client";
 import { displayOrderReference } from "@/lib/order-reference";
 import { formatNumberAr } from "@/lib/format-number";
+import RowAction from "@/components/RowAction";
 
 interface Company { id: string; name: string; nameAr?: string; }
 interface Customer { id: string; name: string; }
@@ -712,9 +713,7 @@ export default function ReturnsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
-                        <button onClick={() => setViewingReturn(item)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
-                          <Eye size={14} />
-                        </button>
+                        <RowAction label={t("common.view")} icon={<Eye size={14} />} onClick={() => setViewingReturn(item)} />
                         <PrintMenu type="return" id={item.id} />
                         {(item.status === "REJECTED" || item.status === "REVERSED") && (
                           <button onClick={() => handleDelete(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title="حذف السجل (أثره المالي صفر)">
@@ -723,18 +722,10 @@ export default function ReturnsPage() {
                         )}
                         {item.status === "PENDING" && (
                           <>
-                            <button onClick={() => handleApprove(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 transition hover:bg-green-100" title="اعتماد المرتجع (يرحّل المخزون والخزينة والرصيد)">
-                              <BadgeCheck size={14} />
-                            </button>
-                            <button onClick={() => handleReject(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title="رفض المرتجع">
-                              <Ban size={14} />
-                            </button>
-                            <button onClick={() => { setEditingReturn(item); }} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
-                              <Pencil size={14} />
-                            </button>
-                            <button onClick={() => handleDelete(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
-                              <Trash2 size={14} />
-                            </button>
+                            <RowAction label={"اعتماد المرتجع (يرحّل المخزون والخزينة والرصيد)"} icon={<BadgeCheck size={14} />} onClick={() => handleApprove(item.id)} tone="success" />
+                            <RowAction label={"رفض المرتجع"} icon={<Ban size={14} />} onClick={() => handleReject(item.id)} tone="warning" />
+                            <RowAction label={t("common.edit")} icon={<Pencil size={14} />} onClick={() => { setEditingReturn(item); }} tone="primary" />
+                            <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
                           </>
                         )}
                         {item.status === "APPROVED" && (
