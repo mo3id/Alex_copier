@@ -80,6 +80,20 @@ describe("DELETE /api/users/[id]", () => {
     expect(body.error).toContain("أوقف الحساب بدل حذفه");
     expect(body.blockers.createdVouchers).toBe(1);
     expect(mocks.db.$transaction).not.toHaveBeenCalled();
+    // A voucher that was already deleted is not counted: the schema clears its
+    // creator link, so it cannot hold the account.
+    expect(mocks.db.treasuryTransaction.count).toHaveBeenCalledWith({
+      where: { createdBy: "u2", isDeleted: false },
+    });
+  });
+
+  it("deletes a user whose only vouchers are already deleted", async () => {
+    mocks.db.treasuryTransaction.count.mockResolvedValue(0);
+
+    const res = await callDelete();
+
+    expect(res.status).toBe(200);
+    expect(mocks.db.$transaction).toHaveBeenCalled();
   });
 
   it("names an employee profile when that is what holds it", async () => {

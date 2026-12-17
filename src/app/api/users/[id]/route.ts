@@ -51,8 +51,10 @@ async function DELETE__raw(
     // failing with a bare «تعذر الحذف. السجل ما زال موجوداً».
     const [createdVouchers, postedVouchers, paidExpenses, collectedSettlements, verifiedSettlements, employeeProfile] =
       await Promise.all([
-        prisma.treasuryTransaction.count({ where: { createdBy: id } }),
-        prisma.treasuryTransaction.count({ where: { postedBy: id } }),
+        // Only live vouchers hold the account: the schema clears the link on
+        // the ones that were already deleted, so a dead row is never a reason.
+        prisma.treasuryTransaction.count({ where: { createdBy: id, isDeleted: false } }),
+        prisma.treasuryTransaction.count({ where: { postedBy: id, isDeleted: false } }),
         prisma.expense.count({ where: { paidBy: id } }),
         prisma.settlement.count({ where: { collectedBy: id } }),
         prisma.settlement.count({ where: { verifiedBy: id } }),
