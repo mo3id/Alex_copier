@@ -168,7 +168,10 @@ export default function RolesPermissionsPage() {
         .replace("{on}", String(diff.pagesOn + diff.actionsOn))
         .replace("{off}", String(diff.pagesOff + diff.actionsOff))}`,
     });
-    if (!ok) return;
+    if (!ok) {
+      toast.info(t("common.cancelledNotice"));
+      return;
+    }
 
     setSaving(true);
     try {

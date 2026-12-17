@@ -1,7 +1,8 @@
 "use client";
 
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  useSyncExternalStore, type ReactNode,
 } from "react";
 import { CheckCircle2, XCircle, Info, X, AlertTriangle, ClipboardCopy, Send, ChevronLeft } from "lucide-react";
 import { useI18n } from "@/i18n/context";
@@ -13,6 +14,7 @@ import {
   type ClientErrorInfo,
 } from "@/lib/client-errors";
 import { formatErrorDetails } from "@/lib/api-client";
+import { createConfirmGate, type ConfirmGate } from "@/lib/confirm-gate";
 
 type ToastKind = "success" | "error" | "info";
 
@@ -200,13 +202,31 @@ function ErrorDetailsDialog({
 export default function UIProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [confirmState, setConfirmState] = useState<ConfirmOptions | null>(null);
   const [detailInfo, setDetailInfo] = useState<ClientErrorInfo | null>(null);
   const nextId = useRef(0);
-  const resolveRef = useRef<((value: boolean) => void) | null>(null);
   const latestErrorRef = useRef<ClientErrorInfo | null>(null);
   const confirmCancelRef = useRef<HTMLButtonElement | null>(null);
   const previousConfirmFocusRef = useRef<HTMLElement | null>(null);
+  // One gate owns every confirmation in the app. It guarantees each request
+  // settles exactly once (see lib/confirm-gate), so a submit handler awaiting
+  // a confirmation can never be left waiting forever.
+  const gateRef = useRef<ConfirmGate<ConfirmOptions> | null>(null);
+  if (!gateRef.current) gateRef.current = createConfirmGate<ConfirmOptions>();
+  const gate = gateRef.current;
+  const confirmState = useSyncExternalStore(gate.subscribe, gate.current, () => null);
+  const confirmWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearConfirmWatchdog = useCallback(() => {
+    if (confirmWatchdogRef.current) {
+      clearTimeout(confirmWatchdogRef.current);
+      confirmWatchdogRef.current = null;
+    }
+  }, []);
+
+  // The dialog is on screen: the question is answerable, so the watchdog's job
+  // is done.
+  useEffect(() => {
+    if (confirmState) clearConfirmWatchdog();
+  }, [confirmState, clearConfirmWatchdog]);
 
   useEffect(() => {
     if (!confirmState) return;
@@ -216,9 +236,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
     });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setConfirmState(null);
-        resolveRef.current?.(false);
-        resolveRef.current = null;
+        gate.answer(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -228,7 +246,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
       previousConfirmFocusRef.current?.focus();
       previousConfirmFocusRef.current = null;
     };
-  }, [confirmState]);
+  }, [confirmState, gate]);
 
   const push = useCallback((kind: ToastKind, message: string, info?: ClientErrorInfo) => {
     const id = ++nextId.current;
@@ -278,19 +296,35 @@ export default function UIProvider({ children }: { children: ReactNode }) {
   );
 
   const confirm = useCallback(
-    (options: ConfirmOptions) =>
-      new Promise<boolean>((resolve) => {
-        resolveRef.current = resolve;
-        setConfirmState(options);
-      }),
-    [],
+    (options: ConfirmOptions) => {
+      const answer = gate.ask(options);
+      // Last line of defence: if the question somehow never reaches the screen
+      // (a render error, a portal that never mounts), answer it ourselves and
+      // say so, instead of leaving the caller's button dead.
+      clearConfirmWatchdog();
+      confirmWatchdogRef.current = setTimeout(() => {
+        confirmWatchdogRef.current = null;
+        if (gate.pendingCount() > 0 && !confirmCancelRef.current) {
+          gate.abandon();
+          push("error", t("common.confirmUnavailable"));
+        }
+      }, 4000);
+      return answer;
+    },
+    [gate, clearConfirmWatchdog, push, t],
   );
 
-  const settle = (value: boolean) => {
-    setConfirmState(null);
-    resolveRef.current?.(value);
-    resolveRef.current = null;
-  };
+  const settle = useCallback((value: boolean) => {
+    clearConfirmWatchdog();
+    gate.answer(value);
+  }, [gate, clearConfirmWatchdog]);
+
+  // The dialog unmounts with the provider (route change, sign-out, a crash in
+  // the tree): free every caller still waiting rather than stranding it.
+  useEffect(() => () => {
+    clearConfirmWatchdog();
+    gate.abandon();
+  }, [gate, clearConfirmWatchdog]);
 
   return (
     <ToastContext.Provider value={toastApi}>

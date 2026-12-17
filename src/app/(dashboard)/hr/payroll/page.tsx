@@ -449,7 +449,7 @@ export default function ComprehensivePayrollPage() {
   const confirmAction = useConfirm();
   const { canAct } = usePermissions();
   const canDeleteRun = canAct("hrPayroll", "delete");
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const [isPending, startTransition] = useTransition();
 
   // Active top-level subtab
@@ -1086,7 +1086,10 @@ export default function ComprehensivePayrollPage() {
         message: `${empName ? `الموظف: ${empName}\n` : ""}المبلغ: ${formatNumberByLocale(parsedAmount, locale)} ج.م\nسيتم الصرف من: ${treasurySummary}`,
         confirmLabel: editingAdvanceId ? "تأكيد التعديل" : "تأكيد الصرف",
       });
-      if (!ok) return;
+      if (!ok) {
+        toastInfo(t("common.cancelledNotice"));
+        return;
+      }
     }
     if (!editingAdvanceId && !advRequestIdRef.current) {
       advRequestIdRef.current = globalThis.crypto.randomUUID();
