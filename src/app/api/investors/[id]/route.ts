@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
-import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
+import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction, writeTreasuryAudit } from "@/lib/treasury";
 import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
@@ -239,7 +239,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -275,30 +275,51 @@ async function DELETE__raw(
       );
     }
 
-    // Posted treasury movements (capital contribution, profit payments, refunds)
-    // are accounting records. Deleting the investor would orphan them and break
-    // the treasury/investor statement, so the record is blocked instead.
-    const posted = await prisma.treasuryTransaction.aggregate({
-      where: { investorId: id, status: "POSTED" },
-      _count: { _all: true },
-      _sum: { amount: true },
+    // The record must be deletable, but its money must not vanish with it.
+    // A reason is required, every posted movement is reversed (a reversing
+    // voucher, the way a deleted payment is handled), and only then does the
+    // investor go. Nothing is rewritten: the original vouchers stay in the
+    // ledger next to the reversal that cancelled them.
+    const body = await request.json().catch(() => null);
+    const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
+
+    const postedMovements = await prisma.treasuryTransaction.findMany({
+      where: { investorId: id, status: "POSTED", reversedTransactionId: null, isDeleted: false },
+      select: { id: true, companyId: true, amount: true, voucherNumber: true },
     });
-    const postedCount = posted._count._all;
-    if (postedCount > 0) {
-      const postedTotal = Number(posted._sum.amount ?? 0);
+
+    if (postedMovements.length > 0 && reason.length < 3) {
+      const postedTotal = postedMovements.reduce((sum, row) => sum + Number(row.amount || 0), 0);
       return NextResponse.json(
         {
-          error: `لا يمكن حذف المستثمر "${existing.name}" لوجود ${postedCount} حركة خزينة مرحّلة بإجمالي ${postedTotal.toLocaleString("ar-EG")} ج.م. أوقف المستثمر (غير نشط) بدل الحذف.`,
-          code: "HAS_POSTED_TREASURY",
-          postedCount,
+          error: `المستثمر "${existing.name}" عليه ${postedMovements.length} حركة خزينة مرحّلة بإجمالي ${postedTotal.toLocaleString("ar-EG")} ج.م. الحذف هيعكس الحركات كلها ويسيب سند عكسي لكل واحدة. اكتب سبب الحذف الأول.`,
+          code: "DELETE_REASON_REQUIRED",
+          postedCount: postedMovements.length,
           postedTotal,
         },
         { status: 400 }
       );
     }
 
-    await prisma.investor.delete({ where: { id } });
-    return NextResponse.json({ message: "Investor deleted" });
+    await prisma.$transaction(async (tx) => {
+      for (const movement of postedMovements) {
+        const reversal = await reverseTreasuryTransaction(tx, movement.id, actor.id, reason);
+        await writeTreasuryAudit(tx, {
+          transactionId: movement.id,
+          companyId: movement.companyId,
+          action: "REVERSE",
+          actorId: actor.id,
+          reason,
+          oldValues: { status: "POSTED", investorId: id, amount: Number(movement.amount || 0) },
+          newValues: {
+            deletedInvestor: true,
+            reversalVoucherNumber: (reversal as { voucherNumber?: string } | undefined)?.voucherNumber ?? null,
+          },
+        });
+      }
+      await tx.investor.delete({ where: { id } });
+    }, { timeout: 20000 });
+    return NextResponse.json({ message: "Investor deleted", reversedMovements: postedMovements.length });
   } catch (error) {
     console.error("Failed to delete investor:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
