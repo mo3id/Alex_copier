@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/prisma-errors";
 import { formatEgyptDateISO, getEgyptMonth, getEgyptYear } from "@/lib/datetime";
 import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RuleWarningBanner from "@/components/RuleWarningBanner";
 import SearchableSelect from "@/components/SearchableSelect";
 import RefreshButton from "@/components/RefreshButton";
@@ -1406,16 +1407,17 @@ export default function ComprehensivePayrollPage() {
   const [rowDeleteReason, setRowDeleteReason] = useState("");
   const [rowDeleteBusy, setRowDeleteBusy] = useState(false);
 
-  const handleRowDelete = async () => {
+  const handleRowDelete = async (reason?: string) => {
     if (!rowDelete) return;
-    if (rowDeleteReason.trim().length < 3) {
+    const trimmedReason = (reason ?? rowDeleteReason).trim();
+    if (trimmedReason.length < 3) {
       toastError("اكتب سبب الحذف الأول (٣ حروف على الأقل)");
       return;
     }
     setRowDeleteBusy(true);
     try {
       const path = rowDelete.kind === "bonus" ? "/api/hr/bonuses" : "/api/hr/penalties";
-      const res = await fetch(`${path}?id=${encodeURIComponent(rowDelete.id)}&reason=${encodeURIComponent(rowDeleteReason.trim())}`, {
+      const res = await fetch(`${path}?id=${encodeURIComponent(rowDelete.id)}&reason=${encodeURIComponent(trimmedReason)}`, {
         method: "DELETE",
       });
       const data = await res.json().catch(() => ({}));
@@ -3721,40 +3723,21 @@ export default function ComprehensivePayrollPage() {
           </div>
         </div>
       </FormModal>
-      <FormModal
+      <GuardedDeleteDialog
         open={Boolean(rowDelete)}
-        onClose={() => { if (!rowDeleteBusy) { setRowDelete(null); setRowDeleteReason(""); } }}
         title={rowDelete?.kind === "penalty" ? "حذف الجزاء نهائياً" : "حذف المكافأة نهائياً"}
-      >
-        <div className="space-y-4 text-sm">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-            <p className="font-semibold">اللي هيحصل بالظبط:</p>
-            <ul className="mt-1 list-disc space-y-1 pe-5">
-              <li>السجل ({rowDelete?.label ?? ""}) هيتشال من القائمة نهائياً، مش هيفضل في السجل كملغي.</li>
-              <li>مش هيتحسب في أي كشف رواتب، ولو كان جوه كشف النظام هيرفض الحذف ويطلب إلغاء الكشف الأول.</li>
-              <li>سبب الحذف هيتسجل في سجل الاعتمادات باسمك.</li>
-            </ul>
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">سبب الحذف <span className="text-rose-600">*</span></label>
-            <textarea
-              rows={3}
-              value={rowDeleteReason}
-              onChange={(e) => setRowDeleteReason(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-              placeholder="مثال: اتسجلت مرتين بالغلط على نفس الموظف"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => { setRowDelete(null); setRowDeleteReason(""); }} disabled={rowDeleteBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
-              رجوع
-            </button>
-            <button type="button" onClick={() => void handleRowDelete()} disabled={rowDeleteBusy} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
-              {rowDeleteBusy ? "جارٍ الحذف…" : "حذف نهائي"}
-            </button>
-          </div>
-        </div>
-      </FormModal>
+        subject={rowDelete?.label ? `السجل: ${rowDelete.label}` : undefined}
+        consequences={[
+          "السجل هيتشال من القائمة نهائياً، مش هيفضل في السجل كملغي.",
+          "مش هيتحسب في أي كشف رواتب، ولو كان جوه كشف النظام هيرفض الحذف ويطلب إلغاء الكشف الأول.",
+        ]}
+        confirmLabel="حذف نهائي"
+        busyLabel="جارٍ الحذف…"
+        placeholder="مثال: اتسجلت مرتين بالغلط على نفس الموظف"
+        busy={rowDeleteBusy}
+        onCancel={() => { setRowDelete(null); setRowDeleteReason(""); }}
+        onConfirm={(reason) => void handleRowDelete(reason)}
+      />
     </div>
   );
 }

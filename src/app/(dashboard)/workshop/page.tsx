@@ -8,6 +8,7 @@ import FilterSelect from "@/components/FilterSelect";
 import ExportButton from "@/components/ExportButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import SubmitButton from "@/components/SubmitButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import { Save, Hammer, SearchCheck, Wrench, CircleCheckBig, Plus, Trash2, Package, ClipboardList, CheckCircle2 } from "lucide-react";
@@ -390,9 +391,10 @@ export default function WorkshopPage() {
     setDeleteReason("");
   };
 
-  const handleDeleteConfirmed = async () => {
+  const handleDeleteConfirmed = async (reason?: string) => {
     if (!deleteTarget) return;
-    if (deleteReason.trim().length < 3) {
+    const trimmedReason = (reason ?? deleteReason).trim();
+    if (trimmedReason.length < 3) {
       toastError(t("workshop.movements.deleteReasonRequired"));
       return;
     }
@@ -401,7 +403,7 @@ export default function WorkshopPage() {
       const res = await fetch(`/api/workshop/movements/${deleteTarget.id}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: deleteReason.trim() }),
+        body: JSON.stringify({ reason: trimmedReason }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -688,49 +690,19 @@ export default function WorkshopPage() {
             <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filteredMovements.length} pageSize={PAGE_SIZE} />
           </div>
 
-          {/* Delete confirmation: the reason is required and kept with the record */}
-          <FormModal
+          {/* Delete confirmation: the shared guarded-delete dialog */}
+          <GuardedDeleteDialog
             open={Boolean(deleteTarget)}
-            onClose={() => { if (!deleteBusy) { setDeleteTarget(null); setDeleteReason(""); } }}
             title={t("workshop.movements.deleteTitle")}
-          >
-            <div className="space-y-4 text-sm">
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-                <p className="font-semibold">{t("workshop.movements.deleteWhat")}</p>
-                <p className="mt-1 text-xs leading-relaxed">{deleteTarget?.description}</p>
-              </div>
-              <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">
-                  {t("workshop.movements.deleteReason")} <span className="text-red-600">*</span>
-                </label>
-                <textarea
-                  rows={3}
-                  value={deleteReason}
-                  onChange={(e) => setDeleteReason(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder={t("workshop.movements.deleteReasonPlaceholder")}
-                />
-              </div>
-              <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => { setDeleteTarget(null); setDeleteReason(""); }}
-                  disabled={deleteBusy}
-                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-                >
-                  {t("common.cancel")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteConfirmed()}
-                  disabled={deleteBusy}
-                  className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
-                >
-                  {deleteBusy ? t("common.saving") : t("common.delete")}
-                </button>
-              </div>
-            </div>
-          </FormModal>
+            subject={deleteTarget?.description ?? undefined}
+            consequences={[t("workshop.movements.deleteWhat")]}
+            confirmLabel={t("common.delete")}
+            busyLabel={t("common.saving")}
+            placeholder={t("workshop.movements.deleteReasonPlaceholder")}
+            busy={deleteBusy}
+            onCancel={() => { setDeleteTarget(null); setDeleteReason(""); }}
+            onConfirm={(reason) => void handleDeleteConfirmed(reason)}
+          />
 
           {/* Add/Edit Form Modal */}
           <FormModal
