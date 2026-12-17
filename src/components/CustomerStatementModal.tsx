@@ -38,7 +38,6 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
 
   useEffect(() => {
     let cancelled = false;
-    setStatus((current) => (current === "loaded" ? current : "loading"));
     const query = selected.length > 0 ? `?companies=${encodeURIComponent(selected.join(","))}` : "";
     fetch(`/api/customers/${encodeURIComponent(customerId)}/statement${query}`)
       .then(async (res) => {
@@ -96,6 +95,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
   };
 
   const toggleCompany = (id: string) => {
+    setStatus("loading");
     setSelected((current) =>
       current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
     );
@@ -163,6 +163,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                   <button
                     type="button"
                     onClick={() => {
+                      setStatus("loading");
                       setSelected([]);
                       setPickerOpen(false);
                     }}
