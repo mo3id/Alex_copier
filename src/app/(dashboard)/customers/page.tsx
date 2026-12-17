@@ -19,6 +19,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import CustomerStatementModal from "@/components/CustomerStatementModal";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
@@ -590,6 +591,11 @@ export default function CustomersPage() {
   };
 
   const [statementCustomer, setStatementCustomer] = useState<{ id: string; name: string } | null>(null);
+  // Deleting a payment moves money, so it goes through the same guarded dialog
+  // the treasury uses: what will happen, and a reason that gets recorded.
+  const [deletePaymentTarget, setDeletePaymentTarget] = useState<{ customer: Customer; payment: CustomerPayment } | null>(null);
+  const [deletePaymentBusy, setDeletePaymentBusy] = useState(false);
+  const [deletePaymentError, setDeletePaymentError] = useState<string | null>(null);
 
   // Opens the in-app statement dialog. The old version opened a new tab after
   // an awaited fetch, which browsers block as a popup, so the button looked dead.
@@ -677,20 +683,25 @@ export default function CustomersPage() {
     }
   };
 
-  const handleDeletePayment = async (customer: Customer, payment: CustomerPayment) => {
-    const confirmed = await confirmAction({
-      title: t("payments.deleteTitle"),
-      message: t("payments.deleteCustomerConfirm"),
-      confirmLabel: t("common.delete"),
-    });
-    if (!confirmed) return;
+  const askDeletePayment = (customer: Customer, payment: CustomerPayment) => {
+    setDeletePaymentError(null);
+    setDeletePaymentTarget({ customer, payment });
+  };
 
+  const handleDeletePayment = async (reason: string) => {
+    if (!deletePaymentTarget) return;
+    const { customer, payment } = deletePaymentTarget;
+    setDeletePaymentBusy(true);
+    setDeletePaymentError(null);
     try {
       const res = await fetch(`/api/customers/${customer.id}/payments/${payment.id}`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+      if (!res.ok) { setDeletePaymentError(apiErrorMessage(data, t)); return; }
+      setDeletePaymentTarget(null);
       toastSuccess(t("payments.deleted"));
       if (editingPayment?.id === payment.id) {
         setShowPaymentModal(false);
@@ -702,7 +713,9 @@ export default function CustomersPage() {
       await fetchCustomers();
       notifyDataChanged(["customers", "payments", "sales", "companies", "notifications"]);
     } catch {
-      toastError(t("common.error"));
+      setDeletePaymentError(t("common.error"));
+    } finally {
+      setDeletePaymentBusy(false);
     }
   };
 
@@ -1024,7 +1037,7 @@ export default function CustomersPage() {
                               {canDeletePayment && (
                                 <button
                                   type="button"
-                                  onClick={() => handleDeletePayment(selected, p)}
+                                  onClick={() => askDeletePayment(selected, p)}
                                   className="rounded-md border border-red-200 bg-red-50 p-1.5 text-red-600 transition hover:bg-red-100"
                                   title={t("payments.delete")}
                                   aria-label={t("payments.delete")}
@@ -1455,7 +1468,7 @@ export default function CustomersPage() {
               {editingPayment && paymentCustomer && canDeletePayment && (
                 <button
                   type="button"
-                  onClick={() => handleDeletePayment(paymentCustomer, editingPayment)}
+                  onClick={() => askDeletePayment(paymentCustomer, editingPayment)}
                   disabled={savingPayment}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-60"
                 >
@@ -1473,6 +1486,29 @@ export default function CustomersPage() {
       {statementCustomer && (
         <CustomerStatementModal customerId={statementCustomer.id} customerName={statementCustomer.name} onClose={() => setStatementCustomer(null)} />
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(deletePaymentTarget)}
+        title={`حذف دفعة ${deletePaymentTarget ? `بمبلغ ${deletePaymentTarget.payment.amount.toLocaleString("en-US")} ج.م` : ""}`}
+        subject={deletePaymentTarget ? `${deletePaymentTarget.customer.name} — ${new Date(deletePaymentTarget.payment.paymentDate).toLocaleDateString("en-GB")}` : undefined}
+        consequences={[
+          "الدفعة هتتشال من سجل دفعات العميل.",
+          "المبلغ هيرجع على رصيد العميل، يعني الدين هيزيد بنفس القيمة من تاني.",
+          "لو الدفعة كانت متسجلة في الخزينة، هيتعمل سند عكسي بنفس المبلغ ويرجع رصيد الخزينة زي ما كان، وسبب الحذف هيتكتب على السند العكسي.",
+          "توزيع الدفعة على الفواتير المرتبطة بيها هيتراجع تلقائيًا.",
+        ]}
+        confirmLabel="تأكيد حذف الدفعة"
+        busyLabel="جارٍ الحذف…"
+        placeholder="اكتب سبب حذف الدفعة…"
+        busy={deletePaymentBusy}
+        error={deletePaymentError}
+        onCancel={() => {
+          if (deletePaymentBusy) return;
+          setDeletePaymentTarget(null);
+          setDeletePaymentError(null);
+        }}
+        onConfirm={(reason) => void handleDeletePayment(reason)}
+      />
     </div>
   );
 }
