@@ -228,7 +228,7 @@ async function DELETE__raw(
     await prisma.copierTest.delete({ where: { id } });
     await deleteMachineMeterForTest(id).catch(() => undefined);
     if (existing.imagePublicId) await deleteCopierTestImage(existing.imagePublicId);
-    return NextResponse.json({ message: "Test deleted" });
+    return NextResponse.json({ message: "تم حذف الاختبار" });
   } catch {
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }

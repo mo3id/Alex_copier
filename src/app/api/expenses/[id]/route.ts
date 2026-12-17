@@ -330,7 +330,7 @@ async function DELETE__raw(
       }
       await tx.expense.deleteMany({ where: { id } });
     });
-    return NextResponse.json({ message: "Deleted" });
+    return NextResponse.json({ message: "تم الحذف" });
   } catch (error: unknown) {
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });

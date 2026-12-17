@@ -204,7 +204,7 @@ async function DELETE__raw(
       await tx.visit.deleteMany({ where: { serviceRequestId: id } });
       await tx.serviceRequest.delete({ where: { id } });
     });
-    return NextResponse.json({ message: "Service request deleted" });
+    return NextResponse.json({ message: "تم حذف طلب الصيانة" });
   } catch (error) {
     traceError("service-requests.delete", error);
     return NextResponse.json({ error: "تعذر حذف طلب الخدمة بسبب خطأ في الخادم", code: "DELETE_FAILED" }, { status: 500 });

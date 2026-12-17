@@ -184,7 +184,7 @@ async function DELETE__raw(
       await tx.userCompanyAccess.deleteMany({ where: { companyId: id } });
       await tx.company.delete({ where: { id } });
     });
-    return NextResponse.json({ message: "Company deleted" });
+    return NextResponse.json({ message: "تم حذف الشركة" });
   } catch (error) {
     console.error("[companies] DELETE failed:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });

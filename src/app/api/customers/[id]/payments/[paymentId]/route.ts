@@ -308,7 +308,7 @@ async function DELETE__raw(
           data: { lastPaymentDate: latest?.paymentDate ?? null },
         });
       });
-      return NextResponse.json({ message: "Deleted" });
+      return NextResponse.json({ message: "تم الحذف" });
     }
 
     await prisma.$transaction(async (tx) => {
@@ -352,7 +352,7 @@ async function DELETE__raw(
       });
     });
 
-    return NextResponse.json({ message: "Deleted" });
+    return NextResponse.json({ message: "تم الحذف" });
   } catch (error) {
     if (error instanceof PaymentSyncError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: 400 });

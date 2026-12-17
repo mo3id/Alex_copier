@@ -197,7 +197,7 @@ async function DELETE__raw(request: Request) {
     if (!employee) return employeeNotInCompanyResponse();
 
     await prisma.dailyAttendanceRecord.delete({ where: { id } });
-    return NextResponse.json({ message: "Deleted" });
+    return NextResponse.json({ message: "تم الحذف" });
   } catch (error) {
     console.error("DELETE /api/hr/attendance error:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });

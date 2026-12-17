@@ -311,7 +311,7 @@ async function DELETE__raw(
       await tx.customerLedger.deleteMany({ where: { customerId: id } });
       await tx.customer.delete({ where: { id } });
     });
-    return NextResponse.json({ message: "Customer deleted" });
+    return NextResponse.json({ message: "تم حذف العميل" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });

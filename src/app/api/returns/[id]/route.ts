@@ -630,7 +630,7 @@ async function DELETE__raw(
       await recalculatePaymentStatus(prisma, existing.salesOrderId);
     }
 
-    return NextResponse.json({ message: "Return deleted" });
+    return NextResponse.json({ message: "تم حذف المرتجع" });
   } catch (error: unknown) {
     if (error instanceof Error && error.message === "RETURN_ALREADY_PROCESSED") {
       return NextResponse.json({ error: "تمت معالجة المرتجع بالفعل", code: "RETURN_ALREADY_PROCESSED" }, { status: 409 });

@@ -670,7 +670,7 @@ async function DELETE__raw(
       await tx.salesOrder.delete({ where: { id } });
     }, { maxWait: 10000, timeout: 60000 });
 
-    return NextResponse.json({ message: "Sales order deleted" });
+    return NextResponse.json({ message: "تم حذف أمر البيع" });
   } catch (error) {
     if (error instanceof TreasuryError) {
       return apiError(error.code, { ar: error.message, status: error.status });

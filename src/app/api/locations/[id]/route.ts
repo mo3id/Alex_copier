@@ -78,11 +78,11 @@ async function DELETE__raw(
     if (machinesCount + requestsCount > 0) {
       // Keep history consistent: deactivate instead of deleting referenced sites.
       await prisma.customerLocation.update({ where: { id }, data: { isActive: false } });
-      return NextResponse.json({ message: "Location deactivated (in use)", deactivated: true });
+      return NextResponse.json({ message: "تم تعطيل الموقع لأنه مستخدم في سجلات أخرى", deactivated: true });
     }
 
     await prisma.customerLocation.delete({ where: { id } });
-    return NextResponse.json({ message: "Location deleted", deactivated: false });
+    return NextResponse.json({ message: "تم حذف الموقع", deactivated: false });
   } catch (error) {
     console.error("[locations] DELETE failed:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
