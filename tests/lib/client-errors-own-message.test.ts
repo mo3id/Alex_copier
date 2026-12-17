@@ -8,12 +8,23 @@ describe("toClientError keeps the route's own reason (T7, T14)", () => {
     expect(info?.messageAr).not.toContain("غير متوقع");
   });
 
-  it("uses the ready Arabic for a code that lives in ar.json", () => {
-    // CUSTOMER_IN_USE has Arabic in ar.json, so it is a known code and the
-    // catalogue's wording is used instead of the raw route text.
-    const info = toClientError({ error: "لا يمكن حذف عميل مرتبط بعقود", code: "CUSTOMER_IN_USE" });
-    expect(info?.messageAr).not.toBe("لا يمكن حذف عميل مرتبط بعقود");
+  it("shows the route's own sentence even for a code that lives in ar.json", () => {
+    // The catalogue line for CUSTOMER_IN_USE is generic. When the route sends
+    // the sentence that names what is attached and how to clear it, that
+    // sentence is what the user reads; the catalogue is only the fallback.
+    const info = toClientError({
+      error: "لا يمكن حذف العميل لأنه مرتبط بـ: عقود 2، فواتير مبيعات 5. احذف هذه السجلات أولاً.",
+      code: "CUSTOMER_IN_USE",
+    });
+    expect(info?.messageAr).toBe(
+      "لا يمكن حذف العميل لأنه مرتبط بـ: عقود 2، فواتير مبيعات 5. احذف هذه السجلات أولاً.",
+    );
     expect(info?.messageAr).not.toContain("غير متوقع");
+  });
+
+  it("falls back to the catalogue when the route sent no sentence", () => {
+    const info = toClientError({ code: "CUSTOMER_IN_USE" });
+    expect(info?.messageAr).toContain("عميل");
   });
 
   it("names an uncoded failure by its status instead of calling it unexpected", () => {
