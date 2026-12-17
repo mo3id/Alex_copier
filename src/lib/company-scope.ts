@@ -152,7 +152,11 @@ export function resolveTreasuryListScope(
   requestedCompanyId?: string | null,
   includeSharedParam = false
 ): TreasuryScopeResult {
-  const req = requestedCompanyId?.trim() || null;
+  // "all" is what the treasury screen sends when the reader sees every
+  // company. Treating it as a company id made the list come back empty, which
+  // is what blanked the cards and the totals.
+  const requested = requestedCompanyId?.trim() || null;
+  const req = requested && requested.toLowerCase() === "all" ? null : requested;
 
   if (isGroupLevelActor(actor)) {
     return {

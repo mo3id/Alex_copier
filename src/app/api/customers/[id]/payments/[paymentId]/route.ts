@@ -1,5 +1,11 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
-import { reverseTreasuryTransaction, writeTreasuryAudit } from "@/lib/treasury";
+import {
+  recomputeTreasuryBalanceAfter,
+  reverseTreasuryTransaction,
+  TreasuryError,
+  writeTreasuryAudit,
+  type PrismaTx,
+} from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
@@ -33,6 +39,9 @@ async function denyForeignCustomer(
 
 
 function syncFailure(error: unknown) {
+  if (error instanceof TreasuryError) {
+    return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+  }
   if (error instanceof PaymentSyncError) {
     return NextResponse.json(
       {
@@ -64,6 +73,94 @@ async function loadPayment(paymentId: string, customerId: string) {
     },
   });
   return payment && payment.customerId === customerId ? payment : null;
+}
+
+/**
+ * Keep the treasury receipt in step with the payment it posted.
+ *
+ * Editing a payment moved the customer's debt, the ledger and the statement
+ * while the receipt stayed at its original amount, so the treasury and the
+ * statement disagreed — and deleting the payment afterwards reversed the old
+ * amount and left the customer with a residual balance. The receipt is adjusted
+ * here, inside the same transaction as the payment, or the edit is refused.
+ */
+async function syncLinkedVoucher(
+  tx: PrismaTx,
+  input: {
+    paymentId: string;
+    newAmount: number;
+    newDate: Date;
+    newCompanyId: string | null;
+    actorId: string;
+  },
+) {
+  const voucher = await tx.treasuryTransaction.findFirst({
+    where: {
+      customerPaymentId: input.paymentId,
+      status: "POSTED",
+      reversedTransactionId: null,
+      isDeleted: false,
+    },
+    select: {
+      id: true,
+      companyId: true,
+      treasuryId: true,
+      amount: true,
+      direction: true,
+      transactionDate: true,
+    },
+  });
+  if (!voucher) return null;
+
+  if (input.newCompanyId && input.newCompanyId !== voucher.companyId) {
+    throw new TreasuryError(
+      "الدفعة مرحّلة في خزينة شركة أخرى، فلا يمكن نقلها إلى هذه الشركة. اعكس السند ثم سجّل الدفعة في الشركة الأخرى.",
+      "PAYMENT_COMPANY_LOCKED",
+      409,
+    );
+  }
+
+  const oldAmount = Number(voucher.amount);
+  const amountChanged = Math.abs(input.newAmount - oldAmount) > 0.005;
+  const dateChanged =
+    input.newDate.toISOString().slice(0, 10) !==
+    new Date(voucher.transactionDate).toISOString().slice(0, 10);
+  if (!amountChanged && !dateChanged) return voucher;
+
+  const treasury = await tx.treasury.findUnique({ where: { id: voucher.treasuryId } });
+  if (!treasury) throw new TreasuryError("الخزينة غير موجودة", "TREASURY_NOT_FOUND", 404);
+
+  const signedDelta = voucher.direction === "IN" ? input.newAmount - oldAmount : oldAmount - input.newAmount;
+  const balanceAfter = Math.round((Number(treasury.currentBalance) + signedDelta) * 100) / 100;
+  if (!treasury.allowNegative && balanceAfter < 0) {
+    throw new TreasuryError("رصيد الخزينة لا يكفي لتعديل هذا السند", "INSUFFICIENT_BALANCE", 400);
+  }
+  await tx.treasury.update({ where: { id: treasury.id }, data: { currentBalance: balanceAfter } });
+
+  await tx.treasuryTransaction.update({
+    where: { id: voucher.id },
+    data: {
+      amount: input.newAmount,
+      transactionDate: input.newDate,
+      balanceAfter,
+      editedAt: new Date(),
+      editedBy: input.actorId,
+    },
+  });
+
+  await writeTreasuryAudit(tx, {
+    transactionId: voucher.id,
+    companyId: voucher.companyId,
+    action: "EDIT",
+    actorId: input.actorId,
+    reason: "تعديل دفعة العميل — عُدّل السند معها في نفس العملية",
+    oldValues: { amount: oldAmount, transactionDate: voucher.transactionDate },
+    newValues: { amount: input.newAmount, transactionDate: input.newDate, customerPaymentId: input.paymentId },
+  });
+
+  // The running-balance labels of the rows after this one follow the amount.
+  await recomputeTreasuryBalanceAfter(tx, voucher.treasuryId);
+  return voucher;
 }
 
 async function PUT__raw(
@@ -196,6 +293,16 @@ async function PUT__raw(
 
         await applyCustomerPaymentDelta(tx, id, delta, linkedOrderId);
       }
+
+      // The receipt that posted for this payment has to move with it: the
+      // statement, the balances screen and the treasury all read from it.
+      await syncLinkedVoucher(tx, {
+        paymentId,
+        newAmount: paymentAmount,
+        newDate,
+        newCompanyId,
+        actorId: actor.id,
+      });
 
       const latest = await tx.customerPayment.findFirst({
         where: { customerId: id },

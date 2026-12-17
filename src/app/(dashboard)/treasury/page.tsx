@@ -969,9 +969,11 @@ export default function TreasuryPage() {
         return;
       }
       setReverseTx(null);
-      fetchData();
-      const trRes = await fetch(isGroupManager ? "/api/treasury?companyId=all" : `/api/treasury?companyId=${encodeURIComponent(companyId)}`);
-      if (trRes.ok) { const d = await trRes.json(); setAllTreasuries(Array.isArray(d) ? d : []); }
+      // One refresh path: fetchData loads the treasuries and the ledger together
+      // and drops a response that a newer request has already overtaken. The
+      // second fetch that used to run here raced it and could land last with an
+      // empty list, blanking the cards until a manual refresh.
+      await fetchData();
       toastSuccess("تم عكس السند بنجاح");
     } catch {
       setReverseError("حدث خطأ أثناء الاتصال بالخادم");
@@ -1001,9 +1003,11 @@ export default function TreasuryPage() {
       const data = await res.json();
       if (!res.ok) { alert(data.error || "تعذر تعديل السند"); return; }
       setEditTx(null);
-      fetchData();
-      const trRes = await fetch(isGroupManager ? "/api/treasury?companyId=all" : `/api/treasury?companyId=${encodeURIComponent(companyId)}`);
-      if (trRes.ok) { const d = await trRes.json(); setAllTreasuries(Array.isArray(d) ? d : []); }
+      // One refresh path: fetchData loads the treasuries and the ledger together
+      // and drops a response that a newer request has already overtaken. The
+      // second fetch that used to run here raced it and could land last with an
+      // empty list, blanking the cards until a manual refresh.
+      await fetchData();
       if (data?.id && data.id !== editTx.id && data.voucherNumber) {
         toastSuccess(`تم عكس السند القديم وإنشاء السند ${data.voucherNumber} بنجاح`);
       } else {
@@ -1054,9 +1058,11 @@ export default function TreasuryPage() {
         return;
       }
       setDeleteTx(null);
-      fetchData();
-      const trRes = await fetch(isGroupManager ? "/api/treasury?companyId=all" : `/api/treasury?companyId=${encodeURIComponent(companyId)}`);
-      if (trRes.ok) { const d = await trRes.json(); setAllTreasuries(Array.isArray(d) ? d : []); }
+      // One refresh path: fetchData loads the treasuries and the ledger together
+      // and drops a response that a newer request has already overtaken. The
+      // second fetch that used to run here raced it and could land last with an
+      // empty list, blanking the cards until a manual refresh.
+      await fetchData();
       toastSuccess("تم حذف السند بنجاح");
     } catch {
       setDeleteError("حدث خطأ أثناء حذف السند");
@@ -1541,8 +1547,14 @@ export default function TreasuryPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-center">
                         <div className="inline-flex items-center gap-1">
                           <RowAction label={t("treasury.print")} icon={<Printer className="h-4 w-4" />} onClick={() => printTransaction(tx)} />
-                          {canEdit && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
+                          {canEdit && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && tx.voucherType !== "TRANSFER" && (
                             <RowAction label={"تعديل السند"} icon={<Pencil className="h-4 w-4" />} onClick={() => openEditTx(tx)} tone="primary" />
+                          )}
+                          {tx.voucherType === "TRANSFER" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
+                            // The server refuses to edit either leg of a transfer,
+                            // so the button is not offered: the way to change a
+                            // transfer is to reverse it and record a new one.
+                            <span className="whitespace-nowrap text-[11px] text-slate-500">لتغيير التحويل: اعكسه ثم سجّل تحويلاً جديداً</span>
                           )}
                           {canAdd && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             <RowAction label={t("treasury.reverse")} icon={<RotateCcw className="h-4 w-4" />} onClick={() => handleReverse(tx)} tone="warning" />

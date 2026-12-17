@@ -1241,7 +1241,7 @@ export async function writeTreasuryAudit(
   });
 }
 
-async function recomputeTreasuryBalanceAfter(tx: PrismaTx, treasuryId: string) {
+export async function recomputeTreasuryBalanceAfter(tx: PrismaTx, treasuryId: string) {
   if (typeof tx.treasuryTransaction.findMany !== "function") return;
   const treasury = await tx.treasury.findUnique({
     where: { id: treasuryId },
