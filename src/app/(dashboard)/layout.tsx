@@ -1,96 +1,34 @@
-"use client";
-
-import Sidebar from "@/components/Sidebar";
-import Header from "@/components/Header";
-import UIProvider from "@/components/UIProvider";
-import RouteGuard from "@/components/RouteGuard";
-import { PermissionsProvider } from "@/components/PermissionsProvider";
-import { SidebarProvider } from "@/components/SidebarContext";
-import { useI18n } from "@/i18n/context";
-import { usePathname } from "next/navigation";
-
-const pageTitles: Record<string, string> = {
-  "/": "dashboard.title",
-  "/guides": "navigation.guides",
-  "/machines": "machines.title",
-  "/customers": "customers.title",
-  "/engineers": "engineers.title",
-  "/service-requests": "serviceRequests.title",
-  "/tests": "copierTests.pageTitle",
-  "/contracts": "contracts.title",
-  "/purchases": "purchases.title",
-  "/sales": "sales.title",
-  "/returns": "returns.title",
-  "/inventory": "inventory.title",
-  "/inventory/settings": "inventory.settingsTitle",
-  "/products": "products.title",
-  "/workshop": "workshop.title",
-  "/expenses": "finance.title",
-  "/treasury": "treasury.title",
-  "/treasury/receipt": "navigation.treasuryReceipt",
-  "/treasury/payment": "navigation.treasuryPayment",
-  "/settlements": "settlements.title",
-  "/reports": "reports.title",
-  "/reports/contracts": "reports.contractProfitability",
-  "/reports/engineers": "reports.engineerPerformance",
-  "/reports/cash": "reports.liveCashPosition",
-  "/reports/inspection": "reports.machinesNeedingInspection",
-  "/reports/warranties": "reports.expiringWarranties",
-  "/reports/satisfaction": "reports.customerSatisfaction",
-  "/reports/investors": "reports.investorDistribution",
-  "/reports/spare-parts": "reports.sparePartsMatrix",
-  "/reports/negative-stock": "reports.negativeStockReport",
-  "/users": "users.title",
-  "/settings": "users.title",
-  "/settings/roles": "roles.title",
-  "/companies": "companies.title",
-  "/investors": "investors.title",
-  "/hr/employees": "hr.employees.title",
-  "/suppliers": "suppliers.title",
-  "/notifications": "notifications.title",
-  "/warehouses": "navigation.warehouses",
-  "/trade-ins": "navigation.tradeIns",
-  "/workshop-daily": "navigation.workshopDaily",
-  "/hr": "navigation.hrDashboard",
-  "/hr/attendance": "navigation.hrAttendance",
-  "/hr/leaves": "navigation.hrLeaves",
-  "/hr/payroll": "navigation.hrPayroll",
-  "/hr/departments": "navigation.hrDepartments",
-  "/error-reports": "navigation.errorReports",
-};
+import { requireAuthWithPermissions } from "@/lib/auth-helpers";
+import DashboardShell, { type InitialPermissions } from "@/components/DashboardShell";
 
 /**
- * Dynamic routes cannot be listed above because their id is only known at
- * runtime. Longest prefix wins, so `/customers/x/tests` matches before the
- * generic `/customers`.
+ * Resolves the session and the permission matrix once, on the server, and hands
+ * them to the client shell.
+ *
+ * Two rules here:
+ *  - a failed lookup never takes the dashboard down; the shell falls back to
+ *    asking for the permissions itself, exactly as it did before;
+ *  - nothing is awaited that a page needs, so the page's own request can start
+ *    on the first paint.
  */
-const pageTitlePrefixes: [string, string][] = [
-  ["/customers/", "copierTests.title"],
-];
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  let initialPermissions: InitialPermissions | null = null;
+  try {
+    const user = await requireAuthWithPermissions();
+    if (user) {
+      initialPermissions = {
+        userId: user.id,
+        roleKey: user.permissions.roleKey,
+        isSystem: user.permissions.isSystem,
+        pages: [...user.permissions.pages],
+        actions: [...user.permissions.actions],
+      };
+    }
+  } catch {
+    // Database blip or a broken session: the shell asks for the permissions the
+    // way it always did instead of failing the whole dashboard.
+    initialPermissions = null;
+  }
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const { t, dir } = useI18n();
-
-  const prefixTitle = pageTitlePrefixes.find(([prefix]) => pathname.startsWith(prefix))?.[1];
-  const titleKey = pageTitles[pathname] || prefixTitle || "dashboard.title";
-
-  return (
-    <div
-      className="flex h-screen overflow-hidden bg-gray-50 dark:bg-slate-950"
-      dir={dir}
-    >
-      <PermissionsProvider>
-        <SidebarProvider>
-          <Sidebar />
-          <div className="flex min-w-0 flex-1 flex-col min-h-0">
-            <Header title={t(titleKey)} />
-            <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6">
-              <UIProvider><RouteGuard>{children}</RouteGuard></UIProvider>
-            </main>
-          </div>
-        </SidebarProvider>
-      </PermissionsProvider>
-    </div>
-  );
+  return <DashboardShell initialPermissions={initialPermissions}>{children}</DashboardShell>;
 }
