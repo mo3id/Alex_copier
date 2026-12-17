@@ -1,4 +1,5 @@
 import { nextDocumentNumber } from "@/lib/document-number";
+import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -251,6 +252,7 @@ async function POST__raw(request: Request) {
             paymentTreasuryId,
           },
           actor.id,
+          readOverdraftConfirmation(body),
         );
         warnings.push(...paid.warnings);
         if (paid.treasuryId && paid.treasuryId !== paymentTreasuryId) {
@@ -286,6 +288,7 @@ async function POST__raw(request: Request) {
             shippingTreasuryId,
           },
           actor.id,
+          readOverdraftConfirmation(body),
         );
         warnings.push(...shipping.warnings);
         if (shipping.treasuryId && shipping.treasuryId !== shippingTreasuryId) {

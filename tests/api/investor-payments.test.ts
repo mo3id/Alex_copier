@@ -127,6 +127,9 @@ describe("Investor Payments & Profits APIs", () => {
       companyId: "c1",
       isActive: true,
     });
+    // This treasury allows an overdraft, so the payment proceeds once the user
+    // has accepted the numbers and written a reason.
+    mocks.tx.treasury.findUnique.mockResolvedValue({ ...TREASURY, allowNegative: true, currentBalance: 0 });
 
     const res = await POST(
       new Request("http://localhost/api/investors/inv-1/payments", {

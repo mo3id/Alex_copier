@@ -322,6 +322,26 @@ describe("treasury voucher party modules", () => {
           installmentCount: 3,
         }),
       ),
+    ).rejects.toMatchObject({ code: "INSUFFICIENT_TREASURY_BALANCE" });
+
+    // A treasury that allows an overdraft can proceed, but only with the
+    // acceptance and the written reason.
+    mocks.tx.treasury.findUnique.mockResolvedValue({
+      ...TREASURY,
+      allowNegative: true,
+      currentBalance: 100,
+    });
+    await expect(
+      postTreasuryTransaction(
+        mocks.tx as never,
+        baseInput({
+          partyType: "EMPLOYEE",
+          employeeId: "emp-1",
+          employeePaymentKind: "LOAN",
+          amount: 3000,
+          installmentCount: 3,
+        }),
+      ),
     ).rejects.toMatchObject({ code: "INSUFFICIENT_TREASURY_BALANCE_CONFIRM_REQUIRED" });
 
     await postTreasuryTransaction(

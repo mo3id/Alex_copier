@@ -60,41 +60,46 @@ type TreasuryReader = {
 };
 
 export interface OverdraftCheck {
-  /** True when the money may leave: the treasury covers it, or the user accepted and gave a reason. */
+  /** True when the money may leave. */
   accepted: boolean;
-  /** The Arabic message to show (or return as the 409 body) when it may not. */
+  /** True when the treasury forbids an overdraft, so there is nothing to accept. */
+  refuse: boolean;
+  /** The Arabic message to show (or return as the body) when it may not. */
   message: string;
 }
 
-/**
- * The same rule for routes whose service layer posts the treasury transaction
- * itself: the route asks the question first, so money only leaves a treasury it
- * cannot cover after the user has seen the numbers and written why.
- */
 export async function checkOverdraft(
   client: TreasuryReader,
   input: { treasuryId?: string | null; amount: number; actorId: string; body: unknown },
 ): Promise<OverdraftCheck> {
   const treasuryId = typeof input.treasuryId === "string" ? input.treasuryId : null;
   const amount = Number(input.amount) || 0;
-  if (!treasuryId || amount <= 0) return { accepted: true, message: "" };
+  if (!treasuryId || amount <= 0) return { accepted: true, refuse: false, message: "" };
   const treasury = (await client.treasury.findUnique({
     where: { id: treasuryId },
     select: { id: true, name: true, currentBalance: true, allowNegative: true },
   })) as TreasuryRow | null;
-  if (!treasury || treasury.allowNegative || treasury.currentBalance >= amount) {
-    return { accepted: true, message: "" };
+  if (!treasury || treasury.currentBalance >= amount) {
+    return { accepted: true, refuse: false, message: "" };
   }
 
-  const body = (input.body ?? {}) as { confirmInsufficientBalance?: unknown; insufficientBalanceReason?: unknown };
-  const reason = typeof body.insufficientBalanceReason === "string" ? body.insufficientBalanceReason.trim() : "";
   const message = insufficientFundsMessage({
     treasuryName: treasury.name,
     balance: treasury.currentBalance,
     amount,
   });
+  if (!treasury.allowNegative) {
+    return {
+      accepted: false,
+      refuse: true,
+      message: `${message}\nهذه الخزينة لا تسمح بالسحب على المكشوف، فالمبلغ مرفوض.`,
+    };
+  }
+
+  const body = (input.body ?? {}) as { confirmInsufficientBalance?: unknown; insufficientBalanceReason?: unknown };
+  const reason = typeof body.insufficientBalanceReason === "string" ? body.insufficientBalanceReason.trim() : "";
   if (body.confirmInsufficientBalance !== true || !reason) {
-    return { accepted: false, message };
+    return { accepted: false, refuse: false, message };
   }
   await writeDeleteAudit(client, {
     userId: input.actorId,
@@ -104,5 +109,5 @@ export async function checkOverdraft(
     reason,
     details: message.replace(/\n/g, " | "),
   });
-  return { accepted: true, message: "" };
+  return { accepted: true, refuse: false, message: "" };
 }

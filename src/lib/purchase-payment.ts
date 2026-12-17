@@ -52,6 +52,7 @@ export async function syncPurchasePayment(
   tx: PrismaTx,
   po: PurchasePaymentPo,
   actorId: string,
+  overdraft?: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string },
 ): Promise<{ treasuryId: string | null; warnings: string[] }> {
   const warnings: string[] = [];
   const active = po.status !== "CANCELLED" && po.status !== "DRAFT";
@@ -112,7 +113,7 @@ export async function syncPurchasePayment(
     purchaseOrderId: po.id,
     createdBy: actorId,
     skipSideEffects: true,
-    allowNegativeOverride: true,
+    ...(overdraft || {}),
   });
   if (typeof posted?.balanceAfter === "number" && posted.balanceAfter < 0) {
     warnings.push("تنبيه: رصيد الخزينة أصبح بالسالب بعد دفعة الفاتورة.");

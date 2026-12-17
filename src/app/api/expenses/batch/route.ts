@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
@@ -141,7 +142,7 @@ async function POST__raw(request: Request) {
           expenseId: expense.id,
           createdBy: actor.id,
           skipSideEffects: true,
-          allowNegativeOverride: true,
+          ...readOverdraftConfirmation(body),
         });
         rows.push(expense);
       }

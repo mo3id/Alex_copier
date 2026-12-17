@@ -224,7 +224,10 @@ async function PATCH__raw(request: Request) {
         body,
       });
       if (!funds.accepted) {
-        return NextResponse.json({ error: funds.message, code: INSUFFICIENT_FUNDS_CONFIRM_CODE }, { status: 409 });
+        return NextResponse.json(
+          { error: funds.message, code: funds.refuse ? "INSUFFICIENT_TREASURY_BALANCE" : INSUFFICIENT_FUNDS_CONFIRM_CODE },
+          { status: funds.refuse ? 400 : 409 },
+        );
       }
       result = await disburseAdvance(id, actor.id, disbursementMethod, treasuryId || treasuryAccountId);
     } else if (action === "cancel") {

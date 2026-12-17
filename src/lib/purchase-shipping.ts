@@ -35,6 +35,7 @@ export async function syncPurchaseShipping(
     shippingTreasuryId: string | null;
   },
   actorId: string,
+  overdraft?: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string },
 ): Promise<{ treasuryId: string | null; warnings: string[] }> {
   const warnings: string[] = [];
   const wanted = po.status === "CANCELLED" || po.status === "DRAFT" ? 0 : Number(po.shippingCost) || 0;
@@ -80,7 +81,7 @@ export async function syncPurchaseShipping(
     purchaseOrderId: po.id,
     createdBy: actorId,
     skipSideEffects: true,
-    allowNegativeOverride: true,
+    ...(overdraft || {}),
   });
   if (typeof posted?.balanceAfter === "number" && posted.balanceAfter < 0) {
     warnings.push("تنبيه: رصيد الخزينة أصبح بالسالب بعد صرف مصاريف نقل الفاتورة.");

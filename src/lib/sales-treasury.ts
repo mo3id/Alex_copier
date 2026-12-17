@@ -1,3 +1,8 @@
+type OverdraftAcceptanceInput = {
+  confirmInsufficientBalance?: boolean;
+  insufficientBalanceReason?: string;
+};
+
 import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction, TreasuryError, type PrismaTx } from "@/lib/treasury";
 import { displayOrderReference } from "@/lib/order-reference";
 
@@ -81,7 +86,8 @@ export async function postSaleReturnRefundToTreasury(
     returnNumber?: string | null;
     amount: number;
     actorId: string;
-  },
+    overdraft?: OverdraftAcceptanceInput;
+},
 ) {
   if (!(input.amount > 0)) return null;
   const treasuryId = await findCompanyTreasuryId(tx, input.companyId);
@@ -99,6 +105,6 @@ export async function postSaleReturnRefundToTreasury(
     customerId: input.customerId,
     createdBy: input.actorId,
     skipSideEffects: true,
-    allowNegativeOverride: true,
+    ...(input.overdraft || {}),
   });
 }
