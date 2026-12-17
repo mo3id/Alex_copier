@@ -70,10 +70,10 @@ model User {
   name         String
   phone           String   @unique
   passwordHash    String
-  /// DEPRECATED — holds recoverable passwords and must be dropped. Nothing
-  /// reads or writes it any more: authentication uses passwordHash, and no
-  /// endpoint returns it. Dropping the column is a data migration and needs a
-  /// product decision, so it is left in place for now.
+  /// The password in a form that can be read back, so the users screen can
+  /// reveal it to the roles that manage accounts. Authentication only ever uses
+  /// passwordHash; no list endpoint returns this field, and it is read one
+  /// account at a time by GET /api/users/[id]/password.
   displayPassword String?
   role            UserRole
   companyId    String?

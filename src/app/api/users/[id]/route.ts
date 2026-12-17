@@ -274,6 +274,7 @@ async function PUT__raw(
         );
       }
       data.passwordHash = await hash(password, 10);
+      data.displayPassword = password;
     }
 
     if ("roleId" in body) {

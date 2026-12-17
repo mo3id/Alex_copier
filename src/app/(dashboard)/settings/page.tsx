@@ -32,6 +32,8 @@ interface User {
   roleRef?: { id: string; key: string; name: string } | null;
   companyId: string | null;
   isActive: boolean;
+  /** Whether the account has a password that can be revealed. */
+  hasPassword?: boolean;
   createdAt: string;
 }
 
@@ -80,6 +82,8 @@ export default function SettingsPage() {
   const meRole = (session?.user as { role?: string })?.role;
   const isGeneralManager = meRole === "GENERAL_MANAGER";
   const canAccessUsers = isRolesAdminRole(meRole);
+  // The column and the eye exist only for the roles that manage accounts.
+  const canViewPasswords = meRole === "GENERAL_MANAGER" || meRole === "ACCOUNTANT" || meRole === "COMPANY_MANAGER";
 
   useEffect(() => {
     if (status === "authenticated" && !canAccessUsers) {
@@ -103,6 +107,8 @@ const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [showPassword, setShowPassword] = useState(false);
+  /** Revealed passwords, one row at a time. Never part of the list payload. */
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -264,6 +270,34 @@ setModalOpen(false);
       setFormError(t("settings.actionFailed"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  /**
+   * Reveal or hide one account's password.
+   *
+   * The list only says whether an account has one; the value comes from a
+   * separate endpoint that checks the role and is never cached.
+   */
+  const revealPassword = async (userId: string) => {
+    if (revealedPasswords[userId]) {
+      setRevealedPasswords((current) => {
+        const next = { ...current };
+        delete next[userId];
+        return next;
+      });
+      return;
+    }
+    try {
+      const res = await fetch(`/api/users/${userId}/password`, { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || typeof data?.password !== "string") {
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
+      setRevealedPasswords((current) => ({ ...current, [userId]: data.password }));
+    } catch {
+      toastError(t("settings.actionFailed"));
     }
   };
 
@@ -602,6 +636,9 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("settings.colUser")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("settings.colRole")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("settings.colStatus")}</th>
+                      {canViewPasswords && (
+                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">كلمة المرور</th>
+                      )}
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.date")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500 w-28">{t("common.actions") || ""}</th>
                     </tr>
@@ -643,6 +680,26 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                               {t(user.isActive ? "settings.active" : "settings.inactive")}
                             </span>
                           </td>
+                          {canViewPasswords && (
+                            <td className="px-4 py-3 text-sm font-mono text-slate-700 whitespace-nowrap" dir="ltr">
+                              <div className="flex items-center gap-2">
+                                <span>{revealedPasswords[user.id] ?? "••••••"}</span>
+                                {user.hasPassword ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => revealPassword(user.id)}
+                                    title={revealedPasswords[user.id] ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                                    aria-label={revealedPasswords[user.id] ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                                    className="text-gray-400 transition hover:text-gray-700"
+                                  >
+                                    {revealedPasswords[user.id] ? <EyeOff size={16} /> : <Eye size={16} />}
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-gray-400">—</span>
+                                )}
+                              </div>
+                            </td>
+                          )}
                           <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
                             <DateTimeCell value={user.createdAt} />
                           </td>
@@ -662,7 +719,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                     })}
                     {filteredUsers.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                        <td colSpan={6} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
                       </tr>
                     )}
                   </tbody>
