@@ -76,6 +76,8 @@ describe("customer payment auto-distribution", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.requirePageAccess.mockResolvedValue(gm);
+    mocks.tx.treasury.findUnique.mockResolvedValue({ id: "tr-1", companyId: "co1", isActive: true, isDefault: true, name: "خزينة" });
+    mocks.tx.treasury.findFirst.mockResolvedValue({ id: "tr-1", companyId: "co1", isActive: true, isDefault: true, name: "خزينة" });
     mocks.prisma.customer.findUnique.mockResolvedValue(customer);
     mocks.prisma.company.findUnique.mockResolvedValue({ id: "co1" });
 
@@ -112,7 +114,7 @@ describe("customer payment auto-distribution", () => {
   it("distributes payment FIFO across unpaid orders and updates paidAmount", async () => {
     const res = await POST(
       jsonRequest("http://localhost/api/customers/c1/payments", "POST", {
-        amount: 600, companyId: "co1",
+        amount: 600, companyId: "co1", treasuryId: "tr-1", paymentMethod: "كاش",
       }),
       { params: Promise.resolve({ id: "c1" }) },
     );
@@ -140,7 +142,7 @@ describe("customer payment auto-distribution", () => {
     ]);
     const res = await POST(
       jsonRequest("http://localhost/api/customers/c1/payments", "POST", {
-        amount: 300, companyId: "co2",
+        amount: 300, companyId: "co2", treasuryId: "tr-1", paymentMethod: "كاش",
       }),
       { params: Promise.resolve({ id: "c1" }) },
     );
@@ -150,29 +152,21 @@ describe("customer payment auto-distribution", () => {
     expect(mocks.tx.salesOrder.update).toHaveBeenCalledTimes(1);
   });
 
-  it("attributes the payment to the first order's company when none selected", async () => {
-    mocks.tx.treasury.findUnique.mockResolvedValue({
-      id: "tr1", companyId: "co9", isActive: true, currency: "EGP", type: "CASH",
-      currentBalance: 0, allowNegative: true,
-    });
-    mocks.tx.salesOrder.findMany.mockResolvedValue([
-      { id: "o1", total: 800, paidAmount: 0, companyId: "co9" },
-    ]);
+  it("refuses a payment with no company, so the cash side is never skipped", async () => {
     const res = await POST(
-      jsonRequest("http://localhost/api/customers/c1/payments", "POST", {
-        amount: 300,
-      }),
+      jsonRequest("http://localhost/api/customers/c1/payments", "POST", { amount: 300, treasuryId: "tr-1", paymentMethod: "كاش" }),
       { params: Promise.resolve({ id: "c1" }) },
     );
-    expect(res.status).toBe(201);
-    const createCall = mocks.tx.customerPayment.create.mock.calls[0][0];
-    expect(createCall.data.companyId).toBe("co9");
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.code).toBe("COMPANY_REQUIRED");
+    expect(mocks.tx.customerPayment.create).not.toHaveBeenCalled();
   });
 
   it("turns an overpayment into credit under the customer's account", async () => {
     const res = await POST(
       jsonRequest("http://localhost/api/customers/c1/payments", "POST", {
-        amount: 2000, companyId: "co1",
+        amount: 2000, companyId: "co1", treasuryId: "tr-1", paymentMethod: "كاش",
       }),
       { params: Promise.resolve({ id: "c1" }) },
     );

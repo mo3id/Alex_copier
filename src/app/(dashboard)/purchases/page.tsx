@@ -20,7 +20,8 @@ import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
 import PrintMenu from "@/components/PrintMenu";
 import { printInvoiceDocument } from "@/lib/print-document";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
+import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { apiErrorMessage } from "@/lib/api-client";
 import { apiFetch } from "@/lib/fetch-client";
 import SubmitButton from "@/components/SubmitButton";
@@ -126,6 +127,7 @@ export default function PurchasesPage() {
   const canEditIntercompany = canAct("sales", "edit");
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
+  const askReason = useReasonConfirm();
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [intercompanyInvoices, setIntercompanyInvoices] = useState<InterCompanyInvoice[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -428,13 +430,26 @@ export default function PurchasesPage() {
       const payload = { ...form, invoiceNumber: form.invoiceNumber.trim() || undefined, orderDate: orderDateIso, paidAmount: paidAmountPayload, items, discountType: invoicePricing.discountType, discountValue: invoicePricing.discountValue, shippingCost: invoicePricing.shippingCost, shippingTreasuryId: form.shippingTreasuryId || null, paymentTreasuryId: form.paymentTreasuryId || null, ...(editingId ? {} : { clientRequestId: submitIdempotencyRef.current }) };
       const url = editingId ? `/api/purchases/${editingId}` : "/api/purchases";
       const method = editingId ? "PUT" : "POST";
-      const { response, data } = await apiFetch<PurchaseOrder>(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        action: editingId ? "update purchase invoice" : "create purchase invoice",
-        timeoutMs: 45_000,
-      });
+      // A cash payment or shipping cost that outruns its treasury comes back as
+      // 409 with the numbers; it has to reach the screen as a dialog with a
+      // required reason, not as a swallowed error.
+      const send = (extra: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {}) =>
+        apiFetch<PurchaseOrder>(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, ...extra }),
+          action: editingId ? "update purchase invoice" : "create purchase invoice",
+          timeoutMs: 45_000,
+        });
+      let { response, data } = await send();
+      if (response.status === 409 && isInsufficientFunds(data)) {
+        const acceptance = await askOverdraftAcceptance(askReason, data);
+        if (!acceptance) {
+          toastInfo(t("common.cancelledNotice"));
+          return;
+        }
+        ({ response, data } = await send(acceptance));
+      }
       if (!response.ok) { toastError(apiErrorMessage(data as { code?: string; error?: string }, t)); return; }
       toastSuccess(editingId ? t("common.updatedSuccessfully") : t("common.addedSuccessfully"));
       // Non-blocking warnings (e.g. missing chart of accounts, negative treasury): the invoice is already saved.

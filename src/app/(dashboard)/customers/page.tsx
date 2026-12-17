@@ -165,6 +165,9 @@ export default function CustomersPage() {
   const [paymentDate, setPaymentDate] = useState(formatEgyptDateISO(new Date()));
   const [paymentNotes, setPaymentNotes] = useState("");
   const [paymentCompanyId, setPaymentCompanyId] = useState("");
+  const [paymentTreasuryId, setPaymentTreasuryId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [treasuryOptions, setTreasuryOptions] = useState<{ id: string; name: string; companyId: string | null }[]>([]);
   const [editingPayment, setEditingPayment] = useState<CustomerPayment | null>(null);
   const [savingPayment, setSavingPayment] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
@@ -606,11 +609,42 @@ export default function CustomersPage() {
     }
   };
 
+  // A payment is cash in, so the modal needs a treasury and a way the money
+  // arrived: without both, the debt would drop and the treasury would not move.
+  useEffect(() => {
+    if (!showPaymentModal) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/treasury", { cache: "no-store" });
+        const data = await res.json().catch(() => null);
+        const list = Array.isArray(data) ? data : (data?.treasuries ?? []);
+        if (!cancelled) {
+          setTreasuryOptions(
+            (list as { id: string; name: string; companyId: string | null }[]).map((tr) => ({
+              id: tr.id,
+              name: tr.name,
+              companyId: tr.companyId ?? null,
+            })),
+          );
+        }
+      } catch {
+        if (!cancelled) setTreasuryOptions([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showPaymentModal]);
+
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!paymentCustomer) return;
     const amt = parseFloat(paymentAmount);
     if (!Number.isFinite(amt) || amt <= 0) { setPaymentError("يجب أن يكون المبلغ أكبر من صفر"); return; }
+    if (!paymentCompanyId) { setPaymentError("اختر الشركة قبل تسجيل الدفعة"); return; }
+    if (!paymentTreasuryId) { setPaymentError("اختر الخزينة اللي هتستلم المبلغ"); return; }
+    if (!paymentMethod) { setPaymentError("اختر طريقة الدفع"); return; }
     setSavingPayment(true);
     try {
       const url = editingPayment
@@ -619,7 +653,14 @@ export default function CustomersPage() {
       const res = await fetch(url, {
         method: editingPayment ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: amt, paymentDate, notes: paymentNotes || undefined, companyId: paymentCompanyId || undefined }),
+        body: JSON.stringify({
+          amount: amt,
+          paymentDate,
+          notes: paymentNotes || undefined,
+          companyId: paymentCompanyId,
+          treasuryId: paymentTreasuryId,
+          paymentMethod,
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
@@ -1348,10 +1389,30 @@ export default function CustomersPage() {
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">الشركة</label>
             <select value={paymentCompanyId} onChange={(e) => setPaymentCompanyId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">بدون شركة</option>
+              <option value="">اختر الشركة</option>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">الخزينة اللي هتستلم المبلغ *</label>
+            <select value={paymentTreasuryId} onChange={(e) => { setPaymentTreasuryId(e.target.value); setPaymentError(""); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">اختر الخزينة</option>
+              {treasuryOptions
+                .filter((tr) => !paymentCompanyId || tr.companyId === paymentCompanyId || tr.companyId === null)
+                .map((tr) => (
+                  <option key={tr.id} value={tr.id}>{tr.name}</option>
+                ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">طريقة الدفع *</label>
+            <select value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value); setPaymentError(""); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">اختر طريقة الدفع</option>
+              <option value="كاش">كاش</option>
+              <option value="تحويل بنكي">تحويل بنكي</option>
+              <option value="شيك">شيك</option>
             </select>
           </div>
           <div className="space-y-1.5">

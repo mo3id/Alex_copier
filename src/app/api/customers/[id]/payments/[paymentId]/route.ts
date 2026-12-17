@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { reverseTreasuryTransaction } from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
@@ -254,6 +255,20 @@ async function DELETE__raw(
 
     const amount = Number(payment.amount);
     const linkedOrderId = linkedOrderIdFromNotes(payment.notes);
+
+    // A payment is a receipt in a treasury as well as a debt reduction. If it
+    // posted one, the voucher is reversed instead of the record being deleted
+    // on its own, so the cash and the debt always come back together.
+    const voucher = await prisma.treasuryTransaction.findFirst({
+      where: { customerPaymentId: paymentId, status: "POSTED", reversedTransactionId: null },
+      select: { id: true },
+    });
+    if (voucher) {
+      await prisma.$transaction(async (tx) => {
+        await reverseTreasuryTransaction(tx, voucher.id, actor.id, "حذف دفعة عميل");
+      });
+      return NextResponse.json({ message: "Deleted" });
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.customerPayment.delete({ where: { id: paymentId } });
