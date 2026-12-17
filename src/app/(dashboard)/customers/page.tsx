@@ -29,7 +29,7 @@ import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 const safeNum = (v: unknown): number => {
   const n = Number(v);
@@ -146,6 +146,7 @@ export default function CustomersPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [selected, setSelected] = useState<Customer | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -217,7 +218,11 @@ export default function CustomersPage() {
       }
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
       setEngineersList(Array.isArray(engineersData) ? engineersData.filter((e: { isActive?: boolean }) => e.isActive !== false) : []);
+      setLoadError("");
     } catch {
+      // Say the load failed instead of showing the empty-list state, which
+      // reads as "there are no customers".
+      setLoadError(t("common.loadFailed"));
       setCustomers([]);
       setCompanies([]);
       setEngineersList([]);
@@ -1250,6 +1255,8 @@ export default function CustomersPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <><ListSkeleton columns={8} /><SlowRequestHint /></>
           </div>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : customers.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>

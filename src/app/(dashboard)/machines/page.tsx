@@ -29,7 +29,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Machine {
   id: string;
@@ -124,6 +124,7 @@ export default function MachinesPage() {
   // its product, so the form offers the link at creation time.
   const [productOptions, setProductOptions] = useState<{ id: string; name: string; company?: { name: string } | null }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   // A refusal belongs under the field that caused it, in Arabic. The toast only
   // ever carries our own sentence, never a raw server string.
@@ -175,7 +176,10 @@ export default function MachinesPage() {
         setStats(list?.stats ?? EMPTY_MACHINE_STATS);
       }
       setCustomers(Array.isArray(customersData) ? customersData : []);
+      setLoadError("");
     } catch {
+      // A failed load must not look like an empty list.
+      setLoadError(t("common.loadFailed"));
       setMachines([]);
       setCustomers([]);
     } finally {
@@ -578,6 +582,8 @@ export default function MachinesPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <><ListSkeleton columns={7} /><SlowRequestHint /></>
           </div>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : machines.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>
