@@ -743,13 +743,13 @@ export default function CustomersPage() {
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
-          <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
+          <h1 className="mt-1 min-w-0 text-xl font-bold break-words text-slate-900 sm:text-2xl lg:text-3xl">
             {t("customers.title")}{" "}
             {/* With a company tab on, the heading counts that tab's rows, not the
                 whole customer list: the number beside the title has to match the
                 table under it. */}
             <span
-              className="ms-1 text-sm font-medium text-gray-400"
+              className="mt-1 block text-sm font-medium whitespace-nowrap text-gray-400 sm:mt-0 sm:ms-1 sm:inline"
               title={companyTab ? "عدد العملاء في الشركة المختارة" : companyTabsTotal !== tabsAll ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}
             >
               ({companyTab ? total : tabsAll})

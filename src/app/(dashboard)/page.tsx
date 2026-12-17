@@ -318,9 +318,10 @@ export default function Dashboard() {
               {t(`dashboard.${kpi.key}`)}
             </p>
             <div
-              className={`inline-block min-w-[2.5rem] px-2 py-0.5 rounded-md ${kpi.color} text-white`}
+              className={`inline-flex max-w-full items-center justify-center rounded-md px-2 py-0.5 ${kpi.color} text-white`}
             >
-              <span className="text-2xl font-bold">{fmt(kpi.value)}</span>
+              {/* Three digits at text-2xl did not fit a half-width phone cell. */}
+              <span className="text-lg font-bold whitespace-nowrap tabular-nums sm:text-2xl">{fmt(kpi.value)}</span>
             </div>
           </Link>
         ))}
