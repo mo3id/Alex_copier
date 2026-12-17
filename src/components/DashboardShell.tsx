@@ -10,6 +10,7 @@ import type { InitialPermissions } from "@/components/PermissionsProvider";
 export type { InitialPermissions };
 import { SidebarProvider } from "@/components/SidebarContext";
 import { NotificationsProvider } from "@/components/NotificationsProvider";
+import { SessionUserProvider, type SessionUser } from "@/components/SessionUserProvider";
 import { useI18n } from "@/i18n/context";
 import { usePathname } from "next/navigation";
 
@@ -84,10 +85,12 @@ export default function DashboardShell({
   children,
   initialPermissions,
   initialNotifications,
+  initialSession,
 }: {
   children: React.ReactNode;
   initialPermissions: InitialPermissions | null;
   initialNotifications: { unreadCount: number; disabled: boolean } | null;
+  initialSession: SessionUser | null;
 }) {
   const pathname = usePathname();
   const { t, dir } = useI18n();
@@ -100,6 +103,7 @@ export default function DashboardShell({
       className="flex h-screen overflow-hidden bg-gray-50 dark:bg-slate-950"
       dir={dir}
     >
+      <SessionUserProvider initial={initialSession}>
       <PermissionsProvider initial={initialPermissions}>
         <SidebarProvider>
           <NotificationsProvider initial={initialNotifications}>
@@ -113,6 +117,7 @@ export default function DashboardShell({
           </NotificationsProvider>
         </SidebarProvider>
       </PermissionsProvider>
+      </SessionUserProvider>
     </div>
   );
 }

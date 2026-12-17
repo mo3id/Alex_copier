@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import Pagination from "@/components/Pagination";
@@ -65,7 +65,9 @@ export default function SettingsPage() {
   const confirmAction = useConfirm();
   const { error: toastError } = useToast();
 
-  const { data: session, status } = useSession();
+  const sessionUser = useSessionUser();
+  const status = sessionUser.ready ? "authenticated" : "loading";
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const meId = (session?.user as { id?: string })?.id;
   const meRole = (session?.user as { role?: string })?.role;
   const isGeneralManager = meRole === "GENERAL_MANAGER";

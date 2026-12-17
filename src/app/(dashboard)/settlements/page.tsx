@@ -4,7 +4,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useState } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -64,7 +64,8 @@ export default function SettlementsPage() {
   const { success: toastSuccess, error: toastError } = useToast();
   const confirmAction = useConfirm();
   const askReason = useReasonConfirm();
-  const { data: session } = useSession();
+  const sessionUser = useSessionUser();
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const canVerify = CAN_VERIFY_ROLES.includes(session?.user?.role ?? "");
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);

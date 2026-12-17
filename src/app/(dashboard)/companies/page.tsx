@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -58,7 +58,8 @@ const emptyForm = {
 };
 
 export default function CompaniesPage() {
-  const { data: session } = useSession();
+  const sessionUser = useSessionUser();
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const isGeneralManager = (session?.user as { role?: string } | undefined)?.role === "GENERAL_MANAGER";
   const { t, dir } = useI18n();
   const router = useRouter();

@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import type { ActionKey } from "@/lib/rbac-catalog";
 import { isIrreducibleRole, type Page } from "@/lib/permissions";
 import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
@@ -144,7 +144,9 @@ export interface InitialPermissions {
 }
 
 export function PermissionsProvider({ children, initial }: { children: ReactNode; initial?: InitialPermissions | null }) {
-  const { data: session, status } = useSession();
+  const sessionUser = useSessionUser();
+  const status = sessionUser.ready ? "authenticated" : "loading";
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const seeded = useRef(false);
   const backgroundTasksEnabled = useBackgroundTasksEnabled();
   const router = useRouter();
@@ -178,7 +180,7 @@ export function PermissionsProvider({ children, initial }: { children: ReactNode
 
   // Signing out is derived from the session rather than stored, so no effect
   // has to reset state when it happens.
-  const signedOut = status === "unauthenticated";
+  const signedOut = status !== "loading" && !sessionUser.user;
   const state = signedOut ? EMPTY : fetched;
   const ready = status !== "loading" && (signedOut || loaded);
 

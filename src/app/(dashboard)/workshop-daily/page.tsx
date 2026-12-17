@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { ArrowDownCircle, ArrowUpCircle, Eye, Lock, Pencil, Plus, Tags, Trash2, Wallet, X } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
@@ -108,7 +108,8 @@ const toDateKey = (value: string | Date) => formatEgyptDateISO(value);
 
 export default function WorkshopDailyPage() {
   const { t, locale, dir } = useI18n();
-  const { data: session } = useSession();
+  const sessionUser = useSessionUser();
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const { canAct } = usePermissions();

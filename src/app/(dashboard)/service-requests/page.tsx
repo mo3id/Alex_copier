@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { isFullAccessRole } from "@/lib/permissions";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -95,7 +95,8 @@ const OPEN_STATUSES = ["NEW", "ASSIGNED", "VISITED", "NOT_RESOLVED", "REASSIGNED
 
 export default function ServiceRequestsPage() {
   const { t, dir } = useI18n();
-  const { data: session } = useSession();
+  const sessionUser = useSessionUser();
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const userRole = (session?.user as { role?: string } | undefined)?.role;
   const isEngineer = userRole === "ENGINEER";
   // T19: the accountant and HR manager are full-access roles too. A hard-coded

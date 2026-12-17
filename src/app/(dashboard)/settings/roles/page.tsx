@@ -1,6 +1,6 @@
 "use client";
 
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import RolesPermissionsPage from "@/components/roles/RolesPermissionsPage";
@@ -15,7 +15,9 @@ import { isRolesAdminRole } from "@/lib/permissions";
  * only so a non-admin does not see an empty screen before the first fetch 403s.
  */
 export default function RolesPage() {
-  const { data: session, status } = useSession();
+  const sessionUser = useSessionUser();
+  const status = sessionUser.ready ? "authenticated" : "loading";
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const router = useRouter();
   const role = (session?.user as { role?: string } | undefined)?.role;
 

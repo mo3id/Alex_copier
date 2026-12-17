@@ -4,7 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
-import { useSession, signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { Bell, User, ChevronDown, LogOut, Globe, CheckCheck, Volume2, VolumeX, Menu } from "lucide-react";
 import { roleLabel } from "@/lib/permissions";
 import { useSidebar } from "@/components/SidebarContext";
@@ -40,7 +41,8 @@ function relativeTime(value: string, locale: string) {
 
 export default function Header({ title }: { title: string }) {
   const { locale, setLocale, t } = useI18n();
-  const { data: session } = useSession();
+  const sessionUser = useSessionUser();
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const router = useRouter();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
