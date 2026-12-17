@@ -429,6 +429,10 @@ export default function TreasuryPage() {
         setTransactions(Array.isArray(txData?.transactions) ? txData.transactions : []);
         setSummary(txData?.summary ?? { totalIn: 0, totalOut: 0, netFlow: 0 });
       }
+      setLoadError("");
+    } catch {
+      // A failed load must not look like an empty list.
+      setLoadError(t("common.loadFailed"));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -1419,6 +1423,8 @@ export default function TreasuryPage() {
             <ListSkeleton columns={8} />
             <SlowRequestHint />
           </>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : transactions.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-500">{t("treasury.noTransactions")}</div>
         ) : (

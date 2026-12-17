@@ -33,7 +33,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { previewPurchaseTotals } from "@/lib/purchase-pricing";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Supplier { id: string; name: string; }
 interface Company { id: string; name: string; }
@@ -135,6 +135,7 @@ export default function PurchasesPage() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const submitIdempotencyRef = useRef<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -208,6 +209,7 @@ export default function PurchasesPage() {
       setProducts(Array.isArray(data.products) ? data.products : []);
       setTreasuries(Array.isArray(data.treasuries) ? data.treasuries : []);
     } catch {
+      setLoadError(t("common.loadFailed"));
       // apiFetch already published the network error; never leak a rejection.
     } finally {
       setLoading(false);
@@ -1190,8 +1192,9 @@ export default function PurchasesPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <><ListSkeleton columns={8} /><SlowRequestHint /></>
           </div>
-        )
-        : orders.length === 0 ? (
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
+       ) : orders.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>
           </div>

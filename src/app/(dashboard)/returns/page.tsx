@@ -212,6 +212,10 @@ export default function ReturnsPage() {
 
       setReturns(Array.isArray(returnData) ? returnData : []);
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
+      setLoadError("");
+    } catch {
+      // A failed load must not look like an empty list.
+      setLoadError(t("common.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -666,6 +670,8 @@ export default function ReturnsPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <><ListSkeleton columns={7} /><SlowRequestHint /></>
           </div>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : returns.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>

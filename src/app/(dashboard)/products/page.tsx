@@ -138,6 +138,10 @@ export default function ProductsPage() {
       }
       setInventoryByProduct(stockMap);
       setStockDetailsByProduct(detailMap);
+      setLoadError("");
+    } catch {
+      // A failed load must not look like an empty list.
+      setLoadError(t("common.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -557,6 +561,8 @@ export default function ProductsPage() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr><td colSpan={8} className="p-0"><ListSkeleton columns={8} /><SlowRequestHint /></td></tr>
+              ) : loadError ? (
+                <tr><td colSpan={8} className="p-0"><ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} /></td></tr>
               ) : products.length === 0 ? (
                 <tr><td colSpan={8} className="py-8 text-center text-sm text-slate-400">{t("common.noData")}</td></tr>
               ) : filtered.length === 0 ? (

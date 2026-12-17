@@ -33,7 +33,7 @@ import { displayOrderReference } from "@/lib/order-reference";
 import { customersForCompany } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: "نقدي",
@@ -284,6 +284,7 @@ export default function SalesPage() {
   const [inventoryReady, setInventoryReady] = useState(false);
   const [totalStockByProduct, setTotalStockByProduct] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [savingInter, setSavingInter] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -570,6 +571,10 @@ export default function SalesPage() {
       setInventoryByProductPerCompany(perCompanyStock);
       setTotalStockByProduct(allWarehousesStock);
       setInventoryReady(true);
+      setLoadError("");
+    } catch {
+      // A failed load must not look like an empty list.
+      setLoadError(t("common.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -2084,8 +2089,9 @@ export default function SalesPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <><ListSkeleton columns={8} /><SlowRequestHint /></>
           </div>
-        )
-        : orders.length === 0 ? (
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
+       ) : orders.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>
           </div>
