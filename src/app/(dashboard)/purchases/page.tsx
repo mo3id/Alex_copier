@@ -193,7 +193,7 @@ export default function PurchasesPage() {
         action: "load purchases",
       });
       if (!response.ok) {
-        toastError(apiErrorMessage(data as { code?: string; error?: string }, t));
+        setLoadError(apiErrorMessage(data as { code?: string; error?: string }, t));
         return;
       }
       if (!data) {

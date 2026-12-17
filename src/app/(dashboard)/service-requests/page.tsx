@@ -145,6 +145,13 @@ export default function ServiceRequestsPage() {
         fetch("/api/engineers"),
         fetch("/api/machines"),
       ]);
+      if (!reqRes.ok) {
+        // A 500 still parses as JSON: check the response or a broken
+        // load falls through to the empty state.
+        const failure = await reqRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        return;
+      }
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.
       const [requestsData, customersData, engineersData, machinesData] = await Promise.all([

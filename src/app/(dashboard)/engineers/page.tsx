@@ -107,6 +107,12 @@ export default function EngineersPage() {
   const fetchEngineers = async () => {
     try {
       const res = await fetch("/api/engineers");
+      if (!res.ok) {
+        const failure = await res.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        setEngineers([]);
+        return;
+      }
       const data = await res.json();
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.

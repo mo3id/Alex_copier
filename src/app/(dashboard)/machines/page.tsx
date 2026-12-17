@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessage } from "@/lib/api-client";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useRef, useState } from "react";
@@ -164,6 +165,13 @@ export default function MachinesPage() {
         fetch(buildMachinesUrl(page, PAGE_SIZE)),
         fetch("/api/customers?fields=id,name"),
       ]);
+      if (!mRes.ok) {
+        // A 500 still parses as JSON: check the response or a broken
+        // load falls through to the empty state.
+        const failure = await mRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        return;
+      }
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.
       const [machinesData, customersData] = await Promise.all([mRes.json(), cRes.json()]);

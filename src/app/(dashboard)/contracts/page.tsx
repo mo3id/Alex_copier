@@ -224,6 +224,13 @@ export default function ContractsPage() {
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
       ]);
+      if (!cRes.ok) {
+        // A 500 still parses as JSON: check the response or a broken
+        // load falls through to the empty state.
+        const failure = await cRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        return;
+      }
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.
       const [contractsData, customersData, machinesData, companiesData, treasuriesData] = await Promise.all([

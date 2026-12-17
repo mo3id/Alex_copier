@@ -1,5 +1,6 @@
 "use client";
 
+import { apiErrorMessage } from "@/lib/api-client";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
@@ -417,6 +418,13 @@ export default function TreasuryPage() {
         fetch("/api/treasury", { cache: "no-store" }),
         fetch(`/api/treasury/transactions?${txParams.toString()}`, { cache: "no-store" }),
       ]);
+      if (!txRes.ok) {
+        // A 500 still parses as JSON: check the response or a broken
+        // load falls through to the empty state.
+        const failure = await txRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        return;
+      }
 
       if (seq !== fetchSeqRef.current) return;
 

@@ -539,6 +539,13 @@ export default function SalesPage() {
         fetch("/api/settings/vat", { cache: "no-store" }),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" })
       ]);
+      if (!sRes.ok) {
+        // A 500 still parses as JSON: check the response or a broken
+        // load falls through to the empty state.
+        const failure = await sRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        return;
+      }
       const ordersData = await sRes.json();
       const customersData = await cRes.json();
       const companiesData = await coRes.json();
