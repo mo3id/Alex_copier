@@ -68,7 +68,10 @@ export default function Header({ title }: { title: string }) {
   const userRole = session?.user?.role;
   // Rendered from the locale maps: the header used to read ROLE_LABELS_AR
   // directly, so an English user saw an Arabic role under their name.
-  const roleName = userRole ? roleLabel(userRole, locale) : "";
+  // A custom role has no enum label, so the name the role was given wins; the
+  // enum label is the fallback for built-in roles and older sessions.
+  const customRoleName = (session?.user as { roleName?: string | null } | undefined)?.roleName;
+  const roleName = customRoleName || (userRole ? roleLabel(userRole, locale) : "");
 
   useEffect(() => {
     let cancelled = false;
