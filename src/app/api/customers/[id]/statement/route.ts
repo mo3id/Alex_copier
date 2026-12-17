@@ -3,12 +3,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
-import { buildCustomerStatement } from "@/lib/customer-statement";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { buildCustomerStatement, UNASSIGNED_PART_KEY } from "@/lib/customer-statement";
 
 // Signed-in statement read for the in-app dialog. Unlike statement-token it has
 // no side effects: it does not issue or revoke any shared link.
+//
+// `?companies=id1,id2` narrows the statement to those companies. Omitting it
+// (or sending an empty value) is «كل الشركات». `__unassigned__` selects the
+// movements that were saved without a company.
 async function GET__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -17,7 +22,7 @@ async function GET__raw(
       const authed = await requireAuth();
       return NextResponse.json(
         { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
+        { status: 403 }
       );
     }
     const { id } = await params;
@@ -28,7 +33,24 @@ async function GET__raw(
         return NextResponse.json({ error: "هذا العميل غير مسند إليك", code: "CUSTOMER_NOT_ASSIGNED" }, { status: 403 });
       }
     }
-    const statement = await buildCustomerStatement(id);
+
+    // A user who works inside one company cannot widen the statement past it,
+    // whatever the selector asked for.
+    const scopeCompanyId = companyScopeFilter(actor as CompanyScopedActor);
+    const raw = new URL(request.url).searchParams.get("companies") ?? "";
+    let companyIds = raw
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => (part === UNASSIGNED_PART_KEY ? null : part));
+    if (scopeCompanyId) {
+      companyIds = companyIds.length === 0 ? [scopeCompanyId] : companyIds.filter((cid) => cid === scopeCompanyId);
+      if (companyIds.length === 0) {
+        return NextResponse.json({ error: "هذا العميل ليس ضمن شركتك", code: "FORBIDDEN" }, { status: 403 });
+      }
+    }
+
+    const statement = await buildCustomerStatement(id, { companyIds });
     if (!statement) {
       return NextResponse.json({ error: "العميل غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }

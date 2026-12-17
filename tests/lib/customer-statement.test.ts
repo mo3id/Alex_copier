@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => {
     returnTransaction: { findMany: vi.fn() },
     settlement: { findMany: vi.fn() },
     treasuryTransaction: { findMany: vi.fn() },
+    company: { findMany: vi.fn() },
   };
   return { db };
 });
@@ -39,20 +40,22 @@ const sale = (id: string, total: number, overrides: Record<string, unknown> = {}
   ...overrides,
 });
 
-const payment = (id: string, amount: number) => ({
+const payment = (id: string, amount: number, overrides: Record<string, unknown> = {}) => ({
   id,
   amount,
   paymentDate: D("2026-01-10"),
   createdAt: D("2026-01-10"),
   notes: null,
+  ...overrides,
 });
 
-const ret = (id: string, total: number) => ({
+const ret = (id: string, total: number, overrides: Record<string, unknown> = {}) => ({
   id,
   total,
   createdAt: D("2026-01-11"),
   reason: null,
   status: "APPROVED",
+  ...overrides,
 });
 
 const settlement = (id: string, amount: number, direction: string, overrides: Record<string, unknown> = {}) => ({
@@ -73,6 +76,8 @@ function reset() {
   mocks.db.returnTransaction.findMany.mockReset();
   mocks.db.settlement.findMany.mockReset();
   mocks.db.treasuryTransaction.findMany.mockReset();
+  mocks.db.company.findMany.mockReset();
+  mocks.db.company.findMany.mockResolvedValue([]);
 }
 
 function seed(s: {
@@ -82,6 +87,7 @@ function seed(s: {
   returns?: ReturnType<typeof ret>[];
   settlements?: ReturnType<typeof settlement>[];
   treasuryTxs?: Array<Record<string, unknown>>;
+  companies?: Array<{ id: string; name: string }>;
 }) {
   mocks.db.customer.findUnique.mockResolvedValue(s.findUnique ?? null);
   mocks.db.salesOrder.findMany.mockResolvedValue(s.sales ?? []);
@@ -89,6 +95,7 @@ function seed(s: {
   mocks.db.returnTransaction.findMany.mockResolvedValue(s.returns ?? []);
   mocks.db.settlement.findMany.mockResolvedValue(s.settlements ?? []);
   mocks.db.treasuryTransaction.findMany.mockResolvedValue(s.treasuryTxs ?? []);
+  mocks.db.company.findMany.mockResolvedValue(s.companies ?? []);
 }
 
 describe("customer-statement", () => {
@@ -295,5 +302,109 @@ describe("customer-statement", () => {
     expect(s?.closingBalance).toBe(-200);
     expect(s?.creditBalance).toBe(200);
     expect(s?.rows.some((r) => r.ref === "PAY-2026-0001" && r.debit === 300)).toBe(true);
+  });
+
+  describe("company selector", () => {
+    const sumParts = (parts: { closingBalance: number }[] = []) =>
+      Math.round(parts.reduce((sum, part) => sum + part.closingBalance, 0) * 100) / 100;
+
+    it("splits a multi-company account so the consolidated total equals the sum of the parts exactly", async () => {
+      seed({
+        findUnique: customer({ totalDebt: 9000, remainingDebt: 9000 }),
+        sales: [
+          sale("so-a", 4000, { companyId: "co-a", createdAt: D("2026-01-02") }),
+          sale("so-b", 6000, { companyId: "co-b", createdAt: D("2026-01-03") }),
+        ],
+        payments: [payment("p-a", 1000, { companyId: "co-a" })],
+        companies: [
+          { id: "co-a", name: "شركة أ" },
+          { id: "co-b", name: "شركة ب" },
+        ],
+      });
+
+      const all = await buildCustomerStatement("cust-1");
+      expect(all?.filtered).toBe(false);
+      expect(all?.closingBalance).toBe(9000);
+      const companyParts = (all?.parts ?? []).filter((part) => part.kind === "COMPANY");
+      expect(companyParts.map((part) => part.companyName).sort()).toEqual(["شركة أ", "شركة ب"].sort());
+      // 4000 - 1000 = 3000 on شركة أ, 6000 on شركة ب.
+      expect(companyParts.map((part) => part.closingBalance).sort((x, y) => x - y)).toEqual([3000, 6000]);
+      // The invariant the consolidated view must never break.
+      expect(sumParts(all?.parts)).toBe(all?.closingBalance);
+      expect(all?.totalBilled).toBe(10000);
+      expect(all?.totalPaid).toBe(1000);
+
+      const onlyA = await buildCustomerStatement("cust-1", { companyIds: ["co-a"] });
+      expect(onlyA?.filtered).toBe(true);
+      expect(onlyA?.rows.map((row) => row.id)).toEqual(["so-a", "p-a"]);
+      expect(onlyA?.closingBalance).toBe(3000);
+      // `parts` lists the whole account so the selector stays complete; the
+      // selection is what the totals cover.
+      const selectedA = (onlyA?.parts ?? []).filter((part) => onlyA?.selectedPartKeys.includes(part.key));
+      expect(selectedA).toHaveLength(1);
+      expect(sumParts(selectedA)).toBe(onlyA?.closingBalance);
+
+      const both = await buildCustomerStatement("cust-1", { companyIds: ["co-a", "co-b"] });
+      expect(both?.rows).toHaveLength(3);
+      expect(both?.closingBalance).toBe(9000);
+      expect(both?.closingBalance).toBe((onlyA?.closingBalance ?? 0) + 6000);
+    });
+
+    it("keeps a payment that names no company out of every company", async () => {
+      seed({
+        findUnique: customer({ totalDebt: 5000, remainingDebt: 4000 }),
+        sales: [sale("so-a", 5000, { companyId: "co-a" })],
+        payments: [payment("p-none", 1000)],
+        companies: [{ id: "co-a", name: "شركة أ" }],
+      });
+
+      const all = await buildCustomerStatement("cust-1");
+      const unassigned = all?.parts.find((part) => part.kind === "UNASSIGNED");
+      expect(unassigned?.rowCount).toBe(1);
+      expect(unassigned?.closingBalance).toBe(-1000);
+      expect(sumParts(all?.parts)).toBe(all?.closingBalance);
+
+      const onlyA = await buildCustomerStatement("cust-1", { companyIds: ["co-a"] });
+      expect(onlyA?.rows.map((row) => row.id)).toEqual(["so-a"]);
+      expect(onlyA?.closingBalance).toBe(5000);
+
+      const onlyUnassigned = await buildCustomerStatement("cust-1", { companyIds: [null] });
+      expect(onlyUnassigned?.rows.map((row) => row.id)).toEqual(["p-none"]);
+      expect(onlyUnassigned?.closingBalance).toBe(-1000);
+    });
+
+    it("shows the unexplained opening as its own part so the parts still add up", async () => {
+      // Imported history: the customer owes 5000 but only 3000 is backed by rows.
+      seed({
+        findUnique: customer({ totalDebt: 5000, remainingDebt: 5000 }),
+        sales: [sale("so-a", 3000, { companyId: "co-a" })],
+        companies: [{ id: "co-a", name: "شركة أ" }],
+      });
+
+      const all = await buildCustomerStatement("cust-1");
+      expect(all?.closingBalance).toBe(5000);
+      const opening = all?.parts.find((part) => part.kind === "OPENING");
+      expect(opening?.closingBalance).toBe(2000);
+      expect(all?.unallocatedOpening).toBe(2000);
+      expect(sumParts(all?.parts)).toBe(5000);
+
+      // A company view starts from zero: it is that company's own movements.
+      const onlyA = await buildCustomerStatement("cust-1", { companyIds: ["co-a"] });
+      expect(onlyA?.openingBalance).toBe(0);
+      expect(onlyA?.closingBalance).toBe(3000);
+      expect(onlyA?.unallocatedOpening).toBe(2000);
+    });
+
+    it("stamps each row with the company it was posted to", async () => {
+      seed({
+        findUnique: customer({ totalDebt: 4000, remainingDebt: 4000 }),
+        sales: [sale("so-a", 4000, { companyId: "co-a" })],
+        payments: [payment("p-none", 0)],
+      });
+
+      const s = await buildCustomerStatement("cust-1");
+      expect(s?.rows.find((row) => row.id === "so-a")?.companyId).toBe("co-a");
+      expect(s?.rows.find((row) => row.id === "p-none")?.companyId).toBeNull();
+    });
   });
 });

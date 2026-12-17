@@ -13,6 +13,32 @@ export interface StatementRow {
   amount: number; // derived signed movement (debit - credit): positive increases the debt
   balance: number; // running debt balance after this row
   finalized: boolean; // whether this row participates in the running balance
+  companyId: string | null; // the company the movement was posted to, when it names one
+}
+
+/**
+ * One part of the customer's account. Every row belongs to exactly one part, so
+ * the parts always add up to the consolidated statement:
+ *  - COMPANY: the movements posted to that company (its own invoices, payments,
+ *    returns and settlements).
+ *  - UNASSIGNED: movements saved without a company. They stay visible under
+ *    «بدون شركة» instead of being folded into a company they were never posted to.
+ *  - OPENING: the part of the debt that the recorded movements do not explain
+ *    (imported balances, historical drift). It belongs to the account, not to a
+ *    company, so it only rides on the consolidated view.
+ */
+export type StatementPartKind = "COMPANY" | "UNASSIGNED" | "OPENING";
+
+export interface StatementPart {
+  key: string;
+  kind: StatementPartKind;
+  companyId: string | null;
+  companyName: string | null;
+  rowCount: number;
+  totalBilled: number;
+  totalPaid: number;
+  closingBalance: number;
+  creditBalance: number;
 }
 
 export interface CustomerStatement {
@@ -22,14 +48,46 @@ export interface CustomerStatement {
   phone: string | null;
   rows: StatementRow[];
   openingBalance: number;
-  totalBilled: number; // total debt (customer.totalDebt) — total billed to the customer
-  totalPaid: number; // total paid toward the debt (totalDebt - remainingDebt, capped at totalDebt)
+  totalBilled: number; // total billed inside the selected parts
+  totalPaid: number; // total credited inside the selected parts
   creditBalance: number; // money under the customer's account when closingBalance is negative
   closingBalance: number;
+  /** Every part of the account, whatever the current selection is. */
+  parts: StatementPart[];
+  /** The part keys this response covers. Empty means the whole account. */
+  selectedPartKeys: string[];
+  /** True when the caller narrowed the statement to a set of companies. */
+  filtered: boolean;
+  /** Debt the recorded movements do not explain. Only rides on the consolidated view. */
+  unallocatedOpening: number;
 }
+
+export interface StatementOptions {
+  /**
+   * Company ids to include. A null entry selects the movements that carry no
+   * company. An empty list (or omitting the option) means the whole account.
+   */
+  companyIds?: (string | null)[];
+}
+
+export const UNASSIGNED_PART_KEY = "__unassigned__";
+export const OPENING_PART_KEY = "__opening__";
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+function companyKey(companyId: string | null): string {
+  return companyId ? `company:${companyId}` : UNASSIGNED_PART_KEY;
+}
+
+async function loadCompanyNames(ids: (string | null)[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (unique.length === 0) return new Map();
+  const finder = prisma.company?.findMany;
+  if (typeof finder !== "function") return new Map();
+  const rows = await finder({ where: { id: { in: unique } }, select: { id: true, name: true } });
+  return new Map(rows.map((row) => [row.id, row.name]));
 }
 
 /**
@@ -42,8 +100,17 @@ function round2(n: number): number {
  * debit === credit and therefore do not change the balance. Payments, approved
  * returns, and collected settlements reduce the debt and appear under credit.
  * The running `balance` therefore ends at the remaining debt.
+ *
+ * Company selector: pass `options.companyIds` to narrow the statement to some of
+ * the customer's companies. Each movement is counted under the company it was
+ * actually posted to, so a company's statement is that company's own rows and
+ * nothing else. The consolidated view is the sum of the parts, which keeps
+ * «كل الشركات» equal to the sum of the per-company statements exactly.
  */
-export async function buildCustomerStatement(customerId: string): Promise<CustomerStatement | null> {
+export async function buildCustomerStatement(
+  customerId: string,
+  options: StatementOptions = {},
+): Promise<CustomerStatement | null> {
   const customer = await prisma.customer.findUnique({
     where: { id: customerId },
     select: { id: true, name: true, companyName: true, phone: true, totalDebt: true, remainingDebt: true },
@@ -63,17 +130,18 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
         createdAt: true,
         status: true,
         notes: true,
+        companyId: true,
       },
       orderBy: [{ orderDate: "asc" }, { createdAt: "asc" }],
     }),
     prisma.customerPayment.findMany({
       where: { customerId },
-      select: { id: true, amount: true, paymentDate: true, createdAt: true, notes: true },
+      select: { id: true, amount: true, paymentDate: true, createdAt: true, notes: true, companyId: true },
       orderBy: { paymentDate: "asc" },
     }),
     prisma.returnTransaction.findMany({
       where: { customerId, type: "SALE_RETURN", status: { in: ["APPROVED", "COMPLETED"] } },
-      select: { id: true, total: true, createdAt: true, reason: true, status: true },
+      select: { id: true, total: true, createdAt: true, reason: true, status: true, companyId: true },
       orderBy: { createdAt: "asc" },
     }),
     prisma.settlement.findMany({
@@ -86,6 +154,7 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
         settlementNumber: true,
         createdAt: true,
         status: true,
+        companyId: true,
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -106,6 +175,7 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
             createdAt: true,
             description: true,
             reversedTransactionId: true,
+            companyId: true,
           },
           orderBy: { createdAt: "asc" },
         })
@@ -114,7 +184,6 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
 
   interface Movement extends StatementRow {
     sort: number;
-    finalized: boolean;
   }
 
   const moves: Movement[] = [];
@@ -126,6 +195,7 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
     const cash = o.paymentMethod === "CASH";
     const debit = o.total;
     const credit = cash ? o.total : 0;
+    const companyId = o.companyId ?? null;
     moves.push({
       id: o.id,
       type: "SALE",
@@ -138,6 +208,7 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
       balance: 0,
       sort: o.createdAt.getTime(),
       finalized: o.status !== "CANCELLED",
+      companyId,
     });
 
     // Trade-in value (قيمة الاستبدال) covers part of the invoice, so it is
@@ -157,6 +228,7 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
         balance: 0,
         sort: o.createdAt.getTime() + 1,
         finalized: o.status !== "CANCELLED",
+        companyId,
       });
     }
   }
@@ -173,6 +245,7 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
       balance: 0,
       sort: p.createdAt.getTime(),
       finalized: true,
+      companyId: p.companyId ?? null,
     });
   }
 
@@ -189,6 +262,7 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
       balance: 0,
       sort: r.createdAt.getTime(),
       finalized: true,
+      companyId: r.companyId ?? null,
     });
   }
 
@@ -209,6 +283,7 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
       balance: 0,
       sort: s.createdAt.getTime(),
       finalized: s.status === "VERIFIED",
+      companyId: s.companyId ?? null,
     });
   }
 
@@ -236,50 +311,105 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
       balance: 0,
       sort: when.getTime(),
       finalized: true,
+      companyId: t.companyId ?? null,
     });
   }
 
   // Sort chronologically; ties broken by created time.
   moves.sort((a, b) => a.sort - b.sort || a.date.localeCompare(b.date));
 
+  // ---- Parts -------------------------------------------------------------
+  // Each movement is counted under the company it was posted to. A payment that
+  // named no company cannot be attributed to one afterwards, so it stays in its
+  // own «بدون شركة» part where it is visible instead of quietly inflating a
+  // company that never received it.
+  const companyNames = await loadCompanyNames(moves.map((m) => m.companyId));
+  const grouped = new Map<string, { companyId: string | null; rows: Movement[] }>();
+  for (const move of moves) {
+    const key = companyKey(move.companyId);
+    const bucket = grouped.get(key) ?? { companyId: move.companyId, rows: [] };
+    bucket.rows.push(move);
+    grouped.set(key, bucket);
+  }
+
+  const parts: StatementPart[] = [];
+  for (const [key, bucket] of grouped) {
+    const finalized = bucket.rows.filter((row) => row.finalized);
+    const closingBalance = round2(finalized.reduce((sum, row) => sum + row.amount, 0));
+    parts.push({
+      key,
+      kind: bucket.companyId ? "COMPANY" : "UNASSIGNED",
+      companyId: bucket.companyId,
+      companyName: bucket.companyId ? companyNames.get(bucket.companyId) ?? null : null,
+      rowCount: bucket.rows.length,
+      totalBilled: round2(finalized.reduce((sum, row) => sum + row.debit, 0)),
+      totalPaid: round2(finalized.reduce((sum, row) => sum + row.credit, 0)),
+      closingBalance,
+      creditBalance: round2(Math.max(0, -closingBalance)),
+    });
+  }
+  // Stable order: companies by name, then the unassigned bucket last.
+  parts.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === "COMPANY" ? -1 : 1;
+    return (a.companyName ?? "").localeCompare(b.companyName ?? "", "ar");
+  });
+
+  // ---- Selection ---------------------------------------------------------
+  const requested = options.companyIds;
+  const filtered = Array.isArray(requested) && requested.length > 0;
+  const selectedKeys = filtered ? new Set(requested!.map((id) => companyKey(id ?? null))) : null;
+  const visibleParts = filtered ? parts.filter((part) => selectedKeys!.has(part.key)) : parts;
+  const visibleRows = filtered ? moves.filter((move) => selectedKeys!.has(companyKey(move.companyId))) : moves;
+
   // The authoritative debt figures live on the Customer record. The raw
-  // movements are built up independently and may carry historical drift, so we
-  // seed an opening balance that makes the running balance reconcile EXACTLY to
-  // remainingDebt:
+  // movements are built up independently and may carry historical drift, so the
+  // consolidated view seeds an opening balance that makes the running balance
+  // reconcile EXACTLY to remainingDebt:
   //   openingBalance + Σ finalized movements = remainingDebt
-  //
-  // Every saved invoice is already reflected in remainingDebt (the sales form
-  // has no confirm step), so all invoices are finalized; CANCELLED orders and
-  // INITIAL settlements are the only non-finalized rows (kept for visibility
-  // but they do not move the balance).
-  //
-  // Summary stats are anchored to the authoritative values too so they stay
-  // consistent with the dashboard and each other (billed - paid = remaining).
-  const finalizedMovement = moves
-    .filter((d) => d.finalized)
-    .reduce((sum, d) => sum + d.amount, 0);
-  const openingBalance = round2(customer.remainingDebt - finalizedMovement);
+  // That opening belongs to the account, not to any company, so a company view
+  // starts from zero and shows only its own movements.
+  const allFinalized = round2(moves.filter((move) => move.finalized).reduce((sum, move) => sum + move.amount, 0));
+  const openingBalance = filtered ? 0 : round2(customer.remainingDebt - allFinalized);
 
   const rows: StatementRow[] = [];
   let balance = openingBalance;
-  for (const d of moves) {
-    if (d.finalized) balance += d.amount;
-    d.balance = round2(balance);
+  for (const move of visibleRows) {
+    if (move.finalized) balance += move.amount;
     rows.push({
-      id: d.id,
-      type: d.type,
-      date: d.date,
-      ref: d.ref,
-      description: d.description,
-      debit: round2(d.debit),
-      credit: round2(d.credit),
-      amount: round2(d.amount),
-      balance: d.balance,
-      finalized: d.finalized,
+      id: move.id,
+      type: move.type,
+      date: move.date,
+      ref: move.ref,
+      description: move.description,
+      debit: round2(move.debit),
+      credit: round2(move.credit),
+      amount: round2(move.amount),
+      balance: round2(balance),
+      finalized: move.finalized,
+      companyId: move.companyId,
     });
   }
 
   const closingBalance = round2(balance);
+  // The unallocated opening is what the parts cannot explain. It is derived from
+  // the closing balance so the parts always add up to the consolidated statement
+  // to the piastre, even when the stored debt drifted from the recorded rows.
+  const unallocatedOpening = filtered
+    ? round2(customer.remainingDebt - allFinalized)
+    : round2(closingBalance - round2(visibleParts.reduce((sum, part) => sum + part.closingBalance, 0)));
+  if (!filtered && unallocatedOpening !== 0) {
+    parts.push({
+      key: OPENING_PART_KEY,
+      kind: "OPENING",
+      companyId: null,
+      companyName: null,
+      rowCount: 0,
+      totalBilled: 0,
+      totalPaid: 0,
+      closingBalance: unallocatedOpening,
+      creditBalance: round2(Math.max(0, -unallocatedOpening)),
+    });
+  }
 
   return {
     customerId: customer.id,
@@ -288,12 +418,16 @@ export async function buildCustomerStatement(customerId: string): Promise<Custom
     phone: customer.phone,
     rows,
     openingBalance,
-    totalBilled: round2(customer.totalDebt),
-    // Cap at totalDebt: overpayments become credit (negative remainingDebt) and
-    // must not inflate the "paid" figure beyond what was actually billed.
-    totalPaid: round2(Math.min(customer.totalDebt, Math.max(0, customer.totalDebt - customer.remainingDebt))),
+    // Summaries are the sum of the parts on screen, so the header can never
+    // contradict the table under it.
+    totalBilled: round2(visibleParts.reduce((sum, part) => sum + part.totalBilled, 0)),
+    totalPaid: round2(visibleParts.reduce((sum, part) => sum + part.totalPaid, 0)),
     // Money under the customer's account: what they paid beyond what they owe.
     creditBalance: round2(Math.max(0, -closingBalance)),
     closingBalance,
+    parts,
+    selectedPartKeys: visibleParts.map((part) => part.key),
+    filtered,
+    unallocatedOpening,
   };
 }
