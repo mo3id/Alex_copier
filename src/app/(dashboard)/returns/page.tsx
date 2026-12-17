@@ -206,6 +206,13 @@ export default function ReturnsPage() {
         fetch(returnsUrl, { cache: "no-store" }),
         fetch("/api/companies"),
       ]);
+      if (!returnsRes.ok) {
+        // A 500 still parses as JSON: check the response or a broken
+        // load falls through to the empty state.
+        const failure = await returnsRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        return;
+      }
 
       const returnData = await returnsRes.json();
       const companiesData = await companiesRes.json();

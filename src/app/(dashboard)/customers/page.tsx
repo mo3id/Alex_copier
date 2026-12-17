@@ -196,6 +196,14 @@ export default function CustomersPage() {
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/engineers/options", { cache: "no-store" }),
       ]);
+      if (!customersRes.ok) {
+        // A 500 still parses as JSON, so the response has to be checked or a
+        // broken load falls through to the empty state.
+        const failure = await customersRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        setCustomers([]);
+        return;
+      }
       const [customersData, companiesData, engineersData] = await Promise.all([
         customersRes.json(),
         companiesRes.json(),

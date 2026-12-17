@@ -118,6 +118,13 @@ export default function ProductsPage() {
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/inventory?catalog=true", { cache: "no-store" }),
       ]);
+      if (!pRes.ok) {
+        // A 500 still parses as JSON: check the response or a broken
+        // load falls through to the empty state.
+        const failure = await pRes.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        return;
+      }
       const [pData, cData, inventoryData] = await Promise.all([pRes.json(), cRes.json(), inventoryRes.json()]);
       setProducts(Array.isArray(pData) ? pData : []);
       setCompanies(Array.isArray(cData) ? cData : []);

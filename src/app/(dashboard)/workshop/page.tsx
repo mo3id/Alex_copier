@@ -164,6 +164,12 @@ export default function WorkshopPage() {
       params.set("pageSize", String(PAGE_SIZE));
 
       const res = await fetch(`/api/workshop/movements?${params}`);
+      if (!res.ok) {
+        const failure = await res.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        setMovements([]);
+        return;
+      }
       const data = await res.json();
       setMovements(Array.isArray(data.data) ? data.data : []);
     } catch {
@@ -177,6 +183,12 @@ export default function WorkshopPage() {
   const fetchMachines = async () => {
     try {
       const res = await fetch("/api/workshop");
+      if (!res.ok) {
+        const failure = await res.json().catch(() => null);
+        setLoadError(apiErrorMessage(failure, t));
+        setMachines([]);
+        return;
+      }
       const data = await res.json();
       setMachines(Array.isArray(data) ? data : []);
     } catch {
