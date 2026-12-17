@@ -118,6 +118,9 @@ const notificationInclude = {
 } as const;
 
 export async function getUnreadNotificationsCount(userId: string) {
+  // The shell prints this as a badge. While notifications are switched off the
+  // list cannot be opened, so a badge would count rows nobody can reach.
+  if (!(await getNotificationsEnabled())) return 0;
   return prisma.notification.count({
     where: { userId, isRead: false },
   });

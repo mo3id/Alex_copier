@@ -15,6 +15,9 @@ const MAX_EXPORT_PAGE_SIZE = 1_000;
 /** The columns the customers table draws. Ledgers, payments and locations are
  *  per-customer detail and load from /api/customers/[id] when a row is opened. */
 const CUSTOMER_LIST_SELECT = {
+  // The row's own company, so a company-scoped reader can be held to it even
+  // when the customer has no ledger row in their company yet.
+  companyId: true,
   id: true,
   name: true,
   companyName: true,
@@ -141,22 +144,29 @@ async function GET__raw(request?: Request) {
       isExport || params.has("page") || params.has("pageSize") || q !== "" || typeFilter !== "" || companyTab !== "";
 
     if (wantsPagedList) {
-      const searchAndType: Record<string, unknown> = {};
-      if (typeFilter) searchAndType.customerType = typeFilter;
+      // Every filter is its own AND clause. They used to be spread into one
+      // object, and the search clause's `OR` overwrote the company clause's
+      // `OR` — so a company-scoped reader who typed in the search box got the
+      // whole group's customers back. With separate clauses nothing can drop
+      // another one, whatever the tab or the search says.
+      const scopeClauses: Record<string, unknown>[] = [];
+      if (where) scopeClauses.push(where);
+      if (typeFilter) scopeClauses.push({ customerType: typeFilter });
+      const baseWhere = scopeClauses.length > 0 ? { AND: scopeClauses } : {};
+
+      const clauses = [...scopeClauses];
       if (q) {
-        searchAndType.OR = [
-          { name: { contains: q, mode: "insensitive" } },
-          { email: { contains: q, mode: "insensitive" } },
-          { phone: { contains: q } },
-        ];
+        clauses.push({
+          OR: [
+            { name: { contains: q, mode: "insensitive" } },
+            { email: { contains: q, mode: "insensitive" } },
+            { phone: { contains: q } },
+          ],
+        });
       }
-      const baseWhere = { ...(where ?? {}), ...searchAndType };
-      const listWhere =
-        companyTab === "__no_company__"
-          ? { ...baseWhere, ledgers: { none: {} } }
-          : companyTab
-            ? { ...baseWhere, ledgers: { some: { companyId: companyTab } } }
-            : baseWhere;
+      if (companyTab === "__no_company__") clauses.push({ ledgers: { none: {} } });
+      else if (companyTab) clauses.push({ ledgers: { some: { companyId: companyTab } } });
+      const listWhere = clauses.length > 0 ? { AND: clauses } : {};
 
       const requestedPage = Number(params.get("page"));
       const requestedSize = Number(params.get("pageSize"));
@@ -233,7 +243,19 @@ async function GET__raw(request?: Request) {
         if (row.companyId) tabCounts[row.companyId] = row._count._all;
       }
 
-      const rows = items.map(({ statementToken: _t, statementTokenExpiresAt: _e, ledgers: _l, ...rest }) => {
+      // Belt and braces on top of the query: a company-scoped reader gets a row
+      // only when it belongs to their company, by the company field or by a
+      // ledger row. The query already says so, and this makes the guarantee
+      // hold even if a future clause is added that loses it.
+      const visibleItems = scopeCompanyId
+        ? items.filter(
+            (item) =>
+              item.companyId === scopeCompanyId ||
+              (item.ledgers ?? []).some((ledger) => ledger.companyId === scopeCompanyId),
+          )
+        : items;
+
+      const rows = visibleItems.map(({ statementToken: _t, statementTokenExpiresAt: _e, ledgers: _l, ...rest }) => {
         void _t;
         void _e;
         // A flat list of company ids instead of the ledger rows they come from.

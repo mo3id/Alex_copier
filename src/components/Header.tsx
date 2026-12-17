@@ -197,7 +197,11 @@ export default function Header({ title }: { title: string }) {
           {locale === "ar" ? "EN" : "AR"}
         </button>
 
-        <div className="relative" ref={notificationRef} hidden={notificationsDisabled}>
+        {/* Not rendered at all while notifications are off: the page redirects
+            to the dashboard and the sidebar drops the link, so a bell here
+            would be a door that does not open. */}
+        {!notificationsDisabled && (
+        <div className="relative" ref={notificationRef}>
           <button
             aria-label={t("notifications.title")}
             onClick={() => void openNotifications()}
@@ -335,6 +339,7 @@ export default function Header({ title }: { title: string }) {
             </div>
           )}
         </div>
+        )}
 
         <div className="relative" ref={dropdownRef}>
           <button

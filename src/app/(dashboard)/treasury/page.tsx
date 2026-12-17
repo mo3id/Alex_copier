@@ -238,6 +238,8 @@ export default function TreasuryPage() {
   const [editDesc, setEditDesc] = useState("");
   const [editTreasuryId, setEditTreasuryId] = useState("");
   const [editAudits, setEditAudits] = useState<TreasuryAuditItem[]>([]);
+  /** The refusal from the last save attempt, shown in the dialog. */
+  const [editError, setEditError] = useState("");
   const [reverseTx, setReverseTx] = useState<TreasuryTxItem | null>(null);
   const [reverseReason, setReverseReason] = useState("");
   const [reverseError, setReverseError] = useState("");
@@ -987,13 +989,15 @@ export default function TreasuryPage() {
     setEditDesc(tx.description || "");
     setEditTreasuryId(tx.treasuryId);
     setEditReason("");
+    setEditError("");
     setEditAudits([]);
     try { const r = await fetch("/api/treasury/transactions/" + tx.id); if (r.ok) { const d = await r.json(); setEditAudits(Array.isArray(d.audits) ? d.audits : []); } } catch { }
   };
 
   const handleEditTx = async () => {
     if (!editTx) return;
-    if (!editReason.trim()) { alert("سبب التعديل مطلوب"); return; }
+    if (!editReason.trim()) { setEditError("سبب التعديل مطلوب"); return; }
+    setEditError("");
     try {
       const res = await fetch(`/api/treasury/transactions/${editTx.id}`, {
         method: "PATCH",
@@ -1001,7 +1005,7 @@ export default function TreasuryPage() {
         body: JSON.stringify({ amount: Number(editAmount), transactionDate: editDate, description: editDesc, treasuryId: editTreasuryId, reason: editReason }),
       });
       const data = await res.json();
-      if (!res.ok) { alert(data.error || "تعذر تعديل السند"); return; }
+      if (!res.ok) { setEditError(data.error || "تعذر تعديل السند"); return; }
       setEditTx(null);
       // One refresh path: fetchData loads the treasuries and the ledger together
       // and drops a response that a newer request has already overtaken. The
@@ -1013,7 +1017,7 @@ export default function TreasuryPage() {
       } else {
         toastSuccess("تم تعديل السند بنجاح");
       }
-    } catch { alert("حدث خطأ أثناء تعديل السند"); }
+    } catch { setEditError("حدث خطأ أثناء الاتصال بالخادم أثناء تعديل السند"); }
   };
 
   const handleDeleteTx = async (tx: TreasuryTxItem) => {
@@ -2563,6 +2567,11 @@ export default function TreasuryPage() {
               <div><label className="text-xs font-medium text-slate-600">الخزينة</label><select value={editTreasuryId} onChange={(e) => setEditTreasuryId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{treasuries.map(tr => <option key={tr.id} value={tr.id}>{tr.name}</option>)}</select></div>
               <div><label className="text-xs font-medium text-slate-600">البيان</label><input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               <div><label className="text-xs font-medium text-slate-600">سبب التعديل (إجباري)</label><textarea value={editReason} onChange={(e) => setEditReason(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" rows={2} /></div>
+              {editError && (
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed font-medium text-rose-700">
+                  {editError}
+                </div>
+              )}
               <div className="flex gap-2 justify-end"><button type="button" onClick={() => setEditTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>{!editTx.isDeleted && !editTx.reversedTransactionId && !editTx.isReversed && canEdit && editTx.status === "POSTED" ? <button type="button" onClick={handleEditTx} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white">حفظ التعديل</button> : null}</div>
               <div className="border-t pt-3">
                 <div className="text-sm font-semibold text-slate-800 mb-2">سجل التعديلات</div>
