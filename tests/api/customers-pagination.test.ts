@@ -19,7 +19,17 @@ vi.mock("@/lib/auth-helpers", () => ({
 
 import { GET } from "@/app/api/customers/route";
 
-const actor = { id: "u1", role: "GENERAL_MANAGER" };
+// The route checks the debt permission against the permissions the page guard
+// already resolved, so the actor carries them the way requirePageAccess does.
+const gmPerms = {
+  roleId: "role-gm",
+  roleKey: "GENERAL_MANAGER",
+  isSystem: true,
+  pages: new Set(["customers"]),
+  actions: new Set(["customers:view"]),
+  fromDatabase: true,
+};
+const actor = { id: "u1", role: "GENERAL_MANAGER", permissions: gmPerms };
 const row = { id: "c1", name: "مؤمن", phone: "0100", remainingDebt: 500, statementToken: "tok", statementTokenExpiresAt: null };
 
 function call(query: string) {
@@ -67,7 +77,10 @@ describe("customers list — server-side paging", () => {
   });
 
   it("allows bounded larger export pages without dropping company filtering or debt permissions", async () => {
-    db.requireAction.mockResolvedValue(null);
+    db.requirePageAccess.mockResolvedValue({
+      ...actor,
+      permissions: { ...gmPerms, roleKey: "SALES_EMPLOYEE", pages: new Set(["customers"]) },
+    });
     db.customer.findMany.mockResolvedValue([{ id: row.id, name: row.name, isActive: true, lastPaymentDate: null, ledgers: [{ companyId: "co1" }] }]);
     const res = await call("?export=1&page=2&pageSize=2500&company=co1");
     const data = await res.json();
