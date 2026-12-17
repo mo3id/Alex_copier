@@ -9,18 +9,8 @@ import { Bell, User, ChevronDown, LogOut, Globe, CheckCheck, Volume2, VolumeX, M
 import { roleLabel } from "@/lib/permissions";
 import { useSidebar } from "@/components/SidebarContext";
 import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
+import { useNotifications } from "@/components/NotificationsProvider";
 import PrinterLoader from "@/components/PrinterLoader";
-
-type NotificationItem = {
-  id: string;
-  title: string;
-  message: string;
-  isRead: boolean;
-  createdAt: string;
-  actionUrl?: string | null;
-  priority?: string | null;
-  sender?: { id?: string; name?: string } | null;
-};
 
 const SOUND_PREF_KEY = "notifications-sound-enabled";
 
@@ -56,9 +46,16 @@ export default function Header({ title }: { title: string }) {
   const router = useRouter();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(true);
-  const [unreadCount, setUnreadCount] = useState(0);
+  // One notifications request for the whole shell (see NotificationsProvider).
+  const {
+    items: notifications,
+    unreadCount,
+    disabled: notificationsDisabled,
+    loading: notificationsLoading,
+    refresh: refreshNotifications,
+    markAllRead,
+    markOneRead,
+  } = useNotifications();
   const [soundEnabled, setSoundEnabled] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
@@ -122,66 +119,23 @@ export default function Header({ title }: { title: string }) {
     }
   };
 
-  const [notificationsDisabled, setNotificationsDisabled] = useState(false);
-
-  const fetchNotifications = async () => {
-    if (!session?.user?.id) return;
-
-    try {
-      setNotificationsLoading(true);
-      const response = await fetch("/api/notifications?limit=10");
-      if (!response.ok) return;
-      const payload = await response.json();
-      const disabled = Boolean(payload.disabled);
-      const nextNotifications = Array.isArray(payload.items) ? payload.items : [];
-      const nextUnreadCount = Number(payload.unreadCount ?? 0);
-
-      setNotificationsDisabled(disabled);
-      setNotifications(nextNotifications);
-      setUnreadCount(nextUnreadCount);
-
-      if (!disabled && hasInitialLoadRef.current && nextUnreadCount > previousUnreadCountRef.current) {
-        void playNotificationTone();
-      }
-
-      previousUnreadCountRef.current = nextUnreadCount;
-      hasInitialLoadRef.current = true;
-    } catch {
-      // Silent fallback when notifications API is unavailable.
-    } finally {
-      setNotificationsLoading(false);
+  // The tone belongs to the header, so the header watches the shared count.
+  useEffect(() => {
+    if (notificationsDisabled) return;
+    if (hasInitialLoadRef.current && unreadCount > previousUnreadCountRef.current) {
+      void playNotificationTone();
     }
-  };
+    previousUnreadCountRef.current = unreadCount;
+    hasInitialLoadRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unreadCount, notificationsDisabled]);
 
   const markAsRead = async (id: string) => {
-    try {
-      await fetch(`/api/notifications/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ read: true }),
-      });
-      setNotifications((current) => current.map((notification) =>
-        notification.id === id ? { ...notification, isRead: true } : notification,
-      ));
-      setUnreadCount((current) => Math.max(0, current - 1));
-    } catch {
-      // Ignore transient errors.
-    }
+    await markOneRead(id);
   };
 
   const markAllAsRead = async () => {
-    try {
-      const response = await fetch("/api/notifications", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ markAllAsRead: true }),
-      });
-      if (!response.ok) return;
-      setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
-      setUnreadCount(0);
-    } catch {
-      // Ignore transient errors.
-    }
+    await markAllRead();
   };
 
   useEffect(() => {
@@ -201,11 +155,11 @@ export default function Header({ title }: { title: string }) {
   useEffect(() => {
     let cancelled = false;
     Promise.resolve().then(() => {
-      if (!cancelled) void fetchNotifications();
+      if (!cancelled) void refreshNotifications();
     });
     const intervalId = backgroundTasksEnabled
       ? window.setInterval(() => {
-          void fetchNotifications();
+          void refreshNotifications();
         }, 30000)
       : null;
     return () => {
