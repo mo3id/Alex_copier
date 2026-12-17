@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import type { ReactNode } from "react";
 import RequirePermission from "@/components/RequirePermission";
 import { isRolesAdminRole } from "@/lib/permissions";
@@ -14,7 +14,8 @@ import { requiredPageForPath } from "@/lib/route-access";
  */
 export default function RouteGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const sessionUser = useSessionUser();
+  const session = sessionUser.user ? { user: sessionUser.user } : null;
   const required = requiredPageForPath(pathname);
 
   if (required === null) return <>{children}</>;

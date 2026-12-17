@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
 import PrinterLoader from "@/components/PrinterLoader";
 import type { Page } from "@/lib/permissions";
@@ -27,7 +27,8 @@ export default function RequirePermission({
   redirect?: boolean;
 }) {
   const { can, ready } = usePermissions();
-  const { status } = useSession();
+  const sessionUser = useSessionUser();
+  const status = sessionUser.ready ? "authenticated" : "loading";
   const router = useRouter();
   const list = Array.isArray(pages) ? pages : [pages];
   const allowed = list.some((page) => can(page));

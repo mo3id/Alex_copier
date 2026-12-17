@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useSession } from "next-auth/react";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
 /**
@@ -58,7 +58,8 @@ export function NotificationsProvider({
   /** Unread count and on/off flag the server already resolved for this load. */
   initial?: { unreadCount: number; disabled: boolean } | null;
 }) {
-  const { status } = useSession();
+  const sessionUser = useSessionUser();
+  const status = sessionUser.ready ? "authenticated" : "loading";
   const backgroundTasksEnabled = useBackgroundTasksEnabled();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(initial?.unreadCount ?? 0);

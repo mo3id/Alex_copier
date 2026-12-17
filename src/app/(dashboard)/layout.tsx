@@ -1,6 +1,7 @@
 import { requireAuthWithPermissions } from "@/lib/auth-helpers";
 import { getNotificationsEnabled, getUnreadNotificationsCount } from "@/lib/notifications";
 import DashboardShell, { type InitialPermissions } from "@/components/DashboardShell";
+import type { SessionUser } from "@/components/SessionUserProvider";
 
 /**
  * Resolves the session and the permission matrix once, on the server, and hands
@@ -14,6 +15,7 @@ import DashboardShell, { type InitialPermissions } from "@/components/DashboardS
  */
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   let initialPermissions: InitialPermissions | null = null;
+  let initialSession: SessionUser | null = null;
   let initialNotifications: { unreadCount: number; disabled: boolean } | null = null;
   try {
     const user = await requireAuthWithPermissions();
@@ -25,6 +27,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
         getNotificationsEnabled(),
       ]);
       initialNotifications = { unreadCount, disabled: !enabled };
+      initialSession = {
+        id: user.id,
+        name: (user.name as string | null | undefined) ?? null,
+        email: (user.email as string | null | undefined) ?? null,
+        role: user.role,
+        companyId: user.companyId ?? null,
+      };
       initialPermissions = {
         userId: user.id,
         roleKey: user.permissions.roleKey,
@@ -37,11 +46,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
     // Database blip or a broken session: the shell asks for the permissions the
     // way it always did instead of failing the whole dashboard.
     initialPermissions = null;
+    initialSession = null;
     initialNotifications = null;
   }
 
   return (
-    <DashboardShell initialPermissions={initialPermissions} initialNotifications={initialNotifications}>
+    <DashboardShell
+      initialPermissions={initialPermissions}
+      initialNotifications={initialNotifications}
+      initialSession={initialSession}
+    >
       {children}
     </DashboardShell>
   );
