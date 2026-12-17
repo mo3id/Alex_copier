@@ -283,10 +283,23 @@ async function DELETE__raw(
     const body = await request.json().catch(() => null);
     const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
 
-    const postedMovements = await prisma.treasuryTransaction.findMany({
-      where: { investorId: id, status: "POSTED", reversedTransactionId: null, isDeleted: false },
-      select: { id: true, companyId: true, amount: true, voucherNumber: true },
+    // A reversed pair nets to zero, so neither half is a live obligation: the
+    // reversal row is a reversal, and its original is the one being reversed.
+    // Counting the original made a fully reversed investor undeletable — the
+    // delete then tried to reverse an already-reversed voucher and answered
+    // the blind «تعذر الحذف. السجل ما زال موجوداً».
+    const investorVouchers = await prisma.treasuryTransaction.findMany({
+      where: { investorId: id, status: "POSTED", isDeleted: false },
+      select: { id: true, companyId: true, amount: true, voucherNumber: true, reversedTransactionId: true },
     });
+    const reversedOriginalIds = new Set(
+      investorVouchers
+        .map((row) => row.reversedTransactionId)
+        .filter((rowId): rowId is string => Boolean(rowId)),
+    );
+    const postedMovements = investorVouchers.filter(
+      (row) => !row.reversedTransactionId && !reversedOriginalIds.has(row.id),
+    );
 
     if (postedMovements.length > 0 && reason.length < 3) {
       const postedTotal = postedMovements.reduce((sum, row) => sum + Number(row.amount || 0), 0);

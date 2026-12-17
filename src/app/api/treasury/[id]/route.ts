@@ -89,12 +89,20 @@ async function DELETE__raw(
   const force = searchParams.get("force") === "true";
 
   if (existing._count.transactions > 0 && !force) {
-    // Soft-deactivate instead of deleting when transactions exist unless force=true is passed
+    // Soft-deactivate instead of deleting when transactions exist unless
+    // force=true is passed. The response says so, with the count and the way
+    // through, so a caller cannot believe the treasury was erased.
     const deactivated = await prisma.treasury.update({
       where: { id },
       data: { isActive: false, isDefault: false },
     });
-    return NextResponse.json({ deactivated: true, treasury: deactivated });
+    return NextResponse.json({
+      deactivated: true,
+      treasury: deactivated,
+      code: "TREASURY_DEACTIVATED",
+      usage: [{ key: "transactions", label: "حركات خزينة سارية", count: existing._count.transactions }],
+      message: `تم تعطيل الخزينة بدل حذفها لأنها تحتوي على ${existing._count.transactions} حركة خزينة سارية. لن تظهر في القوائم، وبياناتها باقية. لحذفها نهائياً احذف حركاتها أو اعكسها أولاً.`,
+    });
   }
 
   await prisma.treasury.delete({ where: { id } });
