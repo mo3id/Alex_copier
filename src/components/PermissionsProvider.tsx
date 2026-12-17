@@ -130,12 +130,30 @@ async function fetchPermissions(): Promise<FetchResult | null> {
   };
 }
 
-export function PermissionsProvider({ children }: { children: ReactNode }) {
+/**
+ * What the server already knows about this request. Handing it down means the
+ * first paint has the real permissions, so a page's own data request starts
+ * immediately instead of waiting for /api/permissions/me to answer.
+ */
+export interface InitialPermissions {
+  userId: string;
+  roleKey: string;
+  isSystem: boolean;
+  pages: string[];
+  actions: string[];
+}
+
+export function PermissionsProvider({ children, initial }: { children: ReactNode; initial?: InitialPermissions | null }) {
   const { data: session, status } = useSession();
+  const seeded = useRef(false);
   const backgroundTasksEnabled = useBackgroundTasksEnabled();
   const router = useRouter();
-  const [fetched, setFetched] = useState<PermissionState>(EMPTY);
-  const [loaded, setLoaded] = useState(false);
+  const [fetched, setFetched] = useState<PermissionState>(() =>
+    initial
+      ? { roleKey: initial.roleKey, isSystem: initial.isSystem, pages: new Set(initial.pages), actions: new Set(initial.actions) }
+      : EMPTY,
+  );
+  const [loaded, setLoaded] = useState(Boolean(initial));
   const stampRef = useRef<string | null>(null);
 
   const apply = useCallback((result: FetchResult | null) => {
@@ -166,6 +184,16 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (status !== "authenticated") return;
+    // The server already handed down this user's permissions; do not ask again
+    // on the first paint, and remember them for the next navigation.
+    if (initial && !seeded.current) {
+      seeded.current = true;
+      writeCachedPermissions(session?.user?.id, {
+        stamp: null,
+        state: { roleKey: initial.roleKey, isSystem: initial.isSystem, pages: new Set(initial.pages), actions: new Set(initial.actions) },
+      });
+      return;
+    }
     let cancelled = false;
     const cached = readCachedPermissions(session?.user?.id);
     if (cached) {
@@ -203,7 +231,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [status, session?.user?.id, apply]);
+  }, [status, session?.user?.id, apply, initial]);
 
   // Live updates: when the stamp moves, refetch. This is what makes a
   // permission change apply to a user who is already signed in.
