@@ -667,7 +667,8 @@
       "open": "طلبات مفتوحة",
       "urgent": "عاجلة / طارئة",
       "resolved": "تم حلها"
-    }
+    },
+    "assignPickEngineer": "اختر المهندس الأول"
   },
   "contracts": {
     "title": "العقود",
@@ -1025,7 +1026,8 @@
       "deleteReason": "سبب الحذف",
       "deleteReasonPlaceholder": "مثال: الحركة اتسجلت مرتين بالغلط",
       "deleteReasonRequired": "اكتب سبب الحذف الأول (٣ حروف على الأقل)"
-    }
+    },
+    "scrapSaved": "تم تسجيل الماكينة كخردة"
   },
   "finance": {
     "title": "المالية",

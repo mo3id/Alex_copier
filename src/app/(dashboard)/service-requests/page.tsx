@@ -209,15 +209,31 @@ export default function ServiceRequestsPage() {
   };
 
   const handleAssign = async (id: string) => {
-    await fetch(`/api/service-requests/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ engineerId: assignEngineerId, status: "ASSIGNED" }),
-    });
-    setAssigningId(null);
-    setAssignEngineerId("");
-    refresh();
-    notifyDataChanged(["service-requests", "engineers", "notifications"]);
+    if (!assignEngineerId) {
+      toastError(t("serviceRequests.assignPickEngineer"));
+      return;
+    }
+    try {
+      const res = await fetch(`/api/service-requests/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ engineerId: assignEngineerId, status: "ASSIGNED" }),
+      });
+      if (!res.ok) {
+        // Keep the picker open on the request that failed: closing it hid the
+        // failure and left the operator thinking the request was assigned.
+        const data = await res.json().catch(() => ({}));
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
+      toastSuccess(t("serviceRequests.assigned"));
+      setAssigningId(null);
+      setAssignEngineerId("");
+      refresh();
+      notifyDataChanged(["service-requests", "engineers", "notifications"]);
+    } catch {
+      toastError(t("common.error"));
+    }
   };
 
   const [resolvingId, setResolvingId] = useState<string | null>(null);

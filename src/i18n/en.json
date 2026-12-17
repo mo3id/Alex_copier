@@ -674,7 +674,8 @@
       "open": "Open Requests",
       "urgent": "Urgent / Emergency",
       "resolved": "Resolved"
-    }
+    },
+    "assignPickEngineer": "Choose an engineer first"
   },
   "contracts": {
     "title": "Contracts",
@@ -1032,7 +1033,8 @@
       "deleteReason": "Reason for deleting",
       "deleteReasonPlaceholder": "e.g. the movement was recorded twice by mistake",
       "deleteReasonRequired": "Enter the reason first (at least 3 characters)"
-    }
+    },
+    "scrapSaved": "Machine recorded as scrapped"
   },
   "finance": {
     "title": "Finance",
