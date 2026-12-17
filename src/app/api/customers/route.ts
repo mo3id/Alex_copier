@@ -5,6 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { companyScopeFilter, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
+import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
@@ -279,6 +280,26 @@ async function GET__raw(request?: Request) {
       }
       return rest;
     });
+    // The balances screen shows one column per company. Building it from the
+    // movements here (five queries for the whole page, not one per customer)
+    // keeps it on the same source as the statement instead of the drifted
+    // CustomerLedger cache.
+    if (wanted.has("companyBalances") && canViewDebts) {
+      const debtRows = safeCustomers as Array<{ id: string; remainingDebt?: number }>;
+      const balances = await buildCustomerCompanyBalances(
+        debtRows.map((customer) => ({ id: customer.id, remainingDebt: customer.remainingDebt ?? 0 })),
+      );
+      return NextResponse.json(
+        safeCustomers.map((customer) => {
+          const computed = balances.get((customer as { id: string }).id);
+          return {
+            ...customer,
+            companyBalances: computed?.byCompany ?? [],
+            unallocatedBalance: computed?.unallocated ?? 0,
+          };
+        }),
+      );
+    }
     return NextResponse.json(safeCustomers);
   } catch {
     return NextResponse.json({ error: "Failed to fetch customers" }, { status: 500 });
