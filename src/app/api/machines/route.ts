@@ -89,6 +89,11 @@ async function GET__raw(request?: Request) {
           serialNumber: true,
           model: true,
           currentStatus: true,
+          // The contract screen offers the machines the chosen customer owns,
+          // and it filters on this id. Without it the list was always empty and
+          // contracts were saved with no machine attached. The rows are already
+          // limited by the company scope above, so this adds no new reach.
+          currentOwnerId: true,
         },
         orderBy: { createdAt: "desc" },
         ...(Number.isFinite(requestedLimit) && requestedLimit > 0

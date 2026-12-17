@@ -62,11 +62,8 @@ interface CustomerOption { id: string; name: string; engineerId?: string | null;
 interface EngineerOption { id: string; name: string; isActive?: boolean; }
 interface MachineOption { id: string; serialNumber: string; model?: string | null; }
 
-const todayInput = () => {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+/** The current Cairo wall clock, as a <input type="datetime-local"> value. */
+const todayInput = () => formatEgyptDateTimeISO(new Date().toISOString());
 
 export default function CopierTestsPage() {
   const { t, locale, dir } = useI18n();
@@ -467,7 +464,13 @@ export default function CopierTestsPage() {
             collectedAmount: collectedAmount.trim() === "" ? null : Number(collectedAmount),
             collectionNote: collectionNote.trim(),
             notes: notes.trim(),
-            testDate: testDate ? new Date(testDate).toISOString() : undefined,
+            // datetime-local is Cairo wall-clock text and is sent as typed: the
+            // server parses it once. Converting it to an ISO instant made the
+            // server read the same digits as Cairo time again and move the
+            // stored moment by the offset. An untouched date is not resent.
+            ...(testDate && (!editing?.testDate || toLocalInput(editing.testDate) !== testDate)
+              ? { testDate }
+              : {}),
           }),
         });
         const data = await res.json().catch(() => null);
@@ -493,7 +496,7 @@ export default function CopierTestsPage() {
       if (collectedAmount.trim()) formData.append("collectedAmount", String(Number(collectedAmount)));
       if (collectionNote.trim()) formData.append("collectionNote", collectionNote.trim());
       if (notes.trim()) formData.append("notes", notes.trim());
-      if (testDate) formData.append("testDate", new Date(testDate).toISOString());
+      if (testDate) formData.append("testDate", testDate);
       if (formMachineId) formData.append("machineId", formMachineId);
 
       const res = await fetch(`/api/customers/${formCustomerId}/tests`, {
@@ -1164,10 +1167,12 @@ function TextBlock({ label, value }: { label: string; value?: string | null }) {
   );
 }
 
-/** ISO → value for <input type="datetime-local"> in the browser timezone. */
+/**
+ * ISO → value for <input type="datetime-local"> in Cairo time, the same wall
+ * clock the server parses the value back with. Using the browser's timezone
+ * made the box show one moment and the list another.
+ */
 function toLocalInput(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return todayInput();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const value = formatEgyptDateTimeISO(iso);
+  return value || todayInput();
 }

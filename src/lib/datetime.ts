@@ -128,7 +128,12 @@ export function parseEgyptDateTimeLocal(value: string): Date {
   // datetime-local gives "YYYY-MM-DDTHH:mm" without timezone suffix. It is
   // read as a wall-clock time in Egypt, not in the timezone of whichever
   // machine happens to run this code.
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value.trim());
+  const trimmed = value.trim();
+  // A value that carries its own offset ("...Z", "...+02:00") is already an
+  // instant. Reading its digits as Cairo wall clock shifted it by the offset a
+  // second time, which is how a test recorded at 18:23 came back as 16:23.
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) return new Date(trimmed);
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(trimmed);
   if (!match) return new Date(value);
   const [, year, month, day, hour = "00", minute = "00"] = match;
   const wallClock = Date.UTC(

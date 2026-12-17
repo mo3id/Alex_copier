@@ -93,6 +93,8 @@ export default function EngineersPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
+  /** The record being edited, so only the fields that changed are sent. */
+  const [editingOriginal, setEditingOriginal] = useState<Engineer | null>(null);
   const [selectedAccount, setSelectedAccount] = useState<LinkableUser | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -195,13 +197,17 @@ export default function EngineersPage() {
 
   const openEditEngineer = (engineer: Engineer) => {
     setSelected(null);
+    setEditingOriginal(engineer);
     setForm({
       name: engineer.name,
       phone: engineer.phone || "",
 
-      baseSalary: String(engineer.baseSalary || ""),
-      transportAllowance: String(engineer.transportAllowance || ""),
-      commissionRate: String(engineer.commissionRate || ""),
+      // `?? ""` and not `|| ""`: an explicit 0 is a value the accountant typed,
+      // and turning it into an empty box made the save fall back to the
+      // new-engineer defaults (8,000 / 2,000 / 25%).
+      baseSalary: String(engineer.baseSalary ?? ""),
+      transportAllowance: String(engineer.transportAllowance ?? ""),
+      commissionRate: String(engineer.commissionRate ?? ""),
       areas: engineer.areas?.map((a) => a.areaName).join(", ") || "",
       userId: engineer.user?.id || "",
       accountPassword: "",
@@ -297,19 +303,32 @@ export default function EngineersPage() {
     e.preventDefault();
     setSaving(true);
     setFieldErrors({});
-    const body = {
+    const body: Record<string, unknown> = {
       name: form.name,
       phone: form.phone || null,
       accountPassword: form.userId ? undefined : form.accountPassword || undefined,
 
-      baseSalary: form.baseSalary ? parseFloat(form.baseSalary) : 8000,
-      transportAllowance: form.transportAllowance ? parseFloat(form.transportAllowance) : 2000,
-      commissionRate: form.commissionRate ? parseFloat(form.commissionRate) : 25,
       userId: form.userId || null,
       areas: form.areas
         ? form.areas.split(",").map((a) => a.trim()).filter(Boolean)
         : [],
     };
+
+    // The pay fields are only sent when they were actually changed. On create
+    // an empty box means the default; on edit an untouched box must leave the
+    // stored value alone instead of overwriting it with that default.
+    const payFields: Array<[string, string, number | undefined, number]> = [
+      ["baseSalary", form.baseSalary, editingOriginal?.baseSalary, 8000],
+      ["transportAllowance", form.transportAllowance, editingOriginal?.transportAllowance, 2000],
+      ["commissionRate", form.commissionRate, editingOriginal?.commissionRate, 25],
+    ];
+    for (const [field, raw, original, fallback] of payFields) {
+      if (editingId) {
+        if (raw.trim() !== "" && Number(raw) !== original) body[field] = Number(raw);
+      } else {
+        body[field] = raw.trim() !== "" ? Number(raw) : fallback;
+      }
+    }
     const res = await fetch(editingId ? `/api/engineers/${editingId}` : "/api/engineers", {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -329,6 +348,7 @@ export default function EngineersPage() {
     setFieldErrors({});
     setSelectedAccount(null);
     setEditingId(null);
+    setEditingOriginal(null);
     setShowForm(false);
     refresh();
     fetchLinkableUsers();
@@ -384,7 +404,7 @@ export default function EngineersPage() {
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("engineers.title")}</h1>
         </div>
         <button
-          onClick={() => { setShowForm(true); setSelected(null); setSelectedAccount(null); setForm(emptyForm); }}
+          onClick={() => { setShowForm(true); setSelected(null); setSelectedAccount(null); setForm(emptyForm); setEditingId(null); setEditingOriginal(null); }}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
         >
           <Plus size={16} />{t("engineers.addEngineer")}
@@ -401,7 +421,7 @@ export default function EngineersPage() {
         ]}
       />
 
-      <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("engineers.editEngineer") : t("engineers.addEngineer")} wide>
+      <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); setEditingOriginal(null); }} title={editingId ? t("engineers.editEngineer") : t("engineers.addEngineer")} wide>
         <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label htmlFor="engineer-name" className="block text-sm font-medium text-slate-700">{t("engineers.name")}</label>
@@ -483,7 +503,7 @@ export default function EngineersPage() {
             />
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end md:col-span-2 lg:col-span-3">
-            <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
+            <button type="button" onClick={() => { setShowForm(false); setEditingId(null); setEditingOriginal(null); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
             <SubmitButton loading={saving} label={t("common.save")} loadingLabel={t("common.saving")} className="bg-blue-600 hover:bg-blue-700 text-white"><Save size={16} /></SubmitButton>
           </div>
         </form>

@@ -124,13 +124,27 @@ interface Contract {
   _count: { visits: number };
 }
 
-const addMonths = (date: Date, months: number) => {
-  const next = new Date(date);
-  next.setMonth(next.getMonth() + months);
-  return next;
+/**
+ * Add months to a `yyyy-mm-dd` day without passing through a Date's local/UTC
+ * conversion, which turned midnight into the previous day whenever the range
+ * crossed the daylight-saving change (17/12 + 6 months gave 16/06).
+ *
+ * Month-end rule: when the target month is shorter, the result is its last day
+ * (31 January + 1 month = 28 or 29 February). Same rule on create and edit.
+ */
+const addMonthsToDate = (dateInput: string, months: number): string => {
+  const [year, month, day] = dateInput.split("-").map(Number);
+  if (!year || !month || !day) return dateInput;
+  const targetMonthIndex = month - 1 + months;
+  const targetYear = year + Math.floor(targetMonthIndex / 12);
+  const targetMonth = ((targetMonthIndex % 12) + 12) % 12;
+  const lastDayOfTarget = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${targetYear}-${pad(targetMonth + 1)}-${pad(Math.min(day, lastDayOfTarget))}`;
 };
 
-const toInputDate = (date: Date) => date.toISOString().slice(0, 10);
+/** Today in Cairo time, as a `yyyy-mm-dd` value. */
+const todayInputDate = () => formatEgyptDateISO(new Date());
 
 type ContractExportRow = Pick<Contract, "contractNumber" | "customer" | "contractType" | "status" | "value" | "startDate" | "endDate"> & { _count: { machines: number } };
 
@@ -211,8 +225,10 @@ export default function ContractsPage() {
 
   const updateEndDateFromCycle = (nextStartDate: string, nextCycle: string) => {
     if (!nextStartDate || !billingCycleMonths[nextCycle]) return;
-    const nextDate = addMonths(new Date(nextStartDate), billingCycleMonths[nextCycle]);
-    setForm((prev) => ({ ...prev, endDate: toInputDate(nextDate) }));
+    setForm((prev) => ({
+      ...prev,
+      endDate: addMonthsToDate(nextStartDate, billingCycleMonths[nextCycle]),
+    }));
   };
 
   const fetchData = async () => {
@@ -521,7 +537,7 @@ export default function ContractsPage() {
                 <label className="block text-sm font-medium text-slate-700">الفترة</label>
                 <select value={form.billingCycle} onChange={(e) => {
                   const nextCycle = e.target.value;
-                  const nextStart = form.startDate || toInputDate(new Date());
+                  const nextStart = form.startDate || todayInputDate();
                   updateEndDateFromCycle(nextStart, nextCycle);
                   setForm((prev) => ({ ...prev, billingCycle: nextCycle, startDate: prev.startDate || nextStart }));
                 }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">

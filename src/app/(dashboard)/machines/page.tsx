@@ -2,6 +2,7 @@
 
 import { apiErrorMessage } from "@/lib/api-client";
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { serviceRequestStatusLabel } from "@/lib/service-request-status";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -749,14 +750,14 @@ export default function MachinesPage() {
                 </section>
 
                 <Panel title={`${t("machineDetails.service")} · ${selected.serviceRequests.filter(r => isOpen(r.status)).length} ${t("machineDetails.openRequests")}`}>
-                  {selected.serviceRequests.length ? <div className="space-y-3">{selected.serviceRequests.map(request => <Link key={request.id} href={`/service-requests?focus=${request.id}`} className="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-blue-600">{request.requestNumber}</span><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{request.status}</span></div><p className="mt-1 text-sm text-slate-600">{t("machineDetails.assignedTo")}: {request.engineer?.name || "—"} · {date(request.createdAt)}</p>{request.visits.length > 0 && <p className="mt-1 text-sm text-slate-500">{t("machineDetails.visits")}: {request.visits.length}</p>}</Link>)}</div> : <Empty text={t("machineDetails.noService")} />}
+                  {selected.serviceRequests.length ? <div className="space-y-3">{selected.serviceRequests.map(request => <Link key={request.id} href={`/service-requests?focus=${request.id}`} className="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-blue-600">{request.requestNumber}</span><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{serviceRequestStatusLabel(request.status)}</span></div><p className="mt-1 text-sm text-slate-600">{t("machineDetails.assignedTo")}: {request.engineer?.name || "—"} · {date(request.createdAt)}</p>{request.visits.length > 0 && <p className="mt-1 text-sm text-slate-500">{t("machineDetails.visits")}: {request.visits.length}</p>}</Link>)}</div> : <Empty text={t("machineDetails.noService")} />}
                 </Panel>
 
                 <Panel title={t("machineDetails.timeline")}>
                   <div className="space-y-3 border-s border-slate-200 ps-4">{[
                     { id: "created", at: selected.createdAt, title: t("machineDetails.created"), detail: selected.serialNumber },
                     ...selected.history.map(event => ({ id: event.id, at: event.date, title: event.transactionType, detail: event.customer?.name || event.notes || "" })),
-                    ...selected.serviceRequests.map(request => ({ id: request.id, at: request.createdAt, title: `${t("machineDetails.request")} ${request.requestNumber}`, detail: request.status })),
+                    ...selected.serviceRequests.map(request => ({ id: request.id, at: request.createdAt, title: `${t("machineDetails.request")} ${request.requestNumber}`, detail: serviceRequestStatusLabel(request.status) })),
                     ...selected.serviceRequests.flatMap(request => request.visits.map(visit => ({ id: visit.id, at: visit.visitedAt, title: `${t("machineDetails.visits")} · ${visit.engineer.name}`, detail: visit.resolved ? t("common.resolve") : "" }))),
                   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).map(event => <div key={event.id} className="relative"><span className="absolute -start-[21px] top-1.5 size-2.5 rounded-full bg-blue-500"/><p className="font-medium text-sm">{event.title}</p><p className="text-xs text-slate-500">{date(event.at)} {event.detail && `· ${event.detail}`}</p></div>)}</div>
                 </Panel>

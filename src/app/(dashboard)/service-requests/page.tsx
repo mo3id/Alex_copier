@@ -28,6 +28,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import { SERVICE_REQUEST_STATUS_LABELS } from "@/lib/service-request-status";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -36,15 +37,9 @@ const PRIORITY_LABELS: Record<string, string> = {
   EMERGENCY: "طارئ",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  NEW: "جديد",
-  ASSIGNED: "تم التعيين",
-  VISITED: "تمت الزيارة",
-  RESOLVED: "تم الحل",
-  NOT_RESOLVED: "لم يتم الحل",
-  REASSIGNED: "إعادة التعيين",
-  CLOSED: "مغلق",
-};
+// Shared with the machine's lifecycle panel, which used to print the raw
+// status code for the same request.
+const STATUS_LABELS = SERVICE_REQUEST_STATUS_LABELS;
 
 interface Customer { id: string; name: string; locations?: Location[]; }
 interface Engineer { id: string; name: string; user?: { id?: string | null } | null; userId?: string | null; }
