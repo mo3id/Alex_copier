@@ -12,7 +12,8 @@ import SearchableSelect from "@/components/SearchableSelect";
 import PrintMenu from "@/components/PrintMenu";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useI18n } from "@/i18n/context";
-import { useToast, useConfirm } from "@/components/UIProvider";
+import { useToast, useConfirm, useReasonConfirm } from "@/components/UIProvider";
+import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import SubmitButton from "@/components/SubmitButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import ExportButton from "@/components/ExportButton";
@@ -150,6 +151,7 @@ export default function ReturnsPage() {
   const { t, dir } = useI18n();
   const { success: toastSuccess, error: toastError } = useToast();
   const confirmAction = useConfirm();
+  const askReason = useReasonConfirm();
   const [returns, setReturns] = useState<ReturnRecord[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
@@ -532,13 +534,33 @@ export default function ReturnsPage() {
     await handleStatusChange(id, "REJECTED");
   };
 
-  const handleStatusChange = async (id: string, status: string) => {
+  const handleStatusChange = async (
+    id: string,
+    status: string,
+    overdraft: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {},
+  ) => {
     try {
       const res = await fetch(`/api/returns/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, ...overdraft }),
       });
+      if (res.status === 409) {
+        const data = await res.json().catch(() => ({}));
+        if (isInsufficientFunds(data)) {
+          // A sales-return refund pays cash out of the treasury: the numbers
+          // come from the server and the reason is required before it posts.
+          const acceptance = await askOverdraftAcceptance(askReason, data);
+          if (!acceptance) {
+            toastError(t("common.cancelledNotice"));
+            return;
+          }
+          await handleStatusChange(id, status, acceptance);
+          return;
+        }
+        toastError(apiErrorMessage(data, t) || "تعذر التحديث");
+        return;
+      }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         toastError(apiErrorMessage(data, t) || "تعذر التحديث");

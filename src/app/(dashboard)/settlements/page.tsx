@@ -18,7 +18,8 @@ import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import ExportButton from "@/components/ExportButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import PrinterLoader from "@/components/PrinterLoader";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
+import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
 import SubmitButton from "@/components/SubmitButton";
@@ -62,6 +63,7 @@ export default function SettlementsPage() {
   
   const { success: toastSuccess, error: toastError } = useToast();
   const confirmAction = useConfirm();
+  const askReason = useReasonConfirm();
   const { data: session } = useSession();
   const canVerify = CAN_VERIFY_ROLES.includes(session?.user?.role ?? "");
   const [settlements, setSettlements] = useState<Settlement[]>([]);
@@ -172,8 +174,19 @@ export default function SettlementsPage() {
       confirmLabel: "تحقق",
     });
     if (!ok) return;
-    const res = await fetch(`/api/settlements/${settlement.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "VERIFIED", postToTreasury: true }) });
-    const data = await res.json().catch(() => ({}));
+    const send = (extra: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {}) =>
+      fetch(`/api/settlements/${settlement.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "VERIFIED", postToTreasury: true, ...extra }) });
+    let res = await send();
+    let data = await res.json().catch(() => ({}));
+    if (res.status === 409 && isInsufficientFunds(data)) {
+      const acceptance = await askOverdraftAcceptance(askReason, data);
+      if (!acceptance) {
+        toastError(t("common.cancelledNotice"));
+        return;
+      }
+      res = await send(acceptance);
+      data = await res.json().catch(() => ({}));
+    }
     if (!res.ok) {
       toastError(apiErrorMessage(data, t));
     } else {
@@ -190,8 +203,19 @@ export default function SettlementsPage() {
       confirmLabel: "ترحيل",
     });
     if (!ok) return;
-    const res = await fetch(`/api/settlements/${s.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ postToTreasury: true }) });
-    const data = await res.json().catch(() => ({}));
+    const send = (extra: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {}) =>
+      fetch(`/api/settlements/${s.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ postToTreasury: true, ...extra }) });
+    let res = await send();
+    let data = await res.json().catch(() => ({}));
+    if (res.status === 409 && isInsufficientFunds(data)) {
+      const acceptance = await askOverdraftAcceptance(askReason, data);
+      if (!acceptance) {
+        toastError(t("common.cancelledNotice"));
+        return;
+      }
+      res = await send(acceptance);
+      data = await res.json().catch(() => ({}));
+    }
     if (!res.ok) toastError(apiErrorMessage(data, t));
     else toastSuccess(t("common.savedSuccessfully"));
     await refresh();

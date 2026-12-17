@@ -1,3 +1,8 @@
+type OverdraftAcceptanceInput = {
+  confirmInsufficientBalance?: boolean;
+  insufficientBalanceReason?: string;
+};
+
 import type { prisma } from "@/lib/prisma";
 import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
@@ -41,6 +46,7 @@ export async function postSimpleReturnEffects(
   tx: PrismaTx,
   ret: SimpleReturnEffects,
   actorId: string,
+  overdraft?: OverdraftAcceptanceInput,
 ): Promise<void> {
   const warehouseId = await resolveWarehouse(tx, ret);
   const isSale = ret.type === "SALE_RETURN";
@@ -128,7 +134,7 @@ export async function postSimpleReturnEffects(
       returnTransactionId: ret.id,
       createdBy: actorId,
       skipSideEffects: true,
-      allowNegativeOverride: true,
+      ...(overdraft || {}),
     });
   }
 

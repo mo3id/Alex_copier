@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveTotal, recalculatePaymentStatus } from "@/lib/payment-status";
 import { calculateInstallments } from "@/lib/hr/installments";
-import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage } from "./treasury-funds";
+import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage, readOverdraftConfirmation } from "./treasury-funds";
 import { writeDeleteAudit } from "./guarded-delete";
 import type {
   TreasuryEmployeePaymentKind,
@@ -397,22 +397,29 @@ export async function postTreasuryTransaction(
 
   if (status === "POSTED") {
     const delta = input.direction === "IN" ? amount : -amount;
-    // Employee payments used to slip through this check unconditionally, which
-    // is how a large advance could deepen a negative treasury with no question
-    // asked. Every way out of a treasury now answers the same way.
-    const allowNegativeForTx = treasury.allowNegative || Boolean(input.allowNegativeOverride);
-    if (
-      input.direction === "OUT" &&
-      !allowNegativeForTx &&
-      treasury.currentBalance < amount
-    ) {
+    // The rule is about the result, not about the treasury's setting: if this
+    // payment would leave the treasury below zero, the user hears the numbers
+    // and writes a reason. `allowNegative` only decides what happens next —
+    // a treasury that forbids an overdraft refuses outright, one that allows it
+    // proceeds after the warning. `allowNegativeOverride` is reserved for
+    // internal postings that must never be blocked (reversing a voucher).
+    const skipFundsCheck = Boolean(input.allowNegativeOverride);
+    if (!skipFundsCheck && input.direction === "OUT" && treasury.currentBalance < amount) {
+      const numbers = insufficientFundsMessage({
+        treasuryName: treasury.name,
+        balance: treasury.currentBalance,
+        amount,
+      });
+      if (!treasury.allowNegative) {
+        throw new TreasuryError(
+          `${numbers}\nهذه الخزينة لا تسمح بالسحب على المكشوف، فالمبلغ مرفوض. حوّل من خزينة أخرى أو عدّل إعداد الخزينة.`,
+          "INSUFFICIENT_TREASURY_BALANCE",
+          400,
+        );
+      }
       const reason = typeof input.insufficientBalanceReason === "string" ? input.insufficientBalanceReason.trim() : "";
       if (!input.confirmInsufficientBalance || !reason) {
-        throw new TreasuryError(
-          insufficientFundsMessage({ treasuryName: treasury.name, balance: treasury.currentBalance, amount }),
-          INSUFFICIENT_FUNDS_CONFIRM_CODE,
-          409,
-        );
+        throw new TreasuryError(numbers, INSUFFICIENT_FUNDS_CONFIRM_CODE, 409);
       }
       await writeDeleteAudit(tx, {
         userId: input.createdBy,
@@ -420,7 +427,7 @@ export async function postTreasuryTransaction(
         entityType: "Treasury",
         entityId: treasury.id,
         reason,
-        details: insufficientFundsMessage({ treasuryName: treasury.name, balance: treasury.currentBalance, amount }).replace(/\n/g, " | "),
+        details: numbers.replace(/\n/g, " | "),
       });
     }
 
@@ -1687,7 +1694,7 @@ export async function editTreasuryTransaction(
       settlementId: original.settlementId,
       workshopBookId: original.workshopBookId,
       createdBy: actorId,
-      allowNegativeOverride: true,
+      ...readOverdraftConfirmation(input),
     });
     await writeTreasuryAudit(tx, {
       transactionId,

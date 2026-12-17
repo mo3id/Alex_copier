@@ -14,8 +14,8 @@ const mocks = vi.hoisted(() => {
     account: { findFirst: vi.fn(async () => null) },
     journalEntry: { create: vi.fn(), deleteMany: vi.fn() },
     treasury: {
-      findFirst: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 0, allowNegative: true, type: "CASH" })),
-      findUnique: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 0, allowNegative: true, type: "CASH" })),
+      findFirst: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 1000000, allowNegative: true, type: "CASH" })),
+      findUnique: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 1000000, allowNegative: true, type: "CASH" })),
       update: vi.fn(async () => ({ currentBalance: 0 })),
       upsert: vi.fn(),
     },

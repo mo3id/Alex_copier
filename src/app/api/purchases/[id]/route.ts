@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -257,7 +258,8 @@ async function PUT__raw(
           paymentTreasuryId,
         },
         actor.id,
-      );
+          readOverdraftConfirmation(body),
+        );
       warnings.push(...paid.warnings);
       if (paid.treasuryId && paid.treasuryId !== updated.paymentTreasuryId) {
         await tx.purchaseOrder.update({ where: { id }, data: { paymentTreasuryId: paid.treasuryId } });
@@ -278,6 +280,7 @@ async function PUT__raw(
             shippingTreasuryId: updated.shippingTreasuryId,
           },
           actor.id,
+          readOverdraftConfirmation(body),
         );
         warnings.push(...shipping.warnings);
         if (updated.shippingCost > 0 && shipping.treasuryId && shipping.treasuryId !== updated.shippingTreasuryId) {

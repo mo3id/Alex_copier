@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { checkOverdraft, INSUFFICIENT_FUNDS_CONFIRM_CODE } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -194,6 +195,24 @@ async function PATCH__raw(request: Request) {
       result = await approveLoan(targetLoanId, actor.id);
     } else if (action === "disburse") {
       if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
+      {
+        const loanRow = await prisma.employeeLoan.findUnique({
+          where: { id: targetLoanId },
+          select: { totalAmount: true },
+        });
+        const funds = await checkOverdraft(prisma, {
+          treasuryId: (treasuryId || treasuryAccountId) ?? null,
+          amount: Number(loanRow?.totalAmount ?? 0),
+          actorId: actor.id,
+          body,
+        });
+        if (!funds.accepted) {
+          return NextResponse.json(
+            { error: funds.message, code: funds.refuse ? "INSUFFICIENT_TREASURY_BALANCE" : INSUFFICIENT_FUNDS_CONFIRM_CODE },
+            { status: funds.refuse ? 400 : 409 },
+          );
+        }
+      }
       result = await disburseLoan(targetLoanId, actor.id, disbursementMethod, treasuryId || treasuryAccountId);
     } else if (action === "cancel") {
       if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });

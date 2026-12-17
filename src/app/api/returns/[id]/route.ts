@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -313,7 +314,8 @@ async function PUT__raw(
             await postSimpleReturnEffects(
               tx,
               { ...existing, warehouseId: warehouse.id },
-              actor.id
+              actor.id,
+              readOverdraftConfirmation(body)
             );
           });
         } else if (warehouse && existing.type === "SALE_RETURN") {
@@ -375,7 +377,7 @@ async function PUT__raw(
                 returnTransactionId: existing.id,
                 createdBy: actor.id,
                 skipSideEffects: true,
-                allowNegativeOverride: true,
+                ...readOverdraftConfirmation(body),
               });
             }
 

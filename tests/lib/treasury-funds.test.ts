@@ -42,7 +42,7 @@ describe("treasury overdraft rule", () => {
   });
 
   it("accepts and logs the reason once the user confirmed", async () => {
-    const { client, audit } = clientWith({ id: "t1", name: "خزينة", currentBalance: 100, allowNegative: false });
+    const { client, audit } = clientWith({ id: "t1", name: "خزينة", currentBalance: 100, allowNegative: true });
     const result = await checkOverdraft(client, {
       treasuryId: "t1",
       amount: 500,
@@ -56,10 +56,34 @@ describe("treasury overdraft rule", () => {
     expect(entry.data.notes).toContain("صرف مرتبات قبل التحصيل");
   });
 
-  it("does not ask when the treasury is allowed to go negative", async () => {
-    const { client } = clientWith({ id: "t1", name: "خزينة", currentBalance: -5000, allowNegative: true });
-    const result = await checkOverdraft(client, { treasuryId: "t1", amount: 900, actorId: "u1", body: {} });
-    expect(result.accepted).toBe(true);
+  it("still asks when the treasury allows negative: the setting only decides what follows", async () => {
+    const { client, audit } = clientWith({ id: "t1", name: "خزينة", currentBalance: -5000, allowNegative: true });
+    const refused = await checkOverdraft(client, { treasuryId: "t1", amount: 900, actorId: "u1", body: {} });
+    expect(refused.accepted).toBe(false);
+    expect(refused.refuse).toBe(false);
+    expect(refused.message).toContain(formatMoneyAr(5900));
+
+    const accepted = await checkOverdraft(client, {
+      treasuryId: "t1",
+      amount: 900,
+      actorId: "u1",
+      body: { confirmInsufficientBalance: true, insufficientBalanceReason: "سداد مورد" },
+    });
+    expect(accepted.accepted).toBe(true);
+    expect(audit).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses outright when the treasury forbids an overdraft", async () => {
+    const { client } = clientWith({ id: "t1", name: "خزينة", currentBalance: 100, allowNegative: false });
+    const result = await checkOverdraft(client, {
+      treasuryId: "t1",
+      amount: 1000,
+      actorId: "u1",
+      body: { confirmInsufficientBalance: true, insufficientBalanceReason: "سبب" },
+    });
+    expect(result.accepted).toBe(false);
+    expect(result.refuse).toBe(true);
+    expect(result.message).toContain("لا تسمح بالسحب على المكشوف");
   });
 
   it("reads the acceptance from a request body defensively", () => {
