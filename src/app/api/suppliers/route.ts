@@ -77,7 +77,8 @@ async function GET__raw(request?: Request) {
       const totalPurchases = s.purchaseOrders.reduce((sum, o) => sum + (o.total || 0), 0);
       const totalPayments = mergedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
       const returnsTotal = s.returns.reduce((sum, r) => sum + (r.total || 0), 0);
-      const balance = totalPurchases - totalPayments;
+      // Goods sent back to the supplier reduce what is owed on them.
+      const balance = totalPurchases - totalPayments - returnsTotal;
       const ordersCount = s.purchaseOrders.length;
       const paymentsCount = mergedPayments.length;
       const lastOrderDate = s.purchaseOrders[0]?.orderDate || s.purchaseOrders[0]?.createdAt || null;

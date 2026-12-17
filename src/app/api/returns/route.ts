@@ -257,7 +257,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     return rows;
   });
 
-  const full = await prisma.returnTransaction.findMany({
+  const rows = await prisma.returnTransaction.findMany({
     where: { id: { in: created.map((row) => row.id) } },
     include: {
       company: true,
@@ -268,7 +268,10 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     },
   });
 
-  return NextResponse.json(full, { status: 201 });
+  // Every other POST answers with the record it created. A return can be more
+  // than one row (one per item), so the caller gets the first row as the record
+  // and the rest alongside it, instead of a bare array the client has to guess at.
+  return NextResponse.json({ ...rows[0], items: rows }, { status: 201 });
 }
 
 async function GET__raw(request?: Request) {
