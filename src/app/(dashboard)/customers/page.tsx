@@ -670,6 +670,7 @@ export default function CustomersPage() {
       setPaymentCustomer(null);
       setEditingPayment(null);
       if (selected?.id === customerId) await openDetails(customerId);
+      await fetchCustomers();
       notifyDataChanged(["customers", "payments", "sales", "companies", "notifications"]);
     } finally {
       setSavingPayment(false);
@@ -696,6 +697,9 @@ export default function CustomersPage() {
         setEditingPayment(null);
       }
       if (selected?.id === customer.id) await openDetails(customer.id);
+      // The row carries «آخر دفعة»; without a refetch it keeps advertising the
+      // payment that was just deleted until someone reloads the page.
+      await fetchCustomers();
       notifyDataChanged(["customers", "payments", "sales", "companies", "notifications"]);
     } catch {
       toastError(t("common.error"));
