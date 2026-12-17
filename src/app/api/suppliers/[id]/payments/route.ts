@@ -80,7 +80,6 @@ async function POST__raw(
     const resolvedCompanyId = companyId || supplier.companyId;
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
     const method = typeof paymentMethod === "string" ? paymentMethod.trim() : "CASH";
-    const skipTreasury = body.skipTreasury === true;
 
     const payment = await prisma.$transaction(async (tx) => {
       let resolvedTreasuryId: string | null =
@@ -88,7 +87,7 @@ async function POST__raw(
 
       resolvedTreasuryId = await validateTreasuryForCompany(tx, resolvedTreasuryId, resolvedCompanyId || null);
 
-      if (!skipTreasury && resolvedCompanyId && !resolvedTreasuryId && method !== "CREDIT") {
+      if (resolvedCompanyId && !resolvedTreasuryId && method !== "CREDIT") {
         const def = await ensureDefaultTreasury(tx, resolvedCompanyId);
         resolvedTreasuryId = def.id;
       }
@@ -146,7 +145,7 @@ async function POST__raw(
         },
       });
 
-      if (!skipTreasury && resolvedCompanyId && resolvedTreasuryId) {
+      if (resolvedCompanyId && resolvedTreasuryId) {
         await postTreasuryTransaction(tx, {
           companyId: resolvedCompanyId,
           treasuryId: resolvedTreasuryId,
