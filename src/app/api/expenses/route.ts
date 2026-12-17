@@ -87,13 +87,12 @@ async function POST__raw(request: Request) {
     }
 
     const expense = await prisma.$transaction(async (tx) => {
-      const skipTreasury = body.skipTreasury === true;
       let resolvedTreasuryId: string | null =
         typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
 
       resolvedTreasuryId = await validateTreasuryForCompany(tx, resolvedTreasuryId, companyId);
 
-      if (!skipTreasury && !resolvedTreasuryId) {
+      if (!resolvedTreasuryId) {
         const def = await ensureDefaultTreasury(tx, companyId);
         resolvedTreasuryId = def.id;
       }
@@ -116,7 +115,7 @@ async function POST__raw(request: Request) {
         },
       });
 
-      if (!skipTreasury && resolvedTreasuryId) {
+      if (resolvedTreasuryId) {
         await postTreasuryTransaction(tx, {
           companyId,
           treasuryId: resolvedTreasuryId,
