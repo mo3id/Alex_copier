@@ -11,7 +11,6 @@ import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
-import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
 import SelectWithAdd from "@/components/SelectWithAdd";
@@ -25,6 +24,7 @@ import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RowAction from "@/components/RowAction";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -1414,9 +1414,10 @@ export default function TreasuryPage() {
       {/* Ledger Table */}
       <div className="no-print overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {loading ? (
-          <div className="flex min-h-[260px] items-center justify-center">
-            <PrinterLoader size="md" />
-          </div>
+          <>
+            <ListSkeleton columns={8} />
+            <SlowRequestHint />
+          </>
         ) : transactions.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-500">{t("treasury.noTransactions")}</div>
         ) : (

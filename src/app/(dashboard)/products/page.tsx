@@ -13,7 +13,6 @@ import { buildExportPayload } from "@/lib/entity-columns";
 import { duplicateProductMessage } from "@/lib/product-name";
 import ImportDialog from "@/components/ImportDialog";
 import { Eye, Package, Printer, Pencil, Plus, Save, Trash2, Upload, Wrench } from "lucide-react";
-import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
@@ -25,6 +24,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Company {
   id: string;
@@ -555,7 +555,7 @@ export default function ProductsPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td colSpan={8} className="py-10"><div className="flex items-center justify-center"><PrinterLoader size="sm" label={t("common.loading")} /></div></td></tr>
+                <tr><td colSpan={8} className="p-0"><ListSkeleton columns={8} /><SlowRequestHint /></td></tr>
               ) : products.length === 0 ? (
                 <tr><td colSpan={8} className="py-8 text-center text-sm text-slate-400">{t("common.noData")}</td></tr>
               ) : filtered.length === 0 ? (

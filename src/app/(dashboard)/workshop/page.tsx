@@ -22,6 +22,7 @@ import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import { getEgyptDateTimeLocal, formatEgyptDateTime,  formatEgyptDateISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -603,7 +604,7 @@ export default function WorkshopPage() {
             {/* Table */}
             {movementsLoading ? (
               <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
-                <PrinterLoader size="md" label={t("common.loading")} />
+                <><ListSkeleton columns={6} /><SlowRequestHint /></>
               </div>
             ) : movements.length === 0 ? (
               <div className="flex min-h-[200px] items-center justify-center">

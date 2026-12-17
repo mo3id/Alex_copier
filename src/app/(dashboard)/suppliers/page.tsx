@@ -11,7 +11,6 @@ import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import { buildExportPayload } from "@/lib/entity-columns";
 import { Eye, FileText, Pencil, Plus, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package } from "lucide-react";
 import ImportDialog from "@/components/ImportDialog";
-import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
@@ -32,6 +31,7 @@ import { getJumlaSupplierInvoices } from "@/lib/jumla-suppliers-ledger";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Supplier {
   id: string;
@@ -698,7 +698,7 @@ export default function SuppliersPage() {
 
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
-            <PrinterLoader size="md" label={t("common.loading")} />
+            <><ListSkeleton columns={6} /><SlowRequestHint /></>
           </div>
         ) : suppliers.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">

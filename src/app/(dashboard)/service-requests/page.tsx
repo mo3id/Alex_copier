@@ -14,7 +14,6 @@ import FilterSelect from "@/components/FilterSelect";
 import { CheckCircle2, ClipboardList, Pencil, Save, Trash2, TriangleAlert, X } from "lucide-react";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import ExportButton from "@/components/ExportButton";
-import PrinterLoader from "@/components/PrinterLoader";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import FormModal from "@/components/FormModal";
@@ -28,6 +27,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import RowAction from "@/components/RowAction";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -447,7 +447,7 @@ export default function ServiceRequestsPage() {
         </div>
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
-            <PrinterLoader size="md" label={t("common.loading")} />
+            <><ListSkeleton columns={7} /><SlowRequestHint /></>
           </div>
         ) : requests.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
