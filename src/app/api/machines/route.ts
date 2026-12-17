@@ -266,6 +266,15 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(machine, { status: 201 });
   } catch (error) {
+    // A serial number is how a machine is identified on every invoice, contract
+    // and workshop row, so a duplicate is a user mistake with a user answer, not
+    // a 500 with an English sentence.
+    if ((error as { code?: string })?.code === "P2002") {
+      return NextResponse.json(
+        { error: "رقم الماكينة (السيريال) مسجل بالفعل لجهاز تاني — راجع الرقم أو افتح الماكينة المسجلة", code: "SERIAL_DUPLICATE" },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ error: "Failed to create machine" }, { status: traceError("[machines:POST] create failed", error) });
   }
 }

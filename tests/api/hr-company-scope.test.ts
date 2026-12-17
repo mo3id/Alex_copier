@@ -336,8 +336,14 @@ describe("HR API — company scoping", () => {
       fullName: "Other",
     });
 
+    // Deleting an employee now requires a written reason, so the request has to
+    // carry one for the company check to be the thing that answers.
     const res = await employeeById.DELETE(
-      new Request("http://localhost/api/hr/employees/emp-other", { method: "DELETE" }),
+      new Request("http://localhost/api/hr/employees/emp-other", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "اختبار نطاق الشركة" }),
+      }),
       params("emp-other"),
     );
 
