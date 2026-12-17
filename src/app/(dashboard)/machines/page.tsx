@@ -29,6 +29,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Machine {
   id: string;
@@ -575,7 +576,7 @@ export default function MachinesPage() {
         </div>
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
-            <PrinterLoader size="md" label={t("common.loading")} />
+            <><ListSkeleton columns={7} /><SlowRequestHint /></>
           </div>
         ) : machines.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">

@@ -16,7 +16,6 @@ import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import { ArrowLeftRight, Eye, Pencil, Plus, Printer, Receipt, RotateCcw, Save, Tags, Trash2, Wallet, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import StatsCards from "@/components/StatsCards";
-import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage, fill } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
@@ -34,6 +33,7 @@ import { displayOrderReference } from "@/lib/order-reference";
 import { customersForCompany } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: "نقدي",
@@ -2082,7 +2082,7 @@ export default function SalesPage() {
         </div>
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
-            <PrinterLoader size="md" label={t("common.loading")} />
+            <><ListSkeleton columns={8} /><SlowRequestHint /></>
           </div>
         )
         : orders.length === 0 ? (

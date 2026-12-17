@@ -13,7 +13,6 @@ import { Camera, Pencil, Plus, Save, Trash2, Upload, Wallet } from "lucide-react
 import ExportButton from "@/components/ExportButton";
 import { buildExportPayload } from "@/lib/entity-columns";
 import ImportDialog from "@/components/ImportDialog";
-import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
@@ -30,6 +29,7 @@ import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 const safeNum = (v: unknown): number => {
   const n = Number(v);
@@ -1248,7 +1248,7 @@ export default function CustomersPage() {
 
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
-            <PrinterLoader size="md" label={t("common.loading")} />
+            <><ListSkeleton columns={8} /><SlowRequestHint /></>
           </div>
         ) : customers.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">

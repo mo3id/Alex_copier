@@ -12,7 +12,6 @@ import CompanyTabs from "@/components/CompanyTabs";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import { Eye, Pencil, Plus, Printer, Save, ShoppingCart, Trash2, Truck, Wallet, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
-import PrinterLoader from "@/components/PrinterLoader";
 import FormModal from "@/components/FormModal";
 import ProductFormModal from "@/components/ProductFormModal";
 import StatsCards from "@/components/StatsCards";
@@ -34,6 +33,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { previewPurchaseTotals } from "@/lib/purchase-pricing";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Supplier { id: string; name: string; }
 interface Company { id: string; name: string; }
@@ -1188,7 +1188,7 @@ export default function PurchasesPage() {
         </div>
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
-            <PrinterLoader size="md" label={t("common.loading")} />
+            <><ListSkeleton columns={8} /><SlowRequestHint /></>
           </div>
         )
         : orders.length === 0 ? (

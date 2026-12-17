@@ -26,10 +26,10 @@ import RefreshButton from "@/components/RefreshButton";
 import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
-import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatEgyptDateTimeISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
+import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
 const PAGE_SIZE = 15;
 
@@ -688,7 +688,7 @@ export default function CopierTestsPage() {
 
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
-            <PrinterLoader size="md" label={t("common.loading")} />
+            <><ListSkeleton columns={6} /><SlowRequestHint /></>
           </div>
         ) : rows.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
