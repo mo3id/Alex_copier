@@ -9,6 +9,13 @@ import {
   getBonuses,
 } from "@/lib/services/hr/bonus-penalty-service";
 import { errorMessage } from "@/lib/prisma-errors";
+import {
+  readDeleteReason,
+  requireDeleteReason,
+  runGuardedDelete,
+  writeDeleteAudit,
+  guardedDeleteBlocked,
+} from "@/lib/guarded-delete";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { enumFilter } from "@/lib/enum-filter";
 import { ADVANCE_STATUSES } from "@/lib/hr/hr-statuses";
@@ -152,11 +159,10 @@ async function DELETE__raw(request: Request) {
 
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
-    const reason = (url.searchParams.get("reason") || "").trim();
     if (!id) return NextResponse.json({ error: "id required", code: "ID_REQUIRED" }, { status: 400 });
-    if (reason.length < 3) {
-      return NextResponse.json({ error: "سبب الحذف مطلوب", code: "DELETE_REASON_REQUIRED" }, { status: 400 });
-    }
+    const reasonCheck = requireDeleteReason(readDeleteReason(request));
+    if (!reasonCheck.ok) return reasonCheck.response;
+    const reason = reasonCheck.reason;
 
     const bonus = await prisma.employeeBonus.findUnique({
       where: { id },
@@ -170,26 +176,21 @@ async function DELETE__raw(request: Request) {
     // A bonus already pulled into a payroll run is part of a payslip; it has to
     // be taken out of that run first, not deleted from underneath it.
     if (bonus.payrollItemId) {
-      return NextResponse.json(
-        {
-          error: "الحافز ده داخل في كشف رواتب. الغِ الكشف أو شيل الحافز منه الأول، وبعدين احذفه.",
-          code: "BONUS_IN_PAYROLL",
-        },
-        { status: 409 },
+      return guardedDeleteBlocked(
+        "الحافز ده داخل في كشف رواتب. الغِ الكشف أو شيل الحافز منه الأول، وبعدين احذفه.",
+        "BONUS_IN_PAYROLL",
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    await runGuardedDelete(prisma, async (tx) => {
       await tx.employeeBonus.delete({ where: { id } });
-      await tx.approvalLog.create({
-        data: {
-          userId: actor.id,
-          action: "DELETE_BONUS",
-          entityType: "EmployeeBonus",
-          entityId: id,
-          notes: reason,
-        },
-      }).catch(() => undefined);
+      await writeDeleteAudit(tx, {
+        userId: actor.id,
+        action: "DELETE_BONUS",
+        entityType: "EmployeeBonus",
+        entityId: id,
+        reason,
+      });
     });
 
     return NextResponse.json({ ok: true, deleted: true });
