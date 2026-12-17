@@ -264,7 +264,12 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "تاريخ الحركة غير صالح", code: "INVALID_DATE" }, { status: 400 });
     }
 
-    const allowNegativeOverride = Boolean(body.allowNegativeOverride) || body.partyType === "EMPLOYEE";
+    const allowNegativeOverride = Boolean(body.allowNegativeOverride);
+    // Overdraft acceptance travels with the payment: the confirmation and the
+    // reason are both required before money leaves a treasury it cannot cover.
+    const confirmInsufficientBalance = body.confirmInsufficientBalance === true;
+    const insufficientBalanceReason =
+      typeof body.insufficientBalanceReason === "string" ? body.insufficientBalanceReason : undefined;
     const clientRequestId =
       typeof body.clientRequestId === "string" && body.clientRequestId.trim()
         ? body.clientRequestId.trim().slice(0, 120)
@@ -311,6 +316,8 @@ async function POST__raw(request: Request) {
             description: body.description,
             createdBy: actor.id,
             allowNegativeOverride,
+            confirmInsufficientBalance,
+            insufficientBalanceReason,
           }),
         { timeout: 20000 },
       );
@@ -419,6 +426,8 @@ async function POST__raw(request: Request) {
           status,
           createdBy: actor.id,
           allowNegativeOverride,
+          confirmInsufficientBalance,
+          insufficientBalanceReason,
         }),
       { timeout: 20000 },
     );

@@ -302,12 +302,27 @@ describe("treasury voucher party modules", () => {
     );
   });
 
-  it("allows an employee loan to take the treasury below zero even when allowNegative is false", async () => {
+  it("asks before an employee loan takes the treasury below zero", async () => {
     mocks.tx.treasury.findUnique.mockResolvedValue({
       ...TREASURY,
       allowNegative: false,
       currentBalance: 100,
     });
+
+    // Employee payments used to bypass the balance check entirely; they now
+    // need the same acceptance and written reason as any other payment.
+    await expect(
+      postTreasuryTransaction(
+        mocks.tx as never,
+        baseInput({
+          partyType: "EMPLOYEE",
+          employeeId: "emp-1",
+          employeePaymentKind: "LOAN",
+          amount: 3000,
+          installmentCount: 3,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "INSUFFICIENT_TREASURY_BALANCE_CONFIRM_REQUIRED" });
 
     await postTreasuryTransaction(
       mocks.tx as never,
@@ -317,6 +332,8 @@ describe("treasury voucher party modules", () => {
         employeePaymentKind: "LOAN",
         amount: 3000,
         installmentCount: 3,
+        confirmInsufficientBalance: true,
+        insufficientBalanceReason: "سلفة موظف قبل التحصيل",
       }),
     );
 

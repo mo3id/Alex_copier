@@ -243,8 +243,17 @@ export default function InvestorsPage() {
     );
 
   const openStatementModal = async (investor: Investor) => {
+    // Build the statement before opening anything: if it throws, the click used
+    // to die silently and the page looked like it ignored the button.
+    let fallback: InvestorStatement;
+    try {
+      fallback = buildFallbackStatement(investor);
+    } catch {
+      toastError("تعذّر تجهيز كشف الحساب للمستثمر ده. حدّث الصفحة وحاول تاني.");
+      return;
+    }
     setStatementInvestorId(investor.id);
-    setStatementDetail(buildFallbackStatement(investor));
+    setStatementDetail(fallback);
     try {
       const res = await fetch(`/api/investors/${investor.id}`, { cache: "no-store" });
       if (res.ok) {

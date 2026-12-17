@@ -82,6 +82,18 @@ describe("confirm gate", () => {
     expect(seen).toHaveBeenCalledTimes(2);
   });
 
+  it("settles a question that also asks for a reason with the same guarantees", async () => {
+    type Result = { confirmed: boolean; reason: string };
+    const gate = createConfirmGate<string, Result>({ confirmed: false, reason: "" });
+    const answered = gate.ask("why");
+    gate.answer({ confirmed: true, reason: "سبب مكتوب" });
+    await expect(answered).resolves.toEqual({ confirmed: true, reason: "سبب مكتوب" });
+
+    const abandoned = gate.ask("unmounted");
+    gate.abandon();
+    await expect(abandoned).resolves.toEqual({ confirmed: false, reason: "" });
+  });
+
   it("is the only confirmation implementation in the app", () => {
     // A second promise-based confirm would reintroduce the hang the gate
     // exists to prevent, so the source scan fails if one appears.

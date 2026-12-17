@@ -16,7 +16,8 @@ import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
+import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/format";
@@ -203,6 +204,7 @@ export default function TreasuryPage() {
   const { t, locale } = useI18n();
   const { canAct, roleKey } = usePermissions();
   const { success: toastSuccess, error: toastError } = useToast();
+  const askReason = useReasonConfirm();
   const confirmAction = useConfirm();
   const canAdd = canAct("treasury", "add");
   const canEdit = canAct("treasury", "edit");
@@ -745,6 +747,19 @@ export default function TreasuryPage() {
         body: JSON.stringify(payload),
       });
       let data = await res.json();
+      if (res.status === 409 && isInsufficientFunds(data)) {
+        const acceptance = await askOverdraftAcceptance(askReason, data);
+        if (!acceptance) {
+          setErrorMsg(data.error || "تم إلغاء العملية");
+          return;
+        }
+        res = await fetch("/api/treasury/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, ...acceptance }),
+        });
+        data = await res.json();
+      }
       if (res.status === 409 && typeof data.code === "string" && data.code.endsWith("_CONFIRM_REQUIRED")) {
         const ok = await confirmAction({
           title: "تنبيه — يرجى التأكيد",
@@ -805,8 +820,34 @@ export default function TreasuryPage() {
           description: trDescription,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      let data = await res.json();
+      if (res.status === 409 && isInsufficientFunds(data)) {
+        const acceptance = await askOverdraftAcceptance(askReason, data);
+        if (!acceptance) {
+          setErrorMsg(data.error || "تم إلغاء العملية");
+          return;
+        }
+        const retry = await fetch("/api/treasury/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            companyId: formCompanyId,
+            voucherType: "TRANSFER",
+            fromTreasuryId: trFromId,
+            toTreasuryId: trToId,
+            amount: Number(trAmount),
+            transactionDate: trDate,
+            description: trDescription,
+            ...acceptance,
+          }),
+        });
+        data = await retry.json();
+        if (!retry.ok) {
+          setErrorMsg(data.error || "تعذر تنفيذ التحويل");
+          return;
+        }
+      }
+      if (!res.ok && !(res.status === 409 && isInsufficientFunds(data))) {
         setErrorMsg(data.error || "تعذر تنفيذ التحويل");
         return;
       }

@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { checkOverdraft, INSUFFICIENT_FUNDS_CONFIRM_CODE } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -148,6 +149,17 @@ async function POST__raw(request: Request) {
     }
     const companyId = employee.companyId;
 
+    // An advance is money out of a treasury like any other payment.
+    const funds = await checkOverdraft(prisma, {
+      treasuryId: typeof body.treasuryId === "string" ? body.treasuryId : null,
+      amount: Number(body.amount),
+      actorId: actor.id,
+      body,
+    });
+    if (!funds.accepted) {
+      return NextResponse.json({ error: funds.message, code: INSUFFICIENT_FUNDS_CONFIRM_CODE }, { status: 409 });
+    }
+
     const advance = await requestAdvance({
       companyId,
       employeeId: body.employeeId,
@@ -201,6 +213,19 @@ async function PATCH__raw(request: Request) {
     if (action === "approve") {
       result = await approveAdvance(id, actor.id);
     } else if (action === "disburse") {
+      const scopedAdvance = await prisma.employeeAdvance.findUnique({
+        where: { id },
+        select: { amount: true },
+      });
+      const funds = await checkOverdraft(prisma, {
+        treasuryId: (treasuryId || treasuryAccountId) ?? null,
+        amount: Number(scopedAdvance?.amount ?? 0),
+        actorId: actor.id,
+        body,
+      });
+      if (!funds.accepted) {
+        return NextResponse.json({ error: funds.message, code: INSUFFICIENT_FUNDS_CONFIRM_CODE }, { status: 409 });
+      }
       result = await disburseAdvance(id, actor.id, disbursementMethod, treasuryId || treasuryAccountId);
     } else if (action === "cancel") {
       result = await cancelAdvance(id, actor.id, reason);

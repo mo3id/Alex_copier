@@ -313,7 +313,8 @@
     "importMoreErrorsPrefix": "و",
     "importMoreErrorsSuffix": "خطأ إضافي — نزّل تقرير الأخطاء لرؤيتهم كلهم",
     "confirmUnavailable": "تعذّر عرض نافذة التأكيد، فلم يُرسل أي طلب. جرّب تاني.",
-    "cancelledNotice": "تم إلغاء العملية، ولم يُرسل أي طلب."
+    "cancelledNotice": "تم إلغاء العملية، ولم يُرسل أي طلب.",
+    "reasonLabel": "السبب (مطلوب ويُسجَّل في سجل الاعتمادات)"
   },
   "returns": {
     "title": "المرتجعات",

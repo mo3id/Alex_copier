@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveTotal, recalculatePaymentStatus } from "@/lib/payment-status";
 import { calculateInstallments } from "@/lib/hr/installments";
+import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage } from "./treasury-funds";
+import { writeDeleteAudit } from "./guarded-delete";
 import type {
   TreasuryEmployeePaymentKind,
   TreasuryPartyType,
@@ -308,6 +310,10 @@ export interface PostTreasuryTxInput {
   createdBy: string;
   skipSideEffects?: boolean;
   allowNegativeOverride?: boolean;
+  /** Set when the user accepted an overdraft for this payment. */
+  confirmInsufficientBalance?: boolean;
+  /** Why the treasury is being overdrawn; required with the confirmation and kept in the approval log. */
+  insufficientBalanceReason?: string;
 }
 
 /**
@@ -391,20 +397,31 @@ export async function postTreasuryTransaction(
 
   if (status === "POSTED") {
     const delta = input.direction === "IN" ? amount : -amount;
-    const allowNegativeForTx =
-      treasury.allowNegative ||
-      Boolean(input.allowNegativeOverride) ||
-      partyType === "EMPLOYEE";
+    // Employee payments used to slip through this check unconditionally, which
+    // is how a large advance could deepen a negative treasury with no question
+    // asked. Every way out of a treasury now answers the same way.
+    const allowNegativeForTx = treasury.allowNegative || Boolean(input.allowNegativeOverride);
     if (
       input.direction === "OUT" &&
       !allowNegativeForTx &&
       treasury.currentBalance < amount
     ) {
-      throw new TreasuryError(
-        `رصيد الخزينة (${treasury.currentBalance.toFixed(2)}) لا يكفي لصرف هذا المبلغ`,
-        "INSUFFICIENT_TREASURY_BALANCE",
-        400,
-      );
+      const reason = typeof input.insufficientBalanceReason === "string" ? input.insufficientBalanceReason.trim() : "";
+      if (!input.confirmInsufficientBalance || !reason) {
+        throw new TreasuryError(
+          insufficientFundsMessage({ treasuryName: treasury.name, balance: treasury.currentBalance, amount }),
+          INSUFFICIENT_FUNDS_CONFIRM_CODE,
+          409,
+        );
+      }
+      await writeDeleteAudit(tx, {
+        userId: input.createdBy,
+        action: "TREASURY_PAYMENT_OVERDRAFT",
+        entityType: "Treasury",
+        entityId: treasury.id,
+        reason,
+        details: insufficientFundsMessage({ treasuryName: treasury.name, balance: treasury.currentBalance, amount }).replace(/\n/g, " | "),
+      });
     }
 
     const updatedTreasury = await tx.treasury.update({
@@ -898,6 +915,8 @@ export async function postTreasuryTransfer(
     description?: string;
     createdBy: string;
     allowNegativeOverride?: boolean;
+    confirmInsufficientBalance?: boolean;
+    insufficientBalanceReason?: string;
   },
 ) {
   if (input.fromTreasuryId === input.toTreasuryId) {
@@ -935,6 +954,8 @@ export async function postTreasuryTransfer(
     createdBy: input.createdBy,
     skipSideEffects: true,
     allowNegativeOverride: input.allowNegativeOverride,
+    confirmInsufficientBalance: input.confirmInsufficientBalance,
+    insufficientBalanceReason: input.insufficientBalanceReason,
   });
 
   const inTx = await postTreasuryTransaction(tx, {
