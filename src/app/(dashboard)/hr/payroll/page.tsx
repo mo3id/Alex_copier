@@ -28,6 +28,7 @@ import {
   sumDisbursedPayrollNet,
 } from "@/lib/payroll-status";
 import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
+import RowAction from "@/components/RowAction";
 import {
   Banknote,
   Calculator,
@@ -1639,21 +1640,8 @@ export default function ComprehensivePayrollPage() {
                         </td>
                         <td className="p-3 text-center">
                           <div className="flex items-center justify-center gap-2">
-                            <button
-                              onClick={() => handleViewRunDetails(r.id)}
-                              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                              title="عرض المفردات"
-                            >
-                              <Eye size={18} />
-                            </button>
-                            <button
-                              onClick={() => { setPrintRunTarget(r); setPrintRunScope("__current__"); }}
-                              disabled={printingPayroll}
-                              className="p-1.5 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
-                              title="طباعة كشف الرواتب"
-                            >
-                              <Printer size={18} />
-                            </button>
+                            <RowAction label={"عرض المفردات"} icon={<Eye size={18} />} onClick={() => handleViewRunDetails(r.id)} tone="primary" />
+                            <RowAction label={"طباعة كشف الرواتب"} icon={<Printer size={18} />} onClick={() => { setPrintRunTarget(r); setPrintRunScope("__current__"); }} disabled={printingPayroll} />
 
                             {canLockPayrollRun(r.status) && (
                               <button
@@ -1686,13 +1674,7 @@ export default function ComprehensivePayrollPage() {
                             )}
 
                             {r.status !== "LOCKED" && canDeleteRun && (
-                              <button
-                                onClick={() => handleDeleteRun(r.id)}
-                                className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                title="حذف الكشف"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              <RowAction label={"حذف الكشف"} icon={<Trash2 size={16} />} onClick={() => handleDeleteRun(r.id)} tone="danger" />
                             )}
 
                             {r.status === "LOCKED" && !r.disbursedAt && (
@@ -2010,14 +1992,7 @@ export default function ComprehensivePayrollPage() {
                             </td>
                             <td className="p-3 text-center">
                               <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedAdvanceDetails(adv)}
-                                  className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold inline-flex items-center gap-1"
-                                  title="عرض تفاصيل السلفة وسندات الخزينة"
-                                >
-                                  <Eye size={14} />
-                                </button>
+                                <RowAction label={"عرض تفاصيل السلفة وسندات الخزينة"} icon={<Eye size={14} />} onClick={() => setSelectedAdvanceDetails(adv)} />
 
                                 {canEditAdv && (
                                   <button

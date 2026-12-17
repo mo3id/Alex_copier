@@ -24,6 +24,7 @@ import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/f
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
+import RowAction from "@/components/RowAction";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -1505,43 +1506,15 @@ export default function TreasuryPage() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-center">
                         <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => printTransaction(tx)}
-                            title={t("treasury.print")}
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                          >
-                            <Printer className="h-4 w-4" />
-                          </button>
+                          <RowAction label={t("treasury.print")} icon={<Printer className="h-4 w-4" />} onClick={() => printTransaction(tx)} />
                           {canEdit && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
-                            <button
-                              type="button"
-                              onClick={() => openEditTx(tx)}
-                              title="تعديل السند"
-                              className="rounded-lg p-1.5 text-sky-600 hover:bg-sky-50"
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </button>
+                            <RowAction label={"تعديل السند"} icon={<Pencil className="h-4 w-4" />} onClick={() => openEditTx(tx)} tone="primary" />
                           )}
                           {canAdd && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
-                            <button
-                              type="button"
-                              onClick={() => handleReverse(tx)}
-                              title={t("treasury.reverse")}
-                              className="rounded-lg p-1.5 text-amber-600 hover:bg-amber-50"
-                            >
-                              <RotateCcw className="h-4 w-4" />
-                            </button>
+                            <RowAction label={t("treasury.reverse")} icon={<RotateCcw className="h-4 w-4" />} onClick={() => handleReverse(tx)} tone="warning" />
                           )}
                           {canDelete && !tx.isDeleted && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteTx(tx)}
-                              title="حذف السند"
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                            <RowAction label={"حذف السند"} icon={<Trash2 className="h-4 w-4" />} onClick={() => handleDeleteTx(tx)} tone="danger" />
                           )}
                         </div>
                       </td>

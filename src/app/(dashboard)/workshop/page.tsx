@@ -21,6 +21,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import { getEgyptDateTimeLocal, formatEgyptDateTime,  formatEgyptDateISO } from "@/lib/datetime";
+import RowAction from "@/components/RowAction";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -671,14 +672,7 @@ export default function WorkshopPage() {
                             >
                               {t("common.edit")}
                             </button>
-                            <button
-                              onClick={() => handleDelete(m)}
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                              className="rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-700 transition hover:bg-red-100"
-                            >
-                              <Trash2 size={12} />
-                            </button>
+                            <RowAction label={t("common.delete")} icon={<Trash2 size={12} />} onClick={() => handleDelete(m)} tone="danger" />
                           </div>
                         </td>
                       </tr>

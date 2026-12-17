@@ -25,6 +25,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
+import RowAction from "@/components/RowAction";
 
 const CONTRACT_TYPE_OPTIONS = [
   { value: "ARCHIVE", label: "ارشيف" },
@@ -731,9 +732,7 @@ export default function ContractsPage() {
                         <button onClick={() => handleStatusToggle(c.id, c.status)} className={`text-xs hover:underline ${c.status === "ACTIVE" ? "text-red-600" : "text-green-600"}`}>
                           {c.status === "ACTIVE" ? t("contracts.terminate") : t("contracts.activate")}
                         </button>
-                        <button onClick={() => handleDelete(c.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
-                          <Trash2 size={14} />
-                        </button>
+                        <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(c.id)} tone="danger" />
                       </div>
                     </td>
                   </tr>

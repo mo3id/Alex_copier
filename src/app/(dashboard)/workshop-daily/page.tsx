@@ -18,6 +18,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import { formatEgyptDateDDMMYYYY, formatEgyptDateISO } from "@/lib/datetime";
+import RowAction from "@/components/RowAction";
 
 interface Tx {
   id: string;
@@ -585,14 +586,10 @@ export default function WorkshopDailyPage() {
           </>
         )}
         {showEdit && (
-          <button onClick={() => openEditForm(tx)} className="rounded-lg p-1.5 text-gray-400 transition hover:bg-blue-50 hover:text-blue-600" title={t("common.edit")} aria-label={t("common.edit")}>
-            <Pencil size={16} className="shrink-0" />
-          </button>
+          <RowAction label={t("common.edit")} icon={<Pencil size={16} className="shrink-0" />} onClick={() => openEditForm(tx)} tone="primary" />
         )}
         {showDelete && (
-          <button onClick={() => handleDelete(tx)} className="rounded-lg p-1.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600" title={t("common.delete")} aria-label={t("common.delete")}>
-            <Trash2 size={16} className="shrink-0" />
-          </button>
+          <RowAction label={t("common.delete")} icon={<Trash2 size={16} className="shrink-0" />} onClick={() => handleDelete(tx)} tone="danger" />
         )}
       </div>
     );
@@ -1176,14 +1173,10 @@ export default function WorkshopDailyPage() {
                     <>
                       <span className="flex-1 truncate text-sm font-medium text-slate-700">{c.name}</span>
                       {canEdit && (
-                        <button onClick={() => setEditingCat(c)} className="rounded-lg p-1.5 text-gray-400 transition hover:bg-blue-50 hover:text-blue-600" title={t("common.edit")} aria-label={t("common.edit")}>
-                          <Pencil size={16} className="shrink-0" />
-                        </button>
+                        <RowAction label={t("common.edit")} icon={<Pencil size={16} className="shrink-0" />} onClick={() => setEditingCat(c)} tone="primary" />
                       )}
                       {canDelete && (
-                        <button onClick={() => handleCategoryDelete(c)} className="rounded-lg p-1.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600" title={t("common.delete")} aria-label={t("common.delete")}>
-                          <Trash2 size={16} className="shrink-0" />
-                        </button>
+                        <RowAction label={t("common.delete")} icon={<Trash2 size={16} className="shrink-0" />} onClick={() => handleCategoryDelete(c)} tone="danger" />
                       )}
                     </>
                   )}

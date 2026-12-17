@@ -33,6 +33,7 @@ interface User {
 }
 
 import { isRolesAdminRole, ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
+import RowAction from "@/components/RowAction";
 
 const ROLE_BADGES: Record<string, string> = {
   GENERAL_MANAGER: "bg-purple-100 text-purple-800",
@@ -634,36 +635,11 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-1">
-                              <button
-                                onClick={() => openEdit(user)}
-                                title={t("settings.editUser")}
-                                aria-label={t("settings.editUser")}
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-blue-50 hover:text-blue-600"
-                              >
-                                <Pencil size={18} />
-                              </button>
+                              <RowAction label={t("settings.editUser")} icon={<Pencil size={18} />} onClick={() => openEdit(user)} tone="primary" />
                               {!isSelf && (
                                 <>
-                                  <button
-                                    onClick={() => toggleStatus(user)}
-                                    title={t(user.isActive ? "settings.suspendAction" : "settings.activateAction")}
-                                    aria-label={t(user.isActive ? "settings.suspendAction" : "settings.activateAction")}
-                                    className={`inline-flex h-9 w-9 items-center justify-center rounded-lg transition ${
-                                      user.isActive
-                                        ? "text-gray-500 hover:bg-red-50 hover:text-red-600"
-                                        : "text-gray-500 hover:bg-green-50 hover:text-green-600"
-                                    }`}
-                                  >
-                                    <Power size={18} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDelete(user)}
-                                    title={t("common.delete")}
-                                    aria-label={t("common.delete")}
-                                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-red-50 hover:text-red-600"
-                                  >
-                                    <Trash2 size={18} />
-                                  </button>
+                                  <RowAction label={t(user.isActive ? "settings.suspendAction" : "settings.activateAction")} icon={<Power size={18} />} onClick={() => toggleStatus(user)} tone="danger" />
+                                  <RowAction label={t("common.delete")} icon={<Trash2 size={18} />} onClick={() => handleDelete(user)} tone="danger" />
                                 </>
                               )}
                             </div>

@@ -20,6 +20,7 @@ import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
+import RowAction from "@/components/RowAction";
 import CustomerStatementModal from "@/components/CustomerStatementModal";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
@@ -1024,26 +1025,20 @@ export default function CustomersPage() {
                           {!locked && (canEditPayment || canDeletePayment) && (
                             <div className="flex shrink-0 items-center gap-1">
                               {canEditPayment && (
-                                <button
-                                  type="button"
+                                <RowAction
+                                  label={t("payments.edit")}
+                                  icon={<Pencil size={13} />}
                                   onClick={() => openPaymentModal(selected, p)}
-                                  className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100"
-                                  title={t("payments.edit")}
-                                  aria-label={t("payments.edit")}
-                                >
-                                  <Pencil size={13} />
-                                </button>
+                                  tone="primary"
+                                />
                               )}
                               {canDeletePayment && (
-                                <button
-                                  type="button"
+                                <RowAction
+                                  label={t("payments.delete")}
+                                  icon={<Trash2 size={13} />}
                                   onClick={() => askDeletePayment(selected, p)}
-                                  className="rounded-md border border-red-200 bg-red-50 p-1.5 text-red-600 transition hover:bg-red-100"
-                                  title={t("payments.delete")}
-                                  aria-label={t("payments.delete")}
-                                >
-                                  <Trash2 size={13} />
-                                </button>
+                                  tone="danger"
+                                />
                               )}
                             </div>
                           )}
