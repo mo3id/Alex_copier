@@ -445,15 +445,25 @@ export default function WorkshopPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      await fetch(`/api/workshop/${machineId}/scrap`, {
+      const res = await fetch(`/api/workshop/${machineId}/scrap`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(scrapForm),
       });
+      if (!res.ok) {
+        // The machine stays on screen with the reason still typed, so the
+        // operator can fix what the server objected to and try again.
+        const data = await res.json().catch(() => ({}));
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
+      toastSuccess(t("workshop.scrapSaved"));
       setScrapForm({ reason: "", approvedBy: "", scrapValue: 0 });
       setScrapTarget(null);
       refresh();
       notifyDataChanged(["workshop", "machines"]);
+    } catch {
+      toastError(t("common.error"));
     } finally {
       setSaving(false);
     }
