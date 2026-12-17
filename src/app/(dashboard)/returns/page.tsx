@@ -26,7 +26,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { displayOrderReference } from "@/lib/order-reference";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Company { id: string; name: string; nameAr?: string; }
 interface Customer { id: string; name: string; }
@@ -157,6 +157,7 @@ export default function ReturnsPage() {
   const [returns, setReturns] = useState<ReturnRecord[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");

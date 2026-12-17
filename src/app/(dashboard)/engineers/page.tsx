@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/context";
+import { ListErrorState } from "@/components/ListSkeleton";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import ExportButton from "@/components/ExportButton";
@@ -95,6 +96,7 @@ export default function EngineersPage() {
   const [selectedAccount, setSelectedAccount] = useState<LinkableUser | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<Engineer | null>(null);
   const [engineerSales, setEngineerSales] = useState<SalesOrder[]>([]);
@@ -109,7 +111,9 @@ export default function EngineersPage() {
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.
       setEngineers(Array.isArray(data) ? data : []);
+      setLoadError("");
     } catch {
+      setLoadError(t("common.loadFailed"));
       setEngineers([]);
     } finally {
       setLoading(false);
@@ -601,6 +605,8 @@ export default function EngineersPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <PrinterLoader size="md" label={t("common.loading")} />
           </div>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : engineers.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>

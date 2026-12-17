@@ -31,7 +31,7 @@ import { getJumlaSupplierInvoices } from "@/lib/jumla-suppliers-ledger";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Supplier {
   id: string;
@@ -83,6 +83,7 @@ export default function SuppliersPage() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [companyFilter, setCompanyFilter] = useState("");
   const [showImport, setShowImport] = useState(false);

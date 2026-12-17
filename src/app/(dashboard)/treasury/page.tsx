@@ -24,7 +24,7 @@ import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RowAction from "@/components/RowAction";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -218,6 +218,7 @@ export default function TreasuryPage() {
   const [transactions, setTransactions] = useState<TreasuryTxItem[]>([]);
   const [summary, setSummary] = useState({ totalIn: 0, totalOut: 0, netFlow: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const fetchSeqRef = useRef(0);
 
   // Filters
