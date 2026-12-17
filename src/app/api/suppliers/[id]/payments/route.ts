@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -23,10 +23,7 @@ async function GET__raw(
     const user = await requirePageAccess("suppliers");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const { id } = await params;
     const payments = await prisma.supplierPayment.findMany({
@@ -52,10 +49,7 @@ async function POST__raw(
     const actor = await requireAction("suppliers", "add");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const { id } = await params;
     const body = await request.json();

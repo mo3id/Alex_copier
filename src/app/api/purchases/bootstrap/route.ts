@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { canViewPage } from "@/lib/permissions-server";
@@ -23,10 +23,7 @@ async function GET__raw(request?: Request) {
   const actor = await requirePageAccess("purchases");
   if (!actor) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
 
   const mayView = (page: Page) => canViewPage(actor.permissions, page);

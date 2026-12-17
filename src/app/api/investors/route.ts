@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { zeroOwnershipWarning } from "@/lib/investor-warnings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -19,10 +19,7 @@ async function GET__raw() {
     const user = await requirePageAccess("investors");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const allowedCompanyIds = reportCompanyIds(user as CompanyScopedActor);
     const investors = await prisma.investor.findMany({
@@ -83,7 +80,7 @@ async function POST__raw(request: Request) {
     const actor = await requireAction("investors", "add");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
     const body = await request.json();
 

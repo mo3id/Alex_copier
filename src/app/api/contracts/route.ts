@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
@@ -55,10 +55,7 @@ async function GET__raw(request?: Request) {
     const user = await requirePageAccess("contracts");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const params = new URL(request?.url ?? "http://localhost/api/contracts").searchParams;
@@ -184,7 +181,7 @@ async function POST__raw(request: Request) {
     const actor = await requireAction("contracts", "add");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
     const body = await request.json();
     const {

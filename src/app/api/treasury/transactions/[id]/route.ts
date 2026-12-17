@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany } from "@/lib/company-scope";
@@ -12,10 +12,7 @@ async function GET__raw(
   const user = await requirePageAccess("treasury");
   if (!user) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
 
   const { id } = await params;
@@ -91,10 +88,7 @@ async function POST__raw(
   const actor = await requireAction("treasury", "add");
   if (!actor) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
 
   try {
@@ -153,10 +147,7 @@ async function PATCH__raw(
   const actor = await requireAction("treasury", "edit");
   if (!actor) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
   try {
     const { id } = await params;
@@ -183,10 +174,7 @@ async function DELETE__raw(
   const actor = await requireAction("treasury", "delete");
   if (!actor) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
   try {
     const { id } = await params;

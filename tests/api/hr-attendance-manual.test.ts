@@ -26,7 +26,12 @@ vi.mock("@/lib/prisma", () => ({
     },
   },
 }));
-vi.mock("@/lib/api-errors", () => ({ withApiErrors: (handler: (...args: never[]) => unknown) => handler }));
+vi.mock("@/lib/api-errors", () => ({
+  withApiErrors: (handler: (...args: never[]) => unknown) => handler,
+  // The shared guard answer: the tests care about the status and the code.
+  authFailure: (authed: unknown) =>
+    Response.json({ code: authed ? "FORBIDDEN" : "UNAUTHORIZED" }, { status: authed ? 403 : 401 }),
+}));
 
 import { GET, POST } from "@/app/api/hr/attendance/route";
 

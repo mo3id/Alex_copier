@@ -22,7 +22,12 @@ vi.mock("@/lib/treasury", () => ({
   ensureDefaultTreasury: vi.fn(),
   postTreasuryTransaction: vi.fn(),
 }));
-vi.mock("@/lib/api-errors", () => ({ withApiErrors: (handler: (...args: never[]) => unknown) => handler }));
+vi.mock("@/lib/api-errors", () => ({
+  withApiErrors: (handler: (...args: never[]) => unknown) => handler,
+  // The shared guard answer: the tests care about the status and the code.
+  authFailure: (authed: unknown) =>
+    Response.json({ code: authed ? "FORBIDDEN" : "UNAUTHORIZED" }, { status: authed ? 403 : 401 }),
+}));
 
 import { zeroOwnershipWarning } from "@/lib/investor-warnings";
 import { POST as createInvestor } from "@/app/api/investors/route";

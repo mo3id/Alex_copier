@@ -64,6 +64,15 @@ export function apiError(code: string, options?: ApiErrorOptions): NextResponse 
   return NextResponse.json(body, { status: body.status });
 }
 
+/**
+ * The two answers a guard can give: signed out, or signed in without the right.
+ * Both come from the catalogue, so a screen that shows the server's message
+ * shows Arabic instead of "Forbidden" or "Unauthorized".
+ */
+export function authFailure(authed: unknown): NextResponse {
+  return apiError(authed ? "FORBIDDEN" : "UNAUTHORIZED");
+}
+
 function codeFromError(error: unknown): string {
   if (error && typeof error === "object") {
     const name = (error as { name?: unknown }).name;

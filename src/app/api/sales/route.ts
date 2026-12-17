@@ -1,4 +1,4 @@
-import { errorResponse, withApiErrors } from "@/lib/api-errors";
+import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
@@ -32,10 +32,7 @@ async function GET__raw(request: Request) {
     const user = await requirePageAccess("sales");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
 
     const { searchParams } = new URL(request.url);
@@ -121,7 +118,7 @@ async function POST__raw(request: Request) {
     const actor = await requireAction("sales", "add");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
     const body = await request.json();
     const { items, installments, tradeIns: rawTradeIns, ...raw } = body;

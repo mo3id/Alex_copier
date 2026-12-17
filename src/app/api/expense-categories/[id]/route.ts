@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
@@ -12,7 +12,7 @@ async function PUT__raw(
     const actor = await requireAction("finance", "edit");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
     const { id } = await params;
     const existing = await prisma.expenseCategory.findUnique({ where: { id }, select: { id: true } });
@@ -43,7 +43,7 @@ async function DELETE__raw(
     const actor = await requireAction("finance", "delete");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
     const { id } = await params;
     const existing = await prisma.expenseCategory.findUnique({ where: { id }, select: { id: true } });

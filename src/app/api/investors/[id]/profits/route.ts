@@ -1,14 +1,8 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 
-function authFailure(authed: unknown) {
-  return NextResponse.json(
-    { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-    { status: authed ? 403 : 401 },
-  );
-}
 
 async function POST__raw(
   request: Request,

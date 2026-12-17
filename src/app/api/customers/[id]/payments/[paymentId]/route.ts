@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { reverseTreasuryTransaction, writeTreasuryAudit } from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -31,12 +31,6 @@ async function denyForeignCustomer(
   return null;
 }
 
-function authFailure(authed: unknown) {
-  return NextResponse.json(
-    { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-    { status: authed ? 403 : 401 },
-  );
-}
 
 function syncFailure(error: unknown) {
   if (error instanceof PaymentSyncError) {

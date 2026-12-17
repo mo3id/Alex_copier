@@ -19,7 +19,7 @@ async function POST__raw(request: Request, { params }: { params: Promise<{ id: s
     if (!admin) {
       const authed = await requireAuth();
       return NextResponse.json(
-        { error: authed ? "هذا الإجراء للمدير العام فقط" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { error: authed ? "هذا الإجراء للمدير العام فقط" : "انتهت جلستك أو لم تسجل الدخول. سجل الدخول من جديد.", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
         { status: authed ? 403 : 401 },
       );
     }

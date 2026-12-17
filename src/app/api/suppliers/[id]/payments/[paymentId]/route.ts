@@ -1,15 +1,9 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 
-function authFailure(authed: unknown) {
-  return NextResponse.json(
-    { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-    { status: authed ? 403 : 401 },
-  );
-}
 
 function purchasePaymentStatus(paidAmount: number, total: number): "PENDING" | "PARTIAL" | "PAID" {
   if (total > 0 && paidAmount >= total) return "PAID";

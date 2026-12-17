@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { isCompanyResetEnabled, isDataResetEnabled } from "@/lib/data-reset";
@@ -21,10 +21,7 @@ async function GET__raw() {
     const admin = await requireRole("GENERAL_MANAGER");
     if (!admin) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     return NextResponse.json({
