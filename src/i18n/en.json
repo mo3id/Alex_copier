@@ -313,7 +313,8 @@
     "importMoreErrorsPrefix": "and",
     "importMoreErrorsSuffix": "more errors — download the report to see them all",
     "confirmUnavailable": "The confirmation dialog could not be shown, so nothing was sent. Please try again.",
-    "cancelledNotice": "Cancelled. Nothing was sent."
+    "cancelledNotice": "Cancelled. Nothing was sent.",
+    "reasonLabel": "Reason (required, recorded in the approval log)"
   },
   "pagination": {
     "showing": "Showing",

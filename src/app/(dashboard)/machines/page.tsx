@@ -361,9 +361,21 @@ export default function MachinesPage() {
 
   const openDetails = async (id: string) => {
     setDetailsLoading(true);
-    const res = await fetch(`/api/machines/${id}`);
-    if (res.ok) setSelected(await res.json());
-    setDetailsLoading(false);
+    try {
+      const res = await fetch(`/api/machines/${id}`, { cache: "no-store" });
+      if (res.ok) {
+        setSelected(await res.json());
+        return;
+      }
+      // A refusal or a server error used to close the loading panel and leave
+      // nothing on screen, which reads as a button that does not work.
+      const data = await res.json().catch(() => null);
+      toastError(data?.error || `تعذّر فتح سجل دورة الحياة (${res.status}). حاول تاني.`);
+    } catch {
+      toastError("تعذّر فتح سجل دورة الحياة — تحقق من الاتصال وحاول تاني.");
+    } finally {
+      setDetailsLoading(false);
+    }
   };
 
   const date = (value: string) => value ? `${new Date(value).toLocaleDateString("en-GB")} ${new Date(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : "—";

@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction, canPerformAction } from "@/lib/auth-helpers";
@@ -171,9 +172,10 @@ async function POST__raw(
       );
     }
 
-    const allowNegativeOverride =
-      Boolean(actor.permissions) &&
-      canPerformAction(actor.permissions, "treasury", "edit");
+    // The permission alone no longer waves a payment through an empty treasury:
+    // the user has to accept the overdraft and write why.
+    const overdraft = readOverdraftConfirmation(body);
+    const allowNegativeOverride = false;
 
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
     if (Number.isNaN(payDate.getTime())) {
@@ -257,6 +259,7 @@ async function POST__raw(
           createdBy: actor.id,
           clientRequestId: typeof clientRequestId === "string" ? clientRequestId : null,
           allowNegativeOverride,
+          ...overdraft,
         });
       },
       { timeout: 20000 },

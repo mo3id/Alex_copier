@@ -13,7 +13,8 @@ import SearchableSelect from "@/components/SearchableSelect";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { usePermissions } from "@/components/PermissionsProvider";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
+import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import ExportButton from "@/components/ExportButton";
 import { printHtmlDocument } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -450,6 +451,7 @@ export default function ComprehensivePayrollPage() {
   const { canAct } = usePermissions();
   const canDeleteRun = canAct("hrPayroll", "delete");
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
+  const askReason = useReasonConfirm();
   const [isPending, startTransition] = useTransition();
 
   // Active top-level subtab
@@ -1097,10 +1099,11 @@ export default function ComprehensivePayrollPage() {
     setRuleBusy(true);
     try {
       const isEdit = Boolean(editingAdvanceId);
-      const res = await fetch("/api/hr/advances", {
+      const sendAdvance = (extra: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {}) =>
+        fetch("/api/hr/advances", {
         method: isEdit ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
+        body: JSON.stringify({ ...(
           isEdit
             ? {
                 ...(force ? { force: true } : {}),
@@ -1123,10 +1126,20 @@ export default function ComprehensivePayrollPage() {
                 requestDate: advRequestDate || undefined,
                 reason: advReason,
                 clientRequestId: advRequestIdRef.current,
-              },
-        ),
+              }
+        ), ...extra }),
       });
-      const data = await res.json().catch(() => ({}));
+      let res = await sendAdvance();
+      let data = await res.json().catch(() => ({}));
+      if (res.status === 409 && isInsufficientFunds(data)) {
+        const acceptance = await askOverdraftAcceptance(askReason, data);
+        if (!acceptance) {
+          toastInfo(t("common.cancelledNotice"));
+          return;
+        }
+        res = await sendAdvance(acceptance);
+        data = await res.json().catch(() => ({}));
+      }
       if (res.status === 409 && data?.code === "RULE_WARNING") {
         setRuleWarn({
           kind: "advance",

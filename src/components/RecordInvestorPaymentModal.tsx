@@ -4,7 +4,8 @@ import { useMemo, useRef, useState } from "react";
 import { Save, Wallet, AlertCircle, Trash2, Sparkles } from "lucide-react";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
+import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { useI18n } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -68,6 +69,7 @@ export default function RecordInvestorPaymentModal({
 }: Props) {
   const { t } = useI18n();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
+  const askReason = useReasonConfirm();
   const confirmAction = useConfirm();
   const clientReqRef = useRef<string | null>(null);
 
@@ -167,8 +169,47 @@ export default function RecordInvestorPaymentModal({
         ),
       });
 
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
+      let data = await res.json().catch(() => null);
+      if (res.status === 409 && isInsufficientFunds(data)) {
+        const acceptance = await askOverdraftAcceptance(askReason, data);
+        if (!acceptance) {
+          toastInfo(t("common.cancelledNotice"));
+          return;
+        }
+        const retry = await fetch(
+          payment
+            ? `/api/investors/${investor.id}/payments/${payment.id}`
+            : `/api/investors/${investor.id}/payments`,
+          {
+            method: payment ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              amount: numAmount,
+              paymentDate: paymentDate || undefined,
+              treasuryId: treasuryId || undefined,
+              description: notes.trim() || undefined,
+              ...(payment
+                ? {}
+                : {
+                    companyId: investor.companyId || undefined,
+                    paymentMethod,
+                    docNumber: docNumber.trim() || undefined,
+                    notes: notes.trim() || undefined,
+                    clientRequestId: clientReqRef.current,
+                    confirmAdvance: advanceConfirmed,
+                  }),
+              ...acceptance,
+            }),
+          },
+        );
+        data = await retry.json().catch(() => null);
+        if (!retry.ok) {
+          const msg = data?.error || apiErrorMessage(data, t);
+          setFormError(msg);
+          toastError(msg);
+          return;
+        }
+      } else if (!res.ok) {
         const msg = data?.error || apiErrorMessage(data, t);
         setFormError(msg);
         toastError(msg);

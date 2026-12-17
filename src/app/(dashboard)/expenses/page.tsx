@@ -19,7 +19,8 @@ import SelectWithAdd from "@/components/SelectWithAdd";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
+import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { apiErrorMessage, fill } from "@/lib/api-client";
 import { apiFetch } from "@/lib/fetch-client";
 import { useRouter } from "next/navigation";
@@ -57,6 +58,7 @@ export default function FinancePage() {
   const { t, dir, locale } = useI18n();
   const router = useRouter();
   const confirmAction = useConfirm();
+  const askReason = useReasonConfirm();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -344,7 +346,10 @@ export default function FinancePage() {
     setSaving(true);
     try {
       const editing = Boolean(editingId);
-      const submitEditOrCreate = async (confirmCreateVoucher = false) =>
+      const submitEditOrCreate = async (
+        confirmCreateVoucher = false,
+        overdraft?: { confirmInsufficientBalance: true; insufficientBalanceReason: string },
+      ) =>
         apiFetch<(Expense & { error?: string; code?: string }) | { error?: string; code?: string }>(
           editing ? `/api/expenses/${editingId}` : "/api/expenses/batch",
           {
@@ -359,8 +364,15 @@ export default function FinancePage() {
                     treasuryId: treasuryId || undefined,
                     investorId: investorId || "",
                     ...(confirmCreateVoucher ? { confirmCreateVoucher: true } : {}),
+                    ...(overdraft || {}),
                   }
-                : { companyId, items: prepared, treasuryId: treasuryId || undefined, investorId: investorId || undefined }
+                : {
+                    companyId,
+                    items: prepared,
+                    treasuryId: treasuryId || undefined,
+                    investorId: investorId || undefined,
+                    ...(overdraft || {}),
+                  }
             ),
             action: editing ? "update expense" : "add expenses",
             timeoutMs: 45_000,
@@ -369,6 +381,14 @@ export default function FinancePage() {
 
       let { response, data } = await submitEditOrCreate(false);
 
+      if (response.status === 409 && isInsufficientFunds(data)) {
+        const acceptance = await askOverdraftAcceptance(askReason, data);
+        if (!acceptance) {
+          toastInfo(t("common.cancelledNotice"));
+          return;
+        }
+        ({ response, data } = await submitEditOrCreate(false, acceptance));
+      }
       if (response.status === 409 && data && "code" in data && data.code === "EXPENSE_NO_TREASURY_VOUCHER") {
         const confirmed = await confirmAction({
           title: "المصروف بدون سند خزينة",

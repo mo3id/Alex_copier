@@ -107,9 +107,9 @@ describe("Investor Payments & Profits APIs", () => {
     expect(mocks.tx.treasuryTransaction.create).not.toHaveBeenCalled();
   });
 
-  it("POST /api/investors/[id]/payments posts Treasury PAYMENT linked to investor when negative treasury is explicitly allowed", async () => {
-    // The override is a treasury right, resolved on the server; the request
-    // body cannot grant it to itself.
+  it("POST /api/investors/[id]/payments posts Treasury PAYMENT linked to investor once the overdraft is accepted with a reason", async () => {
+    // Paying past the treasury balance now needs the user's acceptance and a
+    // written reason; the request body cannot grant the override to itself.
     mocks.canPerformAction.mockReturnValue(true);
     mocks.requireAction.mockResolvedValue({ ...ACTOR, permissions: {} });
     mocks.db.investor.findUnique.mockResolvedValue({
@@ -138,7 +138,8 @@ describe("Investor Payments & Profits APIs", () => {
           notes: "دفعة من أرباح ديسمبر",
           clientRequestId: "req-inv-1",
           confirmAdvance: true,
-          allowNegativeOverride: true,
+          confirmInsufficientBalance: true,
+          insufficientBalanceReason: "صرف أرباح قبل التحصيل",
         }),
       }),
       { params: Promise.resolve({ id: "inv-1" }) },

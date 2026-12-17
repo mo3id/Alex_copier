@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Save, Wallet, AlertCircle, Trash2, Link2 } from "lucide-react";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
-import { useConfirm, useToast } from "@/components/UIProvider";
+import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
+import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { useI18n } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -57,7 +58,8 @@ export default function RecordSupplierPaymentModal({
   canDelete = true,
 }: Props) {
   const { t } = useI18n();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
+  const askReason = useReasonConfirm();
   const confirmAction = useConfirm();
 
   const [amount, setAmount] = useState(() => (payment ? String(payment.amount) : ""));
@@ -119,8 +121,34 @@ export default function RecordSupplierPaymentModal({
         }),
       });
 
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
+      let data = await res.json().catch(() => null);
+      if (res.status === 409 && isInsufficientFunds(data)) {
+        const acceptance = await askOverdraftAcceptance(askReason, data);
+        if (!acceptance) {
+          toastInfo(t("common.cancelledNotice"));
+          return;
+        }
+        const retry = await fetch(url, {
+          method: payment ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: numAmount,
+            paymentDate: paymentDate || undefined,
+            paymentMethod,
+            docNumber: docNumber.trim() || undefined,
+            notes: notes.trim() || undefined,
+            companyId: companyId || undefined,
+            ...acceptance,
+          }),
+        });
+        data = await retry.json().catch(() => null);
+        if (!retry.ok) {
+          const msg = apiErrorMessage(data, t);
+          setFormError(msg);
+          toastError(msg);
+          return;
+        }
+      } else if (!res.ok) {
         const msg = apiErrorMessage(data, t);
         setFormError(msg);
         toastError(msg);

@@ -21,12 +21,12 @@
 
 export type ConfirmOutcome = boolean;
 
-export interface ConfirmGate<T> {
-  /** Open a question. Any earlier unanswered question is answered `false`. */
-  ask(options: T): Promise<ConfirmOutcome>;
+export interface ConfirmGate<T, R = ConfirmOutcome> {
+  /** Open a question. Any earlier unanswered question is answered with the abandoned value. */
+  ask(options: T): Promise<R>;
   /** Answer the open question. A second answer, or none, is a no-op. */
-  answer(value: ConfirmOutcome): void;
-  /** Answer every open question `false` (used when the dialog unmounts). */
+  answer(value: R): void;
+  /** Answer every open question with the abandoned value (used when the dialog unmounts). */
   abandon(): void;
   /** The open question's options, or null when nothing is being asked. */
   current(): T | null;
@@ -35,15 +35,19 @@ export interface ConfirmGate<T> {
   subscribe(listener: () => void): () => void;
 }
 
-interface PendingRequest<T> {
+interface PendingRequest<T, R> {
   id: number;
   options: T;
-  resolve: (value: ConfirmOutcome) => void;
+  resolve: (value: R) => void;
 }
 
-export function createConfirmGate<T>(): ConfirmGate<T> {
+/**
+ * `abandoned` is what a question settles to when nobody answers it: `false` for
+ * a yes/no question, an empty reason for one that asks for text as well.
+ */
+export function createConfirmGate<T, R = ConfirmOutcome>(abandoned: R = false as unknown as R): ConfirmGate<T, R> {
   let sequence = 0;
-  let pending: PendingRequest<T> | null = null;
+  let pending: PendingRequest<T, R> | null = null;
   const listeners = new Set<() => void>();
 
   const emit = () => {
@@ -52,7 +56,7 @@ export function createConfirmGate<T>(): ConfirmGate<T> {
 
   // Resolve outside the `pending` bookkeeping so a resolve callback that asks
   // again (a handler that re-opens a confirmation) cannot corrupt this one.
-  const settle = (request: PendingRequest<T> | null, value: ConfirmOutcome) => {
+  const settle = (request: PendingRequest<T, R> | null, value: R) => {
     if (!request) return;
     if (pending && pending.id === request.id) pending = null;
     request.resolve(value);
@@ -60,8 +64,8 @@ export function createConfirmGate<T>(): ConfirmGate<T> {
 
   return {
     ask(options) {
-      settle(pending, false);
-      return new Promise<ConfirmOutcome>((resolve) => {
+      settle(pending, abandoned);
+      return new Promise<R>((resolve) => {
         pending = { id: ++sequence, options, resolve };
         emit();
       });
@@ -71,7 +75,7 @@ export function createConfirmGate<T>(): ConfirmGate<T> {
       emit();
     },
     abandon() {
-      settle(pending, false);
+      settle(pending, abandoned);
       emit();
     },
     current() {

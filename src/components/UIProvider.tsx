@@ -18,6 +18,10 @@ import { createConfirmGate, type ConfirmGate } from "@/lib/confirm-gate";
 
 type ToastKind = "success" | "error" | "info";
 
+type ConfirmRequest =
+  | { kind: "confirm"; options: ConfirmOptions }
+  | { kind: "reason"; options: ReasonConfirmOptions };
+
 interface ToastItem {
   id: number;
   kind: ToastKind;
@@ -44,8 +48,23 @@ const ToastContext = createContext<ToastApi>({
   info: () => {},
 });
 
+export interface ReasonConfirmOptions extends ConfirmOptions {
+  /** Label above the required reason field. */
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
+}
+
+export interface ReasonConfirmResult {
+  confirmed: boolean;
+  reason: string;
+}
+
 const ConfirmContext = createContext<(options: ConfirmOptions) => Promise<boolean>>(
   async () => false,
+);
+
+const ReasonConfirmContext = createContext<(options: ReasonConfirmOptions) => Promise<ReasonConfirmResult>>(
+  async () => ({ confirmed: false, reason: "" }),
 );
 
 export function useToast(): ToastApi {
@@ -54,6 +73,11 @@ export function useToast(): ToastApi {
 
 export function useConfirm() {
   return useContext(ConfirmContext);
+}
+
+/** A confirmation that also collects a written reason before it can be accepted. */
+export function useReasonConfirm() {
+  return useContext(ReasonConfirmContext);
 }
 
 const TOAST_STYLES: Record<ToastKind, string> = {
@@ -210,9 +234,12 @@ export default function UIProvider({ children }: { children: ReactNode }) {
   // One gate owns every confirmation in the app. It guarantees each request
   // settles exactly once (see lib/confirm-gate), so a submit handler awaiting
   // a confirmation can never be left waiting forever.
-  const gateRef = useRef<ConfirmGate<ConfirmOptions> | null>(null);
-  if (!gateRef.current) gateRef.current = createConfirmGate<ConfirmOptions>();
+  const gateRef = useRef<ConfirmGate<ConfirmRequest, ReasonConfirmResult> | null>(null);
+  if (!gateRef.current) {
+    gateRef.current = createConfirmGate<ConfirmRequest, ReasonConfirmResult>({ confirmed: false, reason: "" });
+  }
   const gate = gateRef.current;
+  const [reasonDraft, setReasonDraft] = useState("");
   const confirmState = useSyncExternalStore(gate.subscribe, gate.current, () => null);
   const confirmWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearConfirmWatchdog = useCallback(() => {
@@ -236,7 +263,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
     });
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        gate.answer(false);
+        gate.answer({ confirmed: false, reason: "" });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -295,9 +322,9 @@ export default function UIProvider({ children }: { children: ReactNode }) {
     [push],
   );
 
-  const confirm = useCallback(
-    (options: ConfirmOptions) => {
-      const answer = gate.ask(options);
+  const openQuestion = useCallback(
+    (request: ConfirmRequest) => {
+      const answer = gate.ask(request);
       // Last line of defence: if the question somehow never reaches the screen
       // (a render error, a portal that never mounts), answer it ourselves and
       // say so, instead of leaving the caller's button dead.
@@ -314,10 +341,31 @@ export default function UIProvider({ children }: { children: ReactNode }) {
     [gate, clearConfirmWatchdog, push, t],
   );
 
+  const confirm = useCallback(
+    async (options: ConfirmOptions) => {
+      const result = await openQuestion({ kind: "confirm", options });
+      return result.confirmed;
+    },
+    [openQuestion],
+  );
+
+  const confirmWithReason = useCallback(
+    (options: ReasonConfirmOptions) => {
+      setReasonDraft("");
+      return openQuestion({ kind: "reason", options });
+    },
+    [openQuestion],
+  );
+
   const settle = useCallback((value: boolean) => {
     clearConfirmWatchdog();
-    gate.answer(value);
+    gate.answer({ confirmed: value, reason: "" });
   }, [gate, clearConfirmWatchdog]);
+
+  const settleReason = useCallback((confirmed: boolean) => {
+    clearConfirmWatchdog();
+    gate.answer({ confirmed, reason: confirmed ? reasonDraft.trim() : "" });
+  }, [gate, clearConfirmWatchdog, reasonDraft]);
 
   // The dialog unmounts with the provider (route change, sign-out, a crash in
   // the tree): free every caller still waiting rather than stranding it.
@@ -329,6 +377,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={toastApi}>
       <ConfirmContext.Provider value={confirm}>
+        <ReasonConfirmContext.Provider value={confirmWithReason}>
         {children}
 
         <div className="pointer-events-none fixed bottom-4 start-4 z-[80] flex w-full max-w-sm flex-col gap-2 px-4">
@@ -362,53 +411,76 @@ export default function UIProvider({ children }: { children: ReactNode }) {
 
         {detailInfo && <ErrorDetailsDialog info={detailInfo} onClose={() => setDetailInfo(null)} />}
 
-        {confirmState && (
-          <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[1px]"
-            onClick={() => settle(false)}
-          >
+        {confirmState && (() => {
+          const asksReason = confirmState.kind === "reason";
+          const options = confirmState.kind === "reason" ? confirmState.options : confirmState.options;
+          return (
             <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="confirm-dialog-title"
-              className="w-full max-w-md cursor-default overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
+              className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[1px]"
+              onClick={() => settle(false)}
             >
-              <div className="bg-gradient-to-r from-red-50 to-rose-50 px-4 pb-4 pt-5 sm:px-6">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
-                    <AlertTriangle size={20} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h2 id="confirm-dialog-title" className="text-lg font-semibold text-slate-900">
-                      {confirmState.title || t("common.confirmTitle")}
-                    </h2>
-                    <p className="mt-2 text-sm leading-6 whitespace-pre-line text-slate-600">{confirmState.message}</p>
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="confirm-dialog-title"
+                className="w-full max-w-md cursor-default overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="bg-gradient-to-r from-red-50 to-rose-50 px-4 pb-4 pt-5 sm:px-6">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
+                      <AlertTriangle size={20} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h2 id="confirm-dialog-title" className="text-lg font-semibold text-slate-900">
+                        {options.title || t("common.confirmTitle")}
+                      </h2>
+                      <p className="mt-2 text-sm leading-6 whitespace-pre-line text-slate-600">{options.message}</p>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex flex-col-reverse gap-2 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
-                <button
-                  ref={confirmCancelRef}
-                  type="button"
-                  onClick={() => settle(false)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400/40"
-                >
-                  <X size={15} />
-                  {confirmState.cancelLabel || (confirmState.confirmLabel?.includes("إلغاء") ? "رجوع" : t("common.cancel"))}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => settle(true)}
-                  className="inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500/40"
-                >
-                  {confirmState.confirmLabel || t("common.confirm")}
-                </button>
+                {asksReason && (
+                  <div className="px-4 pt-4 sm:px-6">
+                    <label htmlFor="confirm-reason" className="mb-1 block text-sm font-medium text-slate-700">
+                      {confirmState.kind === "reason" ? confirmState.options.reasonLabel || t("common.reasonLabel") : t("common.reasonLabel")}
+                    </label>
+                    <textarea
+                      id="confirm-reason"
+                      value={reasonDraft}
+                      onChange={(e) => setReasonDraft(e.target.value)}
+                      placeholder={confirmState.kind === "reason" ? confirmState.options.reasonPlaceholder : undefined}
+                      rows={3}
+                      autoFocus
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400/40"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse gap-2 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
+                  <button
+                    ref={confirmCancelRef}
+                    type="button"
+                    onClick={() => settle(false)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400/40"
+                  >
+                    <X size={15} />
+                    {options.cancelLabel || (options.confirmLabel?.includes("إلغاء") ? "رجوع" : t("common.cancel"))}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => (asksReason ? settleReason(true) : settle(true))}
+                    disabled={asksReason && !reasonDraft.trim()}
+                    className="inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-red-700 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-red-500/40"
+                  >
+                    {options.confirmLabel || t("common.confirm")}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
+        </ReasonConfirmContext.Provider>
       </ConfirmContext.Provider>
     </ToastContext.Provider>
   );
