@@ -393,6 +393,8 @@ model Customer {
   workshopPartMovements WorkshopPartMovement[]
   treasuryTransactions  TreasuryTransaction[]
   @@index([name])
+  // The list filters by company and orders by createdAt on every page.
+  @@index([companyId, createdAt])
 }
 
 model CustomerPayment {
@@ -409,6 +411,9 @@ model CustomerPayment {
   company             Company?             @relation(fields: [companyId], references: [id], onDelete: SetNull)
   treasury            Treasury?            @relation(fields: [treasuryId], references: [id], onDelete: SetNull)
   treasuryTransaction TreasuryTransaction?
+
+  // «آخر دفعة» reads the newest payment of a customer on every list row.
+  @@index([customerId, paymentDate])
 }
 
 model CustomerLocation {
