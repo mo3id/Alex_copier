@@ -45,11 +45,14 @@ describe("customers list — light payload", () => {
     const rows = (await res.json()) as Array<Record<string, unknown>>;
     expect(res.status).toBe(200);
     const include = mocks.prisma.customer.findMany.mock.calls[0][0].include;
-    expect(include.ledgers).toBeUndefined();
+    // The company link is still needed for the company tabs, but as one column
+    // rather than the whole ledger row.
+    expect(include.ledgers).toEqual({ select: { companyId: true } });
     expect(include.payments).toBeUndefined();
     expect(rows[0].name).toBe("خالد");
     expect("ledgers" in rows[0]).toBe(false);
     expect("payments" in rows[0]).toBe(false);
+    expect(Array.isArray(rows[0].companyIds)).toBe(true);
   });
 
   it("returns them when a screen asks for them explicitly", async () => {

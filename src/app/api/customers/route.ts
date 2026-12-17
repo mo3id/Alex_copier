@@ -253,7 +253,10 @@ async function GET__raw(request?: Request) {
       where,
       include: {
         locations: true,
-        ...(wantsLedgers ? { ledgers: true } : {}),
+        // A caller that needs the balance rows asks for `ledgers`. Everyone else
+        // only needs to know which companies a customer belongs to, so the link
+        // is read as a single column instead of the whole ledger row.
+        ledgers: wantsLedgers ? true : { select: { companyId: true } },
         engineer: { select: { id: true, name: true } },
         ...(wantsPayments ? { payments: { orderBy: { paymentDate: "desc" }, take: 1 } } : {}),
       },
@@ -280,17 +283,31 @@ async function GET__raw(request?: Request) {
       }
       return rest;
     });
+    // Without `ledgers` the caller still needs the company links; they arrive as
+    // the same flat list the paged response uses, so the balances screen keeps
+    // its tabs without paying for the ledger rows.
+    const shaped = wantsLedgers
+      ? safeCustomers
+      : safeCustomers.map((customer) => {
+          const row = customer as { ledgers?: Array<{ companyId: string | null }> };
+          const { ledgers, ...rest } = row;
+          return {
+            ...rest,
+            companyIds: [...new Set((ledgers ?? []).map((ledger) => ledger.companyId).filter((id): id is string => Boolean(id)))],
+          };
+        });
+
     // The balances screen shows one column per company. Building it from the
     // movements here (five queries for the whole page, not one per customer)
     // keeps it on the same source as the statement instead of the drifted
     // CustomerLedger cache.
     if (wanted.has("companyBalances") && canViewDebts) {
-      const debtRows = safeCustomers as Array<{ id: string; remainingDebt?: number }>;
+      const debtRows = shaped as Array<{ id: string; remainingDebt?: number }>;
       const balances = await buildCustomerCompanyBalances(
         debtRows.map((customer) => ({ id: customer.id, remainingDebt: customer.remainingDebt ?? 0 })),
       );
       return NextResponse.json(
-        safeCustomers.map((customer) => {
+        shaped.map((customer) => {
           const computed = balances.get((customer as { id: string }).id);
           return {
             ...customer,
@@ -300,7 +317,7 @@ async function GET__raw(request?: Request) {
         }),
       );
     }
-    return NextResponse.json(safeCustomers);
+    return NextResponse.json(shaped);
   } catch {
     return NextResponse.json({ error: "Failed to fetch customers" }, { status: 500 });
   }

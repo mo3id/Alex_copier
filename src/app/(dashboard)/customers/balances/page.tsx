@@ -80,7 +80,7 @@ export default function CustomerBalancesPage() {
   const fetchCustomers = async () => {
     try {
       const [customersRes, companiesRes] = await Promise.all([
-        fetch("/api/customers?include=ledgers,payments,companyBalances"),
+        fetch("/api/customers?include=payments,companyBalances"),
         fetch("/api/companies"),
       ]);
       const [customersData, companiesData] = await Promise.all([
