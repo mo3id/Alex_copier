@@ -27,6 +27,7 @@ async function GET__raw(
         meterReadings: { orderBy: { readingDate: "desc" } },
         currentOwner: true,
         product: true,
+        company: true,
         customerLocation: { include: { customer: true } },
         serviceRequests: {
           include: {
@@ -85,6 +86,7 @@ async function PUT__raw(
       "salePrice",
       "saleDate",
       "productId",
+      "companyId",
     ] as const;
 
     const data: Record<string, unknown> = {};

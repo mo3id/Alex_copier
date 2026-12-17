@@ -167,12 +167,13 @@ describe("QA v7 fixes", () => {
       expect.objectContaining({
         where: {
           OR: [
-            { product: { companyId: "company1" } },
+            { companyId: "company1" },
             {
               AND: [
-                { productId: null },
+                { companyId: null },
                 {
                   OR: [
+                    { product: { companyId: "company1" } },
                     { contracts: { some: { contract: { companyId: "company1" } } } },
                     { currentOwner: { ledgers: { some: { companyId: "company1" } } } },
                   ],

@@ -32,7 +32,11 @@ describe("export-only machine and contract pagination", () => {
     const args = machine.findMany.mock.calls[0][0];
     expect(args.take).toBe(1000);
     expect(args.skip).toBe(1000);
-    expect(args.where.OR[0]).toEqual({ product: { companyId: "my-company" } });
+    // The machine's own company is the scope; a row with no company is still
+    // reachable through its product, a contract or the owner's ledger.
+    expect(args.where.OR[0]).toEqual({ companyId: "my-company" });
+    expect(args.where.OR[1].AND[0]).toEqual({ companyId: null });
+    expect(JSON.stringify(args.where.OR[1])).toContain("product");
     expect(JSON.stringify(args.where)).toContain("model-1");
     expect(JSON.stringify(args.where)).toContain("UNDER_INSPECTION");
     expect(args.select).not.toHaveProperty("notes");

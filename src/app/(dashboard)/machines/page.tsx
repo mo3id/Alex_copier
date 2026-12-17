@@ -50,6 +50,8 @@ interface Machine {
   deliveryColor?: number | null;
   isPrinter?: boolean;
   productId?: string | null;
+  companyId?: string | null;
+  company?: { id: string; name: string; nameAr: string | null } | null;
   createdAt: string;
 }
 
@@ -108,6 +110,7 @@ const emptyForm = {
   notes: "",
   currentOwnerId: "",
   productId: "",
+  companyId: "",
 };
 
 export default function MachinesPage() {
@@ -116,7 +119,10 @@ export default function MachinesPage() {
   const { success: toastSuccess, error: toastError } = useToast();
   
   const [machines, setMachines] = useState<Machine[]>([]);
-  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
+  // companyIds comes with the customer list and is what fills the machine's
+  // company when an owner is picked.
+  const [customers, setCustomers] = useState<{ id: string; name: string; companyIds?: string[] }[]>([]);
+  const [companyOptions, setCompanyOptions] = useState<{ id: string; name: string; nameAr: string | null }[]>([]);
   const urlParams = useUrlParams(["serial", "status"]);
   const [search, setSearchInput] = useSearchWithDefault(urlParams.serial ?? "");
   const [showForm, setShowForm] = useState(false);
@@ -266,6 +272,7 @@ export default function MachinesPage() {
       deliveryColor: machine.deliveryColor != null ? String(machine.deliveryColor) : "",
       isPrinter: Boolean(machine.isPrinter),
       productId: machine.productId || "",
+      companyId: machine.companyId || "",
     });
     setShowForm(true);
   };
@@ -277,6 +284,12 @@ export default function MachinesPage() {
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
         if (!cancelled) setProductOptions(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {});
+    fetch("/api/companies", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (!cancelled) setCompanyOptions(Array.isArray(data) ? data : []);
       })
       .catch(() => {});
     return () => {
@@ -303,6 +316,7 @@ export default function MachinesPage() {
         deliveryColor: form.deliveryColor !== "" ? parseInt(String(form.deliveryColor), 10) : null,
         currentOwnerId: form.currentOwnerId || null,
         productId: form.productId || null,
+        companyId: form.companyId || null,
       };
       const res = await fetch(
         editingMachine ? `/api/machines/${editingMachine.id}` : "/api/machines",
@@ -499,7 +513,14 @@ export default function MachinesPage() {
           <SelectWithAdd
             label="المالك الحالي"
             value={form.currentOwnerId}
-            onChange={(v) => setField("currentOwnerId", v)}
+            onChange={(v) => {
+              setField("currentOwnerId", v);
+              // The machine belongs where its owner trades: pick his company
+              // unless the user already chose one.
+              const owner = customers.find((c) => c.id === v);
+              const ownerCompany = owner?.companyIds?.[0];
+              if (ownerCompany && !form.companyId) setField("companyId", ownerCompany);
+            }}
             options={customers.map((c) => ({ value: c.id, label: c.name }))}
             placeholder="بدون مالك"
             quickAddTitle="إضافة عميل جديد"
@@ -527,6 +548,16 @@ export default function MachinesPage() {
               toastSuccess("تمت إضافة العميل بنجاح");
             }}
           />
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">الشركة</label>
+            <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">بدون شركة</option>
+              {companyOptions.map((c) => (
+                <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
+              ))}
+            </select>
+            <p className="text-[11px] text-slate-500">الشركة اللي الماكينة تبعها. بتتظبط تلقائياً من شركة العميل المالك، وتقدر تغيّرها.</p>
+          </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("machines.deliveryCounters")}</label>
             <div className="grid grid-cols-2 gap-2">

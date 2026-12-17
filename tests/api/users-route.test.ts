@@ -80,6 +80,17 @@ const validPayload = {
   role: "SALES_EMPLOYEE",
 };
 
+/** Every role except the two group-level ones now needs a company. */
+const withCompany = { ...validPayload, companyId: "cmp_1" };
+
+/** Only the company the test names exists. */
+function mockCompanies() {
+  mocks.prisma.company.findUnique.mockImplementation((args: unknown) => {
+    const where = (args as { where?: { id?: string } })?.where;
+    return Promise.resolve(where?.id === "cmp_1" ? { id: "cmp_1" } : null);
+  });
+}
+
 describe("GET /api/users (admin only)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -117,7 +128,7 @@ describe("POST /api/users (create account)", () => {
     vi.clearAllMocks();
     mocks.requireRole.mockResolvedValue(admin);
     mocks.prisma.user.findUnique.mockResolvedValue(null);
-    mocks.prisma.company.findUnique.mockResolvedValue(null);
+    mockCompanies();
   });
 
   it("returns 401 when unauthenticated and 403 for non-admin", async () => {
@@ -141,7 +152,7 @@ describe("POST /api/users (create account)", () => {
       createdAt: "2025-08-01",
     });
 
-    const res = await POST(postRequest(validPayload));
+    const res = await POST(postRequest(withCompany));
     const data = await res.json();
 
     expect(res.status).toBe(201);
@@ -156,7 +167,7 @@ describe("POST /api/users (create account)", () => {
 
   it("normalizes phone by removing formatting", async () => {
     mocks.prisma.user.create.mockResolvedValue({ id: "n2" });
-    await POST(postRequest({ ...validPayload, phone: "  (010) 1234-5678 " }));
+    await POST(postRequest({ ...withCompany, phone: "  (010) 1234-5678 " }));
     expect(mocks.prisma.user.create.mock.calls[0][0].data.phone).toBe("01012345678");
   });
 
@@ -202,15 +213,36 @@ describe("POST /api/users (create account)", () => {
       "SALES_EMPLOYEE",
     ]) {
       mocks.prisma.user.create.mockClear();
-      const res = await POST(postRequest({ ...validPayload, phone: `01012345${String(role.length).padStart(3, "0")}`, role }));
+      // A group-level role is the only kind that may be created without a company.
+      const companyScoped = role !== "GENERAL_MANAGER" && role !== "ACCOUNTANT";
+      const res = await POST(postRequest({
+        ...validPayload,
+        phone: `01012345${String(role.length).padStart(3, "0")}`,
+        role,
+        ...(companyScoped ? { companyId: "cmp_1" } : {}),
+      }));
       expect(res.status).toBe(201);
       expect(mocks.prisma.user.create.mock.calls[0][0].data.role).toBe(role);
     }
   });
 
+  it("refuses a company-scoped role without a company", async () => {
+    const res = await POST(postRequest(validPayload));
+    const data = await res.json();
+    expect(res.status).toBe(400);
+    expect(data.code).toBe("COMPANY_REQUIRED_FOR_ROLE");
+    expect(data.error).toContain("شركة");
+    expect(mocks.prisma.user.create).not.toHaveBeenCalled();
+
+    // The group-level roles are the exception: they work across companies.
+    mocks.prisma.user.create.mockResolvedValue({ id: "gm_1", role: "GENERAL_MANAGER" });
+    const gm = await POST(postRequest({ ...validPayload, role: "GENERAL_MANAGER" }));
+    expect(gm.status).toBe(201);
+  });
+
   it("returns 409 when the phone already exists", async () => {
     mocks.prisma.user.findUnique.mockResolvedValue({ id: "existing" });
-    const res = await POST(postRequest(validPayload));
+    const res = await POST(postRequest(withCompany));
     expect(res.status).toBe(409);
     expect((await res.json()).error).toContain("مستخدم بالفعل");
     expect(mocks.prisma.user.create).not.toHaveBeenCalled();
@@ -274,7 +306,7 @@ describe("PUT /api/users/[id] (update account)", () => {
 
   it("updates role without touching the password", async () => {
     mocks.prisma.user.findUnique.mockResolvedValue({
-      id: targetId, name: "علي", email: "ali@x.com", passwordHash: "h", role: "ENGINEER", companyId: null, isActive: true,
+      id: targetId, name: "علي", email: "ali@x.com", passwordHash: "h", role: "ENGINEER", companyId: "cmp_1", isActive: true,
     });
     mocks.prisma.user.update.mockResolvedValue({ id: targetId, role: "WORKSHOP_MANAGER" });
 

@@ -310,6 +310,7 @@ model Company {
   ledgers               CustomerLedger[]
   suppliers             Supplier[]
   products              Product[]
+  machines              Machine[]
   returnTransactions    ReturnTransaction[]
   warehouses            Warehouse[]
   purchaseOrders        PurchaseOrder[]
@@ -757,9 +758,14 @@ model Machine {
   productId          String?
   currentOwnerId     String?
   customerLocationId String?
+  /// The company that owns the machine. Null means "not decided yet": the row
+  /// predates the column, or the signals disagreed. scripts/backfill-machine-
+  /// companies.ts fills what it can prove and reports the rest.
+  companyId          String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
+  company          Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
   product          Product?              @relation(fields: [productId], references: [id])
   currentOwner     Customer?             @relation(fields: [currentOwnerId], references: [id])
   customerLocation CustomerLocation?     @relation(fields: [customerLocationId], references: [id])
@@ -775,6 +781,7 @@ model Machine {
   replacedOut     MachineReplacement[] @relation("ReplacementOldMachine")
   replacedIn      MachineReplacement[] @relation("ReplacementNewMachine")
   @@index([productId])
+  @@index([companyId])
   @@index([createdAt])
 }
 

@@ -305,10 +305,16 @@ export default function ProductsPage() {
       const usageRes = await fetch(`/api/products/${id}?usage=1`, { cache: "no-store" });
       if (usageRes.ok) {
         const usage = await usageRes.json().catch(() => null);
+        const details: Array<{ label: string; count: number }> = Array.isArray(usage?.usage) ? usage.usage : [];
+        const list = details.filter((detail) => detail.count > 0).map((detail) => `${detail.label}: ${detail.count}`).join("، ");
         if (usage?.referenced) {
           message = dir === "rtl"
-            ? `المنتج «${product?.name || id}» مستخدم في سجلات (مخزون أو فواتير أو ماكينات) — سيتم أرشفته بدلًا من حذفه نهائيًا. هل تريد المتابعة؟`
-            : `Product "${product?.name || id}" is referenced in records and will be archived instead of deleted. Continue?`;
+            ? `المنتج «${product?.name || id}» لسه مرتبط بسجلات (${list})، فهيتأرشف بدل ما يتحذف نهائياً. البيانات التاريخية بتفضل زي ما هي. هل تريد المتابعة؟`
+            : `Product "${product?.name || id}" is still referenced (${list}) and will be archived instead of deleted. Continue?`;
+        } else {
+          message = dir === "rtl"
+            ? `المنتج «${product?.name || id}» مش مرتبط بأي سجل، فهيتحذف نهائياً. هل تريد المتابعة؟`
+            : `Product "${product?.name || id}" has no references and will be deleted permanently. Continue?`;
         }
       }
     } catch {
@@ -323,7 +329,8 @@ export default function ProductsPage() {
       return;
     }
     notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
-    toastSuccess(data?.archived ? t("products.archivedNotice") : t("common.deletedSuccessfully"));
+    // The server's sentence carries the exact list of what still references it.
+    toastSuccess(data?.archived ? (data?.message || t("products.archivedNotice")) : t("common.deletedSuccessfully"));
   };
 
   const toggleActive = async (product: Product) => {

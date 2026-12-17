@@ -21,6 +21,9 @@ const {
     returnTransaction: { count: vi.fn() },
     machine: { count: vi.fn() },
     sparePartCustody: { count: vi.fn() },
+    contractMachine: { count: vi.fn() },
+    serviceRequest: { count: vi.fn() },
+    machineReplacement: { count: vi.fn() },
     product: { findUnique: vi.fn(), update: vi.fn(), count: vi.fn().mockResolvedValue(1) },
   };
   return {
@@ -125,6 +128,9 @@ describe("QA a1dc810 fixes", () => {
     prismaMock.returnTransaction.count.mockResolvedValue(0);
     prismaMock.machine.count.mockResolvedValue(0);
     prismaMock.sparePartCustody.count.mockResolvedValue(0);
+    prismaMock.contractMachine.count.mockResolvedValue(0);
+    prismaMock.serviceRequest.count.mockResolvedValue(0);
+    prismaMock.machineReplacement.count.mockResolvedValue(0);
 
     const res = await deleteProduct(new Request("http://localhost/api/products/p_used"), {
       params: Promise.resolve({ id: "p_used" }),

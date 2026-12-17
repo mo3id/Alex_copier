@@ -4,7 +4,7 @@ import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
-import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { companyScopeFilter, isGroupLevelRole, type CompanyScopedActor } from "@/lib/company-scope";
 import { ROLES } from "@/lib/permissions";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
@@ -146,6 +146,19 @@ async function POST__raw(request: Request) {
           { status: 403 },
         );
       }
+    }
+
+    // A role that works inside one company cannot work nowhere: without a
+    // company the account is scoped to nothing and every company list it opens
+    // is empty. Only the roles that span companies may be created without one.
+    if (!isGroupLevelRole(assignedRoleKey) && !companyId) {
+      return NextResponse.json(
+        {
+          error: `الدور «${customRole ? customRole.name : assignedRoleKey}» بيشتغل داخل شركة واحدة، فلازم تختار الشركة قبل الحفظ. الأدوار اللي بتشتغل على كل الشركات: مدير عام، محاسب.`,
+          code: "COMPANY_REQUIRED_FOR_ROLE",
+        },
+        { status: 400 },
+      );
     }
 
     const existing = await prisma.user.findUnique({ where: { phone } });

@@ -246,12 +246,17 @@ async function DELETE__raw(
       );
     }
 
+    // Nothing live points here, so the row really goes. What is cleared first is
+    // only what carries no effect: movement history of an empty balance, stock
+    // rows at zero, spare-part compatibilities and replacement links. Anything
+    // with an effect was counted above and kept the product archived instead.
     await prisma.$transaction(async (tx) => {
       await tx.stockMovement.deleteMany({ where: { productId: id } });
       await tx.warehouseInventory.deleteMany({ where: { productId: id } });
       await tx.sparePartCompatibility.deleteMany({
         where: { OR: [{ sparePartId: id }, { machineModelId: id }] },
       });
+      await tx.machineReplacement.deleteMany({ where: { productId: id } });
       await tx.product.delete({ where: { id } });
     });
     return NextResponse.json({ message: "تم حذف المنتج", archived: false });
@@ -271,25 +276,13 @@ async function GET__raw(
     return authFailure(authed);
   }
   const { id } = await params;
-  const [nonZeroInventory, orderItemCount, purchaseItemCount, returnCount, machineCount, custodyCount] =
-    await Promise.all([
-      prisma.warehouseInventory.count({ where: { productId: id, quantity: { not: 0 } } }),
-      prisma.salesOrderItem.count({ where: { productId: id } }),
-      prisma.purchaseOrderItem.count({ where: { productId: id } }),
-      prisma.returnTransaction.count({ where: { productId: id } }),
-      prisma.machine.count({ where: { productId: id } }),
-      prisma.sparePartCustody.count({ where: { productId: id } }),
-    ]);
-  const referenced =
-    nonZeroInventory + orderItemCount + purchaseItemCount + returnCount + machineCount + custodyCount > 0;
+  // One answer for "what still references this product", so the confirm dialog
+  // and the refusal that follows it can never disagree.
+  const usage = await productUsage(id);
   return NextResponse.json({
-    referenced,
-    nonZeroInventory,
-    orderItemCount,
-    purchaseItemCount,
-    returnCount,
-    machineCount,
-    custodyCount,
+    referenced: usage.live > 0,
+    usage: usage.details,
+    ...Object.fromEntries(usage.details.map((detail) => [detail.key, detail.count])),
   });
 }
 

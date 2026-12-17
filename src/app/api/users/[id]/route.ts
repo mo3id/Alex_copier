@@ -4,6 +4,7 @@ import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
+import { isGroupLevelRole } from "@/lib/company-scope";
 import { ROLES } from "@/lib/permissions";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
@@ -340,6 +341,28 @@ async function PUT__raw(
 
     if (Object.keys(data).length === 0) {
       return NextResponse.json({ error: "لا توجد بيانات للتحديث" }, { status: 400 });
+    }
+
+    // Same rule as create, applied to the state this edit leaves behind, and
+    // only when the edit touches the role or the company. A user who already
+    // holds a company-scoped role with no company is listed by
+    // scripts/backfill-machine-companies.ts instead of being blocked from a
+    // name or password change here.
+    if ("role" in data || "roleId" in data || "companyId" in data) {
+      const assignedRole = data.roleId
+        ? await prisma.role.findUnique({ where: { id: String(data.roleId) }, select: { key: true, name: true } })
+        : null;
+      const resultingRoleKey = assignedRole?.key ?? ((data.role as string | undefined) ?? target.role);
+      const resultingCompany = "companyId" in data ? (data.companyId as string | null) : target.companyId;
+      if (!isGroupLevelRole(resultingRoleKey) && !resultingCompany) {
+        return NextResponse.json(
+          {
+            error: `الدور «${assignedRole?.name ?? resultingRoleKey}» بيشتغل داخل شركة واحدة، فلازم يكون للمستخدم شركة. اختار الشركة قبل الحفظ، أو حوّله لدور على مستوى المجموعة.`,
+            code: "COMPANY_REQUIRED_FOR_ROLE",
+          },
+          { status: 400 },
+        );
+      }
     }
 
     // Business rule: ENGINEER users always keep a matching engineer profile.

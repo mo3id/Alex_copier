@@ -84,22 +84,46 @@ export async function customerUsage(id: string): Promise<RecordUsage> {
 }
 
 export async function productUsage(id: string): Promise<RecordUsage> {
-  const [stock, salesLines, purchaseLines, returns, machines, custodies] = await Promise.all([
+  const [
+    stock,
+    salesLines,
+    tradeInLines,
+    purchaseLines,
+    returns,
+    machines,
+    contracts,
+    serviceRequests,
+    custodies,
+    replacements,
+  ] = await Promise.all([
     // A row left at zero holds no stock, so it is not a reason to keep the product.
     prisma.warehouseInventory.count({ where: { productId: id, quantity: { not: 0 } } }),
     prisma.salesOrderItem.count({ where: { productId: id } }),
+    // A trade-in names the product on the other side of the same line, and a
+    // trade-in return names it directly. Both are history: the product was part
+    // of a deal, and deleting it would break that document.
+    prisma.salesOrderItem.count({ where: { tradeInProductId: id } }),
     prisma.purchaseOrderItem.count({ where: { productId: id } }),
     prisma.returnTransaction.count({ where: { productId: id } }),
     prisma.machine.count({ where: { productId: id } }),
+    // A machine of this product can be under a contract and can have workshop
+    // requests; both are links that outlive the catalogue entry.
+    prisma.contractMachine.count({ where: { machine: { productId: id } } }),
+    prisma.serviceRequest.count({ where: { machine: { productId: id } } }),
     prisma.sparePartCustody.count({ where: { productId: id } }),
+    prisma.machineReplacement.count({ where: { productId: id } }),
   ]);
   return summarise([
     { key: "stock", label: "أرصدة مخزون", count: stock },
     { key: "salesLines", label: "بنود بيع", count: salesLines },
+    { key: "tradeInLines", label: "بنود استبدال", count: tradeInLines },
     { key: "purchaseLines", label: "بنود شراء", count: purchaseLines },
     { key: "returns", label: "مرتجعات", count: returns },
     { key: "machines", label: "ماكينات", count: machines },
+    { key: "contracts", label: "عقود", count: contracts },
+    { key: "serviceRequests", label: "طلبات صيانة", count: serviceRequests },
     { key: "custodies", label: "عهد", count: custodies },
+    { key: "replacements", label: "استبدالات", count: replacements },
   ]);
 }
 

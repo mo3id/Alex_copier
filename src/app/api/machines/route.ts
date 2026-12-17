@@ -27,8 +27,10 @@ const MACHINE_LIST_SELECT = {
   deliveryColor: true,
   isPrinter: true,
   productId: true,
+  companyId: true,
   createdAt: true,
   currentOwner: { select: { id: true, name: true } },
+  company: { select: { id: true, name: true, nameAr: true } },
 } as const;
 
 async function GET__raw(request?: Request) {
@@ -38,23 +40,22 @@ async function GET__raw(request?: Request) {
       const authed = await requireAuth();
       return authFailure(authed);
     }
-    // A machine belongs to a company through the product it was sold from, so
-    // that is the field the scope has to filter on. Machines with no product at
-    // all have no company claim either and stay visible.
-    //
-    // This only bites once Product.companyId is filled in: while it is empty for
-    // every row, a company-scoped user sees nothing here. scripts/backfill-
-    // machine-companies.ts reports (and, with --write, fills) the gap.
+    // A machine says which company owns it. Rows that still have no company are
+    // not hidden from the reader who can prove the machine is his: the product's
+    // company, a contract of his company, or an owner whose ledger is in his
+    // company. A machine nobody can place stays visible to group-level readers,
+    // who have no scope at all.
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const scopeWhere = scopeCompanyId
       ? {
           OR: [
-            { product: { companyId: scopeCompanyId } },
+            { companyId: scopeCompanyId },
             {
               AND: [
-                { productId: null },
+                { companyId: null },
                 {
                   OR: [
+                    { product: { companyId: scopeCompanyId } },
                     { contracts: { some: { contract: { companyId: scopeCompanyId } } } },
                     { currentOwner: { ledgers: { some: { companyId: scopeCompanyId } } } },
                   ],
@@ -244,7 +245,7 @@ async function POST__raw(request: Request) {
     }
 
     const machine = await prisma.machine.create({
-      data: { ...data, currentOwnerId: currentOwnerId || null },
+      data: { ...data, currentOwnerId: currentOwnerId || null, companyId: companyId || null },
       include: {
         history: true,
         meterReadings: true,
