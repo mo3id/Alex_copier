@@ -1133,6 +1133,13 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess("تمت إضافة المستثمر واختياره بنجاح");
                 }}
               />
+              {/* The person writing the voucher is the one who needs to know
+                  this: the money enters the treasury under the investor's name,
+                  but it does not change the capital their share is based on. */}
+              <p className="mt-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs leading-5 text-purple-800">
+                السند ده بيسجّل فلوس داخلة الخزينة باسم المستثمر، وبليزوّد «إيداعات الخزينة» في كشف حسابه.
+                رأس المال المسجّل اللي نسبة الملكية محسوبة عليه مش بيتغيّر من هنا — عدّله من بيانات المستثمر لو المطلوب غير كده.
+              </p>
             </div>
           )}
 
