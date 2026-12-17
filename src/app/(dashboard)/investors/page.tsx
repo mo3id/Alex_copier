@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/i18n/context";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import ExportButton from "@/components/ExportButton";
@@ -489,31 +490,47 @@ export default function InvestorsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  // A guarded delete: say what goes and what is undone, take a reason, and let
+  // the server reverse the money before the record disappears.
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string; postedCount: number; postedTotal: number } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const openDelete = async (id: string) => {
     const investor = investors.find((item) => item.id === id);
-    // Tell the user up front what the delete is walking into: posted treasury
-    // movements are accounting records and block the delete on the server.
-    let postedNote = "";
+    let postedCount = 0;
+    let postedTotal = 0;
     try {
       const res = await fetch(`/api/investors/${id}`, { cache: "no-store" });
       const detail = await res.json().catch(() => null);
-      const posted = (detail?.treasuryTransactions || []) as { amount?: number }[];
-      if (posted.length > 0) {
-        const total = posted.reduce((sum, row) => sum + Number(row.amount || 0), 0);
-        postedNote = `\n\nلديه ${posted.length.toLocaleString("ar-EG")} حركة خزينة مرحّلة بإجمالي ${total.toLocaleString("ar-EG")} ج.م — الحذف هيترفض، استخدم إيقاف المستثمر.`;
-      }
+      const posted = (detail?.treasuryTransactions || []) as { amount?: number; reversedTransactionId?: string | null }[];
+      const live = posted.filter((row) => !row.reversedTransactionId);
+      postedCount = live.length;
+      postedTotal = live.reduce((sum, row) => sum + Number(row.amount || 0), 0);
     } catch {
-      // detail fetch is best effort; the server still guards the delete
+      // best effort: the server still guards the delete
     }
-    if (!(await confirmAction({ title: `${t("common.delete")}: ${investor?.name || id}`, message: `${t("common.deleteConfirm")}${postedNote}` }))) return;
+    setDeleteError(null);
+    setDeleteTarget({ id, name: investor?.name || id, postedCount, postedTotal });
+  };
+
+  const handleDelete = async (reason: string) => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
-      const res = await fetch(`/api/investors/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/investors/${deleteTarget.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || t("common.error"));
+        setDeleteError(data.error || t("common.error"));
         return;
       }
-      if (viewingInvestor?.id === id) setViewingInvestor(null);
+      if (viewingInvestor?.id === deleteTarget.id) setViewingInvestor(null);
+      setDeleteTarget(null);
       refresh();
       notifyDataChanged(["investors"]);
       toastSuccess(t("common.deletedSuccessfully"));
@@ -701,7 +718,30 @@ export default function InvestorsPage() {
           onClose={() => setViewingInvestor(null)}
           title={viewingInvestor ? `${t("common.view")} — ${viewingInvestor.name}` : ""}
         >
-          {viewingInvestor && (
+          <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={`حذف المستثمر: ${deleteTarget?.name || ""}`}
+        subject={deleteTarget ? `حركات خزينة مرحّلة: ${deleteTarget.postedCount.toLocaleString("ar-EG")} بإجمالي ${deleteTarget.postedTotal.toLocaleString("ar-EG")} ج.م` : undefined}
+        consequences={[
+          "المستثمر هيتشال من قائمة المستثمرين ومن كشوف حسابه.",
+          "كل حركة خزينة مرحّلة باسمه هيتعمل لها سند عكسي بنفس المبلغ، فترجع الخزينة زي ما كانت قبل الحركة.",
+          "سبب الحذف هيتكتب على كل سند عكسي وفي سجل التعديلات، والسندات الأصلية تفضل في السجل جنب العكسي بتاعها.",
+          "لو فيه توزيعات أرباح مسجلة، الحذف هيترفض — اشيل التوزيعات الأول.",
+        ]}
+        confirmLabel="تأكيد حذف المستثمر"
+        busyLabel="جارٍ الحذف…"
+        placeholder="اكتب سبب حذف المستثمر…"
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void handleDelete(reason)}
+      />
+
+      {viewingInvestor && (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
                 <div>
@@ -1059,7 +1099,7 @@ export default function InvestorsPage() {
                           {canDelete && (
                             <button
                               type="button"
-                              onClick={() => handleDelete(investor.id)}
+                              onClick={() => void openDelete(investor.id)}
                               className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-800"
                             >
                               <Trash2 size={13} />
