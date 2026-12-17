@@ -45,6 +45,46 @@ async function DELETE__raw(
       }
     }
 
+    // A user is referenced by the money he created or handled, and by his
+    // employee profile. Those rows are history: they cannot be re-pointed or
+    // erased, so the delete has to say what holds the account instead of
+    // failing with a bare «تعذر الحذف. السجل ما زال موجوداً».
+    const [createdVouchers, postedVouchers, paidExpenses, collectedSettlements, verifiedSettlements, employeeProfile] =
+      await Promise.all([
+        prisma.treasuryTransaction.count({ where: { createdBy: id } }),
+        prisma.treasuryTransaction.count({ where: { postedBy: id } }),
+        prisma.expense.count({ where: { paidBy: id } }),
+        prisma.settlement.count({ where: { collectedBy: id } }),
+        prisma.settlement.count({ where: { verifiedBy: id } }),
+        prisma.employee.findFirst({ where: { userId: id }, select: { id: true, fullName: true } }),
+      ]);
+
+    const holds: string[] = [];
+    if (createdVouchers > 0) holds.push(`${createdVouchers} سند خزينة أنشأها`);
+    if (postedVouchers > 0) holds.push(`${postedVouchers} سند خزينة رحّلها`);
+    if (paidExpenses > 0) holds.push(`${paidExpenses} مصروف مدفوع باسمه`);
+    if (collectedSettlements > 0) holds.push(`${collectedSettlements} تسوية حصّلها`);
+    if (verifiedSettlements > 0) holds.push(`${verifiedSettlements} تسوية اعتمدها`);
+    if (employeeProfile) holds.push(`ملف موظف مرتبط (${employeeProfile.fullName})`);
+
+    if (holds.length > 0) {
+      return NextResponse.json(
+        {
+          error: `لا يمكن حذف المستخدم لأنه مرتبط بسجلات لا تُمسح: ${holds.join("، ")}. أوقف الحساب بدل حذفه من نفس الشاشة، فيتوقف عن الدخول ويبقى السجل سليماً.`,
+          code: "USER_HAS_HISTORY",
+          blockers: {
+            createdVouchers,
+            postedVouchers,
+            paidExpenses,
+            collectedSettlements,
+            verifiedSettlements,
+            employeeProfile: Boolean(employeeProfile),
+          },
+        },
+        { status: 409 },
+      );
+    }
+
     if (target.role === "ENGINEER") {
       const engineerId = target.engineer?.id;
       if (engineerId) {
@@ -98,6 +138,18 @@ async function DELETE__raw(
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    // Anything else that still holds the row is a foreign key we do not know
+    // about; say what that means instead of a bare failure.
+    const code = typeof error === "object" && error !== null && "code" in error ? (error as { code?: string }).code : undefined;
+    if (code === "P2003") {
+      return NextResponse.json(
+        {
+          error: "لا يمكن حذف المستخدم لأنه مرتبط بسجلات أخرى في النظام (حركات أو مستندات مسجلة باسمه). أوقف الحساب بدل حذفه من نفس الشاشة.",
+          code: "USER_HAS_HISTORY",
+        },
+        { status: 409 },
+      );
+    }
     console.error("[users] DELETE failed:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
