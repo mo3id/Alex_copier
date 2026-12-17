@@ -483,6 +483,11 @@ export default function ComprehensivePayrollPage() {
   const [calcYear, setCalcYear] = useState<number>(getEgyptYear());
   const [calcScopeType, setCalcScopeType] = useState<"MONTHLY" | "DEPT" | "EMP">("MONTHLY");
   const [calcScopeId, setCalcScopeId] = useState<string>("");
+  // The run belongs to one company. A group-level user picks it here; otherwise
+  // the dialog picks the chosen employee's company, which is what the employee
+  // whose company differs from the run's company was missing.
+  const [calcCompanyId, setCalcCompanyId] = useState<string>("");
+  const [companyOptions, setCompanyOptions] = useState<Array<{ id: string; name: string; nameAr: string | null }>>([]);
   const [departments, setDepartments] = useState<Array<{ id: string; name: string; nameAr?: string | null }>>([]);
 
   // ─────────────────────────────────────────────
@@ -731,6 +736,20 @@ export default function ComprehensivePayrollPage() {
   // ─────────────────────────────────────────────
   // RUNS ACTIONS
   // ─────────────────────────────────────────────
+  useEffect(() => {
+    if (!showCalcModal || companyOptions.length > 0) return;
+    let cancelled = false;
+    fetch("/api/companies", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows: Array<{ id: string; name: string; nameAr: string | null }>) => {
+        if (!cancelled && Array.isArray(rows)) setCompanyOptions(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [showCalcModal, companyOptions.length]);
+
   const handleCalculatePayroll = async (e: React.FormEvent) => {
     e.preventDefault();
     if (calcScopeType !== "MONTHLY" && !calcScopeId) {
@@ -766,6 +785,7 @@ export default function ComprehensivePayrollPage() {
             month: Number(calcMonth),
             year: Number(calcYear),
             ...(scope ? { scope } : {}),
+            ...(calcCompanyId ? { companyId: calcCompanyId } : {}),
           }),
         });
 
@@ -2640,6 +2660,21 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div className="space-y-3">
+            {companyOptions.length > 1 && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">الشركة</label>
+                <select
+                  value={calcCompanyId}
+                  onChange={(e) => setCalcCompanyId(e.target.value)}
+                  className="w-full border rounded-lg p-2.5 text-sm"
+                >
+                  <option value="">-- حسب الموظف المختار --</option>
+                  {companyOptions.map((c) => (
+                    <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">نطاق الكشف</label>
               <select
@@ -2675,7 +2710,11 @@ export default function ComprehensivePayrollPage() {
                 <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
                 <SearchableSelect
                   value={calcScopeId}
-                  onChange={setCalcScopeId}
+                  onChange={(value) => {
+                    setCalcScopeId(value);
+                    const picked = employees.find((emp) => emp.id === value);
+                    if (picked?.companyId) setCalcCompanyId(picked.companyId);
+                  }}
                   options={employeeSelectOptions}
                   placeholder="اختر الموظف..."
                 />

@@ -154,6 +154,7 @@ interface ReportData {
       companyInsurance: number;
       tax: number;
       employerCost: number;
+      paid: number;
     };
     runs: Array<{
       id: string;
@@ -1254,7 +1255,9 @@ function HrSection({ report, t }: { report: ReportData; t: (key: string) => stri
     { label: t("reports.hr.deductions"), value: hr.totals.deductions, tone: "text-red-600" },
     { label: t("reports.hr.net"), value: hr.totals.net, tone: "text-blue-600" },
     { label: t("reports.hr.employerCost"), value: hr.totals.employerCost, tone: "text-purple-600" },
-    { label: t("reports.hr.salariesPaid"), value: report.cashPosition.salariesPaid, tone: "text-orange-600" },
+    // The paid card reads the same runs the table shows, not the treasury
+    // movement: a salary paid from another account still belongs here.
+    { label: t("reports.hr.salariesPaid"), value: hr.totals.paid, tone: "text-orange-600" },
   ];
 
   return (

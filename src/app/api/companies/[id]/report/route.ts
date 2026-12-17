@@ -389,8 +389,6 @@ async function GET__raw(
       prisma.employee.count({ where: { companyId: id } }),
     ]);
 
-    const lockedRuns = payrollRuns.filter((r) => r.status === "LOCKED");
-
     const round2 = (n: number) => Math.round(n * 100) / 100;
 
     const employerCostOfRun = (r: {
@@ -416,7 +414,10 @@ async function GET__raw(
     const payrollCostRuns = payrollRuns.filter((r) => r.status !== "DRAFT");
     const payrollCost = round2(payrollCostRuns.reduce((sum, r) => sum + employerCostOfRun(r), 0));
 
-    // Per-employee payroll roll-up across the locked runs in the range.
+    // Per-employee payroll roll-up across the same runs the table and the
+    // payroll screen count: a run that is CALCULATED or APPROVED is part of the
+    // period, and leaving it out made the cards read 0 beside a table that had
+    // the right numbers.
     const payrollByEmployee = new Map<
       string,
       {
@@ -438,7 +439,7 @@ async function GET__raw(
       }
     >();
 
-    for (const run of lockedRuns) {
+    for (const run of payrollCostRuns) {
       for (const item of run.Items) {
         const emp = item.Employee;
         const key = item.employeeId;
@@ -742,17 +743,20 @@ async function GET__raw(
       hr: {
         headcount,
         payrollCost,
+        // Same runs as the table and the income-statement line above, so the
+        // cards and the rows they summarise can never disagree.
         totals: {
-          gross: round2(lockedRuns.reduce((sum, r) => sum + (r.totalGross || 0), 0)),
-          deductions: round2(lockedRuns.reduce((sum, r) => sum + (r.totalDeductions || 0), 0)),
-          net: round2(lockedRuns.reduce((sum, r) => sum + (r.totalNet || 0), 0)),
-          bonuses: round2(lockedRuns.reduce((sum, r) => sum + (r.totalBonuses || 0), 0)),
-          penalties: round2(lockedRuns.reduce((sum, r) => sum + (r.totalPenalties || 0), 0)),
-          advancesRecovered: round2(lockedRuns.reduce((sum, r) => sum + (r.totalAdvances || 0), 0)),
-          loansRecovered: round2(lockedRuns.reduce((sum, r) => sum + (r.totalLoanInstallments || 0), 0)),
-          companyInsurance: round2(lockedRuns.reduce((sum, r) => sum + (r.totalCompanyInsurance || 0), 0)),
-          tax: round2(lockedRuns.reduce((sum, r) => sum + (r.totalTax || 0), 0)),
+          gross: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalGross || 0), 0)),
+          deductions: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalDeductions || 0), 0)),
+          net: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalNet || 0), 0)),
+          bonuses: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalBonuses || 0), 0)),
+          penalties: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalPenalties || 0), 0)),
+          advancesRecovered: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalAdvances || 0), 0)),
+          loansRecovered: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalLoanInstallments || 0), 0)),
+          companyInsurance: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalCompanyInsurance || 0), 0)),
+          tax: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalTax || 0), 0)),
           employerCost: payrollCost,
+          paid: round2(payrollCostRuns.reduce((sum, r) => sum + (r.totalPaid || 0), 0)),
         },
         runs: payrollRunsSummary,
         employees: payrollEmployees,

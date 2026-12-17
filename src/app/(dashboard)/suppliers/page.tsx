@@ -28,6 +28,7 @@ import {
   type SupplierPaymentLite,
 } from "@/lib/supplier-statement";
 import { getJumlaSupplierInvoices } from "@/lib/jumla-suppliers-ledger";
+import { printHtmlDocument } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -491,11 +492,9 @@ export default function SuppliersPage() {
                         st,
                         new Date().toLocaleDateString("ar-EG")
                       );
-                      const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=700");
-                      if (w) {
-                        w.document.write(html);
-                        w.document.close();
-                      }
+                      // A hidden frame prints without a popup and leaves no
+                      // empty tab behind.
+                      void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                   >

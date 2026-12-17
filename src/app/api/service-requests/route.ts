@@ -167,6 +167,17 @@ async function POST__raw(request: Request) {
       },
     });
 
+    // An open request means the machine is being worked on, not sitting in the
+    // warehouse: the machine list, the workshop filter and the dashboard all
+    // read this status. Only a machine that is still in the warehouse moves; a
+    // sold, rented, scrapped or already-in-service machine keeps its status.
+    if (data.machineId) {
+      await prisma.machine.updateMany({
+        where: { id: data.machineId, currentStatus: "IN_WAREHOUSE" },
+        data: { currentStatus: "UNDER_MAINTENANCE" },
+      });
+    }
+
     // Business event: maintenance managers (+GM) must know a new request arrived.
     void notifyServiceRequestCreated({
       requestId: serviceRequest.id,

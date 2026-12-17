@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Printer, Download, Receipt, Package, FileText, CheckCircle2, ArrowDownLeft, ArrowUpRight, Wallet, Pencil, Trash2, Link2 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import FormModal from "@/components/FormModal";
+import { useToast } from "@/components/UIProvider";
+import { printHtmlDocument } from "@/lib/print-document";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import {
   buildSupplierStatement,
@@ -42,6 +44,7 @@ export default function SupplierStatementModal({
   onDeletePayment,
 }: Props) {
   const { t, locale } = useI18n();
+  const { error: toastError } = useToast();
   const [activeTab, setActiveTab] = useState<"ledger" | "invoices">("ledger");
 
   if (!open) return null;
@@ -67,10 +70,8 @@ export default function SupplierStatementModal({
       statement,
       new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
     );
-    const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=700");
-    if (!w) return;
-    w.document.write(html);
-    w.document.close();
+    // A hidden frame prints without a popup and leaves no empty tab behind.
+    void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
   };
 
   const handleExport = () => {

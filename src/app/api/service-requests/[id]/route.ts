@@ -152,6 +152,22 @@ async function PUT__raw(
       },
     });
 
+    // Closing the last open request puts the machine back in the warehouse,
+    // the same way opening one took it out. A machine that was sold, rented or
+    // scrapped in the meantime is left alone, and so is one that still has
+    // another request open.
+    if (data.status === "CLOSED" && existing.machineId) {
+      const stillOpen = await prisma.serviceRequest.count({
+        where: { machineId: existing.machineId, id: { not: id }, status: { not: "CLOSED" } },
+      });
+      if (stillOpen === 0) {
+        await prisma.machine.updateMany({
+          where: { id: existing.machineId, currentStatus: "UNDER_MAINTENANCE" },
+          data: { currentStatus: "IN_WAREHOUSE" },
+        });
+      }
+    }
+
     // Business events
     if (data.engineerId && data.engineerId !== existing.engineerId) {
       void notifyServiceRequestAssigned({
