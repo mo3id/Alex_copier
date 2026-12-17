@@ -12,6 +12,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { formatEgyptDateTimeISO } from "@/lib/datetime";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import {
@@ -46,6 +47,7 @@ interface TradeInReplacement {
   id: string;
   createdAt: string;
   oldMachine: { id: string; serialNumber: string; manufacturer: string | null; model: string | null };
+  newMachine: { id: string; serialNumber: string } | null;
   contract: {
     id: string;
     contractNumber: string;
@@ -188,7 +190,69 @@ export default function TradeInsPage() {
   }, []);
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["trade-ins", "products", "inventory"]);
 
+  // A returned machine that still carries its replacement is not just a product
+  // row: deleting it has to undo the swap. That is the guarded path; a plain
+  // trade-in with no replacement behind it keeps the simple delete below.
+  const [replacementDelete, setReplacementDelete] = useState<{
+    replacementId: string;
+    label: string;
+    consequences: string[];
+  } | null>(null);
+  const [replacementDeleteBusy, setReplacementDeleteBusy] = useState(false);
+  const [replacementDeleteError, setReplacementDeleteError] = useState<string | null>(null);
+
+  const openReplacementDelete = (product: TradeInProduct) => {
+    const replacement = product.machineReplacement?.[0];
+    if (!replacement) return false;
+    const serial = machineLabel(product) || product.name;
+    const contract = replacement.contract;
+    setReplacementDeleteError(null);
+    setReplacementDelete({
+      replacementId: replacement.id,
+      label: serial,
+      consequences: [
+        contract
+          ? `الماكينة ${serial} هترجع على العقد ${contract.contractNumber} وعلى العميل ${contract.customer?.name || "صاحب العقد"}.`
+          : `الماكينة ${serial} هترجع للمخزن من غير عقد.`,
+        replacement.newMachine
+          ? `الماكينة ${replacement.newMachine.serialNumber} هترجع المخزن وتتشال من العقد.`
+          : "مفيش ماكينة جديدة في الاستبدال ده، فمفيش حاجة هتتشال من العقد.",
+        "منتج الاستبدال ومخزونه وحركة المخزن الخاصة بيه هيتشالوا.",
+        "مكان تركيب الماكينة القديمة هيفضل فاضي لحد ما تحدده من جديد، لأن الاستبدال مش مسجل المكان اللي كانت فيه.",
+      ],
+    });
+    return true;
+  };
+
+  const submitReplacementDelete = async (reason: string) => {
+    if (!replacementDelete) return;
+    setReplacementDeleteBusy(true);
+    setReplacementDeleteError(null);
+    try {
+      const res = await fetch(`/api/machine-replacements/${replacementDelete.replacementId}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setReplacementDeleteError(data?.error || t("tradeIns.deleteFailed"));
+        return;
+      }
+      toastSuccess("اتلغى الاستبدال ورجعت الماكينة على العقد");
+      setReplacementDelete(null);
+      refresh();
+      notifyDataChanged(["trade-ins", "products", "inventory", "machines", "contracts"]);
+    } catch {
+      setReplacementDeleteError(t("tradeIns.deleteFailed"));
+    } finally {
+      setReplacementDeleteBusy(false);
+    }
+  };
+
   const handleDelete = async (id: string) => {
+    const product = products.find((row) => row.id === id);
+    if (product && openReplacementDelete(product)) return;
     if (!(await confirmAction({ message: t("tradeIns.deleteConfirm") }))) return;
     try {
       const res = await fetch(`/api/products/${id}`, { method: "DELETE" });
@@ -270,6 +334,20 @@ export default function TradeInsPage() {
           { label: t("tradeIns.active"), value: stats.active.toLocaleString("ar-EG"), icon: <CircleCheck size={18} />, tone: "green" },
           { label: t("tradeIns.classified"), value: stats.classified.toLocaleString("ar-EG"), icon: <Tag size={18} />, tone: "purple" },
         ]}
+      />
+
+      <GuardedDeleteDialog
+        open={Boolean(replacementDelete)}
+        title={`إلغاء استبدال الماكينة ${replacementDelete?.label ?? ""}`}
+        subject="هيتم إلغاء الاستبدال بالكامل ورجوع الحالة اللي قبلها."
+        consequences={replacementDelete?.consequences ?? []}
+        confirmLabel="إلغاء الاستبدال"
+        busyLabel="جارٍ الإلغاء…"
+        busy={replacementDeleteBusy}
+        error={replacementDeleteError}
+        placeholder="مثال: الاستبدال اتسجل على الماكينة الغلط"
+        onCancel={() => setReplacementDelete(null)}
+        onConfirm={(reason) => void submitReplacementDelete(reason)}
       />
 
       {/* A replacement always lands in the receiving company's own main

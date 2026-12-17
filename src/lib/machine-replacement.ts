@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { findOrCreateMainWarehouse, type InventoryTx } from "@/lib/stock-movement-helper";
+import type { PrismaTx } from "@/lib/treasury";
 
 /**
  * Why a machine came back to the company instead of staying with the customer.
@@ -327,6 +328,149 @@ export async function replaceMachine(
     },
     { timeout: 20000, maxWait: 10000 }
   );
+}
+
+export class ReplacementDeleteError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status = 409,
+  ) {
+    super(message);
+    this.name = "ReplacementDeleteError";
+  }
+}
+
+/**
+ * Undo one machine replacement, in the same guarded shape as the rest of the
+ * system: a written reason, one audit row, and every effect of the swap put
+ * back. The whole reversal runs in the caller's transaction.
+ *
+ * What it undoes: the trade-in product and its stock, the contract link the
+ * swap moved, the new machine's ownership, and the old machine's return. The
+ * old machine goes back on its contract and to the contract's customer; its
+ * site is left empty on purpose, because the replacement never stored it and
+ * guessing a location would put a machine somewhere it is not.
+ */
+export async function deleteMachineReplacement(
+  tx: PrismaTx,
+  input: { replacementId: string; reason: string },
+) {
+  const replacement = await tx.machineReplacement.findUnique({
+    where: { id: input.replacementId },
+    include: {
+      oldMachine: { select: { id: true, serialNumber: true, currentStatus: true, currentOwnerId: true } },
+      newMachine: { select: { id: true, serialNumber: true, currentStatus: true, currentOwnerId: true } },
+      contract: { select: { id: true, contractNumber: true, customerId: true, status: true } },
+    },
+  });
+  if (!replacement) {
+    throw new ReplacementDeleteError("REPLACEMENT_NOT_FOUND", "سجل الاستبدال غير موجود", 404);
+  }
+
+  const old = replacement.oldMachine;
+  const incoming = replacement.newMachine;
+
+  // The trade-in product is the returned machine as stock. If it has left the
+  // warehouse since, this is not a mistake to undo any more, it is history.
+  const stock = await tx.warehouseInventory.findFirst({
+    where: { warehouseId: replacement.warehouseId, productId: replacement.productId },
+    select: { id: true, quantity: true },
+  });
+  const soldLines = await tx.salesOrderItem.count({ where: { productId: replacement.productId } });
+  if (soldLines > 0) {
+    throw new ReplacementDeleteError(
+      "REPLACEMENT_PRODUCT_USED",
+      "الماكينة المرتجعة اتباعت أو استخدمت في فاتورة، فمش ممكن نلغي الاستبدال. ده بقى سجل مش غلطة.",
+    );
+  }
+  if (!stock || Number(stock.quantity) !== 1) {
+    throw new ReplacementDeleteError(
+      "REPLACEMENT_STOCK_MOVED",
+      "مخزون الماكينة المرتجعة اتغيّر بعد الاستبدال، فمش ممكن نلغي الاستبدال من غير مراجعة.",
+    );
+  }
+
+  // If the machine has moved since the swap, putting it back would overwrite
+  // whatever happened afterwards.
+  if (old.currentOwnerId || old.currentStatus !== "IN_WAREHOUSE") {
+    throw new ReplacementDeleteError(
+      "OLD_MACHINE_MOVED",
+      "الماكينة القديمة اتحركت من المخزن بعد الاستبدال، فمش ممكن نرجّعها تلقائياً. راجع حالتها الأول.",
+    );
+  }
+  if (incoming && incoming.currentStatus !== "SOLD") {
+    throw new ReplacementDeleteError(
+      "NEW_MACHINE_MOVED",
+      "الماكينة الجديدة مش في الحالة اللي سابها بيها الاستبدال، فمش ممكن نلغي الاستبدال تلقائياً.",
+    );
+  }
+
+  // 1. Stock: the returned machine leaves the warehouse again.
+  await tx.warehouseInventory.deleteMany({
+    where: { warehouseId: replacement.warehouseId, productId: replacement.productId },
+  });
+  await tx.stockMovement.deleteMany({
+    where: {
+      warehouseId: replacement.warehouseId,
+      productId: replacement.productId,
+      movementType: "SALE_RETURN_IN",
+    },
+  });
+
+  // 2. The new machine goes back to the warehouse and off the contract.
+  if (incoming) {
+    await tx.contractMachine.deleteMany({
+      where: { machineId: incoming.id, ...(replacement.contractId ? { contractId: replacement.contractId } : {}) },
+    });
+    await tx.machine.update({
+      where: { id: incoming.id },
+      data: { currentOwnerId: null, customerLocationId: null, currentStatus: "IN_WAREHOUSE" },
+    });
+  }
+
+  // 3. The old machine goes back on the contract, to the contract's customer.
+  const contract = replacement.contract;
+  if (contract) {
+    const alreadyLinked = await tx.contractMachine.findUnique({
+      where: { contractId_machineId: { contractId: contract.id, machineId: old.id } },
+      select: { id: true },
+    });
+    if (!alreadyLinked) {
+      await tx.contractMachine.create({ data: { contractId: contract.id, machineId: old.id } });
+    }
+    await tx.machine.update({
+      where: { id: old.id },
+      data: {
+        currentOwnerId: contract.customerId,
+        currentStatus: "SOLD",
+      },
+    });
+  }
+
+  // 4. The lifecycle rows the swap wrote, and the replacement row itself.
+  const swapRows: { id: string; createdAt: Date }[] = await tx.machineOwnerHistory.findMany({
+    where: { machineId: { in: [old.id, ...(incoming ? [incoming.id] : [])] }, transactionType: { in: ["RETURN", "TRANSFER"] } },
+    orderBy: { createdAt: "desc" },
+    take: 4,
+    select: { id: true, createdAt: true },
+  });
+  const swapIds = swapRows
+    .filter((row) => row.createdAt >= new Date(replacement.createdAt.getTime() - 60_000))
+    .map((row) => row.id);
+  if (swapIds.length > 0) {
+    await tx.machineOwnerHistory.deleteMany({ where: { id: { in: swapIds } } });
+  }
+
+  await tx.machineReplacement.delete({ where: { id: replacement.id } });
+  await tx.product.deleteMany({ where: { id: replacement.productId } });
+
+  return {
+    replacementId: replacement.id,
+    oldSerial: old.serialNumber,
+    newSerial: incoming?.serialNumber ?? null,
+    contractNumber: contract?.contractNumber ?? null,
+  };
 }
 
 /**

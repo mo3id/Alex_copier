@@ -15,6 +15,13 @@ import {
 } from "@/lib/services/hr/loan-advance-service";
 import { TreasuryError } from "@/lib/treasury";
 import { errorMessage } from "@/lib/prisma-errors";
+import {
+  readDeleteReason,
+  requireDeleteReason,
+  runGuardedDelete,
+  writeDeleteAudit,
+  guardedDeleteBlocked,
+} from "@/lib/guarded-delete";
 import { ruleWarningResponse } from "@/lib/services/hr/rule-warning-response";
 import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
@@ -230,11 +237,10 @@ async function DELETE__raw(request: Request) {
 
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
-    const reason = (url.searchParams.get("reason") || "").trim();
     if (!id) return NextResponse.json({ error: "id required", code: "ID_REQUIRED" }, { status: 400 });
-    if (reason.length < 3) {
-      return NextResponse.json({ error: "سبب الحذف مطلوب", code: "DELETE_REASON_REQUIRED" }, { status: 400 });
-    }
+    const reasonCheck = requireDeleteReason(readDeleteReason(request));
+    if (!reasonCheck.ok) return reasonCheck.response;
+    const reason = reasonCheck.reason;
 
     const loan = await prisma.employeeLoan.findUnique({
       where: { id },
@@ -250,21 +256,22 @@ async function DELETE__raw(request: Request) {
     const touched = loan.Installments.some((i) => i.status === "PAID" || i.payrollItemId);
     const vouchers = await prisma.treasuryTransaction.count({ where: { loanId: id } });
     if (touched || vouchers > 0) {
-      return NextResponse.json(
-        {
-          error: "القرض ده اتصرف أو اتخصم منه قسط، فمش بيتمسح. استخدم «إلغاء القرض» وهو بيرجّع أثره المالي ويسيبه في السجل.",
-          code: "LOAN_HAS_HISTORY",
-        },
-        { status: 409 },
+      return guardedDeleteBlocked(
+        "القرض ده اتصرف أو اتخصم منه قسط، فمش بيتمسح. استخدم «إلغاء القرض» وهو بيرجّع أثره المالي ويسيبه في السجل.",
+        "LOAN_HAS_HISTORY",
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    await runGuardedDelete(prisma, async (tx) => {
       await tx.loanInstallment.deleteMany({ where: { loanId: id } });
       await tx.employeeLoan.delete({ where: { id } });
-      await tx.approvalLog.create({
-        data: { userId: actor.id, action: "DELETE_LOAN", entityType: "EmployeeLoan", entityId: id, notes: reason },
-      }).catch(() => undefined);
+      await writeDeleteAudit(tx, {
+        userId: actor.id,
+        action: "DELETE_LOAN",
+        entityType: "EmployeeLoan",
+        entityId: id,
+        reason,
+      });
     });
 
     return NextResponse.json({ ok: true, deleted: true });

@@ -4,6 +4,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction } from "@/lib/auth-helpers";
 import { z } from "zod";
+import {
+  readDeleteReason,
+  requireDeleteReason,
+  runGuardedDelete,
+  writeDeleteAudit,
+} from "@/lib/guarded-delete";
 
 const updateSchema = z.object({
   date: z.string().optional(),
@@ -114,18 +120,10 @@ async function DELETE__raw(
     // Deleting a movement removes it from the daily book and from the workshop
     // numbers, so the reason travels with it. The screen sends it in the body;
     // the query string still works for anything that already calls it that way.
-    const url = new URL(request.url);
-    let reason = (url.searchParams.get("reason") || "").trim();
-    if (!reason) {
-      const body = await request.json().catch(() => ({}));
-      reason = String((body as { reason?: string } | null)?.reason || "").trim();
-    }
-    if (reason.length < 3) {
-      return NextResponse.json(
-        { error: "سبب الحذف مطلوب", code: "DELETE_REASON_REQUIRED" },
-        { status: 400 }
-      );
-    }
+    const body = await request.json().catch(() => ({}));
+    const reasonCheck = requireDeleteReason(readDeleteReason(request, body));
+    if (!reasonCheck.ok) return reasonCheck.response;
+    const reason = reasonCheck.reason;
 
     const existing = await prisma.workshopPartMovement.findFirst({
       where: { id, deletedAt: null },
@@ -134,24 +132,19 @@ async function DELETE__raw(
       return NextResponse.json({ error: "Movement not found" }, { status: 404 });
     }
 
-    await prisma.$transaction(async (tx) => {
+    await runGuardedDelete(prisma, async (tx) => {
       await tx.workshopPartMovement.update({
         where: { id },
         data: { deletedAt: new Date(), updatedById: actor.id },
       });
-      await tx.approvalLog
-        .create({
-          data: {
-            userId: actor.id,
-            action: "DELETE_WORKSHOP_MOVEMENT",
-            entityType: "WorkshopPartMovement",
-            entityId: id,
-            notes: existing.receivedAt
-              ? `${reason} (الحركة كانت مؤكدة الاستلام في الورشة)`
-              : reason,
-          },
-        })
-        .catch(() => undefined);
+      await writeDeleteAudit(tx, {
+        userId: actor.id,
+        action: "DELETE_WORKSHOP_MOVEMENT",
+        entityType: "WorkshopPartMovement",
+        entityId: id,
+        reason,
+        details: existing.receivedAt ? "الحركة كانت مؤكدة الاستلام في الورشة" : undefined,
+      });
     });
 
     return NextResponse.json({ success: true, deleted: true });
