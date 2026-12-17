@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth-helpers";
-import { FULL_ACCESS_ROLES, type Role } from "@/lib/permissions";
+import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import {
   getBackgroundTasksEnabled,
   isBackgroundTasksEnabledByEnv,
@@ -10,9 +9,18 @@ import { getNotificationsEnabled, isNotificationsEnabledByEnv, setNotificationsE
 import { getGlobalVatRate, setGlobalVatRate } from "@/lib/vat-settings";
 
 export async function GET() {
-  const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
-  if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  // The settings page's own permission decides this, not the role's name: a
+  // role that has no settings page must not reach the global VAT rate or the
+  // notification and background-task switches.
+  // The settings action decides this, not the role's name: a role with no
+  // settings page must not reach the global VAT rate or the notification and
+  // background-task switches.
+  const user = await requireAction("settings", "view");
+  if (!user) {
+    const authed = await requireAuth();
+    if (!authed) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
+    return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  }
   const [notificationsEnabled, backgroundTasksEnabled, defaultVatRate] = await Promise.all([
     getNotificationsEnabled(),
     getBackgroundTasksEnabled(),
@@ -28,9 +36,12 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
-  if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  const user = await requireAction("settings", "edit");
+  if (!user) {
+    const authed = await requireAuth();
+    if (!authed) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
+    return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  }
   const body = await request.json().catch(() => ({}));
   const hasNotifications = typeof body?.notificationsEnabled === "boolean";
   const hasBackgroundTasks = typeof body?.backgroundTasksEnabled === "boolean";
