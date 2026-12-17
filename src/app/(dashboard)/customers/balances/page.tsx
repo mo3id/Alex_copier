@@ -17,6 +17,7 @@ import { useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import {
   NO_COMPANY_TAB,
+  UNALLOCATED_TAB,
   balanceForCompanyTab,
   countCustomersByCompanyTab,
   customerCompanyIds,
@@ -37,6 +38,10 @@ interface Customer {
   createdAt: string;
   ledgers?: { balance: number; companyId?: string | null }[];
   payments?: { id: string; amount: number; paymentDate: string }[];
+  /** Per-company balances from the movements — the same source the statement uses. */
+  companyBalances?: { companyId: string | null; balance: number }[];
+  /** Debt the movements do not attribute to any company. */
+  unallocatedBalance?: number;
 }
 
 const TYPE_LABELS: Record<string, string> = { INDIVIDUAL: "فرد", COMPANY: "شركة" };
@@ -75,7 +80,7 @@ export default function CustomerBalancesPage() {
   const fetchCustomers = async () => {
     try {
       const [customersRes, companiesRes] = await Promise.all([
-        fetch("/api/customers?include=ledgers,payments"),
+        fetch("/api/customers?include=ledgers,payments,companyBalances"),
         fetch("/api/companies"),
       ]);
       const [customersData, companiesData] = await Promise.all([
@@ -105,6 +110,7 @@ export default function CustomerBalancesPage() {
       "",
       ...activeCompanies.map((company) => company.id),
       ...(customers.some((customer) => customerCompanyIds(customer).length === 0) ? [NO_COMPANY_TAB] : []),
+      ...(customers.some((customer) => Math.abs(customer.unallocatedBalance ?? 0) > 0.005) ? [UNALLOCATED_TAB] : []),
     ],
     [activeCompanies, customers],
   );
@@ -158,7 +164,9 @@ export default function CustomerBalancesPage() {
     ? t("customers.allCustomers")
     : companyTab === NO_COMPANY_TAB
       ? t("customers.noCompany")
-      : companyNames.get(companyTab) || companyTab;
+      : companyTab === UNALLOCATED_TAB
+        ? "رصيد غير موزّع"
+        : companyNames.get(companyTab) || companyTab;
 
   const hasActiveFilters = search !== "" || typeFilter !== "" || balanceFilter !== "" || companyTab !== "";
 
@@ -323,6 +331,18 @@ export default function CustomerBalancesPage() {
                 {company.nameAr || company.name} <span className="ms-1 text-xs opacity-80">({tabCounts[company.id] ?? 0})</span>
               </button>
             ))}
+            {(tabCounts[UNALLOCATED_TAB] ?? 0) > 0 || companyTab === UNALLOCATED_TAB ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={companyTab === UNALLOCATED_TAB}
+                onClick={() => selectCompanyTab(UNALLOCATED_TAB)}
+                title="مديونية مسجّلة على العميل ولم تُنسب إلى شركة"
+                className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === UNALLOCATED_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
+              >
+                رصيد غير موزّع <span className="ms-1 text-xs opacity-80">({tabCounts[UNALLOCATED_TAB] ?? 0})</span>
+              </button>
+            ) : null}
             {(tabCounts[NO_COMPANY_TAB] ?? 0) > 0 || companyTab === NO_COMPANY_TAB ? (
               <button
                 type="button"
