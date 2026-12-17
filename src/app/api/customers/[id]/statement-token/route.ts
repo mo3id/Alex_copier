@@ -31,7 +31,7 @@ async function POST__raw(
       expiresAt: issued.statementTokenExpiresAt.toISOString(),
     });
   } catch {
-    return NextResponse.json({ error: "Failed to generate statement link", code: "FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر إنشاء رابط كشف الحساب. أعد المحاولة.", code: "STATEMENT_LINK_FAILED" }, { status: 500 });
   }
 }
 

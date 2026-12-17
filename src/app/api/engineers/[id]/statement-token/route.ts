@@ -38,7 +38,7 @@ async function POST__raw(
     });
   } catch {
     return NextResponse.json(
-      { error: "Failed to generate statement link", code: "FAILED" },
+      { error: "تعذر إنشاء رابط كشف الحساب. أعد المحاولة.", code: "STATEMENT_LINK_FAILED" },
       { status: 500 },
     );
   }

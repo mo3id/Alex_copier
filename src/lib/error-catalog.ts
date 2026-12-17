@@ -183,6 +183,7 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   // ---- Generic CRUD messages used by many routes ----
   CREATE_FAILED: { ar: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", en: "Could not create the record. Nothing was saved.", status: 500 },
   UPDATE_FAILED: { ar: "تعذر التعديل. لم يتم حفظ أي تغييرات.", en: "Could not update the record. No changes were saved.", status: 500 },
+  STATEMENT_LINK_FAILED: { ar: "تعذر إنشاء رابط كشف الحساب. أعد المحاولة.", en: "Could not create the statement link. Please retry.", status: 500 },
   DELETE_FAILED: { ar: "تعذر الحذف. السجل ما زال موجوداً.", en: "Could not delete the record. It still exists.", status: 500 },
   FETCH_FAILED: { ar: "تعذر تحميل البيانات. أعد المحاولة.", en: "Could not load the data. Please retry.", status: 500 },
 };
