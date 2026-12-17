@@ -48,7 +48,7 @@ async function GET__raw(request: Request) {
     });
     return NextResponse.json(expenses);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch expenses" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -68,7 +68,7 @@ async function POST__raw(request: Request) {
     const amount = Number(body.amount);
 
     if (!companyId || !category || !description || !Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: "Invalid expense data" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
@@ -143,7 +143,7 @@ async function POST__raw(request: Request) {
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
-    return NextResponse.json({ error: "Failed to create expense" }, { status: traceError("[expenses:POST] create failed", error) });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: traceError("[expenses:POST] create failed", error) });
   }
 }
 

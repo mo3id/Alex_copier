@@ -25,7 +25,7 @@ async function GET__raw() {
     const actor = await requireAuth();
     if (!actor) {
       return NextResponse.json(
-        { error: "Unauthorized", code: "UNAUTHORIZED" },
+        { error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" },
         { status: 401 }
       );
     }
@@ -49,7 +49,7 @@ async function GET__raw() {
       },
     });
   } catch {
-    return NextResponse.json({ error: "Failed to fetch engineers" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

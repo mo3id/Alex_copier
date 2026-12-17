@@ -31,7 +31,7 @@ async function POST__raw(
       expiresAt: issued.statementTokenExpiresAt.toISOString(),
     });
   } catch {
-    return NextResponse.json({ error: "Failed to generate statement link", code: "FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

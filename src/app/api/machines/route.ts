@@ -192,7 +192,7 @@ async function GET__raw(request?: Request) {
       stats: { total: all, sold, rented, inWarehouse, underMaintenance, scrapped },
     });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch machines" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -275,7 +275,7 @@ async function POST__raw(request: Request) {
         { status: 409 },
       );
     }
-    return NextResponse.json({ error: "Failed to create machine" }, { status: traceError("[machines:POST] create failed", error) });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: traceError("[machines:POST] create failed", error) });
   }
 }
 

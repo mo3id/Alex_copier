@@ -22,7 +22,7 @@ async function GET__raw(request: Request) {
     const requestedCompanyId = new URL(request.url).searchParams.get("companyId");
     const actor = user as CompanyScopedActor;
     if (requestedCompanyId && !canActInTreasuryCompany(actor, requestedCompanyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     const allowedCompanyIds = requestedCompanyId ? [requestedCompanyId] : reportCompanyIds(actor);
     const cycles = await prisma.investorDistributionCycle.findMany({
@@ -46,7 +46,7 @@ async function GET__raw(request: Request) {
     });
     return NextResponse.json(cycles);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch distribution cycles" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -73,7 +73,7 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
     }
     if (!canActInTreasuryCompany(actor as CompanyScopedActor, companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     if (!Number.isFinite(totalProfit) || totalProfit <= 0) {
       return NextResponse.json(
@@ -173,7 +173,7 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json({ ...cycle, unallocatedProfit }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to create distribution cycle" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

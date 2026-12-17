@@ -212,7 +212,7 @@ async function PUT__raw(
       return NextResponse.json({ error: "الكمية يجب أن تكون عددًا صحيحًا غير سالب", code: "INVALID_QUANTITY" }, { status: 400 });
     }
     console.error("[products] PUT failed:", error);
-    return NextResponse.json({ error: "Failed to update product", code: "UPDATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -263,7 +263,7 @@ async function DELETE__raw(
     return NextResponse.json({ message: "Product deleted", archived: false });
   } catch (error) {
     console.error("[products] DELETE failed:", error);
-    return NextResponse.json({ error: "Failed to delete product", code: "DELETE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

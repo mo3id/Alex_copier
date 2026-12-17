@@ -62,13 +62,13 @@ async function GET__raw(
       where: { id },
       include: { supplier: true, company: true, items: { include: { product: true } } },
     });
-    if (!po) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!po) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     if (!canActOnCompany(user as CompanyScopedActor, po.companyId)) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     return NextResponse.json(po);
   } catch {
-    return NextResponse.json({ error: "Failed" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 
@@ -87,7 +87,7 @@ async function PUT__raw(
       where: { id },
       select: { id: true, companyId: true, supplierId: true, invoiceNumber: true, status: true, total: true, discountType: true, discountValue: true, shippingCost: true, shippingTreasuryId: true, paymentTreasuryId: true, discountAmount: true, orderDate: true, paymentMethod: true, paymentStatus: true, paidAmount: true, items: { select: { productId: true, quantity: true, unitPrice: true } } },
     });
-    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
 
     const body = await request.json();
     const { items, paymentMethod: rawPaymentMethod, paidAmount: rawPaidAmount, ...data } = body;
@@ -352,7 +352,7 @@ async function PUT__raw(
     if (error instanceof Error && error.message.startsWith("INSUFFICIENT_STOCK")) {
       return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لهذا التعديل — لا يسمح بتعديل سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }
-    return NextResponse.json({ error: "Failed to update purchase order" }, { status: traceError("[purchases:PUT] update failed", error) });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[purchases:PUT] update failed", error) });
   }
 }
 
@@ -368,7 +368,7 @@ async function DELETE__raw(
     }
     const { id } = await params;
     const existing = await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, status: true } });
-    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     await prisma.$transaction(async (tx) => {
       if (existing.status === "RECEIVED") {
         await reversePurchaseFromStock(tx, id);
@@ -382,7 +382,7 @@ async function DELETE__raw(
     return NextResponse.json({ message: "Deleted" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
@@ -390,7 +390,7 @@ async function DELETE__raw(
     if (error instanceof Error && error.message.startsWith("INSUFFICIENT_STOCK")) {
       return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لهذا التعديل — لا يسمح بتعديل سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }
-    return NextResponse.json({ error: "Failed" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

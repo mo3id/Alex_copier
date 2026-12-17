@@ -66,7 +66,7 @@ async function GET__raw(
       transactions: decorateTransactions(book.transactions, userName),
     });
   } catch {
-    return NextResponse.json({ error: "Failed to fetch day details" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

@@ -74,7 +74,7 @@ async function GET__raw() {
     });
     return NextResponse.json(enriched);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch investors" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -102,7 +102,7 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
     }
     if (!canActInTreasuryCompany(actor as CompanyScopedActor, companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     // ownershipPct optional; if present must be a valid non-negative number
@@ -170,7 +170,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json(warnings.length ? { ...investor, warnings } : investor, { status: 201 });
   } catch (error) {
     console.error("[investors] POST failed:", error);
-    return NextResponse.json({ error: "Failed to create investor" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

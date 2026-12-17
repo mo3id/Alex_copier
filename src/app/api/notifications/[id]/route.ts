@@ -11,7 +11,7 @@ async function PATCH__raw(
   try {
     const user = await requireAuth();
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
     const { id } = await params;
@@ -23,12 +23,12 @@ async function PATCH__raw(
     });
 
     if (!notification || notification.userId !== user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const updated = await markNotificationAsRead(id, user.id);
     if (shouldMarkRead && !updated) {
-      return NextResponse.json({ error: "Notification not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     if (!shouldMarkRead) {
@@ -45,7 +45,7 @@ async function PATCH__raw(
       }),
     });
   } catch {
-    return NextResponse.json({ error: "Failed to update notification" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 

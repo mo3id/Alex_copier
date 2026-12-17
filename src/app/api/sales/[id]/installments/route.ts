@@ -152,7 +152,7 @@ async function POST__raw(
     }
     console.error("Installment payment error:", error);
     return NextResponse.json(
-      { error: "Failed to record installment payment" },
+      { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" },
       { status: 500 }
     );
   }

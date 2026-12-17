@@ -10,7 +10,7 @@ async function POST__raw(
   try {
     const actor = await requireAction("workshop", "edit");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -18,7 +18,7 @@ async function POST__raw(
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      return NextResponse.json({ error: "Movement not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     const movement = await prisma.workshopPartMovement.update({
@@ -39,7 +39,7 @@ async function POST__raw(
 
     return NextResponse.json(movement);
   } catch {
-    return NextResponse.json({ error: "Failed to confirm receipt" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

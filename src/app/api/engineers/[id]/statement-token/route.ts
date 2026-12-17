@@ -38,7 +38,7 @@ async function POST__raw(
     });
   } catch {
     return NextResponse.json(
-      { error: "Failed to generate statement link", code: "FAILED" },
+      { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" },
       { status: 500 },
     );
   }

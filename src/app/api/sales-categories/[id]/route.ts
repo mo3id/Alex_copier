@@ -16,7 +16,7 @@ async function PUT__raw(
     }
     const { id } = await params;
     const existing = await prisma.salesCategory.findUnique({ where: { id }, select: { id: true } });
-    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
 
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -31,7 +31,7 @@ async function PUT__raw(
     });
     return NextResponse.json(category);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to update sales category" }, { status: traceError("[sales-categories:PUT] update failed", error) });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[sales-categories:PUT] update failed", error) });
   }
 }
 
@@ -47,14 +47,14 @@ async function DELETE__raw(
     }
     const { id } = await params;
     const existing = await prisma.salesCategory.findUnique({ where: { id }, select: { id: true } });
-    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     await prisma.salesCategory.delete({ where: { id } });
     return NextResponse.json({ message: "Deleted" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
-    return NextResponse.json({ error: "Failed" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

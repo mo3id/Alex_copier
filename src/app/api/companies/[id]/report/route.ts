@@ -46,7 +46,7 @@ async function GET__raw(
       select: { id: true, name: true, nameAr: true },
     });
     if (!company) {
-      return NextResponse.json({ error: "Company not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     // The report exposes salaries, so reading another company's numbers is not
@@ -822,7 +822,7 @@ async function GET__raw(
     });
   } catch (error) {
     console.error("[companies/report] GET failed:", error);
-    return NextResponse.json({ error: "Failed to fetch company report" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

@@ -156,7 +156,7 @@ async function GET__raw(request: Request) {
       categories,
     });
   } catch {
-    return NextResponse.json({ error: "Failed to fetch workshop daily book" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -321,7 +321,7 @@ async function POST__raw(request: Request) {
       { status: 201 },
     );
   } catch {
-    return NextResponse.json({ error: "Failed to add transaction" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

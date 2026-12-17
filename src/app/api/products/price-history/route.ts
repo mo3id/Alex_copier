@@ -14,14 +14,14 @@ export interface ProductPriceHistory {
 async function POST__raw(request: Request) {
   try {
     const user = await requireAuth();
-    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
 
     const body = await request.json().catch(() => null);
     const productIds = Array.isArray(body?.productIds)
       ? (body.productIds as unknown[]).filter((id): id is string => typeof id === "string" && Boolean(id))
       : [];
     if (productIds.length === 0) {
-      return NextResponse.json({ error: "Missing productIds" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const [productRows, saleRows, purchaseRows] = await Promise.all([
@@ -90,7 +90,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json({ prices });
   } catch (error) {
     console.error("Price history POST error:", error);
-    return NextResponse.json({ error: "Failed to load price history" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

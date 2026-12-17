@@ -77,18 +77,18 @@ async function GET__raw(
     });
 
     if (!sale) {
-      return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     // A direct link to another company's invoice is still a read of that
     // company's money. The list is filtered by company; the record path has to
     // answer the same question, or the id in the URL is the whole guard.
     if (!canActOnCompany(user as CompanyScopedActor, sale.companyId)) {
-      return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     return NextResponse.json(sale);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch sales order" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -517,7 +517,7 @@ async function DELETE__raw(
   try {
     const actor = await requireAction("sales", "delete");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -542,10 +542,10 @@ async function DELETE__raw(
     });
 
     if (!existing) {
-      return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActOnCompany(actor as CompanyScopedActor, existing.companyId)) {
-      return NextResponse.json({ error: "Sales order not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     // Check if there are approved/completed returns - block deletion

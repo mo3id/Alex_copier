@@ -101,7 +101,7 @@ async function POST__raw(request: Request) {
       openingBalanceForNextDay: bookBalance,
     });
   } catch {
-    return NextResponse.json({ error: "Failed to close day" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

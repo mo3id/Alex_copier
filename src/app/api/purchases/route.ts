@@ -33,7 +33,7 @@ async function GET__raw(request?: Request) {
     return NextResponse.json(feed);
   } catch (error) {
     return NextResponse.json(
-      { error: "Failed to fetch purchases" },
+      { error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" },
       { status: traceError("[purchases:GET] fetch failed", error) }
     );
   }
@@ -356,7 +356,7 @@ async function POST__raw(request: Request) {
         return NextResponse.json({ error: "تعذر توليد رقم أمر شراء فريد، يرجى المحاولة مرة أخرى", code: "DUPLICATE_ORDER_NUMBER" }, { status: 409 });
       }
     }
-    return NextResponse.json({ error: "Failed to create purchase order" }, { status: traceError("[purchases:POST] create failed", error) });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: traceError("[purchases:POST] create failed", error) });
   }
 }
 

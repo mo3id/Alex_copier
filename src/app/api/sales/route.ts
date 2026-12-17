@@ -112,7 +112,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(data);
   } catch (error) {
     console.error("Sales GET error:", error);
-    return NextResponse.json({ error: "Failed to fetch sales" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

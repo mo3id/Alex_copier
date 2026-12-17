@@ -45,7 +45,7 @@ async function GET__raw() {
   } catch (error) {
     console.error("GET /api/permissions/me failed", error);
     return NextResponse.json(
-      { error: "Failed to fetch permissions" },
+      { error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" },
       { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }

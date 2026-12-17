@@ -7,7 +7,7 @@ async function GET__raw() {
   try {
     const user = await requirePageAccess("workshop");
     if (!user) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const where = { deletedAt: null };
@@ -28,7 +28,7 @@ async function GET__raw() {
       pendingReceipt,
     });
   } catch {
-    return NextResponse.json({ error: "Failed to fetch stats" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

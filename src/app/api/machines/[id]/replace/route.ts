@@ -26,7 +26,7 @@ async function GET__raw(
   try {
     const user = await requireAction("machines", "view");
     if (!user) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     const { id } = await params;
 
@@ -132,7 +132,7 @@ async function POST__raw(
   try {
     const actor = await requireAction("machines", "edit");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     const { id } = await params;
     const body = (await request.json()) as Record<string, unknown>;

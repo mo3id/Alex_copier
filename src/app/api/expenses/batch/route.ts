@@ -162,7 +162,7 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     return NextResponse.json(
-      { error: "Failed to create expenses" },
+      { error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" },
       { status: traceError("[expenses:batch] create failed", error) }
     );
   }

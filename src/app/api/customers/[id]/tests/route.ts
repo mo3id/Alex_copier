@@ -98,7 +98,7 @@ async function GET__raw(
     });
     return NextResponse.json(tests);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch tests" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -279,10 +279,10 @@ async function POST__raw(
     } catch {
       // Avoid orphan images on Cloudinary if the DB write fails.
       if (publicId) await deleteCopierTestImage(publicId);
-      return NextResponse.json({ error: "Failed to create test" }, { status: 500 });
+      return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
     }
   } catch {
-    return NextResponse.json({ error: "Failed to create test" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

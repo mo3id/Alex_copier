@@ -53,7 +53,7 @@ async function PUT__raw(
     });
     return NextResponse.json(updated);
   } catch {
-    return NextResponse.json({ error: "Failed to update category" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -101,7 +101,7 @@ async function DELETE__raw(
     await prisma.expenseCategory.delete({ where: { id } });
     return NextResponse.json({ ok: true, id });
   } catch {
-    return NextResponse.json({ error: "Failed to delete category" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

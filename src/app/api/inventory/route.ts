@@ -196,7 +196,7 @@ async function GET__raw(request: Request) {
       products,
     });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch inventory" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -285,7 +285,7 @@ async function POST__raw(request: Request) {
         { status: 409 },
       );
     }
-    return NextResponse.json({ error: "Failed to create stock movement" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -311,7 +311,7 @@ async function DELETE__raw(request: Request) {
       return NextResponse.json({ error: "صف المخزون غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActOnCompany(actor as CompanyScopedActor, row.warehouse.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     await prisma.warehouseInventory.delete({ where: { id } });
     return NextResponse.json({ ok: true, deleted: true });

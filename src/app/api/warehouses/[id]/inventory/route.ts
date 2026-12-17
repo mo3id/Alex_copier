@@ -16,7 +16,7 @@ async function GET__raw(_request: Request, { params }: { params: Promise<{ id: s
 
     const { id } = await params;
     const warehouse = await prisma.warehouse.findUnique({ where: { id }, select: { id: true, name: true } });
-    if (!warehouse) return NextResponse.json({ error: "Warehouse not found" }, { status: 404 });
+    if (!warehouse) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
 
     const [inventory, movements, totalMovements] = await Promise.all([
       prisma.warehouseInventory.findMany({
@@ -36,7 +36,7 @@ async function GET__raw(_request: Request, { params }: { params: Promise<{ id: s
     return NextResponse.json({ warehouse, inventory, movements, totalMovements });
   } catch (e) {
     console.error("Failed to fetch warehouse inventory:", e);
-    return NextResponse.json({ error: "Failed to fetch warehouse inventory" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

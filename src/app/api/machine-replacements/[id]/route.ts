@@ -27,7 +27,7 @@ async function DELETE__raw(
 ) {
   const actor = await requireAction("tradeIns", "delete");
   if (!actor) {
-    return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
   }
 
   try {

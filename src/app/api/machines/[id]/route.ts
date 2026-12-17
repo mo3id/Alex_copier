@@ -47,12 +47,12 @@ async function GET__raw(
     });
 
     if (!machine) {
-      return NextResponse.json({ error: "Machine not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     return NextResponse.json(machine);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch machine" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -118,7 +118,7 @@ async function PUT__raw(
         { status: 409 },
       );
     }
-    return NextResponse.json({ error: "Failed to update machine" }, { status: traceError("[machines:PUT] update failed", error) });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[machines:PUT] update failed", error) });
   }
 }
 

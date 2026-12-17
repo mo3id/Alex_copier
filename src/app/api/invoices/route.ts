@@ -29,7 +29,7 @@ async function GET__raw(request: Request) {
   try {
     const authed = await requireAuth();
     if (!authed) {
-      return NextResponse.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401 });
+      return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
     const { searchParams } = new URL(request.url);
@@ -41,10 +41,10 @@ async function GET__raw(request: Request) {
       // without the finance page is still refused, and the rest get a 400.
       const financeUser = await requirePageAccess("finance");
       if (!financeUser) {
-        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+        return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
       }
       return NextResponse.json(
-        { error: "Unsupported document type", code: "INVALID_DOCUMENT_TYPE" },
+        { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "INVALID_DOCUMENT_TYPE" },
         { status: 400 }
       );
     }
@@ -53,10 +53,10 @@ async function GET__raw(request: Request) {
     // is still looked up inside the reader's company below.
     const user = await requireAnyPage("finance", ownerPage);
     if (!user) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     if (!id) {
-      return NextResponse.json({ error: "type and id are required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const format = searchParams.get("format") || "invoice";
@@ -81,7 +81,7 @@ async function GET__raw(request: Request) {
         },
       });
       if (!order) {
-        return NextResponse.json({ error: "Order not found" }, { status: 404 });
+        return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
       }
 
       const items = order.items.map((item) => ({
@@ -172,7 +172,7 @@ async function GET__raw(request: Request) {
         },
       });
       if (!order) {
-        return NextResponse.json({ error: "Order not found" }, { status: 404 });
+        return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
       }
 
       const items = order.items.map((item) => ({
@@ -239,7 +239,7 @@ async function GET__raw(request: Request) {
         },
       });
       if (!contract) {
-        return NextResponse.json({ error: "Contract not found" }, { status: 404 });
+        return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
       }
 
       const machineNames = contract.machines
@@ -305,7 +305,7 @@ async function GET__raw(request: Request) {
         },
       });
       if (!ret) {
-        return NextResponse.json({ error: "Return not found" }, { status: 404 });
+        return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
       }
 
       const items = ret.product
@@ -343,7 +343,7 @@ async function GET__raw(request: Request) {
     }
 
     if (!invoiceData) {
-      return NextResponse.json({ error: "Invalid type" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     invoiceData.lang = lang;
@@ -365,7 +365,7 @@ async function GET__raw(request: Request) {
     });
   } catch (error) {
     console.error("Failed to generate invoice:", error);
-    return NextResponse.json({ error: "Failed to generate invoice" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

@@ -41,7 +41,7 @@ async function GET__raw() {
     return NextResponse.json(products);
   } catch (error) {
     console.error("GET /api/machines/product-options failed", error);
-    return NextResponse.json({ error: "Failed to fetch products" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

@@ -15,7 +15,7 @@ async function GET__raw() {
   try {
     const user = await requireAuth();
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401 });
+      return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
     const stamp = await getPermissionStamp();
@@ -25,7 +25,7 @@ async function GET__raw() {
     );
   } catch (error) {
     console.error("GET /api/permissions/stamp failed", error);
-    return NextResponse.json({ error: "Failed to read stamp" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

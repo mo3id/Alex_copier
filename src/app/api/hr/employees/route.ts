@@ -74,7 +74,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(employees);
   } catch (error) {
     console.error("GET /api/hr/employees error:", error);
-    return NextResponse.json({ error: "Failed to fetch employees" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -129,7 +129,7 @@ async function POST__raw(request: Request) {
     const normalizedCode = normalizeDigits(String(code).trim());
     if (!isValidEmployeeCode(normalizedCode)) {
       return NextResponse.json(
-        { error: "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)", code: "INVALID_EMPLOYEE_CODE" },
+        { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "INVALID_EMPLOYEE_CODE" },
         { status: 400 }
       );
     }
@@ -187,7 +187,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json(employee, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/employees error:", error);
-    return NextResponse.json({ error: "Failed to create employee" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

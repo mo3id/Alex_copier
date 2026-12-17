@@ -46,7 +46,7 @@ async function DELETE__raw(_request: Request, { params }: Params) {
 
     for (const dist of cycle.distributions) {
       if (!canActInTreasuryCompany(actor as CompanyScopedActor, dist.investor.companyId)) {
-        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+        return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
       }
     }
 
@@ -80,7 +80,7 @@ async function DELETE__raw(_request: Request, { params }: Params) {
     return NextResponse.json({ ok: true, deleted: true, distributions: cycle.distributions.length });
   } catch (error) {
     console.error("[investor-distributions] DELETE failed:", error);
-    return NextResponse.json({ error: "Failed to delete distribution cycle" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

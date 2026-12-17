@@ -57,7 +57,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(leaves);
   } catch (error) {
     console.error("GET /api/hr/leaves error:", error);
-    return NextResponse.json({ error: "Failed to fetch leaves" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -76,7 +76,7 @@ async function POST__raw(request: Request) {
     const { employeeId, category, startDate: startStr, endDate: endStr, reason } = body;
 
     if (!employeeId || !startStr || !endStr) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     // The employee must be one the actor may act for.
@@ -134,7 +134,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json(leaveRequest, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/leaves error:", error);
-    return NextResponse.json({ error: "Failed to create leave request" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -153,7 +153,7 @@ async function PATCH__raw(request: Request) {
     const { id, action, rejectReason } = body;
 
     if (!id || !["approve", "reject"].includes(action)) {
-      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const leaveRequest = await prisma.leaveRequest.findUnique({
@@ -226,7 +226,7 @@ async function PATCH__raw(request: Request) {
     return NextResponse.json(updated);
   } catch (error) {
     console.error("PATCH /api/hr/leaves error:", error);
-    return NextResponse.json({ error: "Failed to update leave request" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -242,7 +242,7 @@ async function DELETE__raw(request: Request) {
     }
     const { id } = await request.json();
     if (typeof id !== "string" || !id) {
-      return NextResponse.json({ error: "Leave request id is required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
     const leave = await prisma.leaveRequest.findUnique({
       where: { id },
@@ -291,7 +291,7 @@ async function DELETE__raw(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/hr/leaves error:", error);
-    return NextResponse.json({ error: "Failed to delete leave request" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

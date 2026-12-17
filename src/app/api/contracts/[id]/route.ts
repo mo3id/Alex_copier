@@ -32,15 +32,15 @@ async function GET__raw(
     });
 
     if (!contract) {
-      return NextResponse.json({ error: "Contract not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActOnCompany(user as CompanyScopedActor, contract.companyId)) {
-      return NextResponse.json({ error: "Contract not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     return NextResponse.json(contract);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch contract" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -97,7 +97,7 @@ async function PUT__raw(
     if (endDate !== undefined) updateData.endDate = new Date(endDate);
     if (value !== undefined) updateData.value = Number(value);
     if (value !== undefined && (!Number.isFinite(Number(value)) || Number(value) < 0)) {
-      return NextResponse.json({ error: "Invalid contract value", code: "INVALID_CONTRACT_VALUE" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "INVALID_CONTRACT_VALUE" }, { status: 400 });
     }
     // Cash collections are represented by linked treasury vouchers. Never
     // overwrite their aggregate from a form value during contract edits.
@@ -192,9 +192,9 @@ async function PUT__raw(
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Contract not found", code: "NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
-    return NextResponse.json({ error: "Failed to update contract" }, { status: traceError("[contracts:PUT] update failed", error) });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[contracts:PUT] update failed", error) });
   }
 }
 
@@ -227,7 +227,7 @@ async function DELETE__raw(
     return NextResponse.json({ message: "Contract deleted" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Contract not found", code: "NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });

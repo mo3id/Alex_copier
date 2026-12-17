@@ -82,7 +82,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(products);
   } catch (error) {
     console.error("[products] GET failed:", error);
-    return NextResponse.json({ error: "Failed to fetch products", code: "FETCH_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -217,7 +217,7 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "الكمية يجب أن تكون عددًا صحيحًا غير سالب", code: "INVALID_QUANTITY" }, { status: 400 });
     }
     console.error("[products] POST failed:", error);
-    return NextResponse.json({ error: "Failed to create product", code: "CREATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

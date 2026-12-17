@@ -25,7 +25,7 @@ async function GET__raw(request: Request) {
     const companyId = resolveCompanyId(actor, searchParams.get("companyId"));
 
     if (!companyId) {
-      return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const [settings, mappingValidation, companyAccounts] = await Promise.all([
@@ -64,7 +64,7 @@ async function PUT__raw(request: Request) {
     const companyId = resolveCompanyId(actor, body.companyId);
 
     if (!companyId) {
-      return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const updated = await updateCompanyHrSettings(companyId, body);

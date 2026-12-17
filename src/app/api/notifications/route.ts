@@ -54,7 +54,7 @@ async function GET__raw(request: Request) {
     const user = await requireAuth();
     if (!user) {
       return NextResponse.json(
-        { error: "Unauthorized", code: "UNAUTHORIZED" },
+        { error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" },
         { status: 401 },
       );
     }
@@ -86,7 +86,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("[notifications] GET failed:", error);
-    return NextResponse.json({ error: "Failed to fetch notifications" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -94,7 +94,7 @@ async function POST__raw(request: Request) {
   try {
     const user = await requireAuth();
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
     const body = await request.json();
@@ -108,7 +108,7 @@ async function POST__raw(request: Request) {
       );
 
     if (!isAllowed) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     if (!(await getNotificationsEnabled())) {
@@ -143,7 +143,7 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: error.issues[0]?.message ?? "Invalid notification payload" }, { status: 400 });
     }
 
-    return NextResponse.json({ error: "Failed to create notification" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -151,7 +151,7 @@ async function PATCH__raw(request: Request) {
   try {
     const user = await requireAuth();
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
     const body = await request.json();
@@ -164,9 +164,9 @@ async function PATCH__raw(request: Request) {
       });
     }
 
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
   } catch {
-    return NextResponse.json({ error: "Failed to update notifications" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 

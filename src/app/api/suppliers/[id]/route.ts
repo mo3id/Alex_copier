@@ -61,7 +61,7 @@ async function GET__raw(
     });
 
     if (!supplier) {
-      return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     const reversedIds = new Set(
@@ -111,7 +111,7 @@ async function GET__raw(
       lastPaymentAmount: lastPayment ? lastPayment.amount : 0,
     });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch supplier" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -136,7 +136,7 @@ async function PUT__raw(
 
     return NextResponse.json(supplier);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to update supplier" }, { status: traceError("[suppliers:PUT] update failed", error) });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[suppliers:PUT] update failed", error) });
   }
 }
 
@@ -158,7 +158,7 @@ async function DELETE__raw(
     });
 
     if (!existing) {
-      return NextResponse.json({ error: "Supplier not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     // Only references that still carry an effect block a hard delete. A fully
@@ -186,7 +186,7 @@ async function DELETE__raw(
     return NextResponse.json({ message: "تم حذف المورد", archived: false });
   } catch (error) {
     console.error("Failed to delete supplier:", error);
-    return NextResponse.json({ error: "Failed to delete supplier" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

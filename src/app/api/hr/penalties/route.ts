@@ -72,7 +72,7 @@ async function POST__raw(request: Request) {
     const body = await request.json();
 
     if (!body.employeeId || !body.title || !body.targetMonth || !body.targetYear || !body.reason) {
-      return NextResponse.json({ error: "Missing required penalty fields" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     // The penalty belongs to the employee, so the employee's company is the
@@ -125,7 +125,7 @@ async function PATCH__raw(request: Request) {
     const body = await request.json();
     const { id, action, reason } = body;
 
-    if (!id || !action) return NextResponse.json({ error: "id and action required" }, { status: 400 });
+    if (!id || !action) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
 
     const scoped = await scopedRecord(actor, "الجزاء", () => prisma.employeePenalty.findUnique({ where: { id } }));
     if ("response" in scoped) return scoped.response;
@@ -136,7 +136,7 @@ async function PATCH__raw(request: Request) {
     } else if (action === "reject" || action === "cancel") {
       result = await rejectPenalty(id, actor.id, reason);
     } else {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     return NextResponse.json(result);
@@ -159,7 +159,7 @@ async function DELETE__raw(request: Request) {
 
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "id required", code: "ID_REQUIRED" }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "ID_REQUIRED" }, { status: 400 });
     const reasonCheck = requireDeleteReason(readDeleteReason(request));
     if (!reasonCheck.ok) return reasonCheck.response;
     const reason = reasonCheck.reason;

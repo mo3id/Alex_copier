@@ -47,7 +47,7 @@ async function POST__raw(
     return NextResponse.json(location, { status: 201 });
   } catch (error) {
     console.error("[customer-locations] POST failed:", error);
-    return NextResponse.json({ error: "Failed to create location", code: "CREATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

@@ -53,7 +53,7 @@ async function GET__raw() {
     );
   } catch (error) {
     console.error("GET /api/roles failed", error);
-    return NextResponse.json({ error: "Failed to fetch roles", code: "FETCH_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -68,15 +68,14 @@ async function POST__raw(request: Request) {
 
     if (!name) {
       return NextResponse.json(
-        { error: "Role name is required", code: "ROLE_NAME_REQUIRED" },
+        { error: "اكتب اسم الدور الأول.", code: "ROLE_NAME_REQUIRED" },
         { status: 400 }
       );
     }
     if (!KEY_REGEX.test(key)) {
       return NextResponse.json(
         {
-          error: "Role key must be lowercase letters, digits and underscores",
-          code: "ROLE_KEY_INVALID",
+          error: "مفتاح الدور غير صالح — استخدم حروفاً إنجليزية وأرقاماً.", code: "ROLE_KEY_INVALID",
         },
         { status: 400 }
       );
@@ -85,7 +84,7 @@ async function POST__raw(request: Request) {
     const existing = await prisma.role.findUnique({ where: { key } });
     if (existing) {
       return NextResponse.json(
-        { error: "Role key already taken", code: "ROLE_KEY_TAKEN" },
+        { error: "فيه دور تاني بنفس المفتاح. اختر مفتاحاً مختلفاً.", code: "ROLE_KEY_TAKEN" },
         { status: 409 }
       );
     }
@@ -129,7 +128,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json({ id: role.id, key: role.key, name: role.name }, { status: 201 });
   } catch (error) {
     console.error("POST /api/roles failed", error);
-    return NextResponse.json({ error: "Failed to create role", code: "CREATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

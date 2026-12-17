@@ -52,7 +52,7 @@ function syncFailure(error: unknown) {
     );
   }
   return NextResponse.json(
-    { error: "Failed to update payment" },
+    { error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" },
     { status: traceError("[customer-payments:PUT] failed", error) },
   );
 }
@@ -370,7 +370,7 @@ async function DELETE__raw(
       );
     }
     return NextResponse.json(
-      { error: "Failed to delete payment" },
+      { error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" },
       { status: traceError("[customer-payments:DELETE] failed", error) },
     );
   }

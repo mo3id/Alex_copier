@@ -136,7 +136,7 @@ async function PUT__raw(
     return NextResponse.json(updated);
   } catch (error) {
     return NextResponse.json(
-      { error: "Failed to update supplier payment" },
+      { error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" },
       { status: traceError("[supplier-payments:PUT] failed", error) },
     );
   }
@@ -182,7 +182,7 @@ async function DELETE__raw(
       );
     }
     return NextResponse.json(
-      { error: "Failed to delete supplier payment" },
+      { error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" },
       { status: traceError("[supplier-payments:DELETE] failed", error) },
     );
   }

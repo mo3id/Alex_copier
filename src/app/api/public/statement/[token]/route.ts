@@ -15,7 +15,7 @@ async function GET__raw(
   try {
     const { token } = await params;
     if (!token || typeof token !== "string") {
-      return NextResponse.json({ error: "Invalid link" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const customer = await prisma.customer.findUnique({
@@ -23,7 +23,7 @@ async function GET__raw(
       select: { id: true, statementTokenExpiresAt: true },
     });
     if (!customer) {
-      return NextResponse.json({ error: "Link not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (isStatementTokenExpired(customer.statementTokenExpiresAt)) {
       return NextResponse.json(
@@ -34,12 +34,12 @@ async function GET__raw(
 
     const statement = await buildCustomerStatement(customer.id);
     if (!statement) {
-      return NextResponse.json({ error: "Statement not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     return NextResponse.json(statement);
   } catch {
-    return NextResponse.json({ error: "Failed to load statement" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

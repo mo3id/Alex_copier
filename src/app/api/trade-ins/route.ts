@@ -21,7 +21,7 @@ async function GET__raw(request: Request) {
   try {
     const user = await requirePageAccess("tradeIns");
     if (!user) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const companyId = new URL(request.url).searchParams.get("companyId");
@@ -60,8 +60,7 @@ async function GET__raw(request: Request) {
   } catch (error) {
     return NextResponse.json(
       {
-        error: "Failed to fetch replacement products",
-        code: "FETCH_FAILED",
+        error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED",
         detail: traceError("[trade-ins:GET]", error),
       },
       { status: 500 }

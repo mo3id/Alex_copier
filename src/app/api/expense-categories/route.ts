@@ -20,7 +20,7 @@ async function GET__raw() {
     });
     return NextResponse.json(categories);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch expense categories" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -56,7 +56,7 @@ async function POST__raw(request: Request) {
     });
     return NextResponse.json(category, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to create expense category" }, { status: traceError("[expense-categories:POST] create failed", error) });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: traceError("[expense-categories:POST] create failed", error) });
   }
 }
 

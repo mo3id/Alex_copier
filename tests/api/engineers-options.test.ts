@@ -35,7 +35,9 @@ describe("GET /api/engineers/options", () => {
     const res = await GET();
     expect(res.status).toBe(401);
     const data = await res.json();
-    expect(data.error).toBe("Unauthorized");
+    // Arabic-first: the message comes from the catalogue, the code is stable.
+    expect(data.code).toBe("UNAUTHORIZED");
+    expect(data.error).not.toBe("Unauthorized");
   });
 
   it("allows accountant and returns active engineers", async () => {

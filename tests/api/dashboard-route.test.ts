@@ -272,6 +272,9 @@ describe("GET /api/dashboard", () => {
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    expect(body.error).toBe("Failed to load dashboard");
+    // The route now answers through the error catalogue, so the message follows
+    // the interface language; the code is the stable part.
+    expect(body.code).toBe("FETCH_FAILED");
+    expect(body.error).toBe("تعذر تحميل البيانات. أعد المحاولة.");
   });
 });

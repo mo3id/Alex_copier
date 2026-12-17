@@ -19,7 +19,7 @@ async function GET__raw(request: Request) {
     const supplierId = searchParams.get("supplierId");
 
     if (!companyId) {
-      return NextResponse.json({ error: "companyId required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const purchaseOrders = await prisma.purchaseOrder.findMany({
@@ -78,7 +78,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(data);
   } catch (error) {
     console.error("Failed to fetch purchase orders:", error);
-    return NextResponse.json({ error: "Failed to fetch purchase orders" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

@@ -49,7 +49,7 @@ async function GET__raw() {
       })),
     );
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch engineers" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -186,7 +186,7 @@ async function POST__raw(request: Request) {
     });
     return NextResponse.json(engineer, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to create engineer" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

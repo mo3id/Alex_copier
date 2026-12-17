@@ -103,7 +103,7 @@ async function GET__raw(request?: Request) {
 
     return NextResponse.json(enriched);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch suppliers" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -119,12 +119,12 @@ async function POST__raw(request: Request) {
     const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
 
     if (!name || !companyId) {
-      return NextResponse.json({ error: "Supplier name and company are required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
     if (!company) {
-      return NextResponse.json({ error: "Selected company does not exist" }, { status: 400 });
+      return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 400 });
     }
 
     const supplier = await prisma.supplier.create({
@@ -143,7 +143,7 @@ async function POST__raw(request: Request) {
     });
     return NextResponse.json(supplier, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to create supplier" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

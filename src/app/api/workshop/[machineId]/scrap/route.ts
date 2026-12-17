@@ -10,7 +10,7 @@ async function POST__raw(
   try {
     const actor = await requireAction("workshop", "scrap");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     const { machineId } = await params;
 
@@ -19,10 +19,10 @@ async function POST__raw(
       select: { id: true, currentStatus: true },
     });
     if (!machine) {
-      return NextResponse.json({ error: "Machine not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (machine.currentStatus === "SCRAPPED") {
-      return NextResponse.json({ error: "Machine is already scrapped" }, { status: 400 });
+      return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 400 });
     }
 
     const body = await request.json();
@@ -33,10 +33,10 @@ async function POST__raw(
       : Number(body.scrapValue);
 
     if (!reason) {
-      return NextResponse.json({ error: "Scrap reason is required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
     if (scrapValue !== null && !Number.isFinite(scrapValue)) {
-      return NextResponse.json({ error: "Invalid scrap value" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const orderNumber = `SCRAP-${Date.now()}`;
@@ -53,7 +53,7 @@ async function POST__raw(
 
     return NextResponse.json(scrapOrder, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to create scrap order" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

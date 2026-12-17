@@ -49,7 +49,7 @@ async function POST__raw(
 
     return NextResponse.json(updated);
   } catch {
-    return NextResponse.json({ error: "Failed to reject transaction" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 
