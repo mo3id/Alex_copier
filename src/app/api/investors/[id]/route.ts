@@ -319,7 +319,7 @@ async function DELETE__raw(
       }
       await tx.investor.delete({ where: { id } });
     }, { timeout: 20000 });
-    return NextResponse.json({ message: "Investor deleted", reversedMovements: postedMovements.length });
+    return NextResponse.json({ message: "تم حذف المستثمر", reversedMovements: postedMovements.length });
   } catch (error) {
     console.error("Failed to delete investor:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });

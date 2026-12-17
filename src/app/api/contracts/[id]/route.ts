@@ -221,7 +221,7 @@ async function DELETE__raw(
       await tx.visit.updateMany({ where: { contractId: id }, data: { contractId: null } });
       await tx.contract.delete({ where: { id } });
     });
-    return NextResponse.json({ message: "Contract deleted" });
+    return NextResponse.json({ message: "تم حذف العقد" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });

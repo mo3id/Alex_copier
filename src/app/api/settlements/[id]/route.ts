@@ -303,7 +303,7 @@ async function DELETE__raw(
       return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 400 });
     }
     await prisma.settlement.delete({ where: { id } });
-    return NextResponse.json({ message: "Deleted" });
+    return NextResponse.json({ message: "تم الحذف" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });

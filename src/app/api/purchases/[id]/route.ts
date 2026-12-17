@@ -376,7 +376,7 @@ async function DELETE__raw(
       await deletePurchaseJournal(tx, id);
       await tx.purchaseOrder.delete({ where: { id } });
     }, { maxWait: 10000, timeout: 60000 });
-    return NextResponse.json({ message: "Deleted" });
+    return NextResponse.json({ message: "تم الحذف" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });

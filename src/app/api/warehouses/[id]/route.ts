@@ -90,7 +90,7 @@ async function DELETE__raw(
     }
 
     await prisma.warehouse.delete({ where: { id } });
-    return NextResponse.json({ message: "Warehouse deleted" });
+    return NextResponse.json({ message: "تم حذف المستودع" });
   } catch (error) {
     console.error("[warehouses] DELETE failed:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });

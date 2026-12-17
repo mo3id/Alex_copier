@@ -167,7 +167,7 @@ async function DELETE__raw(
       }
     });
 
-    return NextResponse.json({ message: "Deleted" });
+    return NextResponse.json({ message: "تم الحذف" });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json(

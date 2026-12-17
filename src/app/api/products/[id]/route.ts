@@ -254,7 +254,7 @@ async function DELETE__raw(
       });
       await tx.product.delete({ where: { id } });
     });
-    return NextResponse.json({ message: "Product deleted", archived: false });
+    return NextResponse.json({ message: "تم حذف المنتج", archived: false });
   } catch (error) {
     console.error("[products] DELETE failed:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });

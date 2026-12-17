@@ -112,7 +112,7 @@ async function POST__raw(request: Request) {
     }
 
     if (!(await getNotificationsEnabled())) {
-      return NextResponse.json({ message: "Notifications are disabled", disabled: true, unreadCount: 0 }, { status: 200 });
+      return NextResponse.json({ message: "الإشعارات متوقفة", disabled: true, unreadCount: 0 }, { status: 200 });
     }
 
     const notification = await createNotification({
@@ -158,7 +158,7 @@ async function PATCH__raw(request: Request) {
     if (body?.markAllAsRead) {
       const updatedCount = await markAllNotificationsAsRead(user.id);
       return NextResponse.json({
-        message: "Notifications marked as read",
+        message: "تم تعليم الإشعارات كمقروءة",
         updatedCount,
         unreadCount: 0,
       });
