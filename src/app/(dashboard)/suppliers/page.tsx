@@ -31,7 +31,7 @@ import { getJumlaSupplierInvoices } from "@/lib/jumla-suppliers-ledger";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Supplier {
   id: string;
@@ -83,6 +83,7 @@ export default function SuppliersPage() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [companyFilter, setCompanyFilter] = useState("");
   const [showImport, setShowImport] = useState(false);
@@ -116,6 +117,10 @@ export default function SuppliersPage() {
       setPayments(allPayments);
 
       setCompanies(await companyRes.json());
+      setLoadError("");
+    } catch {
+      // A failed load must not look like an empty list.
+      setLoadError(t("common.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -700,6 +705,8 @@ export default function SuppliersPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <><ListSkeleton columns={6} /><SlowRequestHint /></>
           </div>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : suppliers.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>

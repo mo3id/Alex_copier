@@ -24,7 +24,7 @@ import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RowAction from "@/components/RowAction";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -218,6 +218,7 @@ export default function TreasuryPage() {
   const [transactions, setTransactions] = useState<TreasuryTxItem[]>([]);
   const [summary, setSummary] = useState({ totalIn: 0, totalOut: 0, netFlow: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const fetchSeqRef = useRef(0);
 
   // Filters
@@ -428,6 +429,10 @@ export default function TreasuryPage() {
         setTransactions(Array.isArray(txData?.transactions) ? txData.transactions : []);
         setSummary(txData?.summary ?? { totalIn: 0, totalOut: 0, netFlow: 0 });
       }
+      setLoadError("");
+    } catch {
+      // A failed load must not look like an empty list.
+      setLoadError(t("common.loadFailed"));
     } finally {
       if (seq === fetchSeqRef.current) {
         setLoading(false);
@@ -1418,6 +1423,8 @@ export default function TreasuryPage() {
             <ListSkeleton columns={8} />
             <SlowRequestHint />
           </>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : transactions.length === 0 ? (
           <div className="py-12 text-center text-sm text-slate-500">{t("treasury.noTransactions")}</div>
         ) : (

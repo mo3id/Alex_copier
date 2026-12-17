@@ -27,7 +27,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import RowAction from "@/components/RowAction";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -110,6 +110,7 @@ export default function ServiceRequestsPage() {
   const myEngineerId = engineers.find((engineer) => engineer.user?.id === session?.user?.id || engineer.userId === session?.user?.id)?.id ?? null;
   const [machines, setMachines] = useState<Machine[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [assigningId, setAssigningId] = useState<string | null>(null);
@@ -156,7 +157,9 @@ export default function ServiceRequestsPage() {
       setCustomers(Array.isArray(customersData) ? customersData : []);
       setEngineers(Array.isArray(engineersData) ? engineersData : []);
       setMachines(Array.isArray(machinesData) ? machinesData : []);
+      setLoadError("");
     } catch {
+      setLoadError(t("common.loadFailed"));
       setRequests([]);
       setCustomers([]);
       setEngineers([]);
@@ -466,6 +469,8 @@ export default function ServiceRequestsPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <><ListSkeleton columns={7} /><SlowRequestHint /></>
           </div>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : requests.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>

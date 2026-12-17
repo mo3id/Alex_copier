@@ -22,7 +22,7 @@ import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import { getEgyptDateTimeLocal, formatEgyptDateTime,  formatEgyptDateISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -118,6 +118,7 @@ export default function WorkshopPage() {
   // Movements state
   const [movements, setMovements] = useState<Movement[]>([]);
   const [movementsLoading, setMovementsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingMovement, setEditingMovement] = useState<Movement | null>(null);
@@ -166,6 +167,7 @@ export default function WorkshopPage() {
       const data = await res.json();
       setMovements(Array.isArray(data.data) ? data.data : []);
     } catch {
+      setLoadError(t("common.loadFailed"));
       setMovements([]);
     } finally {
       setMovementsLoading(false);
@@ -616,6 +618,8 @@ export default function WorkshopPage() {
               <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
                 <><ListSkeleton columns={6} /><SlowRequestHint /></>
               </div>
+            ) : loadError ? (
+              <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => void refresh()} />
             ) : movements.length === 0 ? (
               <div className="flex min-h-[200px] items-center justify-center">
                 <p className="text-sm text-gray-400">{t("common.noData")}</p>
@@ -883,6 +887,8 @@ export default function WorkshopPage() {
               <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
                 <PrinterLoader size="md" label={t("common.loading")} />
               </div>
+            ) : loadError ? (
+              <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => void refresh()} />
             ) : machines.length === 0 ? (
               <div className="flex min-h-[200px] items-center justify-center">
                 <p className="text-sm text-gray-400">{t("common.noData")}</p>

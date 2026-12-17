@@ -26,7 +26,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { displayOrderReference } from "@/lib/order-reference";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
-import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
 interface Company { id: string; name: string; nameAr?: string; }
 interface Customer { id: string; name: string; }
@@ -157,6 +157,7 @@ export default function ReturnsPage() {
   const [returns, setReturns] = useState<ReturnRecord[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
@@ -211,6 +212,10 @@ export default function ReturnsPage() {
 
       setReturns(Array.isArray(returnData) ? returnData : []);
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
+      setLoadError("");
+    } catch {
+      // A failed load must not look like an empty list.
+      setLoadError(t("common.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -665,6 +670,8 @@ export default function ReturnsPage() {
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
             <><ListSkeleton columns={7} /><SlowRequestHint /></>
           </div>
+        ) : loadError ? (
+          <ListErrorState message={loadError} retryLabel={t("common.retry")} onRetry={() => { setLoading(true); void refresh(); }} />
         ) : returns.length === 0 ? (
           <div className="flex min-h-[200px] items-center justify-center">
             <p className="text-sm text-gray-400">{t("common.noData")}</p>

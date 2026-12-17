@@ -83,3 +83,39 @@ export function StatValue({ value, loading, format }: { value: number | string |
   const text = typeof value === "number" ? (format ? format(value) : value.toLocaleString("ar-EG")) : value;
   return <>{text}</>;
 }
+
+/**
+ * What a list shows when its request failed.
+ *
+ * Before this, a failed load fell through to the same empty state a genuinely
+ * empty list shows — so a broken request and "no records yet" looked identical,
+ * and the page quietly said there was nothing to see. This says the load failed,
+ * in one line a phone can read, and offers the retry.
+ */
+export function ListErrorState({
+  message = "تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.",
+  retryLabel = "إعادة المحاولة",
+  onRetry,
+}: {
+  message?: string;
+  retryLabel?: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-8 text-center dark:border-rose-900/60 dark:bg-rose-950/30"
+    >
+      <p className="text-sm font-medium text-rose-800 dark:text-rose-200">{message}</p>
+      {onRetry ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-700"
+        >
+          {retryLabel}
+        </button>
+      ) : null}
+    </div>
+  );
+}
