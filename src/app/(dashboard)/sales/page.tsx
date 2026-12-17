@@ -869,6 +869,10 @@ export default function SalesPage() {
       discount: Number(row.discount) || 0,
       priceTier: row.priceTier,
     }));
+    // A zero price is a decision, and it is asked exactly once: the answer
+    // travels to the API as confirmZeroPrice so the server does not ask the
+    // same question again with a second dialog.
+    let zeroPriceAccepted = false;
     if (items.some((it) => it.unitPrice === 0) || liveSalesTotals.total === 0) {
       const proceed = await confirmAction({
         title: "تنبيه: فاتورة بقيمة صفر",
@@ -879,6 +883,7 @@ export default function SalesPage() {
         toastInfo(t("common.cancelledNotice"));
         return;
       }
+      zeroPriceAccepted = true;
     }
 
     // Returned items are independent lines: any number of them can be swapped
@@ -921,15 +926,8 @@ export default function SalesPage() {
     const effectiveOrderType =
       productTypes.size === 1 ? (productTypes.has("SPARE_PART") ? "SPARE_PART_SALE" : "MACHINE_SALE") : form.orderType;
 
-    // A line at zero is never a sale: stop it here, where the user can still fix
-    // it, instead of saving an invoice that reports nothing.
-    const zeroPriced = items.find((item) => item.productId && !(Number(item.unitPrice) > 0));
-    if (zeroPriced) {
-      const name = products.find((product) => product.id === zeroPriced.productId)?.name || "الصنف";
-      toastError(`سعر الوحدة للصنف «${name}» صفر. حدّد السعر قبل الحفظ.`);
-      return;
-    }
-
+    // The user has just answered the zero-price question. Refusing here would
+    // turn that "متابعة الحفظ" into a dead button, so the answer is what decides.
     const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate, defaultVatRate);
     const payload = {
       ...form,
@@ -940,6 +938,7 @@ export default function SalesPage() {
       paidAmount: form.paymentMethod === "CASH" ? 0 : (parseFloat(form.paidAmount) || 0),
       orderDate: new Date().toISOString(),
       items,
+      ...(zeroPriceAccepted ? { confirmZeroPrice: true } : {}),
       ...(formMode === "tradeIn" && { tradeIns }),
     };
     setSaving(true);
