@@ -168,6 +168,18 @@ export default function CustomerBalancesPage() {
         ? "رصيد غير موزّع"
         : companyNames.get(companyTab) || companyTab;
 
+  // The balance column shows the selected tab's balance, not the customer's
+  // whole debt. Name it so nobody reads a company's share as the total.
+  const balanceColumnLabel = !companyTab
+    ? t("customers.remaining")
+    : companyTab === UNALLOCATED_TAB
+      ? "رصيد غير موزّع"
+      : companyTab === NO_COMPANY_TAB
+        ? t("customers.remaining")
+        : "المتبقي على الشركة";
+
+  const statsTotalLabel = !companyTab ? t("customers.statsTotalRemaining") : `إجمالي ${balanceColumnLabel}`;
+
   const hasActiveFilters = search !== "" || typeFilter !== "" || balanceFilter !== "" || companyTab !== "";
 
   const selectCompanyTab = (tab: string) => {
@@ -213,7 +225,7 @@ export default function CustomerBalancesPage() {
       t("customers.phone"),
       t("customers.type"),
       t("customers.totalDebt"),
-      t("customers.remaining"),
+      balanceColumnLabel,
       t("customers.lastPayment"),
       "قيمة آخر دفعة",
     ],
@@ -296,7 +308,7 @@ export default function CustomerBalancesPage() {
             </p>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-            <p className="text-xs font-medium text-amber-600">{t("customers.statsTotalRemaining")}</p>
+            <p className="text-xs font-medium text-amber-600">{statsTotalLabel}</p>
             <p className="mt-1 text-lg font-bold text-amber-700">{stats.net.toLocaleString("ar-EG")} ج.م</p>
           </div>
         </div>
@@ -406,7 +418,7 @@ export default function CustomerBalancesPage() {
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.name")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.totalDebt")}</th>
-                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.remaining")}</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{balanceColumnLabel}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.lastPayment")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                   </tr>
@@ -503,7 +515,7 @@ export default function CustomerBalancesPage() {
                 <span className="text-sm font-bold text-green-800">{stats.creditCount} عميل ({stats.totalCredit.toLocaleString("ar-EG")} ج.م)</span>
               </div>
               <div className="rounded border border-slate-300 bg-slate-50 p-2">
-                <span className="block text-[10px] text-slate-600 font-bold">{t("customers.statsTotalRemaining")} (الصافي)</span>
+                <span className="block text-[10px] text-slate-600 font-bold">{statsTotalLabel} (الصافي)</span>
                 <span className="text-sm font-black text-slate-900">{stats.net.toLocaleString("ar-EG")} ج.م</span>
               </div>
             </div>
@@ -522,7 +534,7 @@ export default function CustomerBalancesPage() {
                   <th className="py-2 px-2 text-start font-bold">{t("customers.phone")}</th>
                   <th className="py-2 px-2 text-start font-bold">{t("customers.type")}</th>
                   <th className="py-2 px-2 text-end font-bold">{t("customers.totalDebt")}</th>
-                  <th className="py-2 px-2 text-end font-bold">{t("customers.remaining")}</th>
+                  <th className="py-2 px-2 text-end font-bold">{balanceColumnLabel}</th>
                   <th className="py-2 px-2 text-start font-bold">{t("customers.lastPayment")}</th>
                 </tr>
               </thead>
