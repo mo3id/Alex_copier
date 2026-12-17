@@ -124,7 +124,25 @@ async function POST__raw(request: Request) {
     const { items, installments, tradeIns: rawTradeIns, ...raw } = body;
 
     if (!raw.companyId || !raw.customerId || !raw.orderType || !raw.paymentMethod || !Array.isArray(items) || items.length === 0) {
-      return NextResponse.json({ error: "بيانات البيع غير مكتملة (عميل وشركة وطريقة دفع وبند واحد على الأقل)", code: "SALE_FIELDS_REQUIRED" }, { status: 400 });
+      // Name the field that is missing instead of listing every requirement:
+      // the person filling the form needs the next thing to do, not a checklist.
+      const missingField = !raw.companyId
+        ? { field: "companyId", label: "الشركة" }
+        : !raw.customerId
+          ? { field: "customerId", label: "العميل" }
+          : !raw.orderType
+            ? { field: "orderType", label: "نوع الفاتورة" }
+            : !raw.paymentMethod
+              ? { field: "paymentMethod", label: "طريقة الدفع" }
+              : { field: "items", label: "بند واحد على الأقل" };
+      return NextResponse.json(
+        {
+          error: `أكمل ${missingField.label} الأول، وبعدها احفظ الفاتورة.`,
+          code: "SALE_FIELDS_REQUIRED",
+          fieldErrors: { [missingField.field]: `مطلوب: ${missingField.label}` },
+        },
+        { status: 400 }
+      );
     }
 
     if (!raw.orderDate || isNaN(new Date(raw.orderDate).getTime())) {
