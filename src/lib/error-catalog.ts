@@ -198,6 +198,7 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   COMPANY_UNKNOWN: { ar: "الشركة غير معروفة — اختر شركة من القائمة.", en: "Unknown company. Pick one from the list.", status: 400 },
   FAILED: { ar: "تعذر تنفيذ العملية. أعد المحاولة.", en: "The operation failed. Please retry.", status: 500 },
   HEALTH_CHECK_FAILED: { ar: "فحص الاتصال فشل. أعد المحاولة بعد لحظات.", en: "The health check failed. Retry shortly.", status: 500 },
+  STATEMENT_LINK_FAILED: { ar: "تعذر إنشاء رابط كشف الحساب. أعد المحاولة.", en: "Could not create the statement link. Please retry.", status: 500 },
   DELETE_FAILED: { ar: "تعذر الحذف. السجل ما زال موجوداً.", en: "Could not delete the record. It still exists.", status: 500 },
   FETCH_FAILED: { ar: "تعذر تحميل البيانات. أعد المحاولة.", en: "Could not load the data. Please retry.", status: 500 },
 };
