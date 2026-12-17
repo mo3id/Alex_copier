@@ -266,6 +266,17 @@ async function DELETE__raw(
     if (voucher) {
       await prisma.$transaction(async (tx) => {
         await reverseTreasuryTransaction(tx, voucher.id, actor.id, "حذف دفعة عميل");
+        // The stamp has to follow the payments that still exist, otherwise the
+        // list shows «آخر دفعة» for a payment that was deleted.
+        const latest = await tx.customerPayment.findFirst({
+          where: { customerId: id },
+          orderBy: { paymentDate: "desc" },
+          select: { paymentDate: true },
+        });
+        await tx.customer.update({
+          where: { id },
+          data: { lastPaymentDate: latest?.paymentDate ?? null },
+        });
       });
       return NextResponse.json({ message: "Deleted" });
     }
