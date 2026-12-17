@@ -23,6 +23,8 @@ async function GET__raw() {
         name: true,
         phone: true,
         role: true,
+        roleId: true,
+        roleRef: { select: { id: true, key: true, name: true } },
         companyId: true,
         isActive: true,
         createdAt: true,
@@ -49,6 +51,7 @@ async function POST__raw(request: Request) {
     const phone = normalizePhone(typeof body.phone === "string" ? body.phone : "");
     const password = typeof body.password === "string" ? body.password : "";
     const role = body.role;
+    const roleIdInput = typeof body.roleId === "string" && body.roleId.trim() ? body.roleId.trim() : null;
     const companyId =
       typeof body.companyId === "string" && body.companyId !== "" ? body.companyId : null;
 
@@ -67,8 +70,30 @@ async function POST__raw(request: Request) {
         { status: 400 }
       );
     }
-    if (!ROLES.includes(role)) {
+    // A role invented on the roles screen is a real Role row, not an enum
+    // value. It is assigned through roleId, and the enum column keeps a base
+    // for the places that still compare it; roleId wins when permissions are
+    // resolved, so the custom set is what the user actually gets.
+    let customRole: { id: string; key: string; name: string } | null = null;
+    if (roleIdInput) {
+      customRole = await prisma.role.findUnique({
+        where: { id: roleIdInput },
+        select: { id: true, key: true, name: true },
+      });
+      if (!customRole) {
+        return NextResponse.json({ error: "الدور المختار غير موجود", code: "ROLE_NOT_FOUND" }, { status: 400 });
+      }
+    }
+    const effectiveRole = customRole && ROLES.includes(customRole.key as never)
+      ? customRole.key
+      : role;
+    if (!customRole && !ROLES.includes(role)) {
       return NextResponse.json({ error: "الدور غير صالح", code: "INVALID_ROLE" }, { status: 400 });
+    }
+    if (customRole && !ROLES.includes(role)) {
+      // Base for legacy comparisons only; the permission set comes from roleId.
+      // A custom role is never treated as a general manager or an engineer.
+      body.role = "EMPLOYEE";
     }
 
     const existing = await prisma.user.findUnique({ where: { phone } });
@@ -88,12 +113,21 @@ async function POST__raw(request: Request) {
     // profile (assignments, visits, custody). Create both atomically.
     const user = await prisma.$transaction(async (tx) => {
       const created = await tx.user.create({
-        data: { name, phone, passwordHash, displayPassword: password, role, companyId },
+        data: {
+          name,
+          phone,
+          passwordHash,
+          displayPassword: password,
+          role: customRole ? ((ROLES.includes(role) ? role : "EMPLOYEE") as typeof role) : role,
+          roleId: customRole?.id ?? null,
+          companyId,
+        },
         select: {
           id: true,
           name: true,
           phone: true,
           role: true,
+          roleId: true,
           companyId: true,
           isActive: true,
           displayPassword: true,
