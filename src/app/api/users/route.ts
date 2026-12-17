@@ -130,6 +130,20 @@ async function POST__raw(request: Request) {
       }
     }
 
+    // A built-in role also has a Role row, and that row carries the matrix the
+    // roles screen edits. Without the link a user created here fell back to the
+    // static table: a new sales employee got 9 actions instead of 15 and could
+    // not create a sale, and a new maintenance manager was shown 462 actions
+    // while every write was refused. Link the row so both agree.
+    let builtinRoleId: string | null = null;
+    if (!customRole && typeof prisma.role?.findUnique === "function") {
+      const builtinRole = await prisma.role.findUnique({
+        where: { key: effectiveRole as string },
+        select: { id: true },
+      });
+      builtinRoleId = builtinRole?.id ?? null;
+    }
+
     const existing = await prisma.user.findUnique({ where: { phone } });
     if (existing) {
       return NextResponse.json({ error: "رقم التليفون مستخدم بالفعل", code: "DUPLICATE_PHONE" }, { status: 409 });
@@ -153,7 +167,7 @@ async function POST__raw(request: Request) {
           passwordHash,
           displayPassword: password,
           role: customRole ? ((ROLES.includes(role) ? role : "EMPLOYEE") as typeof role) : role,
-          roleId: customRole?.id ?? null,
+          roleId: customRole?.id ?? builtinRoleId,
           companyId: actorIsGeneralManager ? companyId : admin.companyId,
         },
         select: {

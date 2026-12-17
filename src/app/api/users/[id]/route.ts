@@ -313,6 +313,15 @@ async function PUT__raw(
         );
       }
       data.role = body.role;
+      // Changing the built-in role has to move the link with it, or the user
+      // keeps the previous role's matrix while the screen shows the new name.
+      if (typeof prisma.role?.findUnique === "function") {
+        const builtinRole = await prisma.role.findUnique({
+          where: { key: body.role as string },
+          select: { id: true },
+        });
+        if (builtinRole) data.roleId = builtinRole.id;
+      }
     }
 
     if ("isActive" in body) {
