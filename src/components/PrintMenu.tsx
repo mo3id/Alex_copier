@@ -48,7 +48,7 @@ export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: st
 
   return (
     <div className="inline-block" onClick={(e) => e.stopPropagation()}>
-      <button ref={toggle} type="button" title={t("common.print")} aria-haspopup="menu" aria-expanded={!!pos} disabled={busy}
+      <button ref={toggle} type="button" title={t("common.print")} aria-label={t("common.print")} aria-haspopup="menu" aria-expanded={!!pos} disabled={busy}
         onClick={(e) => {
           if (pos) { setPos(null); return; }
           const box = e.currentTarget.getBoundingClientRect();
@@ -56,8 +56,9 @@ export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: st
           const left = dir === "rtl" ? box.right - width : box.left;
           setPos({ left: Math.max(8, Math.min(left, window.innerWidth - width - 8)), top: box.bottom + 105 < window.innerHeight ? box.bottom + 4 : Math.max(8, box.top - 104) });
         }}
-        className="inline-flex rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-green-700 hover:bg-green-100 disabled:opacity-50">
+        className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 hover:bg-green-100 disabled:opacity-50">
         <Printer size={14} />
+        <span>{t("common.print")}</span>
       </button>
       {pos && createPortal(
         <div ref={menu} role="menu" dir={dir} style={pos} className="fixed z-[100] w-[168px] rounded-xl border border-gray-200 bg-white py-1 shadow-xl">

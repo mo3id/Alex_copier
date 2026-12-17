@@ -775,6 +775,7 @@ export default function InvestorsPage() {
                             <button
                               type="button"
                               title="حذف التوزيع"
+                              aria-label="حذف التوزيع"
                               onClick={async () => {
                                 if (!viewingInvestor) return;
                                 const ok = await confirmAction({
@@ -795,9 +796,10 @@ export default function InvestorsPage() {
                                 await openViewModal(viewingInvestor);
                                 await refreshStatementIfOpen(viewingInvestor.id);
                               }}
-                              className="rounded-md border border-red-200 bg-red-50 p-1 text-red-600 transition hover:bg-red-100"
+                              className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100"
                             >
                               <Trash2 size={12} />
+                              <span>حذف التوزيع</span>
                             </button>
                           )}
                         </span>
