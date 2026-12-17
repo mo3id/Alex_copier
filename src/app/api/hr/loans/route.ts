@@ -261,7 +261,9 @@ async function DELETE__raw(request: Request) {
     // A loan that has been paid out or deducted is history, not a mistake: it is
     // cancelled (which reverses the payout), never erased.
     const touched = loan.Installments.some((i) => i.status === "PAID" || i.payrollItemId);
-    const vouchers = await prisma.treasuryTransaction.count({ where: { loanId: id } });
+    // Only live vouchers count as history; a deleted one is already reversed
+    // and cannot be the reason a live loan cannot be removed.
+    const vouchers = await prisma.treasuryTransaction.count({ where: { loanId: id, isDeleted: false } });
     if (touched || vouchers > 0) {
       return guardedDeleteBlocked(
         "القرض ده اتصرف أو اتخصم منه قسط، فمش بيتمسح. استخدم «إلغاء القرض» وهو بيرجّع أثره المالي ويسيبه في السجل.",

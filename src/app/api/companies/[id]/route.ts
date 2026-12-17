@@ -103,7 +103,10 @@ async function DELETE__raw(
       prisma.expense.count({ where: { companyId: id } }),
       prisma.salesOrder.count({ where: { companyId: id } }),
       prisma.purchaseOrder.count({ where: { companyId: id } }),
-      prisma.treasuryTransaction.count({ where: { companyId: id } }),
+      // A voucher that was already deleted is not a live reference. Counting
+      // every row made a company undeletable because of history the sweep had
+      // already removed: «18 حركات خزينة» when only 7 rows still existed.
+      prisma.treasuryTransaction.count({ where: { companyId: id, isDeleted: false } }),
       prisma.treasury.count({ where: { companyId: id } }),
       prisma.contract.count({ where: { companyId: id } }),
       prisma.returnTransaction.count({ where: { companyId: id } }),
@@ -162,11 +165,11 @@ async function DELETE__raw(
       ];
       const details = labels
         .filter(([count]) => count > 0)
-        .map(([count, label]) => `${label}: ${count}`)
+        .map(([count, label]) => `${label} ${count}`)
         .join("، ");
       return NextResponse.json(
         {
-          error: `لا يمكن حذف شركة مرتبطة ببيانات أخرى (${details})`,
+          error: `لا يمكن حذف الشركة لأنها ما زالت مرتبطة بـ: ${details}. احذف هذه السجلات أو انقلها إلى شركة أخرى ثم أعد المحاولة.`,
           code: "COMPANY_IN_USE",
           blockers,
         },
