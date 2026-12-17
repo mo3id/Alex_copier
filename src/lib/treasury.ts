@@ -1745,8 +1745,22 @@ export async function editTreasuryTransaction(
   // row and recreated it, and the chain threw, so the edit came back as a
   // generic failure. Refuse with the way through instead.
   if (original.customerPaymentId && financialChange) {
+    // Name the customer and the payment: the accountant is standing on a voucher
+    // number and needs to know which payment row to open.
+    const [customer, payment] = await Promise.all([
+      original.customerId
+        ? tx.customer.findUnique({ where: { id: original.customerId }, select: { name: true } })
+        : Promise.resolve(null),
+      tx.customerPayment.findUnique({
+        where: { id: original.customerPaymentId },
+        select: { amount: true, paymentDate: true },
+      }),
+    ]);
+    const paymentLabel = payment
+      ? `${Number(payment.amount)} بتاريخ ${new Date(payment.paymentDate).toISOString().slice(0, 10)}`
+      : "غير متاحة الآن";
     throw new TreasuryError(
-      "سند التحصيل ده مرتبط بدفعة عميل، وبيتعدل من شاشة العميل: افتح العميل، ثم «سجل الدفعات»، ثم «تعديل الدفعة» — الدفعة والسند بيتعدلوا مع بعض. ولو محتاج تعديل من الخزينة، اعكس السند وسجّل سنداً جديداً.",
+      `سند التحصيل ده مرتبط بدفعة العميل «${customer?.name ?? original.customerId}» بمبلغ ${paymentLabel}. الدفعة والسند بيتعدلوا مع بعض من شاشة العميل: افتح العميل «${customer?.name ?? ""}»، ثم «سجل الدفعات»، ثم «تعديل الدفعة». ولو محتاج تعديل من الخزينة، اعكس السند وسجّل سنداً جديداً.`,
       "EDIT_PAYMENT_VOUCHER_FROM_CUSTOMER",
       409,
     );

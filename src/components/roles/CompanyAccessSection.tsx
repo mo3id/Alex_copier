@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Building2, RotateCcw, Save } from "lucide-react";
 import { useI18n } from "@/i18n/context";
-import { useToast } from "@/components/UIProvider";
+import { useConfirm, useToast } from "@/components/UIProvider";
 import SearchInput from "@/components/SearchInput";
 import PrinterLoader from "@/components/PrinterLoader";
 import { apiErrorMessage } from "@/lib/api-client";
@@ -57,6 +57,7 @@ const sameSet = (a: string[], b: string[]) =>
 export default function CompanyAccessSection() {
   const { t, locale } = useI18n();
   const toast = useToast();
+  const confirmAction = useConfirm();
 
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [users, setUsers] = useState<UserAccessRow[]>([]);
@@ -172,6 +173,31 @@ export default function CompanyAccessSection() {
     }
   };
 
+  /**
+   * Saving a change that widens someone's access asks first. Narrowing a
+   * selection takes effect immediately: the confirmation exists for the case
+   * where one click hands a user another company's figures.
+   */
+  const saveWithConfirm = async (user: UserAccessRow, companyIds: string[]) => {
+    const current = saved[user.id] ?? [];
+    const added = companyIds.filter((id) => !current.includes(id));
+    if (added.length > 0) {
+      const names = added
+        .map((id) => {
+          const company = companies.find((c) => c.id === id);
+          return company ? companyLabel(company) : id;
+        })
+        .join("، ");
+      const ok = await confirmAction({
+        title: "توسيع صلاحية شركة",
+        message: `هتضيف للمستخدم «${user.name}» صلاحية الاطلاع على تقارير: ${names}. هل تريد المتابعة؟`,
+        confirmLabel: "إضافة الصلاحية",
+      });
+      if (!ok) return;
+    }
+    await put(user, companyIds);
+  };
+
   if (loading) {
     return <PrinterLoader label={t("roles.companyAccess.loadFailed")} size="sm" />;
   }
@@ -272,6 +298,11 @@ export default function CompanyAccessSection() {
                   </div>
                 </div>
 
+                <p className="mt-2 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  علّم على الشركات اللي <span className="font-semibold">{user.name}</span> يقدر يشوف
+                  تقاريرها المالية. اللي مش متعلّم ما بيشوفهوش.
+                </p>
+
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                   {t("roles.companyAccess.homeCompany")}:{" "}
                   <span className="font-medium text-slate-700 dark:text-slate-200">
@@ -339,7 +370,7 @@ export default function CompanyAccessSection() {
                     {dirty ? (
                       <button
                         type="button"
-                        onClick={() => void put(user, selection)}
+                        onClick={() => void saveWithConfirm(user, selection)}
                         disabled={isSaving || empty}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5
                           text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-700

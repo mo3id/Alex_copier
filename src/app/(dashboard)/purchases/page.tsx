@@ -10,7 +10,7 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
-import { Eye, Pencil, Plus, Printer, Save, ShoppingCart, Trash2, Truck, Wallet, X } from "lucide-react";
+import { Eye, PackageCheck, Pencil, Plus, Printer, Save, ShoppingCart, Trash2, Truck, Wallet, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import FormModal from "@/components/FormModal";
 import ProductFormModal from "@/components/ProductFormModal";
@@ -1266,6 +1266,39 @@ export default function PurchasesPage() {
                           <RowAction label={t("common.edit")} icon={<Pencil size={14} />} onClick={() => openEditOrder(order)} tone="primary" />
                         )}
                         <PrintMenu type="purchase" id={order.id} />
+                        {canEditOrder && order.status !== "RECEIVED" && order.status !== "CANCELLED" && (
+                          <button
+                            onClick={async () => {
+                              // Receiving moves stock and the supplier's payable,
+                              // so it asks first and shows whatever the server
+                              // refuses (its own status guard decides).
+                              const ok = await confirmAction({
+                                title: "استلام أمر الشراء",
+                                message: `تأكيد استلام أمر الشراء (${order.orderNumber || order.invoiceNumber || order.id})؟ الاستلام بيدخل الأصناف للمخزون ويسجل مستحقات المورد.`,
+                                confirmLabel: "تم الاستلام",
+                              });
+                              if (!ok) return;
+                              const res = await fetch(`/api/purchases/${order.id}`, {
+                                method: "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ status: "RECEIVED" }),
+                              });
+                              if (!res.ok) {
+                                const d = await res.json().catch(() => null);
+                                toastError(apiErrorMessage(d, t));
+                                return;
+                              }
+                              await fetchData();
+                              notifyDataChanged(["purchases", "suppliers", "inventory", "treasury", "products"]);
+                              toastSuccess("تم استلام أمر الشراء");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 transition hover:bg-green-100"
+                            title="استلام الأصناف"
+                          >
+                            <PackageCheck size={14} />
+                            استلام
+                          </button>
+                        )}
                         {canEditOrder && order.status === "DRAFT" && (
                           <button
                             onClick={async () => {

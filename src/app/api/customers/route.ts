@@ -57,6 +57,22 @@ async function GET__raw(request?: Request) {
     // A sales employee tied to a company only sees that company's customers.
     // The link lives on the per-company ledger; a group-level user is unscoped.
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    // companyScopeFilter answers null for a group-level reader AND for a reader
+    // who simply has no company of their own. The second case must not fall
+    // through to "every company": a company manager without a home company was
+    // reading the whole group's customers.
+    if (!scopeCompanyId) {
+      const role = (user as { role?: string }).role;
+      if (role !== "GENERAL_MANAGER" && role !== "ACCOUNTANT") {
+        return NextResponse.json(
+          {
+            error: "حسابك غير مرتبط بشركة، فلا يمكن عرض قائمة العملاء. حدّد شركة الحساب من شاشة المستخدمين ثم أعد المحاولة.",
+            code: "COMPANY_REQUIRED",
+          },
+          { status: 403 },
+        );
+      }
+    }
     const companyFilter = scopeCompanyId
       ? { OR: [{ companyId: scopeCompanyId }, { ledgers: { some: { companyId: scopeCompanyId } } }] }
       : undefined;
