@@ -124,6 +124,9 @@ export default function MachinesPage() {
   const [productOptions, setProductOptions] = useState<{ id: string; name: string; company?: { name: string } | null }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // A refusal belongs under the field that caused it, in Arabic. The toast only
+  // ever carries our own sentence, never a raw server string.
+  const [serialError, setSerialError] = useState<string | null>(null);
   const [selected, setSelected] = useState<MachineDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   // A refused delete, and the machine the replacement flow should open for.
@@ -268,6 +271,7 @@ export default function MachinesPage() {
   }, [showForm]);
 
   const closeForm = () => {
+    setSerialError(null);
     setShowForm(false);
     setEditingMachine(null);
     setForm(emptyForm);
@@ -296,7 +300,18 @@ export default function MachinesPage() {
       );
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(json.error ?? t("common.error"));
+        const code = typeof json?.code === "string" ? json.code : "";
+        const serverMessage = typeof json?.error === "string" ? json.error : "";
+        if (code === "SERIAL_DUPLICATE" || code === "SERIAL_REQUIRED") {
+          setSerialError(serverMessage || "رقم الماكينة (السيريال) مطلوب أو مسجل بالفعل");
+        }
+        // Only our own Arabic sentence reaches the toast; a raw server string
+        // could be English and would leave the accountant with nothing to act on.
+        toastError(
+          code === "SERIAL_DUPLICATE" || code === "SERIAL_REQUIRED"
+            ? "راجع رقم الماكينة (السيريال) وحاول تاني"
+            : t("common.error"),
+        );
         return;
       }
       toastSuccess(editingMachine ? t("common.updatedSuccessfully") : t("common.addedSuccessfully"));
@@ -392,8 +407,11 @@ export default function MachinesPage() {
                 // Clear the custom message as soon as the user types, otherwise
                 // the browser keeps the field invalid.
                 e.currentTarget.setCustomValidity("");
+                if (serialError) setSerialError(null);
                 setField("serialNumber", e.target.value);
               }}
+              aria-invalid={serialError ? true : undefined}
+              aria-describedby={serialError ? "machine-serial-error" : undefined}
               onInvalid={(e) => {
                 // The browser speaks English by default; this form is Arabic.
                 const input = e.currentTarget;
@@ -404,6 +422,11 @@ export default function MachinesPage() {
               className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             />
+            {serialError && (
+              <p id="machine-serial-error" role="alert" className="text-xs font-medium text-rose-600">
+                {serialError}
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("machines.manufacturer")}</label>

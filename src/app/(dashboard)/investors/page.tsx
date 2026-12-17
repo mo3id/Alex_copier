@@ -434,18 +434,9 @@ export default function InvestorsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // 0% is allowed, but it means the investor takes no share of the profit at
-    // all — the guide promises the warning, so the form has to say it.
-    const ownershipValue = form.ownershipPct.trim() !== "" ? parseFloat(form.ownershipPct) : null;
-    if (ownershipValue === 0) {
-      const ok = await confirmAction({
-        title: "نسبة ملكية 0%",
-        message:
-          "المستثمر بنسبة 0% مش هياخد أي حصة من الأرباح الشهرية، ورصيد أرباحه هيفضل صفر في كل دورة توزيع. مساهمته في رأس المال والتوريد للخزينة بتتسجل عادي. تحب تكمل بالنسبة 0%؟",
-        confirmLabel: "أيوه، كمّل",
-      });
-      if (!ok) return;
-    }
+    // 0% is allowed and must save. The warning lives in the form itself, under
+    // the field, so the accountant reads it before pressing save; a confirm here
+    // silently blocked the save when its provider was not on the page.
     setSaving(true);
     try {
       const payload = {
@@ -635,7 +626,17 @@ export default function InvestorsPage() {
                 value={form.ownershipPct}
                 onChange={(e) => setField("ownershipPct", e.target.value)}
                 className={inp}
+                aria-invalid={form.ownershipPct.trim() !== "" && Number(form.ownershipPct) === 0 ? true : undefined}
+                aria-describedby={form.ownershipPct.trim() !== "" && Number(form.ownershipPct) === 0 ? "investor-zero-warning" : undefined}
               />
+              {/* The guide promises this warning, so the form has to say it before
+                  the accountant presses save, not only in a confirm afterwards. */}
+              {form.ownershipPct.trim() !== "" && Number(form.ownershipPct) === 0 && (
+                <p id="investor-zero-warning" role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs leading-5 text-amber-900">
+                  نسبة 0% معناها إن المستثمر ده مش بياخد أي حصة من الأرباح الشهرية، ورصيد أرباحه هيفضل صفر في كل دورة توزيع.
+                  مساهمته في رأس المال والتوريد للخزينة بتتسجل عادي.
+                </p>
+              )}
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <label className="block text-sm font-medium text-slate-700">

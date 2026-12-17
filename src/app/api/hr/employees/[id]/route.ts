@@ -3,6 +3,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { employeeCrossCompanyResponse } from "@/lib/services/hr/company-scope";
+import {
+  readDeleteReason,
+  requireDeleteReason,
+  runGuardedDelete,
+  writeDeleteAudit,
+} from "@/lib/guarded-delete";
 
 async function GET__raw(
   _request: Request,
@@ -161,7 +167,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -175,6 +181,10 @@ async function DELETE__raw(
     }
 
     const { id } = await params;
+    const body = await request.json().catch(() => ({}));
+    const reasonCheck = requireDeleteReason(readDeleteReason(request, body));
+    if (!reasonCheck.ok) return reasonCheck.response;
+    const reason = reasonCheck.reason;
 
     const existing = await prisma.employee.findUnique({ where: { id } });
     if (!existing) {
@@ -184,16 +194,16 @@ async function DELETE__raw(
     const denied = employeeCrossCompanyResponse(actor, existing.companyId);
     if (denied) return denied;
 
-    await prisma.employee.delete({ where: { id } });
-
-    await prisma.approvalLog.create({
-      data: {
+    await runGuardedDelete(prisma, async (tx) => {
+      await tx.employee.delete({ where: { id } });
+      await writeDeleteAudit(tx, {
         userId: actor.id,
-        action: "DELETE",
+        action: "DELETE_EMPLOYEE",
         entityType: "Employee",
         entityId: id,
-        notes: `Deleted employee ${existing.fullName} (${existing.code})`,
-      },
+        reason,
+        details: `${existing.fullName} (${existing.code})`,
+      });
     });
 
     return NextResponse.json({ success: true });

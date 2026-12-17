@@ -112,6 +112,12 @@ async function PUT__raw(
 
     return NextResponse.json(machine);
   } catch (error) {
+    if ((error as { code?: string })?.code === "P2002") {
+      return NextResponse.json(
+        { error: "رقم الماكينة (السيريال) مسجل بالفعل لجهاز تاني — راجع الرقم أو افتح الماكينة المسجلة", code: "SERIAL_DUPLICATE" },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ error: "Failed to update machine" }, { status: traceError("[machines:PUT] update failed", error) });
   }
 }

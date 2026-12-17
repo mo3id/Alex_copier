@@ -20,6 +20,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { isValidEmployeeCode, nextEmployeeCode, normalizeDigits } from "@/lib/hr-employee-code";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import { Plus, Eye, Pencil, Trash2, Users, UserCheck, Wallet, Briefcase } from "lucide-react";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 
 interface JobTitle { id: string; title: string; titleAr?: string | null; }
 interface Shift { id: string; name: string; startTime: string; endTime: string; }
@@ -267,22 +268,40 @@ function EmployeesContent() {
     });
   };
 
-  const handleDelete = async (emp: Employee) => {
-    const empLabel = emp.fullNameAr || emp.fullName;
-    const ok = await confirmAction({
-      title: t("hr.employees.deleteTitle"),
-      message: `${t("hr.employees.deleteConfirm")} — ${empLabel} (${emp.code})`,
-    });
-    if (!ok) return;
+  // Deleting an employee is a guarded delete like the rest of the system: the
+  // reason is required, kept in the audit log, and the dialog says what goes.
+  const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const handleDelete = (emp: Employee) => {
+    setDeleteError(null);
+    setDeleteTarget(emp);
+  };
+
+  const submitDelete = async (reason: string) => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
-      const res = await fetch(`/api/hr/employees/${emp.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(t("hr.employees.toastDeleteFailed"));
+      const res = await fetch(`/api/hr/employees/${deleteTarget.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeleteError(typeof data?.error === "string" && data.error ? data.error : t("hr.employees.toastDeleteFailed"));
+        return;
+      }
       toastSuccess(t("hr.employees.toastDeleted"));
+      setDeleteTarget(null);
       setFetchingEmployees(true);
       fetchEmployees(companyFilter);
-    } catch (err) {
-      toastError(errorMessage(err, t("hr.employees.toastDeleteError")));
+    } catch {
+      setDeleteError(t("hr.employees.toastDeleteError"));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -764,6 +783,23 @@ function EmployeesContent() {
           </div>
         </FormModal>
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("hr.employees.deleteTitle")}
+        subject={deleteTarget ? `${deleteTarget.fullNameAr || deleteTarget.fullName} (${deleteTarget.code})` : undefined}
+        consequences={[
+          "الموظف هيتشال من القوائم نهائياً، ومش هتظهر له بيانات ولا كشوف رواتب بعد كده.",
+          "أي سجلات مرتبطة بيه (حضور، إجازات، سلف) ممكن تمنع الحذف، وساعتها النظام هيقولك السبب.",
+        ]}
+        confirmLabel={t("common.delete")}
+        busyLabel={t("common.saving")}
+        placeholder="مثال: الموظف اتسجل مرتين بالغلط"
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={(reason) => void submitDelete(reason)}
+      />
     </div>
   );
 }
