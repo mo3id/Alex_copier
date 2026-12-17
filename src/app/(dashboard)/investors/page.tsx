@@ -105,7 +105,7 @@ const emptyForm = {
   ownershipPct: "",
   monthlyProfit: "",
   isActive: true,
-  postCapitalReceipt: false,
+  postCapitalReceipt: true,
 };
 
 const ALL_TAB = "";
@@ -212,7 +212,7 @@ export default function InvestorsPage() {
       ownershipPct: investor.ownershipPct == null ? "" : String(investor.ownershipPct),
       monthlyProfit: String(investor.monthlyProfit ?? 0),
       isActive: investor.isActive,
-      postCapitalReceipt: false,
+      postCapitalReceipt: true,
     });
     setShowForm(true);
   };
@@ -620,7 +620,7 @@ export default function InvestorsPage() {
                   checked={form.postCapitalReceipt}
                   onChange={(e) => setField("postCapitalReceipt", e.target.checked)}
                 />
-                <span>تسجيل سند قبض لرأس المال في الخزينة (شيل العلامة لو المبلغ قديم ومش داخل الخزينة)</span>
+                <span>تسجيل سند قبض لرأس المال في الخزينة — يشيل العلامة لو المبلغ قديم ومش داخل الخزينة</span>
               </label>
             </div>
             <div className="space-y-1.5">
