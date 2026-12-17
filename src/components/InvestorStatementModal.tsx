@@ -266,6 +266,17 @@ export default function InvestorStatementModal({
         )}
       </div>
 
+      {/* The two numbers answer different questions: the registered capital is
+          what the ownership share is based on, the deposits are what actually
+          came into the treasury. A voucher names the investor and moves the
+          second, so say that instead of leaving the gap unexplained. */}
+      {statement.totalCapitalDeposited > 0 && Math.abs(statement.totalCapitalDeposited - statement.investedAmount) > 0.005 && (
+        <p className="mb-3 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs leading-5 text-purple-800">
+          «إيداعات الخزينة» هي المبالغ اللي دخلت الخزينة باسم المستثمر، و«رأس المال» هو المبلغ المسجّل اللي نسبة الملكية محسوبة عليه.
+          السند اللي بيتسجل من الخزينة يزوّد الإيداعات ومش بيغيّر رأس المال المسجّل.
+        </p>
+      )}
+
       {/* Actions Bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
