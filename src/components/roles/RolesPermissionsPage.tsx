@@ -294,8 +294,10 @@ export default function RolesPermissionsPage() {
             readOnly={readOnly}
           />
 
-          {/* Sticky save bar — the matrix is long enough that a save button at
-              the top would scroll out of reach. */}
+          {/* Save bar — pinned to the bottom of the window, not to the end of
+              the matrix. The matrix is long enough that anything at its foot is
+              invisible until the user scrolls all the way down, which is how a
+              page with 336 checkboxes came to look like it had no save at all. */}
           {readOnly && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700" role="status">
               {t("roles.readOnlyRoleNotice")}
@@ -304,8 +306,8 @@ export default function RolesPermissionsPage() {
 
           {!readOnly && (
             <div
-              className="sticky bottom-0 z-30 mt-2 rounded-xl border border-amber-300 bg-amber-50/95
-                p-3 shadow-lg backdrop-blur dark:border-amber-700 dark:bg-amber-950/95"
+              className="fixed inset-x-2 bottom-2 z-40 rounded-xl border border-amber-300 bg-amber-50/95
+                p-3 shadow-xl backdrop-blur dark:border-amber-700 dark:bg-amber-950/95 sm:inset-x-6 sm:bottom-3"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
