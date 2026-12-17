@@ -1,3 +1,6 @@
+import arMessages from "@/i18n/ar.json";
+import enMessages from "@/i18n/en.json";
+
 /**
  * Single source of truth for user-facing error messages.
  * Plain data (no Next.js / React imports) so both the API layer and the browser
@@ -184,12 +187,55 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   FETCH_FAILED: { ar: "تعذر تحميل البيانات. أعد المحاولة.", en: "Could not load the data. Please retry.", status: 500 },
 };
 
+/**
+ * The same catalogue, one level deeper: ar.json / en.json already carry ready
+ * Arabic (and English) for every code the routes emit by hand. Reading both
+ * means a code that has a translation is not mistaken for an unknown one and
+ * the raw route text is never shown in its place.
+ */
+const AR_ERRORS = ((arMessages as { errors?: Record<string, string> }).errors ?? {}) as Record<string, string>;
+const EN_ERRORS = ((enMessages as { errors?: Record<string, string> }).errors ?? {}) as Record<string, string>;
+
 export function getErrorDefinition(code: string | undefined | null): ErrorDefinition {
   if (code && ERROR_CATALOG[code]) return ERROR_CATALOG[code];
+  if (code && AR_ERRORS[code]) {
+    return {
+      ar: AR_ERRORS[code],
+      en: EN_ERRORS[code] ?? AR_ERRORS[code],
+      status: statusForCode(code),
+    };
+  }
   return ERROR_CATALOG.INTERNAL_ERROR;
 }
 
-/** Codes that came from an existing route but are not in the catalog yet. */
+/** The HTTP status a catalogued code stands for, when the catalog knows it. */
+export function statusForCode(code: string | undefined | null): number {
+  if (code && ERROR_CATALOG[code]) return ERROR_CATALOG[code].status;
+  if (!code) return 500;
+  if (/NOT_FOUND|_MISSING$/.test(code)) return 404;
+  if (/FORBIDDEN|NOT_ALLOWED|NO_ACCESS/.test(code)) return 403;
+  if (/UNAUTHORIZED|SESSION/.test(code)) return 401;
+  if (/EXISTS|ALREADY|CONFLICT|IN_USE|LOCKED/.test(code)) return 409;
+  return 400;
+}
+
+/**
+ * The HTTP status an error response stands for when the body carries no code:
+ * the real status is better than a made-up INTERNAL_ERROR.
+ */
+export function codeForStatus(status: number | undefined | null): string {
+  switch (status) {
+    case 400: return "VALIDATION_ERROR";
+    case 401: return "UNAUTHORIZED";
+    case 403: return "FORBIDDEN";
+    case 404: return "NOT_FOUND";
+    case 409: return "CONFLICT";
+    case 429: return "RATE_LIMITED";
+    default: return "INTERNAL_ERROR";
+  }
+}
+
+/** Codes that came from an existing route, in either catalogue. */
 export function isKnownError(code: string | undefined | null): boolean {
-  return Boolean(code && ERROR_CATALOG[code]);
+  return Boolean(code && (ERROR_CATALOG[code] || AR_ERRORS[code]));
 }

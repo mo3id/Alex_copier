@@ -7,6 +7,14 @@
 
 import { getErrorLocale, publishError, toClientError } from "./client-errors";
 
+/** Where an expired session sends the user, and where it brings them back. */
+function redirectToSignIn() {
+  if (typeof window === "undefined") return;
+  if (window.location.pathname.startsWith("/login")) return;
+  const next = encodeURIComponent(window.location.pathname + window.location.search);
+  window.location.assign(`/login?next=${next}`);
+}
+
 type ApiErrorData = {
   error?: unknown;
   code?: unknown;
@@ -31,9 +39,12 @@ export function apiErrorMessage(
   t: (key: string) => string,
   fallbackKey = "common.error",
   values?: Record<string, string | number>,
+  status?: number,
 ): string {
-  const info = toClientError(data);
+  const info = toClientError(data, undefined, status);
   if (info) publishError(info);
+  // An expired session is not a message to read, it is a door to walk through.
+  if (info?.code === "UNAUTHORIZED") redirectToSignIn();
 
   const code = typeof data?.code === "string" ? data.code : "";
   // Keep i18n overrides (they carry placeholders such as {count}).
@@ -52,6 +63,21 @@ export function apiErrorMessage(
   if (typeof data?.message === "string" && data.message.trim() !== "") return fill(data.message, values);
   const fallback = t(fallbackKey);
   return fallback !== fallbackKey ? fill(fallback, values) : t("common.error");
+}
+
+/**
+ * The one helper a screen calls when a request fails: it reads the body, picks
+ * the Arabic (or English) message, sends an expired session to the sign-in
+ * page, and hands back the line to show. Never throws, whatever the body is.
+ */
+export async function apiFailureMessage(
+  response: Response,
+  t: (key: string) => string,
+  fallbackKey = "common.error",
+  values?: Record<string, string | number>,
+): Promise<string> {
+  const data = (await response.json().catch(() => null)) as ApiErrorData;
+  return apiErrorMessage(data, t, fallbackKey, values, response.status);
 }
 
 /** Formatted detailed text used by the error-details dialog and copy button. */

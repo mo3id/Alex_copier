@@ -1,6 +1,6 @@
 "use client";
 
-import { getErrorDefinition, isKnownError } from "./error-catalog";
+import { codeForStatus, getErrorDefinition, isKnownError } from "./error-catalog";
 
 export type ErrorLocale = "ar" | "en";
 export type ErrorSource = "api" | "client";
@@ -42,11 +42,35 @@ export function subscribeError(handler: (info: ClientErrorInfo) => void): () => 
   return () => window.removeEventListener(DETAIL_EVENT, listener);
 }
 
-/** Turn any API error body into a detailed, bilingual, reportable object. */
-export function toClientError(data: unknown, action?: string): ClientErrorInfo | null {
-  if (!data || typeof data !== "object") return null;
+/**
+ * Turn any API error body into a detailed, bilingual, reportable object.
+ *
+ * `status` is the HTTP status of the response. When the body carries no code,
+ * the status names the failure (401, 403, 404, 409, 400) instead of collapsing
+ * every uncoded response into "unexpected error", which used to throw away the
+ * real cause and show a generic line.
+ */
+export function toClientError(data: unknown, action?: string, status?: number): ClientErrorInfo | null {
+  if (!data || typeof data !== "object") {
+    if (status && status >= 400) {
+      const definition = getErrorDefinition(codeForStatus(status));
+      return {
+        code: codeForStatus(status),
+        messageAr: definition.ar,
+        messageEn: definition.en,
+        hintAr: definition.hintAr,
+        hintEn: definition.hintEn,
+        path: typeof window === "undefined" ? undefined : window.location.pathname,
+        action,
+        at: new Date().toISOString(),
+        source: "api",
+      };
+    }
+    return null;
+  }
   const body = data as Record<string, unknown>;
-  const code = typeof body.code === "string" && body.code.trim() ? body.code.trim() : "INTERNAL_ERROR";
+  const hasCode = typeof body.code === "string" && body.code.trim() !== "";
+  const code = hasCode ? (body.code as string).trim() : codeForStatus(status);
   const definition = getErrorDefinition(code);
   const rawAr = typeof body.messageAr === "string" && body.messageAr.trim() ? body.messageAr.trim() : "";
   const rawEn = typeof body.messageEn === "string" && body.messageEn.trim() ? body.messageEn.trim() : "";
