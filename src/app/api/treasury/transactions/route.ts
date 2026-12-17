@@ -124,6 +124,11 @@ async function GET__raw(request: Request) {
     ...where,
     status: "POSTED",
     voucherType: { not: "TRANSFER" },
+    // The cards above the table add up the treasuries the page shows, which are
+    // the active ones. The summary used to count every voucher, including those
+    // of a deactivated treasury, so the two totals on the same screen differed
+    // by exactly that treasury's balance. Scope it to the same set.
+    treasury: { isActive: true },
     reversedTransactionId: null,
     ...(reversedOriginalIds.length ? { id: { notIn: reversedOriginalIds } } : {}),
   };
