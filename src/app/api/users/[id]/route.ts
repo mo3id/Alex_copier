@@ -232,9 +232,40 @@ async function PUT__raw(
       data.displayPassword = password;
     }
 
+    if ("roleId" in body) {
+      // A custom role lives in the Role table; assigning it means setting the
+      // link, which is what permissions resolve from. The enum column keeps a
+      // base so the places that still compare it fail closed rather than open.
+      const roleId = typeof body.roleId === "string" && body.roleId.trim() ? body.roleId.trim() : null;
+      if (roleId) {
+        const role = await prisma.role.findUnique({ where: { id: roleId }, select: { id: true, key: true } });
+        if (!role) {
+          const available = await prisma.role.findMany({ select: { name: true }, orderBy: { sortOrder: "asc" } });
+          return NextResponse.json(
+            {
+              error: `الدور المختار غير موجود. الأدوار المتاحة: ${available.map((r) => r.name).join("، ")}`,
+              code: "ROLE_NOT_FOUND",
+            },
+            { status: 400 },
+          );
+        }
+        data.roleId = role.id;
+        if (ROLES.includes(role.key as never)) data.role = role.key as never;
+      } else {
+        data.roleId = null;
+      }
+    }
+
     if ("role" in body) {
       if (!ROLES.includes(body.role)) {
-        return NextResponse.json({ error: "الدور غير صالح" }, { status: 400 });
+        const available = await prisma.role.findMany({ select: { name: true }, orderBy: { sortOrder: "asc" } });
+        return NextResponse.json(
+          {
+            error: `الدور غير صالح. الأدوار المتاحة: ${available.map((r) => r.name).join("، ")}`,
+            code: "INVALID_ROLE",
+          },
+          { status: 400 },
+        );
       }
       data.role = body.role;
     }
@@ -277,6 +308,7 @@ async function PUT__raw(
           name: true,
           phone: true,
           role: true,
+          roleId: true,
           companyId: true,
           isActive: true,
           createdAt: true,

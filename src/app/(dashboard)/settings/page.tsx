@@ -21,11 +21,15 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { useSetBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
+interface RoleOption { id: string; key: string; name: string; isSystem: boolean }
+
 interface User {
   id: string;
   name: string;
   phone: string;
   role: string;
+  roleId?: string | null;
+  roleRef?: { id: string; key: string; name: string } | null;
   companyId: string | null;
   isActive: boolean;
   displayPassword?: string | null;
@@ -48,6 +52,11 @@ const ROLE_BADGES: Record<string, string> = {
 };
 
 const ALL_ROLES = ROLES;
+
+/** The value the role select holds: an enum role, or `role:<id>` for a role
+ *  invented on the roles screen. The screen sends roleId for the second kind,
+ *  because that is what permissions are resolved from. */
+const CUSTOM_ROLE_PREFIX = "role:";
 const roleLabel = (role: string) =>
   (ROLE_LABELS_AR as Record<string, string>)[role] || role;
 
@@ -86,6 +95,7 @@ export default function SettingsPage() {
   const loading = !usersLoaded;
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
+  const [roleOptions, setRoleOptions] = useState<RoleOption[]>([]);
   const [page, setPage] = useState(1);
   const [banner, setBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -130,6 +140,14 @@ setUsersLoaded(true);
   useEffect(() => {
     if (usersLoaded) return;
     let cancelled = false;
+    fetch("/api/roles")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (!cancelled) setRoleOptions(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        // The enum roles still work; a custom role simply is not offered.
+      });
     fetch("/api/users")
       .then((r) => r.json())
       .then((data) => {
@@ -202,7 +220,7 @@ setUsersLoaded(true);
       name: user.name,
       phone: user.phone,
       password: "",
-      role: user.role,
+      role: user.roleRef?.id ? `${CUSTOM_ROLE_PREFIX}${user.roleRef.id}` : user.role,
       companyId: user.companyId || "",
     });
     setShowPassword(false);
@@ -217,10 +235,13 @@ setUsersLoaded(true);
     setFormError("");
     try {
       const isEdit = Boolean(editingUser);
+      const isCustomRole = form.role.startsWith(CUSTOM_ROLE_PREFIX);
       const payload: Record<string, unknown> = {
         name: form.name,
         phone: form.phone,
-        role: form.role,
+        // A role invented on the roles screen is sent as roleId, which is what
+        // permissions are resolved from; the enum list only knows the built-ins.
+        ...(isCustomRole ? { roleId: form.role.slice(CUSTOM_ROLE_PREFIX.length) } : { role: form.role }),
         companyId: form.companyId || null,
       };
       if (!isEdit || form.password !== "") payload.password = form.password;
@@ -561,7 +582,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                   rows: users.map((u) => [
                     u.name,
                     u.phone,
-                    ROLE_LABELS_AR[u.role as keyof typeof ROLE_LABELS_AR] || u.role,
+                    u.roleRef?.name || ROLE_LABELS_AR[u.role as keyof typeof ROLE_LABELS_AR] || u.role,
                     companies.find((c) => c.id === u.companyId)?.nameAr
                       || companies.find((c) => c.id === u.companyId)?.name
                       || t("settings.noCompany"),
@@ -616,7 +637,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                           </td>
                           <td className="px-4 py-3">
                             <span className={`inline-flex whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-medium ${ROLE_BADGES[user.role] || "bg-gray-100 text-gray-700"}`}>
-                              {roleLabel(user.role)}
+                              {user.roleRef?.name || roleLabel(user.role)}
                             </span>
                           </td>
                           <td className="px-4 py-3">
@@ -816,6 +837,11 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                   {ALL_ROLES.map((role) => (
                     <option key={role} value={role}>{roleLabel(role)}</option>
                   ))}
+                  {roleOptions
+                    .filter((role) => !ALL_ROLES.includes(role.key as never))
+                    .map((role) => (
+                      <option key={role.id} value={`${CUSTOM_ROLE_PREFIX}${role.id}`}>{role.name}</option>
+                    ))}
                 </select>
               </div>
 
