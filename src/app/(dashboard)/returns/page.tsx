@@ -716,9 +716,7 @@ export default function ReturnsPage() {
                         <RowAction label={t("common.view")} icon={<Eye size={14} />} onClick={() => setViewingReturn(item)} />
                         <PrintMenu type="return" id={item.id} />
                         {(item.status === "REJECTED" || item.status === "REVERSED") && (
-                          <button onClick={() => handleDelete(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title="حذف السجل (أثره المالي صفر)">
-                            <Trash2 size={14} />
-                          </button>
+                          <RowAction label="حذف السجل" hint="حذف السجل (أثره المالي صفر)" icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
                         )}
                         {item.status === "PENDING" && (
                           <>
@@ -729,9 +727,7 @@ export default function ReturnsPage() {
                           </>
                         )}
                         {item.status === "APPROVED" && (
-                          <button onClick={() => handleReverse(item.id)} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title="عكس الاعتماد (يرجّع المخزون ورصيد العميل/المورد)">
-                            <Undo2 size={14} />
-                          </button>
+                          <RowAction label="عكس الاعتماد" hint="عكس الاعتماد (يرجّع المخزون ورصيد العميل/المورد)" icon={<Undo2 size={14} />} onClick={() => handleReverse(item.id)} tone="warning" />
                         )}
                       </div>
                     </td>
