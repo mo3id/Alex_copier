@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAnyPage } from "@/lib/auth-helpers";
 import { buildEngineerStatement } from "@/lib/engineer-statement";
 import { ownEngineerId } from "@/lib/engineer-scope";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(
   _request: Request,
@@ -27,11 +28,33 @@ async function GET__raw(
       }
     }
 
-    const engineer = await prisma.engineer.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    if (!engineer) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    // A reader who works inside one company sees the engineers of that company
+    // only. The statement carries baseSalary, transportAllowance and
+    // commissionRate, so an engineer of another company must not be reachable
+    // here at all.
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    // An engineer belongs to a company through their login account, their sales
+    // or their settlements; any of the three puts them inside that company. No
+    // scope at all (a group-level reader) keeps the plain lookup.
+    const engineer = scopeCompanyId
+      ? await prisma.engineer.findFirst({
+          where: {
+            id,
+            OR: [
+              { user: { companyId: scopeCompanyId } },
+              { salesOrders: { some: { companyId: scopeCompanyId } } },
+              { settlements: { some: { companyId: scopeCompanyId } } },
+            ],
+          },
+          select: { id: true },
+        })
+      : await prisma.engineer.findUnique({ where: { id }, select: { id: true } });
+    if (!engineer) {
+      if (scopeCompanyId) {
+        return NextResponse.json({ error: "هذا المهندس ليس ضمن شركتك", code: "FORBIDDEN" }, { status: 403 });
+      }
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    }
 
     const statement = await buildEngineerStatement(id);
     if (!statement) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });

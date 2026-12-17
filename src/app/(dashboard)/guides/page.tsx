@@ -51,13 +51,22 @@ function GuideList({
 export default function GuidesPage() {
   const { locale, dir } = useI18n();
   const [query, setQuery] = useState("");
+  /** Which part of the contents is on screen; empty means all of it. */
+  const [category, setCategory] = useState("");
   const content = guides[locale];
+
+  /** The table of contents: one entry per category, in the order they appear. */
+  const categories = useMemo(
+    () => Array.from(new Set(content.sections.map((section) => section.category))),
+    [content.sections],
+  );
 
   const sections = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return content.sections;
-    return content.sections.filter((section) =>
-      [
+    return content.sections.filter((section) => {
+      if (category && section.category !== category) return false;
+      if (!needle) return true;
+      return [
         section.category,
         section.title,
         section.summary,
@@ -65,9 +74,9 @@ export default function GuidesPage() {
         ...section.steps,
         ...section.effects,
         section.note || "",
-      ].some((value) => value.toLocaleLowerCase().includes(needle)),
-    );
-  }, [content.sections, query]);
+      ].some((value) => value.toLocaleLowerCase().includes(needle));
+    });
+  }, [content.sections, query, category]);
 
   return (
     <div dir={dir} className="space-y-5">
@@ -85,6 +94,44 @@ export default function GuidesPage() {
           {content.count}: {sections.length}
         </div>
       </div>
+
+      <nav
+        aria-label={locale === "ar" ? "فهرس الشروحات" : "Guides contents"}
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+      >
+        <p className="mb-3 text-sm font-semibold text-slate-700">
+          {locale === "ar" ? "الفهرس" : "Contents"}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setCategory("")}
+            aria-pressed={category === ""}
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              category === ""
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            {locale === "ar" ? "الكل" : "All"}
+          </button>
+          {categories.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => setCategory(name)}
+              aria-pressed={category === name}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                category === name
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </nav>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
@@ -118,7 +165,9 @@ export default function GuidesPage() {
                 <p className="mt-1 text-sm leading-6 text-slate-500">{section.summary}</p>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-3">
+              {/* A long list (the error messages, the screen map) reads badly in
+                  a third of the width, so those cards stack instead. */}
+              <div className={`grid gap-4 ${section.steps.length > 8 ? "" : "md:grid-cols-3"}`}>
                 <GuideList
                   label={content.screensLabel}
                   items={section.screens}

@@ -570,6 +570,10 @@ export default function CustomersPage() {
   const canRecordPayment = canAct("customers", "add");
   const canEditPayment = canAct("customers", "edit");
   const canDeletePayment = canAct("customers", "delete");
+  const canEditCustomer = canAct("customers", "edit");
+  const canDeleteCustomer = canAct("customers", "delete");
+  // The statement routes require the `share` action, so the buttons follow it.
+  const canShareStatement = canAct("customers", "share");
 
   const paymentDateInput = (value: string) => {
     const parsed = new Date(value);
@@ -970,12 +974,16 @@ export default function CustomersPage() {
                       {t("payments.recordTitle")}
                     </button>
                   )}
-                  <button onClick={() => openStatement(selected)} className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-700" title={t("statement.openStatement")}>
-                    {t("statement.openStatement")}
-                  </button>
-                  <button onClick={() => copyStatementLink(selected)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.copyLink")}>
-                    {t("statement.copyLink")}
-                  </button>
+                  {canShareStatement && (
+                    <button onClick={() => openStatement(selected)} className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-700" title={t("statement.openStatement")}>
+                      {t("statement.openStatement")}
+                    </button>
+                  )}
+                  {canShareStatement && (
+                    <button onClick={() => copyStatementLink(selected)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.copyLink")}>
+                      {t("statement.copyLink")}
+                    </button>
+                  )}
                 </div>
               </div>
               {canViewDebts && (
@@ -1355,18 +1363,24 @@ export default function CustomersPage() {
                         <button onClick={() => openTests(customer)} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 transition hover:bg-violet-100" title={t("copierTests.customerTestsSubtitle")}>
                           <Camera size={14} />{t("copierTests.title")}
                         </button>
-                        <button onClick={() => openStatement(customer)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.openStatement")}>
-                          كشف حساب
-                        </button>
+                        {canShareStatement && (
+                          <button onClick={() => openStatement(customer)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.openStatement")}>
+                            كشف حساب
+                          </button>
+                        )}
                         <button onClick={() => openDetails(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100">
                           {t("common.view")}
                         </button>
-                        <button onClick={() => openEdit(customer)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
-                          <Pencil size={14} />{t("common.edit")}
-                        </button>
-                        <button onClick={() => handleDelete(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
-                          <Trash2 size={14} />{t("common.delete")}
-                        </button>
+                        {canEditCustomer && (
+                          <button onClick={() => openEdit(customer)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
+                            <Pencil size={14} />{t("common.edit")}
+                          </button>
+                        )}
+                        {canDeleteCustomer && (
+                          <button onClick={() => handleDelete(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                            <Trash2 size={14} />{t("common.delete")}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -57,6 +57,7 @@ async function GET__raw(_request: Request, { params }: Params) {
         name: role.name,
         description: role.description,
         isSystem: role.isSystem,
+        protected: role.isSystem || isBuiltinRole(role.key),
         userCount: role._count.users,
       },
       pages: pages.map((page) => ({

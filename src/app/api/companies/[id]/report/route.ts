@@ -408,7 +408,13 @@ async function GET__raw(
           (r.totalLateDeductions || 0),
       );
 
-    const payrollCost = round2(lockedRuns.reduce((sum, r) => sum + employerCostOfRun(r), 0));
+    // Payroll cost is counted on the same basis as revenue: everything the
+    // period has been charged with, not only what has been paid. A run that is
+    // CALCULATED, APPROVED or LOCKED is part of the period's cost; a DRAFT run
+    // has not been computed yet and is not. Counting locked runs only made this
+    // line disagree with the payroll screen for the same period.
+    const payrollCostRuns = payrollRuns.filter((r) => r.status !== "DRAFT");
+    const payrollCost = round2(payrollCostRuns.reduce((sum, r) => sum + employerCostOfRun(r), 0));
 
     // Per-employee payroll roll-up across the locked runs in the range.
     const payrollByEmployee = new Map<

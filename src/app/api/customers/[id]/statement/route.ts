@@ -51,6 +51,20 @@ async function GET__raw(
       }
     }
 
+    // The company filter above only narrows the rows. A customer from another
+    // company still came back with its name, phone and opening balance, which is
+    // the customer's identity. The customer itself has to be inside the reader's
+    // company before anything is built.
+    if (scopeCompanyId) {
+      const inCompany = await prisma.customerLedger.findUnique({
+        where: { customerId_companyId: { customerId: id, companyId: scopeCompanyId } },
+        select: { customerId: true },
+      });
+      if (!inCompany) {
+        return NextResponse.json({ error: "هذا العميل ليس ضمن شركتك", code: "FORBIDDEN" }, { status: 403 });
+      }
+    }
+
     const statement = await buildCustomerStatement(id, { companyIds });
     if (!statement) {
       return NextResponse.json({ error: "العميل غير موجود", code: "NOT_FOUND" }, { status: 404 });

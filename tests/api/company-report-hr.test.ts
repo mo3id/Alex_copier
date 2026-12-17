@@ -211,8 +211,22 @@ describe("GET /api/companies/[id]/report - HR section", () => {
     expect(body.hr.headcount).toBe(3);
   });
 
-  it("ignores a payroll run that is not locked yet", async () => {
+  // The income statement counts payroll the way it counts revenue: what the
+  // period has been charged with, not what has been paid. A run that is
+  // CALCULATED, APPROVED or LOCKED is part of the cost; only a DRAFT run is not.
+  it("counts an approved payroll run that has not been paid yet", async () => {
     mocks.db.payrollRun.findMany.mockResolvedValue([payrollRun({ status: "APPROVED" })]);
+
+    const res = await GET(req(), { params: Promise.resolve({ id: "c1" }) });
+    const body = await res.json();
+
+    expect(body.hr.payrollCost).toBe(10500);
+    expect(body.incomeStatement.payrollCost).toBe(10500);
+    expect(body.incomeStatement.netProfit).toBe(-10500);
+  });
+
+  it("leaves a draft payroll run out of the cost", async () => {
+    mocks.db.payrollRun.findMany.mockResolvedValue([payrollRun({ status: "DRAFT" })]);
 
     const res = await GET(req(), { params: Promise.resolve({ id: "c1" }) });
     const body = await res.json();

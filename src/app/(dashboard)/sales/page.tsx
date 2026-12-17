@@ -2198,9 +2198,11 @@ export default function SalesPage() {
                           <button onClick={(e) => { e.stopPropagation(); setViewingOrder(order); }} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
                             <Eye size={14} />{t("common.view")}
                           </button>
-                          <button onClick={(e) => { e.stopPropagation(); openEdit(order); }} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
-                            <Pencil size={14} />{t("common.edit")}
-                          </button>
+                          {canAct("sales", "edit") && (
+                            <button onClick={(e) => { e.stopPropagation(); openEdit(order); }} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
+                              <Pencil size={14} />{t("common.edit")}
+                            </button>
+                          )}
                           <PrintMenu type="sale" id={order.id} />
                           {order.items.length > 0 && (
                             <button onClick={() => setExpandedId(expandedId === order.id ? null : order.id)} className="text-blue-600 hover:underline text-xs">

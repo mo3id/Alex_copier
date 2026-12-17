@@ -13,6 +13,8 @@ export interface RoleRow {
   name: string;
   description: string | null;
   isSystem: boolean;
+  /** True when the server will refuse to rename, delete or re-scope this role. */
+  protected: boolean;
   userCount: number;
   pageCount: number;
   actionCount: number;
@@ -112,7 +114,7 @@ export default function RolesList({
           <li key={role.id}>
             <div
               className={`flex h-full flex-col rounded-xl border p-4 transition ${
-                role.isSystem
+                role.protected
                   ? "border-blue-200 bg-blue-50/50 hover:border-blue-300 dark:border-blue-900 dark:bg-blue-950/30"
                   : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-950 dark:hover:border-slate-700"
               }`}
@@ -120,7 +122,7 @@ export default function RolesList({
               <div className="flex items-start gap-3">
                 <span
                   className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-                    role.isSystem
+                    role.protected
                       ? "bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300"
                       : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                   }`}
@@ -131,14 +133,14 @@ export default function RolesList({
                   <div className="flex flex-wrap items-center gap-2">
                     <h3
                       className={`truncate text-sm font-semibold ${
-                        role.isSystem
+                        role.protected
                           ? "text-blue-900 dark:text-blue-100"
                           : "text-slate-900 dark:text-slate-50"
                       }`}
                     >
                       {label(role)}
                     </h3>
-                    {role.isSystem && (
+                    {role.protected && (
                       <span
                         className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-medium
                           text-blue-700 dark:bg-blue-900 dark:text-blue-200"
@@ -185,7 +187,7 @@ export default function RolesList({
                 >
                   {t("roles.managePermissions")}
                 </button>
-                {role.isSystem ? (
+                {role.protected ? (
                   <span
                     title={t("roles.systemRoleHint")}
                     className="rounded-lg border border-blue-200 p-2 text-blue-400
@@ -204,7 +206,7 @@ export default function RolesList({
                     <Pencil size={15} />
                   </button>
                 )}
-                {!role.isSystem && (
+                {!role.protected && (
                   <button
                     type="button"
                     disabled={busy === role.id}
@@ -218,7 +220,7 @@ export default function RolesList({
                 )}
               </div>
 
-              {role.isSystem && (
+              {role.protected && (
                 <p
                   className="mt-2 flex items-start gap-1 text-[11px] text-blue-700/80
                     dark:text-blue-300/80"

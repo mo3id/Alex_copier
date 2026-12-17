@@ -38,6 +38,10 @@ async function GET__raw() {
           name: role.name,
           description: role.description,
           isSystem: role.isSystem,
+          // What the screen may offer, computed from the key as well as the
+          // column: a row whose isSystem never got set is still a built-in role
+          // and the server refuses to change it.
+          protected: role.isSystem || isBuiltinRole(role.key),
           sortOrder: role.sortOrder,
           userCount: role._count.users,
           pageCount: full ? totalPages : role.pages.length,

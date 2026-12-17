@@ -84,6 +84,12 @@ export default function SettingsPage() {
   const canAccessUsers = isRolesAdminRole(meRole);
   // The column and the eye exist only for the roles that manage accounts.
   const canViewPasswords = meRole === "GENERAL_MANAGER" || meRole === "ACCOUNTANT" || meRole === "COMPANY_MANAGER";
+  // Only the general manager may hand out the two manager roles or pick another
+  // company; the server refuses both for everyone else, so the form does not
+  // offer them.
+  const assignableRoles = isGeneralManager
+    ? ALL_ROLES
+    : ALL_ROLES.filter((role) => role !== "GENERAL_MANAGER" && role !== "COMPANY_MANAGER");
 
   useEffect(() => {
     if (status === "authenticated" && !canAccessUsers) {
@@ -583,7 +589,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
               <FilterSelect
                 value={roleFilter}
                 onChange={(v) => { setRoleFilter(v); setPage(1); }}
-                options={ALL_ROLES.map((role) => ({ value: role, label: roleLabel(role) }))}
+                options={assignableRoles.map((role) => ({ value: role, label: roleLabel(role) }))}
                 allLabel={`${t("settings.roleFilter")} — ${t("common.all")}`}
                 className="md:w-48"
               />
@@ -881,7 +887,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                   disabled={Boolean(editingUser) && editingUser!.id === meId}
                   className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100"
                 >
-                  {ALL_ROLES.map((role) => (
+                  {assignableRoles.map((role) => (
                     <option key={role} value={role}>{roleLabel(role)}</option>
                   ))}
                   {roleOptions
@@ -900,7 +906,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                   onChange={(e) => setForm({ ...form, companyId: e.target.value })}
                   className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                 >
-                  <option value="">بدون شركة (مستوى المجموعة)</option>
+                  {isGeneralManager && <option value="">بدون شركة (مستوى المجموعة)</option>}
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
                   ))}

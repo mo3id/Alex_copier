@@ -28,7 +28,7 @@ interface Diff {
  * a screen of switches that refuse to move.
  */
 function preferredRole(roles: RoleRow[]): string | null {
-  return roles.find((r) => !r.isSystem)?.id ?? roles[0]?.id ?? null;
+  return roles.find((r) => !r.protected)?.id ?? roles[0]?.id ?? null;
 }
 
 export default function RolesPermissionsPage() {
@@ -39,9 +39,12 @@ export default function RolesPermissionsPage() {
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pages, setPages] = useState<MatrixPage[]>([]);
-  const [roleMeta, setRoleMeta] = useState<{ key: string; name: string; isSystem: boolean } | null>(
-    null
-  );
+  const [roleMeta, setRoleMeta] = useState<{
+    key: string;
+    name: string;
+    isSystem: boolean;
+    protected: boolean;
+  } | null>(null);
 
   /** The saved state, so a diff can be computed and Discard can restore it. */
   const [saved, setSaved] = useState<MatrixState>({ pages: {}, actions: {} });
@@ -104,7 +107,7 @@ export default function RolesPermissionsPage() {
       .then(async (res) => {
         if (!res.ok) throw new Error("failed");
         return (await res.json()) as {
-          role: { key: string; name: string; isSystem: boolean };
+          role: { key: string; name: string; isSystem: boolean; protected?: boolean };
           pages: MatrixPage[];
         };
       })
@@ -112,7 +115,13 @@ export default function RolesPermissionsPage() {
         if (cancelled) return;
         const initial = emptyMatrix(data.pages);
         setPages(data.pages);
-        setRoleMeta({ key: data.role.key, name: data.role.name, isSystem: data.role.isSystem });
+        setRoleMeta({
+          key: data.role.key,
+          name: data.role.name,
+          isSystem: data.role.isSystem,
+          // The server decides; isSystem alone is only a column that can lag.
+          protected: data.role.protected ?? data.role.isSystem,
+        });
         setSaved(initial);
         setDraft(initial);
         setMatrixFor(selectedId);
@@ -154,7 +163,7 @@ export default function RolesPermissionsPage() {
 
   const dirty = diff.pagesOn + diff.pagesOff + diff.actionsOn + diff.actionsOff > 0;
   const irreducible = isIrreducibleRole(roleMeta?.key);
-  const readOnly = (roleMeta?.isSystem ?? false) || irreducible;
+  const readOnly = (roleMeta?.protected ?? roleMeta?.isSystem ?? false) || irreducible;
 
   const save = async () => {
     if (!selectedId || !dirty) return;

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
   requireAnyPage: vi.fn(),
-  db: { engineer: { findUnique: vi.fn() } },
+  db: { engineer: { findUnique: vi.fn(), findFirst: vi.fn() } },
   buildStatement: vi.fn(),
 }));
 
@@ -87,6 +87,28 @@ describe("engineer financial reads", () => {
     );
 
     expect((await readSales(req(), params("e2"))).status).toBe(403);
+  });
+
+  it("refuses a company manager an engineer from another company", async () => {
+    mocks.requireAnyPage.mockResolvedValue({ id: "cm1", role: "COMPANY_MANAGER", companyId: "c1" });
+    // The engineer is not reachable from c1: no account, no sales, no settlement.
+    mocks.db.engineer.findFirst.mockResolvedValue(null);
+
+    const res = await readStatement(req(), params("e2"));
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("FORBIDDEN");
+    expect(mocks.buildStatement).not.toHaveBeenCalled();
+  });
+
+  it("lets a company manager read an engineer of their own company", async () => {
+    mocks.requireAnyPage.mockResolvedValue({ id: "cm1", role: "COMPANY_MANAGER", companyId: "c1" });
+    mocks.db.engineer.findFirst.mockResolvedValue({ id: "e2" });
+
+    const res = await readStatement(req(), params("e2"));
+
+    expect(res.status).toBe(200);
+    expect(mocks.buildStatement).toHaveBeenCalledWith("e2");
   });
 
   it("does not self-scope a manager — they read any engineer's statement", async () => {
