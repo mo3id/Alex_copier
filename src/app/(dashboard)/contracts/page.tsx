@@ -108,7 +108,7 @@ const statusColors: Record<string, string> = {
 };
 
 interface Customer { id: string; name: string; }
-interface Company { id: string; name: string; }
+interface Company { id: string; name: string; nameAr?: string | null; }
 interface Machine { id: string; serialNumber: string; model: string | null; currentOwnerId: string | null; }
 interface ContractMachine { id: string; machineId: string; machine: { id: string; serialNumber: string; model: string | null }; }
 interface ContractStats {
@@ -496,7 +496,7 @@ export default function ContractsPage() {
             <label className="mb-1 block text-sm font-medium">{t("common.company")} *</label>
             <select required value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value, treasuryId: "" })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
               <option value="">{t("common.selectOption")}</option>
-              {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
+              {companies.map((company) => <option key={company.id} value={company.id}>{company.nameAr || company.name}</option>)}
             </select>
           </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -742,7 +742,7 @@ export default function ContractsPage() {
                   <tr key={c.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-medium">{c.contractNumber}</td>
                     <td className="px-4 py-3 text-sm">{c.customer.name}</td>
-                    <td className="px-4 py-3 text-sm">{c.company?.name || "—"}</td>
+                    <td className="px-4 py-3 text-sm">{c.company?.nameAr || c.company?.name || "—"}</td>
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${contractTypeColors[c.contractType] || ""}`}>{TYPE_LABELS[c.contractType] || c.contractType}</span></td>
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(c)] || ""}`}>{STATUS_LABELS[effectiveStatus(c)] || c.status}</span></td>
                     <td className="px-4 py-3 text-sm">{formatNumberAr(c.value)}</td>
@@ -787,7 +787,7 @@ export default function ContractsPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("common.company")}</label>
-                <p className="text-sm text-slate-900">{viewingContract.company?.name || "—"}</p>
+                <p className="text-sm text-slate-900">{viewingContract.company?.nameAr || viewingContract.company?.name || "—"}</p>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.type")}</label>

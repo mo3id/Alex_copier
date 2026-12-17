@@ -54,7 +54,7 @@ interface CustomerPayment {
   paymentDate: string;
   notes?: string | null;
   companyId?: string | null;
-  company?: { id: string; name: string } | null;
+  company?: { id: string; name: string; nameAr?: string | null } | null;
 }
 
 interface CustomerStats {
@@ -589,7 +589,10 @@ export default function CustomersPage() {
     setPaymentAmount(payment ? String(payment.amount) : "");
     setPaymentDate(payment ? paymentDateInput(payment.paymentDate) : formatEgyptDateISO(new Date()));
     setPaymentNotes(payment?.notes || "");
-    setPaymentCompanyId(payment?.companyId || "");
+    // The payment belongs where the customer is registered, so the form starts
+    // there instead of making the user pick the company before the treasury.
+    // It stays editable for a customer who belongs to more than one company.
+    setPaymentCompanyId(payment?.companyId || customer.companyIds?.[0] || "");
     setShowPaymentModal(true);
   };
 
@@ -1038,7 +1041,7 @@ export default function CustomersPage() {
                         <div key={p.id} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs border border-amber-100">
                           <span className="shrink-0 whitespace-nowrap text-gray-600">{date(p.paymentDate)}</span>
                           <span className="shrink-0 whitespace-nowrap font-bold text-green-700">+{p.amount.toLocaleString("ar-EG")} ج.م</span>
-                          {p.company && <span className="hidden max-w-[100px] truncate text-blue-600 sm:inline">{p.company.name}</span>}
+                          {p.company && <span className="hidden max-w-[100px] truncate text-blue-600 sm:inline">{p.company.nameAr || p.company.name}</span>}
                           {p.notes && <span className="min-w-0 flex-1 truncate text-gray-400" title={p.notes}>{p.notes}</span>}
                           {locked && (
                             <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500" title={t("payments.lockedHint")}>
@@ -1409,7 +1412,15 @@ export default function CustomersPage() {
 
       <FormModal
         open={showPaymentModal}
-        onClose={() => { setShowPaymentModal(false); setPaymentCustomer(null); setEditingPayment(null); }}
+        onClose={() => {
+          // A backdrop click or Escape while the save is in flight used to close
+          // the dialog with no message, and the payment looked like it had been
+          // swallowed. The dialog now waits for the request to finish.
+          if (savingPayment) return;
+          setShowPaymentModal(false);
+          setPaymentCustomer(null);
+          setEditingPayment(null);
+        }}
         title={editingPayment ? `${t("payments.editTitle")} — ${paymentCustomer?.name || ""}` : `${t("payments.recordTitle")} — ${paymentCustomer?.name || ""}`}
       >
         <form onSubmit={handleRecordPayment} noValidate className="space-y-4">

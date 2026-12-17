@@ -105,6 +105,23 @@ async function DELETE__raw(
     });
   }
 
+  // force=true used to delete the treasury and leave its live vouchers behind,
+  // pointing at a treasury that no longer exists. The invoice behind such a
+  // receipt could then never be deleted, because deleting it asks for a
+  // reversal of a voucher nobody can reach. Refusing here is the option that
+  // cannot lose money: the vouchers stay, and the way through is to reverse or
+  // delete them first.
+  if (existing._count.transactions > 0) {
+    return NextResponse.json(
+      {
+        error: `لا يمكن حذف الخزينة نهائياً وفيها ${existing._count.transactions} حركة سارية. اعكس الحركات أو احذفها أولاً، وبعدها احذف الخزينة.`,
+        code: "TREASURY_HAS_LIVE_VOUCHERS",
+        usage: [{ key: "transactions", label: "حركات خزينة سارية", count: existing._count.transactions }],
+      },
+      { status: 409 },
+    );
+  }
+
   await prisma.treasury.delete({ where: { id } });
   return NextResponse.json({ deleted: true, deletedTransactions: existing._count.transactions });
 }

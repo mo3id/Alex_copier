@@ -132,12 +132,33 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
       )
       .join("");
     const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف حساب ${escapeHtml(customerName)}</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccc;padding:6px;text-align:right}th{background:#f3f4f6}h1{font-size:20px}</style></head><body><h1>كشف حساب: ${escapeHtml(customerName)}${escapeHtml(scope)}</h1><p>إجمالي الفواتير: ${money(data.totalBilled)} | المسدد: ${money(data.totalPaid)} | الصافي: ${money(data.closingBalance)}</p><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الرقم</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
-    const w = window.open("", "_blank");
-    if (!w) return;
-    w.document.write(html);
-    w.document.close();
-    w.focus();
-    w.print();
+    // Print from a hidden iframe instead of a new window: a popup blocker can
+    // hand back a tab with nothing in it, and then the statement looks broken
+    // when it is only the print window that never received the document.
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.position = "fixed";
+    frame.style.right = "0";
+    frame.style.bottom = "0";
+    frame.style.width = "0";
+    frame.style.height = "0";
+    frame.style.border = "0";
+    document.body.appendChild(frame);
+    const frameWindow = frame.contentWindow;
+    const frameDocument = frame.contentDocument ?? frameWindow?.document;
+    if (!frameWindow || !frameDocument) {
+      frame.remove();
+      return;
+    }
+    frameDocument.open();
+    frameDocument.write(html);
+    frameDocument.close();
+    const cleanup = () => frame.remove();
+    frameWindow.onafterprint = cleanup;
+    frameWindow.focus();
+    frameWindow.print();
+    // Browsers that do not fire afterprint still get the frame removed.
+    window.setTimeout(cleanup, 60_000);
   };
 
   return (
