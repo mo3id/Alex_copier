@@ -233,7 +233,7 @@ async function DELETE__raw(
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     console.error("[contracts:DELETE] failed", error);
-    return NextResponse.json({ error: "تعذر حذف العقد. لم يتم حفظ أي تغييرات.", code: "CONTRACT_DELETE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر حذف العقد. العقد ما زال موجوداً — أعد المحاولة.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 
