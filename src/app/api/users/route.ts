@@ -103,6 +103,33 @@ async function POST__raw(request: Request) {
       body.role = "EMPLOYEE";
     }
 
+    // A company manager or an accountant manages their own company's accounts
+    // only, and may not hand out a general-manager or company-manager role.
+    // Before this, a company manager could create a user inside another company
+    // and promote it to general manager.
+    const actorIsGeneralManager = admin.role === "GENERAL_MANAGER";
+    const assignedRoleKey = customRole ? customRole.key : (role as string);
+    if (!actorIsGeneralManager) {
+      if (companyId && admin.companyId && companyId !== admin.companyId) {
+        return NextResponse.json(
+          { error: "لا يمكن إنشاء مستخدم في شركة أخرى. حسابك مرتبط بشركتك فقط.", code: "COMPANY_SCOPE_FORBIDDEN" },
+          { status: 403 },
+        );
+      }
+      if (!admin.companyId && companyId) {
+        return NextResponse.json(
+          { error: "لا يمكن إنشاء مستخدم في شركة محددة من حساب غير مرتبط بشركة.", code: "COMPANY_SCOPE_FORBIDDEN" },
+          { status: 403 },
+        );
+      }
+      if (assignedRoleKey === "GENERAL_MANAGER" || assignedRoleKey === "COMPANY_MANAGER") {
+        return NextResponse.json(
+          { error: "تعيين مدير عام أو مدير شركة من صلاحية المدير العام وحده.", code: "ROLE_ASSIGN_FORBIDDEN" },
+          { status: 403 },
+        );
+      }
+    }
+
     const existing = await prisma.user.findUnique({ where: { phone } });
     if (existing) {
       return NextResponse.json({ error: "رقم التليفون مستخدم بالفعل", code: "DUPLICATE_PHONE" }, { status: 409 });
@@ -127,7 +154,7 @@ async function POST__raw(request: Request) {
           displayPassword: password,
           role: customRole ? ((ROLES.includes(role) ? role : "EMPLOYEE") as typeof role) : role,
           roleId: customRole?.id ?? null,
-          companyId,
+          companyId: actorIsGeneralManager ? companyId : admin.companyId,
         },
         select: {
           id: true,
