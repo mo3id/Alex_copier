@@ -89,11 +89,35 @@ async function POST__raw(
       return NextResponse.json({ error: "العميل غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
 
-    if (companyId) {
+    if (!companyId) {
+      return NextResponse.json(
+        { error: "اختر الشركة قبل تسجيل الدفعة، عشان التحصيل يتسجل في خزينتها", code: "COMPANY_REQUIRED" },
+        { status: 400 },
+      );
+    }
+    {
       const company = await prisma.company.findUnique({ where: { id: companyId } });
       if (!company) {
         return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
       }
+    }
+
+    // A payment that only lowers the debt books no cash: the debt and the
+    // treasury must move together, so the treasury and the way the money came
+    // in are required, not inferred.
+    const requestedTreasuryId = typeof body.treasuryId === "string" ? body.treasuryId.trim() : "";
+    const paymentMethod = typeof body.paymentMethod === "string" ? body.paymentMethod.trim() : "";
+    if (!requestedTreasuryId) {
+      return NextResponse.json(
+        { error: "اختر الخزينة اللي هتستلم المبلغ، عشان التحصيل يتسجل فيها", code: "TREASURY_REQUIRED" },
+        { status: 400 },
+      );
+    }
+    if (!paymentMethod) {
+      return NextResponse.json(
+        { error: "اختر طريقة الدفع (كاش، تحويل بنكي، شيك) قبل تسجيل الدفعة", code: "PAYMENT_METHOD_REQUIRED" },
+        { status: 400 },
+      );
     }
 
     const paymentAmount = Number(amount);
@@ -112,15 +136,20 @@ async function POST__raw(
       // The company the payment is attributed to: the user's selection if given,
       // otherwise the first order that absorbed the payment.
       const resolvedCompanyId = companyId || primaryCompanyId;
-      const skipTreasury = body.skipTreasury === true;
-      let resolvedTreasuryId: string | null =
-        typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+      let resolvedTreasuryId: string | null = requestedTreasuryId;
 
-      resolvedTreasuryId = await validateTreasuryForCompany(tx, resolvedTreasuryId, resolvedCompanyId || null);
-
-      if (!skipTreasury && resolvedCompanyId && !resolvedTreasuryId) {
+      if (!resolvedTreasuryId && resolvedCompanyId) {
         const def = await ensureDefaultTreasury(tx, resolvedCompanyId);
         resolvedTreasuryId = def.id;
+      }
+      // postTreasuryTransaction refuses a treasury from another company, so the
+      // ownership check stays in one place.
+      if (!resolvedTreasuryId) {
+        throw new TreasuryError(
+          "الدفعة لازم تتسجل في خزينة. اختر الخزينة وحاول تاني.",
+          "TREASURY_REQUIRED",
+          400,
+        );
       }
 
       // 2. Update customer remaining debt
@@ -154,7 +183,7 @@ async function POST__raw(
       });
 
       // 5. Post receipt to treasury (skipSideEffects because payment & debt are already updated above)
-      if (!skipTreasury && resolvedCompanyId && resolvedTreasuryId) {
+      if (resolvedCompanyId && resolvedTreasuryId) {
         await postTreasuryTransaction(tx, {
           companyId: resolvedCompanyId,
           treasuryId: resolvedTreasuryId,
@@ -162,7 +191,7 @@ async function POST__raw(
           voucherType: "RECEIPT",
           amount: paymentAmount,
           transactionDate: payDate,
-          description: notes ? `تحصيل من العميل ${customer.name}: ${notes}` : `تحصيل من العميل ${customer.name}`,
+          description: `تحصيل من العميل ${customer.name}${paymentMethod ? ` — ${paymentMethod}` : ""}${notes ? `: ${notes}` : ""}`,
           partyType: "CUSTOMER",
           customerId: id,
           customerPaymentId: record.id,
