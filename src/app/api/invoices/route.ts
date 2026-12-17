@@ -44,7 +44,10 @@ async function GET__raw(request: Request) {
         return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
       }
       return NextResponse.json(
-        { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "INVALID_DOCUMENT_TYPE" },
+        {
+          error: "نوع المستند لازم يكون sale أو purchase أو contract أو return.", code: "INVALID_DOCUMENT_TYPE",
+          allowedTypes: Object.keys(PRINT_PAGE_BY_TYPE),
+        },
         { status: 400 }
       );
     }

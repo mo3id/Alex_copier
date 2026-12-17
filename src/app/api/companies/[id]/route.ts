@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canActOnCompany } from "@/lib/company-scope";
+import { isValidEmail } from "@/lib/validators";
 
 async function PUT__raw(
   request: Request,
@@ -38,6 +39,14 @@ async function PUT__raw(
         const value = body[field];
         data[field] = typeof value === "string" && value.trim() !== "" ? value.trim() : null;
       }
+    }
+    // Same rule as create: an address that is not an address is refused, not
+    // saved as typed.
+    if (typeof data.email === "string" && !isValidEmail(data.email)) {
+      return NextResponse.json(
+        { error: "صيغة البريد الإلكتروني غير صحيحة", code: "INVALID_EMAIL", field: "email" },
+        { status: 400 },
+      );
     }
     if ("isActive" in body) data.isActive = body.isActive === true;
 

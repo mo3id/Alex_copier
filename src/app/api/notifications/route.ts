@@ -111,8 +111,14 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
+    // 200 means "done". Notifications being switched off is not a success:
+    // nothing was created, and a caller that trusts the status goes on as if
+    // an alert had reached someone.
     if (!(await getNotificationsEnabled())) {
-      return NextResponse.json({ message: "الإشعارات متوقفة", disabled: true, unreadCount: 0 }, { status: 200 });
+      return NextResponse.json(
+        { error: "الإشعارات متوقفة", message: "الإشعارات متوقفة", code: "NOTIFICATIONS_DISABLED", disabled: true, unreadCount: 0 },
+        { status: 409 },
+      );
     }
 
     const notification = await createNotification({
@@ -131,12 +137,13 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(
       {
-        message: notification ? "Notification created" : "Notifications are disabled",
+        message: notification ? "Notification created" : "الإشعارات متوقفة",
+        ...(notification ? {} : { error: "الإشعارات متوقفة", code: "NOTIFICATIONS_DISABLED" }),
         notification,
         unreadCount: await getUnreadNotificationsCount(targetUserId),
         disabled: !notification,
       },
-      { status: notification ? 201 : 200 },
+      { status: notification ? 201 : 409 },
     );
   } catch (error) {
     if (error instanceof z.ZodError) {

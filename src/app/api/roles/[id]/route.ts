@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
 import { invalidatePermissionCache } from "@/lib/permissions-server";
+import { isBuiltinRole } from "@/lib/permissions";
 
 async function deny() {
   const authed = await requireAuth();
@@ -23,9 +24,11 @@ async function PATCH__raw(request: Request, { params }: Params) {
 
     const body = await request.json();
 
-    // The general manager is the system's root of trust: its name and key are
-    // fixed, and only its description may be edited.
-    if (role.isSystem) {
+    // A built-in role's name is fixed by the code: ENGINEER, SALES_EMPLOYEE and
+    // EMPLOYEE are compared by key in scoping and account rules, so a rename
+    // would leave the key pointing at nothing. Only the description is editable.
+    // The guard is on the server because the screen is not the only caller.
+    if (role.isSystem || isBuiltinRole(role.key)) {
       const description =
         typeof body.description === "string" ? body.description.trim() : role.description ?? "";
       if (typeof body.name === "string" && body.name.trim() !== role.name) {
@@ -74,7 +77,7 @@ async function DELETE__raw(_request: Request, { params }: Params) {
       return NextResponse.json({ error: "الدور غير موجود — حدّث الصفحة.", code: "ROLE_NOT_FOUND" }, { status: 404 });
     }
 
-    if (role.isSystem) {
+    if (role.isSystem || isBuiltinRole(role.key)) {
       return NextResponse.json(
         { error: "أدوار النظام لا يمكن حذفها.", code: "SYSTEM_ROLE_DELETE" },
         { status: 403 }

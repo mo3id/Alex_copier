@@ -8,6 +8,7 @@ import {
 } from "@/lib/background-tasks";
 import { getNotificationsEnabled, isNotificationsEnabledByEnv, setNotificationsEnabled } from "@/lib/notifications";
 import { getGlobalVatRate, setGlobalVatRate } from "@/lib/vat-settings";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 
 export async function GET() {
   const user = await requireAuth();
@@ -32,6 +33,16 @@ export async function PATCH(request: Request) {
   if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
   if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
   const body = await request.json().catch(() => ({}));
+  // A misspelt setting used to fall through to "send at least one setting",
+  // which says nothing about the field that was actually wrong.
+  const unknownField = rejectUnknownFields(body, [
+    "notificationsEnabled",
+    "backgroundTasksEnabled",
+    "defaultVatRate",
+  ]);
+  if (unknownField) {
+    return NextResponse.json(unknownField, { status: 400 });
+  }
   const hasNotifications = typeof body?.notificationsEnabled === "boolean";
   const hasBackgroundTasks = typeof body?.backgroundTasksEnabled === "boolean";
   const hasVatRate = body?.defaultVatRate !== undefined;

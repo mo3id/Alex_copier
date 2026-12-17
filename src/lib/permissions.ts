@@ -148,6 +148,22 @@ export const ROLE_PERMISSIONS: Record<Role, Page[]> = {
 
 export const ROLES = Object.keys(ROLE_PERMISSIONS) as Role[];
 
+/**
+ * The roles the code itself defines: their keys are compared across the app
+ * (permissions, scoping, engineer accounts) and their page sets come from
+ * ROLE_PERMISSIONS.
+ *
+ * The roles screen may not rename them or edit their matrix. A rename stops the
+ * key matching anything the code knows, and a trimmed matrix silently changes
+ * what dozens of people can do — the engineer, sales and employee roles were
+ * editable because only the full-access roles were marked `isSystem`.
+ */
+export const BUILTIN_ROLES: Role[] = ROLES;
+
+export function isBuiltinRole(key: string | null | undefined): boolean {
+  return !!key && (BUILTIN_ROLES as string[]).includes(key);
+}
+
 export const ROLE_LABELS_AR: Record<Role, string> = {
   GENERAL_MANAGER: "المدير العام",
   COMPANY_MANAGER: "مدير الشركة",

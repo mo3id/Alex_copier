@@ -23,7 +23,9 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
     if (typeof body?.csv !== "string" || body.csv.trim() === "") {
-      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+      // The parser already has the message that says what is wrong with an
+      // empty file; this guard used to answer with the generic validation text.
+      return NextResponse.json({ error: "الملف فارغ أو لا يحتوي على بيانات", code: "EMPTY_FILE" }, { status: 400 });
     }
 
     // "preview" checks the file and writes nothing; the dialog only offers the

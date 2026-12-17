@@ -96,12 +96,26 @@ async function PUT__raw(
       body.baseSalary !== undefined ? parseFloat(String(body.baseSalary)) : existing.baseSalary;
     const newBaseSalary = Number.isFinite(parsedSalary) ? parsedSalary : existing.baseSalary;
 
+    // "not-a-date" used to travel all the way to Prisma as an Invalid Date and
+    // come back as a generic 500 that named no field.
+    let hireDate = existing.hireDate;
+    if (body.hireDate !== undefined && body.hireDate !== null && String(body.hireDate).trim() !== "") {
+      const parsed = new Date(String(body.hireDate));
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json(
+          { error: "تاريخ التعيين غير صالح — اكتب التاريخ بالشكل YYYY-MM-DD.", code: "INVALID_HIRE_DATE", field: "hireDate" },
+          { status: 400 },
+        );
+      }
+      hireDate = parsed;
+    }
+
     const updated = await prisma.employee.update({
       where: { id },
       data: {
         fullName: body.fullName ?? existing.fullName,
         fullNameAr: nullable(body.fullNameAr, existing.fullNameAr),
-        hireDate: body.hireDate ? new Date(body.hireDate) : existing.hireDate,
+        hireDate,
         nationalId: nullable(body.nationalId, existing.nationalId),
         phone: nullable(body.phone, existing.phone),
         email: nullable(body.email, existing.email),

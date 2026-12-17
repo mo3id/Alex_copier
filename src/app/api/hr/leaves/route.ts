@@ -6,6 +6,7 @@ import { notifyLeaveRequested, notifyLeaveReviewed } from "@/lib/hr/hr-notificat
 import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
 import { LEAVE_STATUSES } from "@/lib/hr/hr-statuses";
+import { hasSufficientBalance } from "@/lib/hr/leave-engine";
 import {
   crossCompanyResponse,
   employeeNotInCompanyResponse,
@@ -14,6 +15,25 @@ import {
 } from "@/lib/services/hr/company-scope";
 
 export const dynamic = "force-dynamic";
+
+/** Which balance an approved leave draws on, and what to call it in Arabic. */
+const LEAVE_BALANCE_BY_CATEGORY: Record<
+  string,
+  { field: "annualLeaveBalance" | "sickLeaveBalance" | "emergencyLeaveBalance"; label: string }
+> = {
+  ANNUAL: { field: "annualLeaveBalance", label: "السنوية" },
+  SICK: { field: "sickLeaveBalance", label: "المرضية" },
+  EMERGENCY: { field: "emergencyLeaveBalance", label: "الطارئة" },
+};
+
+/** «يوم واحد», «يومان», «5 أيام» — a day count the way Arabic reads it. */
+function daysLabel(days: number): string {
+  if (days === 1) return "يوم واحد";
+  if (days === 2) return "يومان";
+  const rounded = Math.round(days * 100) / 100;
+  if (Number.isInteger(rounded) && rounded >= 3 && rounded <= 10) return `${rounded} أيام`;
+  return `${rounded} يوماً`;
+}
 
 async function GET__raw(request: Request) {
   try {
@@ -150,7 +170,18 @@ async function PATCH__raw(request: Request) {
     const leaveRequest = await prisma.leaveRequest.findUnique({
       where: { id },
       include: {
-        Employee: { select: { id: true, userId: true, fullName: true, fullNameAr: true, companyId: true } },
+        Employee: {
+          select: {
+            id: true,
+            userId: true,
+            fullName: true,
+            fullNameAr: true,
+            companyId: true,
+            annualLeaveBalance: true,
+            sickLeaveBalance: true,
+            emergencyLeaveBalance: true,
+          },
+        },
       },
     });
 
@@ -163,6 +194,31 @@ async function PATCH__raw(request: Request) {
     if (denied) return denied;
 
     const approved = action === "approve";
+
+    // Approving more days than the employee has left used to decrement the
+    // balance into a negative number with no warning. The engine that answers
+    // "is there enough balance" already existed and was never called, so this
+    // asks it first and refuses the approval as a whole.
+    if (approved) {
+      const drawn = LEAVE_BALANCE_BY_CATEGORY[leaveRequest.category];
+      if (drawn) {
+        const remaining = Number(leaveRequest.Employee[drawn.field] ?? 0);
+        const requestedDays = Number(leaveRequest.daysCount);
+        const balance = { opening: remaining, used: 0, pending: 0, adjustment: 0 };
+        const check = hasSufficientBalance(balance, requestedDays);
+        if (!check.sufficient) {
+          return NextResponse.json(
+            {
+              error: `رصيد الإجازات ${drawn.label} المتبقي ${daysLabel(check.remaining)} والطلب ${daysLabel(requestedDays)} — النقص ${daysLabel(check.shortage)}.`, code: "INSUFFICIENT_LEAVE_BALANCE",
+              remaining: check.remaining,
+              requested: requestedDays,
+              shortage: check.shortage,
+            },
+            { status: 409 },
+          );
+        }
+      }
+    }
 
     const updated = await prisma.leaveRequest.update({
       where: { id },

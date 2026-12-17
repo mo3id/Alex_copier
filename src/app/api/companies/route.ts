@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { reportCompanyIds } from "@/lib/company-scope";
+import { isValidEmail } from "@/lib/validators";
 
 async function GET__raw(request: Request) {
   try {
@@ -124,6 +125,16 @@ async function POST__raw(request: Request) {
     const optionalText = (value: unknown): string | null =>
       typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 
+    // The email is used to reach the company, so a value that is not an address
+    // is refused instead of stored as typed.
+    const email = optionalText(body.email);
+    if (email && !isValidEmail(email)) {
+      return NextResponse.json(
+        { error: "صيغة البريد الإلكتروني غير صحيحة", code: "INVALID_EMAIL", field: "email" },
+        { status: 400 },
+      );
+    }
+
     const company = await prisma.company.create({
       data: {
         name,
@@ -132,7 +143,7 @@ async function POST__raw(request: Request) {
         tradeRegister: optionalText(body.tradeRegister),
         address: optionalText(body.address),
         phone: optionalText(body.phone),
-        email: optionalText(body.email),
+        email,
       },
     });
     return NextResponse.json(company, { status: 201 });

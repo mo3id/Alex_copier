@@ -2,7 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
-import { isIrreducibleRole } from "@/lib/permissions";
+import { isBuiltinRole, isIrreducibleRole } from "@/lib/permissions";
 
 /** Reject non-admins with the same shape the rest of the app uses. */
 async function deny() {
@@ -75,7 +75,25 @@ async function POST__raw(request: Request) {
       );
     }
 
-    const existing = await prisma.role.findUnique({ where: { key } });
+    // Keys are compared by the rest of the code exactly as stored, so a second
+    // row that differs only in case ("accountant" next to "ACCOUNTANT") is a
+    // shadow role: it looks like the real one in the list, carries no
+    // permissions, and nobody is told. Refuse it, and refuse the reserved keys
+    // the code owns outright.
+    if (isBuiltinRole(key.toUpperCase())) {
+      return NextResponse.json(
+        {
+          error: `المفتاح «${key}» يخص دور نظام موجود ولا يمكن استخدامه لدور جديد. اختر مفتاحاً مختلفاً.`,
+          code: "ROLE_KEY_RESERVED",
+        },
+        { status: 409 }
+      );
+    }
+
+    const existing = await prisma.role.findFirst({
+      where: { key: { equals: key, mode: "insensitive" } },
+      select: { id: true },
+    });
     if (existing) {
       return NextResponse.json(
         { error: "فيه دور تاني بنفس المفتاح. اختر مفتاحاً مختلفاً.", code: "ROLE_KEY_TAKEN" },

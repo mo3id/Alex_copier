@@ -6,6 +6,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { enumFilter } from "@/lib/enum-filter";
 import { EMPLOYMENT_STATUSES } from "@/lib/hr/hr-statuses";
 import { isValidEmployeeCode, normalizeDigits } from "@/lib/hr-employee-code";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import {
   canViewCompanyReport,
   companyScopeFilter,
@@ -84,8 +85,36 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
-    let {
-      code,
+    // A field this route does not read used to be dropped in silence: a caller
+    // sending annualLeaveBalance got the 21-day default and believed it had set
+    // 3. Refuse what is not read, and read the balances an employee can start
+    // with.
+    const unknownField = rejectUnknownFields(body, [
+      "code",
+      "fingerprintId",
+      "fullName",
+      "fullNameAr",
+      "nationalId",
+      "phone",
+      "email",
+      "hireDate",
+      "employmentType",
+      "status",
+      "baseSalary",
+      "jobTitleId",
+      "shiftId",
+      "userId",
+      "engineerId",
+      "notes",
+      "companyId",
+      "annualLeaveBalance",
+      "sickLeaveBalance",
+      "emergencyLeaveBalance",
+    ]);
+    if (unknownField) {
+      return NextResponse.json(unknownField, { status: 400 });
+    }
+    const {
       fingerprintId,
       fullName,
       fullNameAr,
@@ -102,6 +131,8 @@ async function POST__raw(request: Request) {
       engineerId,
       notes,
     } = body;
+    // Normalised below, so it cannot be a const binding of the body value.
+    let code = body.code;
 
     const requestedCompanyId = typeof body.companyId === "string" ? body.companyId.trim() : body.companyId;
     if (requestedCompanyId) {
@@ -123,11 +154,32 @@ async function POST__raw(request: Request) {
     const normalizedCode = normalizeDigits(String(code).trim());
     if (!isValidEmployeeCode(normalizedCode)) {
       return NextResponse.json(
-        { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "INVALID_EMPLOYEE_CODE" },
+        { error: "كود الموظف لازم يكون بالشكل EMP-001", code: "INVALID_EMPLOYEE_CODE" },
         { status: 400 }
       );
     }
     code = normalizedCode;
+
+    // The balances arrive from the form, so a value that is not a number is a
+    // refusal naming the field rather than a silent default.
+    type LeaveBalanceField = "annualLeaveBalance" | "sickLeaveBalance" | "emergencyLeaveBalance";
+    const leaveBalanceFields: Array<[LeaveBalanceField, unknown]> = [
+      ["annualLeaveBalance", body.annualLeaveBalance],
+      ["sickLeaveBalance", body.sickLeaveBalance],
+      ["emergencyLeaveBalance", body.emergencyLeaveBalance],
+    ];
+    const leaveBalances: Partial<Record<LeaveBalanceField, number>> = {};
+    for (const [field, raw] of leaveBalanceFields) {
+      if (raw === undefined || raw === null || String(raw).trim() === "") continue;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0) {
+        return NextResponse.json(
+          { error: `قيمة ${field} غير صالحة — اكتب عدد أيام صفراً أو أكبر.`, code: "INVALID_LEAVE_BALANCE", field },
+          { status: 400 },
+        );
+      }
+      leaveBalances[field] = value;
+    }
 
     // Duplicate check
     const existingCode = await prisma.employee.findUnique({ where: { code } });
@@ -152,6 +204,7 @@ async function POST__raw(request: Request) {
         phone: phone || null,
         email: email || null,
         hireDate: new Date(hireDate),
+        ...leaveBalances,
         employmentType: employmentType || "FULL_TIME",
         status: status || "ACTIVE",
         baseSalary: parseFloat(baseSalary || "0"),

@@ -92,16 +92,22 @@ async function POST__raw(request: Request) {
         return NextResponse.json({ error: "الدور المختار غير موجود", code: "ROLE_NOT_FOUND" }, { status: 400 });
       }
     }
-    const effectiveRole = customRole && ROLES.includes(customRole.key as never)
-      ? customRole.key
-      : role;
     if (!customRole && !ROLES.includes(role)) {
       return NextResponse.json({ error: "الدور غير صالح", code: "INVALID_ROLE" }, { status: 400 });
     }
-    if (customRole && !ROLES.includes(role)) {
-      // Base for legacy comparisons only; the permission set comes from roleId.
-      // A custom role is never treated as a general manager or an engineer.
-      body.role = "EMPLOYEE";
+    // A custom role is assigned by roleId, and the enum column keeps a base for
+    // the places that still compare it. That base is EMPLOYEE — never a
+    // built-in role the caller happened to name — and a role name the code does
+    // not know is refused instead of being turned into EMPLOYEE in silence, so
+    // nobody ends up with fewer permissions than they were promised.
+    if (customRole && role !== undefined && !ROLES.includes(role)) {
+      return NextResponse.json(
+        {
+          error: `الدور «${String(role)}» غير معروف. أرسل roleId لدور مخصص، أو اسم دور من أدوار النظام.`,
+          code: "INVALID_ROLE",
+        },
+        { status: 400 },
+      );
     }
 
     // A company manager or an accountant manages their own company's accounts

@@ -294,7 +294,11 @@ async function PUT__raw(
           );
         }
         data.roleId = role.id;
-        if (ROLES.includes(role.key as never)) data.role = role.key as never;
+        // The enum base follows the assigned role: a custom role is never a
+        // general manager, an accountant or an engineer. Leaving the previous
+        // base in place kept the old role's bypass on a user who had just been
+        // moved to a custom role.
+        data.role = ROLES.includes(role.key as never) ? (role.key as never) : "EMPLOYEE";
       } else {
         data.roleId = null;
       }

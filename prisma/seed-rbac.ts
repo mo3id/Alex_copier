@@ -19,7 +19,6 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { ACTION_KEYS, type ActionKey } from "../src/lib/rbac-catalog";
 import {
-  FULL_ACCESS_ROLES,
   ROLE_LABELS_AR,
   ROLE_PERMISSIONS,
   ROLES,
@@ -28,8 +27,13 @@ import {
 
 const RESET = process.argv.includes("--reset");
 
-/** Roles whose permissions the general manager must never be able to reduce. */
-const SYSTEM_ROLES: Role[] = FULL_ACCESS_ROLES;
+/**
+ * Roles whose permissions the general manager must never be able to reduce, or
+ * rename, or delete. Every built-in role is one: their keys are what the rest
+ * of the code compares against, and the engineer, sales and employee roles
+ * cover 66 real users, so a trimmed matrix there is not a preference.
+ */
+const SYSTEM_ROLES: Role[] = ROLES;
 
 const ROLE_DESCRIPTIONS: Record<Role, string> = {
   GENERAL_MANAGER: "صلاحية كاملة على كل الصفحات والإجراءات. محمي ولا يمكن تعديله.",

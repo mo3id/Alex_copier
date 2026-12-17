@@ -52,6 +52,16 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
+    // A company id that does not exist used to reach the foreign key and come
+    // back as a generic 500, which names neither the field nor the reason.
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
+    if (!company) {
+      return NextResponse.json(
+        { error: "الشركة غير موجودة — اختر شركة من القائمة.", code: "COMPANY_NOT_FOUND", field: "companyId" },
+        { status: 400 },
+      );
+    }
+
     const existing = await prisma.department.findUnique({
       where: { companyId_code: { companyId, code } },
     });

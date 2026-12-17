@@ -1,4 +1,5 @@
 import { parseCsv } from "@/lib/csv";
+import { isValidEmail } from "@/lib/validators";
 import {
   CUSTOMER_COLUMNS as CUSTOMER_REGISTRY_COLUMNS,
   MACHINE_COLUMNS as MACHINE_REGISTRY_COLUMNS,
@@ -130,10 +131,6 @@ export function parseCsvRecords(csv: string, entity: EntityKey): ParsedTable {
   }
 
   return { records, errors, warnings };
-}
-
-function isValidEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
 }
 
 export function parseFlexibleDate(value: string): Date | null {
