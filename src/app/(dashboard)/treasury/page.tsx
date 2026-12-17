@@ -83,6 +83,8 @@ interface TreasuryTxItem {
   reversedTransactionId: string | null;
   isReversed?: boolean;
   reversedByVoucherNumber?: string | null;
+  /** This row is a reversal whose original was already deleted, so it is alone. */
+  reversalOriginalDeleted?: boolean;
   isDeleted?: boolean;
   deleteReason?: string | null;
   deletedAt?: string | null;
@@ -1010,10 +1012,26 @@ export default function TreasuryPage() {
     } catch { alert("حدث خطأ أثناء تعديل السند"); }
   };
 
-  const handleDeleteTx = (tx: TreasuryTxItem) => {
+  const handleDeleteTx = async (tx: TreasuryTxItem) => {
     setDeleteTx(tx);
     setDeleteReason("");
     setDeleteError("");
+    // A reversal whose original is already gone is deleted on its own and does
+    // move the balance, so the dialog must not promise a zero-effect pair
+    // delete. Ask the server before promising anything.
+    try {
+      const res = await fetch(`/api/treasury/transactions/${tx.id}`, { cache: "no-store" });
+      if (res.ok) {
+        const detail = await res.json();
+        setDeleteTx((current) =>
+          current && current.id === tx.id
+            ? { ...current, reversalOriginalDeleted: detail.reversalOriginalDeleted === true }
+            : current,
+        );
+      }
+    } catch {
+      // Keep the generic wording if the detail cannot be read.
+    }
   };
 
   const submitDeleteTx = async (reasonFromDialog?: string) => {
@@ -2585,7 +2603,9 @@ export default function TreasuryPage() {
         open={Boolean(deleteTx)}
         title={`حذف السند ${deleteTx?.voucherNumber ?? ""}`}
         consequences={[
-          (deleteTx?.isReversed || deleteTx?.reversedTransactionId)
+          deleteTx?.reversalOriginalDeleted
+            ? "السند الأصلي لهذا السند العكسي محذوف بالفعل، فلم يبق من الزوج غيره. حذفه وحده يعدّل رصيد الخزينة بمقدار أثره، لأنه ما زال محسوباً في الرصيد."
+            : (deleteTx?.isReversed || deleteTx?.reversedTransactionId)
             ? "هذا السند جزء من زوج عكسي: سيُحذف السند الأصلي والسند العكسي معًا كوحدة واحدة صافية أثرها صفر، فلن يتغيّر أي رصيد."
             : deleteTx?.voucherType === "TRANSFER"
               ? "هذا سند تحويل بين خزينتين: سيُحذف معه الطرف الآخر من نفس التحويل في الخزينة الأخرى، ورصيد الخزينتين يرجع زي ما كان قبل التحويل. لو التحويل معمول له سند عكسي، العكسي والأصلي بيتشالوا مع بعض كوحدة واحدة أثرها صفر."

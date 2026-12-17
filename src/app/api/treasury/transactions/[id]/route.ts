@@ -55,6 +55,17 @@ async function GET__raw(
     select: { id: true, voucherNumber: true },
   });
 
+  // A reversal whose original was deleted is the only half left of its pair.
+  // Deleting it takes it alone and puts its effect back in the balance, so the
+  // screen has to say that instead of promising a zero-effect pair delete.
+  const reversalOriginal = tx.reversedTransactionId
+    ? await prisma.treasuryTransaction.findUnique({
+        where: { id: tx.reversedTransactionId },
+        select: { id: true, voucherNumber: true, isDeleted: true },
+      })
+    : null;
+  const reversalOriginalDeleted = Boolean(tx.reversedTransactionId && (!reversalOriginal || reversalOriginal.isDeleted));
+
   const auditRows = await prisma.treasuryTransactionAudit.findMany({
     where: { transactionId: id },
     orderBy: { createdAt: "desc" },
@@ -77,6 +88,8 @@ async function GET__raw(
     ...tx,
     isReversed: Boolean(reversal),
     reversedByVoucherNumber: reversal?.voucherNumber ?? null,
+    reversalOriginalDeleted,
+    reversalOriginalVoucherNumber: reversalOriginal?.voucherNumber ?? null,
     audits,
   });
 }

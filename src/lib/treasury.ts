@@ -1390,6 +1390,71 @@ async function adjustTreasuryBalanceForRemovedPostedTx(tx: PrismaTx, txRow: { st
   await tx.treasury.update({ where: { id: treasury.id }, data: { currentBalance: next } });
 }
 
+/**
+ * A reversal whose original voucher is already deleted.
+ *
+ * There is no pair left to take with it, so it has to go on its own. Its own
+ * effect is still counted in the treasury balance, so removing the row has to
+ * put that effect back; a reversal carries no operational side effects of its
+ * own, because the original's were already undone when it was reversed.
+ *
+ * Before this existed the row could never be deleted at all: the pair path
+ * found the deleted original and refused with «لا يمكن حذف حركة محذوفة», which
+ * left it in the ledger forever.
+ */
+async function softDeleteOrphanReversal(
+  tx: PrismaTx,
+  row: { id: string; treasuryId: string; companyId: string; amount: number; direction: string; status: string; description: string | null },
+  actorId: string,
+  reason: string,
+) {
+  await lockTreasuryTransaction(tx, row.id);
+  const fresh = await tx.treasuryTransaction.findUnique({ where: { id: row.id } });
+  if (!fresh) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
+  if (fresh.isDeleted) throw new TreasuryError("لا يمكن حذف حركة محذوفة", "TX_DELETED", 409);
+  if (fresh.status === "CANCELLED") throw new TreasuryError("لا يمكن حذف حركة ملغاة", "TX_CANCELLED", 409);
+  if (fresh.reversedTransactionId) {
+    const pairOriginal = await tx.treasuryTransaction.findUnique({ where: { id: fresh.reversedTransactionId } });
+    if (pairOriginal && !pairOriginal.isDeleted) {
+      throw new TreasuryError(
+        `هذا سند عكسي وسنده الأصلي ${pairOriginal.voucherNumber ?? ""} ما زال موجوداً، فيُحذف الاثنان معاً من السند الأصلي.`.trim(),
+        "REVERSAL_PAIR_STILL_LIVE",
+        409,
+      );
+    }
+  }
+
+  await adjustTreasuryBalanceForRemovedPostedTx(tx, fresh);
+  const updated = await tx.treasuryTransaction.update({
+    where: { id: fresh.id },
+    data: {
+      isDeleted: true,
+      deletedAt: new Date(),
+      deletedBy: actorId,
+      deleteReason: reason,
+      status: "CANCELLED",
+    },
+  });
+  await recomputeTreasuryBalanceAfter(tx, fresh.treasuryId);
+  await writeTreasuryAudit(tx, {
+    transactionId: fresh.id,
+    companyId: fresh.companyId,
+    action: "DELETE",
+    actorId,
+    reason,
+    oldValues: {
+      status: fresh.status,
+      amount: fresh.amount,
+      treasuryId: fresh.treasuryId,
+      direction: fresh.direction,
+      description: fresh.description,
+      deletedAs: "ORPHAN_REVERSAL",
+    },
+    newValues: { status: "CANCELLED", isDeleted: true },
+  });
+  return updated;
+}
+
 async function softDeleteSingleTreasuryTransaction(
   tx: PrismaTx,
   transactionId: string,
@@ -1533,6 +1598,8 @@ export async function softDeleteTreasuryTransaction(
         if (reversal && !reversal.isDeleted) {
           const [first, second] = leg.reversedTransactionId ? [reversal, leg] : [leg, reversal];
           deleted = await softDeleteReversalPair(tx, first, second, actorId, trimmedReason);
+        } else if (leg.reversedTransactionId) {
+          deleted = await softDeleteOrphanReversal(tx, leg, actorId, trimmedReason);
         } else {
           deleted = await softDeleteSingleTreasuryTransaction(tx, leg.id, actorId, trimmedReason);
         }
@@ -1547,9 +1614,13 @@ export async function softDeleteTreasuryTransaction(
     : await tx.treasuryTransaction.findFirst({
         where: { reversedTransactionId: transactionId, isDeleted: false },
       });
-  if (counterpart) {
+  if (counterpart && !counterpart.isDeleted) {
     const [first, second] = original.reversedTransactionId ? [counterpart, original] : [original, counterpart];
     return softDeleteReversalPair(tx, first, second, actorId, trimmedReason);
+  }
+  if (original.reversedTransactionId) {
+    // Its original is already gone, so this reversal is the only half left.
+    return softDeleteOrphanReversal(tx, original, actorId, trimmedReason);
   }
 
   assertTreasuryTxMutable(original, "حذف");
