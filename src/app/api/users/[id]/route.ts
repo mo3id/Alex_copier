@@ -182,6 +182,45 @@ async function PUT__raw(
       return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
     }
 
+    // Same rule as create: a company manager or accountant only touches their
+    // own company's accounts, and only a general manager hands out a general
+    // manager or company manager role.
+    const actorIsGeneralManager = admin.role === "GENERAL_MANAGER";
+    if (!actorIsGeneralManager) {
+      if (!admin.companyId || target.companyId !== admin.companyId) {
+        return NextResponse.json(
+          { error: "لا يمكن تعديل مستخدم خارج شركتك. حسابك مرتبط بشركتك فقط.", code: "COMPANY_SCOPE_FORBIDDEN" },
+          { status: 403 },
+        );
+      }
+      const requestedRole = typeof body.role === "string" ? body.role : null;
+      if (requestedRole === "GENERAL_MANAGER" || requestedRole === "COMPANY_MANAGER") {
+        return NextResponse.json(
+          { error: "تعيين مدير عام أو مدير شركة من صلاحية المدير العام وحده.", code: "ROLE_ASSIGN_FORBIDDEN" },
+          { status: 403 },
+        );
+      }
+      if (typeof body.roleId === "string" && body.roleId) {
+        const requestedRoleRef = await prisma.role.findUnique({
+          where: { id: body.roleId },
+          select: { key: true },
+        });
+        if (requestedRoleRef && (requestedRoleRef.key === "GENERAL_MANAGER" || requestedRoleRef.key === "COMPANY_MANAGER")) {
+          return NextResponse.json(
+            { error: "تعيين مدير عام أو مدير شركة من صلاحية المدير العام وحده.", code: "ROLE_ASSIGN_FORBIDDEN" },
+            { status: 403 },
+          );
+        }
+      }
+      if (typeof body.companyId === "string" && body.companyId && body.companyId !== admin.companyId) {
+        return NextResponse.json(
+          { error: "لا يمكن نقل مستخدم إلى شركة أخرى.", code: "COMPANY_SCOPE_FORBIDDEN" },
+          { status: 403 },
+        );
+      }
+    }
+
+
     if (target.id === admin.id && ("role" in body || "isActive" in body)) {
       return NextResponse.json(
         { error: "لا يمكنك تعديل دور أو حالة حسابك الشخصي" },
