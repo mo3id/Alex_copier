@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Download, Printer, X } from "lucide-react";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import { esc as escapeHtml } from "@/lib/html-escape";
-import { UNASSIGNED_PART_KEY, type CustomerStatement, type StatementPart } from "@/lib/customer-statement";
+import { UNASSIGNED_PART_KEY, type CustomerStatement, type StatementPart } from "@/lib/statement-parts";
 
 const TYPE_AR: Record<string, string> = {
   SALE: "فاتورة",

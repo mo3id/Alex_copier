@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
-import { buildCustomerStatement, UNASSIGNED_PART_KEY } from "@/lib/customer-statement";
+import { buildCustomerStatement } from "@/lib/customer-statement";
+import { UNASSIGNED_PART_KEY } from "@/lib/statement-parts";
 
 // Signed-in statement read for the in-app dialog. Unlike statement-token it has
 // no side effects: it does not issue or revoke any shared link.
