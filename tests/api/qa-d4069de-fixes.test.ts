@@ -18,6 +18,12 @@ const {
     warehouse: { findMany: vi.fn() },
     supplier: { findMany: vi.fn() },
     role: { findUnique: vi.fn() },
+    // The user delete now names the money history that holds an account
+    // before it touches the row, so these counts have to exist here too.
+    treasuryTransaction: { count: vi.fn() },
+    expense: { count: vi.fn() },
+    settlement: { count: vi.fn() },
+    employee: { findFirst: vi.fn() },
     $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(prisma)),
   };
   return {
@@ -61,6 +67,10 @@ describe("QA d4069de fixes", () => {
     prismaMock.session.deleteMany.mockResolvedValue({ count: 0 });
     prismaMock.notification.deleteMany.mockResolvedValue({ count: 0 });
     prismaMock.role.findUnique.mockResolvedValue(null);
+    prismaMock.treasuryTransaction.count.mockResolvedValue(0);
+    prismaMock.expense.count.mockResolvedValue(0);
+    prismaMock.settlement.count.mockResolvedValue(0);
+    prismaMock.employee.findFirst.mockResolvedValue(null);
     invalidatePermissionCache();
   });
 
