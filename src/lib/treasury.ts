@@ -1485,6 +1485,35 @@ export async function softDeleteTreasuryTransaction(
   if (!original) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
   if (original.isDeleted) throw new TreasuryError("لا يمكن حذف حركة محذوفة", "TX_DELETED", 409);
 
+  // A transfer is two legs in two treasuries, and either leg may itself have
+  // been reversed. Handle the whole group first, so deleting one leg can never
+  // leave the other leg — or a reversal — behind as an orphan.
+  if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
+    const legs = await tx.treasuryTransaction.findMany({
+      where: { transferGroupId: original.transferGroupId, isDeleted: false },
+      orderBy: { createdAt: "asc" },
+    });
+    if (legs.length > 1) {
+      let requestedDeleted: unknown = null;
+      for (const leg of legs) {
+        const reversal = leg.reversedTransactionId
+          ? await tx.treasuryTransaction.findUnique({ where: { id: leg.reversedTransactionId } })
+          : await tx.treasuryTransaction.findFirst({
+              where: { reversedTransactionId: leg.id, isDeleted: false },
+            });
+        let deleted: unknown;
+        if (reversal && !reversal.isDeleted) {
+          const [first, second] = leg.reversedTransactionId ? [reversal, leg] : [leg, reversal];
+          deleted = await softDeleteReversalPair(tx, first, second, actorId, trimmedReason);
+        } else {
+          deleted = await softDeleteSingleTreasuryTransaction(tx, leg.id, actorId, trimmedReason);
+        }
+        if (leg.id === transactionId) requestedDeleted = deleted;
+      }
+      return requestedDeleted;
+    }
+  }
+
   const counterpart = original.reversedTransactionId
     ? await tx.treasuryTransaction.findUnique({ where: { id: original.reversedTransactionId } })
     : await tx.treasuryTransaction.findFirst({
@@ -1496,25 +1525,6 @@ export async function softDeleteTreasuryTransaction(
   }
 
   assertTreasuryTxMutable(original, "حذف");
-
-  if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
-    const legs = await tx.treasuryTransaction.findMany({
-      where: {
-        transferGroupId: original.transferGroupId,
-        isDeleted: false,
-        reversedTransactionId: null,
-      },
-      orderBy: { createdAt: "asc" },
-    });
-    if (legs.length > 1) {
-      let requestedDeleted: unknown = null;
-      for (const leg of legs) {
-        const del = await softDeleteSingleTreasuryTransaction(tx, leg.id, actorId, trimmedReason);
-        if (leg.id === transactionId) requestedDeleted = del;
-      }
-      return requestedDeleted;
-    }
-  }
   return softDeleteSingleTreasuryTransaction(tx, transactionId, actorId, trimmedReason);
 }
 
