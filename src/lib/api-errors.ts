@@ -145,10 +145,16 @@ export function withApiErrors<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error) {
-      const body = normalizeError(error);
+      let body = normalizeError(error);
       const first = args[0] as { url?: string; method?: string } | undefined;
       const path = first?.url ? new URL(first.url, "http://localhost").pathname : "unknown";
       const method = first?.method ?? "GET";
+      // A delete has nothing to save: telling the user «لم يتم حفظ أي تغييرات»
+      // on a DELETE reads as if their edit was lost. Say the record is still
+      // there instead.
+      if (method === "DELETE" && (body.code === "INTERNAL_ERROR" || body.code === "UNEXPECTED")) {
+        body = { ...buildApiError("DELETE_FAILED"), requestId: body.requestId };
+      }
       console.error(`[api-error] ${body.requestId} ${body.code} ${path}`, error);
       if (body.status >= 500) {
         await Promise.race([

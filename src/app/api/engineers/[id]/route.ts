@@ -44,12 +44,12 @@ async function GET__raw(
     });
 
     if (!engineer) {
-      return NextResponse.json({ error: "Engineer not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     return NextResponse.json(engineer);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch engineer" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -140,7 +140,7 @@ async function PUT__raw(
     ) {
       return NextResponse.json({ error: "هذا الحساب مرتبط بمهندس آخر" }, { status: 409 });
     }
-    return NextResponse.json({ error: "Failed to update engineer" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -156,7 +156,7 @@ async function DELETE__raw(
     }
     const role = (actor as { role?: string }).role;
     if (!["GENERAL_MANAGER", "COMPANY_MANAGER", "ACCOUNTANT", "WORKSHOP_MANAGER"].includes(role ?? "")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     const { id } = await params;
 
@@ -226,7 +226,7 @@ async function DELETE__raw(
     }
     return NextResponse.json({ message: result.message, deactivated: result.deactivated });
   } catch (error) {
-    return NextResponse.json({ error: "Failed to delete engineer" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

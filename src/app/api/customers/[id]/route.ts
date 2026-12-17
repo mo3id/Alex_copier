@@ -79,7 +79,7 @@ async function GET__raw(
     });
 
     if (!customer) {
-      return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     // Engineers may only open their assigned customers.
@@ -96,7 +96,7 @@ async function GET__raw(
     if (scopeCompanyId) {
       const hasCompanyLedger = customer.ledgers.some((l) => l.companyId === scopeCompanyId);
       if (!hasCompanyLedger) {
-        return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+        return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
       }
     }
 
@@ -105,7 +105,7 @@ async function GET__raw(
     void _e;
     return NextResponse.json(safeCustomer);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch customer" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -230,10 +230,10 @@ async function PUT__raw(
     return NextResponse.json(result);
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Customer not found", code: "NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     console.error("[customers] PUT failed:", error);
-    return NextResponse.json({ error: "Failed to update customer", code: "UPDATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -320,10 +320,10 @@ async function DELETE__raw(
     return NextResponse.json({ message: "Customer deleted" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Customer not found", code: "NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     console.error("[customers] DELETE failed:", error);
-    return NextResponse.json({ error: "Failed to delete customer", code: "DELETE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

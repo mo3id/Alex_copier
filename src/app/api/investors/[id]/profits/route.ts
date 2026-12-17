@@ -69,7 +69,7 @@ async function POST__raw(
     return NextResponse.json(distribution, { status: 201 });
   } catch (error) {
     console.error("[investor-profits] POST failed:", error);
-    return NextResponse.json({ error: "Failed to record investor profit" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

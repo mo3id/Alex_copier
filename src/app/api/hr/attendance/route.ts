@@ -93,7 +93,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(records);
   } catch (error) {
     console.error("GET /api/hr/attendance error:", error);
-    return NextResponse.json({ error: "Failed to fetch attendance" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -112,7 +112,7 @@ async function POST__raw(request: Request) {
     const { employeeId, date: dateStr, firstIn, lastOut, status, notes } = body;
 
     if (!employeeId || !dateStr) {
-      return NextResponse.json({ error: "employeeId and date are required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     // A manual record is an override of the machine's own punch, so it needs a
@@ -172,7 +172,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json(record, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/attendance error:", error);
-    return NextResponse.json({ error: "Failed to create/update attendance" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 
@@ -192,7 +192,7 @@ async function DELETE__raw(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "id مطلوب", code: "ID_REQUIRED" }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "ID_REQUIRED" }, { status: 400 });
 
     const record = await prisma.dailyAttendanceRecord.findUnique({
       where: { id },
@@ -209,7 +209,7 @@ async function DELETE__raw(request: Request) {
     return NextResponse.json({ message: "Deleted" });
   } catch (error) {
     console.error("DELETE /api/hr/attendance error:", error);
-    return NextResponse.json({ error: "Failed to delete attendance record" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

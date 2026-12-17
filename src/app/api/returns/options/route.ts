@@ -62,7 +62,7 @@ async function GET__raw(request: Request) {
     });
   } catch (error) {
     console.error("[returns:options] failed", error);
-    return NextResponse.json({ error: "Failed to load return options" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

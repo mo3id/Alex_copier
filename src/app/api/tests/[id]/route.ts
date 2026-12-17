@@ -94,7 +94,7 @@ async function GET__raw(
     }).catch(() => undefined);
     return NextResponse.json(test);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch test" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -210,7 +210,7 @@ async function PUT__raw(
     }).catch(() => undefined);
     return NextResponse.json(test);
   } catch {
-    return NextResponse.json({ error: "Failed to update test" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -236,7 +236,7 @@ async function DELETE__raw(
     if (existing.imagePublicId) await deleteCopierTestImage(existing.imagePublicId);
     return NextResponse.json({ message: "Test deleted" });
   } catch {
-    return NextResponse.json({ error: "Failed to delete test" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

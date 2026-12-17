@@ -30,14 +30,14 @@ async function GET__raw(request: Request) {
     // specific one; everyone else is pinned to their own company.
     const companyId = actor.companyId ?? searchParams.get("companyId");
     if (!companyId) {
-      return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const settings = await getInventorySettings(companyId);
     return NextResponse.json(settings);
   } catch (error) {
     console.error("GET /api/inventory/settings error:", error);
-    return NextResponse.json({ error: "Failed to fetch inventory settings" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -58,7 +58,7 @@ async function PUT__raw(request: Request) {
     // when the actor already has one.
     const companyId = actor.companyId ?? body.companyId;
     if (!companyId) {
-      return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const updated = await updateInventorySettings(companyId, {

@@ -48,15 +48,15 @@ async function GET__raw(
     const { id } = await params;
     const result = await getScopedRequest(id, user as { id: string; role?: string });
     if ("notFound" in result) {
-      return NextResponse.json({ error: "Service request not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if ("forbidden" in result) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     return NextResponse.json(result.serviceRequest);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to fetch service request" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -85,7 +85,7 @@ async function PUT__raw(
     if (actorRole === "ENGINEER") {
       const engineer = await ownEngineerId(actor.id);
       if (existing.engineerId !== engineer) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
       }
       const allowedStatuses = ["VISITED", "RESOLVED", "NOT_RESOLVED"];
       if ((body.engineerId && body.engineerId !== existing.engineerId) || body.priority || body.customerId) {
@@ -177,7 +177,7 @@ async function PUT__raw(
 
     return NextResponse.json(serviceRequest);
   } catch (error) {
-    return NextResponse.json({ error: "Failed to update service request" }, { status: traceError("[service-requests:PUT] update failed", error) });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[service-requests:PUT] update failed", error) });
   }
 }
 
@@ -187,7 +187,7 @@ async function DELETE__raw(
 ) {
   try {
     const admin = await requireAuth();
-    if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!admin) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
     const role = (admin as { role?: string }).role;
     // Same rule the page uses to show the delete button (full-access roles);
     // the old stricter list made the button fail with a generic error.

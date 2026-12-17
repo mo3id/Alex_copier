@@ -128,12 +128,12 @@ async function GET__raw(
   try {
     const user = await requireAuth();
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
     }
 
     const actor = await requirePageAccess("returns");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -153,15 +153,15 @@ async function GET__raw(
     });
 
     if (!ret) {
-      return NextResponse.json({ error: "Return not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActOnCompany(actor as CompanyScopedActor, ret.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     return NextResponse.json(ret);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch return" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -172,7 +172,7 @@ async function PUT__raw(
   try {
     const actor = await requireAction("returns", "edit");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -181,10 +181,10 @@ async function PUT__raw(
 
     const existing = await prisma.returnTransaction.findUnique({ where: { id } });
     if (!existing) {
-      return NextResponse.json({ error: "Return not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActOnCompany(actor as CompanyScopedActor, existing.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     let approvedWarehouseId: string | null = null;
@@ -512,10 +512,10 @@ async function PUT__raw(
       return NextResponse.json({ error: "حساب الصندوق (1001) غير موجود لهذه الشركة", code: "ACCOUNT_CHART_MISSING" }, { status: 400 });
     }
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Return not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     console.error("Failed to update return:", error);
-    return NextResponse.json({ error: "Failed to update return" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -526,16 +526,16 @@ async function DELETE__raw(
   try {
     const actor = await requireAction("returns", "delete");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const { id } = await params;
     const existing = await prisma.returnTransaction.findUnique({ where: { id } });
     if (!existing) {
-      return NextResponse.json({ error: "Return not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActOnCompany(actor as CompanyScopedActor, existing.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     if (existing.status === "APPROVED" || existing.status === "COMPLETED") {
@@ -639,10 +639,10 @@ async function DELETE__raw(
       return NextResponse.json({ error: "الكمية المتاحة لا تكفي لهذه العملية — لا يُسمح برصيد سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Return not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     console.error("Failed to delete return:", error);
-    return NextResponse.json({ error: "Failed to delete return" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

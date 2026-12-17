@@ -140,7 +140,7 @@ async function POST__raw(
     });
   } catch (error) {
     return NextResponse.json(
-      { error: "Failed to record payment" },
+      { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" },
       { status: traceError("[sales/payments:POST] record failed", error) }
     );
   }

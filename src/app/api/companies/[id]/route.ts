@@ -58,7 +58,7 @@ async function PUT__raw(
       );
     }
     console.error("[companies] PUT failed:", error);
-    return NextResponse.json({ error: "Failed to update company", code: "UPDATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -190,7 +190,7 @@ async function DELETE__raw(
     return NextResponse.json({ message: "Company deleted" });
   } catch (error) {
     console.error("[companies] DELETE failed:", error);
-    return NextResponse.json({ error: "Failed to delete company", code: "DELETE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

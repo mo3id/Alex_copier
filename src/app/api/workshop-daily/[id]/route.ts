@@ -187,7 +187,7 @@ async function PUT__raw(
     const updated = await prisma.workshopTransaction.findUnique({ where: { id }, include: TX_INCLUDE });
     return NextResponse.json(updated);
   } catch {
-    return NextResponse.json({ error: "Failed to update transaction" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -215,7 +215,7 @@ async function DELETE__raw(
 
     return NextResponse.json({ ok: true, id });
   } catch {
-    return NextResponse.json({ error: "Failed to delete transaction" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

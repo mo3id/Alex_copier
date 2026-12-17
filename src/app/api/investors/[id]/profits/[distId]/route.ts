@@ -34,7 +34,7 @@ async function DELETE__raw(
       );
     }
     if (!canActInTreasuryCompany(actor as CompanyScopedActor, dist.investor.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const [profitSum, paidSum] = await Promise.all([
@@ -63,7 +63,7 @@ async function DELETE__raw(
     return NextResponse.json({ ok: true, id: distId });
   } catch (error) {
     console.error("[investor-profits/[distId]] DELETE failed:", error);
-    return NextResponse.json({ error: "Failed to delete investor profit" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

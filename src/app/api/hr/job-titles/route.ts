@@ -48,7 +48,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(dedupeJobTitles(titles));
   } catch (error) {
     console.error("GET /api/hr/job-titles error:", error);
-    return NextResponse.json({ error: "Failed to fetch job titles" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -68,7 +68,7 @@ async function POST__raw(request: Request) {
     const companyId = resolveCompanyId(actor, body.companyId);
 
     if (!title || !companyId) {
-      return NextResponse.json({ error: "title and companyId are required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const jobTitle = await prisma.jobTitle.create({
@@ -82,7 +82,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json(jobTitle, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/job-titles error:", error);
-    return NextResponse.json({ error: "Failed to create job title" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

@@ -21,12 +21,12 @@ async function GET__raw(_request: Request, { params }: { params: Promise<{ id: s
     if ((user as { role?: string }).role === "ENGINEER") {
       const mine = await ownEngineerId((user as { id?: string }).id);
       if (!mine || mine !== id) {
-        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+        return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
       }
     }
 
     const engineer = await prisma.engineer.findUnique({ where: { id }, select: { id: true, name: true } });
-    if (!engineer) return NextResponse.json({ error: "Engineer not found" }, { status: 404 });
+    if (!engineer) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
 
     const sales = await prisma.salesOrder.findMany({
       where: { engineerId: id },
@@ -40,7 +40,7 @@ async function GET__raw(_request: Request, { params }: { params: Promise<{ id: s
 
     return NextResponse.json(sales);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch engineer sales" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

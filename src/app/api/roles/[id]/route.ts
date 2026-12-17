@@ -21,7 +21,7 @@ async function PATCH__raw(request: Request, { params }: Params) {
     const { id } = await params;
     const role = await prisma.role.findUnique({ where: { id } });
     if (!role) {
-      return NextResponse.json({ error: "Role not found", code: "ROLE_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "الدور غير موجود — حدّث الصفحة.", code: "ROLE_NOT_FOUND" }, { status: 404 });
     }
 
     const body = await request.json();
@@ -33,7 +33,7 @@ async function PATCH__raw(request: Request, { params }: Params) {
         typeof body.description === "string" ? body.description.trim() : role.description ?? "";
       if (typeof body.name === "string" && body.name.trim() !== role.name) {
         return NextResponse.json(
-          { error: "System role name is fixed", code: "SYSTEM_ROLE_RENAME" },
+          { error: "أدوار النظام لا يمكن تغيير اسمها.", code: "SYSTEM_ROLE_RENAME" },
           { status: 403 }
         );
       }
@@ -44,7 +44,7 @@ async function PATCH__raw(request: Request, { params }: Params) {
 
     const name = typeof body.name === "string" ? body.name.trim() : role.name;
     if (!name) {
-      return NextResponse.json({ error: "Role name is required", code: "ROLE_NAME_REQUIRED" }, { status: 400 });
+      return NextResponse.json({ error: "اكتب اسم الدور الأول.", code: "ROLE_NAME_REQUIRED" }, { status: 400 });
     }
     const description =
       typeof body.description === "string" ? body.description.trim() : role.description ?? "";
@@ -60,7 +60,7 @@ async function PATCH__raw(request: Request, { params }: Params) {
     return NextResponse.json({ id: updated.id, name: updated.name, description: updated.description });
   } catch (error) {
     console.error("PATCH /api/roles/[id] failed", error);
-    return NextResponse.json({ error: "Failed to update role", code: "UPDATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -74,12 +74,12 @@ async function DELETE__raw(_request: Request, { params }: Params) {
       include: { _count: { select: { users: true } } },
     });
     if (!role) {
-      return NextResponse.json({ error: "Role not found", code: "ROLE_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "الدور غير موجود — حدّث الصفحة.", code: "ROLE_NOT_FOUND" }, { status: 404 });
     }
 
     if (role.isSystem) {
       return NextResponse.json(
-        { error: "System roles cannot be deleted", code: "SYSTEM_ROLE_DELETE" },
+        { error: "أدوار النظام لا يمكن حذفها.", code: "SYSTEM_ROLE_DELETE" },
         { status: 403 }
       );
     }
@@ -89,8 +89,7 @@ async function DELETE__raw(_request: Request, { params }: Params) {
         {
           // The count travels separately so the client can render "{count} users"
           // in the reader's language.
-          error: "Role is still assigned to users",
-          code: "ROLE_IN_USE",
+          error: "الدور مستخدم على مستخدمين — انقلهم لدور آخر الأول.", code: "ROLE_IN_USE",
           userCount: role._count.users,
         },
         { status: 409 }
@@ -104,7 +103,7 @@ async function DELETE__raw(_request: Request, { params }: Params) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("DELETE /api/roles/[id] failed", error);
-    return NextResponse.json({ error: "Failed to delete role", code: "DELETE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

@@ -26,7 +26,7 @@ async function GET__raw(
     if ((user as { role?: string }).role === "ENGINEER") {
       const mine = await ownEngineerId((user as { id?: string }).id);
       if (!mine || mine !== id) {
-        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+        return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
       }
     }
 
@@ -34,14 +34,14 @@ async function GET__raw(
       where: { id },
       select: { id: true },
     });
-    if (!engineer) return NextResponse.json({ error: "Engineer not found" }, { status: 404 });
+    if (!engineer) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
 
     const statement = await buildEngineerStatement(id);
-    if (!statement) return NextResponse.json({ error: "Statement not found" }, { status: 404 });
+    if (!statement) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
 
     return NextResponse.json(statement);
   } catch {
-    return NextResponse.json({ error: "Failed to generate engineer statement" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

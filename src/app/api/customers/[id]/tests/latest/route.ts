@@ -49,7 +49,7 @@ async function GET__raw(
     }
     return NextResponse.json(latest);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch latest test" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

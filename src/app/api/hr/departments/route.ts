@@ -35,7 +35,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json({ departments, noDepartmentCount });
   } catch (error) {
     console.error("GET /api/hr/departments error:", error);
-    return NextResponse.json({ error: "Failed to fetch departments" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -55,7 +55,7 @@ async function POST__raw(request: Request) {
     const companyId = resolveCompanyId(actor, body.companyId);
 
     if (!code || !name || !companyId) {
-      return NextResponse.json({ error: "code, name, and companyId are required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const existing = await prisma.department.findUnique({
@@ -88,7 +88,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json(department, { status: 201 });
   } catch (error) {
     console.error("POST /api/hr/departments error:", error);
-    return NextResponse.json({ error: "Failed to create department" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

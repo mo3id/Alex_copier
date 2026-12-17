@@ -175,7 +175,7 @@ async function GET__raw(request?: Request) {
       },
     });
   } catch {
-    return NextResponse.json({ error: "Failed to fetch contracts" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 

@@ -62,7 +62,7 @@ async function GET__raw(
       return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActInTreasuryCompany(user as CompanyScopedActor, investor.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const statement = buildInvestorStatement(
@@ -84,7 +84,7 @@ async function GET__raw(
       statement,
     });
   } catch {
-    return NextResponse.json({ error: "Failed to fetch investor" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -146,7 +146,7 @@ async function PUT__raw(
     });
     if (!currentInvestor) return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
     if (!canActInTreasuryCompany(actor as CompanyScopedActor, currentInvestor.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     if (data.companyId && data.companyId !== currentInvestor.companyId) {
       const [distCount, txCount] = await Promise.all([
@@ -176,7 +176,7 @@ async function PUT__raw(
       }
     }
     if (typeof data.companyId === "string" && !canActInTreasuryCompany(actor as CompanyScopedActor, data.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
     const effectiveMonthlyProfit = Number(data.monthlyProfit ?? currentInvestor.monthlyProfit);
     const effectiveOwnership = data.ownershipPct !== undefined ? data.ownershipPct : currentInvestor.ownershipPct;
@@ -263,7 +263,7 @@ async function DELETE__raw(
       return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActInTreasuryCompany(actor as CompanyScopedActor, existing.companyId)) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     // Check for distributions
@@ -304,7 +304,7 @@ async function DELETE__raw(
     return NextResponse.json({ message: "Investor deleted" });
   } catch (error) {
     console.error("Failed to delete investor:", error);
-    return NextResponse.json({ error: "Failed to delete investor" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

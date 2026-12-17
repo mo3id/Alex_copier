@@ -115,7 +115,7 @@ async function POST__raw(request: Request) {
     const body = await request.json();
 
     if (!body.employeeId || !body.totalAmount || !body.installmentCount || !body.startDate) {
-      return NextResponse.json({ error: "Missing required loan fields" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     // The loan belongs to the employee, so the employee's company is the
@@ -191,10 +191,10 @@ async function PATCH__raw(request: Request) {
     };
 
     if (action === "approve") {
-      if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
+      if (!targetLoanId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       result = await approveLoan(targetLoanId, actor.id);
     } else if (action === "disburse") {
-      if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
+      if (!targetLoanId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       {
         const loanRow = await prisma.employeeLoan.findUnique({
           where: { id: targetLoanId },
@@ -215,22 +215,22 @@ async function PATCH__raw(request: Request) {
       }
       result = await disburseLoan(targetLoanId, actor.id, disbursementMethod, treasuryId || treasuryAccountId);
     } else if (action === "cancel") {
-      if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
+      if (!targetLoanId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       result = await cancelLoan(targetLoanId, actor.id, reason);
     } else if (action === "reject") {
-      if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
+      if (!targetLoanId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       result = await rejectLoan(targetLoanId, actor.id, reason);
     } else if (action === "postponeInstallment") {
-      if (!installmentId) return NextResponse.json({ error: "installmentId required" }, { status: 400 });
+      if (!installmentId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       result = await postponeInstallment(installmentId, actor.id, reason || "تأجيل بطلب الإدارة");
     } else if (action === "earlyPayoffInstallment") {
-      if (!installmentId) return NextResponse.json({ error: "installmentId required" }, { status: 400 });
+      if (!installmentId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       result = await earlyPayoffInstallment(installmentId, actor.id, new Date(), repaymentOpts);
     } else if (action === "earlyPayoffLoan") {
-      if (!targetLoanId) return NextResponse.json({ error: "loanId required" }, { status: 400 });
+      if (!targetLoanId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       result = await earlyPayoffLoan(targetLoanId, actor.id, new Date(), repaymentOpts);
     } else {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     return NextResponse.json(result);
@@ -256,7 +256,7 @@ async function DELETE__raw(request: Request) {
 
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "id required", code: "ID_REQUIRED" }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "ID_REQUIRED" }, { status: 400 });
     const reasonCheck = requireDeleteReason(readDeleteReason(request));
     if (!reasonCheck.ok) return reasonCheck.response;
     const reason = reasonCheck.reason;

@@ -95,7 +95,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(runs);
   } catch (error) {
     console.error("GET /api/hr/payroll error:", error);
-    return NextResponse.json({ error: "Failed to fetch payroll runs" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -118,13 +118,13 @@ async function POST__raw(request: Request) {
     const actorId = actor.id;
 
     if (!companyId) {
-      return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     // ─── OFF-CYCLE PREVIEW (read-only) ────────────
     if (action === "preview-off-cycle") {
       if (!month || !year) {
-        return NextResponse.json({ error: "month and year are required" }, { status: 400 });
+        return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       }
       return NextResponse.json(
         await previewOffCycleRun({ companyId, month: Number(month), year: Number(year), scope: body.scope }),
@@ -137,7 +137,7 @@ async function POST__raw(request: Request) {
     // ─── CALCULATE ────────────────────────────────
     if (action === "calculate") {
       if (!month || !year) {
-        return NextResponse.json({ error: "month and year are required" }, { status: 400 });
+        return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       }
 
       const payrollRun = await calculatePayrollRun({
@@ -155,7 +155,7 @@ async function POST__raw(request: Request) {
 
     // ─── APPROVE ──────────────────────────────────
     if (action === "approve") {
-      if (!runId) return NextResponse.json({ error: "runId required" }, { status: 400 });
+      if (!runId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       const scoped = await scopedRecord(actor, "كشف الرواتب", () => prisma.payrollRun.findUnique({ where: { id: runId } }));
       if ("response" in scoped) return scoped.response;
 
@@ -167,7 +167,7 @@ async function POST__raw(request: Request) {
 
     // ─── LOCK ─────────────────────────────────────
     if (action === "lock") {
-      if (!runId) return NextResponse.json({ error: "runId required" }, { status: 400 });
+      if (!runId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       const scoped = await scopedRecord(actor, "كشف الرواتب", () => prisma.payrollRun.findUnique({ where: { id: runId } }));
       if ("response" in scoped) return scoped.response;
 
@@ -177,7 +177,7 @@ async function POST__raw(request: Request) {
 
     // ─── DISBURSE ─────────────────────────────────
     if (action === "disburse") {
-      if (!runId) return NextResponse.json({ error: "runId required" }, { status: 400 });
+      if (!runId) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       const scoped = await scopedRecord(actor, "كشف الرواتب", () => prisma.payrollRun.findUnique({ where: { id: runId } }));
       if ("response" in scoped) return scoped.response;
 
@@ -190,7 +190,7 @@ async function POST__raw(request: Request) {
       return NextResponse.json(result);
     }
 
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
   } catch (error) {
     console.error("POST /api/hr/payroll error:", error);
     return NextResponse.json({ error: errorMessage(error, "Failed to process payroll") }, { status: 400 });

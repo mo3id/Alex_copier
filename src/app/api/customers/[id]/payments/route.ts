@@ -56,7 +56,7 @@ async function GET__raw(
     });
     return NextResponse.json(payments);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch payments" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -213,7 +213,7 @@ async function POST__raw(
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     console.error("[customer-payments] POST failed:", error);
-    return NextResponse.json({ error: "Failed to record payment" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

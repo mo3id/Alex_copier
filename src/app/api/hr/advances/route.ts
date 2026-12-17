@@ -201,7 +201,7 @@ async function PATCH__raw(request: Request) {
     const { id, action, reason, notes, disbursementMethod, treasuryAccountId, treasuryId, clientRequestId } = body;
 
     if (!id || !action) {
-      return NextResponse.json({ error: "id and action are required" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     const scoped = await scopedRecord(actor, "السلفة", () =>
@@ -240,7 +240,7 @@ async function PATCH__raw(request: Request) {
         clientRequestId: typeof clientRequestId === "string" ? clientRequestId : null,
       });
     } else {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     return NextResponse.json(result);
@@ -275,7 +275,7 @@ async function PUT__raw(request: Request) {
       requestDate,
       force,
     } = body;
-    if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
 
     const scoped = await scopedRecord(actor, "السلفة", () =>
       prisma.employeeAdvance.findUnique({ where: { id }, select: { id: true, companyId: true } }),
@@ -323,7 +323,7 @@ async function DELETE__raw(request: Request) {
     }
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
 
     const scoped = await scopedRecord(actor, "السلفة", () =>
       prisma.employeeAdvance.findUnique({ where: { id }, select: { id: true, companyId: true } }),

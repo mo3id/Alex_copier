@@ -35,7 +35,7 @@ async function GET__raw(_request: Request, { params }: Params) {
       },
     });
     if (!role) {
-      return NextResponse.json({ error: "Role not found", code: "ROLE_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "الدور غير موجود — حدّث الصفحة.", code: "ROLE_NOT_FOUND" }, { status: 404 });
     }
 
     // Sidebar order, not alphabetical-by-group. The scanner walks Sidebar.tsx
@@ -80,7 +80,7 @@ async function GET__raw(_request: Request, { params }: Params) {
     });
   } catch (error) {
     console.error("GET /api/roles/[id]/permissions failed", error);
-    return NextResponse.json({ error: "Failed to fetch permissions", code: "FETCH_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -102,11 +102,11 @@ async function PUT__raw(request: Request, { params }: Params) {
     const { id } = await params;
     const role = await prisma.role.findUnique({ where: { id } });
     if (!role) {
-      return NextResponse.json({ error: "Role not found", code: "ROLE_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "الدور غير موجود — حدّث الصفحة.", code: "ROLE_NOT_FOUND" }, { status: 404 });
     }
     if (role.isSystem) {
       return NextResponse.json(
-        { error: "System role permissions are fixed", code: "SYSTEM_ROLE_PROTECTED" },
+        { error: "الدور محمي ولا يمكن تعديله.", code: "SYSTEM_ROLE_PROTECTED" },
         { status: 403 }
       );
     }
@@ -117,7 +117,7 @@ async function PUT__raw(request: Request, { params }: Params) {
 
     if (!incomingPages || typeof incomingPages !== "object" || Array.isArray(incomingPages)) {
       return NextResponse.json(
-        { error: "Submitted page list is not an object", code: "PAGES_INVALID" },
+        { error: "لم تصل الصلاحيات بشكل صحيح. أعد المحاولة.", code: "PAGES_INVALID" },
         { status: 400 }
       );
     }
@@ -297,7 +297,7 @@ async function PUT__raw(request: Request, { params }: Params) {
     return NextResponse.json({ ok: true, ...applied });
   } catch (error) {
     console.error("PUT /api/roles/[id]/permissions failed", error);
-    return NextResponse.json({ error: "Failed to save permissions", code: "UPDATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 

@@ -138,7 +138,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
   }
   if (!canActOnCompany(actor, companyId)) {
-    return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+    return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
   }
   if (!party) {
     return NextResponse.json(
@@ -311,7 +311,7 @@ async function GET__raw(request?: Request) {
     return NextResponse.json(returns);
   } catch (error) {
     console.error("Failed to fetch return transactions:", error);
-    return NextResponse.json({ error: "Failed to fetch return transactions" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -379,7 +379,7 @@ async function POST__raw(request: Request) {
         );
       }
       if (!canActOnCompany(actor as CompanyScopedActor, salesOrder.companyId)) {
-        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+        return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
       }
 
       const salesItem = salesOrder.items.find((i) => i.id === salesOrderItemId);
@@ -495,7 +495,7 @@ async function POST__raw(request: Request) {
         );
       }
       if (!canActOnCompany(actor as CompanyScopedActor, purchaseOrder.companyId)) {
-        return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+        return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
       }
 
       const purchaseItem = purchaseOrder.items.find((i) => i.id === purchaseOrderItemId);
@@ -589,7 +589,7 @@ async function POST__raw(request: Request) {
     if (error instanceof Error && error.message === "NO_WAREHOUSE") {
       return NextResponse.json({ error: "لا يوجد مستودع رئيسي للشركة", code: "NO_WAREHOUSE" }, { status: 400 });
     }
-    return NextResponse.json({ error: "Failed to create return transaction" }, { status: traceError("[returns:POST] create failed", error) });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: traceError("[returns:POST] create failed", error) });
   }
 }
 

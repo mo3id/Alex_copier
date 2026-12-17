@@ -93,7 +93,7 @@ async function GET__raw(request: Request) {
       },
     });
   } catch {
-    return NextResponse.json({ error: "Failed to fetch movements" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -137,7 +137,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json(movement, { status: 201 });
   } catch (error) {
     console.error("Create movement error:", error);
-    return NextResponse.json({ error: "Failed to create movement" }, { status: 500 });
+    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
 }
 

@@ -48,7 +48,7 @@ async function GET__raw(
     return NextResponse.json(employee);
   } catch (error) {
     console.error("GET /api/hr/employees/[id] error:", error);
-    return NextResponse.json({ error: "Failed to fetch employee" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -162,7 +162,7 @@ async function PUT__raw(
     return NextResponse.json(updated);
   } catch (error) {
     console.error("PUT /api/hr/employees/[id] error:", error);
-    return NextResponse.json({ error: "Failed to update employee" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -209,7 +209,7 @@ async function DELETE__raw(
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/hr/employees/[id] error:", error);
-    return NextResponse.json({ error: "Failed to delete employee" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

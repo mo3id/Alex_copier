@@ -31,7 +31,7 @@ async function GET__raw(
   try {
     const user = await requireAction("workshop", "view");
     if (!user) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -46,12 +46,12 @@ async function GET__raw(
     });
 
     if (!movement) {
-      return NextResponse.json({ error: "Movement not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     return NextResponse.json(movement);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch movement" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -62,7 +62,7 @@ async function PATCH__raw(
   try {
     const actor = await requireAction("workshop", "edit");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -79,7 +79,7 @@ async function PATCH__raw(
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      return NextResponse.json({ error: "Movement not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     const movement = await prisma.workshopPartMovement.update({
@@ -101,7 +101,7 @@ async function PATCH__raw(
 
     return NextResponse.json(movement);
   } catch {
-    return NextResponse.json({ error: "Failed to update movement" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -112,7 +112,7 @@ async function DELETE__raw(
   try {
     const actor = await requireAction("workshop", "delete");
     if (!actor) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -129,7 +129,7 @@ async function DELETE__raw(
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      return NextResponse.json({ error: "Movement not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     await runGuardedDelete(prisma, async (tx) => {
@@ -150,7 +150,7 @@ async function DELETE__raw(
     return NextResponse.json({ success: true, deleted: true });
   } catch (error) {
     console.error("Delete movement error:", error);
-    return NextResponse.json({ error: "Failed to delete movement" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 

@@ -14,7 +14,7 @@ async function GET__raw(request: Request) {
   try {
     const user = await requirePageAccess("tradeIns");
     if (!user) {
-      return NextResponse.json({ error: "Forbidden", code: "FORBIDDEN" }, { status: 403 });
+      return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
     const params = new URL(request.url).searchParams;

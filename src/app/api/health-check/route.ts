@@ -75,7 +75,7 @@ async function GET__raw() {
     // it stays in the log and the caller only learns that the check failed.
     console.error("[health-check] GET failed:", error);
     return NextResponse.json(
-      { status: "unhealthy", error: "Health check failed", code: "HEALTH_CHECK_FAILED" },
+      { status: "unhealthy", error: "فحص الاتصال فشل. أعد المحاولة بعد لحظات.", code: "HEALTH_CHECK_FAILED" },
       { status: 500 }
     );
   }

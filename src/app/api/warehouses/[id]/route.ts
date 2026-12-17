@@ -54,7 +54,7 @@ async function PUT__raw(
     return NextResponse.json(warehouse);
   } catch (error) {
     console.error("[warehouses] PUT failed:", error);
-    return NextResponse.json({ error: "Failed to update warehouse", code: "UPDATE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
 }
 
@@ -99,7 +99,7 @@ async function DELETE__raw(
     return NextResponse.json({ message: "Warehouse deleted" });
   } catch (error) {
     console.error("[warehouses] DELETE failed:", error);
-    return NextResponse.json({ error: "Failed to delete warehouse", code: "DELETE_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
 }
 
@@ -135,7 +135,7 @@ async function PATCH__raw(
     return NextResponse.json(updated);
   } catch (error) {
     console.error("[warehouses] PATCH failed:", error);
-    return NextResponse.json({ error: "Failed to update warehouse status", code: "PATCH_FAILED" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "PATCH_FAILED" }, { status: 500 });
   }
 }
 

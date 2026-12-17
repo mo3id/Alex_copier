@@ -76,7 +76,7 @@ async function GET__raw() {
   } catch (error) {
     console.error("GET /api/roles/company-access failed", error);
     return NextResponse.json(
-      { error: "Failed to fetch company access", code: "FETCH_FAILED" },
+      { error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" },
       { status: 500 }
     );
   }
@@ -95,7 +95,7 @@ async function PUT__raw(request: Request) {
     const rawIds = body?.companyIds;
     if (!userId || !Array.isArray(rawIds)) {
       return NextResponse.json(
-        { error: "userId and companyIds are required", code: "INPUT_INVALID" },
+        { error: "البيانات المرسلة غير مكتملة. راجع الحقول.", code: "INPUT_INVALID" },
         { status: 400 }
       );
     }
@@ -113,13 +113,13 @@ async function PUT__raw(request: Request) {
       select: { id: true, role: true },
     });
     if (!user) {
-      return NextResponse.json({ error: "User not found", code: "USER_NOT_FOUND" }, { status: 404 });
+      return NextResponse.json({ error: "المستخدم غير موجود — حدّث الصفحة.", code: "USER_NOT_FOUND" }, { status: 404 });
     }
     // The general manager sees every company by definition; a row here would be
     // silently ignored, which is worse than refusing the save.
     if (user.role === "GENERAL_MANAGER") {
       return NextResponse.json(
-        { error: "The general manager always sees every company", code: "GENERAL_MANAGER_PROTECTED" },
+        { error: "لا يمكن تعديل حساب المدير العام أو حذفه.", code: "GENERAL_MANAGER_PROTECTED" },
         { status: 403 }
       );
     }
@@ -128,7 +128,7 @@ async function PUT__raw(request: Request) {
       const found = await prisma.company.count({ where: { id: { in: companyIds } } });
       if (found !== companyIds.length) {
         return NextResponse.json(
-          { error: "One of the companies does not exist", code: "COMPANY_UNKNOWN" },
+          { error: "الشركة غير معروفة — اختر شركة من القائمة.", code: "COMPANY_UNKNOWN" },
           { status: 400 }
         );
       }
@@ -150,7 +150,7 @@ async function PUT__raw(request: Request) {
   } catch (error) {
     console.error("PUT /api/roles/company-access failed", error);
     return NextResponse.json(
-      { error: "Failed to save company access", code: "UPDATE_FAILED" },
+      { error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" },
       { status: 500 }
     );
   }

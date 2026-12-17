@@ -17,7 +17,7 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
     if (typeof body?.csv !== "string" || body.csv.trim() === "") {
-      return NextResponse.json({ error: "Missing csv content" }, { status: 400 });
+      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
     // "preview" checks the file and writes nothing; the dialog only offers the

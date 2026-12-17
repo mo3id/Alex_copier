@@ -89,7 +89,7 @@ async function GET__raw(
     return NextResponse.json(activeOut);
   } catch (error) {
     console.error("[investor-payments] GET failed:", error);
-    return NextResponse.json({ error: "Failed to fetch investor payments" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -271,7 +271,7 @@ async function POST__raw(
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     console.error("[investor-payments] POST failed:", error);
-    return NextResponse.json({ error: "Failed to record investor payment" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

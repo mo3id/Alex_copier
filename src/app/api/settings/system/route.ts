@@ -11,8 +11,8 @@ import { getGlobalVatRate, setGlobalVatRate } from "@/lib/vat-settings";
 
 export async function GET() {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
+  if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
   const [notificationsEnabled, backgroundTasksEnabled, defaultVatRate] = await Promise.all([
     getNotificationsEnabled(),
     getBackgroundTasksEnabled(),
@@ -29,8 +29,8 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
+  if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
   const body = await request.json().catch(() => ({}));
   const hasNotifications = typeof body?.notificationsEnabled === "boolean";
   const hasBackgroundTasks = typeof body?.backgroundTasksEnabled === "boolean";

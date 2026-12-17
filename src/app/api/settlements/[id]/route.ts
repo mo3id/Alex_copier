@@ -41,15 +41,15 @@ async function GET__raw(
     });
 
     if (!settlement) {
-      return NextResponse.json({ error: "Settlement not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
     if (!canActOnCompany(user as CompanyScopedActor, settlement.companyId)) {
-      return NextResponse.json({ error: "Settlement not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
     return NextResponse.json(settlement);
   } catch {
-    return NextResponse.json({ error: "Failed to fetch settlement" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
 }
 
@@ -285,7 +285,7 @@ async function PUT__raw(
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
-    return NextResponse.json({ error: "Failed to update settlement" }, { status: traceError("[settlements:PUT] update failed", error) });
+    return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[settlements:PUT] update failed", error) });
   }
 }
 
@@ -301,17 +301,17 @@ async function DELETE__raw(
     }
     const { id } = await params;
     const existing = await prisma.settlement.findUnique({ where: { id } });
-    if (!existing) return NextResponse.json({ error: "Settlement not found" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     if (existing.status === "VERIFIED") {
-      return NextResponse.json({ error: "Cannot delete verified settlement" }, { status: 400 });
+      return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 400 });
     }
     await prisma.settlement.delete({ where: { id } });
     return NextResponse.json({ message: "Deleted" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
-    return NextResponse.json({ error: "Failed" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 

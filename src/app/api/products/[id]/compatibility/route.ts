@@ -49,7 +49,7 @@ async function PUT__raw(
   const raw = Array.isArray(body?.machineModelIds) ? body.machineModelIds : null;
   if (!raw) {
     return NextResponse.json(
-      { error: "machineModelIds مطلوبة", code: "MACHINE_MODELS_REQUIRED" },
+      { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "MACHINE_MODELS_REQUIRED" },
       { status: 400 },
     );
   }
