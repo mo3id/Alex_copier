@@ -84,7 +84,12 @@ export function toClientError(data: unknown, action?: string, status?: number): 
   // unknown, the route's own message is the reason, so show it.
   const known = isKnownError(code);
   const ownMessage = legacy || legacyMessage;
-  const messageAr = rawAr || (known ? definition.ar : ownMessage || definition.ar);
+  // The route's own sentence wins over the catalogue line. A refusal that says
+  // «لا يمكن حذف شركة مرتبطة ببيانات أخرى» hides the counts and the way
+  // through that the route actually sent; the generic line is only a fallback
+  // for a route that said nothing. English still prefers the catalogue text,
+  // because the routes write Arabic.
+  const messageAr = rawAr || ownMessage || definition.ar;
   const messageEn = rawEn || (known ? definition.en : ownMessage || definition.en) || "An error occurred.";
 
   return {
