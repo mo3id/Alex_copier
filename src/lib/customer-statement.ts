@@ -1,77 +1,17 @@
 import { prisma } from "./prisma";
 
-export type StatementRowType = "SALE" | "PAYMENT" | "RETURN" | "SETTLEMENT" | "TRADE_IN";
+export type {
+  StatementRowType,
+  StatementRow,
+  StatementPartKind,
+  StatementPart,
+  CustomerStatement,
+  StatementOptions,
+} from "./statement-parts";
+export { UNASSIGNED_PART_KEY, OPENING_PART_KEY } from "./statement-parts";
 
-export interface StatementRow {
-  id: string;
-  type: StatementRowType;
-  date: string; // ISO datetime used for display + sort
-  ref: string | null; // human reference (order number / settlement number / notes / reason)
-  description: string | null;
-  debit: number; // column value: money that increases the customer's debt (مدين)
-  credit: number; // column value: money that reduces the customer's debt (دائن)
-  amount: number; // derived signed movement (debit - credit): positive increases the debt
-  balance: number; // running debt balance after this row
-  finalized: boolean; // whether this row participates in the running balance
-  companyId: string | null; // the company the movement was posted to, when it names one
-}
-
-/**
- * One part of the customer's account. Every row belongs to exactly one part, so
- * the parts always add up to the consolidated statement:
- *  - COMPANY: the movements posted to that company (its own invoices, payments,
- *    returns and settlements).
- *  - UNASSIGNED: movements saved without a company. They stay visible under
- *    «بدون شركة» instead of being folded into a company they were never posted to.
- *  - OPENING: the part of the debt that the recorded movements do not explain
- *    (imported balances, historical drift). It belongs to the account, not to a
- *    company, so it only rides on the consolidated view.
- */
-export type StatementPartKind = "COMPANY" | "UNASSIGNED" | "OPENING";
-
-export interface StatementPart {
-  key: string;
-  kind: StatementPartKind;
-  companyId: string | null;
-  companyName: string | null;
-  rowCount: number;
-  totalBilled: number;
-  totalPaid: number;
-  closingBalance: number;
-  creditBalance: number;
-}
-
-export interface CustomerStatement {
-  customerId: string;
-  customerName: string;
-  companyName: string | null;
-  phone: string | null;
-  rows: StatementRow[];
-  openingBalance: number;
-  totalBilled: number; // total billed inside the selected parts
-  totalPaid: number; // total credited inside the selected parts
-  creditBalance: number; // money under the customer's account when closingBalance is negative
-  closingBalance: number;
-  /** Every part of the account, whatever the current selection is. */
-  parts: StatementPart[];
-  /** The part keys this response covers. Empty means the whole account. */
-  selectedPartKeys: string[];
-  /** True when the caller narrowed the statement to a set of companies. */
-  filtered: boolean;
-  /** Debt the recorded movements do not explain. Only rides on the consolidated view. */
-  unallocatedOpening: number;
-}
-
-export interface StatementOptions {
-  /**
-   * Company ids to include. A null entry selects the movements that carry no
-   * company. An empty list (or omitting the option) means the whole account.
-   */
-  companyIds?: (string | null)[];
-}
-
-export const UNASSIGNED_PART_KEY = "__unassigned__";
-export const OPENING_PART_KEY = "__opening__";
+import type { CustomerStatement, StatementPart, StatementOptions, StatementRow } from "./statement-parts";
+import { OPENING_PART_KEY, UNASSIGNED_PART_KEY } from "./statement-parts";
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
