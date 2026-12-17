@@ -6,10 +6,15 @@ export function isTestCompanyName(name?: string | null): boolean {
 }
 
 /**
- * Picks a sensible default company for create dialogs:
- * 1. An explicit preferred company (e.g. active filter or session user's company)
- * 2. The first non-test company in the list
- * 3. Fallback to the first company if all are test companies
+ * Picks the default company for a create dialog:
+ * 1. An explicit preferred company (the active filter, the record being edited,
+ *    or the customer's own company).
+ * 2. The only company in the list, when the reader's list holds exactly one —
+ *    that is their own company, because the list is scoped to them.
+ * 3. Otherwise nothing: a reader who may pick between several companies has to
+ *    choose, instead of the form quietly filing the record under a real company
+ *    they never looked at. This used to return "the first non-test company",
+ *    which is how a cash receipt opened on «شركة القطاعي».
  */
 export function pickDefaultCompanyId<
   T extends { id: string; name?: string | null; nameAr?: string | null },
@@ -17,6 +22,5 @@ export function pickDefaultCompanyId<
   if (preferredId && companies.some((c) => c.id === preferredId)) {
     return preferredId;
   }
-  const realCompany = companies.find((c) => !isTestCompanyName(c.nameAr || c.name));
-  return realCompany?.id || companies[0]?.id || "";
+  return companies.length === 1 ? companies[0].id : "";
 }

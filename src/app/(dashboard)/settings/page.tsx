@@ -32,8 +32,10 @@ interface User {
   roleRef?: { id: string; key: string; name: string } | null;
   companyId: string | null;
   isActive: boolean;
-  /** Whether the account has a password that can be revealed. */
+  /** Whether the account can sign in with a password (always true in practice). */
   hasPassword?: boolean;
+  /** Whether that password can be read back, which is what the eye needs. */
+  canRevealPassword?: boolean;
   createdAt: string;
 }
 
@@ -690,7 +692,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                             <td className="px-4 py-3 text-sm font-mono text-slate-700 whitespace-nowrap" dir="ltr">
                               <div className="flex items-center gap-2">
                                 <span>{revealedPasswords[user.id] ?? "••••••"}</span>
-                                {user.hasPassword ? (
+                                {user.canRevealPassword ? (
                                   <button
                                     type="button"
                                     onClick={() => revealPassword(user.id)}

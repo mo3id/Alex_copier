@@ -341,7 +341,10 @@ export default function CustomersPage() {
   useAutoAddForm(() => { setForm(emptyForm); setEditingId(null); setEditingBalances({}); setError(""); setShowForm(true); });
 
   const openCreate = () => {
-    setForm(emptyForm);
+    // The company list is already scoped to what this account may use, so a
+    // single entry is their own company and is preselected; a reader with
+    // several has to choose instead of the record landing somewhere unseen.
+    setForm(companies.length === 1 ? { ...emptyForm, companyIds: [companies[0].id] } : emptyForm);
     setEditingId(null);
     setEditingBalances({});
     setError("");

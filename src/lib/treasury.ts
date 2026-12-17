@@ -1738,6 +1738,20 @@ export async function editTreasuryTransaction(
     );
   }
 
+  // A receipt that a customer payment posted is edited with the payment: the
+  // customer screen changes the payment and the receipt together, which is the
+  // only path that keeps the debt, the ledger, the order distribution and the
+  // treasury in step. Reversing and reposting it from here deleted the payment
+  // row and recreated it, and the chain threw, so the edit came back as a
+  // generic failure. Refuse with the way through instead.
+  if (original.customerPaymentId && financialChange) {
+    throw new TreasuryError(
+      "سند التحصيل ده مرتبط بدفعة عميل، وبيتعدل من شاشة العميل: افتح العميل، ثم «سجل الدفعات»، ثم «تعديل الدفعة» — الدفعة والسند بيتعدلوا مع بعض. ولو محتاج تعديل من الخزينة، اعكس السند وسجّل سنداً جديداً.",
+      "EDIT_PAYMENT_VOUCHER_FROM_CUSTOMER",
+      409,
+    );
+  }
+
   // A financial edit of a linked voucher must reverse the old voucher and post
   // a new one inside the same transaction so every linked record is reposted.
   if (hasComplexLink && financialChange) {

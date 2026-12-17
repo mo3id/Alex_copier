@@ -19,7 +19,16 @@ async function GET__raw(request: Request) {
     // the API directly.
     const { searchParams } = new URL(request.url);
     if (searchParams.get("withFinance") !== "1") {
-      const companies = await prisma.company.findMany({ orderBy: { createdAt: "desc" } });
+      // Every picker uses this list (sales, purchases, expenses, warehouses, the
+      // new-user form...). It used to return every company to anyone holding the
+      // companies page, so a company manager was offered companies the server
+      // would refuse and could read the whole group's names. It follows the same
+      // scope as the financial list.
+      const allowed = reportCompanyIds(user);
+      const companies = await prisma.company.findMany({
+        where: allowed === null ? undefined : { id: { in: allowed } },
+        orderBy: { createdAt: "desc" },
+      });
       return NextResponse.json(companies);
     }
 

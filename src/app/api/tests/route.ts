@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
+import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 /**
  * List every copier test with server-side search / filters / pagination.
@@ -55,7 +56,15 @@ async function GET__raw(request: Request) {
     }
 
     const where: Record<string, unknown> = {};
-    if (myEngineerId) where.customer = { engineerId: myEngineerId };
+    // A test row carries no company. It belongs to the company of the customer
+    // it was recorded for, and that membership lives on the customer's ledger
+    // rows, so the list follows it. Without this a company-scoped reader saw
+    // every company's tests and the money collected on them.
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    const customerScope: Record<string, unknown> = {};
+    if (myEngineerId) customerScope.engineerId = myEngineerId;
+    if (scopeCompanyId) customerScope.ledgers = { some: { companyId: scopeCompanyId } };
+    if (Object.keys(customerScope).length > 0) where.customer = customerScope;
     if (customerId) where.customerId = customerId;
     if (engineerId) where.engineerId = engineerId;
     // A test can be recorded without a machine, so "no machine" is a real

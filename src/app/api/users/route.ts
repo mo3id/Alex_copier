@@ -32,13 +32,18 @@ async function GET__raw() {
         isActive: true,
         createdAt: true,
         displayPassword: true,
+        passwordHash: true,
       },
       orderBy: { createdAt: "desc" },
     });
     return NextResponse.json(
-      users.map(({ displayPassword, ...user }) => ({
+      users.map(({ displayPassword, passwordHash, ...user }) => ({
         ...user,
-        hasPassword: Boolean(displayPassword),
+        // Every account signs in with a password, so this is true unless the
+        // hash is empty; it says nothing about whether the password can be
+        // read back. The eye is driven by `canRevealPassword`.
+        hasPassword: Boolean(passwordHash),
+        canRevealPassword: Boolean(displayPassword),
       })),
     );
   } catch {

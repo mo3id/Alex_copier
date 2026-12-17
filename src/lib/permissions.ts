@@ -53,7 +53,9 @@ export const ALL_PAGES: Page[] = [
   "inventory", "inventorySettings", "warehouses", "products", "workshop", "finance", "treasury", "companies",
   "settlements", "reports", "settings", "suppliers", "investors", "returns", "tradeIns", "workshopDaily",
   "copierTests",
-  "hrDashboard", "hrEmployees", "hrAttendance", "hrLeaves", "hrPayroll", "hrSettings", "hrReports", "hrSelfService",
+  // `hrSelfService` is left out on purpose: no screen exists for it, and a
+  // permission that opens nothing reads to a user as a broken page.
+  "hrDashboard", "hrEmployees", "hrAttendance", "hrLeaves", "hrPayroll", "hrSettings", "hrReports",
 ];
 
 /** Roles with every page and every action, enforced even if the matrix says otherwise. */
@@ -117,14 +119,12 @@ export const ROLE_PERMISSIONS: Record<Role, Page[]> = {
     // self-scoped, so this does not expose another engineer's earnings.
     "engineers",
     "copierTests",
-    "hrSelfService",
   ],
 
   // موظف المبيعات — العملاء والمبيعات والعقود
   SALES_EMPLOYEE: [
     "dashboard", "customers", "sales", "contracts", "machines", "returns", "tradeIns",
     "copierTests",
-    "hrSelfService",
   ],
 
   HR_MANAGER: [
@@ -136,13 +136,11 @@ export const ROLE_PERMISSIONS: Record<Role, Page[]> = {
     "hrPayroll",
     "hrSettings",
     "hrReports",
-    "hrSelfService",
   ],
 
   // موظف — الخدمة الذاتية فقط
   EMPLOYEE: [
     "dashboard",
-    "hrSelfService",
   ],
 };
 
