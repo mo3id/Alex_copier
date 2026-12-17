@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany, resolveTreasuryListScope } from "@/lib/company-scope";
 import { getTreasuryPartyBalance } from "@/lib/treasury-party-balance";
@@ -18,10 +18,7 @@ async function GET__raw(request: Request) {
   const user = await requirePageAccess("treasury");
   if (!user) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
 
   const { searchParams } = new URL(request.url);

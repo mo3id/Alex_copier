@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction, type ActionKey } from "@/lib/auth-helpers";
@@ -52,10 +52,7 @@ async function guard(action: ActionKey) {
   const authed = await requireAuth();
   return {
     actor: null,
-    response: NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    ),
+    response: authFailure(authed),
   };
 }
 

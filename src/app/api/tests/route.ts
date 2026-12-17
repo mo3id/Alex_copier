@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
@@ -26,10 +26,7 @@ async function GET__raw(request: Request) {
     const user = await requirePageAccess("copierTests");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     const params = new URL(request.url).searchParams;

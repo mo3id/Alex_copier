@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -14,10 +14,7 @@ async function GET__raw(
     const user = await requirePageAccess("contracts");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const { id } = await params;
     const contract = await prisma.contract.findUnique({
@@ -52,7 +49,7 @@ async function PUT__raw(
     const actor = await requireAction("contracts", "edit");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
     const { id } = await params;
     const body = await request.json();
@@ -206,7 +203,7 @@ async function DELETE__raw(
     const actor = await requireAction("contracts", "delete");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
     const { id } = await params;
     await prisma.$transaction(async (tx) => {

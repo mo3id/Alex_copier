@@ -23,7 +23,7 @@ async function GET__raw() {
     if (!user) {
       const authed = await requireAuth();
       return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+        { error: authed ? "ليس لديك صلاحية لهذا الإجراء." : "انتهت جلستك أو لم تسجل الدخول. سجل الدخول من جديد.", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
         { status: authed ? 403 : 401, headers: { "Cache-Control": "no-store" } }
       );
     }

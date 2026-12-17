@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -12,10 +12,7 @@ async function GET__raw() {
     const admin = await requireSuperAdmin();
     if (!admin) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const scopeCompanyId = companyScopeFilter(admin as CompanyScopedActor);
     const showPassword = admin.role === "GENERAL_MANAGER" || admin.role === "ACCOUNTANT" || admin.role === "COMPANY_MANAGER";
@@ -44,10 +41,7 @@ async function POST__raw(request: Request) {
     const admin = await requireSuperAdmin();
     if (!admin) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
 
     const body = await request.json();

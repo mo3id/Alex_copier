@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -19,10 +19,7 @@ async function GET__raw(request: Request) {
     const user = await requirePageAccess("finance");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const { searchParams } = new URL(request.url);
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
@@ -57,7 +54,7 @@ async function POST__raw(request: Request) {
     const actor = await requireAction("finance", "add");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
 
     const body = await request.json();

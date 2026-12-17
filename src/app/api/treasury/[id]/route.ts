@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canAccessSharedTreasury, canActInTreasuryCompany } from "@/lib/company-scope";
@@ -11,10 +11,7 @@ async function PATCH__raw(
   const actor = await requireAction("treasury", "edit");
   if (!actor) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
 
   const { id } = await params;
@@ -68,10 +65,7 @@ async function DELETE__raw(
   const actor = await requireAction("treasury", "delete");
   if (!actor) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
 
   const { id } = await params;

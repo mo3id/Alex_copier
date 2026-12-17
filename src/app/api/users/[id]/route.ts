@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -14,10 +14,7 @@ async function DELETE__raw(
     const admin = await requireSuperAdmin();
     if (!admin) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
 
     const { id } = await params;
@@ -114,10 +111,7 @@ async function PUT__raw(
     const admin = await requireSuperAdmin();
     if (!admin) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
 
     const { id } = await params;

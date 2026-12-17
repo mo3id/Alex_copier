@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
@@ -7,13 +7,7 @@ import { isIrreducibleRole } from "@/lib/permissions";
 /** Reject non-admins with the same shape the rest of the app uses. */
 async function deny() {
   const authed = await requireAuth();
-  return NextResponse.json(
-    {
-      error: authed ? "Forbidden" : "Unauthorized",
-      code: authed ? "FORBIDDEN" : "UNAUTHORIZED",
-    },
-    { status: authed ? 403 : 401 }
-  );
+  return authFailure(authed);
 }
 
 const KEY_REGEX = /^[a-z][a-z0-9_]{1,40}$/;

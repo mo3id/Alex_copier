@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { zeroOwnershipWarning } from "@/lib/investor-warnings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -22,10 +22,7 @@ async function GET__raw(
     const user = await requirePageAccess("investors");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
 
     const { id } = await params;
@@ -96,7 +93,7 @@ async function PUT__raw(
     const actor = await requireAction("investors", "edit");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
 
     const { id } = await params;
@@ -249,7 +246,7 @@ async function DELETE__raw(
     const actor = await requireAction("investors", "delete");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
 
     const { id } = await params;

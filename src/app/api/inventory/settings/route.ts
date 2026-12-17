@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
@@ -19,10 +19,7 @@ async function GET__raw(request: Request) {
     const actor = await requirePageAccess("inventorySettings");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     const { searchParams } = new URL(request.url);
@@ -46,10 +43,7 @@ async function PUT__raw(request: Request) {
     const actor = await requireAction("inventorySettings", "edit");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     const body = await request.json();

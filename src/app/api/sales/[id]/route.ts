@@ -1,4 +1,4 @@
-import { apiError, errorResponse, withApiErrors } from "@/lib/api-errors";
+import { apiError, errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
 import { TreasuryError } from "@/lib/treasury";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
@@ -56,10 +56,7 @@ async function GET__raw(
     const user = await requirePageAccess("sales");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const { id } = await params;
     const sale = await prisma.salesOrder.findUnique({
@@ -100,7 +97,7 @@ async function PUT__raw(
     const actor = await requireAction("sales", "edit");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
     const { id } = await params;
     if (await isInterCompanyOrder(prisma, id)) return interCompanyGuardResponse();

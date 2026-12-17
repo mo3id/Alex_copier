@@ -164,7 +164,9 @@ describe("GET /api/dashboard", () => {
     const body = await response.json();
 
     expect(response.status).toBe(401);
-    expect(body.error).toBe("Unauthorized");
+    // Arabic-first: the message comes from the catalogue, the code is the stable part.
+    expect(body.code).toBe("UNAUTHORIZED");
+    expect(body.error).not.toBe("Unauthorized");
     expect(db.company.findMany).not.toHaveBeenCalled();
   });
 

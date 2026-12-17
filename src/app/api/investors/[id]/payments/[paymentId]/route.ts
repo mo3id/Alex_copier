@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
@@ -10,12 +10,6 @@ import {
   validateTreasuryForCompany,
 } from "@/lib/treasury";
 
-function authFailure(authed: unknown) {
-  return NextResponse.json(
-    { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-    { status: authed ? 403 : 401 },
-  );
-}
 
 async function loadInvestorPaymentTx(paymentId: string, investorId: string) {
   const txRow = await prisma.treasuryTransaction.findUnique({

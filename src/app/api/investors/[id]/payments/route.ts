@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -12,12 +12,6 @@ import {
 } from "@/lib/treasury";
 import { activeNonReversedInvestorTxs, buildInvestorStatement } from "@/lib/investor-statement";
 
-function authFailure(authed: unknown) {
-  return NextResponse.json(
-    { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-    { status: authed ? 403 : 401 },
-  );
-}
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CASH: "كاش",

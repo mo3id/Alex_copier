@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
@@ -14,10 +14,7 @@ async function GET__raw(): Promise<NextResponse> {
     const actor = await requireAction("workshopDaily", "view");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     const company = await getWorkshopCompany();
@@ -41,10 +38,7 @@ async function POST__raw(request: Request): Promise<NextResponse> {
     const actor = await requireAction("workshopDaily", "add");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     const company = await getWorkshopCompany();

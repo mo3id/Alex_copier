@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { archivedBecauseUsedMessage, customerUsage } from "@/lib/record-usage";
@@ -22,10 +22,7 @@ async function guardMutations(action: ActionKey, customerId: string) {
     const authed = await requireAuth();
     return {
       actor: null,
-      response: NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      ),
+      response: authFailure(authed),
     };
   }
   if ((actor as { role?: string }).role === "ENGINEER") {
@@ -55,10 +52,7 @@ async function GET__raw(
     const user = await requirePageAccess("customers");
     if (!user) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
-      );
+      return authFailure(authed);
     }
     const { id } = await params;
     const customer = await prisma.customer.findUnique({

@@ -1,4 +1,4 @@
-import { withApiErrors } from "@/lib/api-errors";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { checkOverdraft, INSUFFICIENT_FUNDS_CONFIRM_CODE } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -32,10 +32,7 @@ async function GET__raw(request: Request) {
     const actor = await requirePageAccess("hrPayroll");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     const { searchParams } = new URL(request.url);
@@ -119,10 +116,7 @@ async function POST__raw(request: Request) {
     const actor = await requireAction("hrPayroll", "add");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     const body = await request.json();
@@ -191,10 +185,7 @@ async function PATCH__raw(request: Request) {
     const actor = await requireAction("hrPayroll", "edit");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
 
     const body = await request.json();
@@ -258,10 +249,7 @@ async function PUT__raw(request: Request) {
     const actor = await requireAction("hrPayroll", "edit");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
     const body = await request.json();
     const {
@@ -316,10 +304,7 @@ async function DELETE__raw(request: Request) {
     const actor = await requireAction("hrPayroll", "delete");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 },
-      );
+      return authFailure(authed);
     }
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");

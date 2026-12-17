@@ -1,4 +1,4 @@
-import { errorResponse, withApiErrors } from "@/lib/api-errors";
+import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
@@ -74,7 +74,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
     const actor = await requireAction("sales", "edit");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" }, { status: authed ? 403 : 401 });
+      return authFailure(authed);
     }
 
     const { id: orderId } = await params;
@@ -641,7 +641,7 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
     const actor = await requireAction("sales", "delete");
     if (!actor) {
       const authed = await requireAuth();
-      return NextResponse.json({ error: authed ? "ليس لديك صلاحية حذف عملية بيع" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" }, { status: authed ? 403 : 401 });
+      return NextResponse.json({ error: authed ? "ليس لديك صلاحية حذف عملية بيع" : "انتهت جلستك أو لم تسجل الدخول. سجل الدخول من جديد.", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" }, { status: authed ? 403 : 401 });
     }
     const { id: orderId } = await params;
 
