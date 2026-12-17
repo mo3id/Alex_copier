@@ -19,6 +19,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const user = await prisma.user.findUnique({
           where: { phone },
+          // A role invented on the roles screen has no enum label; the header
+          // shows the role's own name instead of the enum base it falls back to.
+          include: { roleRef: { select: { name: true } } },
         });
 
         if (!user || !user.isActive) return null;
@@ -31,6 +34,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           name: user.name,
           phone: user.phone,
           role: user.role,
+          roleName: user.roleRef?.name ?? null,
           companyId: user.companyId,
         };
       },
@@ -42,6 +46,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = (user as { role: string }).role;
+        token.roleName = (user as { roleName?: string | null }).roleName ?? null;
         token.companyId = (user as { companyId: string | null }).companyId;
         token.phone = (user as { phone?: string }).phone;
       }
@@ -54,6 +59,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         (session.user as { companyId: string | null }).companyId =
           token.companyId as string | null;
         (session.user as { phone?: string }).phone = token.phone as string | undefined;
+        (session.user as { roleName?: string | null }).roleName =
+          (token.roleName as string | null | undefined) ?? null;
       }
       return session;
     },
