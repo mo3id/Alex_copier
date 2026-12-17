@@ -32,7 +32,6 @@ interface User {
   roleRef?: { id: string; key: string; name: string } | null;
   companyId: string | null;
   isActive: boolean;
-  displayPassword?: string | null;
   createdAt: string;
 }
 
@@ -80,7 +79,6 @@ export default function SettingsPage() {
   const meId = (session?.user as { id?: string })?.id;
   const meRole = (session?.user as { role?: string })?.role;
   const isGeneralManager = meRole === "GENERAL_MANAGER";
-  const canViewPasswords = meRole === "GENERAL_MANAGER" || meRole === "ACCOUNTANT" || meRole === "COMPANY_MANAGER";
   const canAccessUsers = isRolesAdminRole(meRole);
 
   useEffect(() => {
@@ -604,9 +602,6 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("settings.colUser")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("settings.colRole")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("settings.colStatus")}</th>
-                      {canViewPasswords && (
-                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">كلمة المرور</th>
-                      )}
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.date")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500 w-28">{t("common.actions") || ""}</th>
                     </tr>
@@ -648,11 +643,6 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                               {t(user.isActive ? "settings.active" : "settings.inactive")}
                             </span>
                           </td>
-                          {canViewPasswords && (
-                            <td className="px-4 py-3 text-sm font-mono text-slate-700 whitespace-nowrap" dir="ltr">
-                              {user.displayPassword || "—"}
-                            </td>
-                          )}
                           <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
                             <DateTimeCell value={user.createdAt} />
                           </td>

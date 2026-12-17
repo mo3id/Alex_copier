@@ -16,7 +16,9 @@ async function GET__raw() {
       return authFailure(authed);
     }
     const scopeCompanyId = companyScopeFilter(admin as CompanyScopedActor);
-    const showPassword = admin.role === "GENERAL_MANAGER" || admin.role === "ACCOUNTANT" || admin.role === "COMPANY_MANAGER";
+    // Passwords are one-way hashes and are never returned by an endpoint. The
+    // list used to carry `displayPassword` for a few roles, which put every
+    // user's real password on screen and in the browser's memory.
     const users = await prisma.user.findMany({
       where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
       select: {
@@ -29,7 +31,6 @@ async function GET__raw() {
         companyId: true,
         isActive: true,
         createdAt: true,
-        ...(showPassword ? { displayPassword: true } : {}),
       },
       orderBy: { createdAt: "desc" },
     });
@@ -151,7 +152,6 @@ async function POST__raw(request: Request) {
           name,
           phone,
           passwordHash,
-          displayPassword: password,
           role: customRole ? ((ROLES.includes(role) ? role : "EMPLOYEE") as typeof role) : role,
           roleId: customRole?.id ?? null,
           companyId: actorIsGeneralManager ? companyId : admin.companyId,
@@ -164,7 +164,6 @@ async function POST__raw(request: Request) {
           roleId: true,
           companyId: true,
           isActive: true,
-          displayPassword: true,
           createdAt: true,
         },
       });
