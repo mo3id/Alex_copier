@@ -2559,7 +2559,12 @@ export default function TreasuryPage() {
             <p className="text-sm text-slate-600">
               {(deleteTx.isReversed || deleteTx.reversedTransactionId)
                 ? "هذا السند جزء من زوج عكسي: سيُحذف السند الأصلي والسند العكسي معًا كوحدة واحدة صافية أثرها صفر، فلن يتغيّر أي رصيد. سيُحفظ السبب والمنفذ في سجل التدقيق."
-                : "سيتم عكس الأثر المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً، مع حفظ السبب والمنفذ في سجل التدقيق."}
+                : deleteTx.voucherType === "TRANSFER"
+                  // A transfer is two vouchers in two treasuries. Saying so up
+                  // front is the difference between a confident click and a
+                  // phone call after the money appears to move.
+                  ? `هذا سند تحويل بين خزينتين: سيُحذف معه الطرف الآخر من نفس التحويل في الخزينة الأخرى، ورصيد الخزينتين يرجع زي ما كان قبل التحويل. لو التحويل معمول له سند عكسي، العكسي والأصلي بيتشالوا مع بعض كوحدة واحدة أثرها صفر. السبب والمنفذ بيتحفظوا في سجل التدقيق.`
+                  : "سيتم عكس الأثر المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً، مع حفظ السبب والمنفذ في سجل التدقيق."}
             </p>
             {deleteError && <div className="rounded-xl bg-rose-50 p-2.5 text-xs font-medium text-rose-700">{deleteError}</div>}
             <div>
