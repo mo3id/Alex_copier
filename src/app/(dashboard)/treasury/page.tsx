@@ -22,6 +22,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/format";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -960,9 +961,10 @@ export default function TreasuryPage() {
     setDeleteError("");
   };
 
-  const submitDeleteTx = async () => {
+  const submitDeleteTx = async (reasonFromDialog?: string) => {
     if (!deleteTx) return;
-    if (!deleteReason.trim()) {
+    const reason = (reasonFromDialog ?? deleteReason).trim();
+    if (reason.length < 3) {
       setDeleteError("سبب الحذف مطلوب");
       return;
     }
@@ -971,7 +973,7 @@ export default function TreasuryPage() {
       const res = await fetch(`/api/treasury/transactions/${deleteTx.id}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: deleteReason.trim() }),
+        body: JSON.stringify({ reason }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -2549,42 +2551,23 @@ export default function TreasuryPage() {
         </div>
       )}
 
-      {deleteTx && (
-        <div role="dialog" aria-modal="true" aria-label={`حذف السند ${deleteTx.voucherNumber}`} className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">حذف السند {deleteTx.voucherNumber}</h2>
-              <button type="button" onClick={() => setDeleteTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
-            </div>
-            <p className="text-sm text-slate-600">
-              {(deleteTx.isReversed || deleteTx.reversedTransactionId)
-                ? "هذا السند جزء من زوج عكسي: سيُحذف السند الأصلي والسند العكسي معًا كوحدة واحدة صافية أثرها صفر، فلن يتغيّر أي رصيد. سيُحفظ السبب والمنفذ في سجل التدقيق."
-                : deleteTx.voucherType === "TRANSFER"
-                  // A transfer is two vouchers in two treasuries. Saying so up
-                  // front is the difference between a confident click and a
-                  // phone call after the money appears to move.
-                  ? `هذا سند تحويل بين خزينتين: سيُحذف معه الطرف الآخر من نفس التحويل في الخزينة الأخرى، ورصيد الخزينتين يرجع زي ما كان قبل التحويل. لو التحويل معمول له سند عكسي، العكسي والأصلي بيتشالوا مع بعض كوحدة واحدة أثرها صفر. السبب والمنفذ بيتحفظوا في سجل التدقيق.`
-                  : "سيتم عكس الأثر المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً، مع حفظ السبب والمنفذ في سجل التدقيق."}
-            </p>
-            {deleteError && <div className="rounded-xl bg-rose-50 p-2.5 text-xs font-medium text-rose-700">{deleteError}</div>}
-            <div>
-              <label htmlFor="delete-reason" className="mb-1 block text-xs font-semibold text-slate-700">سبب الحذف (إجباري)</label>
-              <textarea
-                id="delete-reason"
-                value={deleteReason}
-                onChange={(e) => setDeleteReason(e.target.value)}
-                rows={3}
-                placeholder="اكتب سبب حذف السند..."
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDeleteTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>
-              <button type="button" onClick={submitDeleteTx} className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">تأكيد الحذف</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <GuardedDeleteDialog
+        open={Boolean(deleteTx)}
+        title={`حذف السند ${deleteTx?.voucherNumber ?? ""}`}
+        consequences={[
+          (deleteTx?.isReversed || deleteTx?.reversedTransactionId)
+            ? "هذا السند جزء من زوج عكسي: سيُحذف السند الأصلي والسند العكسي معًا كوحدة واحدة صافية أثرها صفر، فلن يتغيّر أي رصيد."
+            : deleteTx?.voucherType === "TRANSFER"
+              ? "هذا سند تحويل بين خزينتين: سيُحذف معه الطرف الآخر من نفس التحويل في الخزينة الأخرى، ورصيد الخزينتين يرجع زي ما كان قبل التحويل. لو التحويل معمول له سند عكسي، العكسي والأصلي بيتشالوا مع بعض كوحدة واحدة أثرها صفر."
+              : "سيتم عكس الأثر المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً.",
+        ]}
+        confirmLabel="تأكيد الحذف"
+        busyLabel="جارٍ الحذف…"
+        placeholder="اكتب سبب حذف السند..."
+        error={deleteError || null}
+        onCancel={() => setDeleteTx(null)}
+        onConfirm={(reason) => void submitDeleteTx(reason)}
+      />
 
     </div>
   );
