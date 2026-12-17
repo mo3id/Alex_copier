@@ -49,12 +49,13 @@ async function GET__raw(request: Request) {
   try {
     // Notifications are per-user, so any signed-in account may read its own.
     // Requiring the dashboard page hid them from roles that do not have it.
+    // requireAuth() is the guard here, so its answer is the whole answer: a
+    // second call only paid for the same session and user read again.
     const user = await requireAuth();
     if (!user) {
-      const authed = await requireAuth();
       return NextResponse.json(
-        { error: authed ? "Forbidden" : "Unauthorized", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-        { status: authed ? 403 : 401 }
+        { error: "Unauthorized", code: "UNAUTHORIZED" },
+        { status: 401 },
       );
     }
 
