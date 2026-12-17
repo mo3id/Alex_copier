@@ -150,6 +150,8 @@ describe("purchase invoice discount + shipping (test data only)", () => {
   });
 
   it("cash invoice with % discount + shipping: supplier paid the net, shipping separate", async () => {
+    // Enough in the treasury that the funds rule is not what this test is about.
+    mocks.state.treasuries.get("t1").currentBalance = 100000;
     await POST(req("http://x/api/purchases", "POST", { ...base, paymentMethod: "CASH", discountType: "PERCENT", discountValue: 20, shippingCost: 300 }));
     expect(mocks.state.po.get("po1")).toMatchObject({ total: 22000, paidAmount: 22000, paymentStatus: "PAID" });
     expect(treasuryOut().map((t) => t.amount).sort((a, b) => a - b)).toEqual([300, 22000]);
@@ -159,23 +161,38 @@ describe("purchase invoice discount + shipping (test data only)", () => {
 
   it("missing chart of accounts only warns: invoice and treasury movements still saved", async () => {
     mocks.state.accounts = false;
+    mocks.state.treasuries.get("t1").currentBalance = 100000;
     const res = await POST(req("http://x/api/purchases", "POST", { ...base, paymentMethod: "CASH", shippingCost: 100 }));
     expect(res.status).toBe(201);
     const body = await res.json();
-    // also warns that the treasury went negative (10,000 balance vs 27,500 paid): never blocks
+    // The chart-of-accounts warning is what this test is about; the treasury
+    // question is covered by the funds-rule test below.
     expect(body.warnings.some((w: string) => w.includes("قيد محاسبي"))).toBe(true);
-    expect(body.warnings.some((w: string) => w.includes("بالسالب"))).toBe(true);
     expect(mocks.state.journals).toHaveLength(0);
     expect(treasuryOut()).toHaveLength(2);
   });
 
-  it("shipping alone can drive the treasury negative: warns without blocking", async () => {
-    const res = await POST(req("http://x/api/purchases", "POST", {
+  it("shipping alone can drive the treasury negative, but only after the numbers and a reason", async () => {
+    // A treasury that allows an overdraft does not wave the payment through any
+    // more: it asks first, with the numbers, and needs a written reason.
+    const blocked = await POST(req("http://x/api/purchases", "POST", {
       ...base, paymentMethod: "CREDIT", paidAmount: 0, shippingCost: 15000,
     }));
+    expect(blocked.status).toBe(409);
+    const blockedBody = await blocked.json();
+    expect(blockedBody.code).toBe("INSUFFICIENT_TREASURY_BALANCE_CONFIRM_REQUIRED");
+    expect(blockedBody.error).toContain("١٥٬٠٠٠");
+    expect(treasuryOut()).toHaveLength(0);
+
+    const res = await POST(req("http://x/api/purchases", "POST", {
+      ...base,
+      paymentMethod: "CREDIT",
+      paidAmount: 0,
+      shippingCost: 15000,
+      confirmInsufficientBalance: true,
+      insufficientBalanceReason: "مصاريف نقل قبل التحصيل",
+    }));
     expect(res.status).toBe(201);
-    const body = await res.json();
-    expect(body.warnings.some((w: string) => w.includes("مصاريف نقل") && w.includes("بالسالب"))).toBe(true);
     expect(treasuryOut()).toHaveLength(1);
     expect(mocks.state.treasuries.get("t1").currentBalance).toBe(-5000);
   });
