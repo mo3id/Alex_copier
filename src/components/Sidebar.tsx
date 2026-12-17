@@ -8,6 +8,7 @@ import { signOut } from "next-auth/react";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useSidebar } from "@/components/SidebarContext";
 import { isRolesAdminRole, type Page } from "@/lib/permissions";
+import { useNotifications } from "@/components/NotificationsProvider";
 import {
   LayoutDashboard,
   Printer,
@@ -172,7 +173,8 @@ export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const { mobileOpen, setMobileOpen } = useSidebar();
   const [isDesktop, setIsDesktop] = useState(false);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const { disabled: notificationsDisabled } = useNotifications();
+  const notificationsEnabled = !notificationsDisabled;
   /** Which collapsible groups the user has opened; unset means the group default. */
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const pathname = usePathname();
@@ -187,19 +189,6 @@ export default function Sidebar() {
     updateDesktopState();
     mediaQuery.addEventListener("change", updateDesktopState);
     return () => mediaQuery.removeEventListener("change", updateDesktopState);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/notifications?limit=1")
-      .then((response) => response.ok ? response.json() : null)
-      .then((payload) => {
-        if (active) setNotificationsEnabled(Boolean(payload && !payload.disabled));
-      })
-      .catch(() => {
-        if (active) setNotificationsEnabled(false);
-      });
-    return () => { active = false; };
   }, []);
 
   const isCollapsed = isDesktop && collapsed;

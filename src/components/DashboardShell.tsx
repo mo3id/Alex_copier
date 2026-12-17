@@ -9,6 +9,7 @@ import type { InitialPermissions } from "@/components/PermissionsProvider";
 
 export type { InitialPermissions };
 import { SidebarProvider } from "@/components/SidebarContext";
+import { NotificationsProvider } from "@/components/NotificationsProvider";
 import { useI18n } from "@/i18n/context";
 import { usePathname } from "next/navigation";
 
@@ -99,6 +100,7 @@ export default function DashboardShell({
     >
       <PermissionsProvider initial={initialPermissions}>
         <SidebarProvider>
+          <NotificationsProvider>
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col min-h-0">
             <Header title={t(titleKey)} />
@@ -106,6 +108,7 @@ export default function DashboardShell({
               <UIProvider><RouteGuard>{children}</RouteGuard></UIProvider>
             </main>
           </div>
+          </NotificationsProvider>
         </SidebarProvider>
       </PermissionsProvider>
     </div>
