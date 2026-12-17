@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
@@ -47,6 +48,12 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
+    // A field this route does not read used to be dropped in silence, so a
+    // caller could believe it set a role or a company it never set.
+    const unknownField = rejectUnknownFields(body, ["name", "phone", "password", "role", "roleId", "companyId"]);
+    if (unknownField) {
+      return NextResponse.json(unknownField, { status: 400 });
+    }
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const phone = normalizePhone(typeof body.phone === "string" ? body.phone : "");
     const password = typeof body.password === "string" ? body.password : "";

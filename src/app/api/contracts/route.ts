@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ContractType } from "@/generated/prisma/enums";
@@ -201,6 +202,29 @@ async function POST__raw(request: Request) {
       earlyTerminationFee,
       notes,
     } = body;
+
+    // A field this route does not read used to be dropped in silence: a caller
+    // sending machineId believed the machine was linked and it never was.
+    const unknownField = rejectUnknownFields(body, [
+      "machineIds",
+      "companyId",
+      "contractType",
+      "billingCycle",
+      "customerId",
+      "startDate",
+      "endDate",
+      "value",
+      "amountPaid",
+      "paymentMethod",
+      "treasuryId",
+      "visitLimit",
+      "costPerCopy",
+      "earlyTerminationFee",
+      "notes",
+    ]);
+    if (unknownField) {
+      return NextResponse.json(unknownField, { status: 400 });
+    }
 
     const VALID_CONTRACT_TYPES = ["ARCHIVE", "RENTAL", "MAINTENANCE", "VISIT", "WARRANTY", "CONTRACT_REQUIRED", "MAINTENANCE_ONLY", "MAINTENANCE_AND_PARTS", "MAINTENANCE_AND_PRINTING", "PENDING"];
     const VALID_BILLING_CYCLES = ["MONTHLY", "HALF_YEARLY", "QUARTERLY", "YEARLY"];

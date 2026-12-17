@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
@@ -69,6 +70,28 @@ async function PUT__raw(
       earlyTerminationFee,
       notes,
     } = body;
+
+    const unknownField = rejectUnknownFields(body, [
+      "machineIds",
+      "companyId",
+      "customerId",
+      "treasuryId",
+      "contractType",
+      "status",
+      "billingCycle",
+      "startDate",
+      "endDate",
+      "value",
+      "amountPaid",
+      "paymentMethod",
+      "visitLimit",
+      "costPerCopy",
+      "earlyTerminationFee",
+      "notes",
+    ]);
+    if (unknownField) {
+      return NextResponse.json(unknownField, { status: 400 });
+    }
 
     const VALID_CONTRACT_TYPES = ["ARCHIVE", "RENTAL", "MAINTENANCE", "VISIT", "WARRANTY", "CONTRACT_REQUIRED", "MAINTENANCE_ONLY", "MAINTENANCE_AND_PARTS", "MAINTENANCE_AND_PRINTING", "PENDING"];
     const VALID_CONTRACT_STATUSES = ["ACTIVE", "EXPIRED", "TERMINATED", "SUSPENDED"];

@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
@@ -170,6 +171,11 @@ async function PUT__raw(
 
     const { id } = await params;
     const body = await request.json();
+
+    const unknownField = rejectUnknownFields(body, ["name", "phone", "password", "role", "roleId", "companyId", "isActive"]);
+    if (unknownField) {
+      return NextResponse.json(unknownField, { status: 400 });
+    }
 
     const target = await prisma.user.findUnique({ where: { id } });
     if (!target) {
