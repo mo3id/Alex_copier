@@ -77,8 +77,12 @@ async function GET__raw(request?: Request) {
       const totalPurchases = s.purchaseOrders.reduce((sum, o) => sum + (o.total || 0), 0);
       const totalPayments = mergedPayments.reduce((sum, p) => sum + (p.amount || 0), 0);
       const returnsTotal = s.returns.reduce((sum, r) => sum + (r.total || 0), 0);
-      // Goods sent back to the supplier reduce what is owed on them.
-      const balance = totalPurchases - totalPayments - returnsTotal;
+      // The balance must NOT subtract returnsTotal again: approving a purchase
+      // return already reduces the order total it came from, so the returned
+      // value is out of totalPurchases. Proven on a test supplier: order 2,000,
+      // return 1,000 approved -> order total 1,000, returnsTotal 1,000, and the
+      // payable is 1,000. Subtracting returns here made it 0.
+      const balance = totalPurchases - totalPayments;
       const ordersCount = s.purchaseOrders.length;
       const paymentsCount = mergedPayments.length;
       const lastOrderDate = s.purchaseOrders[0]?.orderDate || s.purchaseOrders[0]?.createdAt || null;
