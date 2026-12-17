@@ -67,7 +67,7 @@ export default function RecordInvestorPaymentModal({
   canDelete = true,
 }: Props) {
   const { t } = useI18n();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const confirmAction = useConfirm();
   const clientReqRef = useRef<string | null>(null);
 
@@ -124,7 +124,12 @@ export default function RecordInvestorPaymentModal({
         message: `المبلغ المدخل (${numAmount.toLocaleString("ar-EG")} ج.م) يتجاوز الأرباح المستحقة الحالية (${Math.max(0, balanceBeforeThisPayment).toLocaleString("ar-EG")} ج.م)، وسيُحسب الفرق (${Math.abs(newBalance).toLocaleString("ar-EG")} ج.م) كدفعة مقدمة / تحت الحساب.\n\nهل تريد المتابعة؟`,
         confirmLabel: "متابعة كدفعة مقدمة",
       });
-      if (!proceed) return;
+      if (!proceed) {
+        // Cancelling is an outcome, not silence: the handler stops here and the
+        // user is told nothing was sent.
+        toastInfo(t("common.cancelledNotice"));
+        return;
+      }
       advanceConfirmed = true;
     }
 

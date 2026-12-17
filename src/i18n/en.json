@@ -311,7 +311,9 @@
     "importErrorReason": "Reason",
     "importErrorsSheet": "Import errors",
     "importMoreErrorsPrefix": "and",
-    "importMoreErrorsSuffix": "more errors — download the report to see them all"
+    "importMoreErrorsSuffix": "more errors — download the report to see them all",
+    "confirmUnavailable": "The confirmation dialog could not be shown, so nothing was sent. Please try again.",
+    "cancelledNotice": "Cancelled. Nothing was sent."
   },
   "pagination": {
     "showing": "Showing",

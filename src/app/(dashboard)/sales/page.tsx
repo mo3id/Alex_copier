@@ -875,7 +875,10 @@ export default function SalesPage() {
         message: "توجد بنود بسعر 0 ج.م أو إجمالي الفاتورة يساوي 0. هل تريد المتابعة والحفظ؟",
         confirmLabel: "متابعة الحفظ",
       });
-      if (!proceed) return;
+      if (!proceed) {
+        toastInfo(t("common.cancelledNotice"));
+        return;
+      }
     }
 
     // Returned items are independent lines: any number of them can be swapped

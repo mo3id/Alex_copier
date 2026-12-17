@@ -57,7 +57,7 @@ export default function FinancePage() {
   const { t, dir, locale } = useI18n();
   const router = useRouter();
   const confirmAction = useConfirm();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -375,7 +375,12 @@ export default function FinancePage() {
           message: "هذا المصروف غير مرتبط بسند خزينة (—). لربطه بالمستثمر يلزم إنشاء سند صرف من الخزينة المختارة.\n\nهل تريد إنشاء السند والربط الآن؟",
           confirmLabel: "إنشاء السند والربط",
         });
-        if (!confirmed) return;
+        if (!confirmed) {
+          // The dialog closes on a cancel; say out loud that nothing was sent so
+          // the button never looks dead.
+          toastInfo(t("common.cancelledNotice"));
+          return;
+        }
         ({ response, data } = await submitEditOrCreate(true));
       }
 

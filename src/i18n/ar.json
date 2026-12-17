@@ -311,7 +311,9 @@
     "importErrorReason": "السبب",
     "importErrorsSheet": "أخطاء الاستيراد",
     "importMoreErrorsPrefix": "و",
-    "importMoreErrorsSuffix": "خطأ إضافي — نزّل تقرير الأخطاء لرؤيتهم كلهم"
+    "importMoreErrorsSuffix": "خطأ إضافي — نزّل تقرير الأخطاء لرؤيتهم كلهم",
+    "confirmUnavailable": "تعذّر عرض نافذة التأكيد، فلم يُرسل أي طلب. جرّب تاني.",
+    "cancelledNotice": "تم إلغاء العملية، ولم يُرسل أي طلب."
   },
   "returns": {
     "title": "المرتجعات",
