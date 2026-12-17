@@ -545,14 +545,27 @@ async function DELETE__raw(
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
 
-    // Check if there are approved/completed returns - block deletion
-    const activeReturns = existing.returns.filter(
-      (r) => r.status === "APPROVED" || r.status === "COMPLETED"
+    // Any return that is still alive blocks the delete, pending included.
+    // Only approved returns used to count, so deleting an invoice silently took
+    // its pending return with it and the return then answered 404: the
+    // accountant had no idea a return went. Rejected and reversed returns are
+    // already dead, so they do not block.
+    const liveReturns = existing.returns.filter(
+      (r) => r.status !== "REJECTED" && r.status !== "REVERSED",
     );
-    if (activeReturns.length > 0) {
+    if (liveReturns.length > 0) {
+      const pending = liveReturns.filter((r) => r.status === "PENDING").length;
+      const approved = liveReturns.length - pending;
+      const parts: string[] = [];
+      if (pending > 0) parts.push(`${pending} مرتجع معلّق`);
+      if (approved > 0) parts.push(`${approved} مرتجع مقبول`);
       return NextResponse.json(
-        { error: "لا يمكن حذف فاتورة عليها مرتجعات مقبولة. احذف المرتجعات أولاً", code: "HAS_ACTIVE_RETURNS" },
-        { status: 400 }
+        {
+          error: `لا يمكن حذف الفاتورة لأن عليها ${parts.join(" و")}. احذف المرتجعات أو ارفضها أولاً ثم احذف الفاتورة.`,
+          code: "HAS_ACTIVE_RETURNS",
+          returns: { total: liveReturns.length, pending, approved },
+        },
+        { status: 409 }
       );
     }
 
