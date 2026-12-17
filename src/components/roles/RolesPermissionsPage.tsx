@@ -296,22 +296,30 @@ export default function RolesPermissionsPage() {
 
           {/* Sticky save bar — the matrix is long enough that a save button at
               the top would scroll out of reach. */}
-          {dirty && !readOnly && (
+          {readOnly && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700" role="status">
+              {t("roles.readOnlyRoleNotice")}
+            </div>
+          )}
+
+          {!readOnly && (
             <div
               className="sticky bottom-0 z-30 mt-2 rounded-xl border border-amber-300 bg-amber-50/95
                 p-3 shadow-lg backdrop-blur dark:border-amber-700 dark:bg-amber-950/95"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-                  {t("roles.unsavedChanges")} —{" "}
-                  {t("roles.unsavedSummary")
-                    .replace("{on}", String(diff.pagesOn + diff.actionsOn))
-                    .replace("{off}", String(diff.pagesOff + diff.actionsOff))}
+                  {dirty
+                    ? `${t("roles.unsavedChanges")} — ${t("roles.unsavedSummary")
+                        .replace("{on}", String(diff.pagesOn + diff.actionsOn))
+                        .replace("{off}", String(diff.pagesOff + diff.actionsOff))}`
+                    : t("roles.noChangesYet")}
                 </p>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setDraft(saved)}
+                    disabled={!dirty || saving}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300
                       bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50
                       dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -322,7 +330,7 @@ export default function RolesPermissionsPage() {
                   <button
                     type="button"
                     onClick={save}
-                    disabled={saving}
+                    disabled={saving || !dirty}
                     className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg
                       bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition
                       hover:bg-emerald-700 disabled:opacity-50 sm:flex-none"
