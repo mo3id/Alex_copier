@@ -1025,7 +1025,7 @@
       "receivedBy": "Received by",
       "receivedAt": "Received at",
       "deleteTitle": "Delete a workshop movement",
-      "deleteWhat": "What happens: the movement leaves the daily book and the workshop numbers, and the reason is kept in the approval log.",
+      "deleteWhat": "The movement leaves the daily book and the workshop numbers, and the reason is kept in the approval log.",
       "deleteReason": "Reason for deleting",
       "deleteReasonPlaceholder": "e.g. the movement was recorded twice by mistake",
       "deleteReasonRequired": "Enter the reason first (at least 3 characters)"
