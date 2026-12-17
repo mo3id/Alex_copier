@@ -18,7 +18,18 @@ vi.mock("@/lib/auth-helpers", () => ({
 
 import { GET } from "@/app/api/customers/route";
 
-const salesEmployee = { id: "u_sales", role: "SALES_EMPLOYEE", companyId: "co1" };
+// The route now checks the debt permission against the permissions the page
+// guard already resolved, instead of paying for a second requireAction call.
+const perms = (viewDebts: boolean) => ({
+  roleId: "role-sales",
+  roleKey: "SALES_EMPLOYEE",
+  isSystem: false,
+  pages: new Set(["customers"]),
+  actions: new Set(viewDebts ? ["customers:view", "customers:viewDebts"] : ["customers:view"]),
+  fromDatabase: true,
+});
+
+const salesEmployee = { id: "u_sales", role: "SALES_EMPLOYEE", companyId: "co1", permissions: perms(true) };
 
 const customerWithDebt = {
   id: "c1",
@@ -44,7 +55,7 @@ describe("customers list — view-debts permission", () => {
   });
 
   it("returns the debt fields when the role may view debts", async () => {
-    mocks.requireAction.mockResolvedValue(salesEmployee);
+    mocks.requirePageAccess.mockResolvedValue({ ...salesEmployee, permissions: perms(true) });
     const res = await GET();
     const rows = (await res.json()) as Array<Record<string, unknown>>;
     expect(res.status).toBe(200);
@@ -54,9 +65,9 @@ describe("customers list — view-debts permission", () => {
   });
 
   it("leaves the debt fields out of the payload when the role may not view debts", async () => {
-    // The page guard says yes, the action guard says no — exactly the case the
+    // The page guard says yes, the permission set says no — exactly the case the
     // new permission exists for.
-    mocks.requireAction.mockResolvedValue(null);
+    mocks.requirePageAccess.mockResolvedValue({ ...salesEmployee, permissions: perms(false) });
     const res = await GET();
     const rows = (await res.json()) as Array<Record<string, unknown>>;
     expect(res.status).toBe(200);

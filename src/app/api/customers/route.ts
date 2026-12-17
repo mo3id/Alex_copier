@@ -2,6 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { canPerformAction } from "@/lib/permissions-server";
 import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { companyScopeFilter, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
@@ -153,7 +154,11 @@ async function GET__raw(request?: Request) {
         ? Math.min(Math.floor(requestedSize), limit)
         : DEFAULT_PAGE_SIZE;
 
-      const canViewDebts = !!(await requireAction("customers", "viewDebts"));
+      // The page guard above already read the session and resolved this user's
+      // permissions. Asking requireAction again paid for a second session read
+      // and a second permission resolution on every request; the answer is
+      // already in hand, so it is checked against the same matrix directly.
+      const canViewDebts = canPerformAction(user.permissions, "customers", "viewDebts");
       if (exportOnly) {
         // Skip list-card aggregates and include only the fields the workbook uses.
         const [total, items] = await Promise.all([
@@ -266,7 +271,7 @@ async function GET__raw(request?: Request) {
     // without being allowed to see what each customer owes. When it is missing
     // the fields are left out of the payload entirely rather than zeroed, so a
     // screen cannot render a confident "0 ج.م" that means "hidden".
-    const canViewDebts = !!(await requireAction("customers", "viewDebts"));
+    const canViewDebts = canPerformAction(user.permissions, "customers", "viewDebts");
     const safeCustomers = customers.map(({ statementToken: _t, statementTokenExpiresAt: _e, ...rest }) => {
       void _t;
       void _e;
