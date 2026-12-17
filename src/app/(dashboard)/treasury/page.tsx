@@ -1287,16 +1287,16 @@ export default function TreasuryPage() {
         </div>
         <div className="rounded-2xl border border-slate-200 bg-emerald-50 p-4 text-emerald-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalIn")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(summary.totalIn, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : loadError ? "—" : moneyFormatter(summary.totalIn, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-rose-50 p-4 text-rose-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalOut")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(summary.totalOut, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : loadError ? "—" : moneyFormatter(summary.totalOut, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.netFlow")} (بدون الرصيد الافتتاحي)</div>
           <div className={`mt-1.5 text-xl font-bold sm:text-2xl ${summary.netFlow >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-            {loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(summary.netFlow, locale)}
+            {loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : loadError ? "—" : moneyFormatter(summary.netFlow, locale)}
           </div>
         </div>
       </div>
