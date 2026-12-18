@@ -1227,6 +1227,15 @@ export async function reverseTreasuryTransaction(
   if (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE") {
     await deleteExpenseJournal(tx, original.id);
   }
+  // Reversing a customer collection removes the collection's own entry too:
+  // the cash went back out, so the debit to the treasury and the credit to the
+  // receivable have to come off the ledger with it.
+  const collectionPaymentId = (original as { customerPaymentId?: string | null }).customerPaymentId;
+  if (collectionPaymentId) {
+    await tx.journalEntry.deleteMany({
+      where: { referenceType: "CUSTOMER_PAYMENT", referenceId: collectionPaymentId },
+    });
+  }
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
       where: {
