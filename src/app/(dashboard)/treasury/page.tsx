@@ -240,6 +240,8 @@ export default function TreasuryPage() {
   const [editAudits, setEditAudits] = useState<TreasuryAuditItem[]>([]);
   /** The refusal from the last save attempt, shown in the dialog. */
   const [editError, setEditError] = useState("");
+  /** One save at a time: a double press used to send the edit twice. */
+  const [editingTx, setEditingTx] = useState(false);
   const [reverseTx, setReverseTx] = useState<TreasuryTxItem | null>(null);
   const [reverseReason, setReverseReason] = useState("");
   const [reverseError, setReverseError] = useState("");
@@ -996,16 +998,25 @@ export default function TreasuryPage() {
 
   const handleEditTx = async () => {
     if (!editTx) return;
+    if (editingTx) return;
     if (!editReason.trim()) { setEditError("سبب التعديل مطلوب"); return; }
     setEditError("");
+    setEditingTx(true);
     try {
       const res = await fetch(`/api/treasury/transactions/${editTx.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ amount: Number(editAmount), transactionDate: editDate, description: editDesc, treasuryId: editTreasuryId, reason: editReason }),
       });
-      const data = await res.json();
-      if (!res.ok) { setEditError(data.error || "تعذر تعديل السند"); return; }
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        // A refusal is never silent: it lands in the dialog and as a toast, so
+        // a dialog that closes or a scroll position cannot hide it.
+        const message = (data && typeof data.error === "string" && data.error) || `تعذر تعديل السند (${res.status})`;
+        setEditError(message);
+        toastError(message);
+        return;
+      }
       setEditTx(null);
       // One refresh path: fetchData loads the treasuries and the ledger together
       // and drops a response that a newer request has already overtaken. The
@@ -1017,7 +1028,13 @@ export default function TreasuryPage() {
       } else {
         toastSuccess("تم تعديل السند بنجاح");
       }
-    } catch { setEditError("حدث خطأ أثناء الاتصال بالخادم أثناء تعديل السند"); }
+    } catch {
+      const message = "حدث خطأ أثناء الاتصال بالخادم أثناء تعديل السند";
+      setEditError(message);
+      toastError(message);
+    } finally {
+      setEditingTx(false);
+    }
   };
 
   const handleDeleteTx = async (tx: TreasuryTxItem) => {
@@ -2579,7 +2596,16 @@ export default function TreasuryPage() {
                   {editError}
                 </div>
               )}
-              <div className="flex gap-2 justify-end"><button type="button" onClick={() => setEditTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>{!editTx.isDeleted && !editTx.reversedTransactionId && !editTx.isReversed && canEdit && editTx.status === "POSTED" ? <button type="button" onClick={handleEditTx} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white">حفظ التعديل</button> : null}</div>
+              <div className="flex gap-2 justify-end"><button type="button" onClick={() => setEditTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>{!editTx.isDeleted && !editTx.reversedTransactionId && !editTx.isReversed && canEdit && editTx.status === "POSTED" ? (
+                <button
+                  type="button"
+                  onClick={handleEditTx}
+                  disabled={editingTx}
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60"
+                >
+                  {editingTx ? "جارٍ الحفظ..." : "حفظ التعديل"}
+                </button>
+              ) : null}</div>
               <div className="border-t pt-3">
                 <div className="text-sm font-semibold text-slate-800 mb-2">سجل التعديلات</div>
                 {editAudits.length === 0 ? <div className="text-xs text-slate-500">لا توجد تعديلات سابقة.</div> : (
