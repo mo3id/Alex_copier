@@ -2,14 +2,19 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
-import { recalculatePaymentStatus, getEffectiveTotal } from "@/lib/payment-status";
+import { getEffectiveTotal } from "@/lib/payment-status";
 import { salesPaymentNote } from "@/lib/customer-credit";
 import { traceError } from "@/lib/prisma-errors";
+import { postTreasuryTransaction, TreasuryError, distributeCustomerPaymentToOrders } from "@/lib/treasury";
 
 /**
  * POST /api/sales/[id]/payments
- * Record a payment against a specific sales order (for CREDIT/MIXED orders).
- * Body: { amount: number, paymentDate?: string, notes?: string, companyId?: string }
+ * Collect against one sales order.
+ *
+ * This is the same operation as the customer screen's payment, reached from a
+ * different door, so it must leave the same trail: the payment record, the
+ * customer's debt and ledger, the receipt voucher and the treasury movement,
+ * all or nothing. A collection that only lowers the debt books no cash.
  */
 async function POST__raw(
   request: Request,
@@ -30,11 +35,10 @@ async function POST__raw(
     if (!paymentAmount || paymentAmount <= 0) {
       return NextResponse.json(
         { error: "المبلغ يجب أن يكون أكبر من صفر", code: "INVALID_AMOUNT" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    // Fetch the order
     const order = await prisma.salesOrder.findUnique({
       where: { id: orderId },
       select: {
@@ -44,23 +48,23 @@ async function POST__raw(
         total: true,
         paidAmount: true,
         tradeInTotal: true,
-        paymentMethod: true,
+        customer: { select: { id: true, name: true, remainingDebt: true } },
       },
     });
 
     if (!order) {
-      return NextResponse.json(
-        { error: "فاتورة البيع غير موجودة", code: "ORDER_NOT_FOUND" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "فاتورة البيع غير موجودة", code: "ORDER_NOT_FOUND" }, { status: 404 });
     }
 
     const effectiveTotal = await getEffectiveTotal(prisma, orderId, order.total);
     const remainingBalance = effectiveTotal - order.paidAmount - (order.tradeInTotal || 0);
     if (paymentAmount > remainingBalance + 0.01) {
       return NextResponse.json(
-        { error: `المبلغ المدفوع (${paymentAmount}) يتجاوز المتبقي (${Math.max(0, remainingBalance).toFixed(2)})`, code: "OVERPAYMENT" },
-        { status: 400 }
+        {
+          error: `المبلغ المدفوع (${paymentAmount}) يتجاوز المتبقي (${Math.max(0, remainingBalance).toFixed(2)})`,
+          code: "OVERPAYMENT",
+        },
+        { status: 400 },
       );
     }
 
@@ -68,78 +72,107 @@ async function POST__raw(
     if (!Number.isFinite(paymentDateTime.getTime())) {
       return NextResponse.json({ error: "تاريخ الدفع غير صالح", code: "INVALID_PAYMENT_DATE" }, { status: 400 });
     }
-    const targetCompanyId = order.companyId;
 
-    const result = await prisma.$transaction(async (tx) => {
-      // Create customer payment record
-      await tx.customerPayment.create({
+    const requestedCompanyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
+    const companyId = requestedCompanyId || order.companyId;
+    if (!companyId) {
+      return NextResponse.json(
+        { error: "اختر الشركة قبل تسجيل الدفعة، عشان التحصيل يتسجل في خزينتها", code: "COMPANY_REQUIRED" },
+        { status: 400 },
+      );
+    }
+
+    // The debt and the treasury must move together, so the treasury and the way
+    // the money came in are required rather than guessed.
+    const requestedTreasuryId = typeof body.treasuryId === "string" ? body.treasuryId.trim() : "";
+    const paymentMethod = typeof body.paymentMethod === "string" ? body.paymentMethod.trim() : "";
+    if (!requestedTreasuryId) {
+      return NextResponse.json(
+        { error: "اختر الخزينة اللي هتستلم المبلغ، عشان التحصيل يتسجل فيها", code: "TREASURY_REQUIRED" },
+        { status: 400 },
+      );
+    }
+    if (!paymentMethod) {
+      return NextResponse.json(
+        { error: "اختر طريقة الدفع (كاش، تحويل بنكي، شيك) قبل تسجيل الدفعة", code: "PAYMENT_METHOD_REQUIRED" },
+        { status: 400 },
+      );
+    }
+
+    const payment = await prisma.$transaction(async (tx) => {
+      // Apply to this customer's open orders FIFO so every order's paidAmount
+      // and status stay true, whichever door the money came through.
+      const { applied } = await distributeCustomerPaymentToOrders(
+        tx,
+        order.customerId,
+        companyId,
+        paymentAmount,
+      );
+
+      await tx.customer.update({
+        where: { id: order.customerId },
+        data: {
+          remainingDebt: order.customer.remainingDebt - paymentAmount,
+          lastPaymentDate: paymentDateTime,
+        },
+      });
+
+      await tx.customerLedger.upsert({
+        where: { customerId_companyId: { customerId: order.customerId, companyId } },
+        update: { balance: { decrement: paymentAmount } },
+        create: { customerId: order.customerId, companyId, balance: -paymentAmount },
+      });
+
+      const record = await tx.customerPayment.create({
         data: {
           customerId: order.customerId,
-          companyId: targetCompanyId,
+          companyId,
+          treasuryId: requestedTreasuryId,
           amount: paymentAmount,
           paymentDate: paymentDateTime,
           notes: notes || salesPaymentNote(orderId, "دفع"),
         },
       });
 
-      // Update customer remaining debt
-      const debtBefore = await tx.customer.findUnique({
-        where: { id: order.customerId },
-        select: { remainingDebt: true },
-      });
-      // No floor clamp: any payment beyond the outstanding debt becomes money
-      // under the customer's account (رصيد تحت الحساب) instead of being lost.
-      await tx.customer.update({
-        where: { id: order.customerId },
-        data: {
-          remainingDebt: (debtBefore?.remainingDebt ?? 0) - paymentAmount,
-          lastPaymentDate: paymentDateTime,
-        },
-      });
-
-      // Update customer ledger
-      await tx.customerLedger.upsert({
-        where: { customerId_companyId: { customerId: order.customerId, companyId: targetCompanyId } },
-        update: { balance: { decrement: paymentAmount } },
-        create: { customerId: order.customerId, companyId: targetCompanyId, balance: -paymentAmount },
+      await postTreasuryTransaction(tx, {
+        companyId,
+        treasuryId: requestedTreasuryId,
+        direction: "IN",
+        voucherType: "RECEIPT",
+        amount: paymentAmount,
+        transactionDate: paymentDateTime,
+        description: `تحصيل من العميل ${order.customer.name} — ${paymentMethod}${notes ? `: ${notes}` : ""}`,
+        partyType: "CUSTOMER",
+        customerId: order.customerId,
+        customerPaymentId: record.id,
+        createdBy: actor.id,
+        skipSideEffects: true,
       });
 
-      // Increment paidAmount on the order
-      await tx.salesOrder.update({
-        where: { id: orderId },
-        data: {
-          paidAmount: { increment: paymentAmount },
-        },
-      });
-
-      // Recalculate payment status
-      const newStatus = await recalculatePaymentStatus(tx, orderId);
-
-      return { paymentAmount, newStatus };
+      return { record, applied };
     });
 
-    // Fetch updated order
     const updatedOrder = await prisma.salesOrder.findUnique({
       where: { id: orderId },
-      include: {
-        customer: true,
-        company: true,
-        items: { include: { product: true, tradeInProduct: true } },
-        installments: true,
-      },
+      include: { customer: true, company: true, items: { include: { product: true, tradeInProduct: true } }, installments: true },
     });
 
-    return NextResponse.json({
-      message: "تم تسجيل الدفع بنجاح",
-      paidAmount: result.paymentAmount,
-      paymentStatus: result.newStatus,
-      order: updatedOrder,
-    });
-  } catch (error) {
     return NextResponse.json(
-      { error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" },
-      { status: traceError("[sales/payments:POST] record failed", error) }
+      {
+        message: "تم تسجيل الدفع بنجاح",
+        paymentId: payment.record.id,
+        paidAmount: paymentAmount,
+        paymentStatus: updatedOrder?.paymentStatus,
+        order: updatedOrder,
+      },
+      { status: 201 },
     );
+  } catch (error) {
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
+    traceError("POST /api/sales/[id]/payments", error);
+    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
 
