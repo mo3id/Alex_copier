@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/context";
-import Link from "next/link";
+import IntentLink from "@/components/IntentLink";
 import PrinterLoader from "@/components/PrinterLoader";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
@@ -309,7 +309,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         {kpis.map((kpi) => (
-          <Link
+          <IntentLink
             key={kpi.key}
             href={kpi.href}
             className="bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition"
@@ -323,7 +323,7 @@ export default function Dashboard() {
               {/* Three digits at text-2xl did not fit a half-width phone cell. */}
               <span className="text-lg font-bold whitespace-nowrap tabular-nums sm:text-2xl">{fmt(kpi.value)}</span>
             </div>
-          </Link>
+          </IntentLink>
         ))}
       </div>
 
@@ -335,7 +335,7 @@ export default function Dashboard() {
               const meta = ALERT_META[alert.kind];
               return (
                 <li key={alert.kind}>
-                  <Link
+                  <IntentLink
                     href={alert.href}
                     className={`block border rounded-lg px-4 py-3 transition hover:brightness-95 ${meta.className}`}
                   >
@@ -374,7 +374,7 @@ export default function Dashboard() {
                         ))}
                       </ul>
                     )}
-                  </Link>
+                  </IntentLink>
                 </li>
               );
             })}
@@ -453,12 +453,12 @@ export default function Dashboard() {
               <h2 className="text-lg font-semibold">
                 {t("dashboard.maintenanceStatus")}
               </h2>
-              <Link
+              <IntentLink
                 href="/machines"
                 className="text-sm text-blue-600 hover:underline"
               >
                 {t("machines.title")} ←
-              </Link>
+              </IntentLink>
             </div>
             <ul className="space-y-2">
               {MACHINE_STATUSES.map((status) => {
@@ -632,13 +632,13 @@ export default function Dashboard() {
         </h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {getQuickActions(data.role).map((action) => (
-            <Link
+            <IntentLink
               key={action.label}
               href={action.href}
               className={`block rounded-xl px-4 py-6 text-center font-medium transition ${action.color}`}
             >
               {t(action.label)}
-            </Link>
+            </IntentLink>
           ))}
         </div>
       </div>

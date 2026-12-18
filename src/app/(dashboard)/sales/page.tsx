@@ -1,7 +1,7 @@
 "use client";
 
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
-import Link from "next/link";
+import IntentLink from "@/components/IntentLink";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -534,7 +534,9 @@ export default function SalesPage() {
         fetch("/api/customers?fields=id,name", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/engineers/options", { cache: "no-store" }),
-        fetch("/api/inventory?catalog=true", { cache: "no-store" }),
+        // Stock figures only: the screen reads productId, quantity and the
+        // warehouse's company, and nothing else from these rows.
+        fetch("/api/inventory?catalog=true&compactStock=1", { cache: "no-store" }),
         fetch("/api/sales-categories", { cache: "no-store" }),
         fetch("/api/settings/vat", { cache: "no-store" }),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" })
@@ -1173,7 +1175,7 @@ export default function SalesPage() {
           <button onClick={() => { void refresh(); setFormMode("regular"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("sales.addOrder")}</button>
           <button onClick={() => { void refresh(); setFormMode("tradeIn"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-600"><RotateCcw size={16} />إضافة فاتورة استبدال</button>
           <button onClick={() => { setEditingId(null); setFormMode("regular"); setInterForm(makeBlankInterForm()); setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]); setShowInterForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
-          <Link href="/sales/categories" className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"><Tags size={16} />{t("sales.salesCategories")}</Link>
+          <IntentLink href="/sales/categories" className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"><Tags size={16} />{t("sales.salesCategories")}</IntentLink>
         </div>
       </div>
 

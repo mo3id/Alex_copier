@@ -101,6 +101,11 @@ async function GET__raw(request: Request) {
     } as const;
 
     const paged = params.has("page") || params.has("pageSize") || Boolean(companyParam || warehouseParam || productParam || searchParam || stockParam);
+    // A screen that only needs "how many of this product, in which company"
+    // asks for the stock figures alone. The sales screen used to receive the
+    // whole inventory row with a product object inside it: 358 KB for 544 rows,
+    // for three fields it actually read.
+    const wantsCompactStock = params.get("compactStock") === "1";
     if (!paged && wantsCatalog) {
       // The older catalog shape other screens still ask for: the whole list plus
       // the pickers' lists. Kept byte-compatible so those callers do not change.
@@ -108,7 +113,9 @@ async function GET__raw(request: Request) {
       const [inventory, warehouses, products] = await Promise.all([
         prisma.warehouseInventory.findMany({
           where: listWhere,
-          select: itemSelect,
+          select: wantsCompactStock
+            ? { productId: true, quantity: true, warehouse: { select: { companyId: true } } }
+            : itemSelect,
           orderBy: [{ warehouse: { name: "asc" } }, { product: { name: "asc" } }],
         }),
         prisma.warehouse.findMany({ where: { isActive: true, ...catalogScopeOnly }, select: { id: true, name: true, companyId: true }, orderBy: { name: "asc" } }),

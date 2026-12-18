@@ -3,7 +3,7 @@
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useRef, useState, useMemo } from "react";
-import Link from "next/link";
+import IntentLink from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -767,12 +767,12 @@ export default function CustomersPage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link
+          <IntentLink
             href="/customers/balances"
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 shadow-sm transition hover:bg-amber-100"
           >
             <Wallet size={16} />{t("customers.balancesBtn")}
-          </Link>
+          </IntentLink>
           <button
             onClick={openCreate}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
@@ -951,15 +951,15 @@ export default function CustomersPage() {
 
             {/* Each of these lands on that customer's own rows, not the whole list. */}
             <div className="mb-4 flex flex-wrap gap-2">
-              <Link href={`/sales?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
+              <IntentLink href={`/sales?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
                 فواتيره
-              </Link>
-              <Link href={`/returns?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
+              </IntentLink>
+              <IntentLink href={`/returns?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
                 مرتجعاته
-              </Link>
-              <Link href={`/treasury?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
+              </IntentLink>
+              <IntentLink href={`/treasury?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
                 حركاته في الخزينة
-              </Link>
+              </IntentLink>
             </div>
 
             <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -1174,13 +1174,13 @@ export default function CustomersPage() {
 
             <div className="grid gap-4 mt-5 lg:grid-cols-2">
               <CustomerPanel title={t("customers.machines")}>
-                {selected.machines?.length ? selected.machines.map(machine => <div key={machine.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><Link href={`/machines?serial=${encodeURIComponent(machine.serialNumber)}`} className="font-mono font-medium text-blue-600 hover:underline">{machine.serialNumber}</Link><span>{[machine.manufacturer, machine.model].filter(Boolean).join(" ") || "—"} · {machine.currentStatus}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
+                {selected.machines?.length ? selected.machines.map(machine => <div key={machine.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><IntentLink href={`/machines?serial=${encodeURIComponent(machine.serialNumber)}`} className="font-mono font-medium text-blue-600 hover:underline">{machine.serialNumber}</IntentLink><span>{[machine.manufacturer, machine.model].filter(Boolean).join(" ") || "—"} · {machine.currentStatus}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
               </CustomerPanel>
               <CustomerPanel title={t("customers.serviceHistory")}>
-                {selected.serviceRequests?.length ? selected.serviceRequests.slice(0, 6).map(request => <div key={request.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><Link href={`/service-requests?focus=${request.id}`} className="font-medium text-blue-600 hover:underline">{request.requestNumber}</Link><span>{request.machine?.serialNumber || "—"} · {request.status} · {date(request.createdAt)}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
+                {selected.serviceRequests?.length ? selected.serviceRequests.slice(0, 6).map(request => <div key={request.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><IntentLink href={`/service-requests?focus=${request.id}`} className="font-medium text-blue-600 hover:underline">{request.requestNumber}</IntentLink><span>{request.machine?.serialNumber || "—"} · {request.status} · {date(request.createdAt)}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
               </CustomerPanel>
               <CustomerPanel title={t("customers.contracts")}>
-                {selected.contracts?.length ? selected.contracts.map(contract => <div key={contract.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><Link href={`/contracts?focus=${contract.id}`} className="font-medium text-blue-600 hover:underline">{contract.contractNumber}</Link><span>{contract.status} · {date(contract.endDate)}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
+                {selected.contracts?.length ? selected.contracts.map(contract => <div key={contract.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><IntentLink href={`/contracts?focus=${contract.id}`} className="font-medium text-blue-600 hover:underline">{contract.contractNumber}</IntentLink><span>{contract.status} · {date(contract.endDate)}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
               </CustomerPanel>
               <CustomerPanel title={t("customers.sales")}>
                 {selected.orders?.length ? selected.orders.slice(0, 6).map(order => <div key={order.id} className="flex justify-between border-b border-gray-100 py-2 text-sm"><span>{date(order.orderDate)}</span><span>{formatNumberAr(order.total)} · {order.status}</span></div>) : <p className="text-sm text-gray-400">{t("common.noData")}</p>}
