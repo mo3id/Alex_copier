@@ -100,6 +100,7 @@ async function PUT__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    const body = await request.json().catch(() => ({}));
     if (await isInterCompanyOrder(prisma, id)) return interCompanyGuardResponse();
     const body = await request.json();
     const { items, installments, tradeIns: rawTradeIns, ...raw } = body;
@@ -581,13 +582,21 @@ async function DELETE__raw(
       });
       const collectedElsewhere = (Number(existing.paidAmount) || 0) - (linked._sum.amount ?? 0);
       if (collectedElsewhere > 0.01) {
-        return NextResponse.json(
-          {
-            error: `على الفاتورة دفعات تحصيل بقيمة ${collectedElsewhere.toFixed(2)} مسجلة كسندات قبض للعميل. اعكس سند القبض من الخزينة أولاً ثم احذف الفاتورة.`,
-            code: "HAS_COLLECTED_PAYMENTS",
-          },
-          { status: 409 },
-        );
+        // One action, one confirmation: with the confirmation the delete
+        // reverses those receipts itself; without it, say exactly what will
+        // happen so the screen can ask before doing it.
+        const confirmed = (body as { confirmReverseCollections?: boolean } | null)?.confirmReverseCollections === true;
+        if (!confirmed) {
+          return NextResponse.json(
+            {
+              error: `على الفاتورة دفعات تحصيل بقيمة ${collectedElsewhere.toFixed(2)}. لو كمّلت هنعكس سندات القبض دي ونرجّع المبلغ من الخزينة، وبعدها نحذف الفاتورة.`,
+              code: "HAS_COLLECTED_PAYMENTS",
+              needsConfirmation: true,
+              collectedElsewhere: Math.round(collectedElsewhere * 100) / 100,
+            },
+            { status: 409 },
+          );
+        }
       }
     }
 
@@ -618,6 +627,18 @@ async function DELETE__raw(
           where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
           update: { balance: { decrement: originalRemainingDelta } },
           create: { customerId: existing.customerId, companyId: existing.companyId, balance: -originalRemainingDelta },
+        });
+      }
+      // The collections taken against this invoice go with it, and so do their
+      // own ledger entries: leaving them would keep cash in the books that the
+      // delete has just taken out of the treasury.
+      const linkedPayments = await tx.customerPayment.findMany({
+        where: { customerId: existing.customerId, ...salesPaymentWhere(existing.id) },
+        select: { id: true },
+      });
+      if (linkedPayments.length > 0) {
+        await tx.journalEntry.deleteMany({
+          where: { referenceType: "CUSTOMER_PAYMENT", referenceId: { in: linkedPayments.map((p) => p.id) } },
         });
       }
       await tx.customerPayment.deleteMany({
