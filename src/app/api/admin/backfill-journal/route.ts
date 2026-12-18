@@ -26,7 +26,7 @@ async function POST__raw(request: Request) {
   const onlyKinds = Array.isArray(body?.kinds) ? new Set(body.kinds.filter((k: unknown): k is string => typeof k === "string")) : null;
 
   const existing = await prisma.journalEntry.findMany({
-    where: { referenceType: { in: ["SALES_ORDER", "CUSTOMER_PAYMENT", "RETURN", "SUPPLIER_PAYMENT"] } },
+    where: { referenceType: { in: ["SALES_ORDER", "CUSTOMER_PAYMENT", "RETURN", "SUPPLIER_PAYMENT", "PurchaseOrder"] } },
     select: { referenceType: true, referenceId: true },
   });
   const already = new Set(existing.map((e) => `${e.referenceType}:${e.referenceId}`));
