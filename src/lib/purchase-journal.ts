@@ -1,5 +1,5 @@
 import { round2 } from "@/lib/purchase-pricing";
-import { AccountingError } from "@/lib/accounting/journal";
+import { AccountingError, resolveAccountId } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
 
 export const PURCHASE_JE_REF = "PurchaseOrder";
@@ -37,10 +37,18 @@ export async function syncPurchaseJournal(tx: PrismaTx, po: PurchaseJournalPo): 
   await deletePurchaseJournal(tx, po.id);
   if (po.status !== "RECEIVED" || !po.companyId) return [];
 
+  // Roles first, so a company whose chart uses different codes still posts to
+  // the right accounts. The fixed codes remain the fallback inside
+  // resolveAccountId for a company that has no mapping yet.
+  const [cashId, inventoryId, payablesId] = await Promise.all([
+    resolveAccountId(tx as never, po.companyId, "CASH"),
+    resolveAccountId(tx as never, po.companyId, "INVENTORY"),
+    resolveAccountId(tx as never, po.companyId, "SUPPLIER_PAYABLE"),
+  ]);
   const [cash, inventory, payables] = await Promise.all([
-    tx.account.findFirst({ where: { companyId: po.companyId, code: "1001" } }),
-    tx.account.findFirst({ where: { companyId: po.companyId, code: "1200" } }),
-    tx.account.findFirst({ where: { companyId: po.companyId, code: "2001" } }),
+    tx.account.findFirst({ where: { id: cashId } }),
+    tx.account.findFirst({ where: { id: inventoryId } }),
+    tx.account.findFirst({ where: { id: payablesId } }),
   ]);
   const missing = [!cash && "1001 الصندوق", !inventory && "1200 المخزون", !payables && "2001 الدائنون"].filter(Boolean);
   if (!cash || !inventory || !payables) {

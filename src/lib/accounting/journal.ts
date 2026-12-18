@@ -27,7 +27,7 @@ const STANDARD_CODES: Record<AccountingRole, string[]> = {
   VAT_OUTPUT: ["2101", "2004"],
   VAT_INPUT: ["2102", "2004"],
   INVENTORY: ["1200"],
-  COGS: ["5002"],
+  COGS: ["5001", "5002"],
   CASH: ["1001", "1002"],
 };
 
