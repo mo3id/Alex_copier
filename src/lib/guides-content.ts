@@ -114,7 +114,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "مرتجع المشتريات يخصم المخزون وينشئ تسوية إضافة ويعدّل إجمالي أمر الشراء.",
           "تظهر كل حركة في سجل المخزون وفي كشف الطرف المرتبط.",
         ],
-        note: "الانتقالات المسموحة: انتظار ← معتمد أو مرفوض، ومعتمد ← مكتمل أو مرفوض. أي انتقال آخر مرفوض.",
+        note: "الانتقالات المسموحة: انتظار ← معتمد أو مرفوض، ومعتمد ← مكتمل أو مرفوض. وإذا رفضت مرتجعًا معتمدًا بعد ما أثّر في المخزون والدين، حالته بتتسجل «معكوس» مش «مرفوض»، عشان يبان إن الأثر اتطبق ثم اترجع. أي انتقال آخر مرفوض.",
       },
       {
         id: "customer-payments",
@@ -850,7 +850,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Purchase returns reduce stock, create an addition settlement, and adjust the purchase order total.",
           "Every effect appears in the stock log and the related party statement.",
         ],
-        note: "Allowed transitions: pending → approved/rejected, approved → completed/rejected. Anything else is rejected.",
+        note: "Allowed transitions: pending → approved/rejected, approved → completed/rejected. Rejecting an approved return that already moved stock and balances records it as reversed, not rejected, so the trail shows the effect was applied and then undone. Anything else is rejected.",
       },
       {
         id: "customer-payments",
