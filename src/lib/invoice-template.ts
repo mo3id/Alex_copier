@@ -1,4 +1,5 @@
 import { esc } from "@/lib/html-escape";
+import { formatNumberAr } from "@/lib/format-number";
 
 export interface InvoiceItem {
   name: string;
@@ -100,7 +101,7 @@ const STR: Record<InvoiceLang, Labels> = {
     printInvoice: "🖨️ طباعة الفاتورة", printReceipt: "🖨️ طباعة الريسيت",
     printDate: "تاريخ الطباعة", thanks: "شكراً لتعاملكم معنا",
     items: "الأصناف", number: "رقم",
-    paySummary: "ملخص وسداد الفاتورة", invTotal: "إجمالي الفاتورة", paidCash: "المبلغ المدفوع (المقدم)",
+    paySummary: "ملخص وسداد الفاتورة", invTotal: "إجمالي الفاتورة", paidCash: "المبلغ المسدد من الفاتورة",
     dueCredit: "المتبقي آجل", settled: "الحالة", settledState: "خالص (مسدد بالكامل)",
     account: "كشف الحساب", totalOwed: "المستحق", lastPayment: "آخر دفعة",
     noPayments: "لا توجد دفعات", addedDebt: "أضافت للمديونية",
@@ -330,7 +331,7 @@ export function generateInvoiceHtml(data: InvoiceData): string {
 <div class="screen-pad"><div class="inv">
   <div class="head">
     <div class="co"><h1>${esc(data.companyName)}</h1>${companyLine ? `<p>${esc(companyLine)}</p>` : ""}</div>
-    <div class="doc"><div class="t">${title}</div><div class="n">#${esc(data.referenceNumber || data.id.slice(0, 8))}</div><div class="d">${fdate(data.date, c)}</div></div>
+    <div class="doc"><div class="t">${title}</div><div class="n"><span dir="ltr">#${esc(data.referenceNumber || data.id.slice(0, 8))}</span></div><div class="d">${fdate(data.date, c)}</div></div>
   </div>
 
   <div class="info${payCol ? "" : " cols2"}">
@@ -367,7 +368,7 @@ export function generateInvoiceHtml(data: InvoiceData): string {
     <div class="totals">
       <div class="trow"><span>${L.subtotal}</span><span>${money(data.subtotal, c)}</span></div>
       ${disc ? `<div class="trow disc"><span>${disc.label}</span><span>−${money(disc.amount, c)}</span></div>` : ""}
-      ${data.taxRate > 0 ? `<div class="trow"><span>${L.tax} (${esc(data.taxRate)}%)</span><span>${money(data.taxAmount, c)}</span></div>` : ""}
+      ${data.taxRate > 0 ? `<div class="trow"><span>${L.tax} (${formatNumberAr(data.taxRate)}%)</span><span>${money(data.taxAmount, c)}</span></div>` : ""}
       <div class="trow grand"><span>${L.total}</span><span>${money(data.total, c)}</span></div>
     </div>
   </div>
@@ -462,7 +463,7 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
     <h1>${esc(data.companyName)}</h1>
     ${data.companyPhone ? `<p>${esc(data.companyPhone)}</p>` : ""}
     ${data.companyAddress ? `<p>${esc(data.companyAddress)}</p>` : ""}
-    <div class="t">${title} #${esc(data.referenceNumber || data.id.slice(0, 8))}</div>
+    <div class="t">${title} <span dir="ltr">#${esc(data.referenceNumber || data.id.slice(0, 8))}</span></div>
   </div>
   <hr class="d">
   <div class="m"><span>${data.type === "purchase" ? L.supplier : L.customer}</span><b>${esc(data.counterpartyName)}</b></div>
@@ -480,7 +481,7 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
   <div class="tot">
     <div class="r"><span>${L.subtotal}</span><span>${money(data.subtotal, c)}</span></div>
     ${disc ? `<div class="r"><span>${disc.label}</span><span>−${money(disc.amount, c)}</span></div>` : ""}
-    ${data.taxRate > 0 ? `<div class="r"><span>${L.tax} (${esc(data.taxRate)}%)</span><span>${money(data.taxAmount, c)}</span></div>` : ""}
+    ${data.taxRate > 0 ? `<div class="r"><span>${L.tax} (${formatNumberAr(data.taxRate)}%)</span><span>${money(data.taxAmount, c)}</span></div>` : ""}
     <div class="r grand"><span>${L.total}</span><span>${money(data.total, c)}</span></div>
   </div>
   ${showPay ? `<div class="pay">

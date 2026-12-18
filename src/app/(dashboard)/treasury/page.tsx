@@ -1267,10 +1267,13 @@ export default function TreasuryPage() {
     const rows = [
       [t("common.company"), tx.company?.nameAr || tx.company?.name || ""],
       [t("navigation.treasury"), tx.treasury?.name || ""],
-      [t("common.date"), formatEgyptDateISO(tx.transactionDate)],
+      [t("common.date"), new Date(tx.transactionDate).toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" })],
       [t("treasury.party"), partyDisplayName(tx)],
       [t("treasury.amount"), moneyFormatter(tx.amount, locale)],
       [t("treasury.description"), tx.description || ""],
+      ["توقيع المستلم", ""],
+      ["توقيع المحاسب", ""],
+      ["توقيع المدير", ""],
     ];
     void printHtmlDocument(buildPrintTable(title, [t("reports.item"), t("reports.value")], rows, locale), title)
       .catch(() => toastError(t("common.printFailed")));
