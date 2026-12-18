@@ -7,6 +7,7 @@ import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
 import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
+import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { numberFormatter } from "@/components/reports/format";
 
 interface SatisfactionSummary {
@@ -31,10 +32,13 @@ export default function CustomerSatisfactionPage() {
   const { t, locale } = useI18n();
   const [summary, setSummary] = useState<SatisfactionSummary>(EMPTY);
   const [loading, setLoading] = useState(true);
+  const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
+  const [companyId, setCompanyId] = useState("");
 
   const fetchSummary = async () => {
     try {
-      const res = await fetch("/api/reports/satisfaction");
+      const query = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
+      const res = await fetch(`/api/reports/satisfaction${query}`);
       if (!res.ok) {
         setSummary(EMPTY);
         return;
@@ -51,9 +55,19 @@ export default function CustomerSatisfactionPage() {
   const { refresh, refreshing } = useAutoRefresh(fetchSummary, ["service-requests"]);
 
   useEffect(() => {
+    fetch("/api/companies")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setCompanies(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchSummary();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId]);
 
   const cards = [
     { label: t("reports.averageRatings"), value: Math.round(summary.averageRating * 10) / 10, star: true, accent: "bg-blue-50 text-blue-700" },
@@ -82,6 +96,10 @@ export default function CustomerSatisfactionPage() {
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>
+
+      {companies.length > 0 && (
+        <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} />
+      )}
 
       {loading ? (
         <div className="flex min-h-[320px] items-center justify-center">

@@ -94,6 +94,9 @@ export default function EngineerPerformancePage() {
       columns={columns}
       summary={summary}
       refreshDeps={["engineers", "service-requests"]}
+      // Engineers belong to no company in this data model: their visits span
+      // companies, so a company tab here would hide nothing and prove nothing.
+      companyScoped={false}
       searchPlaceholder={`${t("common.search")} ${t("reports.engineer")}...`}
       searchFields={(r) => [r.name, r.user?.name, r.user?.phone, ...r.areas, ...r.skills]}
     />

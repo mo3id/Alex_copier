@@ -9,6 +9,7 @@ import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import Pagination from "@/components/Pagination";
 import ExportButton from "@/components/ExportButton";
 import ReportPrintButton from "@/components/reports/ReportPrintButton";
+import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -56,6 +57,11 @@ export interface ReportViewProps<T> {
   summary?: (rows: T[]) => ReportSummaryCard[];
   /** Data-store keys that should trigger an auto refresh. */
   refreshDeps?: DataEntity[];
+  /**
+   * Whether this report's data is split by company. False hides the company
+   * tabs instead of showing a selector the server would ignore.
+   */
+  companyScoped?: boolean;
   filename: string;
 }
 
@@ -83,6 +89,7 @@ export default function ReportView<T>({
   filterOf,
   summary,
   refreshDeps = [],
+  companyScoped = true,
   filename,
 }: ReportViewProps<T>) {
   const { t, locale } = useI18n();
@@ -98,13 +105,18 @@ export default function ReportView<T>({
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  // Reports that carry a company dimension filter on the server, so switching
+  // company re-reads the report instead of hiding rows the browser already has.
+  const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
+  const [companyId, setCompanyId] = useState("");
 
   // Plain function rather than useCallback: useAutoRefresh keeps it in a ref,
   // and each report page hard-codes its own endpoint, so the fetch runs once
   // per mount. This matches the pattern on the other list pages.
   const fetchRows = async () => {
     try {
-      const res = await fetch(endpoint);
+      const query = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
+      const res = await fetch(`${endpoint}${query}`);
       if (!res.ok) {
         setRows([]);
         return;
@@ -122,10 +134,20 @@ export default function ReportView<T>({
   const { refresh, refreshing } = useAutoRefresh(fetchRows, refreshDeps);
 
   useEffect(() => {
+    if (!companyScoped) return;
+    fetch("/api/companies")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setCompanies(data);
+      })
+      .catch(() => {});
+  }, [companyScoped]);
+
+  useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchRows();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [companyId]);
 
   const hasDateFilter = Boolean(dateOf);
 
@@ -198,6 +220,17 @@ export default function ReportView<T>({
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>
+
+      {companyScoped && companies.length > 0 && (
+        <CompanyTabs
+          companies={companies}
+          value={companyId}
+          onChange={(value) => {
+            setCompanyId(value);
+            setPage(1);
+          }}
+        />
+      )}
 
       {summaryCards.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

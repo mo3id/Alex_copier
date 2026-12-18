@@ -84,10 +84,11 @@ export interface ContractProfitabilityRow {
   estimatedProfit: number;
 }
 
-export async function loadContractProfitability(): Promise<ContractProfitabilityRow[]> {
+export async function loadContractProfitability(companyId?: string | null): Promise<ContractProfitabilityRow[]> {
   // `machines` and `visits` were included by the original endpoint but never
   // read; only the visit count is shown, so it comes from _count instead.
   const contracts = await prisma.contract.findMany({
+    ...(companyId ? { where: { companyId } } : {}),
     select: {
       id: true,
       contractNumber: true,
@@ -307,12 +308,12 @@ export interface MachineNeedingInspection {
   customerLocation?: { name?: string } | null;
 }
 
-export async function loadMachinesNeedingInspection(): Promise<MachineNeedingInspection[]> {
+export async function loadMachinesNeedingInspection(companyId?: string | null): Promise<MachineNeedingInspection[]> {
   // Two targeted queries instead of loading every machine with all of its
   // service requests and visits, then filtering in JavaScript.
   const [flagged, withOpenVisit] = await Promise.all([
     prisma.machine.findMany({
-      where: { currentStatus: "UNDER_INSPECTION" },
+      where: { currentStatus: "UNDER_INSPECTION", ...(companyId ? { companyId } : {}) },
       select: {
         id: true,
         serialNumber: true,
@@ -322,7 +323,7 @@ export async function loadMachinesNeedingInspection(): Promise<MachineNeedingIns
       },
     }),
     prisma.machine.findMany({
-      where: { serviceRequests: { some: { status: { in: ["VISITED", "NOT_RESOLVED"] } } } },
+      where: { serviceRequests: { some: { status: { in: ["VISITED", "NOT_RESOLVED"] } } }, ...(companyId ? { companyId } : {}) },
       select: {
         id: true,
         serialNumber: true,
@@ -347,12 +348,12 @@ export interface ExpiringWarranty {
   isExpiringSoon: boolean;
 }
 
-export async function loadExpiringWarranties(withinDays = 60): Promise<ExpiringWarranty[]> {
+export async function loadExpiringWarranties(withinDays = 60, companyId?: string | null): Promise<ExpiringWarranty[]> {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() + withinDays);
 
   const machines = await prisma.machine.findMany({
-    where: { warranty: { endDate: { lte: cutoff } } },
+    where: { warranty: { endDate: { lte: cutoff } }, ...(companyId ? { companyId } : {}) },
     select: {
       id: true,
       serialNumber: true,
@@ -386,8 +387,9 @@ export interface InvestorDistributionRow {
   distributions: Array<{ investor: string; ownershipPct: number; amount: number }>;
 }
 
-export async function loadInvestorDistribution(): Promise<InvestorDistributionRow[]> {
+export async function loadInvestorDistribution(companyId?: string | null): Promise<InvestorDistributionRow[]> {
   const cycles = await prisma.investorDistributionCycle.findMany({
+    ...(companyId ? { where: { companyId } } : {}),
     select: {
       id: true,
       cycleDate: true,
@@ -423,9 +425,9 @@ export interface SparePartRow {
   compatibleMachines: string[];
 }
 
-export async function loadSparePartMatrix(): Promise<SparePartRow[]> {
+export async function loadSparePartMatrix(companyId?: string | null): Promise<SparePartRow[]> {
   const parts = await prisma.product.findMany({
-    where: { productType: "SPARE_PART", isActive: true },
+    where: { productType: "SPARE_PART", isActive: true, ...(companyId ? { companyId } : {}) },
     select: {
       id: true,
       name: true,
@@ -493,14 +495,14 @@ export interface CustomerSatisfaction {
   openRequests: number;
 }
 
-export async function loadCustomerSatisfaction(): Promise<CustomerSatisfaction> {
+export async function loadCustomerSatisfaction(companyId?: string | null): Promise<CustomerSatisfaction> {
   // Aggregated in the database: the original endpoint pulled every service
   // request with its full visit tree just to average one integer column.
   const [totals, rated, average, open] = await Promise.all([
-    prisma.serviceRequest.aggregate({ _count: { _all: true } }),
-    prisma.serviceRequest.aggregate({ _count: { _all: true }, where: { customerRating: { not: null } } }),
-    prisma.serviceRequest.aggregate({ _avg: { customerRating: true }, where: { customerRating: { not: null } } }),
-    prisma.serviceRequest.count({ where: { status: { in: OPEN_REQUEST_STATUSES } } }),
+    prisma.serviceRequest.aggregate({ _count: { _all: true }, where: { ...(companyId ? { companyId } : {}) } }),
+    prisma.serviceRequest.aggregate({ _count: { _all: true }, where: { customerRating: { not: null }, ...(companyId ? { companyId } : {}) } }),
+    prisma.serviceRequest.aggregate({ _avg: { customerRating: true }, where: { customerRating: { not: null }, ...(companyId ? { companyId } : {}) } }),
+    prisma.serviceRequest.count({ where: { status: { in: OPEN_REQUEST_STATUSES }, ...(companyId ? { companyId } : {}) } }),
   ]);
 
   return {
