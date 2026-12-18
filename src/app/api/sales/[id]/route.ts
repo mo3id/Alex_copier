@@ -100,7 +100,6 @@ async function PUT__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const body = await request.json().catch(() => ({}));
     if (await isInterCompanyOrder(prisma, id)) return interCompanyGuardResponse();
     const body = await request.json();
     const { items, installments, tradeIns: rawTradeIns, ...raw } = body;
@@ -519,6 +518,7 @@ async function DELETE__raw(
     }
 
     const { id } = await params;
+    const body = await request.json().catch(() => ({}));
     if (await isInterCompanyOrder(prisma, id)) return interCompanyGuardResponse();
 
     const existing = await prisma.salesOrder.findUnique({
