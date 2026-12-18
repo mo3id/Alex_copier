@@ -7,6 +7,7 @@ import { useToast } from "@/components/UIProvider";
 import { printHtmlDocument } from "@/lib/print-document";
 import { esc as escapeHtml } from "@/lib/html-escape";
 import { UNASSIGNED_PART_KEY, type CustomerStatement, type StatementPart } from "@/lib/statement-parts";
+import { formatNumberAr } from "@/lib/format-number";
 
 const TYPE_AR: Record<string, string> = {
   SALE: "فاتورة",
@@ -16,7 +17,7 @@ const TYPE_AR: Record<string, string> = {
   SETTLEMENT: "تسوية",
 };
 
-const money = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const money = (n: number) => formatNumberAr(n, { maximumFractionDigits: 2 });
 const dateText = (v: string) => new Date(v).toLocaleDateString("en-GB", { timeZone: "Africa/Cairo" });
 
 const partLabel = (part: StatementPart) =>
@@ -225,7 +226,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                 <Stat label="إجمالي الفواتير" value={money(data.totalBilled)} tone="text-blue-700" />
                 <Stat label="المسدد" value={money(data.totalPaid)} tone="text-green-700" />
                 <Stat label={data.closingBalance < 0 ? "رصيد دائن" : "الصافي (المديونية)"} value={money(data.closingBalance < 0 ? data.creditBalance : data.closingBalance)} tone={data.closingBalance > 0 ? "text-red-600" : "text-green-700"} />
-                <Stat label="عدد الحركات" value={String(data.rows.length)} tone="text-slate-700" />
+                <Stat label="عدد الحركات" value={formatNumberAr(data.rows.length)} tone="text-slate-700" />
               </div>
               {companyParts.length > 1 && (
                 <div className="mx-4 mb-3 rounded-xl border border-slate-200">

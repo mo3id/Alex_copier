@@ -1764,7 +1764,7 @@ export default function SalesPage() {
                 <option value="">الخزينة الافتراضية</option>
                 {treasuries.filter((x) => !interForm.fromCompanyId || x.companyId === interForm.fromCompanyId || x.companyId === null).map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${x.currentBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م` : ""}
+                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${formatNumberAr(x.currentBalance)} ج.م` : ""}
                   </option>
                 ))}
               </select>
@@ -1775,7 +1775,7 @@ export default function SalesPage() {
                 <option value="">الخزينة الافتراضية</option>
                 {treasuries.filter((x) => !interForm.toCompanyId || x.companyId === interForm.toCompanyId || x.companyId === null).map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${x.currentBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م` : ""}
+                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${formatNumberAr(x.currentBalance)} ج.م` : ""}
                   </option>
                 ))}
               </select>
