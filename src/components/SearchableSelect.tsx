@@ -24,6 +24,14 @@ interface SearchableSelectProps {
   dropdownClassName?: string;
   id?: string;
   disabledValues?: string[];
+  /**
+   * Server-side search. When set, the list is fetched as the user types instead
+   * of filtering a table that was loaded up front, so a picker no longer costs
+   * the whole customer or machine table on every page load.
+   */
+  remoteSearch?: (query: string) => Promise<SearchableOption[]>;
+  /** Label of the current value when the remote list does not hold it yet. */
+  valueLabel?: string;
 }
 
 function normalize(s: string) {
@@ -50,6 +58,8 @@ export default function SearchableSelect({
   dropdownClassName = "",
   id,
   disabledValues,
+  remoteSearch,
+  valueLabel,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -85,16 +95,49 @@ export default function SearchableSelect({
     whileElementsMounted: autoUpdate,
   });
 
-  const selected = useMemo(
-    () => options.find((o) => o.value === value),
-    [options, value]
-  );
+  const isRemote = typeof remoteSearch === "function";
+  const remoteSearchRef = useRef(remoteSearch);
+  useEffect(() => {
+    remoteSearchRef.current = remoteSearch;
+  }, [remoteSearch]);
+  const [remoteOptions, setRemoteOptions] = useState<SearchableOption[]>([]);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const remoteSeq = useRef(0);
+
+  const selected = useMemo(() => {
+    const found = options.find((o) => o.value === value) ?? remoteOptions.find((o) => o.value === value);
+    if (found) return found;
+    return value && valueLabel ? { value, label: valueLabel } : undefined;
+  }, [options, remoteOptions, value, valueLabel]);
 
   const filtered = useMemo(() => {
+    if (isRemote) return remoteOptions;
     const q = normalize(query);
     if (!q) return options;
     return options.filter((o) => normalize(o.label).includes(q));
-  }, [options, query]);
+  }, [isRemote, remoteOptions, options, query]);
+
+  // One request per keystroke at most, and the last one wins: a slow answer to
+  // an older query must not overwrite the list for the query on screen.
+  useEffect(() => {
+    if (!isRemote || !open) return;
+    const load = remoteSearchRef.current;
+    if (!load) return;
+    const seq = ++remoteSeq.current;
+    setRemoteLoading(true);
+    const timer = window.setTimeout(() => {
+      void load(query)
+        .then((rows) => {
+          if (seq !== remoteSeq.current) return;
+          setRemoteOptions(Array.isArray(rows) ? rows : []);
+          setRemoteLoading(false);
+        })
+        .catch(() => {
+          if (seq === remoteSeq.current) setRemoteLoading(false);
+        });
+    }, query ? 220 : 0);
+    return () => window.clearTimeout(timer);
+  }, [isRemote, open, query]);
 
   const [renderLimit, setRenderLimit] = useState(MAX_RENDER);
   const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
@@ -259,7 +302,9 @@ export default function SearchableSelect({
         })}
 
         {filtered.length === 0 && (
-          <div className="px-3 py-6 text-center text-sm text-gray-400">{emptyText}</div>
+          <div className="px-3 py-6 text-center text-sm text-gray-400">
+            {isRemote && remoteLoading ? "جاري البحث..." : emptyText}
+          </div>
         )}
         {filtered.length > visible.length && (
           <div className="px-3 py-2 text-center text-xs text-gray-400">

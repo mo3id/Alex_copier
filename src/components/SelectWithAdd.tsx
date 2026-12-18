@@ -42,6 +42,10 @@ export interface SelectWithAddProps {
   modalWidthClass?: string;
   notifyEntities?: DataEntity[];
   onCustomAdd?: () => void;
+  /** Passed through to the picker: the list is fetched as the user types. */
+  remoteSearch?: (query: string) => Promise<{ value: string; label: string }[]>;
+  /** Label of the current value while the remote list does not hold it. */
+  valueLabel?: string;
 }
 
 export default function SelectWithAdd({
@@ -65,6 +69,8 @@ export default function SelectWithAdd({
   modalWidthClass,
   notifyEntities,
   onCustomAdd,
+  remoteSearch,
+  valueLabel,
 }: SelectWithAddProps) {
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickAddForm, setQuickAddForm] = useState<Record<string, string>>({});
@@ -180,6 +186,8 @@ export default function SelectWithAdd({
           value={value}
           onChange={onChange}
           options={options}
+          remoteSearch={remoteSearch}
+          valueLabel={valueLabel}
           placeholder={placeholder || (label ? `${t("common.select")} ${label}` : `${t("common.select")}...`)}
           disabled={disabled}
           required={required}

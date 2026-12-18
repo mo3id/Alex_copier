@@ -321,6 +321,16 @@ export default function Sidebar() {
                     <div key={item.href} className={`flex items-center ${isCollapsed ? "" : "mx-2"}`}>
                       <Link
                         href={item.href}
+                        // Every link in this list used to prefetch the moment it
+                        // was rendered, so each page load kicked off a server
+                        // render for every screen the user can see — twice, once
+                        // per render pass — and those renders competed with the
+                        // page's own data. The list now waits for the pointer or
+                        // the keyboard: the screen the user is heading to is
+                        // still warm, and the other twelve are not built at all.
+                        prefetch={false}
+                        onMouseEnter={() => router.prefetch(item.href)}
+                        onFocus={() => router.prefetch(item.href)}
                         onClick={() => setMobileOpen(false)}
                         title={isCollapsed ? t(item.key) : undefined}
                         className={`flex flex-1 items-center gap-3 rounded-lg transition-colors min-h-11 ${

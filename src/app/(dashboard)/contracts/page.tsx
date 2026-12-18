@@ -2,7 +2,7 @@
 
 import { formatEgyptDateISO } from "@/lib/datetime";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
@@ -179,6 +179,8 @@ export default function ContractsPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [treasuries, setTreasuries] = useState<ContractTreasury[]>([]);
+  // Only the chosen customer's machines: the covered-machines picker never
+  // showed anything else, and the whole book was 274 KB for 2,353 rows.
   const [machines, setMachines] = useState<Machine[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -231,12 +233,49 @@ export default function ContractsPage() {
     }));
   };
 
+  // The picker follows the customer: one small request instead of the table.
+  useEffect(() => {
+    const customerId = form.customerId;
+    let cancelled = false;
+    if (!showForm || !customerId) {
+      // Clearing a list is not a render loop; the rule cannot tell the two
+      // apart, and leaving the previous customer's machines on screen is worse.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMachines([]);
+      return;
+    }
+    fetch(`/api/machines?fields=id,serialNumber,model&owner=${encodeURIComponent(customerId)}&limit=200`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows) => {
+        if (!cancelled) setMachines(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (!cancelled) setMachines([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showForm, form.customerId]);
+
+  /** One page of customers for the picker, searched on the server. */
+  const searchCustomers = useCallback(async (query: string) => {
+    const params = new URLSearchParams({ fields: "id,name", limit: "50" });
+    if (query.trim()) params.set("q", query.trim());
+    const res = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store" });
+    if (!res.ok) return [];
+    const rows = await res.json().catch(() => []);
+    return Array.isArray(rows)
+      ? (rows as { id: string; name: string }[]).map((row) => ({ value: row.id, label: row.name }))
+      : [];
+  }, []);
+
   const fetchData = async () => {
     try {
-      const [cRes, custRes, machineRes, coRes, trRes] = await Promise.all([
+      const [cRes, custRes, coRes, trRes] = await Promise.all([
         fetch(buildContractsUrl(page, PAGE_SIZE), { cache: "no-store" }),
-        fetch("/api/customers", { cache: "no-store" }),
-        fetch("/api/machines?fields=id,serialNumber,model", { cache: "no-store" }),
+        // The picker shows a name. The whole customer record is 1.7 MB for
+        // 2,500 rows, and none of it was rendered here.
+        fetch("/api/customers?fields=id,name", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
       ]);
@@ -249,10 +288,9 @@ export default function ContractsPage() {
       }
       // Guard the shape: a failed request resolves to an error object, and
       // storing that would make the `.filter()` below throw and blank the page.
-      const [contractsData, customersData, machinesData, companiesData, treasuriesData] = await Promise.all([
+      const [contractsData, customersData, companiesData, treasuriesData] = await Promise.all([
         cRes.json(),
         custRes.json(),
-        machineRes.json(),
         coRes.json(),
         trRes.ok ? trRes.json().catch(() => []) : Promise.resolve([]),
       ]);
@@ -265,7 +303,6 @@ export default function ContractsPage() {
         setStats(list?.stats ?? EMPTY_STATS);
       }
       setCustomers(Array.isArray(customersData) ? customersData : []);
-      setMachines(Array.isArray(machinesData) ? machinesData : []);
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
       setTreasuries(Array.isArray(treasuriesData) ? treasuriesData : []);
       setLoadError("");
@@ -505,6 +542,8 @@ export default function ContractsPage() {
                 value={form.customerId}
                 onChange={(v) => setForm({ ...form, customerId: v })}
                 options={customers.map((c) => ({ value: c.id, label: c.name }))}
+                valueLabel={editingContract?.customer?.name ?? customers.find((c) => c.id === form.customerId)?.name}
+                remoteSearch={searchCustomers}
                 placeholder={t("contracts.selectCustomer")}
                 required
               quickAddTitle="إضافة عميل جديد"

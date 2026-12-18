@@ -67,22 +67,25 @@ async function GET__raw(request?: Request) {
       : undefined;
     const params = new URL(request?.url ?? "http://localhost/api/machines").searchParams;
     const q = (params.get("q") ?? "").trim();
+    // A screen that offers "the machines of this customer" asks for that
+    // customer's machines instead of the whole book.
+    const owner = (params.get("owner") ?? "").trim();
     const wantsLightShape = params.get("fields")?.startsWith("id,serialNumber");
     if (wantsLightShape) {
       const requestedLimit = Number(params.get("limit"));
-      const lightWhere = q
-        ? {
-            AND: [
-              ...(scopeWhere ? [scopeWhere] : []),
-              {
-                OR: [
-                  { serialNumber: { contains: q, mode: "insensitive" as const } },
-                  { model: { contains: q, mode: "insensitive" as const } },
-                ],
-              },
-            ],
-          }
-        : scopeWhere;
+      const lightFilters: Prisma.MachineWhereInput[] = [
+        ...(scopeWhere ? [scopeWhere] : []),
+        ...(owner ? [{ currentOwnerId: owner }] : []),
+        ...(q
+          ? [{
+              OR: [
+                { serialNumber: { contains: q, mode: "insensitive" as const } },
+                { model: { contains: q, mode: "insensitive" as const } },
+              ],
+            }]
+          : []),
+      ];
+      const lightWhere = lightFilters.length > 0 ? { AND: lightFilters } : undefined;
       const light = await prisma.machine.findMany({
         where: lightWhere,
         select: {
