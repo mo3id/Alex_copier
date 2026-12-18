@@ -509,11 +509,11 @@ export default function CustomerBalancesPage() {
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-300 pt-2 text-xs font-medium text-slate-800">
               <div className="rounded border border-red-200 bg-red-50/50 p-2">
                 <span className="block text-[10px] text-red-600 font-bold">{t("customers.statsDebtors")}</span>
-                <span className="text-sm font-bold text-red-700">{stats.debtorsCount} عميل ({stats.totalDebt.toLocaleString("ar-EG")} ج.م)</span>
+                <span className="text-sm font-bold text-red-700">{formatNumberAr(stats.debtorsCount)} عميل ({stats.totalDebt.toLocaleString("ar-EG")} ج.م)</span>
               </div>
               <div className="rounded border border-green-200 bg-green-50/50 p-2">
                 <span className="block text-[10px] text-green-700 font-bold">{t("customers.statsTotalCredit")}</span>
-                <span className="text-sm font-bold text-green-800">{stats.creditCount} عميل ({stats.totalCredit.toLocaleString("ar-EG")} ج.م)</span>
+                <span className="text-sm font-bold text-green-800">{formatNumberAr(stats.creditCount)} عميل ({stats.totalCredit.toLocaleString("ar-EG")} ج.م)</span>
               </div>
               <div className="rounded border border-slate-300 bg-slate-50 p-2">
                 <span className="block text-[10px] text-slate-600 font-bold">{statsTotalLabel} (الصافي)</span>
@@ -576,7 +576,7 @@ export default function CustomerBalancesPage() {
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-slate-900 bg-slate-100 font-bold text-slate-900">
-                  <td colSpan={4} className="py-2.5 px-2 text-start">الإجمالي العام ({filtered.length} عميل)</td>
+                  <td colSpan={4} className="py-2.5 px-2 text-start">الإجمالي العام ({formatNumberAr(filtered.length)} عميل)</td>
                   <td className="py-2.5 px-2 text-end">{filtered.reduce((s, c) => s + (c.totalDebt || 0), 0).toLocaleString("ar-EG")} ج.م</td>
                   <td className="py-2.5 px-2 text-end text-red-700 font-black">{stats.net.toLocaleString("ar-EG")} ج.م</td>
                   <td className="py-2.5 px-2"></td>

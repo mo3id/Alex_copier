@@ -463,7 +463,7 @@ export default function SupplierBalancesPage() {
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-slate-900 bg-slate-100 font-bold text-slate-900">
-                    <td colSpan={4} className="py-2.5 px-2 text-start">الإجمالي العام ({filtered.length} مورد)</td>
+                    <td colSpan={4} className="py-2.5 px-2 text-start">الإجمالي العام ({formatNumberAr(filtered.length)} مورد)</td>
                     <td className="py-2.5 px-2 text-center">{stats.ordersCount}</td>
                     <td className="py-2.5 px-2 text-end">{stats.totalPurchases.toLocaleString("ar-EG")} ج.م</td>
                     <td className="py-2.5 px-2 text-end font-black text-amber-800">{stats.totalDue.toLocaleString("ar-EG")} ج.م</td>

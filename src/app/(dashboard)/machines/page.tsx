@@ -791,7 +791,7 @@ export default function MachinesPage() {
                   </Panel>
                 </section>
 
-                <Panel title={`${t("machineDetails.service")} · ${selected.serviceRequests.filter(r => isOpen(r.status)).length} ${t("machineDetails.openRequests")}`}>
+                <Panel title={`${t("machineDetails.service")} · ${formatNumberAr(selected.serviceRequests.filter(r => isOpen(r.status)).length)} ${t("machineDetails.openRequests")}`}>
                   {selected.serviceRequests.length ? <div className="space-y-3">{selected.serviceRequests.map(request => <Link key={request.id} href={`/service-requests?focus=${request.id}`} className="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-blue-600">{request.requestNumber}</span><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{serviceRequestStatusLabel(request.status)}</span></div><p className="mt-1 text-sm text-slate-600">{t("machineDetails.assignedTo")}: {request.engineer?.name || "—"} · {date(request.createdAt)}</p>{request.visits.length > 0 && <p className="mt-1 text-sm text-slate-500">{t("machineDetails.visits")}: {request.visits.length}</p>}</Link>)}</div> : <Empty text={t("machineDetails.noService")} />}
                 </Panel>
 
