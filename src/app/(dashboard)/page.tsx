@@ -10,6 +10,9 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { AlertKind, DashboardPayload } from "@/lib/dashboard";
 import { formatNumberAr, formatMoneyAr, formatCountAr, formatNumberByLocale } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
+import { requiredPageForPath } from "@/lib/route-access";
+import { isRolesAdminRole } from "@/lib/permissions";
+import { useSessionUser } from "@/components/SessionUserProvider";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -96,8 +99,6 @@ type QuickAction = {
   label: string;
   href: string;
   color: string;
-  /** The page the link opens, so the dashboard can drop the ones the reader cannot open. */
-  page?: "machines" | "serviceRequests" | "sales" | "customers";
 };
 
 const getQuickActions = (role?: string): QuickAction[] => {
@@ -130,25 +131,21 @@ const getQuickActions = (role?: string): QuickAction[] => {
     {
       label: "dashboard.addMachine",
       href: "/machines?add=1",
-      page: "machines" as const,
       color: "bg-blue-50 text-blue-700 hover:bg-blue-100",
     },
     {
       label: "dashboard.createServiceRequest",
       href: "/service-requests?add=1",
-      page: "serviceRequests" as const,
       color: "bg-amber-50 text-amber-700 hover:bg-amber-100",
     },
     {
       label: "dashboard.newSale",
       href: "/sales?add=1",
-      page: "sales" as const,
       color: "bg-green-50 text-green-700 hover:bg-green-100",
     },
     {
       label: "dashboard.addCustomer",
       href: "/customers?add=1",
-      page: "customers" as const,
       color: "bg-purple-50 text-purple-700 hover:bg-purple-100",
     },
   ];
@@ -158,6 +155,25 @@ const fmt = (value: number) => formatNumberAr(value);
 
 export default function Dashboard() {
   const { can } = usePermissions();
+  const sessionUser = useSessionUser();
+  const role = sessionUser.user?.role ?? null;
+
+  /**
+   * Whether this reader may open a link, decided by the same route matrix the
+   * guard uses, read from the link itself.
+   *
+   * The first attempt hand-tagged each card with a page name and missed the
+   * alerts and the maintenance panel, so the employee dashboard still carried
+   * links to /returns and /machines. Asking the matrix for the href cannot drift
+   * from the guard: the guard asks it for the pathname.
+   */
+  const canOpen = (href: string): boolean => {
+    const path = href.split("?")[0];
+    const required = requiredPageForPath(path);
+    if (required === null) return true;
+    if (required === "ADMIN") return isRolesAdminRole(role);
+    return can(required);
+  };
   const { t, locale } = useI18n();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [failed, setFailed] = useState(false);
@@ -219,28 +235,24 @@ export default function Dashboard() {
           key: "openRequests",
           value: data.kpis.openRequests,
           href: "/service-requests?scope=open",
-          page: "serviceRequests" as const,
           color: "bg-blue-500",
         },
         {
           key: "urgentRequests",
           value: data.kpis.urgentRequests,
           href: "/service-requests?scope=urgent",
-          page: "serviceRequests" as const,
           color: "bg-red-500",
         },
         {
           key: "visitsThisMonth",
           value: data.kpis.visitsThisMonth,
           href: "/service-requests?scope=month",
-          page: "serviceRequests" as const,
           color: "bg-cyan-500",
         },
         {
           key: "unassignedRequests",
           value: data.kpis.unassignedRequests,
           href: "/service-requests?scope=unassigned",
-          page: "serviceRequests" as const,
           color: "bg-amber-500",
         },
       ]
@@ -249,42 +261,36 @@ export default function Dashboard() {
           key: "openRequests",
           value: data.kpis.openRequests,
           href: "/service-requests?scope=open",
-          page: "serviceRequests" as const,
           color: "bg-blue-500",
         },
         {
           key: "urgentRequests",
           value: data.kpis.urgentRequests,
           href: "/service-requests?scope=urgent",
-          page: "serviceRequests" as const,
           color: "bg-red-500",
         },
         {
           key: "unassignedRequests",
           value: data.kpis.unassignedRequests,
           href: "/service-requests?scope=unassigned",
-          page: "serviceRequests" as const,
           color: "bg-amber-500",
         },
         {
           key: "visitsThisMonth",
           value: data.kpis.visitsThisMonth,
           href: "/service-requests?scope=month",
-          page: "serviceRequests" as const,
           color: "bg-cyan-500",
         },
         {
           key: "activeContracts",
           value: data.kpis.activeContracts,
           href: "/contracts?filter=active",
-          page: "contracts" as const,
           color: "bg-purple-500",
         },
         {
           key: "machinesInService",
           value: data.kpis.machinesInService,
           href: "/machines?status=service",
-          page: "machines" as const,
           color: "bg-orange-500",
         },
         // Returns were missing from every dashboard figure: an approved return
@@ -296,7 +302,6 @@ export default function Dashboard() {
                 key: "returnsTotal",
                 value: data.kpis.returnsTotal,
                 href: "/returns",
-          page: "returns" as const,
                 color: "bg-rose-500",
               },
             ]
@@ -337,7 +342,7 @@ export default function Dashboard() {
           // A card is a link to a page, so it is offered only to a role that can
           // open that page. The employee role was handed /returns and
           // /machines?status=service, and both answered /unauthorized.
-          .filter((kpi) => !kpi.page || can(kpi.page))
+          .filter((kpi) => canOpen(kpi.href))
           .map((kpi) => (
           <IntentLink
             key={kpi.key}
@@ -361,7 +366,7 @@ export default function Dashboard() {
         <div className="bg-white rounded-xl shadow-md p-6 mb-8">
           <h2 className="text-lg font-semibold mb-4">{t("dashboard.alertsTitle")}</h2>
           <ul className="space-y-3">
-            {data.alerts.map((alert) => {
+            {data.alerts.filter((alert) => canOpen(alert.href)).map((alert) => {
               const meta = ALERT_META[alert.kind];
               return (
                 <li key={alert.kind}>
@@ -477,7 +482,7 @@ export default function Dashboard() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-        {!isEngineerView && (
+        {!isEngineerView && canOpen("/machines") && (
           <div className="bg-white rounded-xl shadow-md p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold">
@@ -665,7 +670,7 @@ export default function Dashboard() {
             // A quick action that opens a page the role cannot open lands on
             // /unauthorized, which reads as a broken link. The employee role saw
             // four of those. Only the ones it can actually open are offered.
-            .filter((action) => !action.page || can(action.page))
+            .filter((action) => canOpen(action.href))
             .map((action) => (
             <IntentLink
               key={action.label}
