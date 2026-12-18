@@ -412,6 +412,19 @@ export async function syncPurchaseStockAfterEdit(
   }
 }
 
+export class PurchaseStockReversalError extends Error {
+  constructor(
+    readonly productId: string,
+    readonly productName: string | null,
+    readonly warehouseName: string | null,
+    readonly requested: number,
+    readonly available: number,
+  ) {
+    super(`${STOCK_BLOCKED}:${productId}`);
+    this.name = "PurchaseStockReversalError";
+  }
+}
+
 /**
  * Atomic un-receive (cancelling a received purchase order): removes the exact
  * quantity that was received from the warehouse (guarded — never negative),
@@ -421,6 +434,7 @@ export async function syncPurchaseStockAfterEdit(
 export async function reversePurchaseFromStock(tx: InventoryTx, purchaseOrderId: string): Promise<void> {
   const movements = await tx.stockMovement.findMany({
     where: { purchaseOrderId, movementType: "PURCHASE_IN" },
+    include: { product: { select: { name: true } }, warehouse: { select: { name: true } } },
   });
   for (const movement of movements) {
     const existing = await tx.warehouseInventory.findUnique({
@@ -428,7 +442,10 @@ export async function reversePurchaseFromStock(tx: InventoryTx, purchaseOrderId:
     });
     const available = existing?.quantity ?? 0;
     if (available < movement.quantity) {
-      throw new Error(`INSUFFICIENT_STOCK:${movement.productId}`);
+      throw new PurchaseStockReversalError(
+        movement.productId, movement.product?.name ?? null, movement.warehouse?.name ?? null,
+        movement.quantity, available,
+      );
     }
     if (existing) {
       await tx.warehouseInventory.update({

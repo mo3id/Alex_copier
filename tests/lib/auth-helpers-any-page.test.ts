@@ -89,6 +89,7 @@ describe("requireAnyPage", () => {
       roleId: null,
     });
 
+    mocks.prisma.role.findUnique.mockResolvedValue(null);
     await expect(requireAnyPage("reports")).resolves.toBeNull();
   });
 
@@ -164,5 +165,58 @@ describe("roles the seed fills with every page", () => {
     // the treasury, because the role was on a hard-coded bypass list.
     await expect(requirePageAccess("settings")).resolves.toBeNull();
     await expect(requireAction("settings", "delete")).resolves.toBeNull();
+  });
+});
+
+
+describe("legacy accounts use the saved matrix", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    invalidatePermissionCache();
+    mocks.auth.mockResolvedValue({ user: { id: "legacy", role: "WORKSHOP_MANAGER" } });
+    mocks.prisma.user.findUnique.mockResolvedValue({
+      id: "legacy", isActive: true, role: "WORKSHOP_MANAGER", roleId: null, companyId: null,
+    });
+  });
+
+  it("loads an existing built-in role by key and honours its page and action grants", async () => {
+    mocks.prisma.role.findUnique.mockResolvedValue({
+      ...roleRow(["settings", "reports"], "WORKSHOP_MANAGER"),
+      actionPermissions: [{ action: { key: "edit", page: { key: "reports" } } }],
+    });
+    await expect(requirePageAccess("settings")).resolves.toMatchObject({ id: "legacy" });
+    await expect(requireAction("reports", "edit")).resolves.toMatchObject({ id: "legacy" });
+    await expect(requireAction("settings", "edit")).resolves.toBeNull();
+    await expect(requirePageAccess("treasury")).resolves.toBeNull();
+    expect(mocks.prisma.role.findUnique).toHaveBeenCalledTimes(1);
+    expect(mocks.prisma.role.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { key: "WORKSHOP_MANAGER" } }));
+  });
+
+  it("applies matrix changes to both the legacy and linked cache entries", async () => {
+    mocks.prisma.role.findUnique.mockResolvedValue(roleRow(["settings"], "WORKSHOP_MANAGER"));
+    await expect(requirePageAccess("settings")).resolves.not.toBeNull();
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: "legacy", isActive: true, role: "WORKSHOP_MANAGER", roleId: "r1" });
+    await expect(requirePageAccess("settings")).resolves.not.toBeNull();
+    mocks.prisma.role.findUnique.mockResolvedValue(roleRow([], "WORKSHOP_MANAGER"));
+    invalidatePermissionCache("r1");
+    await expect(requirePageAccess("settings")).resolves.toBeNull();
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: "legacy", isActive: true, role: "WORKSHOP_MANAGER", roleId: null });
+    await expect(requirePageAccess("settings")).resolves.toBeNull();
+    expect(mocks.prisma.role.findUnique).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not grant static defaults to a missing or dangling role", async () => {
+    mocks.prisma.role.findUnique.mockResolvedValue(null);
+    await expect(requirePageAccess("settings")).resolves.toBeNull();
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: "legacy", isActive: true, role: "WORKSHOP_MANAGER", roleId: "missing" });
+    await expect(requirePageAccess("settings")).resolves.toBeNull();
+    expect(mocks.prisma.role.findUnique).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: { id: "missing" } }));
+  });
+
+  it.each(["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"])("preserves the protected role %s", async (role) => {
+    mocks.prisma.user.findUnique.mockResolvedValue({ id: "legacy", isActive: true, role, roleId: null });
+    mocks.prisma.role.findUnique.mockResolvedValue(roleRow([], role));
+    await expect(requirePageAccess("settings")).resolves.not.toBeNull();
+    await expect(requireAction("settings", "edit")).resolves.not.toBeNull();
   });
 });

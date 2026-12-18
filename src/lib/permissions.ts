@@ -58,7 +58,7 @@ export const ALL_PAGES: Page[] = [
   "hrDashboard", "hrEmployees", "hrAttendance", "hrLeaves", "hrPayroll", "hrSettings", "hrReports",
 ];
 
-/** Roles with every page and every action, enforced even if the matrix says otherwise. */
+/** Built-in roles seeded with every page and action. Only IRREDUCIBLE_ROLES bypass the matrix. */
 export const FULL_ACCESS_ROLES: Role[] = [
   "GENERAL_MANAGER",
   "COMPANY_MANAGER",
@@ -75,14 +75,9 @@ export function isFullAccessRole(role: string | null | undefined): boolean {
  * Roles whose permissions cannot be reduced: they bypass the matrix entirely.
  *
  * This used to be every role in FULL_ACCESS_ROLES, which meant the roles page
- * could not actually take a page away from a maintenance manager, a workshop
- * manager or an HR manager — the matrix stored the change, the screen showed
- * the change, and the guard kept saying yes. The general manager is the one
- * account that must never be locked out of its own system, so it is the only
- * role that still bypasses; everyone else is governed by what the matrix says.
- *
- * FULL_ACCESS_ROLES keeps its other job: it is the profile the seed writes for
- * those roles and the list of roles allowed into the system settings screens.
+ * could not take a page away from editable roles such as maintenance manager
+ * or workshop manager. The general manager, company manager and accountant
+ * keep their existing protection. The other roles read the live matrix.
  */
 export const IRREDUCIBLE_ROLES: Role[] = [
   "GENERAL_MANAGER",
@@ -261,8 +256,7 @@ export function roleDescription(
 }
 
 /**
- * Static-table lookup, used only as the pre-RBAC fallback for a user row with
- * no roleId (see getFallbackPermissions in permissions-server.ts).
+ * Static role defaults for reference and seeding, not live access decisions.
  *
  * Do NOT use this for authorisation. The database is the source of truth: a
  * permission removed in the matrix must stop being granted immediately, and this

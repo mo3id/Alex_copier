@@ -198,7 +198,13 @@ async function DELETE__raw(
     if (!canActInTreasuryCompany(actor, existing.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
-    const deleted = await prisma.$transaction((tx) => softDeleteTreasuryTransaction(tx, id, actor.id, reason));
+    // Deleting a historical voucher can recompute the running balance on many
+    // later rows. Give it the same budget as settlement unverify (also calls
+    // softDeleteTreasuryTransaction). A timeout still rolls back the whole delete.
+    const deleted = await prisma.$transaction(
+      (tx) => softDeleteTreasuryTransaction(tx, id, actor.id, reason),
+      { timeout: 30_000, maxWait: 10_000 },
+    );
     return NextResponse.json({ ok: true, transaction: deleted });
   } catch (error) {
     if (error instanceof TreasuryError) {

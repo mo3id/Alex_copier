@@ -298,7 +298,9 @@ describe("deductStockForSale", () => {
     await sell([{ productId: "p1", quantity: 20 }], ALLOW, true);
     expect(db.balance(W, "p1")).toBe(-5);
 
-    await expect(reversePurchaseFromStock(db.tx, "po-3")).rejects.toThrow("INSUFFICIENT_STOCK:p1");
+    await expect(reversePurchaseFromStock(db.tx, "po-3")).rejects.toMatchObject({
+      message: "INSUFFICIENT_STOCK:p1", name: "PurchaseStockReversalError", requested: 10, available: -5,
+    });
     expect(db.balance(W, "p1")).toBe(-5);
     expect(db.movements).toContainEqual(
       expect.objectContaining({ movementType: "PURCHASE_IN", purchaseOrderId: "po-3" }),

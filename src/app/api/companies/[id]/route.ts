@@ -109,7 +109,10 @@ async function DELETE__raw(
       prisma.user.count({ where: { companyId: id } }),
       prisma.product.count({ where: { companyId: id } }),
       prisma.warehouse.count({ where: { companyId: id } }),
-      prisma.machine.count({ where: { product: { companyId: id } } }),
+      prisma.machine.count({ where: { OR: [
+        { companyId: id },
+        { companyId: null, product: { companyId: id } },
+      ] } }),
       prisma.customerLedger.count({ where: { companyId: id } }),
       prisma.expense.count({ where: { companyId: id } }),
       prisma.salesOrder.count({ where: { companyId: id } }),
@@ -180,7 +183,7 @@ async function DELETE__raw(
         .join("، ");
       return NextResponse.json(
         {
-          error: `لا يمكن حذف الشركة لأنها ما زالت مرتبطة بـ: ${details}. احذف هذه السجلات أو انقلها إلى شركة أخرى ثم أعد المحاولة.`,
+          error: `لا يمكن حذف الشركة لأنها ما زالت مرتبطة بـ: ${details}. راجع السجلات المذكورة في شاشاتها. استخدم النقل أو الأرشفة أو العكس حسب نوع السجل، ثم أعد المحاولة. لا تحذف السجل المالي أو سجل الملكية لمجرد حذف الشركة.`,
           code: "COMPANY_IN_USE",
           blockers,
         },

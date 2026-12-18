@@ -427,6 +427,7 @@
     },
     "deleteBlockedTitle": "Machine cannot be deleted",
     "deleteBlockedHint": "This machine is attached to records that must not be lost. Use Replace if it is under a customer contract.",
+    "deleteBlockedHistoryHint": "This machine cannot be deleted because its history must be kept. Close this message and open Lifecycle History to review the records listed below. Replacing a machine does not delete that history.",
     "blockers": {
       "contracts": "Maintenance contracts",
       "serviceRequests": "Service requests",

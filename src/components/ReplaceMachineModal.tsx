@@ -108,7 +108,7 @@ export function DeleteBlockedModal({
     <FormModal open onClose={onClose} title={t("replacement.deleteBlockedTitle")}>
       <div className="space-y-4">
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          {t("replacement.deleteBlockedHint")}
+          {t(underContract ? "replacement.deleteBlockedHint" : "replacement.deleteBlockedHistoryHint")}
         </p>
         <p className="text-sm text-slate-600">
           <span className="font-semibold text-slate-900">{serialNumber}</span>

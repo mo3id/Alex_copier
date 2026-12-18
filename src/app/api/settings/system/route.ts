@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { authFailure } from "@/lib/api-errors";
 import { requireAction, requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import {
   getBackgroundTasksEnabled,
@@ -16,10 +17,7 @@ export async function GET() {
   const user = await requirePageAccess("settings");
   if (!user) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
   const [notificationsEnabled, backgroundTasksEnabled, defaultVatRate] = await Promise.all([
     getNotificationsEnabled(),
@@ -40,10 +38,7 @@ export async function PATCH(request: Request) {
   const user = await requireAction("settings", "edit");
   if (!user) {
     const authed = await requireAuth();
-    return NextResponse.json(
-      { error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
-      { status: authed ? 403 : 401 },
-    );
+    return authFailure(authed);
   }
   const body = await request.json().catch(() => ({}));
   // A misspelt setting used to fall through to "send at least one setting",

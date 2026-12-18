@@ -87,8 +87,20 @@ describe("DELETE /api/companies/[id]", () => {
     expect(body.code).toBe("COMPANY_IN_USE");
     expect(body.error).toContain("حركات خزينة 7");
     expect(body.error).toContain("مستخدمين 1");
-    expect(body.error).toContain("احذف هذه السجلات أو انقلها إلى شركة أخرى");
+    expect(body.error).toContain("راجع السجلات المذكورة في شاشاتها");
     expect(body.blockers.treasuryTransactions).toBe(7);
+  });
+
+  it("counts directly assigned machines even when the machine has no product", async () => {
+    mocks.db.machine.count.mockResolvedValueOnce(1);
+    const res = await callDelete();
+    const body = await res.json();
+    expect(res.status).toBe(409);
+    expect(body.blockers.machines).toBe(1);
+    expect(mocks.db.machine.count).toHaveBeenCalledWith({ where: { OR: [
+      { companyId: "c1" }, { companyId: null, product: { companyId: "c1" } },
+    ] } });
+    expect(mocks.db.$transaction).not.toHaveBeenCalled();
   });
 
   it("deletes a company whose vouchers are all gone", async () => {

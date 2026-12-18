@@ -1104,9 +1104,12 @@ export default function TreasuryPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setDeleteError(data.error || "تعذر حذف السند");
+        const message = data?.error || "تعذر حذف السند لأن الخادم لم يعطِ نتيجة واضحة. حدّث القائمة وتأكد من حالة السند قبل إعادة المحاولة.";
+        const hint = typeof data?.hintAr === "string" ? data.hintAr : "";
+        const reference = typeof data?.requestId === "string" ? `رقم المتابعة: ${data.requestId}` : "";
+        setDeleteError([message, hint, reference].filter(Boolean).join(" "));
         return;
       }
       setDeleteTx(null);
@@ -1117,7 +1120,7 @@ export default function TreasuryPage() {
       await fetchData();
       toastSuccess("تم حذف السند بنجاح");
     } catch {
-      setDeleteError("حدث خطأ أثناء حذف السند");
+      setDeleteError("انقطع الاتصال أثناء حذف السند، فممكن تكون العملية تمت. حدّث قائمة الخزينة وتأكد من حالة السند قبل إعادة المحاولة.");
     }
   };
 

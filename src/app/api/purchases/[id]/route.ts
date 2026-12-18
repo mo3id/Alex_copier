@@ -3,7 +3,7 @@ import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
-import { findOrCreateMainWarehouse, receivePurchaseIntoStock, reversePurchaseFromStock, syncPurchaseStockAfterEdit } from "@/lib/stock-movement-helper";
+import { findOrCreateMainWarehouse, PurchaseStockReversalError, receivePurchaseIntoStock, reversePurchaseFromStock, syncPurchaseStockAfterEdit } from "@/lib/stock-movement-helper";
 import { normalizePurchaseItems } from "@/lib/purchase-items";
 import { traceError } from "@/lib/prisma-errors";
 import { computePurchaseTotals, PurchasePricingError } from "@/lib/purchase-pricing";
@@ -12,6 +12,16 @@ import { reversePurchasePayment, syncPurchasePayment } from "@/lib/purchase-paym
 import { deletePurchaseJournal, syncPurchaseJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
+
+function stockReversalRefusal(error: PurchaseStockReversalError) {
+  const product = error.productName ? `الصنف «${error.productName}»` : "أحد الأصناف";
+  const warehouse = error.warehouseName ? ` في مستودع «${error.warehouseName}»` : " في مستودع الاستلام";
+  const format = (value: number) => value.toLocaleString("ar-EG");
+  return NextResponse.json({
+    code: "INSUFFICIENT_STOCK",
+    error: `لم يتم عكس استلام أمر الشراء. المتاح من ${product}${warehouse} ${format(error.available)}، والمطلوب للعكس ${format(error.requested)}. راجع حركات الصنف في مستودع الاستلام مع مسؤول المخزون قبل إعادة المحاولة.`,
+  }, { status: 409 });
+}
 
 const PAYMENT_METHOD_VALUES = new Set(["CASH", "CREDIT", "INSTALLMENT", "MIXED"]);
 
@@ -346,6 +356,7 @@ async function PUT__raw(
         return NextResponse.json({ error: "رقم بيان/فاتورة المورد مسجل بالفعل لهذا المورد", code: "DUPLICATE_PURCHASE_INVOICE" }, { status: 409 });
       }
     }
+    if (error instanceof PurchaseStockReversalError) return stockReversalRefusal(error);
     if (error instanceof Error && error.message.startsWith("INSUFFICIENT_STOCK")) {
       return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لهذا التعديل — لا يسمح بتعديل سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }
@@ -384,6 +395,7 @@ async function DELETE__raw(
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
+    if (error instanceof PurchaseStockReversalError) return stockReversalRefusal(error);
     if (error instanceof Error && error.message.startsWith("INSUFFICIENT_STOCK")) {
       return NextResponse.json({ error: "الكمية المتاحة في المخزون لا تكفي لهذا التعديل — لا يسمح بتعديل سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }

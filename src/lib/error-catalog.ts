@@ -88,6 +88,13 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
     en: "The record is referenced by other data and cannot be changed. Remove the dependencies first.",
     status: 409,
   },
+  P2028: {
+    ar: "لم تكتمل العملية لأن معاملة قاعدة البيانات توقفت قبل تسجيل التغييرات. حدّث الصفحة وتأكد من حالة السجل قبل إعادة المحاولة.",
+    en: "The database transaction ended before the operation was committed. Refresh and check the record before retrying.",
+    status: 503,
+    hintAr: "لو ظهر الخطأ مرة تانية، تواصل مع المسؤول ومعك رقم السجل ورقم المتابعة.",
+    hintEn: "If it happens again, give support the record number and reference number.",
+  },
   P2034: {
     ar: "تعذر حفظ العملية بسبب تعديل متزامن من مستخدم آخر. أعد المحاولة.",
     en: "The operation conflicted with another concurrent change. Please retry.",

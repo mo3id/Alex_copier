@@ -12,11 +12,11 @@
 //   • the browser polls getPermissionStamp() and refetches when it moves, so
 //     the sidebar and buttons update live without a logout
 //
-// Roles are cached by id, never by name, so a role can be renamed freely.
+// Resolve legacy accounts by the built-in role key, never by its display name.
 
 import { prisma } from "@/lib/prisma";
 import { ACTION_KEYS, isActionKey, type ActionKey } from "@/lib/rbac-catalog";
-import { ALL_PAGES, ROLE_PERMISSIONS, isFullAccessRole, isIrreducibleRole, type Page, type Role } from "@/lib/permissions";
+import { isIrreducibleRole, type Page } from "@/lib/permissions";
 
 /** How long a resolved role is trusted before it is re-read. */
 export const PERMISSION_CACHE_TTL_MS = 15_000;
@@ -46,13 +46,23 @@ export function actionRef(page: string, action: string): string {
 
 /** Drop one role, or the whole cache when called with no argument. */
 export function invalidatePermissionCache(roleId?: string): void {
-  if (roleId) cache.delete(roleId);
-  else cache.clear();
+  // An earlier read must not refill the cache after a permission write.
+  inflight.clear();
+  if (!roleId) {
+    cache.clear();
+    return;
+  }
+  for (const [key, entry] of cache) {
+    // The same live role can be cached for linked and legacy users.
+    if (entry.value.roleId === roleId) cache.delete(key);
+  }
 }
 
-async function loadRolePermissions(roleId: string): Promise<RolePermissions> {
+type RoleLookup = { id: string } | { key: string };
+
+async function loadRolePermissions(where: RoleLookup): Promise<RolePermissions> {
   const role = await prisma.role.findUnique({
-    where: { id: roleId },
+    where,
     select: {
       id: true,
       key: true,
@@ -67,7 +77,7 @@ async function loadRolePermissions(roleId: string): Promise<RolePermissions> {
 
   if (!role) {
     // A dangling roleId must fail closed, never open.
-    return { roleId, roleKey: "", isSystem: false, pages: new Set(), actions: new Set() };
+    return { roleId: "id" in where ? where.id : "", roleKey: "", isSystem: false, pages: new Set(), actions: new Set() };
   }
 
   const pages = new Set<Page>();
@@ -84,83 +94,54 @@ async function loadRolePermissions(roleId: string): Promise<RolePermissions> {
 export async function getRolePermissions(roleId: string | null | undefined): Promise<RolePermissions | null> {
   if (!roleId) return null;
 
-  const hit = cache.get(roleId);
+  return getPermissionsFor({ id: roleId });
+}
+
+async function getPermissionsFor(where: RoleLookup): Promise<RolePermissions> {
+  const cacheKey = "id" in where ? `id:${where.id}` : `key:${where.key}`;
+  const hit = cache.get(cacheKey);
   if (hit && hit.expiresAt > Date.now()) return hit.value;
 
-  const pending = inflight.get(roleId);
+  const pending = inflight.get(cacheKey);
   if (pending) return pending;
 
-  const promise = loadRolePermissions(roleId)
+  const promise = loadRolePermissions(where)
     .then((value) => {
-      cache.set(roleId, { value, expiresAt: Date.now() + PERMISSION_CACHE_TTL_MS });
+      if (inflight.get(cacheKey) === promise) {
+        cache.set(cacheKey, { value, expiresAt: Date.now() + PERMISSION_CACHE_TTL_MS });
+      }
       return value;
     })
-    .finally(() => inflight.delete(roleId));
+    .finally(() => {
+      if (inflight.get(cacheKey) === promise) inflight.delete(cacheKey);
+    });
 
-  inflight.set(roleId, promise);
+  inflight.set(cacheKey, promise);
   return promise;
 }
 
-/**
- * The static table, used when a user has no roleId yet (a row created before
- * RBAC shipped) or when the database is unreachable mid-migration. This keeps
- * the old behaviour intact rather than locking everyone out.
- */
-export function getFallbackPermissions(role: string | undefined): RolePermissions | null {
-  if (!role) return null;
-  const pages = ROLE_PERMISSIONS[role as Role];
-  if (!pages) return null;
-  const pageSet = new Set<Page>(pages);
-  const full = isFullAccessRole(role);
-  return {
-    roleId: "",
-    roleKey: role,
-    isSystem: full,
-    pages: pageSet,
-    actions: full
-      ? new Set(ALL_PAGES.flatMap((p) => ACTION_KEYS.map((a) => actionRef(p, a))))
-      : new Set([...pageSet].map((p) => actionRef(p, "view"))),
-  };
-}
-
 export interface ResolvedPermissions extends RolePermissions {
-  /** True when the answer came from the database rather than the static table. */
   fromDatabase: boolean;
 }
 
-/**
- * The single entry point used by the guards.
- *
- * When a roleId is present the database is authoritative, including when it
- * grants nothing — an empty grant means "deny", not "fall back to the old
- * table". Otherwise removing a permission in the matrix would appear to work in
- * the UI while the static table quietly kept granting it.
- *
- * The static table is used for the two cases where there is nothing to trust:
- *   • a user row created before RBAC shipped, so roleId is null
- *   • the Role row is missing (a deleted role, or a half-applied migration)
- */
+/** Read the saved matrix for both current role links and legacy built-in roles. */
 export async function resolvePermissions(input: {
   roleId?: string | null;
   role?: string | null;
 }): Promise<ResolvedPermissions | null> {
-  if (input.roleId) {
-    const fromDb = await getRolePermissions(input.roleId);
-    // roleKey is empty only when the Role row itself could not be read.
-    if (fromDb && fromDb.roleKey) return { ...fromDb, fromDatabase: true };
-  }
-
-  const fallback = getFallbackPermissions(input.role ?? undefined);
-  if (fallback) return { ...fallback, fromDatabase: false };
-
-  return null;
+  // Never replace an explicit, broken role link with a different role.
+  const fromDb = input.roleId
+    ? await getRolePermissions(input.roleId)
+    : input.role
+      ? await getPermissionsFor({ key: input.role })
+      : null;
+  return fromDb?.roleKey ? { ...fromDb, fromDatabase: true } : null;
 }
 
 export function canViewPage(perms: ResolvedPermissions | null, page: Page): boolean {
   if (!perms) return false;
-  // Only the general manager bypasses the matrix. Every other role — including
-  // the ones the seed fills with everything — is governed by what the roles
-  // page last saved, which is what makes the page actually work.
+  // Protected roles retain their existing access. Editable roles get exactly
+  // the pages and actions saved in the matrix.
   if (isIrreducibleRole(perms.roleKey)) return true;
   return perms.pages.has(page);
 }
@@ -175,11 +156,6 @@ export function canPerformAction(
   // No action means no page, so a hidden page cannot be acted on.
   if (!perms.pages.has(page)) return false;
 
-  if (!perms.fromDatabase) {
-    // Static-table fallback: preserve the pre-RBAC behaviour, where the only
-    // enforced dimension was the page.
-    return action === "view";
-  }
   return perms.actions.has(actionRef(page, action));
 }
 

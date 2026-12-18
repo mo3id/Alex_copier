@@ -28,7 +28,7 @@ function createMockTx() {
     expense: { deleteMany: vi.fn(), update: vi.fn(), create: vi.fn() },
     expenseCategory: { findUnique: vi.fn() },
     supplierPayment: { deleteMany: vi.fn(), update: vi.fn(), create: vi.fn() },
-    customerPayment: { deleteMany: vi.fn(), update: vi.fn(), create: vi.fn() },
+    customerPayment: { deleteMany: vi.fn(), update: vi.fn(), create: vi.fn(), findFirst: vi.fn() },
     customer: { update: vi.fn(), findUnique: vi.fn() },
     customerLedger: { upsert: vi.fn() },
     employeeAdvance: { findUnique: vi.fn(), update: vi.fn() },
@@ -240,12 +240,17 @@ describe("Task 2: Treasury voucher edit & soft delete", () => {
     tx.treasury.findUnique.mockResolvedValue({ id: "tr-1", currentBalance: 1400 });
     tx.treasuryTransaction.update.mockImplementation(async ({ data }) => ({ id: "tx-del", ...data }));
 
+    tx.customerPayment.findFirst.mockResolvedValue({ paymentDate: new Date("2026-04-30") });
+
     const deleted = await softDeleteTreasuryTransaction(tx as never, "tx-del", "user-1", "إدخال مكرر");
 
     expect(tx.customerPayment.deleteMany).toHaveBeenCalledWith({ where: { id: "cp-1" } });
+    expect(tx.customerPayment.findFirst).toHaveBeenCalledWith({
+      where: { customerId: "cust-1" }, orderBy: { paymentDate: "desc" }, select: { paymentDate: true },
+    });
     expect(tx.customer.update).toHaveBeenCalledWith({
       where: { id: "cust-1" },
-      data: { remainingDebt: { increment: 400 } },
+      data: { remainingDebt: { increment: 400 }, lastPaymentDate: new Date("2026-04-30") },
     });
     expect(tx.treasury.update).toHaveBeenCalledWith({
       where: { id: "tr-1" },
