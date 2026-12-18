@@ -308,12 +308,42 @@ export interface MachineNeedingInspection {
   customerLocation?: { name?: string } | null;
 }
 
+/**
+ * Which machines belong to a company.
+ *
+ * Machines are supposed to carry their company, but older rows never got one.
+ * Hiding them from a company report would read as "no machines need
+ * inspection", so the same rule the machines list uses applies here: a machine
+ * with no company counts for a company when its product, a contract of that
+ * company, or its owner's ledger places it there.
+ */
+function machineCompanyScope(companyId?: string | null) {
+  if (!companyId) return {};
+  return {
+    OR: [
+      { companyId },
+      {
+        AND: [
+          { companyId: null },
+          {
+            OR: [
+              { product: { companyId } },
+              { contracts: { some: { contract: { companyId } } } },
+              { currentOwner: { ledgers: { some: { companyId } } } },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
 export async function loadMachinesNeedingInspection(companyId?: string | null): Promise<MachineNeedingInspection[]> {
   // Two targeted queries instead of loading every machine with all of its
   // service requests and visits, then filtering in JavaScript.
   const [flagged, withOpenVisit] = await Promise.all([
     prisma.machine.findMany({
-      where: { currentStatus: "UNDER_INSPECTION", ...(companyId ? { companyId } : {}) },
+      where: { currentStatus: "UNDER_INSPECTION", ...machineCompanyScope(companyId) },
       select: {
         id: true,
         serialNumber: true,
@@ -323,7 +353,7 @@ export async function loadMachinesNeedingInspection(companyId?: string | null): 
       },
     }),
     prisma.machine.findMany({
-      where: { serviceRequests: { some: { status: { in: ["VISITED", "NOT_RESOLVED"] } } }, ...(companyId ? { companyId } : {}) },
+      where: { serviceRequests: { some: { status: { in: ["VISITED", "NOT_RESOLVED"] } } }, ...machineCompanyScope(companyId) },
       select: {
         id: true,
         serialNumber: true,
@@ -353,7 +383,7 @@ export async function loadExpiringWarranties(withinDays = 60, companyId?: string
   cutoff.setDate(cutoff.getDate() + withinDays);
 
   const machines = await prisma.machine.findMany({
-    where: { warranty: { endDate: { lte: cutoff } }, ...(companyId ? { companyId } : {}) },
+    where: { warranty: { endDate: { lte: cutoff } }, ...machineCompanyScope(companyId) },
     select: {
       id: true,
       serialNumber: true,
