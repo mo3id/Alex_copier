@@ -38,7 +38,14 @@ async function GET__raw(request: Request) {
             orderBy: { createdAt: "desc" },
           }),
       );
-      return NextResponse.json(companies);
+      // The data cache saves the database read; this header is what saves the
+      // request. Without it Next marks the response dynamic (the route reads
+      // cookies to authorise) and the browser refetches every time, so the
+      // saved read was invisible from outside. Private: the list depends on the
+      // reader's scope, so it must never be shared by an edge cache.
+      return NextResponse.json(companies, {
+        headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=60" },
+      });
     }
 
     // The companies screen shows each company's financial summary, so it asks

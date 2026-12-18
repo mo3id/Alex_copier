@@ -16,7 +16,7 @@ import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import FormModal from "@/components/FormModal";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import PrintMenu from "@/components/PrintMenu";
-import { DateTimeCell } from "@/components/DateTimeCell";
+import { DateOnlyCell } from "@/components/DateOnlyCell";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import SubmitButton from "@/components/SubmitButton";
@@ -785,8 +785,8 @@ export default function ContractsPage() {
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${contractTypeColors[c.contractType] || ""}`}>{TYPE_LABELS[c.contractType] || c.contractType}</span></td>
                     <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(c)] || ""}`}>{STATUS_LABELS[effectiveStatus(c)] || c.status}</span></td>
                     <td className="px-4 py-3 text-sm">{formatNumberAr(c.value)}</td>
-                    <td className="px-4 py-3 text-sm"><DateTimeCell value={c.startDate} /></td>
-                    <td className="px-4 py-3 text-sm"><DateTimeCell value={c.endDate} /></td>
+                    <td className="px-4 py-3 text-sm"><DateOnlyCell value={c.startDate} /></td>
+                    <td className="px-4 py-3 text-sm"><DateOnlyCell value={c.endDate} /></td>
                     <td className="px-4 py-3 text-sm text-center">{c.machines.length}</td>
                     <td className="px-4 py-3 text-sm">
                       <div className="flex flex-wrap gap-2">
@@ -838,11 +838,11 @@ export default function ContractsPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.startDate")}</label>
-                <p className="text-sm text-slate-900"><DateTimeCell value={viewingContract.startDate} /></p>
+                <p className="text-sm text-slate-900"><DateOnlyCell value={viewingContract.startDate} /></p>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.endDate")}</label>
-                <p className="text-sm text-slate-900"><DateTimeCell value={viewingContract.endDate} /></p>
+                <p className="text-sm text-slate-900"><DateOnlyCell value={viewingContract.endDate} /></p>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.value")}</label>

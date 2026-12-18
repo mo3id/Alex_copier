@@ -71,13 +71,18 @@ interface LinkableUser {
   linkedEngineerId: string | null;
 }
 
+/**
+ * The database has a create-time default for the three pay fields
+ * (`baseSalary 8000`, `transportAllowance 2000`, `commissionRate 25`). They are
+ * filled in here so the user sees what will be saved instead of finding a 2,000
+ * he never typed. Clearing a box on create now saves what the box says: zero.
+ */
+const PAY_DEFAULTS = { baseSalary: "8000", transportAllowance: "2000", commissionRate: "25" };
+
 const emptyForm = {
   name: "",
   phone: "",
-
-  baseSalary: "",
-  transportAllowance: "",
-  commissionRate: "",
+  ...PAY_DEFAULTS,
   areas: "",
   userId: "",
   accountPassword: "",
@@ -317,16 +322,18 @@ export default function EngineersPage() {
     // The pay fields are only sent when they were actually changed. On create
     // an empty box means the default; on edit an untouched box must leave the
     // stored value alone instead of overwriting it with that default.
-    const payFields: Array<[string, string, number | undefined, number]> = [
-      ["baseSalary", form.baseSalary, editingOriginal?.baseSalary, 8000],
-      ["transportAllowance", form.transportAllowance, editingOriginal?.transportAllowance, 2000],
-      ["commissionRate", form.commissionRate, editingOriginal?.commissionRate, 25],
+    const payFields: Array<[string, string, number | undefined]> = [
+      ["baseSalary", form.baseSalary, editingOriginal?.baseSalary],
+      ["transportAllowance", form.transportAllowance, editingOriginal?.transportAllowance],
+      ["commissionRate", form.commissionRate, editingOriginal?.commissionRate],
     ];
-    for (const [field, raw, original, fallback] of payFields) {
+    for (const [field, raw, original] of payFields) {
       if (editingId) {
         if (raw.trim() !== "" && Number(raw) !== original) body[field] = Number(raw);
       } else {
-        body[field] = raw.trim() !== "" ? Number(raw) : fallback;
+        // The box starts at the default, so an empty box is the user clearing
+        // it: save the zero he now sees, not the default he deleted.
+        body[field] = raw.trim() !== "" ? Number(raw) : 0;
       }
     }
     const res = await fetch(editingId ? `/api/engineers/${editingId}` : "/api/engineers", {

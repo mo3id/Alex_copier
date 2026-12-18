@@ -46,7 +46,12 @@ export default function ExpenseCategoriesPage() {
 
   const fetchData = async () => {
     try {
-      const [cRes, coRes] = await Promise.all([fetch("/api/expense-categories"), fetch("/api/companies")]);
+      // no-store on both: without it the browser serves its own copy of the
+      // list after a rename, so the save succeeded and the row kept the old name.
+      const [cRes, coRes] = await Promise.all([
+        fetch("/api/expense-categories", { cache: "no-store" }),
+        fetch("/api/companies", { cache: "no-store" }),
+      ]);
       if (cRes.status === 401 || coRes.status === 401) {
         signOut({ callbackUrl: "/login" });
         return;

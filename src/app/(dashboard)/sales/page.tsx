@@ -2,7 +2,7 @@
 
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
 import IntentLink from "@/components/IntentLink";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
@@ -527,19 +527,96 @@ export default function SalesPage() {
     }),
   });
 
+  /**
+   * One page of customers for the picker, searched on the server and scoped to
+   * the invoice's company. What comes back is merged into `customers`, which is
+   * how the selected row's balance is still available for the credit notice.
+   */
+  const searchCustomers = useCallback(
+    async (query: string, companyId?: string) => {
+      const params = new URLSearchParams({ fields: "id,name", limit: "50" });
+      if (query.trim()) params.set("q", query.trim());
+      if (companyId) params.set("company", companyId);
+      const res = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store" });
+      if (!res.ok) return [];
+      const rows = await res.json().catch(() => []);
+      if (!Array.isArray(rows)) return [];
+      setCustomers((current) => {
+        const byId = new Map(current.map((row) => [row.id, row]));
+        for (const row of rows as { id: string; name: string }[]) byId.set(row.id, { ...byId.get(row.id), ...row } as (typeof current)[number]);
+        return [...byId.values()];
+      });
+      return (rows as { id: string; name: string }[]).map((row) => ({ value: row.id, label: row.name }));
+    },
+    [],
+  );
+
+  /**
+   * The picker only knows a name. The credit notice above the form needs the
+   * customer's remaining balance, so it is read for the one customer the user
+   * picked instead of for the whole table.
+   */
+  const loadCustomerBalance = useCallback(async (customerId: string) => {
+    if (!customerId) return;
+    const res = await fetch(`/api/customers/${customerId}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const row = (await res.json().catch(() => null)) as
+      | { id?: string; name?: string; remainingDebt?: number | null }
+      | null;
+    if (!row?.id) return;
+    setCustomers((current) => {
+      const byId = new Map(current.map((entry) => [entry.id, entry]));
+      const existing = byId.get(row.id!);
+      byId.set(row.id!, {
+        ...(existing ?? ({ id: row.id!, name: row.name ?? "" } as (typeof current)[number])),
+        remainingDebt: row.remainingDebt ?? 0,
+      } as (typeof current)[number]);
+      return [...byId.values()];
+    });
+  }, []);
+
+  // The two lists the dialogs need and the table does not. Loaded on first use,
+  // then kept: the dialog opens instantly the second time.
+  const dialogsOpen = showForm || showInterForm;
+  useEffect(() => {
+    if (!dialogsOpen) return;
+    let cancelled = false;
+    if (engineers.length === 0) {
+      fetch("/api/engineers/options", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((rows) => {
+          if (!cancelled && Array.isArray(rows)) setEngineers(rows);
+        })
+        .catch(() => undefined);
+    }
+    if (treasuries.length === 0) {
+      fetch("/api/treasury?includeShared=true", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((rows) => {
+          if (!cancelled && Array.isArray(rows)) setTreasuries(rows);
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [dialogsOpen, engineers.length, treasuries.length]);
+
   const fetchData = async () => {
     try {
-      const [sRes, cRes, coRes, eRes, inventoryRes, catRes, vatRes, treasuryRes] = await Promise.all([
+      // Only what the list itself renders. The customers are searched by the
+      // picker (225 KB for 2,507 rows went into a dropdown that shows one name),
+      // and the engineers and the treasuries are read when a dialog that needs
+      // them opens: the table never shows either, and all three were part of the
+      // eight requests the screen waited on before it could paint.
+      const [sRes, coRes, inventoryRes, catRes, vatRes] = await Promise.all([
         fetch(customerFilter ? `/api/sales?customer=${encodeURIComponent(customerFilter)}` : "/api/sales", { cache: "no-store" }),
-        fetch("/api/customers?fields=id,name", { cache: "no-store" }),
         fetch("/api/companies", { cache: "no-store" }),
-        fetch("/api/engineers/options", { cache: "no-store" }),
         // Stock figures only: the screen reads productId, quantity and the
         // warehouse's company, and nothing else from these rows.
         fetch("/api/inventory?catalog=true&compactStock=1", { cache: "no-store" }),
         fetch("/api/sales-categories", { cache: "no-store" }),
         fetch("/api/settings/vat", { cache: "no-store" }),
-        fetch("/api/treasury?includeShared=true", { cache: "no-store" })
       ]);
       if (!sRes.ok) {
         // A 500 still parses as JSON: check the response or a broken
@@ -549,21 +626,17 @@ export default function SalesPage() {
         return;
       }
       const ordersData = await sRes.json();
-      const customersData = await cRes.json();
       const companiesData = await coRes.json();
-      const engineersData = await eRes.json().catch(() => []);
       const inventoryData = await inventoryRes.json().catch(() => ({}));
       const catsData = await catRes.json().catch(() => []);
       const vatData = await vatRes.json().catch(() => ({}));
-      const treasuryData = await treasuryRes.json().catch(() => []);
       if (typeof vatData?.defaultVatRate === "number" && Number.isFinite(vatData.defaultVatRate)) {
         setDefaultVatRate(vatData.defaultVatRate);
       }
-      setTreasuries(Array.isArray(treasuryData) ? treasuryData : []);
       setOrders(Array.isArray(ordersData) ? ordersData : []);
-      setCustomers(Array.isArray(customersData) ? customersData : []);
+      // `customers` is no longer filled from the page load: it only holds the
+      // rows the picker has actually seen, merged as its searches come back.
       setCompanies(Array.isArray(companiesData) ? companiesData : []);
-      setEngineers(Array.isArray(engineersData) ? engineersData : []);
       setSalesCategories(Array.isArray(catsData) ? catsData : []);
       const catalogProducts = Array.isArray(inventoryData.products) ? inventoryData.products : [];
       setProducts(catalogProducts);
@@ -1306,11 +1379,16 @@ export default function SalesPage() {
             <SelectWithAdd
               label={t("sales.customer")}
               value={form.customerId}
-              onChange={(v) => setForm({ ...form, customerId: v })}
+              onChange={(v) => {
+                setForm({ ...form, customerId: v });
+                void loadCustomerBalance(v);
+              }}
               options={(form.companyId
                 ? customersForCompany(customers, form.companyId)
                 : customers
               ).map((c) => ({ value: c.id, label: c.name }))}
+              remoteSearch={(query) => searchCustomers(query, form.companyId || undefined)}
+              valueLabel={customers.find((c) => c.id === form.customerId)?.name}
               placeholder={t("sales.selectCustomer")}
               required
               quickAddDefaults={{ companyId: form.companyId }}
@@ -1708,6 +1786,8 @@ export default function SalesPage() {
               value={interForm.customerId}
               onChange={(v) => setInterForm({ ...interForm, customerId: v })}
               options={customers.map((c) => ({ value: c.id, label: c.name }))}
+              remoteSearch={(query) => searchCustomers(query, interForm.fromCompanyId || undefined)}
+              valueLabel={customers.find((c) => c.id === interForm.customerId)?.name}
               placeholder={t("sales.selectCustomer")}
               required
               quickAddTitle="إضافة عميل جديد"
