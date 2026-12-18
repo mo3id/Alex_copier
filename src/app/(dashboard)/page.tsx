@@ -219,24 +219,28 @@ export default function Dashboard() {
           key: "openRequests",
           value: data.kpis.openRequests,
           href: "/service-requests?scope=open",
+          page: "serviceRequests" as const,
           color: "bg-blue-500",
         },
         {
           key: "urgentRequests",
           value: data.kpis.urgentRequests,
           href: "/service-requests?scope=urgent",
+          page: "serviceRequests" as const,
           color: "bg-red-500",
         },
         {
           key: "visitsThisMonth",
           value: data.kpis.visitsThisMonth,
           href: "/service-requests?scope=month",
+          page: "serviceRequests" as const,
           color: "bg-cyan-500",
         },
         {
           key: "unassignedRequests",
           value: data.kpis.unassignedRequests,
           href: "/service-requests?scope=unassigned",
+          page: "serviceRequests" as const,
           color: "bg-amber-500",
         },
       ]
@@ -245,36 +249,42 @@ export default function Dashboard() {
           key: "openRequests",
           value: data.kpis.openRequests,
           href: "/service-requests?scope=open",
+          page: "serviceRequests" as const,
           color: "bg-blue-500",
         },
         {
           key: "urgentRequests",
           value: data.kpis.urgentRequests,
           href: "/service-requests?scope=urgent",
+          page: "serviceRequests" as const,
           color: "bg-red-500",
         },
         {
           key: "unassignedRequests",
           value: data.kpis.unassignedRequests,
           href: "/service-requests?scope=unassigned",
+          page: "serviceRequests" as const,
           color: "bg-amber-500",
         },
         {
           key: "visitsThisMonth",
           value: data.kpis.visitsThisMonth,
           href: "/service-requests?scope=month",
+          page: "serviceRequests" as const,
           color: "bg-cyan-500",
         },
         {
           key: "activeContracts",
           value: data.kpis.activeContracts,
           href: "/contracts?filter=active",
+          page: "contracts" as const,
           color: "bg-purple-500",
         },
         {
           key: "machinesInService",
           value: data.kpis.machinesInService,
           href: "/machines?status=service",
+          page: "machines" as const,
           color: "bg-orange-500",
         },
         // Returns were missing from every dashboard figure: an approved return
@@ -286,6 +296,7 @@ export default function Dashboard() {
                 key: "returnsTotal",
                 value: data.kpis.returnsTotal,
                 href: "/returns",
+          page: "returns" as const,
                 color: "bg-rose-500",
               },
             ]
@@ -322,7 +333,12 @@ export default function Dashboard() {
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
-        {kpis.map((kpi) => (
+        {kpis
+          // A card is a link to a page, so it is offered only to a role that can
+          // open that page. The employee role was handed /returns and
+          // /machines?status=service, and both answered /unauthorized.
+          .filter((kpi) => !kpi.page || can(kpi.page))
+          .map((kpi) => (
           <IntentLink
             key={kpi.key}
             href={kpi.href}
@@ -338,7 +354,7 @@ export default function Dashboard() {
               <span className="text-lg font-bold whitespace-nowrap tabular-nums sm:text-2xl">{fmt(kpi.value)}</span>
             </div>
           </IntentLink>
-        ))}
+          ))}
       </div>
 
       {data.alerts.length > 0 && (
