@@ -920,12 +920,23 @@ export default function TreasuryPage() {
 
   const handleDeleteTreasury = async (tr: TreasuryItem) => {
     const txCount = tr._count?.transactions ?? 0;
+    // The server refuses to delete a treasury that still has live vouchers, so
+    // the dialog must not promise to delete it "with its movements": that asked
+    // for something the system never does, and the refusal arrived as a toast
+    // that was easy to miss.
+    if (txCount > 0) {
+      await confirmAction({
+        title: "الخزينة فيها حركات — مش هتتحذف دلوقتي",
+        message: `الخزينة "${tr.name}" فيها ${txCount} حركة سارية. النظام ما بيحذفش خزينة فيها حركات: اعكس السندات أو احذفها الأول من حركات الخزينة، وبعدها احذف الخزينة.`,
+        confirmLabel: "تمام",
+        cancelLabel: "تمام",
+      });
+      return;
+    }
+
     const confirmed = await confirmAction({
       title: "حذف الخزينة",
-      message:
-        txCount > 0
-          ? `الخزينة "${tr.name}" تحتوي على ${txCount} حركة مسجلة. هل تريد حذفها نهائياً مع حركاتها (وضع الاختبار)؟`
-          : `هل أنت متأكد من حذف الخزينة "${tr.name}"؟`,
+      message: `هل أنت متأكد من حذف الخزينة "${tr.name}"؟`,
       confirmLabel: "حذف",
     });
     if (!confirmed) return;
