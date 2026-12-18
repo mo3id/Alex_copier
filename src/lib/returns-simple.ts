@@ -201,6 +201,11 @@ export async function reverseSimpleReturnEffects(
   ret: SimpleReturnEffects,
   actorId: string,
 ): Promise<void> {
+  // The return's ledger entry goes with the return. A rejected or deleted
+  // return used to leave its entry posted, so the credit note stayed on the
+  // books after the goods came back in.
+  await tx.journalEntry.deleteMany({ where: { referenceType: "RETURN", referenceId: ret.id } });
+
   if (!ret.warehouseId) return;
   const isSale = ret.type === "SALE_RETURN";
   const ref = `${SIMPLE_RETURN_REF_PREFIX}${ret.id}`;

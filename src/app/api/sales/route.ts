@@ -510,6 +510,25 @@ async function POST__raw(request: Request) {
         if (taxAmount > 0) {
           lines.push({ accountId: await resolveAccountId(tx, companyId, "VAT_OUTPUT"), credit: taxAmount });
         }
+
+        // Cost of goods sold: the invoice takes the stock out of the warehouse,
+        // so the cost of what left has to leave the inventory account too.
+        const costRows = await tx.product.findMany({
+          where: { id: { in: items.map((it: { productId: string }) => it.productId) } },
+          select: { id: true, purchasePrice: true },
+        });
+        const costById = new Map(costRows.map((row) => [row.id, Number(row.purchasePrice ?? 0)]));
+        const cogsTotal = Math.round(
+          items.reduce(
+            (sum: number, it: { productId: string; quantity: number }) =>
+              sum + (costById.get(it.productId) ?? 0) * Number(it.quantity ?? 0),
+            0,
+          ) * 100,
+        ) / 100;
+        if (cogsTotal > 0) {
+          lines.push({ accountId: await resolveAccountId(tx, companyId, "COGS"), debit: cogsTotal });
+          lines.push({ accountId: await resolveAccountId(tx, companyId, "INVENTORY"), credit: cogsTotal });
+        }
         await postJournalEntry(tx, {
           companyId,
           date: new Date(raw.orderDate),
