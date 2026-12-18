@@ -44,13 +44,17 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   { code: "2002", name: "مستحقات العاملين / الرواتب الدائنة", accountType: "LIABILITY", hrField: "salariesPayableAccountId" },
   { code: "2003", name: "التأمينات الاجتماعية", accountType: "LIABILITY", hrField: "socialInsuranceAccountId" },
   { code: "2004", name: "مصلحة الضرائب / كسب العمل", accountType: "LIABILITY", hrField: "taxAuthorityAccountId" },
-  { code: "5001", name: "مصروف الرواتب والأجور", accountType: "EXPENSE", hrField: "payrollExpenseAccountId" },
+  // 5001 is cost of goods sold in every company that already trades, and 5002
+  // is their admin expenses. Payroll gets its own 5101, which is where the
+  // three companies keep it too.
+  { code: "5001", name: "تكلفة البضاعة المباعة", accountType: "EXPENSE", accountingRole: "COGS" },
   // The sales side: a sale needs a receivable, revenue and the output VAT it
   // collects, so every flow can post an entry without a hardcoded code.
   { code: "1100", name: "العملاء / المدينون", accountType: "ASSET", accountingRole: "CUSTOMER_RECEIVABLE" },
   { code: "4001", name: "إيرادات المبيعات", accountType: "REVENUE", accountingRole: "SALES_REVENUE" },
   { code: "2101", name: "ضريبة المبيعات المستحقة", accountType: "LIABILITY", accountingRole: "VAT_OUTPUT" },
-  { code: "5002", name: "تكلفة المبيعات", accountType: "EXPENSE", accountingRole: "COGS" },
+  { code: "5002", name: "مصاريف إدارية", accountType: "EXPENSE" },
+  { code: "5101", name: "مصروف الرواتب والأجور والبدلات", accountType: "EXPENSE", hrField: "payrollExpenseAccountId" },
 ];
 
 export interface SeedResult {
@@ -125,7 +129,7 @@ export async function ensureStandardAccounts(companyId: string): Promise<SeedRes
     { role: "SALES_REVENUE", code: "4001" },
     { role: "VAT_OUTPUT", code: "2101" },
     { role: "INVENTORY", code: "1200" },
-    { role: "COGS", code: "5002" },
+    { role: "COGS", code: "5001" },
     { role: "CASH", code: "1001" },
   ];
   for (const { role, code } of roleCodes) {
