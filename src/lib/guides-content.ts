@@ -201,8 +201,8 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         screens: ["الخزينة", "العملاء", "الموردون", "الموظفون", "المستثمرون", "العقود", "المصروفات"],
         steps: [
           "افتح «الخزينة» واختر الشركة والخزينة، ثم اضغط «إذن صرف» أو «إذن استلام».",
-          "إذن الصرف يعرض 6 اختيارات: مورد، عميل، موظف (راتب/سلفة/قرض)، مستثمر، مصروف، وصرف عام من الخزينة (أخرى).",
-          "إذن الاستلام يعرض 6 اختيارات: عميل، مورد، مستثمر، عقد صيانة، عقد إيجار، أخرى.",
+          "إذن الصرف يعرض ٦ اختيارات: مورد، عميل، موظف (راتب/سلفة/قرض)، مستثمر، مصروف، وصرف عام من الخزينة (أخرى).",
+          "إذن الاستلام يعرض ٦ اختيارات: عميل، مورد، مستثمر، عقد صيانة، عقد إيجار، أخرى.",
           "اختر الموظف ثم نوع الدفعة: الراتب يسجل حركة خزينة فقط؛ السلفة والقرض يُنشآن ويُصرفان مباشرة دون انتظار أي موافقة مسبقة، ويظهران فوراً في الرواتب.",
           "في القرض يمكنك إدخال المبلغ وعدد الأقساط وتاريخ أول قسط مباشرة، أو اختيار قرض قديم مسجل مسبقاً إن وجد.",
           "عند اختيار عقد صيانة أو إيجار اختر العقد؛ المبلغ المسموح لا يتجاوز المتبقي على العقد.",
@@ -936,8 +936,8 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         screens: ["Treasury", "Customers", "Suppliers", "Employees", "Investors", "Contracts", "Expenses"],
         steps: [
           "Open Treasury, choose the company and treasury, then click Receipt or Payment.",
-          "Payment shows 6 choices: supplier, customer, employee (salary/advance/loan), investor, expense, and a general payment from the treasury (other).",
-          "Receipt shows 6 choices: customer, supplier, investor, maintenance contract, rental contract, other.",
+          "Payment shows six choices: supplier, customer, employee (salary/advance/loan), investor, expense, and a general payment from the treasury (other).",
+          "Receipt shows six choices: customer, supplier, investor, maintenance contract, rental contract, other.",
           "For employees, pick the employee and payment kind. Salary creates only the treasury entry; advance and loan are created and disbursed immediately without any approval workflow.",
           "Loan installment counts and start dates can be entered directly (or linked to a legacy undisbursed loan if any exist).",
           "Selecting a maintenance or rental contract limits the amount to the remaining contract balance.",

@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKETS } from "./hr-settings-service";
 import { PayrollItemFlag } from "@/generated/prisma/client";
 import { canLockPayrollRun } from "@/lib/payroll-status";
+import { formatNumberAr } from "@/lib/format-number";
 
 export interface CalculatePayrollOptions {
   companyId: string;
@@ -403,7 +404,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
       ) / 100;
       netSalary = Math.round((grossSalary - totalDeductions) * 100) / 100;
       if (deferredAdvanceAmount > 0) {
-        warnings.push(`تم ترحيل ${deferredAdvanceAmount.toLocaleString("en-US")} ج.م من السلف للشهر التالي حتى لا يصبح صافي الراتب سالباً`);
+        warnings.push(`تم ترحيل ${formatNumberAr(deferredAdvanceAmount)} ج.م من السلف للشهر التالي حتى لا يصبح صافي الراتب سالباً`);
       }
     }
     if (advancesAmount > 0) {

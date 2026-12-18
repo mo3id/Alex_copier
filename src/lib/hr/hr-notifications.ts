@@ -4,6 +4,7 @@
  */
 import { createNotificationsForUsers } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { formatNumberAr } from "@/lib/format-number";
 
 /**
  * Get user IDs for HR managers and general managers.
@@ -154,7 +155,7 @@ export async function notifyAdvanceApproved(event: {
     if (!event.employeeUserId) return [];
     return createNotificationsForUsers([event.employeeUserId], {
       title: "تمت الموافقة على طلب السلفة",
-      message: `تمت الموافقة على سلفة بمبلغ ${event.amount.toLocaleString("en-US")} جنيه.`,
+      message: `تمت الموافقة على سلفة بمبلغ ${formatNumberAr(event.amount)} جنيه.`,
       type: "ADVANCE_APPROVED",
       category: "PAYROLL",
       entityType: "EmployeeAdvance",

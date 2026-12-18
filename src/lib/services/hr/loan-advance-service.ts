@@ -19,6 +19,7 @@ import {
   postTreasuryTransaction,
   reverseTreasuryTransaction,
 } from "@/lib/treasury";
+import { formatNumberAr } from "@/lib/format-number";
 
 export { calculateInstallments };
 
@@ -228,7 +229,7 @@ export async function requestAdvance(input: RequestAdvanceInput) {
 
       if (schedulePlan.excessAmount > 0) {
         warnings.push(
-          `لقد تجاوزت الراتب. المبلغ الزائد ${schedulePlan.excessAmount.toLocaleString("en-US")} ج.م سيتم خصمه من راتب الشهر التالي`
+          `لقد تجاوزت الراتب. المبلغ الزائد ${formatNumberAr(schedulePlan.excessAmount)} ج.م سيتم خصمه من راتب الشهر التالي`
         );
       }
       if (schedulePlan.carryOverMonths > 0) {

@@ -8,6 +8,7 @@ import {
   getServiceManagementRecipients,
   getContractRecipients,
 } from "@/lib/notification-recipients";
+import { formatNumberAr } from "@/lib/format-number";
 
 export type NotificationPriority = "LOW" | "NORMAL" | "HIGH" | "CRITICAL";
 export type NotificationCategory =
@@ -363,7 +364,7 @@ export async function notifySettlementPendingVerification(event: {
     const recipients = await getFinanceVerificationRecipients(event.actorId);
     return createNotificationsForUsers(recipients, {
       title: "يوجد تحصيل جديد بانتظار المراجعة",
-      message: `التسوية ${event.settlementNumber} بمبلغ ${event.amount.toLocaleString("en-US")} جنيه أضافها ${event.collectorName ?? "أحد المستخدمين"} وتنتظر التحقق.`,
+      message: `التسوية ${event.settlementNumber} بمبلغ ${formatNumberAr(event.amount)} جنيه أضافها ${event.collectorName ?? "أحد المستخدمين"} وتنتظر التحقق.`,
       type: "PAYMENT_PENDING",
       category: "PAYMENT",
       entityType: "Settlement",

@@ -1549,7 +1549,7 @@ export default function CustomersPage() {
 
       <GuardedDeleteDialog
         open={Boolean(deletePaymentTarget)}
-        title={`حذف دفعة ${deletePaymentTarget ? `بمبلغ ${deletePaymentTarget.payment.amount.toLocaleString("en-US")} ج.م` : ""}`}
+        title={`حذف دفعة ${deletePaymentTarget ? `بمبلغ ${formatNumberAr(deletePaymentTarget.payment.amount)} ج.م` : ""}`}
         subject={deletePaymentTarget ? `${deletePaymentTarget.customer.name} — ${new Date(deletePaymentTarget.payment.paymentDate).toLocaleDateString("en-GB")}` : undefined}
         consequences={[
           "الدفعة هتتشال من سجل دفعات العميل.",

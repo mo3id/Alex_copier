@@ -18,6 +18,7 @@ import type {
   TreasuryVoucherType,
 } from "@/generated/prisma/client";
 import { formatEgyptDateISO, parseEgyptDateTimeLocal } from "@/lib/datetime";
+import { formatNumberAr } from "@/lib/format-number";
 
 const PARTY_TYPES = [
   "CUSTOMER",
@@ -376,7 +377,7 @@ async function POST__raw(request: Request) {
         ]);
         const refundableCredit = Math.max(0, Math.round((Number(spAgg?._sum?.amount ?? 0) - Number(poAgg?._sum?.total ?? 0)) * 100) / 100);
         if (txAmount > refundableCredit + 0.005) {
-          const msg = `مبلغ الاسترداد (${txAmount.toLocaleString("en-US")} ج.م) يتجاوز الرصيد القابل للاسترداد من المورد (${refundableCredit.toLocaleString("en-US")} ج.م). هل تريد المتابعة؟`;
+          const msg = `مبلغ الاسترداد (${formatNumberAr(txAmount)} ج.م) يتجاوز الرصيد القابل للاسترداد من المورد (${formatNumberAr(refundableCredit)} ج.م). هل تريد المتابعة؟`;
           return NextResponse.json({ error: msg, code: "SUPPLIER_REFUND_CONFIRM_REQUIRED", warnings: [msg] }, { status: 409 });
         }
       }
@@ -386,7 +387,7 @@ async function POST__raw(request: Request) {
         if (cust) {
           const currentDebt = Math.max(0, Number(cust.remainingDebt || 0));
           if (txAmount > currentDebt + 0.005) {
-            const msg = `المبلغ المحصل (${txAmount.toLocaleString("en-US")} ج.م) أكبر من مديونية العميل (${currentDebt.toLocaleString("en-US")} ج.م). هل تريد المتابعة وتسجيل الزيادة كرصيد دائن للعميل؟`;
+            const msg = `المبلغ المحصل (${formatNumberAr(txAmount)} ج.م) أكبر من مديونية العميل (${formatNumberAr(currentDebt)} ج.م). هل تريد المتابعة وتسجيل الزيادة كرصيد دائن للعميل؟`;
             return NextResponse.json({ error: msg, code: "OVER_DEBT_CONFIRM_REQUIRED", warnings: [msg] }, { status: 409 });
           }
         }
