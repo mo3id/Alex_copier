@@ -27,7 +27,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
-import { NO_COMPANY_TAB, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
+import { NO_COMPANY_TAB, UNALLOCATED_TAB, balanceForCompanyTab, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
@@ -1346,18 +1346,28 @@ export default function CustomersPage() {
                     )}
                     {canViewDebts && (
                     <td className="px-4 py-3 text-sm">
-                      {safeNum(customer.remainingDebt) !== 0 ? (
-                        <span className={`inline-flex items-center gap-1.5 ${safeNum(customer.remainingDebt) > 0 ? "font-semibold text-red-600" : "font-semibold text-green-600"}`}>
-                          {safeNum(customer.remainingDebt) > 0 ? (
-                            <>{safeNum(customer.remainingDebt).toLocaleString("ar-EG")} ج.م</>
-                          ) : (
-                            <>
-                              <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">{t("customers.underAccount")}</span>
-                              {Math.abs(safeNum(customer.remainingDebt)).toLocaleString("ar-EG")} ج.م
-                            </>
-                          )}
-                        </span>
-                      ) : "—"}
+                      {(() => {
+                        // On a company tab the figure is that company's balance,
+                        // not the customer's total across companies he is in.
+                        const scoped = Boolean(companyTab) && companyTab !== NO_COMPANY_TAB && companyTab !== UNALLOCATED_TAB;
+                        const balance = scoped ? balanceForCompanyTab(customer, companyTab) : safeNum(customer.remainingDebt);
+                        if (balance === 0) return "—";
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1.5 ${balance > 0 ? "font-semibold text-red-600" : "font-semibold text-green-600"}`}
+                            title={scoped ? `رصيد العميل في شركة «${companyName(companyTab)}»` : "إجمالي رصيد العميل في كل الشركات"}
+                          >
+                            {balance > 0 ? (
+                              <>{balance.toLocaleString("ar-EG")} ج.م</>
+                            ) : (
+                              <>
+                                <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">{t("customers.underAccount")}</span>
+                                {Math.abs(balance).toLocaleString("ar-EG")} ج.م
+                              </>
+                            )}
+                          </span>
+                        );
+                      })()}
                     </td>
                     )}
                     <td className="px-4 py-3 text-sm">

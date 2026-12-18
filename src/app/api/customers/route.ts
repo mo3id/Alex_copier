@@ -192,7 +192,7 @@ async function GET__raw(request?: Request) {
             select: {
               id: true, name: true, phone: true, email: true, city: true, governorate: true,
               customerType: true, isActive: true, engineer: { select: { name: true } },
-              lastPaymentDate: true, ledgers: { select: { companyId: true } },
+              lastPaymentDate: true, ledgers: { select: { companyId: true, balance: true } },
               creditLimit: canViewDebts, totalDebt: canViewDebts, remainingDebt: canViewDebts,
             },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -203,6 +203,7 @@ async function GET__raw(request?: Request) {
         const rows = items.map(({ ledgers, ...customer }) => ({
           ...customer,
           companyIds: [...new Set((ledgers ?? []).map((ledger) => ledger.companyId).filter(Boolean))],
+          ledgers: ledgers ?? [],
         }));
         return NextResponse.json({ items: rows, total, page, pageSize });
       }
@@ -214,7 +215,9 @@ async function GET__raw(request?: Request) {
             ...CUSTOMER_LIST_SELECT,
             // Which companies the row belongs to is small and the table shows it;
             // the balances behind it stay in the detail call.
-            ledgers: { select: { companyId: true } },
+            // The balance per company travels with the row: the table shows the
+            // reader's company figure, not a total across companies he cannot see.
+            ledgers: { select: { companyId: true, balance: true } },
             ...(wantsLedgers ? {} : {}),
             ...(wantsPayments ? { payments: { orderBy: { paymentDate: "desc" }, take: 1 } } : {}),
           },
@@ -260,7 +263,9 @@ async function GET__raw(request?: Request) {
         void _e;
         // A flat list of company ids instead of the ledger rows they come from.
         const companyIds = [...new Set((_l ?? []).map((ledger) => ledger.companyId).filter((id): id is string => Boolean(id)))];
-        const withCompanies = { ...rest, companyIds };
+        // The per-company balances travel too: the table shows the reader's
+        // company figure instead of a total across companies he cannot see.
+        const withCompanies = { ...rest, companyIds, ledgers: _l ?? [] };
         if (!canViewDebts) {
           const { remainingDebt: _r, totalDebt: _d, creditLimit: _c, ...withoutDebt } = withCompanies as Record<string, unknown> & {
             remainingDebt?: unknown;

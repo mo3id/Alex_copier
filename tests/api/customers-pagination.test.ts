@@ -68,12 +68,13 @@ describe("customers list — server-side paging", () => {
     const args = db.customer.findMany.mock.calls[0][0];
     expect(args.skip).toBe(25);
     expect(args.take).toBe(25);
-    // The ledger rows themselves stay in the detail call; the list only gets the
-    // company ids it needs for the row's company names.
-    expect(args.select.ledgers).toEqual({ select: { companyId: true } });
+    // The row carries the company ids for its chips and each company's ledger
+    // balance, so the table can show the reader's company figure rather than a
+    // total across companies. The rest of the customer detail stays out.
+    expect(args.select.ledgers).toEqual({ select: { companyId: true, balance: true } });
     expect(args.select.payments).toBeUndefined();
-    expect("ledgers" in (body.items[0] as Record<string, unknown>)).toBe(false);
     expect((body.items[0] as { companyIds?: string[] }).companyIds).toEqual([]);
+    expect((body.items[0] as { ledgers?: unknown[] }).ledgers).toEqual([]);
   });
 
   it("allows bounded larger export pages without dropping company filtering or debt permissions", async () => {
@@ -88,7 +89,8 @@ describe("customers list — server-side paging", () => {
     expect(data.items[0]).not.toHaveProperty("remainingDebt");
     expect(data.items[0]).not.toHaveProperty("statementToken");
     expect(data.items[0].companyIds).toEqual(["co1"]);
-    expect(data.items[0]).not.toHaveProperty("ledgers");
+    // The balances per company come with the row now; nothing else does.
+    expect(data.items[0].ledgers).toEqual([{ companyId: "co1" }]);
     expect(data.items[0].lastPaymentDate).toBeNull();
     const args = db.customer.findMany.mock.calls[0][0];
     expect(args.take).toBe(1000);
