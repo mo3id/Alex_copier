@@ -791,6 +791,13 @@ export default function ComprehensivePayrollPage() {
 
   const handleCalculatePayroll = async (e: React.FormEvent) => {
     e.preventDefault();
+    // A blank company used to fall back to the actor's home company on the
+    // server, so a run could land on a real company while the screen said
+    // "all available companies". When the user can pick, they must pick.
+    if (companyOptions.length > 1 && !calcCompanyId) {
+      toastError("اختر الشركة المطلوب احتساب كشفها");
+      return;
+    }
     if (calcScopeType !== "MONTHLY" && !calcScopeId) {
       toastError(calcScopeType === "DEPT" ? "اختر القسم المطلوب" : "اختر الموظف المطلوب");
       return;
@@ -811,7 +818,7 @@ export default function ComprehensivePayrollPage() {
     const chosenCompany = companyOptions.find((c) => c.id === calcCompanyId);
     const companyText = chosenCompany
       ? ` في شركة «${chosenCompany.nameAr || chosenCompany.name}»`
-      : " في كل الشركات المتاحة";
+      : "";
     const ok = await confirmAction({
       title: unfinished ? "تحذير: الشهر لم ينته بعد" : "تأكيد احتساب كشف الرواتب",
       message: unfinished
@@ -2857,13 +2864,13 @@ export default function ComprehensivePayrollPage() {
           <div className="space-y-3">
             {companyOptions.length > 1 && (
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">الشركة</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">الشركة *</label>
                 <select
                   value={calcCompanyId}
                   onChange={(e) => setCalcCompanyId(e.target.value)}
                   className="w-full border rounded-lg p-2.5 text-sm"
                 >
-                  <option value="">-- حسب الموظف المختار --</option>
+                  <option value="">-- اختر الشركة --</option>
                   {companyOptions.map((c) => (
                     <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
                   ))}
