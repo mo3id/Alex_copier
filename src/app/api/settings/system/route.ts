@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth-helpers";
-import { FULL_ACCESS_ROLES, type Role } from "@/lib/permissions";
+import { requireAction, requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import {
   getBackgroundTasksEnabled,
   isBackgroundTasksEnabledByEnv,
@@ -12,9 +11,16 @@ import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 
 export async function GET() {
-  const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
-  if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  // The screen guard is the permission matrix, not the role list: a role whose
+  // settings page was taken away must not read the system settings either.
+  const user = await requirePageAccess("settings");
+  if (!user) {
+    const authed = await requireAuth();
+    return NextResponse.json(
+      { error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+      { status: authed ? 403 : 401 },
+    );
+  }
   const [notificationsEnabled, backgroundTasksEnabled, defaultVatRate] = await Promise.all([
     getNotificationsEnabled(),
     getBackgroundTasksEnabled(),
@@ -30,9 +36,15 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "انتهت جلستك أو لم تسجل الدخول. سجل الدخول ثم أعد المحاولة.", code: "UNAUTHORIZED" }, { status: 401 });
-  if (!FULL_ACCESS_ROLES.includes(user.role as Role)) return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  // Writing a global setting is the settings screen's edit action.
+  const user = await requireAction("settings", "edit");
+  if (!user) {
+    const authed = await requireAuth();
+    return NextResponse.json(
+      { error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: authed ? "FORBIDDEN" : "UNAUTHORIZED" },
+      { status: authed ? 403 : 401 },
+    );
+  }
   const body = await request.json().catch(() => ({}));
   // A misspelt setting used to fall through to "send at least one setting",
   // which says nothing about the field that was actually wrong.
