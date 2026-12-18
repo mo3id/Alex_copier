@@ -298,6 +298,28 @@ async function DELETE__raw(
       );
     }
 
+    // A customer with money on his card and nothing else holding him is a
+    // write-off, so the screen must say so before it happens.
+    const balanceRow = await prisma.customer.findUnique({
+      where: { id },
+      select: { remainingDebt: true, totalDebt: true, name: true },
+    });
+    const owed = Number(balanceRow?.remainingDebt ?? 0);
+    if (Math.abs(owed) > 0.005) {
+      const confirmed = new URL(request.url).searchParams.get("confirmBalance") === "1";
+      if (!confirmed) {
+        return NextResponse.json(
+          {
+            error: `العميل «${balanceRow?.name ?? ""}» عليه رصيد ${owed.toFixed(2)} ج.م. لو كمّلت هنحذف العميل ورصيده ده هيتشال من الكشف نهائيًا — مفيش فاتورة أو سند بيرجع.`,
+            code: "CUSTOMER_HAS_BALANCE",
+            needsConfirmation: true,
+            remainingDebt: Math.round(owed * 100) / 100,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
     await prisma.$transaction(async (tx) => {
       if (allVouchers.length > 0) {
         // Preserve reversed voucher audit trail in treasury while unlinking the deleted test/unused customer.
