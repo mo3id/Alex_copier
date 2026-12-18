@@ -236,6 +236,20 @@ export default function CompaniesPage() {
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
+      // A gateway error can arrive after the write already landed. Asking the
+      // server what the company looks like now is the only way to know, and it
+      // stops the person clicking a destructive action twice.
+      const check = await fetch(`/api/companies?withFinance=1&includeArchived=1`, { cache: "no-store" })
+        .then((r) => r.json())
+        .catch(() => null);
+      const list = Array.isArray(check) ? check : check?.companies ?? [];
+      const now = list.find((c: CompanyData) => c.id === id);
+      if (Boolean(now?.archivedAt) === archived) {
+        refresh();
+        notifyDataChanged(["companies"]);
+        toastSuccess(archived ? "تمت الأرشفة — الشركة خرجت من القوائم وبياناتها كما هي." : "تم إلغاء الأرشفة.");
+        return;
+      }
       toastError(apiErrorMessage(data, t));
       return;
     }
