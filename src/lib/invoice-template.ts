@@ -331,7 +331,7 @@ export function generateInvoiceHtml(data: InvoiceData): string {
 <div class="screen-pad"><div class="inv">
   <div class="head">
     <div class="co"><h1>${esc(data.companyName)}</h1>${companyLine ? `<p>${esc(companyLine)}</p>` : ""}</div>
-    <div class="doc"><div class="t">${title}</div><div class="n"><span dir="ltr">#${esc(data.referenceNumber || data.id.slice(0, 8))}</span></div><div class="d">${fdate(data.date, c)}</div></div>
+    <div class="doc"><div class="t">${title}</div><div class="n"><span dir="ltr">#${esc(data.referenceNumber || data.id.slice(0, 8))}</span></div><div class="d"><span dir="rtl">${fdate(data.date, c)}</span></div></div>
   </div>
 
   <div class="info${payCol ? "" : " cols2"}">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
@@ -100,10 +100,41 @@ export default function CashPositionPage() {
     { label: t("reports.settlementsNet"), value: summary.netCash, accent: summary.netCash >= 0 ? "bg-blue-50 text-blue-700" : "bg-rose-50 text-rose-700" },
   ];
 
+  // What the sheet says about itself: which company, which period, and when it
+  // was printed. Without these three a filed report cannot be traced back.
+  const scopeLabel = useMemo(() => {
+    if (!companyId) return t("companies.allCompanies");
+    const company = companies.find((item) => item.id === companyId);
+    return company?.name ?? t("companies.allCompanies");
+  }, [companyId, companies, t]);
+
+  const printDateLabel = useMemo(
+    () =>
+      new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", {
+        timeZone: "Africa/Cairo",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+    [locale],
+  );
+
+  // The printed and exported figures carry the same formatting the screen shows:
+  // Arabic digits with separators in Arabic, and the currency on a money column.
+  const formatValue = useCallback(
+    (value: number) => moneyFormatter(value, locale),
+    [locale],
+  );
+
   const getExport = useCallback(
     () => ({
       headers: [t("reports.item"), t("reports.value")],
-      rows: cards.map((card) => [card.label, String(card.value)]),
+      rows: cards.map((card) => [card.label, formatValue(card.value)]),
+      meta: [
+        { label: t("common.company"), value: scopeLabel },
+        { label: t("reports.period"), value: t("reports.allPeriods") },
+        { label: t("reports.printDate"), value: printDateLabel },
+      ],
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [summary, t],

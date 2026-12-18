@@ -71,12 +71,36 @@ export function estimatePrintPages(rows: number): number {
   return Math.max(1, Math.ceil(rows / ROWS_PER_PRINT_PAGE));
 }
 
+/**
+ * The line under a report title: which company, which scope, which period, and
+ * when it was printed. A report that carries only a title cannot be filed.
+ */
+function metaBlock(meta?: PrintMetaField[]): string {
+  const fields = (meta ?? []).filter((field) => field && field.value);
+  if (fields.length === 0) return "";
+  const items = fields
+    .map((field) => `<div class="m"><span class="ml">${escapeHtml(field.label)}</span><span class="mv">${escapeHtml(field.value)}</span></div>`)
+    .join("");
+  return `<div class="meta">${items}</div>`;
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 }
 
 /** Print plain data from the same rows as export, with repeated table headers. */
-export function buildPrintTable(title: string, headers: string[], rows: string[][], locale: string): string {
+export interface PrintMetaField {
+  label: string;
+  value: string;
+}
+
+export function buildPrintTable(
+  title: string,
+  headers: string[],
+  rows: string[][],
+  locale: string,
+  meta?: PrintMetaField[],
+): string {
   const lang = locale === "en" ? "en" : "ar";
   const dir = lang === "ar" ? "rtl" : "ltr";
   const header = headers.map((value) => `<th scope="col">${escapeHtml(value)}</th>`).join("");
@@ -96,5 +120,9 @@ th { background: #dbe8f1; font-weight: 700; print-color-adjust: exact; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
 td.n { text-align: end; font-variant-numeric: tabular-nums; }
-</style></head><body><h1>${escapeHtml(title)}</h1><table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
+.meta { display: flex; flex-wrap: wrap; gap: 3mm 8mm; margin: 0 0 5mm; padding: 3mm; border: 1px solid #b9c7d1; background: #f5f8fa; print-color-adjust: exact; }
+.meta .m { display: flex; gap: 2mm; font-size: 10pt; }
+.meta .ml { color: #4a6076; }
+.meta .mv { font-weight: 700; }
+</style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(meta)}<table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
 }

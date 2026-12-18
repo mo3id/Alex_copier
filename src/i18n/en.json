@@ -1265,7 +1265,10 @@
     "settlementsNet": "Settlements net of expenses",
     "cashExplainer": "Read top to bottom: opening + in − out = current treasury balance, all taken from treasury vouchers. The settlement and expense figures below answer a different question (what was collected and spent through settlements), so they do not equal the treasury movement.",
     "investorDistributionExplainer": "This table records distributions that were actually saved. Zero cycles means no distribution has been recorded yet, even when each investor already has an agreed monthly profit on the investors screen.",
-    "agreedMonthlyProfit": "Agreed monthly profit in total"
+    "agreedMonthlyProfit": "Agreed monthly profit in total",
+    "period": "Period",
+    "allPeriods": "All periods",
+    "printDate": "Printed on"
   },
   "users": {
     "title": "Users"
@@ -2118,9 +2121,7 @@
       "general": "General",
       "deptModalTitle": "Add New Department",
       "jobModalTitle": "Add New Job Title",
-
       "editDeptTitle": "Edit Department",
-
       "editJobTitle": "Edit Job Title",
       "deptCodeLabel": "Department Code *",
       "deptCodePlaceholder": "e.g. HR, IT, ENG, MKT",

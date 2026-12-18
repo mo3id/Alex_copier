@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
-import { buildPrintTable, estimatePrintPages, printHtmlDocument } from "@/lib/print-document";
+import { buildPrintTable, estimatePrintPages, printHtmlDocument, type PrintMetaField } from "@/lib/print-document";
 import { exportRowsToXlsx, type XlsxColumnType } from "@/lib/xlsx";
 
 /** Above this many rows the print action asks first instead of sending a huge job. */
 const CONFIRM_THRESHOLD = 500;
 
-type Rows = { headers: string[]; rows: string[][]; columnTypes?: (XlsxColumnType | undefined)[] };
+type Rows = { headers: string[]; rows: string[][]; columnTypes?: (XlsxColumnType | undefined)[]; meta?: PrintMetaField[] };
 
 export default function ReportPrintButton({ title, filename, getRows, disabled }: {
   title: string;
@@ -82,7 +82,7 @@ export default function ReportPrintButton({ title, filename, getRows, disabled }
   const print = async (data: Rows) => {
     setBusy(true);
     try {
-      await printHtmlDocument(buildPrintTable(title, data.headers, data.rows, locale), title);
+      await printHtmlDocument(buildPrintTable(title, data.headers, data.rows, locale, data.meta), title);
     } catch {
       toast.error(t("common.printFailed"));
     } finally {
