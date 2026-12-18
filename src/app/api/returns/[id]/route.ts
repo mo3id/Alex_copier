@@ -1,6 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
+import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
@@ -394,6 +395,31 @@ async function PUT__raw(
               await tx.customer.update({
                 where: { id: existing.customerId },
                 data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - refundToDebt },
+              });
+            }
+
+            // The return and its entry land together, in the sale's own split.
+            {
+              const tax = Number(existing.taxAmount ?? 0);
+              const net = Number((existing.total - tax).toFixed(2));
+              await postJournalEntry(tx, {
+                companyId: existing.companyId,
+                date: new Date(),
+                description: `مرتجع مبيعات ${existing.returnNumber ?? existing.id}`,
+                referenceType: "RETURN",
+                referenceId: existing.id,
+                lines: [
+                  { accountId: await resolveAccountId(tx, existing.companyId, "SALES_REVENUE"), debit: net },
+                  ...(tax > 0
+                    ? [{ accountId: await resolveAccountId(tx, existing.companyId, "VAT_OUTPUT"), debit: tax }]
+                    : []),
+                  ...(refundToDebt > 0
+                    ? [{ accountId: await resolveAccountId(tx, existing.companyId, "CUSTOMER_RECEIVABLE"), credit: refundToDebt }]
+                    : []),
+                  ...(refundCash > 0
+                    ? [{ accountId: await resolveAccountId(tx, existing.companyId, "CASH"), credit: refundCash }]
+                    : []),
+                ],
               });
             }
           });
