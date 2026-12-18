@@ -328,6 +328,46 @@ async function GET__raw(request?: Request) {
   }
 }
 
+
+/**
+ * Creating a return is the whole action: the stock, the money and the entry
+ * move with it. The approval logic lives in the return's own route, so it is
+ * called here instead of being copied — one implementation, one behaviour.
+ * If it fails, the return stays PENDING with a warning rather than pretending
+ * it was applied.
+ */
+async function applyReturnNow(
+  request: Request,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<{ applied: boolean; warning?: string }> {
+  try {
+    const { PUT } = await import("./[id]/route");
+    const origin = new URL(request.url).origin;
+    const res = await PUT(
+      new Request(`${origin}/api/returns/${id}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          status: "APPROVED",
+          confirmInsufficientBalance: body.confirmInsufficientBalance === true,
+          insufficientBalanceReason:
+            typeof body.insufficientBalanceReason === "string" ? body.insufficientBalanceReason : undefined,
+        }),
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      return { applied: false, warning: data?.error ?? "المرتجع اتسجل بس محتاج تأكيد لتنفيذ أثره." };
+    }
+    return { applied: true };
+  } catch (error) {
+    console.error("[returns:POST] auto-approve failed:", error);
+    return { applied: false, warning: "المرتجع اتسجل بس محتاج تأكيد لتنفيذ أثره." };
+  }
+}
+
 async function POST__raw(request: Request) {
   try {
     const actor = await requireAction("returns", "add");
@@ -473,7 +513,19 @@ async function POST__raw(request: Request) {
         },
       });
 
-      return NextResponse.json(full, { status: 201 });
+      const saleApplied = await applyReturnNow(request, returnRecord.id, body as Record<string, unknown>);
+      const saleAfter = await prisma.returnTransaction.findUnique({
+        where: { id: returnRecord.id },
+        include: {
+          company: true,
+          customer: true,
+          product: true,
+          warehouse: true,
+          salesOrder: { select: { id: true } },
+          salesOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
+        },
+      });
+      return NextResponse.json({ ...(saleAfter ?? full), appliedNow: saleApplied.applied, warning: saleApplied.warning }, { status: 201 });
     }
 
     if (type === "PURCHASE_RETURN") {
@@ -589,7 +641,19 @@ async function POST__raw(request: Request) {
         },
       });
 
-      return NextResponse.json(full, { status: 201 });
+      const purchaseApplied = await applyReturnNow(request, returnRecord.id, body as Record<string, unknown>);
+      const purchaseAfter = await prisma.returnTransaction.findUnique({
+        where: { id: returnRecord.id },
+        include: {
+          company: true,
+          supplier: true,
+          product: true,
+          warehouse: true,
+          purchaseOrder: { select: { id: true } },
+          purchaseOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
+        },
+      });
+      return NextResponse.json({ ...(purchaseAfter ?? full), appliedNow: purchaseApplied.applied, warning: purchaseApplied.warning }, { status: 201 });
     }
 
     return NextResponse.json({ error: "نوع المرتجع غير صالح", code: "INVALID_RETURN_TYPE" }, { status: 400 });
