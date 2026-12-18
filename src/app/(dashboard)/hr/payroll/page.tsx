@@ -1649,6 +1649,34 @@ export default function ComprehensivePayrollPage() {
             </div>
           </div>
 
+          {/* The lock refusal was only a toast, so the accounts were invisible
+              until someone pressed lock and read a message. The gap is shown on
+              the screen that needs it, with the way to close it. */}
+          {mappingValidation && !mappingValidation.isValid && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <div className="flex items-start gap-3">
+                <AlertOctagon className="mt-0.5 shrink-0 text-amber-600" size={20} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-amber-900">
+                    كشف الرواتب مش هيتقفل قبل ربط الحسابات المحاسبية ({mappingValidation.missingAccounts.length} ناقصة)
+                  </p>
+                  <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-amber-800">
+                    {mappingValidation.missingAccounts.map((account: string, index: number) => (
+                      <li key={`${account}-${index}`}>{account}</li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    onClick={() => switchTab("settings")}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+                  >
+                    اختار الحسابات من إعدادات الـ HR
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           <StatsCards
             columns={5}
             stats={[
@@ -2407,7 +2435,12 @@ export default function ComprehensivePayrollPage() {
                 <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
                   <AlertOctagon className="text-amber-600 shrink-0 mt-0.5" size={20} />
                   <div>
-                    <h4 className="font-bold text-amber-900 text-sm">تنبيه الربط المحاسبي (مطلوب قبل قفل أي كشف رواتب):</h4>
+                    <h4 className="font-bold text-amber-900 text-sm">
+                      الرواتب مش هتتقفل قبل ما تختار الحسابات دي — {mappingValidation.missingAccounts.length} حسابات ناقصة:
+                    </h4>
+                    <p className="mt-1 text-xs font-medium text-amber-900">
+                      اختار كل حساب من القائمة اللي تحت، واحفظ. بعد كده زرار القفل هيتشغّل.
+                    </p>
                     <ul className="mt-1 list-disc list-inside text-xs text-amber-800 space-y-0.5">
                       {mappingValidation.missingAccounts.map((m: string, i: number) => (
                         <li key={i}>{m}</li>
