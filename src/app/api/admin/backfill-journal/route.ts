@@ -20,6 +20,10 @@ async function POST__raw(request: Request) {
   const body = await request.json().catch(() => ({}));
   const dryRun = body?.dryRun !== false;
   const onlyCompanyId = typeof body?.companyId === "string" ? body.companyId : null;
+  // A caller may narrow the run to one kind of document. Without this the run
+  // posts everything it finds, which is not what "fix these five invoices"
+  // means.
+  const onlyKinds = Array.isArray(body?.kinds) ? new Set(body.kinds.filter((k: unknown): k is string => typeof k === "string")) : null;
 
   const existing = await prisma.journalEntry.findMany({
     where: { referenceType: { in: ["SALES_ORDER", "CUSTOMER_PAYMENT", "RETURN", "SUPPLIER_PAYMENT"] } },
@@ -96,6 +100,7 @@ async function POST__raw(request: Request) {
   // recorded, never given an invented entry.
   const zeroValue: { kind: string; id: string; reason: string }[] = [];
   const postable = plan.filter((item) => {
+    if (onlyKinds && !onlyKinds.has(item.kind)) return false;
     if (Math.abs(item.amount) < 0.005) {
       zeroValue.push({ kind: item.kind, id: item.id, reason: "مستند بقيمة صفر — لا شيء يُرحّل" });
       return false;
