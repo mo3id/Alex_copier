@@ -147,7 +147,14 @@ export default function InvestorsPage() {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
+  // Every load takes a ticket, and only the newest one is allowed to write the
+  // state. Two loads run after a write — the one the page starts itself and the
+  // one the change notification starts — and the older answer could land last
+  // and put the row back to its previous figures until a reload.
+  const fetchSeqRef = useRef(0);
+
   const fetchAll = async () => {
+    const ticket = ++fetchSeqRef.current;
     try {
       const [invRes, compRes, trRes] = await Promise.all([
         fetch("/api/investors", { cache: "no-store" }),
@@ -159,6 +166,7 @@ export default function InvestorsPage() {
         compRes.json(),
         trRes.ok ? trRes.json().catch(() => []) : Promise.resolve([]),
       ]);
+      if (ticket !== fetchSeqRef.current) return;
       const invList: Investor[] = Array.isArray(invData) ? invData : [];
       setInvestors(invList);
       setCompanies(Array.isArray(compData) ? compData : []);
