@@ -383,6 +383,22 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "اسم العميل مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
     }
 
+    // The type reaches Prisma directly, so an unknown value used to fail the
+    // whole insert with a database error the accountant could not read.
+    if (customerType !== undefined && customerType !== null && customerType !== "") {
+      const allowed = ["INDIVIDUAL", "COMPANY"];
+      if (!allowed.includes(String(customerType))) {
+        return NextResponse.json(
+          {
+            error: "نوع العميل غير معروف — اختار «فرد» أو «شركة».",
+            code: "INVALID_CUSTOMER_TYPE",
+            fieldErrors: { customerType: "مطلوب: فرد أو شركة" },
+          },
+          { status: 400 },
+        );
+      }
+    }
+
     if (engineerId) {
       const engineer = await prisma.engineer.findUnique({ where: { id: String(engineerId) }, select: { id: true } });
       if (!engineer) {
