@@ -230,6 +230,11 @@ async function DELETE__raw(
       return NextResponse.json({ error: "المنتج غير موجود", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
     }
 
+    // A stock row left at zero is not history and must not block the delete:
+    // clear the empty rows first, then decide. A row with any quantity on it is
+    // still counted below and still refuses.
+    await prisma.warehouseInventory.deleteMany({ where: { productId: id, quantity: 0 } });
+
     const usage = await productUsage(id);
     if (usage.live > 0) {
       // Soft-disable instead: history must stay intact for reports. Archived

@@ -15,7 +15,7 @@ const {
     $transaction: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
     company: { findUnique: vi.fn() },
     supplier: { findUnique: vi.fn() },
-    warehouseInventory: { count: vi.fn() },
+    warehouseInventory: { count: vi.fn(), deleteMany: vi.fn() },
     salesOrderItem: { count: vi.fn() },
     purchaseOrderItem: { count: vi.fn() },
     returnTransaction: { count: vi.fn() },

@@ -96,8 +96,13 @@ export async function productUsage(id: string): Promise<RecordUsage> {
     custodies,
     replacements,
   ] = await Promise.all([
-    // A row left at zero holds no stock, so it is not a reason to keep the product.
-    prisma.warehouseInventory.count({ where: { productId: id, quantity: { not: 0 } } }),
+    // A row left at zero holds no stock, so it is not a reason to keep the
+    // product. Written as "above or below zero" on purpose: `not: 0` leaves the
+    // comparison open to NULL handling, and a zero row must never be what keeps
+    // an archived product alive.
+    prisma.warehouseInventory.count({
+      where: { productId: id, OR: [{ quantity: { gt: 0 } }, { quantity: { lt: 0 } }] },
+    }),
     prisma.salesOrderItem.count({ where: { productId: id } }),
     // A trade-in names the product on the other side of the same line, and a
     // trade-in return names it directly. Both are history: the product was part

@@ -152,13 +152,15 @@ async function PUT__raw(
       },
     });
 
-    // Closing the last open request puts the machine back in the warehouse,
-    // the same way opening one took it out. A machine that was sold, rented or
-    // scrapped in the meantime is left alone, and so is one that still has
-    // another request open.
-    if (data.status === "CLOSED" && existing.machineId) {
+    // Finishing the last open request puts the machine back in the warehouse,
+    // the same way opening one took it out. RESOLVED counts as finished: the
+    // work is done, and CLOSED is a separate step the screen does not always
+    // take, so waiting for it left a repaired machine marked «تحت الصيانة».
+    // A machine that was sold, rented or scrapped in the meantime is left
+    // alone, and so is one that still has another request open.
+    if ((data.status === "CLOSED" || data.status === "RESOLVED") && existing.machineId) {
       const stillOpen = await prisma.serviceRequest.count({
-        where: { machineId: existing.machineId, id: { not: id }, status: { not: "CLOSED" } },
+        where: { machineId: existing.machineId, id: { not: id }, status: { notIn: ["CLOSED", "RESOLVED"] } },
       });
       if (stillOpen === 0) {
         await prisma.machine.updateMany({
