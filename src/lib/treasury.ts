@@ -1046,9 +1046,16 @@ async function reverseSingleTreasuryTransaction(
   if (original.customerPaymentId && original.customerId) {
     await tx.customerPayment.deleteMany({ where: { id: original.customerPaymentId } });
     await undistributeCustomerPaymentFromOrders(tx, original.customerId, original.companyId, original.amount);
+    // «آخر دفعة» is a stamp the collector reads to follow up; a reversed payment
+    // must not leave its date behind. Same expression the delete path uses.
+    const latestPayment = await tx.customerPayment.findFirst({
+      where: { customerId: original.customerId },
+      orderBy: { paymentDate: "desc" },
+      select: { paymentDate: true },
+    });
     await tx.customer.update({
       where: { id: original.customerId },
-      data: { remainingDebt: { increment: original.amount } },
+      data: { remainingDebt: { increment: original.amount }, lastPaymentDate: latestPayment?.paymentDate ?? null },
     });
     await tx.customerLedger.upsert({
       where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },
@@ -1348,7 +1355,15 @@ async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseI
   if (original.customerPaymentId && original.customerId) {
     await tx.customerPayment.deleteMany({ where: { id: original.customerPaymentId } });
     await undistributeCustomerPaymentFromOrders(tx, original.customerId, original.companyId, original.amount);
-    await tx.customer.update({ where: { id: original.customerId }, data: { remainingDebt: { increment: original.amount } } });
+    const latestPayment = await tx.customerPayment.findFirst({
+      where: { customerId: original.customerId },
+      orderBy: { paymentDate: "desc" },
+      select: { paymentDate: true },
+    });
+    await tx.customer.update({
+      where: { id: original.customerId },
+      data: { remainingDebt: { increment: original.amount }, lastPaymentDate: latestPayment?.paymentDate ?? null },
+    });
     await tx.customerLedger.upsert({
       where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },
       update: { balance: { increment: original.amount } },
