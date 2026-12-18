@@ -20,10 +20,18 @@ export function normalizeDigits(raw: string): string {
   });
 }
 
-/** `EMP-` followed by at least three digits. Case-insensitive, digits normalised. */
+/**
+ * `EMP-` followed by at least three digits, or the legacy department shape
+ * `EMP-ACC-001`. Case-insensitive, digits normalised.
+ *
+ * The legacy shape is accepted because a row that already carries it has to be
+ * saveable again: re-entering a deleted employee, or editing one that predates
+ * this rule, otherwise fails with "the code must look like EMP-001" for a code
+ * the system itself issued.
+ */
 export function isValidEmployeeCode(raw: string | null | undefined): boolean {
   if (!raw) return false;
-  return /^EMP-\d{3,}$/i.test(normalizeDigits(String(raw).trim()));
+  return /^EMP-(?:\d{3,}|[A-Z]{2,6}-\d{3,})$/i.test(normalizeDigits(String(raw).trim()));
 }
 
 /**
