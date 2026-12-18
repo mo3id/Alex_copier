@@ -503,6 +503,22 @@ async function PUT__raw(
               skipSideEffects: true,
             });
 
+            // The goods left the warehouse and the supplier owes the money
+            // back, so the return has to move the books too: the inventory
+            // comes down and the payable with it. Approved purchase returns
+            // used to move stock and cash and post nothing.
+            await postJournalEntry(tx, {
+              companyId: existing.companyId,
+              date: new Date(),
+              description: `مرتجع مشتريات ${existing.returnNumber ?? existing.id}`,
+              referenceType: "RETURN",
+              referenceId: existing.id,
+              lines: [
+                { accountId: await resolveAccountId(tx, existing.companyId, "SUPPLIER_PAYABLE"), debit: existing.total },
+                { accountId: await resolveAccountId(tx, existing.companyId, "INVENTORY"), credit: existing.total },
+              ],
+            });
+
             if (existing.purchaseOrderId) {
               const po = await tx.purchaseOrder.findUnique({
                 where: { id: existing.purchaseOrderId },
