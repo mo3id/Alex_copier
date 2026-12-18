@@ -540,7 +540,14 @@ export default function CompaniesPage() {
                         {COMPANY_ICONS[company.name] || "🏢"}
                       </span>
                       <div>
-                        <h2 className="font-bold text-lg leading-tight text-slate-900">{company.name}</h2>
+                        <h2 className="font-bold text-lg leading-tight text-slate-900">
+                          {company.name}
+                          {company.archivedAt && (
+                            <span className="mr-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 align-middle">
+                              مؤرشفة
+                            </span>
+                          )}
+                        </h2>
                         {company.nameAr && <p className="text-sm text-gray-400">{company.nameAr}</p>}
                       </div>
                     </div>
