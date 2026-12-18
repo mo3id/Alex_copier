@@ -1,0 +1,63 @@
+import type { PrismaTx } from "@/lib/treasury";
+import { AccountingError } from "@/lib/accounting/journal";
+import { round2 } from "@/lib/purchase-pricing";
+
+export const EXPENSE_JE_REF = "EXPENSE_VOUCHER";
+
+function suffix(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
+}
+
+/** Remove the entry of an expense voucher (reverse, delete, or re-post). */
+export async function deleteExpenseJournal(tx: PrismaTx, voucherId: string) {
+  await tx.journalEntry.deleteMany({ where: { referenceType: EXPENSE_JE_REF, referenceId: voucherId } });
+}
+
+/**
+ * One balanced entry per operating-expense voucher:
+ *   Dr 5002 مصاريف إدارية   (the expense type goes in the description)
+ *     Cr 1001 الصندوق
+ *
+ * Before this an expense voucher moved the treasury balance and posted nothing,
+ * so the trial balance never saw the expense. A missing account refuses the
+ * voucher instead of saving it silently.
+ */
+export async function syncExpenseJournal(
+  tx: PrismaTx,
+  input: { companyId: string; voucherId: string; date: Date | string; amount: number; description: string },
+): Promise<void> {
+  await deleteExpenseJournal(tx, input.voucherId);
+  const amount = round2(Number(input.amount) || 0);
+  if (amount <= 0) return;
+
+  const [expense, cash] = await Promise.all([
+    tx.account.findFirst({ where: { companyId: input.companyId, code: "5002", isActive: true }, select: { id: true } }),
+    tx.account.findFirst({ where: { companyId: input.companyId, code: "1001", isActive: true }, select: { id: true } }),
+  ]);
+  if (!expense || !cash) {
+    const missing = [!expense && "5002 مصاريف إدارية", !cash && "1001 الصندوق"].filter(Boolean).join("، ");
+    throw new AccountingError(
+      `مش هنقدر نسجّل المصروف لأن دليل حسابات الشركة ناقص (${missing}). ضيف الحساب الناقص من دليل الحسابات، وبعدها سجّل السند تاني.`,
+      "CHART_OF_ACCOUNTS_INCOMPLETE",
+      409,
+    );
+  }
+
+  await tx.journalEntry.create({
+    data: {
+      companyId: input.companyId,
+      entryNumber: `JE-EXP-${suffix()}`,
+      date: input.date ? new Date(input.date) : new Date(),
+      description: input.description,
+      referenceType: EXPENSE_JE_REF,
+      referenceId: input.voucherId,
+      isVerified: true,
+      items: {
+        create: [
+          { accountId: expense.id, debit: amount, credit: 0 },
+          { accountId: cash.id, debit: 0, credit: amount },
+        ],
+      },
+    },
+  });
+}

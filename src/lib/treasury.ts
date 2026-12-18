@@ -4,6 +4,7 @@ import { getEffectiveTotal, recalculatePaymentStatus } from "@/lib/payment-statu
 import { calculateInstallments } from "@/lib/hr/installments";
 import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage, readOverdraftConfirmation } from "./treasury-funds";
 import { writeDeleteAudit } from "./guarded-delete";
+import { syncExpenseJournal, deleteExpenseJournal } from "./expense-journal";
 import type {
   TreasuryEmployeePaymentKind,
   TreasuryPartyType,
@@ -867,7 +868,7 @@ export async function postTreasuryTransaction(
       ? input.contractId ?? null
       : null;
 
-  return tx.treasuryTransaction.create({
+  const createdVoucher = await tx.treasuryTransaction.create({
     data: {
       ...(txId ? { id: txId } : {}),
       voucherNumber,
@@ -906,6 +907,21 @@ export async function postTreasuryTransaction(
     },
     include: TREASURY_TX_INCLUDE,
   });
+
+  // An operating expense posts its own entry inside the same transaction:
+  // Dr 5002 مصاريف إدارية / Cr 1001 الصندوق. Without it the treasury moved and
+  // the ledger never saw the expense.
+  if (createdVoucher.voucherType === "PAYMENT" && (createdVoucher as { partyType?: string | null }).partyType === "EXPENSE") {
+    await syncExpenseJournal(tx, {
+      companyId: createdVoucher.companyId,
+      voucherId: createdVoucher.id,
+      date: (createdVoucher as { transactionDate?: Date | string }).transactionDate ?? createdVoucher.createdAt,
+      amount: createdVoucher.amount,
+      description: `مصروف — ${(createdVoucher as { description?: string | null }).description ?? createdVoucher.voucherNumber}`,
+    });
+  }
+
+  return createdVoucher;
 }
 
 /**
@@ -1205,6 +1221,11 @@ export async function reverseTreasuryTransaction(
   });
   if (!original) {
     throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
+  }
+  // Reversing an expense voucher removes its entry; the reversal itself is a
+  // treasury movement, not a second expense.
+  if (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE") {
+    await deleteExpenseJournal(tx, original.id);
   }
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
@@ -1602,6 +1623,9 @@ export async function softDeleteTreasuryTransaction(
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
   if (!original) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
   if (original.isDeleted) throw new TreasuryError("لا يمكن حذف حركة محذوفة", "TX_DELETED", 409);
+  if (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE") {
+    await deleteExpenseJournal(tx, original.id);
+  }
 
   // A transfer is two legs in two treasuries, and either leg may itself have
   // been reversed. Handle the whole group first, so deleting one leg can never
