@@ -161,6 +161,7 @@ const navGroups: NavGroup[] = [
     items: [
       { key: "navigation.companies", href: "/companies", icon: Building2, page: "companies" },
       { key: "navigation.chartOfAccounts", href: "/accounts", icon: BookOpen, page: "companies" },
+      { key: "navigation.journal", href: "/accounting/journal", icon: BookOpen, page: "companies" },
       { key: "navigation.users", href: "/users", icon: Users, page: "settings", canAdd: true },
       // Gated on the role, not on a page permission: the roles screen is about
       // the system itself, and "settings" is also held by a company manager.

@@ -16,13 +16,36 @@ async function GET__raw(request: Request) {
     return NextResponse.json({ error: "اختر الشركة أولاً.", code: "VALIDATION_FAILED" }, { status: 400 });
   }
 
-  const accounts = await prisma.account.findMany({
-    where: { companyId },
-    orderBy: { code: "asc" },
-    select: { id: true, code: true, name: true, accountType: true, isActive: true, balance: true },
-  });
+  const [accounts, sums] = await Promise.all([
+    prisma.account.findMany({
+      where: { companyId },
+      orderBy: { code: "asc" },
+      select: { id: true, code: true, name: true, accountType: true, isActive: true, balance: true },
+    }),
+    prisma.journalEntryItem.groupBy({
+      by: ["accountId"],
+      where: { journalEntry: { companyId } },
+      _sum: { debit: true, credit: true },
+    }),
+  ]);
 
-  return NextResponse.json({ accounts, standard: STANDARD_ACCOUNTS });
+  // The balance shown is the one the journal lines give, not the stored opening
+  // figure: an account the ledger has moved must never read as untouched.
+  const byAccount = new Map(
+    sums.map((row) => [
+      row.accountId,
+      Math.round(((row._sum.debit ?? 0) - (row._sum.credit ?? 0)) * 100) / 100,
+    ]),
+  );
+
+  return NextResponse.json({
+    accounts: accounts.map((account) => ({
+      ...account,
+      openingBalance: account.balance,
+      balance: byAccount.get(account.id) ?? 0,
+    })),
+    standard: STANDARD_ACCOUNTS,
+  });
 }
 
 async function POST__raw(request: Request) {
