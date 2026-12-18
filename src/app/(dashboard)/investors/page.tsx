@@ -144,6 +144,8 @@ export default function InvestorsPage() {
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  /** The server's refusal, kept in the dialog so it cannot fade away unseen. */
+  const [formError, setFormError] = useState("");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
@@ -450,11 +452,26 @@ export default function InvestorsPage() {
     ]),
   });
 
+  // A capital figure below the recorded one is a refund, and the server refuses
+  // it. Shown here so the dialog answers before the request goes out.
+  const capitalReduction =
+    Boolean(editingInvestor) &&
+    form.investedAmount.trim() !== "" &&
+    Number.isFinite(Number(form.investedAmount)) &&
+    Number(form.investedAmount) < Number(editingInvestor?.investedAmount ?? 0);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     // 0% is allowed and must save. The warning lives in the form itself, under
     // the field, so the accountant reads it before pressing save; a confirm here
     // silently blocked the save when its provider was not on the page.
+    if (capitalReduction) {
+      const message =
+        "مش هينفع تقلّل رأس المال من هنا — التقليل محتاج سند صرف من الخزينة. سجّل السند الأول، أو سيب الرقم زي ما هو.";
+      toastError(message);
+      return;
+    }
+    setFormError("");
     setSaving(true);
     try {
       const payload = {
@@ -479,7 +496,11 @@ export default function InvestorsPage() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || t("common.error"));
+        // The dialog says it too: a toast can disappear before it is read, and
+        // the message here is a money rule, not a glitch.
+        const message = data.error || t("common.error");
+        setFormError(message);
+        toastError(message);
         return;
       }
 
@@ -642,7 +663,18 @@ export default function InvestorsPage() {
                 onChange={(e) => setField("investedAmount", e.target.value)}
                 className={inp}
                 required
+                aria-invalid={capitalReduction}
+                aria-describedby={capitalReduction ? "capital-reduction-hint" : undefined}
               />
+              {/* Capital can go up, never down: lowering it is a refund, and a
+                  refund is a voucher. The server refuses it, and the screen says
+                  so before the request instead of answering with a success. */}
+              {capitalReduction && (
+                <p id="capital-reduction-hint" className="text-xs font-medium text-rose-600">
+                  رأس المال المسجّل {money(editingInvestor?.investedAmount ?? 0)} ج.م — تقليله محتاج سند صرف من الخزينة، مش تعديل من هنا.
+                  سجّل السند من الخزينة الأول، أو سيبه زي ما هو.
+                </p>
+              )}
               <label className="flex items-start gap-2 pt-1 text-xs leading-5 text-slate-600">
                 <input
                   type="checkbox"
@@ -702,6 +734,14 @@ export default function InvestorsPage() {
                   />
                   {t("common.active")}
                 </label>
+              </div>
+            )}
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium leading-5 text-rose-800 md:col-span-2"
+              >
+                {formError}
               </div>
             )}
             <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end md:col-span-2">
