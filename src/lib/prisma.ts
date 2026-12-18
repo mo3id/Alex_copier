@@ -10,4 +10,9 @@ function createPrismaClient() {
 
 export const prisma = globalForPrisma.prisma || createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+// Cached in production too, not only in development. Without this every cold
+// serverless instance built its own client and its own connection pool, so a
+// request paid for a fresh TCP and TLS handshake to the database before it read
+// anything. The instance is reused for as long as the process lives, which is
+// exactly what the pool is for.
+globalForPrisma.prisma = prisma;

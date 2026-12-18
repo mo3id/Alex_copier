@@ -5,6 +5,7 @@ const db = vi.hoisted(() => ({
     findMany: vi.fn(),
     count: vi.fn(),
     aggregate: vi.fn(),
+    groupBy: vi.fn(),
   },
 }));
 
@@ -29,12 +30,48 @@ function call(query: string) {
   return GET(new Request(`http://localhost/api/contracts${query}`));
 }
 
+describe("contracts list — the stats follow the reader's scope", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    db.contract.findMany.mockResolvedValue([row]);
+    db.contract.count.mockResolvedValue(1667);
+    db.contract.groupBy.mockResolvedValue([
+      { status: "ACTIVE", _sum: { value: 2500 }, _count: { _all: 1634 } },
+    ]);
+  });
+
+  it("counts every company for the accountant and one company for a company manager", async () => {
+    // The accountant sits at group level: no company filter at all.
+    const asAccountant = await call("?page=1");
+    expect(asAccountant.status).toBe(200);
+    expect(db.contract.groupBy.mock.calls[0][0].where).toEqual({});
+
+    // A company manager is scoped to his own company, exactly as before: the
+    // grouped scan carries the same where the four old queries carried.
+    const authHelpers = await import("@/lib/auth-helpers");
+    vi.mocked(authHelpers.requirePageAccess).mockResolvedValueOnce({
+      id: "u2",
+      role: "COMPANY_MANAGER",
+      companyId: "cmp_1",
+    } as never);
+    const asManager = await call("?page=1");
+    expect(asManager.status).toBe(200);
+    expect(db.contract.groupBy.mock.calls[1][0].where).toEqual({ companyId: "cmp_1" });
+    expect(db.contract.findMany.mock.calls[1][0].where).toEqual({ companyId: "cmp_1" });
+  });
+});
+
 describe("contracts list — server-side paging", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     db.contract.findMany.mockResolvedValue([row]);
     db.contract.count.mockResolvedValue(1667);
-    db.contract.aggregate.mockResolvedValue({ _sum: { value: 2500 } });
+    // The four count/aggregate queries became one grouped scan: the counts and
+    // the value of every status come back together.
+    db.contract.groupBy.mockResolvedValue([
+      { status: "ACTIVE", _sum: { value: 2500 }, _count: { _all: 1634 } },
+      { status: "EXPIRED", _sum: { value: 700 }, _count: { _all: 33 } },
+    ]);
   });
 
   it("keeps returning the whole array when no paging or filter is asked for", async () => {
@@ -61,7 +98,11 @@ describe("contracts list — server-side paging", () => {
     expect(body.pageSize).toBe(10);
     expect(body.total).toBe(1667);
     expect(body.items).toHaveLength(1);
-    expect(body.stats.totalValue).toBe(2500);
+    expect(body.stats.totalValue).toBe(3200);
+    // The totals are the sum over every status, the way the four queries added
+    // up, and the active value is the ACTIVE row alone.
+    expect(body.stats.activeValue).toBe(2500);
+    expect(db.contract.groupBy.mock.calls[0][0].by).toEqual(["status"]);
     const args = db.contract.findMany.mock.calls[0][0];
     expect(args.skip).toBe(10);
     expect(args.take).toBe(10);

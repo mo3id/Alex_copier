@@ -142,9 +142,18 @@ async function GET__raw(request?: Request) {
     }
 
     const activeWhere: Prisma.ContractWhereInput = { AND: [where, { status: "ACTIVE", startDate: { lte: now } }] };
-    const [total, totals, items, activeCount, activeTotals, expiringCount] = await Promise.all([
-      prisma.contract.count({ where }),
-      prisma.contract.aggregate({ where, _sum: { value: true } }),
+    // One grouped scan gives the count and the value of every status, which is
+    // what the four separate count/aggregate queries used to do between them.
+    // "Active" on the cards is still the stricter rule — status ACTIVE and the
+    // contract already started — so that one keeps its own count, and the
+    // expiring count keeps its date window.
+    const [byStatus, items, activeCount, expiringCount] = await Promise.all([
+      prisma.contract.groupBy({
+        by: ["status"],
+        where,
+        _sum: { value: true },
+        _count: { _all: true },
+      }),
       prisma.contract.findMany({
         where,
         select: CONTRACT_LIST_SELECT,
@@ -153,11 +162,14 @@ async function GET__raw(request?: Request) {
         take: pageSize,
       }),
       prisma.contract.count({ where: activeWhere }),
-      prisma.contract.aggregate({ where: { AND: [where, { status: "ACTIVE" }] }, _sum: { value: true } }),
       prisma.contract.count({
         where: { AND: [where, expiringContractWhere(now)] },
       }),
     ]);
+
+    const total = byStatus.reduce((sum, row) => sum + (row._count?._all ?? 0), 0);
+    const totalValue = byStatus.reduce((sum, row) => sum + (row._sum?.value ?? 0), 0);
+    const activeValue = byStatus.find((row) => row.status === "ACTIVE")?._sum?.value ?? 0;
 
     return NextResponse.json({
       items,
@@ -168,8 +180,8 @@ async function GET__raw(request?: Request) {
         total,
         active: activeCount,
         expiringSoon: expiringCount,
-        activeValue: activeTotals._sum.value ?? 0,
-        totalValue: totals._sum.value ?? 0,
+        activeValue,
+        totalValue,
       },
     });
   } catch {

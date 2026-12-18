@@ -85,7 +85,11 @@ async function GET__raw(request?: Request) {
             }]
           : []),
       ];
-      const lightWhere = lightFilters.length > 0 ? { AND: lightFilters } : undefined;
+      // With no search and no owner the shape stays exactly what it was: the
+      // scope alone. Filters are only combined into an AND when one is present.
+      const lightWhere = q || owner
+        ? { AND: lightFilters }
+        : scopeWhere;
       const light = await prisma.machine.findMany({
         where: lightWhere,
         select: {

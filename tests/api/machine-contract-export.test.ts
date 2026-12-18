@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { machine, contract } = vi.hoisted(() => ({
   machine: { findMany: vi.fn(), count: vi.fn() },
-  contract: { findMany: vi.fn(), count: vi.fn(), aggregate: vi.fn() },
+  contract: { findMany: vi.fn(), count: vi.fn(), aggregate: vi.fn(), groupBy: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: { machine, contract } }));
 vi.mock("@/lib/auth-helpers", () => ({
@@ -23,6 +23,7 @@ describe("export-only machine and contract pagination", () => {
     contract.findMany.mockResolvedValue([]);
     contract.count.mockResolvedValue(1667);
     contract.aggregate.mockResolvedValue({ _sum: { value: 0 } });
+    contract.groupBy.mockResolvedValue([]);
   });
 
   it("uses the machine filters and scope without retrieving notes or dashboard counts", async () => {
