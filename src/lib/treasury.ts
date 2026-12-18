@@ -1236,6 +1236,15 @@ export async function reverseTreasuryTransaction(
       where: { referenceType: "CUSTOMER_PAYMENT", referenceId: collectionPaymentId },
     });
   }
+  // A supplier payment carries its own entry; reversing or deleting the
+  // voucher removes it, so the payable does not come back while the entry
+  // still shows it as paid.
+  const supplierPaymentId = (original as { supplierPaymentId?: string | null }).supplierPaymentId;
+  if (supplierPaymentId) {
+    await tx.journalEntry.deleteMany({
+      where: { referenceType: "SUPPLIER_PAYMENT", referenceId: supplierPaymentId },
+    });
+  }
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
       where: {
@@ -1642,6 +1651,12 @@ export async function softDeleteTreasuryTransaction(
   if (deletedCollectionId) {
     await tx.journalEntry.deleteMany({
       where: { referenceType: "CUSTOMER_PAYMENT", referenceId: deletedCollectionId },
+    });
+  }
+  const deletedSupplierPaymentId = (original as { supplierPaymentId?: string | null }).supplierPaymentId;
+  if (deletedSupplierPaymentId) {
+    await tx.journalEntry.deleteMany({
+      where: { referenceType: "SUPPLIER_PAYMENT", referenceId: deletedSupplierPaymentId },
     });
   }
 
