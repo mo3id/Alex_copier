@@ -1487,7 +1487,7 @@ export default function PurchasesPage() {
                       <td className="px-3 py-2 text-sm">{it.product.name}</td>
                       <td className="px-3 py-2 text-sm">{it.quantity}</td>
                       <td className="px-3 py-2 text-sm">{formatNumberAr(it.unitPrice)}</td>
-                      <td className="px-3 py-2 text-sm">{(it.quantity * it.unitPrice).toLocaleString()}</td>
+                      <td className="px-3 py-2 text-sm">{formatNumberAr(it.quantity * it.unitPrice)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1509,7 +1509,7 @@ export default function PurchasesPage() {
                         <tr>
                           <td colSpan={3} className="px-3 py-1.5 text-end text-xs font-medium text-purple-700">المتبقي للمورد (آجل مستحق)</td>
                           <td className={`px-3 py-1.5 text-xs font-bold ${due > 0 ? "text-purple-950 font-extrabold" : "text-emerald-700"}`}>
-                            {due > 0 ? `${due.toLocaleString("ar-EG")} ج.م` : "0 ج.م (خالص)"}
+                            {due > 0 ? `${due.toLocaleString("ar-EG")} ج.م` : `${formatNumberAr(0)} ج.م (خالص)`}
                           </td>
                         </tr>
                       </>
@@ -1581,7 +1581,7 @@ export default function PurchasesPage() {
                       <td className="px-3 py-2 text-sm">{it.product?.name || "—"}</td>
                       <td className="px-3 py-2 text-sm">{it.quantity}</td>
                       <td className="px-3 py-2 text-sm">{formatNumberAr(it.unitPrice)}</td>
-                      <td className="px-3 py-2 text-sm">{(it.quantity * it.unitPrice).toLocaleString()}</td>
+                      <td className="px-3 py-2 text-sm">{formatNumberAr(it.quantity * it.unitPrice)}</td>
                     </tr>
                   ))}
                 </tbody>

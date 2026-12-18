@@ -977,7 +977,7 @@ export default function CustomersPage() {
               <Summary label={t("customers.openRequests")} value={selected.serviceRequests?.filter(r => isOpen(r.status)).length || 0} />
               <Summary label={t("customers.contracts")} value={selected.contracts?.filter(c => c.status === "ACTIVE").length || 0} />
               <Summary label={t("customers.sales")} value={selected.orders?.length || 0} />
-              <Summary label={t("customers.outstandingBalance")} value={safeNum((selected.ledgers || []).reduce((total, ledger) => total + safeNum(ledger.balance), 0)).toLocaleString()} />
+              <Summary label={t("customers.outstandingBalance")} value={formatNumberAr(safeNum((selected.ledgers || []).reduce((total, ledger) => total + safeNum(ledger.balance), 0)))} />
             </div>
 
             {/* Debt & Payment Section */}

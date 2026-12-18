@@ -567,7 +567,7 @@ export default function EngineersPage() {
                     </span>
                     {engineerSales.length > 0 && (
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                        {t("engineerStatement.totalSales")}: {engineerSales.reduce((sum, s) => sum + (s.total || 0), 0).toLocaleString()}
+                        {t("engineerStatement.totalSales")}: {formatNumberAr(engineerSales.reduce((sum, s) => sum + (s.total || 0), 0))}
                       </span>
                     )}
                   </div>

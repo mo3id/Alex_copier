@@ -2064,7 +2064,7 @@ export default function SalesPage() {
                         remaining <= 0 ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-amber-100 border-amber-300 text-amber-950"
                       }`}>
                         <span className="block text-[11px] font-normal">المتبقي آجل:</span>
-                        <span>{remaining <= 0 ? "0 ج.م (خالص)" : `${remaining.toLocaleString("ar-EG")} ج.م`}</span>
+                        <span>{remaining <= 0 ? `${formatNumberAr(0)} ج.م (خالص)` : `${remaining.toLocaleString("ar-EG")} ج.م`}</span>
                       </div>
                     </div>
                   </div>
@@ -2107,7 +2107,7 @@ export default function SalesPage() {
                         <td className="px-3 py-2 text-sm">{item.quantity}</td>
                         <td className="px-3 py-2 text-sm">{formatNumberAr(item.unitPrice)}</td>
                         <td className="px-3 py-2 text-sm">{item.discount > 0 ? formatNumberAr(item.discount) : "-"}</td>
-                        <td className="px-3 py-2 text-sm font-medium">{(item.quantity * item.unitPrice - item.discount).toLocaleString()}</td>
+                        <td className="px-3 py-2 text-sm font-medium">{formatNumberAr(item.quantity * item.unitPrice - item.discount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2137,7 +2137,7 @@ export default function SalesPage() {
                           </td>
                           <td className="px-3 py-2">{line.quantity}</td>
                           <td className="px-3 py-2">{formatNumberAr(line.unitValue)} ج.م</td>
-                          <td className="px-3 py-2 font-semibold">{(line.quantity * line.unitValue).toLocaleString()} ج.م</td>
+                          <td className="px-3 py-2 font-semibold">{formatNumberAr(line.quantity * line.unitValue)} ج.م</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2330,7 +2330,7 @@ export default function SalesPage() {
                                   <td className="px-3 py-2 text-sm">{item.quantity}</td>
                                   <td className="px-3 py-2 text-sm">{formatNumberAr(item.unitPrice)}</td>
                                   <td className="px-3 py-2 text-sm">{item.discount > 0 ? formatNumberAr(item.discount) : "-"}</td>
-                                  <td className="px-3 py-2 text-sm">{(item.quantity * item.unitPrice - item.discount).toLocaleString()}</td>
+                                  <td className="px-3 py-2 text-sm">{formatNumberAr(item.quantity * item.unitPrice - item.discount)}</td>
                                 </tr>
                               ))}
                             </tbody>
