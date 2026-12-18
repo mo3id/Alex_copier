@@ -452,8 +452,19 @@ export default function UIProvider({ children }: { children: ReactNode }) {
                       placeholder={confirmState.kind === "reason" ? confirmState.options.reasonPlaceholder : undefined}
                       rows={3}
                       autoFocus
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400/40"
+                      aria-invalid={!reasonDraft.trim()}
+                      aria-describedby={!reasonDraft.trim() ? "confirm-reason-hint" : undefined}
+                      className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400/40 ${
+                        reasonDraft.trim() ? "border-slate-300" : "border-rose-300 bg-rose-50/40"
+                      }`}
                     />
+                    {/* The confirm stays disabled without a reason, so the dialog
+                        says why. A disabled button alone read as a broken screen. */}
+                    {!reasonDraft.trim() && (
+                      <p id="confirm-reason-hint" className="mt-1 text-xs font-medium text-rose-600">
+                        اكتب السبب هنا — زر التأكيد مقفول لحد ما تكتبه
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -467,10 +478,16 @@ export default function UIProvider({ children }: { children: ReactNode }) {
                     <X size={15} />
                     {options.cancelLabel || (options.confirmLabel?.includes("إلغاء") ? "رجوع" : t("common.cancel"))}
                   </button>
+                  {asksReason && !reasonDraft.trim() && (
+                    <span className="me-auto self-center text-xs font-medium text-rose-600">
+                      السبب مطلوب قبل التأكيد
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => (asksReason ? settleReason(true) : settle(true))}
                     disabled={asksReason && !reasonDraft.trim()}
+                    aria-describedby={asksReason && !reasonDraft.trim() ? "confirm-reason-hint" : undefined}
                     className="inline-flex items-center justify-center rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-red-700 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-red-500/40"
                   >
                     {options.confirmLabel || t("common.confirm")}

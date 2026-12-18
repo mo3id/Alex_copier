@@ -71,22 +71,38 @@ export default function GuardedDeleteDialog({
           </ul>
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
+          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="guarded-delete-reason">
             سبب الحذف <span className="text-rose-600">*</span>
           </label>
           <textarea
+            id="guarded-delete-reason"
             rows={3}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            // The field says it is the thing missing, so nobody has to guess why
+            // the button below will not answer.
+            aria-invalid={tooShort}
+            aria-describedby="guarded-delete-reason-hint"
+            className={`w-full rounded-lg border px-3 py-2 text-sm ${tooShort ? "border-rose-300 bg-rose-50/40" : "border-gray-300"}`}
             placeholder={placeholder}
           />
-          {tooShort && reason.length > 0 && (
-            <p className="mt-1 text-xs text-rose-600">اكتب سبباً من {minReasonLength} حروف على الأقل</p>
+          {tooShort && (
+            <p id="guarded-delete-reason-hint" className="mt-1 text-xs font-medium text-rose-600">
+              {reason.length === 0
+                ? `اكتب سبب الحذف هنا — الزر تحت مقفول لحد ما تكتب ${minReasonLength} حروف على الأقل`
+                : `اكتب سبباً من ${minReasonLength} حروف على الأقل`}
+            </p>
           )}
         </div>
         {error && <div className="rounded-lg bg-rose-50 p-2.5 text-xs font-medium text-rose-700">{error}</div>}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {/* A disabled confirm must never be the only feedback: the reason it is
+              disabled sits right beside it. */}
+          {tooShort && !busy && (
+            <span className="me-auto text-xs font-medium text-rose-600">
+              الزر مقفول لحد ما تكتب سبب الحذف فوق
+            </span>
+          )}
           <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
             رجوع
           </button>
@@ -94,6 +110,7 @@ export default function GuardedDeleteDialog({
             type="button"
             onClick={() => onConfirm(reason.trim())}
             disabled={busy || tooShort}
+            aria-describedby={tooShort ? "guarded-delete-reason-hint" : undefined}
             className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
           >
             {busy ? busyLabel : confirmLabel}
