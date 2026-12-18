@@ -1019,7 +1019,7 @@ async function reverseSingleTreasuryTransaction(
     throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
   }
   if (original.isDeleted) {
-    throw new TreasuryError("لا يمكن عكس حركة محذوفة", "TX_DELETED", 409);
+    throw new TreasuryError("السند ده محذوف بالفعل — مش محتاج عكس. تقدر تشوفه في سجل حركات الخزينة، ولو عايز تسجل حركة جديدة اعمل سند جديد.", "TX_DELETED", 409);
   }
   if (original.reversedTransactionId) {
     throw new TreasuryError("لا يمكن عكس سند عكسي. استخدم السند الأصلي.", "TX_IS_REVERSAL", 409);
@@ -1475,7 +1475,7 @@ async function softDeleteOrphanReversal(
   await lockTreasuryTransaction(tx, row.id);
   const fresh = await tx.treasuryTransaction.findUnique({ where: { id: row.id } });
   if (!fresh) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
-  if (fresh.isDeleted) throw new TreasuryError("لا يمكن حذف حركة محذوفة", "TX_DELETED", 409);
+  if (fresh.isDeleted) throw new TreasuryError("السند ده معكوس أو محذوف بالفعل ومحفوظ في سجل الخزينة للمراجعة — مفيش حاجة محتاجة حذف. تقدر تشوف السند العكسي في سجل حركات الخزينة، ولو عايز تسجل حركة جديدة اعمل سند جديد.", "TX_DELETED", 409);
   if (fresh.status === "CANCELLED") throw new TreasuryError("لا يمكن حذف حركة ملغاة", "TX_CANCELLED", 409);
   if (fresh.reversedTransactionId) {
     const pairOriginal = await tx.treasuryTransaction.findUnique({ where: { id: fresh.reversedTransactionId } });
@@ -1594,7 +1594,7 @@ async function softDeleteReversalPair(
     await lockTreasuryTransaction(tx, row.id);
     const fresh = await tx.treasuryTransaction.findUnique({ where: { id: row.id } });
     if (!fresh || fresh.isDeleted) {
-      throw new TreasuryError("لا يمكن حذف حركة محذوفة", "TX_DELETED", 409);
+      throw new TreasuryError("السند ده معكوس أو محذوف بالفعل ومحفوظ في سجل الخزينة للمراجعة — مفيش حاجة محتاجة حذف. تقدر تشوف السند العكسي في سجل حركات الخزينة، ولو عايز تسجل حركة جديدة اعمل سند جديد.", "TX_DELETED", 409);
     }
     await tx.treasuryTransaction.update({
       where: { id: row.id },
@@ -1640,7 +1640,7 @@ export async function softDeleteTreasuryTransaction(
   const trimmedReason = reason.trim();
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
   if (!original) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
-  if (original.isDeleted) throw new TreasuryError("لا يمكن حذف حركة محذوفة", "TX_DELETED", 409);
+  if (original.isDeleted) throw new TreasuryError("السند ده معكوس أو محذوف بالفعل ومحفوظ في سجل الخزينة للمراجعة — مفيش حاجة محتاجة حذف. تقدر تشوف السند العكسي في سجل حركات الخزينة، ولو عايز تسجل حركة جديدة اعمل سند جديد.", "TX_DELETED", 409);
   if (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE") {
     await deleteExpenseJournal(tx, original.id);
   }
