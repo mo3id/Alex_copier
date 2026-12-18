@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getCompanyHrSettings } from "@/lib/services/hr/hr-settings-service";
 type AccountType = "ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE";
 
 /**
@@ -78,6 +79,9 @@ export async function ensureStandardAccounts(companyId: string): Promise<SeedRes
   // Link the payroll settings to whichever accounts now hold those codes. Only
   // empty fields are filled, so a company that already chose its accounts keeps
   // its choice.
+  // A brand-new company has no HR settings row yet; the same read the HR screen
+  // uses creates it with the defaults, so the mapping lands on a real row.
+  await getCompanyHrSettings(companyId);
   const settings = await prisma.hrSetting.findUnique({ where: { companyId } });
   const linkedHrFields: string[] = [];
   if (settings) {
