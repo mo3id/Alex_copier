@@ -500,6 +500,10 @@ export default function InvestorsPage() {
     const investor = investors.find((item) => item.id === id);
     let postedCount = 0;
     let postedTotal = 0;
+    // Open first, count second: the dialog used to wait for this request, so a
+    // slow or hanging call left the button looking dead.
+    setDeleteError(null);
+    setDeleteTarget({ id, name: investor?.name || id, postedCount: 0, postedTotal: 0 });
     try {
       const res = await fetch(`/api/investors/${id}`, { cache: "no-store" });
       const detail = await res.json().catch(() => null);
@@ -510,8 +514,9 @@ export default function InvestorsPage() {
     } catch {
       // best effort: the server still guards the delete
     }
-    setDeleteError(null);
-    setDeleteTarget({ id, name: investor?.name || id, postedCount, postedTotal });
+    setDeleteTarget((current) =>
+      current && current.id === id ? { ...current, postedCount, postedTotal } : current,
+    );
   };
 
   const handleDelete = async (reason: string) => {
@@ -718,28 +723,6 @@ export default function InvestorsPage() {
           onClose={() => setViewingInvestor(null)}
           title={viewingInvestor ? `${t("common.view")} — ${viewingInvestor.name}` : ""}
         >
-          <GuardedDeleteDialog
-        open={Boolean(deleteTarget)}
-        title={`حذف المستثمر: ${deleteTarget?.name || ""}`}
-        subject={deleteTarget ? `حركات خزينة مرحّلة: ${deleteTarget.postedCount.toLocaleString("ar-EG")} بإجمالي ${deleteTarget.postedTotal.toLocaleString("ar-EG")} ج.م` : undefined}
-        consequences={[
-          "المستثمر هيتشال من قائمة المستثمرين ومن كشوف حسابه.",
-          "كل حركة خزينة مرحّلة باسمه هيتعمل لها سند عكسي بنفس المبلغ، فترجع الخزينة زي ما كانت قبل الحركة.",
-          "سبب الحذف هيتكتب على كل سند عكسي وفي سجل التعديلات، والسندات الأصلية تفضل في السجل جنب العكسي بتاعها.",
-          "لو فيه توزيعات أرباح مسجلة، الحذف هيترفض — اشيل التوزيعات الأول.",
-        ]}
-        confirmLabel="تأكيد حذف المستثمر"
-        busyLabel="جارٍ الحذف…"
-        placeholder="اكتب سبب حذف المستثمر…"
-        busy={deleteBusy}
-        error={deleteError}
-        onCancel={() => {
-          if (deleteBusy) return;
-          setDeleteTarget(null);
-          setDeleteError(null);
-        }}
-        onConfirm={(reason) => void handleDelete(reason)}
-      />
 
       {viewingInvestor && (
             <div className="space-y-4 text-sm">
@@ -929,10 +912,53 @@ export default function InvestorsPage() {
                 >
                   {t("common.close")}
                 </button>
+                {canDelete && viewingInvestor && (
+                  // Deleting from the record itself, not only from the row: the
+                  // view modal is where someone decides an investor is a mistake.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = viewingInvestor.id;
+                      setViewingInvestor(null);
+                      void openDelete(id);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-600 transition hover:bg-red-100"
+                  >
+                    <Trash2 size={14} />
+                    {t("common.delete")}
+                  </button>
+                )}
               </div>
             </div>
           )}
         </FormModal>
+
+      {/* The delete dialog lives at page level. It used to sit inside the view
+          modal, so the row's «حذف» set a target that had nowhere to render: the
+          button looked dead. */}
+          <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={`حذف المستثمر: ${deleteTarget?.name || ""}`}
+        subject={deleteTarget ? `حركات خزينة مرحّلة: ${deleteTarget.postedCount.toLocaleString("ar-EG")} بإجمالي ${deleteTarget.postedTotal.toLocaleString("ar-EG")} ج.م` : undefined}
+        consequences={[
+          "المستثمر هيتشال من قائمة المستثمرين ومن كشوف حسابه.",
+          "كل حركة خزينة مرحّلة باسمه هيتعمل لها سند عكسي بنفس المبلغ، فترجع الخزينة زي ما كانت قبل الحركة.",
+          "سبب الحذف هيتكتب على كل سند عكسي وفي سجل التعديلات، والسندات الأصلية تفضل في السجل جنب العكسي بتاعها.",
+          "لو فيه توزيعات أرباح مسجلة، الحذف هيترفض — اشيل التوزيعات الأول.",
+        ]}
+        confirmLabel="تأكيد حذف المستثمر"
+        busyLabel="جارٍ الحذف…"
+        placeholder="اكتب سبب حذف المستثمر…"
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void handleDelete(reason)}
+      />
+
 
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
           {/* Inner tabs: all investors + one tab per company. */}
