@@ -1635,6 +1635,15 @@ export async function softDeleteTreasuryTransaction(
   if (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE") {
     await deleteExpenseJournal(tx, original.id);
   }
+  // Deleting a customer collection removes the collection's own entry, the
+  // same way reversing it does: the cash is gone from the treasury, so the
+  // debit to cash and the credit to the receivable must go with it.
+  const deletedCollectionId = (original as { customerPaymentId?: string | null }).customerPaymentId;
+  if (deletedCollectionId) {
+    await tx.journalEntry.deleteMany({
+      where: { referenceType: "CUSTOMER_PAYMENT", referenceId: deletedCollectionId },
+    });
+  }
 
   // A transfer is two legs in two treasuries, and either leg may itself have
   // been reversed. Handle the whole group first, so deleting one leg can never
