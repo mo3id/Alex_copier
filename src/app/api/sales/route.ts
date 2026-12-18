@@ -189,6 +189,32 @@ async function POST__raw(request: Request) {
       );
     }
 
+    // The value, not just the presence. A wrong invoice type used to reach the
+    // database, come back as a Prisma error, and surface as the generic
+    // "check the fields" message with no field named.
+    const SALE_ORDER_TYPES = ["MACHINE_SALE", "SPARE_PART_SALE"];
+    if (!SALE_ORDER_TYPES.includes(String(raw.orderType))) {
+      return NextResponse.json(
+        {
+          error: "نوع الفاتورة غير معروف — اختار «بيع ماكينة» أو «بيع قطعة غيار».",
+          code: "INVALID_ORDER_TYPE",
+          fieldErrors: { orderType: "مطلوب: بيع ماكينة أو بيع قطعة غيار" },
+        },
+        { status: 400 },
+      );
+    }
+    const SALE_PAYMENT_METHODS = ["CASH", "CREDIT", "INSTALLMENT", "MIXED"];
+    if (!SALE_PAYMENT_METHODS.includes(String(raw.paymentMethod))) {
+      return NextResponse.json(
+        {
+          error: "طريقة الدفع غير معروفة — اختار كاش أو آجل أو تقسيط.",
+          code: "INVALID_PAYMENT_METHOD",
+          fieldErrors: { paymentMethod: "مطلوب: كاش أو آجل أو تقسيط" },
+        },
+        { status: 400 },
+      );
+    }
+
     if (!raw.orderDate || isNaN(new Date(raw.orderDate).getTime())) {
       return NextResponse.json({ error: "تاريخ الطلب غير صالح", code: "INVALID_ORDER_DATE" }, { status: 400 });
     }
