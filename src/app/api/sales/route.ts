@@ -325,6 +325,14 @@ async function POST__raw(request: Request) {
       );
     }
 
+    // Read once, before the transaction: the sale's cost of goods sold comes
+    // from these purchase prices.
+    const costRows = await prisma.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, purchasePrice: true },
+    });
+    const costById = new Map(costRows.map((row) => [row.id, Number(row.purchasePrice ?? 0)]));
+
     // Hoisted out of the transaction so the response can tell the client which
     // items were recorded below zero (the UI acknowledges the deficit).
     let acceptedShortfalls: StockShortfall[] = [];
@@ -513,11 +521,8 @@ async function POST__raw(request: Request) {
 
         // Cost of goods sold: the invoice takes the stock out of the warehouse,
         // so the cost of what left has to leave the inventory account too.
-        const costRows = await tx.product.findMany({
-          where: { id: { in: items.map((it: { productId: string }) => it.productId) } },
-          select: { id: true, purchasePrice: true },
-        });
-        const costById = new Map(costRows.map((row) => [row.id, Number(row.purchasePrice ?? 0)]));
+        // The costs were read before the transaction opened: an extra query
+        // inside it is what pushed a slow sale past the transaction timeout.
         const cogsTotal = Math.round(
           items.reduce(
             (sum: number, it: { productId: string; quantity: number }) =>
@@ -555,7 +560,7 @@ async function POST__raw(request: Request) {
       });
 
       return finalOrder;
-    });
+    }, { maxWait: 10000, timeout: 60000 });
 
     // The order plus the deficits it was allowed to create, so the UI can say
     // "recorded at -3" rather than implying the stock was there.
