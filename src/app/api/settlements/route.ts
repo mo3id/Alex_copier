@@ -6,6 +6,10 @@ import { notifySettlementPendingVerification } from "@/lib/notifications";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
+import { postTreasuryTransaction, ensureDefaultTreasury } from "@/lib/treasury";
+import { readOverdraftConfirmation } from "@/lib/treasury-funds";
+import { postJournalEntry, AccountingError } from "@/lib/accounting/journal";
+
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
@@ -89,9 +93,13 @@ async function POST__raw(request: Request) {
       }
     }
 
+    // One action: the settlement moves the treasury and posts its own entry as
+    // it is created. There is no verification stage to wait for and no second
+    // user in the path. The difference between what was collected and what was
+    // counted is the settlement difference, and that is what the entry carries.
     const settlement = await prisma.$transaction(async (tx) => {
       const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
-      return tx.settlement.create({
+      const created = await tx.settlement.create({
         data: {
           companyId: body.companyId,
           customerId: body.customerId || null,
@@ -100,8 +108,9 @@ async function POST__raw(request: Request) {
           paymentMethod,
           reason: body.reason,
           direction,
-          status: "INITIAL",
+          status: "VERIFIED",
           collectedBy,
+          verifiedBy: actor.id,
           settlementNumber,
         },
         include: {
@@ -111,7 +120,63 @@ async function POST__raw(request: Request) {
           collector: true,
         },
       });
-    });
+
+      const treasuryId = typeof body.treasuryId === "string" && body.treasuryId
+        ? body.treasuryId
+        : (await ensureDefaultTreasury(tx, body.companyId)).id;
+
+      await postTreasuryTransaction(tx, {
+        companyId: body.companyId,
+        treasuryId,
+        direction: direction === "SUBTRACTION" ? "OUT" : "IN",
+        voucherType: direction === "SUBTRACTION" ? "PAYMENT" : "RECEIPT",
+        amount,
+        transactionDate: body.settlementDate ? new Date(String(body.settlementDate)) : new Date(),
+        description: `تسوية ${settlementNumber} — ${String(body.reason)}`,
+        partyType: "SETTLEMENT",
+        settlementId: created.id,
+        createdBy: actor.id,
+        skipSideEffects: true,
+        ...readOverdraftConfirmation(body),
+      });
+
+      // Dr فروق التسويات النقدية / Cr الصندوق when money is short, the other
+      // way round when it is over.
+      const [differenceAccount, cashAccount] = await Promise.all([
+        tx.account.findFirst({ where: { companyId: body.companyId, code: "5900" }, select: { id: true } }),
+        tx.account.findFirst({ where: { companyId: body.companyId, code: "1001" }, select: { id: true } }),
+      ]);
+      if (!differenceAccount || !cashAccount) {
+        throw new AccountingError(
+          `مش هنقدر نسجل التسوية في الدفاتر لأن دليل الحسابات ناقص (${!differenceAccount ? "5900 فروق التسويات النقدية" : "1001 الصندوق"}). ضيف الحساب وبعدها سجّل التسوية تاني.`,
+          "CHART_OF_ACCOUNTS_INCOMPLETE",
+          409,
+        );
+      }
+      const short = direction === "SUBTRACTION";
+      await postJournalEntry(tx, {
+        companyId: body.companyId,
+        date: body.settlementDate ? new Date(String(body.settlementDate)) : new Date(),
+        description: `تسوية نقدية ${settlementNumber} — ${String(body.reason)}`,
+        referenceType: "SETTLEMENT",
+        referenceId: created.id,
+        lines: short
+          ? [
+              { accountId: differenceAccount.id, debit: amount },
+              { accountId: cashAccount.id, credit: amount },
+            ]
+          : [
+              { accountId: cashAccount.id, debit: amount },
+              { accountId: differenceAccount.id, credit: amount },
+            ],
+      });
+
+      return tx.settlement.update({
+        where: { id: created.id },
+        data: { treasuryId },
+        include: { company: true, customer: true, engineer: true, collector: true },
+      });
+    }, { timeout: 30_000, maxWait: 15_000 });
 
     // Business event: finance must review every new field collection.
     void notifySettlementPendingVerification({
