@@ -9,6 +9,7 @@ import {
 } from "@/lib/services/hr/company-scope";
 import { companyScopeFilter } from "@/lib/company-scope";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
+import { lateMinutesFor } from "@/lib/attendance-late";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}/;
@@ -82,12 +83,22 @@ async function GET__raw(request: Request) {
             fullName: true,
             fullNameAr: true,
             Department: { select: { id: true, name: true, nameAr: true } },
+            Shift: { select: { startTime: true, gracePeriod: true } },
           },
         },
       },
     });
 
-    return NextResponse.json(records);
+    // Rows written before the delay was computed still carry a zero. The shift
+    // is already in hand, so the number is derived for the screen instead of
+    // staying blank; a write stores it from now on.
+    const withDelay = records.map((record) => {
+      if (record.lateMinutes > 0) return record;
+      const computed = lateMinutesFor(record.firstIn, record.Employee?.Shift ?? null);
+      return computed && computed > 0 ? { ...record, lateMinutes: computed } : record;
+    });
+
+    return NextResponse.json(withDelay);
   } catch (error) {
     console.error("GET /api/hr/attendance error:", error);
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
@@ -136,13 +147,23 @@ async function POST__raw(request: Request) {
     }
     const workedMinutes = inAt && outAt ? Math.floor((outAt.getTime() - inAt.getTime()) / 60000) : undefined;
 
+    // Late minutes come from the employee's shift, which is the only rule the
+    // system holds. An employee with no shift gets none, and the column stays
+    // as it was rather than being given a number nothing supports.
+    const shiftRow = await prisma.employee.findUnique({
+      where: { id: employeeId },
+      select: { Shift: { select: { startTime: true, gracePeriod: true } } },
+    });
+    const lateMinutes = lateMinutesFor(inAt, shiftRow?.Shift ?? null);
+
     const record = await prisma.dailyAttendanceRecord.upsert({
       where: { employeeId_date: { employeeId, date } },
       update: {
         firstIn: inAt ?? undefined,
         lastOut: outAt ?? undefined,
         ...(workedMinutes !== undefined ? { workedMinutes } : {}),
-        status: status || "PRESENT",
+        ...(lateMinutes !== null ? { lateMinutes } : {}),
+        status: status || (lateMinutes && lateMinutes > 0 ? "LATE" : "PRESENT"),
         isManual: true,
         notes: notes || null,
       },
@@ -152,7 +173,8 @@ async function POST__raw(request: Request) {
         firstIn: inAt,
         lastOut: outAt,
         workedMinutes: workedMinutes ?? 0,
-        status: status || "PRESENT",
+        lateMinutes: lateMinutes ?? 0,
+        status: status || (lateMinutes && lateMinutes > 0 ? "LATE" : "PRESENT"),
         isManual: true,
         notes: notes || null,
       },

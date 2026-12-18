@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   findEmployeeForActor: vi.fn(),
   attendanceFindMany: vi.fn(),
   attendanceUpsert: vi.fn(),
+  employeeFindUnique: vi.fn(),
 }));
 
 vi.mock("@/lib/auth-helpers", () => ({
@@ -24,6 +25,8 @@ vi.mock("@/lib/prisma", () => ({
       findMany: mocks.attendanceFindMany,
       upsert: mocks.attendanceUpsert,
     },
+    // The shift is read to compute the delay; no shift here, so no minutes.
+    employee: { findUnique: mocks.employeeFindUnique },
   },
 }));
 vi.mock("@/lib/api-errors", () => ({
