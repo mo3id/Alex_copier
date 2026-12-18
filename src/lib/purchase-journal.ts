@@ -1,4 +1,5 @@
 import { round2 } from "@/lib/purchase-pricing";
+import { AccountingError } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
 
 export const PURCHASE_JE_REF = "PurchaseOrder";
@@ -43,7 +44,14 @@ export async function syncPurchaseJournal(tx: PrismaTx, po: PurchaseJournalPo): 
   ]);
   const missing = [!cash && "1001 الصندوق", !inventory && "1200 المخزون", !payables && "2001 الدائنون"].filter(Boolean);
   if (!cash || !inventory || !payables) {
-    return [`تنبيه: لم يُسجَّل قيد محاسبي لفاتورة الشراء لأن حسابات الشركة ناقصة (${missing.join("، ")}). الفاتورة حُفظت عادي.`];
+    // Saving the invoice without its entry left stock and the supplier
+    // liability on the books with nothing in the ledger. Refuse instead, and
+    // name the step that opens the way.
+    throw new AccountingError(
+      `مش هنقدر نحفظ فاتورة الشراء لأن دليل حسابات الشركة ناقص (${missing.join("، ")}). افتح دليل الحسابات واعمل المجموعة القياسية بزرار واحد، وبعدها احفظ الفاتورة تاني.`,
+      "CHART_OF_ACCOUNTS_INCOMPLETE",
+      409,
+    );
   }
 
   const net = Number(po.total) || 0;

@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { findOrCreateMainWarehouse, receivePurchaseIntoStock } from "@/lib/stock-movement-helper";
-import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
+import { AccountingError } from "@/lib/accounting/journal";
 import { normalizePurchaseItems } from "@/lib/purchase-items";
 import { traceError } from "@/lib/prisma-errors";
 import { getPurchasesFeed } from "@/lib/purchases-feed";
@@ -266,32 +266,6 @@ async function POST__raw(request: Request) {
         warnings.push(...paid.warnings);
         if (paid.treasuryId && paid.treasuryId !== paymentTreasuryId) {
           await tx.purchaseOrder.update({ where: { id: created.id }, data: { paymentTreasuryId: paid.treasuryId } });
-        }
-      }
-
-      // A received purchase posts its own entry inside the same transaction:
-      // stock in against the supplier liability. Before this the stock rose and
-      // the payable rose while the ledger stayed empty, so every purchase
-      // invoice was missing from the trial balance.
-      if (created.status === "RECEIVED" && created.total > 0) {
-        const alreadyPosted = await tx.journalEntry.findFirst({
-          where: { companyId: created.companyId, referenceType: "PURCHASE", referenceId: created.id },
-          select: { id: true },
-        });
-        if (!alreadyPosted) {
-          const inventoryAccountId = await resolveAccountId(tx, created.companyId, "INVENTORY");
-          const payableAccountId = await resolveAccountId(tx, created.companyId, "SUPPLIER_PAYABLE");
-          await postJournalEntry(tx, {
-            companyId: created.companyId,
-            date: created.orderDate,
-            description: `فاتورة شراء ${created.orderNumber}${created.supplier?.name ? ` — ${created.supplier.name}` : ""}`,
-            referenceType: "PURCHASE",
-            referenceId: created.id,
-            lines: [
-              { accountId: inventoryAccountId, debit: created.total },
-              { accountId: payableAccountId, credit: created.total },
-            ],
-          });
         }
       }
 
