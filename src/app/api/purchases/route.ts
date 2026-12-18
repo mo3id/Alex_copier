@@ -81,12 +81,23 @@ async function POST__raw(request: Request) {
     const itemsProvided = Array.isArray(items);
     const normalizedItems = itemsProvided ? normalizePurchaseItems(items) : null;
     const invoiceNumber = typeof data.invoiceNumber === "string" ? data.invoiceNumber.trim().slice(0, 120) : "";
-    if (itemsProvided && (!normalizedItems || normalizedItems.length === 0)) {
+    if (!itemsProvided || !normalizedItems || normalizedItems.length === 0) {
       return NextResponse.json(
-        { error: "بنود أمر الشراء غير صالحة — تأكد من المنتج والكمية والسعر", code: "INVALID_ITEMS" },
+        { error: "أمر الشراء لازم يحتوي على بند واحد على الأقل — أضف منتجاً وكمية وسعراً", code: "ITEMS_REQUIRED" },
         { status: 400 }
       );
     }
+
+    // A date-only string ("2026-12-18") used to reach Prisma as-is and blow up
+    // into "تعذرت الإضافة" with no field message. Validate it here instead.
+    const parsedOrderDate = data.orderDate ? new Date(String(data.orderDate)) : null;
+    if (!parsedOrderDate || Number.isNaN(parsedOrderDate.getTime())) {
+      return NextResponse.json(
+        { error: "تاريخ أمر الشراء غير صالح — اختر تاريخاً صحيحاً", code: "INVALID_ORDER_DATE" },
+        { status: 400 }
+      );
+    }
+    data.orderDate = parsedOrderDate;
 
     const subtotal = (normalizedItems ?? []).reduce(
       (sum, item) => sum + item.quantity * item.unitPrice,
