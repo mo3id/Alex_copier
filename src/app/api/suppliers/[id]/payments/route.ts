@@ -122,6 +122,30 @@ async function POST__raw(
         }
       }
 
+      // An order named in the request is paid by this voucher, so its own
+      // paid amount and status move with it. Without this, paying an invoice
+      // from the order screen left the invoice marked unpaid while the cash
+      // had already left the treasury and the ledger showed it settled.
+      if (linkedPurchaseOrderId) {
+        const explicitOrder = await tx.purchaseOrder.findUnique({
+          where: { id: linkedPurchaseOrderId },
+          select: { id: true, total: true, paidAmount: true, paymentStatus: true },
+        });
+        if (explicitOrder) {
+          const outstanding = Math.max(0, Number(explicitOrder.total) - Number(explicitOrder.paidAmount ?? 0));
+          const allocated = Math.min(paymentAmount, outstanding);
+          if (allocated > 0) {
+            await tx.purchaseOrder.update({
+              where: { id: explicitOrder.id },
+              data: {
+                paidAmount: Number(explicitOrder.paidAmount ?? 0) + allocated,
+                paymentStatus: paymentStatusAfter(explicitOrder, allocated),
+              },
+            });
+          }
+        }
+      }
+
       const created = await tx.supplierPayment.create({
         data: {
           supplierId: id,
