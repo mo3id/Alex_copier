@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
+import { REFERENCE_TAGS, cachedReference } from "@/lib/reference-cache";
 
 /**
  * The engineer pick list for documents - a sales invoice and an intercompany
@@ -37,11 +38,18 @@ async function GET__raw() {
       return NextResponse.json([]);
     }
 
-    const engineers = await prisma.engineer.findMany({
-      where: selfId ? { id: selfId } : { isActive: true },
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    });
+    // Keyed by the viewer: an engineer sees only himself, everyone else sees the
+    // active roster, and the two must never share a cached entry.
+    const engineers = await cachedReference(
+      ["engineers", selfId ?? "active"],
+      REFERENCE_TAGS.engineers,
+      () =>
+        prisma.engineer.findMany({
+          where: selfId ? { id: selfId } : { isActive: true },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        }),
+    );
 
     return NextResponse.json(engineers, {
       headers: {

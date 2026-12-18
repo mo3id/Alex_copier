@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { reportCompanyIds } from "@/lib/company-scope";
 import { isValidEmail } from "@/lib/validators";
+import { REFERENCE_TAGS, cachedReference, invalidateReference } from "@/lib/reference-cache";
 
 async function GET__raw(request: Request) {
   try {
@@ -25,10 +26,18 @@ async function GET__raw(request: Request) {
       // would refuse and could read the whole group's names. It follows the same
       // scope as the financial list.
       const allowed = reportCompanyIds(user);
-      const companies = await prisma.company.findMany({
-        where: allowed === null ? undefined : { id: { in: allowed } },
-        orderBy: { createdAt: "desc" },
-      });
+      // A pick list that changes once a week, keyed by the reader's scope so one
+      // company's list is never served to another's user.
+      const scopeKey = allowed === null ? "all" : [...allowed].sort().join(",");
+      const companies = await cachedReference(
+        ["companies", scopeKey],
+        REFERENCE_TAGS.companies,
+        () =>
+          prisma.company.findMany({
+            where: allowed === null ? undefined : { id: { in: allowed } },
+            orderBy: { createdAt: "desc" },
+          }),
+      );
       return NextResponse.json(companies);
     }
 
@@ -155,6 +164,7 @@ async function POST__raw(request: Request) {
         email,
       },
     });
+    invalidateReference(REFERENCE_TAGS.companies);
     return NextResponse.json(company, { status: 201 });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") {

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canActOnCompany } from "@/lib/company-scope";
 import { isValidEmail } from "@/lib/validators";
+import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 
 async function PUT__raw(
   request: Request,
@@ -55,6 +56,7 @@ async function PUT__raw(
     }
 
     const company = await prisma.company.update({ where: { id }, data });
+    invalidateReference(REFERENCE_TAGS.companies);
     return NextResponse.json(company);
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") {
@@ -193,6 +195,7 @@ async function DELETE__raw(
       await tx.userCompanyAccess.deleteMany({ where: { companyId: id } });
       await tx.company.delete({ where: { id } });
     });
+    invalidateReference(REFERENCE_TAGS.companies);
     return NextResponse.json({ message: "تم حذف الشركة" });
   } catch (error) {
     console.error("[companies] DELETE failed:", error);

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { REFERENCE_TAGS, cachedReference, invalidateReference } from "@/lib/reference-cache";
 
 async function GET__raw() {
   try {
@@ -11,10 +12,12 @@ async function GET__raw() {
       const authed = await requireAuth();
       return authFailure(authed);
     }
-    const categories = await prisma.salesCategory.findMany({
-      include: { company: { select: { id: true, name: true } } },
-      orderBy: { name: "asc" },
-    });
+    const categories = await cachedReference(["sales-categories"], REFERENCE_TAGS.salesCategories, () =>
+      prisma.salesCategory.findMany({
+        include: { company: { select: { id: true, name: true } } },
+        orderBy: { name: "asc" },
+      }),
+    );
     return NextResponse.json(categories);
   } catch (error) {
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
@@ -51,6 +54,7 @@ async function POST__raw(request: Request) {
       data: { name, companyId },
       include: { company: { select: { id: true, name: true } } },
     });
+    invalidateReference(REFERENCE_TAGS.salesCategories);
     return NextResponse.json(category, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: traceError("[sales-categories:POST] create failed", error) });

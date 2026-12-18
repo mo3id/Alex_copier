@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { denyUnlessSelfEngineer } from "@/lib/engineer-scope";
+import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 
 async function GET__raw(
   request: Request,
@@ -127,6 +128,7 @@ async function PUT__raw(
       },
     });
 
+    invalidateReference(REFERENCE_TAGS.engineers);
     return NextResponse.json(engineer);
   } catch (error: unknown) {
     if (
@@ -221,6 +223,7 @@ async function DELETE__raw(
     if ("notFound" in result) {
       return NextResponse.json({ error: "المهندس غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
+    invalidateReference(REFERENCE_TAGS.engineers);
     return NextResponse.json({ message: result.message, deactivated: result.deactivated });
   } catch (error) {
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });

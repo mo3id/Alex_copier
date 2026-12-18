@@ -183,19 +183,20 @@ async function GET__raw(request: Request) {
     createdByUser: { select: { id: true, name: true } },
   } as const;
 
-  const [transactions, inAgg, outAgg] = await Promise.all([
+  // One grouped scan for the two totals instead of two aggregates over the same
+  // rows: same filter, same rows, summed by direction instead of twice over the
+  // whole set. The figures are the same by construction — every row has exactly
+  // one direction, so the IN and OUT sums are the same two sums as before.
+  const [transactions, byDirection] = await Promise.all([
     prisma.treasuryTransaction.findMany({
       where,
       select: rowSelect,
       orderBy: [{ createdAt: "desc" }],
       take: limit,
     }),
-    prisma.treasuryTransaction.aggregate({
-      where: { ...summaryWhere, direction: "IN" },
-      _sum: { amount: true },
-    }),
-    prisma.treasuryTransaction.aggregate({
-      where: { ...summaryWhere, direction: "OUT" },
+    prisma.treasuryTransaction.groupBy({
+      by: ["direction"],
+      where: summaryWhere,
       _sum: { amount: true },
     }),
   ]);
@@ -214,8 +215,10 @@ async function GET__raw(request: Request) {
     reversedByVoucherNumber: reversalMap.get(t.id) ?? null,
   }));
 
-  const totalIn = Number(inAgg._sum.amount ?? 0);
-  const totalOut = Number(outAgg._sum.amount ?? 0);
+  const sumFor = (direction: "IN" | "OUT") =>
+    Number(byDirection.find((row) => row.direction === direction)?._sum?.amount ?? 0);
+  const totalIn = sumFor("IN");
+  const totalOut = sumFor("OUT");
 
   return NextResponse.json({
     transactions: enrichedTransactions,

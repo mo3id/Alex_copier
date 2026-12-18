@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
       findUnique: vi.fn(),
       findMany: vi.fn(),
       aggregate: vi.fn(),
+      groupBy: vi.fn(),
     },
   },
 }));
@@ -116,16 +117,21 @@ describe("T6/T9/T10/T11: Bug report fixes verification", () => {
       .mockResolvedValueOnce([{ reversedTransactionId: "orig-1" }])
       .mockResolvedValueOnce([{ id: "tx-a" }])
       .mockResolvedValueOnce([]);
-    mocks.db.treasuryTransaction.aggregate
-      .mockResolvedValueOnce({ _sum: { amount: 500 } })
-      .mockResolvedValueOnce({ _sum: { amount: 200 } });
+    // The two aggregates became one grouped scan; the numbers it must produce
+    // are exactly the ones the two aggregates produced.
+    mocks.db.treasuryTransaction.groupBy.mockResolvedValue([
+      { direction: "IN", _sum: { amount: 500 } },
+      { direction: "OUT", _sum: { amount: 200 } },
+    ]);
 
     const res = await GET_TXS(new Request("http://localhost/api/treasury/transactions?companyId=c1"));
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.summary).toEqual({ totalIn: 500, totalOut: 200, netFlow: 300 });
-    expect(mocks.db.treasuryTransaction.aggregate).toHaveBeenCalledWith(
+    // Same filter, same excluded originals: only the number of scans changed.
+    expect(mocks.db.treasuryTransaction.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
+        by: ["direction"],
         where: expect.objectContaining({
           voucherType: { not: "TRANSFER" },
           reversedTransactionId: null,
@@ -135,3 +141,11 @@ describe("T6/T9/T10/T11: Bug report fixes verification", () => {
     );
   });
 });
+
+// These routes cache their reference lists through next/cache. In a unit test
+// the cache is a pass-through, so the route reads the mocked database exactly
+// as it did before, and the invalidation is a no-op call.
+vi.mock("next/cache", () => ({
+  unstable_cache: (load: unknown) => load,
+  revalidateTag: vi.fn(),
+}));

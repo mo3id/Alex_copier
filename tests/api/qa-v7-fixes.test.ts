@@ -253,3 +253,11 @@ describe("QA v7 fixes", () => {
     expect(body.error).not.toContain("حركات");
   });
 });
+
+// These routes cache their reference lists through next/cache. In a unit test
+// the cache is a pass-through, so the route reads the mocked database exactly
+// as it did before, and the invalidation is a no-op call.
+vi.mock("next/cache", () => ({
+  unstable_cache: (load: unknown) => load,
+  revalidateTag: vi.fn(),
+}));

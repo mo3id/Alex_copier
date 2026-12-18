@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
+import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 
 const OPEN_STATUSES = ["NEW", "ASSIGNED", "VISITED", "REASSIGNED"];
 
@@ -181,6 +182,7 @@ async function POST__raw(request: Request) {
         },
       });
     });
+    invalidateReference(REFERENCE_TAGS.engineers);
     return NextResponse.json(engineer, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });

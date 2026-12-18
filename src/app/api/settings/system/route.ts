@@ -9,6 +9,7 @@ import {
 import { getNotificationsEnabled, isNotificationsEnabledByEnv, setNotificationsEnabled } from "@/lib/notifications";
 import { getGlobalVatRate, setGlobalVatRate } from "@/lib/vat-settings";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
+import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 
 export async function GET() {
   const user = await requireAuth();
@@ -70,6 +71,9 @@ export async function PATCH(request: Request) {
     hasBackgroundTasks ? setBackgroundTasksEnabled(body.backgroundTasksEnabled) : getBackgroundTasksEnabled(),
     hasVatRate ? setGlobalVatRate(body.defaultVatRate) : getGlobalVatRate(),
   ]);
+  // The cached copy of the rate is what every new invoice reads; without this
+  // a saved change would sit behind the cache for up to five minutes.
+  if (hasVatRate) invalidateReference(REFERENCE_TAGS.vat);
   return NextResponse.json({
     notificationsEnabled,
     backgroundTasksEnabled,

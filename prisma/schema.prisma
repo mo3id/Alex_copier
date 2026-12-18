@@ -1225,6 +1225,12 @@ model Contract {
   // The cards count the contracts that expire inside a window, and that count
   // filtered on status and endDate with no index behind either of them.
   @@index([companyId, status, endDate])
+  // The list is ordered by createdAt with a skip/take, and nothing served that
+  // order: the composite above leads with companyId then status, so an
+  // ORDER BY createdAt still sorted the company's whole book on every page.
+  @@index([companyId, createdAt])
+  // The same order for a reader with no company scope at all (the accountant).
+  @@index([createdAt])
 }
 
 model ContractMachine {
