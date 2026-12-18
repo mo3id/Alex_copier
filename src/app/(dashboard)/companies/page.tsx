@@ -569,22 +569,22 @@ export default function CompaniesPage() {
                     {t("companies.netProfit")}
                   </p>
                   <div className="space-y-2 border-b border-slate-100 pb-3">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="min-w-0 pe-2 leading-tight text-gray-500">{t("companies.totalRevenue")}</span>
-                      <span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-green-600">+{company.totalSales.toLocaleString("ar-EG")}</span>
+                    <div className="flex flex-col gap-0.5 text-sm">
+                      <span className="min-w-0 leading-tight text-gray-500">{t("companies.totalRevenue")}</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-green-600">+{company.totalSales.toLocaleString("ar-EG")}</span>
                     </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="min-w-0 pe-2 leading-tight text-gray-500">تكلفة المشتريات</span>
-                      <span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-red-600">−{company.totalPurchases.toLocaleString("ar-EG")}</span>
+                    <div className="flex flex-col gap-0.5 text-sm">
+                      <span className="min-w-0 leading-tight text-gray-500">تكلفة المشتريات</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{company.totalPurchases.toLocaleString("ar-EG")}</span>
                     </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="min-w-0 pe-2 leading-tight text-gray-500">المصروفات التشغيلية</span>
-                      <span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-red-600">−{(company.totalExpenses || 0).toLocaleString("ar-EG")}</span>
+                    <div className="flex flex-col gap-0.5 text-sm">
+                      <span className="min-w-0 leading-tight text-gray-500">المصروفات التشغيلية</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{(company.totalExpenses || 0).toLocaleString("ar-EG")}</span>
                     </div>
                     {returnsNet !== 0 && (
                       <div className="flex items-center justify-between text-sm">
                         <span className="min-w-0 pe-2 leading-tight text-gray-500">{t("companies.netReturns")}</span>
-                        <span className={`shrink-0 whitespace-nowrap font-bold tabular-nums ${returnsNet >= 0 ? "text-green-600" : "text-red-600"}`}>
+                        <span className={`whitespace-nowrap text-base font-bold tabular-nums ${returnsNet >= 0 ? "text-green-600" : "text-red-600"}`}>
                           {returnsNet > 0 ? "+" : "−"}{Math.abs(returnsNet).toLocaleString("ar-EG")}
                         </span>
                       </div>
