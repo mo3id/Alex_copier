@@ -296,7 +296,7 @@ function escHtml(value: unknown): string {
 function fmtNum(value: unknown): string {
   const n = Number(value ?? 0);
   if (!Number.isFinite(n)) return "0";
-  return n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return n.toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
@@ -366,7 +366,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
           </div>
           <div class="meta left">
             <div><strong>عدد الموظفين:</strong> ${fmtNum(items.length)}</div>
-            <div><strong>تاريخ الطباعة:</strong> ${escHtml(new Date().toLocaleDateString("en-GB"))}</div>
+            <div><strong>تاريخ الطباعة:</strong> ${escHtml(new Date().toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" }))}</div>
           </div>
         </header>
         <table>
@@ -435,7 +435,10 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
     tfoot { display: table-footer-group; }
     tr { page-break-inside: avoid; break-inside: avoid; }
     td.name, th:nth-child(2) { text-align: right; }
-    td.name { font-weight: 600; }
+    td.name { font-weight: 600; white-space: nowrap; }
+    /* The employee column is the one a reader scans; give it room instead of
+       wrapping a name over three lines inside a narrow cell. */
+    th:nth-child(2), td.name { min-width: 42mm; }
     .c { text-align: center; width: 28px; }
     .net { font-weight: 700; }
     .totals td { font-weight: 700; background: #f2f2f2; }
@@ -702,8 +705,12 @@ export default function ComprehensivePayrollPage() {
       fetch("/api/hr/payroll"),
       fetch("/api/treasury?includeShared=true"),
       fetch("/api/hr/departments"),
+      // The payroll lock is refused until the payroll accounts are linked, and
+      // that refusal is easy to miss as a toast. Load the gap with the runs so
+      // the screen says it before anyone presses lock.
+      fetch("/api/hr/settings"),
     ])
-      .then(async ([empRes, runRes, trRes, deptRes]) => {
+      .then(async ([empRes, runRes, trRes, deptRes, settingsRes]) => {
         if (empRes.ok) setEmployees(await empRes.json());
         if (runRes.ok) setRuns(await runRes.json());
         if (trRes.ok) {
@@ -714,6 +721,12 @@ export default function ComprehensivePayrollPage() {
           const deptData = await deptRes.json();
           const list = Array.isArray(deptData) ? deptData : deptData?.departments;
           if (Array.isArray(list)) setDepartments(list);
+        }
+        if (settingsRes.ok) {
+          const settingsData = await settingsRes.json().catch(() => ({}));
+          setSettings(settingsData.settings ?? null);
+          setAccounts(settingsData.accounts ?? []);
+          setMappingValidation(settingsData.mappingValidation ?? null);
         }
       })
       .catch(() => {

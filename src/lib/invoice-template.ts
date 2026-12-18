@@ -64,7 +64,7 @@ const SALE_SUBTHEMES: Record<string, InvoiceTheme> = {
 
 const BASE_THEMES: Record<string, InvoiceTheme> = {
   sale: { labelAr: "فاتورة بيع", labelEn: "Sales Invoice", accent: "#0284c7", dark: "#0369a1", soft: "#e0f2fe" },
-  purchase: { labelAr: "فاتورة شراء", labelEn: "Purchase Invoice", accent: "#7c3aed", dark: "#6d28d9", soft: "#ede9fe" },
+  purchase: { labelAr: "أمر شراء", labelEn: "Purchase Order", accent: "#7c3aed", dark: "#6d28d9", soft: "#ede9fe" },
   contract: { labelAr: "عقد صيانة", labelEn: "Maintenance Contract", accent: "#0d9488", dark: "#0f766e", soft: "#ccfbf1" },
   return: { labelAr: "مرتجع", labelEn: "Return", accent: "#dc2626", dark: "#b91c1c", soft: "#fee2e2" },
 };
