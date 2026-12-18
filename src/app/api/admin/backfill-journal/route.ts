@@ -79,11 +79,24 @@ async function POST__raw(request: Request) {
     plan.push({ kind: "supplierPayment", id: sp.id, companyId: sp.companyId, amount: sp.amount });
   }
 
+  // A document that moves no money has nothing to post. It is skipped and
+  // recorded, never given an invented entry.
+  const zeroValue: { kind: string; id: string; reason: string }[] = [];
+  const postable = plan.filter((item) => {
+    if (Math.abs(item.amount) < 0.005) {
+      zeroValue.push({ kind: item.kind, id: item.id, reason: "مستند بقيمة صفر — لا شيء يُرحّل" });
+      return false;
+    }
+    return true;
+  });
+
   if (dryRun) {
     return NextResponse.json({
       dryRun: true,
       counts: { sales: sales.length, collections: payments.length, returns: returns.length, supplierPayments: supplierPayments.length },
-      wouldPost: plan.length,
+      wouldPost: postable.length,
+      zeroValue: zeroValue.length,
+      zeroValueSample: zeroValue.slice(0, 5),
       alreadyPosted: skipped.length,
       problems,
       sample: plan.slice(0, 10),
@@ -91,7 +104,7 @@ async function POST__raw(request: Request) {
   }
 
   const written: string[] = [];
-  for (const item of plan) {
+  for (const item of postable) {
     try {
       await prisma.$transaction(async (tx) => {
         if (item.kind === "sale") {
@@ -164,7 +177,14 @@ async function POST__raw(request: Request) {
     }
   }
 
-  return NextResponse.json({ dryRun: false, written: written.length, skipped: skipped.length, problems });
+  return NextResponse.json({
+    dryRun: false,
+    written: written.length,
+    skipped: skipped.length,
+    zeroValue: zeroValue.length,
+    zeroValueSample: zeroValue.slice(0, 10),
+    problems,
+  });
 }
 
 export const POST = withApiErrors(POST__raw);
