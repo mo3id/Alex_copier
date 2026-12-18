@@ -42,8 +42,8 @@ const GRID: Record<string, string> = {
   2: "sm:grid-cols-2",
   3: "sm:grid-cols-3",
   4: "grid-cols-2 lg:grid-cols-4",
-  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
-  6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6",
+  5: "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5",
+  6: "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6",
 };
 
 export default function StatsCards({ stats, columns = 4, loading = false }: { stats: StatItem[]; columns?: 2 | 3 | 4 | 5 | 6; loading?: boolean }) {
@@ -59,13 +59,13 @@ export default function StatsCards({ stats, columns = 4, loading = false }: { st
               </div>
             )}
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-slate-500">{stat.label}</p>
+              <p className="text-xs font-medium leading-tight text-slate-500">{stat.label}</p>
               {loading ? (
                 <div className="mt-1.5 h-5 w-16 animate-pulse rounded bg-slate-200" aria-label="loading" />
               ) : (
-                <p className={`mt-0.5 truncate text-lg font-bold ${tone.text}`}>{typeof stat.value === "number" ? formatNumberAr(stat.value) : stat.value}</p>
+                <p className={`mt-0.5 break-words text-base font-bold leading-tight tabular-nums sm:text-lg ${tone.text}`}>{typeof stat.value === "number" ? formatNumberAr(stat.value) : stat.value}</p>
               )}
-              {stat.sub && <p className="mt-0.5 truncate text-xs font-medium text-slate-400">{stat.sub}</p>}
+              {stat.sub && <p className="mt-0.5 text-xs font-medium leading-tight text-slate-400">{stat.sub}</p>}
             </div>
           </div>
         );
