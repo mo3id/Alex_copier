@@ -83,6 +83,14 @@ export default function SettlementsPage() {
   // إلغاء التحقق: تسوية اتعملت غلط كانت بتقعد متحققة للأبد.
   const [unverifyTarget, setUnverifyTarget] = useState<Settlement | null>(null);
   const [unverifyReason, setUnverifyReason] = useState("");
+  // Correcting a settlement that is still «أولي»: an amount typed wrong is the
+  // commonest mistake in this screen, and there was no way to fix it — only to
+  // delete the whole record.
+  const [editTarget, setEditTarget] = useState<Settlement | null>(null);
+  const [editAmount, setEditAmount] = useState("");
+  const [editReason, setEditReason] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState("");
   const [unverifyBusy, setUnverifyBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
@@ -153,6 +161,52 @@ export default function SettlementsPage() {
       // the row we already have is enough to show the settlement
     } finally {
       setViewLoading(false);
+    }
+  };
+
+  const openSettlementEdit = (settlement: Settlement) => {
+    setEditTarget(settlement);
+    setEditAmount(String(settlement.amount));
+    setEditReason(settlement.reason || "");
+    setEditError("");
+  };
+
+  const handleSettlementEdit = async () => {
+    if (!editTarget || editBusy) return;
+    const amount = Number(editAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setEditError("المبلغ يجب أن يكون رقمًا أكبر من صفر");
+      return;
+    }
+    if (!editReason.trim()) {
+      setEditError("السبب مطلوب");
+      return;
+    }
+    setEditBusy(true);
+    setEditError("");
+    try {
+      const res = await fetch(`/api/settlements/${editTarget.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount, reason: editReason.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const message = (data && typeof data.error === "string" && data.error) || "تعذر تعديل التسوية";
+        setEditError(message);
+        toastError(message);
+        return;
+      }
+      toastSuccess("تم تعديل التسوية");
+      setEditTarget(null);
+      await fetchData();
+      notifyDataChanged(["settlements", "customers"]);
+    } catch {
+      const message = "تعذر الاتصال بالخادم أثناء تعديل التسوية";
+      setEditError(message);
+      toastError(message);
+    } finally {
+      setEditBusy(false);
     }
   };
 
@@ -522,6 +576,15 @@ export default function SettlementsPage() {
                           </button>
                           {s.status === "INITIAL" && canVerify && s.collectedBy === session?.user?.id && (<span className="text-xs text-amber-700" title="يجب أن يتحقق شخص آخر من تسوية قمت بتحصيلها">يتحقق منها شخص آخر</span>)}
                           {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => void handleVerify(s)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
+                          {s.status === "INITIAL" && (
+                            <button
+                              onClick={() => openSettlementEdit(s)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 transition hover:bg-sky-100"
+                              title="تعديل المبلغ أو السبب — متاح قبل التحقق فقط"
+                            >
+                              {t("common.edit")}
+                            </button>
+                          )}
                           {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={12} /></button>)}
                           {s.status === "VERIFIED" && s.verifier && (<span className="text-green-600 text-xs">{t("settlements.by")} {s.verifier.name}</span>)}
                           {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && !s.treasuryTransaction.isDeleted && (<span className="text-xs text-slate-500" title="اتسجلت حركة في الخزينة بنفس المبلغ">في الخزينة</span>)}
@@ -565,6 +628,62 @@ export default function SettlementsPage() {
             <div><dt className="text-xs text-gray-500">التاريخ</dt><dd className="font-medium"><DateTimeCell value={viewSettlement.createdAt} /></dd></div>
             {viewLoading && <div className="text-xs text-gray-400">جارٍ تحميل التفاصيل…</div>}
           </dl>
+        )}
+      </FormModal>
+
+      <FormModal
+        open={Boolean(editTarget)}
+        onClose={() => { if (!editBusy) setEditTarget(null); }}
+        title={`تعديل التسوية — ${editTarget ? formatSettlementRef(editTarget.settlementNumber) : ""}`}
+      >
+        {editTarget && (
+          <div className="space-y-4 text-sm">
+            <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sky-900">
+              التعديل متاح والتسوية «أولي» بس. بعد التحقق، المبلغ بيمسك فلوس ومش بيتعدّل — بتتسجل تسوية جديدة بالفرق.
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-gray-600">المبلغ</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+                dir="ltr"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-gray-600">السبب</span>
+              <textarea
+                value={editReason}
+                onChange={(e) => setEditReason(e.target.value)}
+                rows={3}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              />
+            </label>
+            {editError && (
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{editError}</div>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                disabled={editBusy}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 disabled:opacity-60"
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSettlementEdit()}
+                disabled={editBusy}
+                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {editBusy ? "جارٍ الحفظ..." : t("common.save")}
+              </button>
+            </div>
+          </div>
         )}
       </FormModal>
 

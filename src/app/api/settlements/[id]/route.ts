@@ -187,6 +187,28 @@ async function PUT__raw(
     const data: Record<string, unknown> = {};
     if ("status" in body) data.status = body.status;
     if ("reason" in body && !body.status) data.reason = body.reason;
+
+    // An amount or a reason can be corrected while the settlement is still
+    // «أولي», which is the state a mistake is made in. Once it is verified the
+    // money has moved and the record is history: it is reversed, not rewritten.
+    if (body.amount !== undefined) {
+      if (existing.status !== "INITIAL") {
+        return NextResponse.json(
+          {
+            error: "لا يمكن تعديل مبلغ تسوية بعد التحقق منها. البديل: سجّل تسوية جديدة بالفرق بدل تعديل السجل القديم.",
+            code: "SETTLEMENT_LOCKED_AFTER_VERIFICATION",
+          },
+          { status: 409 },
+        );
+      }
+      // Same rule as the create path: a settlement is a positive amount with its
+      // direction saying which way the money went.
+      const amount = Number(body.amount);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return NextResponse.json({ error: "المبلغ يجب أن يكون رقمًا أكبر من صفر", code: "AMOUNT_INVALID" }, { status: 400 });
+      }
+      data.amount = amount;
+    }
     if (body.status === "VERIFIED") data.verifiedBy = actor.id;
     if ("direction" in body) {
       if (body.direction !== "ADDITION" && body.direction !== "SUBTRACTION") {
