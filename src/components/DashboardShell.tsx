@@ -4,6 +4,7 @@ import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
 import UIProvider from "@/components/UIProvider";
 import RouteGuard from "@/components/RouteGuard";
+import PageHelp from "@/components/PageHelp";
 import { PermissionsProvider } from "@/components/PermissionsProvider";
 import type { InitialPermissions } from "@/components/PermissionsProvider";
 
@@ -111,7 +112,7 @@ export default function DashboardShell({
           <div className="flex min-w-0 flex-1 flex-col min-h-0">
             <Header title={t(titleKey)} />
             <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6">
-              <UIProvider><RouteGuard>{children}</RouteGuard></UIProvider>
+              <UIProvider><RouteGuard>{children}</RouteGuard><PageHelp /></UIProvider>
             </main>
           </div>
           </NotificationsProvider>
