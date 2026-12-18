@@ -132,7 +132,7 @@ export default function CashPositionPage() {
     () => ({
       headers: [t("reports.item"), t("reports.value")],
       rows: cards.map((card) => [card.label, String(card.value)]),
-      columnTypes: ["text", "number"] as const,
+      columnTypes: ["text", "number"] as ("text" | "number")[],
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [summary, t],
