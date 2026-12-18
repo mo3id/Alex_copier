@@ -25,13 +25,23 @@ async function PUT__raw(
     const body = await request.json();
     const title = typeof body.title === "string" && body.title.trim() ? body.title.trim() : existing.title;
     const titleAr = body.titleAr !== undefined ? (body.titleAr ? String(body.titleAr).trim() : null) : existing.titleAr;
+    const code =
+      body.code !== undefined
+        ? (typeof body.code === "string" && body.code.trim() ? body.code.trim() : null)
+        : existing.code;
 
     const updated = await prisma.jobTitle.update({
       where: { id },
-      data: { title, titleAr },
+      data: { code, title, titleAr },
     });
     return NextResponse.json(updated);
   } catch (error) {
+    if ((error as { code?: string })?.code === "P2002") {
+      return NextResponse.json(
+        { error: "كود المسمى الوظيفي مستخدم بالفعل في نفس الشركة — اختار كوداً غيره", code: "DUPLICATE_JOB_TITLE_CODE" },
+        { status: 409 },
+      );
+    }
     console.error("PUT /api/hr/job-titles/[id] error:", error);
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }

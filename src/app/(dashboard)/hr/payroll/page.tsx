@@ -20,7 +20,7 @@ import { printHtmlDocument } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import {
-  canLockPayrollRun,
+  canApprovePayrollRun, canLockPayrollRun,
   isPayrollMonthUnfinished,
   latestPeriodEmployeeCount,
   payrollStatusLabel,
@@ -476,6 +476,7 @@ export default function ComprehensivePayrollPage() {
   const [ocYear, setOcYear] = useState<number>(getEgyptYear());
   const [ocType, setOcType] = useState<"EMP" | "DEPT">("EMP");
   const [ocTargetId, setOcTargetId] = useState("");
+  const [ocCompanyId, setOcCompanyId] = useState("");
   const [ocDepartments, setOcDepartments] = useState<Array<{ id: string; name: string; employees: number }>>([]);
   const [ocPreview, setOcPreview] = useState<{ included: Employee[]; excluded: Employee[] } | null>(null);
   const [ocBusy, setOcBusy] = useState(false);
@@ -737,7 +738,7 @@ export default function ComprehensivePayrollPage() {
   // RUNS ACTIONS
   // ─────────────────────────────────────────────
   useEffect(() => {
-    if (!showCalcModal || companyOptions.length > 0) return;
+    if ((!showCalcModal && !showOffCycle) || companyOptions.length > 0) return;
     let cancelled = false;
     fetch("/api/companies", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : []))
@@ -748,7 +749,7 @@ export default function ComprehensivePayrollPage() {
     return () => {
       cancelled = true;
     };
-  }, [showCalcModal, companyOptions.length]);
+  }, [showCalcModal, showOffCycle, companyOptions.length]);
 
   const handleCalculatePayroll = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -767,11 +768,17 @@ export default function ComprehensivePayrollPage() {
         : calcScopeType === "EMP"
           ? "للموظف المحدد (باستثناء من تم احتسابه في الكشف الشهري)"
           : "لجميع الموظفين النشطين";
+    // The sentence said "all active employees" even when the dialog was set to
+    // one company, so it promised a scope it was not going to run.
+    const chosenCompany = companyOptions.find((c) => c.id === calcCompanyId);
+    const companyText = chosenCompany
+      ? ` في شركة «${chosenCompany.nameAr || chosenCompany.name}»`
+      : " في كل الشركات المتاحة";
     const ok = await confirmAction({
       title: unfinished ? "تحذير: الشهر لم ينته بعد" : "تأكيد احتساب كشف الرواتب",
       message: unfinished
         ? `شهر ${calcMonth}/${calcYear} لم ينته بعد، فالحضور والجزاءات والسلف فيه غير مكتملة وقد يخرج الكشف بأرقام غير نهائية. يمكنك المتابعة وإعادة الاحتساب لاحقاً قبل القفل. هل تريد المتابعة؟`
-        : `سيتم احتساب كشف رواتب شهر ${calcMonth}/${calcYear} ${scopeText}. الاحتساب لا يقفل الكشف ولا يصرف شيئاً. هل تريد المتابعة؟`,
+        : `سيتم احتساب كشف رواتب شهر ${calcMonth}/${calcYear} ${scopeText}${companyText}. الاحتساب لا يقفل الكشف ولا يصرف شيئاً. هل تريد المتابعة؟`,
       confirmLabel: "بدء الاحتساب",
     });
     if (!ok) return;
@@ -825,6 +832,18 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
+  /**
+   * The company the exceptional run belongs to: the chosen employee's, or the
+   * one picked in the dialog. Without it the server falls back to the actor's
+   * company, and an employee in another company is simply not found — which is
+   * what previewed as "سيتم احتساب (0)" for a real employee with a salary.
+   */
+  const offCycleCompanyId = (): string | undefined => {
+    if (ocCompanyId) return ocCompanyId;
+    if (ocType === "EMP") return employees.find((emp) => emp.id === ocTargetId)?.companyId || undefined;
+    return undefined;
+  };
+
   const handleOffCyclePreview = async () => {
     if (!ocTargetId) {
       toastError(ocType === "EMP" ? "اختار الموظف الأول" : "اختار القسم الأول");
@@ -832,8 +851,15 @@ export default function ComprehensivePayrollPage() {
     }
     setOcBusy(true);
     try {
+      const companyId = offCycleCompanyId();
       setOcPreview(
-        await ocPost({ action: "preview-off-cycle", month: ocMonth, year: ocYear, scope: { type: ocType, id: ocTargetId } }),
+        await ocPost({
+          action: "preview-off-cycle",
+          month: ocMonth,
+          year: ocYear,
+          scope: { type: ocType, id: ocTargetId },
+          ...(companyId ? { companyId } : {}),
+        }),
       );
     } catch (err) {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
@@ -846,7 +872,14 @@ export default function ComprehensivePayrollPage() {
     if (!ocPreview || ocPreview.included.length === 0) return;
     setOcBusy(true);
     try {
-      await ocPost({ action: "calculate", month: ocMonth, year: ocYear, scope: { type: ocType, id: ocTargetId } });
+      const companyId = offCycleCompanyId();
+      await ocPost({
+        action: "calculate",
+        month: ocMonth,
+        year: ocYear,
+        scope: { type: ocType, id: ocTargetId },
+        ...(companyId ? { companyId } : {}),
+      });
       toastSuccess("تم احتساب الكشف الاستثنائي بنجاح");
       setShowOffCycle(false);
       notifyDataChanged(["hr", "treasury"]);
@@ -855,6 +888,31 @@ export default function ComprehensivePayrollPage() {
       toastError(errorMessage(err, "حدث خطأ غير متوقع"));
     } finally {
       setOcBusy(false);
+    }
+  };
+
+  /** Approve a calculated run: the step that makes it lockable. */
+  const handleApproveRun = async (runId: string) => {
+    const ok = await confirmAction({
+      title: "اعتماد كشف الرواتب",
+      message:
+        "سيتم اعتماد الكشف المحسوب. الاعتماد لا يقفل الكشف ولا يصرف شيئاً، لكنه الخطوة التي تسمح بقفله وترحيله بعد المراجعة. هل تريد المتابعة؟",
+      confirmLabel: "اعتماد",
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch("/api/hr/payroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "approve", runId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "فشل اعتماد الكشف");
+      toastSuccess("تم اعتماد كشف الرواتب — تقدر تقفله وترحّله دلوقتي");
+      notifyDataChanged(["hr", "treasury"]);
+      fetchRuns();
+    } catch (err) {
+      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
     }
   };
 
@@ -1663,6 +1721,17 @@ export default function ComprehensivePayrollPage() {
                             <RowAction label={"عرض المفردات"} icon={<Eye size={18} />} onClick={() => handleViewRunDetails(r.id)} tone="primary" />
                             <RowAction label={"طباعة كشف الرواتب"} icon={<Printer size={18} />} onClick={() => { setPrintRunTarget(r); setPrintRunScope("__current__"); }} disabled={printingPayroll} />
 
+                            {canApprovePayrollRun(r.status) && (
+                              <button
+                                onClick={() => handleApproveRun(r.id)}
+                                className="px-3 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"
+                                title="الخطوة اللي بتسمح بقفل الكشف"
+                              >
+                                <CheckCircle2 size={13} />
+                                اعتماد
+                              </button>
+                            )}
+
                             {canLockPayrollRun(r.status) && (
                               <button
                                 onClick={() => handleLockRun(r.id)}
@@ -1673,8 +1742,8 @@ export default function ComprehensivePayrollPage() {
                               </button>
                             )}
 
-                            {r.status !== "LOCKED" && !canLockPayrollRun(r.status) && (
-                              <span className="text-xs text-gray-400" title="يجب أن يكون الكشف محسوباً قبل القفل">
+                            {r.status !== "LOCKED" && !canLockPayrollRun(r.status) && !canApprovePayrollRun(r.status) && (
+                              <span className="text-xs text-gray-400" title="يجب أن يكون الكشف محسوباً ثم معتمداً قبل القفل">
                                 غير مؤهل للقفل
                               </span>
                             )}
@@ -2778,6 +2847,21 @@ export default function ComprehensivePayrollPage() {
               />
             </div>
           </div>
+          {companyOptions.length > 1 && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">الشركة</label>
+              <select
+                value={ocCompanyId}
+                onChange={(e) => { setOcCompanyId(e.target.value); setOcPreview(null); }}
+                className="w-full border rounded-lg p-2.5 text-sm"
+              >
+                <option value="">-- حسب الموظف أو القسم --</option>
+                {companyOptions.map((c) => (
+                  <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">النطاق *</label>
             <div className="flex gap-2">

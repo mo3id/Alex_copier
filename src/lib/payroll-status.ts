@@ -10,8 +10,20 @@ export function payrollStatusLabel(status: string): string {
 }
 
 /** The lock service only accepts a calculated run, so only that state shows the button. */
+/**
+ * Locking needs a decision first: a run is calculated (DRAFT), then approved,
+ * then locked. The button used to appear only for a status of CALCULATED, which
+ * nothing ever wrote — a calculated run is saved as DRAFT so an unreviewed
+ * payroll never reaches the books — so no run was ever lockable. APPROVED is
+ * the state that unlocks, and CALCULATED stays accepted for older rows.
+ */
 export function canLockPayrollRun(status: string): boolean {
-  return status === "CALCULATED";
+  return status === "APPROVED" || status === "CALCULATED";
+}
+
+/** A calculated run waiting for the approval decision. */
+export function canApprovePayrollRun(status: string): boolean {
+  return status === "DRAFT" || status === "CALCULATED";
 }
 
 /** Sum of the net of every calculated run, paid or not (الصافي المحتسب). */

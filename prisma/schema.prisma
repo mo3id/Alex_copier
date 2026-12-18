@@ -2027,6 +2027,10 @@ model Department {
 
 model JobTitle {
   id        String     @id @default(cuid())
+  /// The code the form asks for. It had no column, so the field was required,
+  /// accepted, and then dropped — the edit form came back empty and the code
+  /// column was always blank.
+  code      String?
   title     String
   titleAr   String?
   companyId String
@@ -2034,6 +2038,8 @@ model JobTitle {
   updatedAt DateTime   @updatedAt
   Company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   Employees Employee[]
+
+  @@unique([companyId, code])
 }
 
 model Shift {

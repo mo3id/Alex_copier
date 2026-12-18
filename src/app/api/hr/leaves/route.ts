@@ -292,7 +292,19 @@ async function DELETE__raw(request: Request) {
       where: { id },
       include: { Employee: { select: { companyId: true } } },
     });
-    if (!leave || (leave.status !== "PENDING" && leave.status !== "APPROVED")) {
+    if (!leave) {
+      return NextResponse.json({ error: "طلب الإجازة غير موجود" }, { status: 404 });
+    }
+    // A rejected or cancelled request never touched a balance, so removing it
+    // is a plain delete. Pending and approved requests keep their own paths
+    // below, because an approved leave has to give its days back.
+    if (leave.status === "REJECTED" || leave.status === "CANCELLED") {
+      const denied = crossCompanyResponse(actor, leave.Employee.companyId);
+      if (denied) return denied;
+      await prisma.leaveRequest.delete({ where: { id } });
+      return NextResponse.json({ message: "تم حذف الطلب" });
+    }
+    if (leave.status !== "PENDING" && leave.status !== "APPROVED") {
       return NextResponse.json(
         { error: "يمكن حذف الطلبات المعلّقة أو إلغاء الإجازات المقبولة فقط" },
         { status: 409 },

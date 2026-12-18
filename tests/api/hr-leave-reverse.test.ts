@@ -69,12 +69,16 @@ describe("DELETE /api/hr/leaves (T26)", () => {
     expect(mocks.db.employee.update).not.toHaveBeenCalled();
   });
 
-  it("refuses a rejected leave", async () => {
+  it("deletes a rejected leave, which never touched a balance", async () => {
+    // A reviewed request that was rejected could not be removed from the screen
+    // at all. It holds no balance, so it is a plain delete.
     mocks.db.leaveRequest.findUnique.mockResolvedValue({
       id: "l3", status: "REJECTED", category: "ANNUAL", daysCount: 2, employeeId: "e1",
       Employee: { companyId: "c1" },
     });
+    mocks.db.leaveRequest.delete = vi.fn().mockResolvedValue({ id: "l3" });
     const res = await DELETE(req("l3"));
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(200);
+    expect(mocks.db.leaveRequest.delete).toHaveBeenCalledWith({ where: { id: "l3" } });
   });
 });

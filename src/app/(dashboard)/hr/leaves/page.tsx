@@ -227,7 +227,29 @@ export default function LeavesPage() {
   };
 
   const handleDelete = async (leave: LeaveRequest) => {
-    if (leave.status !== "PENDING" && leave.status !== "APPROVED") return;
+    // A rejected or cancelled request holds no balance, so it is a plain
+    // delete; a pending or approved one goes through the same guarded dialog.
+    if (leave.status !== "PENDING" && leave.status !== "APPROVED") {
+      const ok = await confirmAction({
+        title: t("common.delete"),
+        message: `${t("common.deleteConfirm")} — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`,
+        confirmLabel: t("common.delete"),
+      });
+      if (!ok) return;
+      const res = await fetch("/api/hr/leaves", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: leave.id }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toastError(data?.error || t("common.error"));
+        return;
+      }
+      toastSuccess(t("common.deletedSuccessfully"));
+      reload();
+      return;
+    }
     const reversing = leave.status === "APPROVED";
     const ok = await confirmAction({
       title: reversing ? "إلغاء الإجازة" : t("common.delete"),
@@ -457,7 +479,19 @@ export default function LeavesPage() {
                           <Trash2 size={13} />إلغاء الإجازة
                         </button>
                       ) : (
-                        <span className="text-xs text-gray-400">{t("hr.leaves.reviewed")}</span>
+                        // A rejected or cancelled leave had no action at all, so
+                        // a request reviewed by mistake could never be removed
+                        // from the screen. Deleting it is safe: the balance was
+                        // never deducted for a leave that was not approved.
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            onClick={() => void handleDelete(l)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
+                            title="حذف الطلب من السجل"
+                          >
+                            <Trash2 size={13} />{t("common.delete")}
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>

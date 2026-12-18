@@ -661,7 +661,7 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
 
   if (!run) throw new Error("كشف الرواتب غير موجود");
   if (!canLockPayrollRun(run.status)) {
-    throw new Error("?? ???? ??? ??? ??????? ??? ??????? ?? ???????");
+    throw new Error("لا يمكن قفل الكشف قبل اعتماده: اعتمد الكشف المحسوب أولاً ثم اقفله");
   }
 
   // 1. Strict Accounting Mapping Validation (Zero hardcoding)

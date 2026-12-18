@@ -375,11 +375,26 @@ export default function AttendancePage() {
                         <span className="text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded text-xs whitespace-nowrap">
                           {rec.lateMinutes} {t("hr.attendance.minutes")}
                         </span>
+                      ) : rec.status === "LATE" ? (
+                        // The record is marked late but no minutes were
+                        // computed, and the column used to say "on time" —
+                        // the opposite of the badge beside it. Say what is
+                        // true: late, minutes not calculated.
+                        <span className="text-amber-700 text-xs font-medium whitespace-nowrap" title="الحالة متأخر، ودقائق التأخير لم تُحسب على هذا السجل">
+                          متأخر (الدقائق غير محسوبة)
+                        </span>
                       ) : (
                         <span className="text-emerald-600 text-xs font-medium whitespace-nowrap">{t("hr.attendance.onTime")}</span>
                       )}
                     </td>
-                    <td className="p-3">{getStatusBadge(rec.status)}</td>
+                    <td className="p-3">
+                      {getStatusBadge(rec.status)}
+                      {rec.isManual && (
+                        <span className="mt-1 block text-[11px] font-medium text-sky-700" title={rec.notes || "تعديل يدوي بدون سبب مسجل"}>
+                          تعديل يدوي{rec.notes ? `: ${rec.notes}` : ""}
+                        </span>
+                      )}
+                    </td>
                     <td className="p-3 text-xs text-gray-500">
                       {rec.isManual ? (
                         <span className="text-blue-600 bg-blue-50 px-2 py-0.5 rounded whitespace-nowrap">{t("hr.attendance.manualSource")}</span>

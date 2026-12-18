@@ -59,6 +59,8 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
     const { title, titleAr } = body;
+    // The form asks for this code and requires it. It had nowhere to go.
+    const code = typeof body.code === "string" && body.code.trim() ? body.code.trim() : null;
     const companyId = resolveCompanyId(actor, body.companyId);
 
     if (!title || !companyId) {
@@ -67,6 +69,7 @@ async function POST__raw(request: Request) {
 
     const jobTitle = await prisma.jobTitle.create({
       data: {
+        code,
         title,
         titleAr: titleAr || null,
         companyId,
@@ -75,6 +78,12 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(jobTitle, { status: 201 });
   } catch (error) {
+    if ((error as { code?: string })?.code === "P2002") {
+      return NextResponse.json(
+        { error: "كود المسمى الوظيفي مستخدم بالفعل في نفس الشركة — اختار كوداً غيره", code: "DUPLICATE_JOB_TITLE_CODE" },
+        { status: 409 },
+      );
+    }
     console.error("POST /api/hr/job-titles error:", error);
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }

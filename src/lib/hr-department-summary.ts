@@ -1,7 +1,7 @@
 export interface DepartmentJobTitleRow {
   id: string;
   title: string;
-  code?: string;
+  code?: string | null;
   _count?: { Employees?: number };
 }
 
