@@ -1,6 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
-import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
+import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
@@ -220,8 +220,20 @@ async function POST__raw(
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
+    // A missing account or an unbalanced entry used to land in the generic
+    // sentence below, so an accountant saw "try again" with no way forward.
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+    }
     console.error("[customer-payments] POST failed:", error);
-    return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
+    const detail = error instanceof Error ? error.message : "";
+    return NextResponse.json(
+      {
+        error: `تعذر تسجيل التحصيل. لم يتسجل أي مبلغ.${detail ? ` السبب: ${detail}` : " أعد المحاولة، ولو تكرر أرسل لنا وقت المحاولة."}`,
+        code: "FAILED",
+      },
+      { status: 500 },
+    );
   }
 }
 
