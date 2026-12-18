@@ -487,29 +487,41 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
     voucherRequestIdRef.current = null;
   };
 
+  /**
+   * Every failure of a voucher post goes to the banner and to a toast.
+   *
+   * The banner sits at the top of a long form while the save button is at the
+   * bottom, so a refusal could be produced and never seen — which is how a
+   * first attempt that failed could look like nothing happened at all.
+   */
+  const failVoucher = (message: string) => {
+    setErrorMsg(message);
+    toastError(message);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     setErrorMsg("");
 
     if (!formCompanyId) {
-      setErrorMsg("اختر الشركة أولاً");
+      failVoucher("اختر الشركة أولاً");
       return;
     }
     if (!formTreasuryId) {
-      setErrorMsg("اختر الخزينة أولاً");
+      failVoucher("اختر الخزينة أولاً");
       return;
     }
     if (!Number.isFinite(amountNum) || amountNum <= 0) {
-      setErrorMsg("المبلغ يجب أن يكون رقماً أكبر من صفر");
+      failVoucher("المبلغ يجب أن يكون رقماً أكبر من صفر");
       return;
     }
     if (!formDate) {
-      setErrorMsg("اختر تاريخ الحركة أولاً");
+      failVoucher("اختر تاريخ الحركة أولاً");
       return;
     }
     if (!formDescription.trim()) {
-      setErrorMsg("البيان / الوصف مطلوب");
+      failVoucher("البيان / الوصف مطلوب");
       return;
     }
     if (
@@ -519,29 +531,29 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       formPartyType !== "EMPLOYEE" &&
       amountNum > Number(selectedFormTreasury.currentBalance)
     ) {
-      setErrorMsg(
+      failVoucher(
         `رصيد الخزينة (${formatNumberByLocale(Number(selectedFormTreasury.currentBalance), locale)} ج.م) لا يكفي، وهذه الخزينة لا تسمح بالسحب على المكشوف`,
       );
       return;
     }
     if (formPartyType === "CUSTOMER" && !formCustomerId) {
-      setErrorMsg("اختر العميل أولاً");
+      failVoucher("اختر العميل أولاً");
       return;
     }
     if (formPartyType === "SUPPLIER" && !formSupplierId) {
-      setErrorMsg("اختر المورد أولاً");
+      failVoucher("اختر المورد أولاً");
       return;
     }
     if (formPartyType === "EMPLOYEE" && !formEmployeeId) {
-      setErrorMsg("اختر الموظف أولاً");
+      failVoucher("اختر الموظف أولاً");
       return;
     }
     if (formPartyType === "INVESTOR" && !formInvestorId) {
-      setErrorMsg("اختر المستثمر أولاً");
+      failVoucher("اختر المستثمر أولاً");
       return;
     }
     if ((formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") && !formContractId) {
-      setErrorMsg("اختر العقد أولاً");
+      failVoucher("اختر العقد أولاً");
       return;
     }
     if (
@@ -549,7 +561,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") &&
       amountNum > contractRemaining
     ) {
-      setErrorMsg("المبلغ أكبر من المتبقي على العقد");
+      failVoucher("المبلغ أكبر من المتبقي على العقد");
       return;
     }
 
@@ -599,7 +611,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       if (res.status === 409 && isInsufficientFunds(data)) {
         const acceptance = await askOverdraftAcceptance(askReason, data);
         if (!acceptance) {
-          setErrorMsg(data?.error || "تم إلغاء العملية");
+          failVoucher(data?.error || "تم إلغاء العملية");
           return;
         }
         res = await fetch("/api/treasury/transactions", {
@@ -616,7 +628,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           confirmLabel: "تأكيد والمتابعة",
         });
         if (!ok) {
-          setErrorMsg(data.error || "تم إلغاء العملية");
+          failVoucher(data.error || "تم إلغاء العملية");
           return;
         }
         res = await fetch("/api/treasury/transactions", {
@@ -628,7 +640,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       }
 
       if (!res.ok) {
-        setErrorMsg(data?.error || "تعذر حفظ الإذن");
+        failVoucher(data?.error || "تعذر حفظ الإذن");
         return;
       }
 
@@ -655,7 +667,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           : "تم تسجيل وترحيل إذن الصرف بنجاح",
       );
     } catch {
-      setErrorMsg("تعذر الاتصال بالخادم أثناء حفظ الإذن");
+      failVoucher("تعذر الاتصال بالخادم أثناء حفظ الإذن");
     } finally {
       setSubmitting(false);
     }
