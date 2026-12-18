@@ -15,7 +15,13 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
  * Dry run by default: it reports the plan and writes nothing. A real run is one
  * transaction: either the company and every row under it go, or nothing does.
  */
-const TEST_NAME_PREFIXES = ["Test 6", "تيست ٢"];
+const TEST_NAME_MARKERS = ["Test 6", "تيست ٢"];
+
+/**
+ * The three companies that stay, by id. The name check is a second catch;
+ * this is the primary rule and it does not depend on what a row is called.
+ */
+const PROTECTED_COMPANY_IDS = new Set(["company1", "company2", "company3"]);
 
 const STEPS: [string, (id: string) => any][] = [
   ["UserCompanyAccess", (id: string) => ({ where: { companyId: id } } as any)],
@@ -110,8 +116,14 @@ async function POST__raw(request: Request) {
   if (!company) {
     return NextResponse.json({ error: "الشركة غير موجودة" }, { status: 404 });
   }
+  if (PROTECTED_COMPANY_IDS.has(company.id)) {
+    return NextResponse.json(
+      { error: `مرفوض: «${company.name}» من الشركات التلاتة اللى بتفضل. المسار ده مش بيمسها.` },
+      { status: 403 },
+    );
+  }
   const name = company.name.trim();
-  if (!TEST_NAME_PREFIXES.some((p) => name.startsWith(p))) {
+  if (!TEST_NAME_MARKERS.some((p) => name.includes(p))) {
     return NextResponse.json(
       { error: `مرفوض: «${company.name}» مش شركة تيست. الحذف النهائي مسموح لشركات Test 6 و تيست ٢ بس.` },
       { status: 403 },
