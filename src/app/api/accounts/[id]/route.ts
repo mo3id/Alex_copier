@@ -38,3 +38,52 @@ async function PATCH__raw(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export const PATCH = withApiErrors(PATCH__raw);
+
+async function DELETE__raw(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePageAccess("companies");
+  if (!user) return authFailure(await requireAuth());
+  const actor = await requireAction("companies", "delete");
+  if (!actor) {
+    return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  }
+
+  const { id } = await params;
+  const existing = await prisma.account.findUnique({
+    where: { id },
+    select: { id: true, code: true, name: true, companyId: true },
+  });
+  if (!existing) {
+    return NextResponse.json({ error: "الحساب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+  }
+
+  // A delete here used to be impossible from the screen. It stays impossible
+  // while the account carries anything, because deleting it would take its
+  // journal lines with it and change the trial balance without a trace. The
+  // refusal names the count and the way through: deactivate the account, or
+  // reverse the entries that use it.
+  const [journalItems, roleMaps] = await Promise.all([
+    prisma.journalEntryItem.count({ where: { accountId: id } }),
+    prisma.accountingRoleMap.count({ where: { accountId: id } }),
+  ]);
+  const blockers: { key: string; label: string; count: number }[] = [
+    { key: "journalItems", label: "سطور قيود", count: journalItems },
+    { key: "roleMaps", label: "أدوار محاسبية مربوطة", count: roleMaps },
+  ].filter((b) => b.count > 0);
+  if (blockers.length > 0) {
+    const details = blockers.map((b) => `${b.label} ${b.count}`).join("، ");
+    return NextResponse.json(
+      {
+        error: `لا يمكن حذف الحساب ${existing.code} — ${existing.name} لأن عليه ${details}. لو مش بتستخدمه، عطّله من التعديل (بيختفي من القوائم وقيوده تفضل في مكانها). لو عايز تحذفه فعلًا، لازم تعكس أو تحذف القيود اللي بتستخدمه الأول.`,
+        code: "ACCOUNT_HAS_ENTRIES",
+        blockers,
+      },
+      { status: 409 },
+    );
+  }
+
+  await prisma.account.delete({ where: { id } });
+  return NextResponse.json({ deleted: true, message: `تم حذف الحساب ${existing.code} — ${existing.name}` });
+}
+
+export const DELETE = withApiErrors(DELETE__raw);
+

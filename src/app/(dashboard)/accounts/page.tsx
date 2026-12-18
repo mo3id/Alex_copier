@@ -29,6 +29,7 @@ export default function AccountsPage() {
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [deleteBlock, setDeleteBlock] = useState<{ code: string; name: string; message: string } | null>(null);
   const [newCode, setNewCode] = useState("");
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("ASSET");
@@ -132,6 +133,25 @@ export default function AccountsPage() {
     }
   };
 
+  const deleteAccount = async (id: string, code: string, name: string) => {
+    setBusy(true);
+    setDeleteBlock(null);
+    try {
+      const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeleteBlock({ code, name, message: data?.error || "تعذر حذف الحساب." });
+        return;
+      }
+      toast.success(data?.message || `تم حذف الحساب ${code}`);
+      await load();
+    } catch {
+      setDeleteBlock({ code, name, message: "انقطع الاتصال أثناء الحذف. حدّث الصفحة وتأكد من حالة الحساب قبل إعادة المحاولة." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -193,6 +213,13 @@ export default function AccountsPage() {
             </button>
           </div>
 
+          {deleteBlock && (
+            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+              <div className="font-semibold">الحساب {deleteBlock.code} — {deleteBlock.name} لم يُحذف</div>
+              <div className="mt-1 leading-relaxed">{deleteBlock.message}</div>
+              <button type="button" className="mt-2 rounded border border-red-300 px-2 py-1 text-xs" onClick={() => setDeleteBlock(null)}>إغلاق</button>
+            </div>
+          )}
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-slate-600">
@@ -257,6 +284,13 @@ export default function AccountsPage() {
                           onClick={() => void patchAccount(account.id, { isActive: !account.isActive })}
                         >
                           {account.isActive ? "إيقاف" : "تفعيل"}
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700"
+                          onClick={() => void deleteAccount(account.id, account.code, account.name)}
+                        >
+                          حذف
                         </button>
                       </div>
                     </td>
