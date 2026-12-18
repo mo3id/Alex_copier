@@ -242,6 +242,8 @@ export default function TreasuryPage() {
   const [editError, setEditError] = useState("");
   /** One save at a time: a double press used to send the edit twice. */
   const [editingTx, setEditingTx] = useState(false);
+  /** The id this dialog's save sends, so a retry is recognised as the same edit. */
+  const editRequestIdRef = useRef<string | null>(null);
   const [reverseTx, setReverseTx] = useState<TreasuryTxItem | null>(null);
   const [reverseReason, setReverseReason] = useState("");
   const [reverseError, setReverseError] = useState("");
@@ -985,6 +987,9 @@ export default function TreasuryPage() {
   };
 
   const openEditTx = async (tx: TreasuryTxItem) => {
+    // A new dialog is a new edit: the id from the previous one must not carry
+    // over, or the server would treat this save as a repeat of that one.
+    editRequestIdRef.current = null;
     setEditTx(tx);
     setEditAmount(String(tx.amount));
     setEditDate(formatEgyptDateISO(tx.transactionDate));
@@ -1002,14 +1007,34 @@ export default function TreasuryPage() {
     if (!editReason.trim()) { setEditError("سبب التعديل مطلوب"); return; }
     setEditError("");
     setEditingTx(true);
+    if (!editRequestIdRef.current) editRequestIdRef.current = globalThis.crypto.randomUUID();
     try {
       const res = await fetch(`/api/treasury/transactions/${editTx.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: Number(editAmount), transactionDate: editDate, description: editDesc, treasuryId: editTreasuryId, reason: editReason }),
+        // The id makes the request safe to repeat: the server ignores a second
+        // edit carrying the same one.
+        body: JSON.stringify({
+          amount: Number(editAmount),
+          transactionDate: editDate,
+          description: editDesc,
+          treasuryId: editTreasuryId,
+          reason: editReason,
+          clientRequestId: editRequestIdRef.current,
+        }),
+        signal: AbortSignal.timeout(30_000),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        // 502/503/504 mean the request reached the server and the answer did
+        // not come back, which is not the same as a refusal: the edit may well
+        // be applied. Say that instead of "failed", so nobody retries blind.
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          const message = "تم إرسال التعديل والسيرفر ما ردّش في الوقت — التعديل ممكن يكون اتحفظ فعلاً. أعد تحميل الصفحة للتحقق قبل ما تعيد المحاولة.";
+          setEditError(message);
+          toastError(message);
+          return;
+        }
         // A refusal is never silent: it lands in the dialog and as a toast, so
         // a dialog that closes or a scroll position cannot hide it.
         const message = (data && typeof data.error === "string" && data.error) || `تعذر تعديل السند (${res.status})`;
@@ -1028,8 +1053,14 @@ export default function TreasuryPage() {
       } else {
         toastSuccess("تم تعديل السند بنجاح");
       }
-    } catch {
-      const message = "حدث خطأ أثناء الاتصال بالخادم أثناء تعديل السند";
+    } catch (error) {
+      // A timeout or a dropped connection is not a refusal either.
+      const maybeSaved =
+        (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) ||
+        (error instanceof TypeError);
+      const message = maybeSaved
+        ? "تم إرسال التعديل والسيرفر ما ردّش — التعديل ممكن يكون اتحفظ فعلاً. أعد تحميل الصفحة للتحقق قبل ما تعيد المحاولة."
+        : "حدث خطأ أثناء الاتصال بالخادم أثناء تعديل السند";
       setEditError(message);
       toastError(message);
     } finally {

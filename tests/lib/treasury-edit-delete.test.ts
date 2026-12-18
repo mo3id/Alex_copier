@@ -22,6 +22,8 @@ function createMockTx() {
     },
     treasuryTransactionAudit: {
       create: vi.fn().mockResolvedValue({}),
+      // The idempotency guard asks whether this request id was already applied.
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     expense: { deleteMany: vi.fn(), update: vi.fn(), create: vi.fn() },
     expenseCategory: { findUnique: vi.fn() },
@@ -40,6 +42,35 @@ function createMockTx() {
 }
 
 describe("Task 2: Treasury voucher edit & soft delete", () => {
+  it("ignores a repeated edit that carries the same client request id", async () => {
+    // A slow edit that times out on the client but lands on the server must be
+    // safe to retry: the second request carries the same id and changes nothing.
+    tx.treasuryTransactionAudit.findFirst.mockResolvedValue({ id: "audit-1" });
+    tx.treasuryTransaction.findUnique.mockResolvedValue({
+      id: "tx-1",
+      companyId: "c1",
+      amount: 1200,
+      description: "already edited",
+    });
+
+    const result = await editTreasuryTransaction(tx as never, "tx-1", "u1", {
+      amount: 1200,
+      description: "already edited",
+      reason: "تصحيح",
+      clientRequestId: "req-1",
+    });
+
+    expect(tx.treasuryTransactionAudit.findFirst).toHaveBeenCalledWith({
+      where: { transactionId: "tx-1", clientRequestId: "req-1" },
+      select: { id: true },
+    });
+    expect(result).toMatchObject({ id: "tx-1", amount: 1200 });
+    // Nothing was written: no update, no audit row, no balance change.
+    expect(tx.treasuryTransaction.update).not.toHaveBeenCalled();
+    expect(tx.treasuryTransactionAudit.create).not.toHaveBeenCalled();
+    expect(tx.treasury.update).not.toHaveBeenCalled();
+  });
+
   let tx: ReturnType<typeof createMockTx>;
 
   beforeEach(() => {

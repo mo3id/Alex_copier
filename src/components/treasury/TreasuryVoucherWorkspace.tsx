@@ -605,8 +605,11 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        // The post carries a clientRequestId, so a repeat is safe; the timeout
+        // is what stops the dialog waiting forever on a slow server.
+        signal: AbortSignal.timeout(30_000),
       });
-      let data = await res.json();
+      let data = await res.json().catch(() => null);
 
       if (res.status === 409 && isInsufficientFunds(data)) {
         const acceptance = await askOverdraftAcceptance(askReason, data);
@@ -640,6 +643,12 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       }
 
       if (!res.ok) {
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          failVoucher(
+            "تم إرسال الإذن والسيرفر ما ردّش في الوقت — السند ممكن يكون اتسجل فعلاً. أعد تحميل الصفحة للتحقق قبل ما تعيد المحاولة.",
+          );
+          return;
+        }
         failVoucher(data?.error || "تعذر حفظ الإذن");
         return;
       }
@@ -666,8 +675,15 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           ? "تم تسجيل وترحيل إذن الاستلام بنجاح"
           : "تم تسجيل وترحيل إذن الصرف بنجاح",
       );
-    } catch {
-      failVoucher("تعذر الاتصال بالخادم أثناء حفظ الإذن");
+    } catch (error) {
+      const maybeSaved =
+        (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) ||
+        (error instanceof TypeError);
+      failVoucher(
+        maybeSaved
+          ? "تم إرسال الإذن والسيرفر ما ردّش — السند ممكن يكون اتسجل فعلاً. أعد تحميل الصفحة للتحقق قبل ما تعيد المحاولة."
+          : "تعذر الاتصال بالخادم أثناء حفظ الإذن",
+      );
     } finally {
       setSubmitting(false);
     }

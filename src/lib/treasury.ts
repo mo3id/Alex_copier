@@ -1226,7 +1226,16 @@ export type TreasuryAuditAction = "EDIT" | "DELETE" | "REVERSE";
 
 export async function writeTreasuryAudit(
   tx: PrismaTx,
-  data: { transactionId: string; companyId: string; action: TreasuryAuditAction; actorId: string; reason?: string | null; oldValues?: unknown; newValues?: unknown },
+  data: {
+    transactionId: string;
+    companyId: string;
+    action: TreasuryAuditAction;
+    actorId: string;
+    reason?: string | null;
+    oldValues?: unknown;
+    newValues?: unknown;
+    clientRequestId?: string | null;
+  },
 ) {
   await (tx as unknown as { treasuryTransactionAudit: { create: (args: unknown) => Promise<unknown> } }).treasuryTransactionAudit.create({
     data: {
@@ -1237,6 +1246,7 @@ export async function writeTreasuryAudit(
       reason: data.reason ?? null,
       oldValues: data.oldValues ?? null,
       newValues: data.newValues ?? null,
+      ...(data.clientRequestId ? { clientRequestId: data.clientRequestId } : {}),
     },
   });
 }
@@ -1635,6 +1645,32 @@ export async function editTreasuryTransaction(
 ) {
   // Serialize concurrent edits/deletes of the same voucher.
   await lockTreasuryTransaction(tx, transactionId);
+
+  // A retried edit sends the id it sent the first time. If that request already
+  // wrote an audit row, it was applied: answer with the voucher as it stands
+  // instead of applying it twice. This is what makes a slow request that times
+  // out on the client but succeeds on the server safe to retry.
+  const clientRequestId =
+    typeof input.clientRequestId === "string" && input.clientRequestId.trim()
+      ? input.clientRequestId.trim().slice(0, 120)
+      : null;
+  if (clientRequestId) {
+    const applied = await (
+      tx as unknown as {
+        treasuryTransactionAudit: {
+          findFirst: (args: unknown) => Promise<{ id: string } | null>;
+        };
+      }
+    ).treasuryTransactionAudit.findFirst({
+      where: { transactionId, clientRequestId },
+      select: { id: true },
+    });
+    if (applied) {
+      const current = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
+      if (current) return current;
+    }
+  }
+
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
   assertTreasuryTxMutable(original, "تعديل");
   await assertNotReversed(tx, transactionId, "تعديل");
@@ -1793,12 +1829,14 @@ export async function editTreasuryTransaction(
       settlementId: original.settlementId,
       workshopBookId: original.workshopBookId,
       createdBy: actorId,
+      ...(clientRequestId ? { clientRequestId: `${clientRequestId}:repost` } : {}),
       ...readOverdraftConfirmation(input),
     });
     await writeTreasuryAudit(tx, {
       transactionId,
       companyId: original.companyId,
       action: "EDIT",
+      clientRequestId,
       actorId,
       reason,
       oldValues: originalSnapshot,
@@ -1902,6 +1940,7 @@ export async function editTreasuryTransaction(
     action: "EDIT",
     actorId,
     reason,
+    clientRequestId,
     oldValues: originalSnapshot,
     newValues: {
       ...originalSnapshot,

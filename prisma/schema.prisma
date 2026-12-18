@@ -501,6 +501,10 @@ model TreasuryTransactionAudit {
   transactionId String
   companyId     String
   action        String
+  /// The client's id for the request that wrote this row. A retried edit sends
+  /// the same one, which is how a repeated request is recognised and ignored
+  /// instead of being applied twice.
+  clientRequestId String?
   actorId       String
   reason        String?
   oldValues     Json?
@@ -509,6 +513,7 @@ model TreasuryTransactionAudit {
 
   @@index([transactionId, createdAt])
   @@index([companyId, createdAt])
+  @@unique([transactionId, clientRequestId])
 }
 
 model Engineer {
