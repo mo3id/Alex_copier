@@ -20,6 +20,7 @@ import {
   reverseTreasuryTransaction,
 } from "@/lib/treasury";
 import { formatNumberAr } from "@/lib/format-number";
+import { postEmployeeAdvanceJournal, deleteEmployeeAdvanceJournal } from "@/lib/hr-advance-journal";
 
 export { calculateInstallments };
 
@@ -322,6 +323,17 @@ export async function requestAdvance(input: RequestAdvanceInput) {
           createdBy: input.actorId,
           allowNegativeOverride: true,
           clientRequestId: clientRequestId ? `hr-adv:${clientRequestId}` : null,
+        });
+
+        // The advance is cash out and a claim on the employee, so it belongs in
+        // the books: Dr سلف وعهد الموظفين 1300 / Cr الصندوق 1001.
+        await postEmployeeAdvanceJournal(tx, {
+          companyId: input.companyId,
+          advanceId: created.id,
+          amount: input.amount,
+          date: txDate,
+          employeeName: employee.fullNameAr || employee.fullName || "",
+          description: finalReason,
         });
       }
 
@@ -828,6 +840,8 @@ export async function deleteAdvance(advanceId: string, actorId: string) {
       }
 
       await tx.treasuryTransaction.deleteMany({ where: { advanceId, status: { not: "POSTED" } } });
+      // The advance's ledger entry goes with the advance.
+      await deleteEmployeeAdvanceJournal(tx, advanceId);
       await tx.employeeAdvance.delete({ where: { id: advanceId } });
       return { ok: true, id: advanceId };
     },

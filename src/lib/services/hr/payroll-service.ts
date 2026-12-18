@@ -11,6 +11,7 @@
  * - Automatic Balanced Journal Entry generation
  * - Detailed Audit Trail (payrollItemId populated on all resolved records)
  */
+import { postPayrollRunJournal } from "@/lib/hr-payroll-journal";
 import { prisma } from "@/lib/prisma";
 import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKETS } from "./hr-settings-service";
 import { PayrollItemFlag } from "@/generated/prisma/client";
@@ -566,6 +567,16 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         },
       });
       runId = createdRun.id;
+      // The run is salary expense and a debt to the employees; it posts with
+      // the run itself, in the same transaction.
+      await postPayrollRunJournal(tx, {
+        id: createdRun.id,
+        companyId,
+        date: createdRun.calculatedAt ?? new Date(),
+        totalGross,
+        totalAdvances,
+        totalLoanInstallments,
+      });
     }
 
     // Insert items

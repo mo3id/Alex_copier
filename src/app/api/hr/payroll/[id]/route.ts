@@ -1,3 +1,4 @@
+import { deletePayrollRunJournal } from "@/lib/hr-payroll-journal";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -189,6 +190,7 @@ async function DELETE__raw(
     await prisma.$transaction(async (tx) => {
       await tx.payrollItemComponent.deleteMany({ where: { PayrollItem: { payrollRunId: id } } });
       await tx.payrollItem.deleteMany({ where: { payrollRunId: id } });
+      await deletePayrollRunJournal(tx, id);
       await tx.payrollRun.delete({ where: { id } });
     });
 
