@@ -450,8 +450,17 @@ async function POST__raw(request: Request) {
     });
 
     return NextResponse.json(customerWithLedger ?? customer, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
+  } catch (error) {
+    // A refusal an accountant cannot act on is a dead button. Say what failed.
+    console.error("[customers:POST] failed:", error);
+    const detail = error instanceof Error ? error.message : "";
+    return NextResponse.json(
+      {
+        error: `تعذر حفظ العميل. لم يتم حفظ أي بيانات.${detail ? ` السبب: ${detail}` : " أعد المحاولة، ولو تكرر أرسل لنا وقت المحاولة."}`,
+        code: "CREATE_FAILED",
+      },
+      { status: 500 },
+    );
   }
 }
 
