@@ -361,7 +361,7 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[]): string {
           <div>
             <h1>كشف المرتبات</h1>
             <div class="meta"><strong>الشركة:</strong> ${escHtml(companyName)}</div>
-            <div class="meta"><strong>الشهر:</strong> ${escHtml(month)} / ${escHtml(year)}</div>
+            <div class="meta"><strong>الشهر:</strong> ${escHtml(fmtNum(month))} / ${escHtml(fmtNum(year))}</div>
             <div class="meta"><strong>حالة الكشف:</strong> ${escHtml(status)}</div>
           </div>
           <div class="meta left">
@@ -712,7 +712,32 @@ export default function ComprehensivePayrollPage() {
     ])
       .then(async ([empRes, runRes, trRes, deptRes, settingsRes]) => {
         if (empRes.ok) setEmployees(await empRes.json());
-        if (runRes.ok) setRuns(await runRes.json());
+        if (runRes.ok) {
+          const loadedRuns = await runRes.json();
+          setRuns(loadedRuns);
+          const companyIds: string[] = Array.from(
+            new Set<string>((Array.isArray(loadedRuns) ? loadedRuns : []).map((run: { companyId?: string }) => String(run.companyId ?? "")).filter(Boolean)),
+          );
+          const gapEntries = await Promise.all(
+            companyIds.map(async (id) => {
+              try {
+                const res = await fetch(`/api/hr/settings?companyId=${encodeURIComponent(id)}`, { cache: "no-store" });
+                if (!res.ok) return null;
+                const data = await res.json().catch(() => ({}));
+                const validation = data?.mappingValidation;
+                if (!validation || validation.isValid) return null;
+                const run = (Array.isArray(loadedRuns) ? loadedRuns : []).find((r: { companyId?: string }) => r.companyId === id);
+                const name = run?.Company?.nameAr || run?.Company?.name || id;
+                return [id, { name, missing: validation.missingAccounts ?? [] }] as const;
+              } catch {
+                return null;
+              }
+            }),
+          );
+          const nextGaps: Record<string, { name: string; missing: string[] }> = {};
+          for (const entry of gapEntries) if (entry) nextGaps[entry[0]] = entry[1];
+          setCompanyGaps(nextGaps);
+        }
         if (trRes.ok) {
           const trData = await trRes.json();
           if (Array.isArray(trData)) setTreasuries(trData);
@@ -991,6 +1016,10 @@ export default function ComprehensivePayrollPage() {
   // run per company, and the row itself only knows its own.
   // A refused lock must stay on the screen. As a toast it vanished with the
   // reason, and the accountant was left believing the month was closed.
+  // The pre-check must ask about the same company the lock will ask about. The
+  // settings-tab check answers for whichever company that tab is on, which is
+  // how a run on a company without accounts used to fail with no warning.
+  const [companyGaps, setCompanyGaps] = useState<Record<string, { name: string; missing: string[] }>>({});
   const [lockBlockedMessage, setLockBlockedMessage] = useState<string | null>(null);
   const [printRunTarget, setPrintRunTarget] = useState<PayrollRun | null>(null);
   const [printRunScope, setPrintRunScope] = useState("__current__");
@@ -1667,6 +1696,32 @@ export default function ComprehensivePayrollPage() {
               </button>
             </div>
           </div>
+
+          {Object.values(companyGaps).length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+              <div className="flex items-start gap-3">
+                <AlertOctagon className="mt-0.5 shrink-0 text-amber-600" size={20} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-amber-900">
+                    كشوف دي مش هتتقفل قبل ربط حسابات الرواتب في شركتها
+                  </p>
+                  {Object.entries(companyGaps).map(([id, gap]) => (
+                    <div key={id} className="mt-1 text-xs text-amber-800">
+                      <span className="font-semibold">{gap.name}</span>
+                      {gap.missing.length > 0 && <span> — ناقص: {gap.missing.join("، ")}</span>}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => switchTab("settings")}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+                  >
+                    اختار الحسابات من إعدادات الـ HR
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {lockBlockedMessage && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
