@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
-import { useToast } from "@/components/UIProvider";
+import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatNumberAr } from "@/lib/format-number";
 
 interface AccountRow {
@@ -24,6 +24,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 export default function AccountsPage() {
   const toast = useToast();
+  const confirmAction = useConfirm();
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
@@ -134,6 +135,13 @@ export default function AccountsPage() {
   };
 
   const deleteAccount = async (id: string, code: string, name: string) => {
+    // Nothing deletes without naming the record and what happens to it.
+    const ok = await confirmAction({
+      title: `تأكيد حذف الحساب ${code} — ${name}`,
+      message:
+        "الحساب هيتشال من دليل الحسابات نهائيًا. الحسابات اللي عليها حركات مالية مش بتتحذف — النظام هيرفض ويقول الحركة اللي ماسكاه.",
+    });
+    if (!ok) return;
     setBusy(true);
     setDeleteBlock(null);
     try {
