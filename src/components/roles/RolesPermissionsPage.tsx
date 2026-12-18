@@ -14,6 +14,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { isIrreducibleRole, roleLabel } from "@/lib/permissions";
 import PrinterLoader from "@/components/PrinterLoader";
 import CompanyAccessSection from "@/components/roles/CompanyAccessSection";
+import FormModal from "@/components/FormModal";
 
 interface Diff {
   pagesOn: number;
@@ -54,6 +55,13 @@ export default function RolesPermissionsPage() {
   const [matrixFor, setMatrixFor] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
+
+  // A custom role had no way to be created from the screen: the API accepted one
+  // and it worked, but the list only ever showed the nine built-ins.
+  const [showCreate, setShowCreate] = useState(false);
+  const [newRole, setNewRole] = useState({ name: "", key: "", description: "", copyFromKey: "" });
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState("");
 
   const applyRoles = useCallback((data: RoleRow[]) => {
     setRoles(data);
@@ -229,6 +237,57 @@ export default function RolesPermissionsPage() {
     }
   };
 
+  const openCreate = () => {
+    setNewRole({ name: "", key: "", description: "", copyFromKey: "" });
+    setCreateError("");
+    setShowCreate(true);
+  };
+
+  const handleCreateRole = async () => {
+    if (createBusy) return;
+    const name = newRole.name.trim();
+    const key = newRole.key.trim().toLowerCase();
+    if (!name) {
+      setCreateError("اكتب اسم الدور الأول.");
+      return;
+    }
+    if (!/^[a-z0-9_]+$/.test(key)) {
+      setCreateError("مفتاح الدور غير صالح — استخدم حروفاً إنجليزية صغيرة وأرقاماً وشرطة سفلية.");
+      return;
+    }
+    setCreateBusy(true);
+    setCreateError("");
+    try {
+      const res = await fetch("/api/roles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          key,
+          description: newRole.description.trim(),
+          copyFromKey: newRole.copyFromKey || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const message = (data && typeof data.error === "string" && data.error) || "تعذر إنشاء الدور";
+        setCreateError(message);
+        toast.error(message);
+        return;
+      }
+      toast.success(`تم إنشاء الدور «${name}» — افتحه من القائمة وحدد صلاحياته`);
+      setShowCreate(false);
+      await loadRoles();
+      if (data?.id) setSelectedId(data.id);
+    } catch {
+      const message = "تعذر الاتصال بالخادم أثناء إنشاء الدور";
+      setCreateError(message);
+      toast.error(message);
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
   if (loading) {
     return <PrinterLoader fullScreen label={t("roles.loading")} />;
   }
@@ -254,6 +313,14 @@ export default function RolesPermissionsPage() {
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{t("roles.subtitle")}</p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openCreate}
+            className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+          >
+            إضافة دور
+          </button>
         {roles.length > 0 && (
           <div className="flex items-center gap-2">
             <label
@@ -278,7 +345,82 @@ export default function RolesPermissionsPage() {
             </select>
           </div>
         )}
+        </div>
       </div>
+
+      <FormModal open={showCreate} onClose={() => { if (!createBusy) setShowCreate(false); }} title="إضافة دور جديد">
+        <div className="space-y-4 text-sm">
+          <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sky-900">
+            الدور الجديد بيبدأ بصلاحيات الدور اللي تختاره، وبعد كده تعدّلها من المصفوفة. أدوار النظام التسعة محمية ومش بتتعدل.
+          </div>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-600">اسم الدور *</span>
+            <input
+              value={newRole.name}
+              onChange={(e) => setNewRole((prev) => ({ ...prev, name: e.target.value }))}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              placeholder="مثال: مسؤول المخزن"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-600">المفتاح (إنجليزي) *</span>
+            <input
+              value={newRole.key}
+              onChange={(e) => setNewRole((prev) => ({ ...prev, key: e.target.value.toLowerCase() }))}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2"
+              dir="ltr"
+              placeholder="storekeeper"
+            />
+            <span className="mt-1 block text-[11px] text-slate-500">حروف إنجليزية صغيرة وأرقام وشرطة سفلية، ومش مسموح بمفتاح دور نظام موجود.</span>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-600">يبدأ بصلاحيات</span>
+            <select
+              value={newRole.copyFromKey}
+              onChange={(e) => setNewRole((prev) => ({ ...prev, copyFromKey: e.target.value }))}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2"
+            >
+              <option value="">بدون صلاحيات — أضفها من المصفوفة</option>
+              {roles.map((role) => (
+                <option key={role.id} value={role.key}>
+                  {roleLabel(role.key, locale, role.name)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-600">وصف (اختياري)</span>
+            <input
+              value={newRole.description}
+              onChange={(e) => setNewRole((prev) => ({ ...prev, description: e.target.value }))}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2"
+            />
+          </label>
+          {createError && (
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+              {createError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowCreate(false)}
+              disabled={createBusy}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-60"
+            >
+              إلغاء
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCreateRole()}
+              disabled={createBusy}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {createBusy ? "جارٍ الإنشاء..." : "إنشاء الدور"}
+            </button>
+          </div>
+        </div>
+      </FormModal>
 
       {matrixLoading ? (
         <PrinterLoader label={t("roles.matrixLoading")} />
