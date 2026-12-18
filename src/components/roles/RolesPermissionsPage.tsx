@@ -63,6 +63,14 @@ export default function RolesPermissionsPage() {
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState("");
 
+  // Renaming and deleting a custom role. The API already refuses both for the
+  // built-in nine and refuses deleting a role someone still holds, naming the
+  // count; the screen simply never offered either.
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState({ name: "", description: "" });
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [renameError, setRenameError] = useState("");
+
   const applyRoles = useCallback((data: RoleRow[]) => {
     setRoles(data);
     setSelectedId((current) =>
@@ -288,6 +296,77 @@ export default function RolesPermissionsPage() {
     }
   };
 
+  const selectedRole = roles.find((role) => role.id === selectedId) ?? null;
+
+  const openRename = () => {
+    if (!selectedRole || selectedRole.protected) return;
+    setRenameDraft({ name: selectedRole.name, description: "" });
+    setRenameError("");
+    setRenameOpen(true);
+  };
+
+  const handleRename = async () => {
+    if (!selectedRole || renameBusy) return;
+    const name = renameDraft.name.trim();
+    if (!name) {
+      setRenameError("اكتب اسم الدور الأول.");
+      return;
+    }
+    setRenameBusy(true);
+    setRenameError("");
+    try {
+      const res = await fetch(`/api/roles/${selectedRole.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, description: renameDraft.description.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const message = (data && typeof data.error === "string" && data.error) || "تعذر تعديل الدور";
+        setRenameError(message);
+        toast.error(message);
+        return;
+      }
+      toast.success(`تم تعديل الدور إلى «${name}»`);
+      setRenameOpen(false);
+      await loadRoles();
+    } catch {
+      const message = "تعذر الاتصال بالخادم أثناء تعديل الدور";
+      setRenameError(message);
+      toast.error(message);
+    } finally {
+      setRenameBusy(false);
+    }
+  };
+
+  const handleDeleteRole = async () => {
+    if (!selectedRole || selectedRole.protected) return;
+    const ok = await confirmAction({
+      title: "حذف الدور",
+      message: `هل أنت متأكد من حذف الدور «${selectedRole.name}»؟ صلاحياته هتتشال معاه، والخطوة دي مش بترجع.`,
+      confirmLabel: "حذف الدور",
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/roles/${selectedRole.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        // A role someone still holds is refused with the count, so the message
+        // says what to do rather than "failed".
+        const message =
+          data?.code === "ROLE_IN_USE" && typeof data.userCount === "number"
+            ? `الدور مستخدم على ${data.userCount} مستخدم — انقلهم لدور آخر الأول، وبعدها احذفه.`
+            : (data && typeof data.error === "string" && data.error) || "تعذر حذف الدور";
+        toast.error(message);
+        return;
+      }
+      toast.success("تم حذف الدور");
+      await loadRoles();
+    } catch {
+      toast.error("تعذر الاتصال بالخادم أثناء حذف الدور");
+    }
+  };
+
   if (loading) {
     return <PrinterLoader fullScreen label={t("roles.loading")} />;
   }
@@ -321,6 +400,24 @@ export default function RolesPermissionsPage() {
           >
             إضافة دور
           </button>
+        {selectedRole && !selectedRole.protected && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openRename}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              تعديل الدور
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDeleteRole()}
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100"
+            >
+              حذف الدور
+            </button>
+          </div>
+        )}
         {roles.length > 0 && (
           <div className="flex items-center gap-2">
             <label
@@ -347,6 +444,50 @@ export default function RolesPermissionsPage() {
         )}
         </div>
       </div>
+
+      <FormModal open={renameOpen} onClose={() => { if (!renameBusy) setRenameOpen(false); }} title={`تعديل الدور — ${selectedRole?.name ?? ""}`}>
+        <div className="space-y-4 text-sm">
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-600">اسم الدور *</span>
+            <input
+              value={renameDraft.name}
+              onChange={(e) => setRenameDraft((prev) => ({ ...prev, name: e.target.value }))}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-600">وصف (اختياري)</span>
+            <input
+              value={renameDraft.description}
+              onChange={(e) => setRenameDraft((prev) => ({ ...prev, description: e.target.value }))}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2"
+            />
+          </label>
+          {renameError && (
+            <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+              {renameError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setRenameOpen(false)}
+              disabled={renameBusy}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-60"
+            >
+              إلغاء
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleRename()}
+              disabled={renameBusy}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {renameBusy ? "جارٍ الحفظ..." : "حفظ"}
+            </button>
+          </div>
+        </div>
+      </FormModal>
 
       <FormModal open={showCreate} onClose={() => { if (!createBusy) setShowCreate(false); }} title="إضافة دور جديد">
         <div className="space-y-4 text-sm">
