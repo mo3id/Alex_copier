@@ -2117,6 +2117,10 @@
       "general": "General",
       "deptModalTitle": "Add New Department",
       "jobModalTitle": "Add New Job Title",
+
+      "editDeptTitle": "Edit Department",
+
+      "editJobTitle": "Edit Job Title",
       "deptCodeLabel": "Department Code *",
       "deptCodePlaceholder": "e.g. HR, IT, ENG, MKT",
       "deptNameLabel": "Department Name (English/Common) *",

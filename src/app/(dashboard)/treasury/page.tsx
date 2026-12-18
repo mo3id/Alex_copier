@@ -1366,17 +1366,24 @@ export default function TreasuryPage() {
                       {TREASURY_TYPE_LABELS[tr.type] || tr.type}
                     </span>
                     {canDelete && (
+                      // A bare icon read as decoration, and the card it sits on
+                      // is itself a button, so the press looked like it fell
+                      // through to the card. It is a labelled action now, and it
+                      // stops the card's own click on the way.
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteTreasury(tr);
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          event.preventDefault();
+                          void handleDeleteTreasury(tr);
                         }}
-                        title="حذف الخزينة"
-                        aria-label={`حذف ${tr.name}`}
-                        className="rounded-lg p-1 text-rose-500 transition hover:bg-rose-50 hover:text-rose-700"
+                        onKeyDown={(event) => event.stopPropagation()}
+                        title={`حذف الخزينة ${tr.name}`}
+                        aria-label={`حذف الخزينة ${tr.name}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
+                        حذف
                       </button>
                     )}
                   </div>

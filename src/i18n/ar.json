@@ -2117,6 +2117,10 @@
       "general": "عام",
       "deptModalTitle": "إضافة قسم جديد",
       "jobModalTitle": "إضافة مسمى وظيفي جديد",
+
+      "editDeptTitle": "تعديل القسم",
+
+      "editJobTitle": "تعديل المسمى الوظيفي",
       "deptCodeLabel": "كود القسم *",
       "deptCodePlaceholder": "مثال: HR, IT, ENG, MKT",
       "deptNameLabel": "اسم القسم (بالإنجليزي/العام) *",

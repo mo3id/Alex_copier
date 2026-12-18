@@ -435,7 +435,7 @@ export default function DepartmentsPage() {
         <FormModal
           open={showDeptModal}
           onClose={() => setShowDeptModal(false)}
-          title={t("hr.departments.deptModalTitle")}
+          title={editingDeptId ? t("hr.departments.editDeptTitle") : t("hr.departments.deptModalTitle")}
         >
           <form noValidate onSubmit={handleCreateDept} className="space-y-4">
             {formError && (
@@ -514,7 +514,7 @@ export default function DepartmentsPage() {
         <FormModal
           open={showJobModal}
           onClose={() => setShowJobModal(false)}
-          title={t("hr.departments.jobModalTitle")}
+          title={editingJobId ? t("hr.departments.editJobTitle") : t("hr.departments.jobModalTitle")}
         >
           <form noValidate onSubmit={handleCreateJob} className="space-y-4">
             {formError && (
