@@ -12,10 +12,12 @@ const CONFIRM_THRESHOLD = 500;
 
 type Rows = { headers: string[]; rows: string[][]; columnTypes?: (XlsxColumnType | undefined)[]; meta?: PrintMetaField[] };
 
-export default function ReportPrintButton({ title, filename, getRows, disabled }: {
+export default function ReportPrintButton({ title, filename, getRows, getExportRows, disabled }: {
   title: string;
   filename: string;
   getRows: () => Rows;
+  /** The workbook keeps real numbers; the printed sheet keeps the formatted text. */
+  getExportRows?: () => Rows;
   disabled?: boolean;
 }) {
   const { t, locale } = useI18n();
@@ -91,8 +93,10 @@ export default function ReportPrintButton({ title, filename, getRows, disabled }
   };
 
   const download = (data: Rows) => {
-    // The same column types the Export button uses, so this file is that file.
-    exportRowsToXlsx(filename, data.headers, data.rows, { columnTypes: data.columnTypes });
+    // A workbook needs numbers it can sum, so the export rows are used when the
+    // screen provides them; the printed sheet keeps the formatted figures.
+    const source = getExportRows ? getExportRows() : data;
+    exportRowsToXlsx(filename, source.headers, source.rows, { columnTypes: source.columnTypes });
   };
 
   const start = async () => {

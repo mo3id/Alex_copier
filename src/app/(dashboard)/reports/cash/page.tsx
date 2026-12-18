@@ -126,6 +126,18 @@ export default function CashPositionPage() {
     [locale],
   );
 
+  // The workbook keeps the raw figures so they can be summed; the sheet prints
+  // the formatted ones. One payload for both would break one of the two.
+  const getExportRows = useCallback(
+    () => ({
+      headers: [t("reports.item"), t("reports.value")],
+      rows: cards.map((card) => [card.label, String(card.value)]),
+      columnTypes: ["text", "number"] as const,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [summary, t],
+  );
+
   const getExport = useCallback(
     () => ({
       headers: [t("reports.item"), t("reports.value")],
@@ -145,8 +157,8 @@ export default function CashPositionPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="text-xl font-bold sm:text-2xl">{t("reports.liveCashPosition")}</h1>
         <div className="flex items-center gap-2">
-          <ExportButton filename="live-cash-position" getExport={getExport} disabled={loading} />
-          <ReportPrintButton title={t("reports.liveCashPosition")} filename="live-cash-position" getRows={getExport} disabled={loading} />
+          <ExportButton filename="live-cash-position" getExport={getExportRows} columnTypes={["text", "number"]} disabled={loading} />
+          <ReportPrintButton title={t("reports.liveCashPosition")} filename="live-cash-position" getRows={getExport} getExportRows={getExportRows} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>
