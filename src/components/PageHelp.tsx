@@ -21,6 +21,12 @@ const PAGE_GUIDES: Record<string, string> = {
   "/accounting/journal": "journal-entries",
   "/companies": "company-archive",
   "/inventory": "inventory",
+  "/treasury": "treasury",
+  "/suppliers": "suppliers",
+  "/investors": "investors",
+  "/hr/payroll": "payroll",
+  "/reports": "reports",
+  "/settings": "settings",
 };
 
 export default function PageHelp() {
