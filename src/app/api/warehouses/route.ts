@@ -66,13 +66,21 @@ async function POST__raw(request: Request) {
       );
     }
 
-    const warehouse = await prisma.warehouse.create({
-      data: {
-        name,
-        companyId,
-        isMain: body.isMain === true,
-      },
-      include: { company: true },
+    // "Main" is per company, not per row: marking a second warehouse main used
+    // to leave two of them main in the same company, and every screen that
+    // picks "the main warehouse" then picked one at random.
+    const isMain = body.isMain === true;
+    const warehouse = await prisma.$transaction(async (tx) => {
+      if (isMain) {
+        await tx.warehouse.updateMany({
+          where: { companyId, isMain: true },
+          data: { isMain: false },
+        });
+      }
+      return tx.warehouse.create({
+        data: { name, companyId, isMain },
+        include: { company: true },
+      });
     });
 
     return NextResponse.json(warehouse, { status: 201 });

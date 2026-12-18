@@ -11,7 +11,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
-import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server, Percent } from "lucide-react";
+import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server, Percent, Loader2 } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import FormModal from "@/components/FormModal";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -117,6 +117,10 @@ const [modalOpen, setModalOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   /** Revealed passwords, one row at a time. Never part of the list payload. */
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
+  // Revealing reads a second endpoint, and that read can take seconds. Without
+  // this the button looked dead and got pressed again, which queued a second
+  // request for the same value.
+  const [revealingPasswords, setRevealingPasswords] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -296,6 +300,10 @@ setModalOpen(false);
       });
       return;
     }
+    // One request per click: a second press while the first is still waiting is
+    // ignored, not queued.
+    if (revealingPasswords[userId]) return;
+    setRevealingPasswords((current) => ({ ...current, [userId]: true }));
     try {
       const res = await fetch(`/api/users/${userId}/password`, { cache: "no-store" });
       const data = await res.json().catch(() => null);
@@ -306,6 +314,12 @@ setModalOpen(false);
       setRevealedPasswords((current) => ({ ...current, [userId]: data.password }));
     } catch {
       toastError(t("settings.actionFailed"));
+    } finally {
+      setRevealingPasswords((current) => {
+        const next = { ...current };
+        delete next[userId];
+        return next;
+      });
     }
   };
 
@@ -696,11 +710,31 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                                   <button
                                     type="button"
                                     onClick={() => revealPassword(user.id)}
-                                    title={revealedPasswords[user.id] ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                                    aria-label={revealedPasswords[user.id] ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                                    className="text-gray-400 transition hover:text-gray-700"
+                                    disabled={Boolean(revealingPasswords[user.id])}
+                                    aria-busy={Boolean(revealingPasswords[user.id])}
+                                    title={
+                                      revealingPasswords[user.id]
+                                        ? "جاري إظهار كلمة المرور..."
+                                        : revealedPasswords[user.id]
+                                          ? "إخفاء كلمة المرور"
+                                          : "إظهار كلمة المرور"
+                                    }
+                                    aria-label={
+                                      revealingPasswords[user.id]
+                                        ? "جاري إظهار كلمة المرور..."
+                                        : revealedPasswords[user.id]
+                                          ? "إخفاء كلمة المرور"
+                                          : "إظهار كلمة المرور"
+                                    }
+                                    className="text-gray-400 transition hover:text-gray-700 disabled:cursor-wait disabled:opacity-60"
                                   >
-                                    {revealedPasswords[user.id] ? <EyeOff size={16} /> : <Eye size={16} />}
+                                    {revealingPasswords[user.id] ? (
+                                      <Loader2 size={16} className="animate-spin" />
+                                    ) : revealedPasswords[user.id] ? (
+                                      <EyeOff size={16} />
+                                    ) : (
+                                      <Eye size={16} />
+                                    )}
                                   </button>
                                 ) : (
                                   <span className="text-xs text-gray-400">—</span>

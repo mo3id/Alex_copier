@@ -301,7 +301,17 @@ export default function WarehousesPage() {
               onChange={(e) => {
                 const companyId = e.target.value;
                 const company = companies.find((c) => c.id === companyId);
-                setForm({ ...form, companyId, name: company ? (company.nameAr || company.name) : "" });
+                const previousCompany = companies.find((c) => c.id === form.companyId);
+                const previousDefault = previousCompany ? (previousCompany.nameAr || previousCompany.name) : "";
+                // The company name is only a default: a name the user typed (or
+                // one that is already a real warehouse name) is never replaced
+                // behind his back when he changes the company.
+                const nameIsStillTheDefault = !form.name.trim() || form.name === previousDefault;
+                setForm({
+                  ...form,
+                  companyId,
+                  name: nameIsStillTheDefault ? (company ? company.nameAr || company.name : "") : form.name,
+                });
               }}
               className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
@@ -314,7 +324,20 @@ export default function WarehousesPage() {
               ))}
             </select>
           </div>
-          <input type="hidden" value={form.name} />
+          <div className="space-y-1.5">
+            <label htmlFor="warehouse-name" className="block text-sm font-medium text-slate-700">
+              {t("warehouses.name")} *
+            </label>
+            <input
+              id="warehouse-name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="اسم المستودع"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              required
+            />
+            <p className="text-[11px] text-slate-500">اسم الشركة هو الاسم الافتراضي، وتقدر تغيّره عشان تفرّق بين مستودعين في نفس الشركة.</p>
+          </div>
           <div className="flex items-end gap-2 pb-1">
             <input
               id="warehouse-isMain"

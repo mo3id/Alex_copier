@@ -94,12 +94,28 @@ function Switch({
   const hit = size === "sm" ? "after:-inset-y-1" : "after:-inset-y-1.5";
 
   const tone = checked
-    ? locked
-      ? "bg-emerald-500/60 dark:bg-emerald-500/40"
-      : "bg-emerald-500 hover:bg-emerald-600 focus-visible:ring-emerald-500"
+    ? "bg-emerald-500 hover:bg-emerald-600 focus-visible:ring-emerald-500"
     : disabled
       ? "bg-slate-200 dark:bg-slate-700"
       : "bg-slate-300 hover:bg-slate-400 dark:bg-slate-600 dark:hover:bg-slate-500";
+
+  // A switch held by a protected system role is not a switch. It used to render
+  // as a dimmed green toggle, which reads as "on and clickable" — the one thing
+  // it is not. It becomes a mark now: a tick for granted, a dash for not, in
+  // grey, with nothing that invites a press.
+  if (locked) {
+    return (
+      <span
+        role="img"
+        aria-label={checked ? `${label}: ${"مفعّل"} (محمي)` : `${label}: ${"غير مفعّل"} (محمي)`}
+        title={`${label} — ${"محمي بدور النظام"}`}
+        className={`inline-flex ${size === "sm" ? "size-5" : "size-6"} min-h-0 shrink-0 items-center justify-center rounded-md
+          ${checked ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" : "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"}`}
+      >
+        {checked ? <Check size={size === "sm" ? 12 : 14} strokeWidth={3} /> : <Minus size={size === "sm" ? 12 : 14} strokeWidth={3} />}
+      </span>
+    );
+  }
 
   return (
     <button

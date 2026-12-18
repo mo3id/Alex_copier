@@ -402,6 +402,8 @@ export default function CustomersPage() {
     }
     setSaving(true);
     setError("");
+    const wasCreate = !editingId;
+    const savedId = editingId;
     try {
       const res = await fetch(editingId ? `/api/customers/${editingId}` : "/api/customers", {
         method: editingId ? "PUT" : "POST",
@@ -425,7 +427,15 @@ export default function CustomersPage() {
       // The list refreshes itself right away; the broadcast is for the other
       // screens. Waiting for the debounced auto-refresh left the saved row out
       // of the table for a few seconds after the success toast.
+      // A new customer sorts into the list by creation, so a page other than
+      // the first, or an active filter, can leave him off screen: land on the
+      // first page so the row the toast just named is actually in view. An edit
+      // keeps the page the user was reading.
+      if (wasCreate) setPage(1);
       refresh();
+      // The drawer shows the record it was opened with, so an edit made while
+      // it is open has to re-read it or the panel keeps the old values.
+      if (!wasCreate && savedId && selected?.id === savedId) void openDetails(savedId);
       notifyDataChanged(["customers", "sales"]);
       // Name the document so the user knows what was saved and where it went.
       const savedName = data?.name || form.name || "";

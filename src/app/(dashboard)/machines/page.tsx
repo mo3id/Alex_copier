@@ -654,7 +654,18 @@ export default function MachinesPage() {
                     <td className="px-4 py-3 text-sm">
                       {machine.serialNumber}
                       {machine.isPrinter ? (<span className="ms-2 inline-flex rounded-full bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-700">{t("machines.printer")}</span>) : null}
-                      {!machine.productId ? (<span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">غير مربوطة بشركة</span>) : null}
+                      {/* The machine's own company, not the product it came from: a machine
+                        can have a company and no product, and the column used to read the
+                        product and claim the machine was unlinked. */}
+                    {machine.company ? (
+                      <span className="ms-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                        {machine.company.nameAr || machine.company.name}
+                      </span>
+                    ) : (
+                      <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                        بدون شركة
+                      </span>
+                    )}
                     </td>
                     <td className="px-4 py-3 text-sm">{machine.manufacturer}</td>
                     <td className="px-4 py-3 text-sm">{machine.model}</td>

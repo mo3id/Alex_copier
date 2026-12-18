@@ -43,10 +43,17 @@ async function PUT__raw(
       return NextResponse.json({ error: "لا توجد بيانات للتحديث", code: "NO_CHANGES" }, { status: 400 });
     }
 
-    const warehouse = await prisma.warehouse.update({
-      where: { id },
-      data,
-      include: { company: true },
+    // Same rule on edit: one main warehouse per company, so promoting this one
+    // demotes the company's previous main instead of standing beside it.
+    const targetCompanyId = (data.companyId as string | undefined) ?? existing.companyId;
+    const warehouse = await prisma.$transaction(async (tx) => {
+      if (data.isMain === true) {
+        await tx.warehouse.updateMany({
+          where: { companyId: targetCompanyId, isMain: true, id: { not: id } },
+          data: { isMain: false },
+        });
+      }
+      return tx.warehouse.update({ where: { id }, data, include: { company: true } });
     });
     return NextResponse.json(warehouse);
   } catch (error) {
