@@ -5,6 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { returnValueForLine } from "@/lib/sales-return-value";
 
 export const dynamic = "force-dynamic";
 
@@ -419,8 +420,12 @@ async function POST__raw(request: Request) {
         );
       }
 
-      const unitPrice = salesItem.unitPrice;
-      const total = Number((normalizedQty * unitPrice).toFixed(2));
+      // A returned unit is worth its share of the net invoice plus its share of
+      // the tax, not the raw list price: the customer is credited what they were
+      // charged for that unit, and the output tax is reversed with it.
+      const returnedValue = returnValueForLine(salesOrder, salesItem.id, normalizedQty);
+      const unitPrice = returnedValue ? returnedValue.unitPrice : salesItem.unitPrice;
+      const total = returnedValue ? returnedValue.total : Number((normalizedQty * unitPrice).toFixed(2));
 
       const returnRecord = await prisma.$transaction(async (tx) => {
         const returnNumber = await nextDocumentNumber(tx, "RETURN");
