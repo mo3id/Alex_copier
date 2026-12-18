@@ -321,22 +321,44 @@ async function DELETE__raw(
     const { id } = await params;
     const existing = await prisma.settlement.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
-    // A verified settlement has already moved the treasury. Deleting it used to
-    // answer "try again" with no way forward; say what holds it and the order.
+    // One action, one confirmation: deleting a verified settlement undoes its
+    // verification (returns the treasury movement and the customer effect) and
+    // then deletes it, all in one transaction. The screen confirms what will
+    // happen before calling this; nothing is destroyed silently.
     if (existing.status === "VERIFIED") {
-      const posted = await prisma.treasuryTransaction.findFirst({
-        where: { settlementId: existing.id, isDeleted: false },
-        select: { id: true },
+      const amount = Number(existing.amount);
+      await prisma.$transaction(async (tx) => {
+        if (existing.customerId && Number.isFinite(amount) && amount > 0) {
+          const effect = existing.direction === "SUBTRACTION" ? amount : -amount;
+          const reversal = -effect;
+          await tx.customer.update({
+            where: { id: existing.customerId },
+            data: { remainingDebt: { increment: reversal } },
+          });
+          await tx.customerLedger.upsert({
+            where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
+            update: { balance: { increment: reversal } },
+            create: { customerId: existing.customerId, companyId: existing.companyId, balance: reversal },
+          });
+        }
+        const linked = await tx.treasuryTransaction.findUnique({ where: { settlementId: id } });
+        if (linked && !linked.isDeleted) {
+          await softDeleteTreasuryTransaction(
+            tx,
+            linked.id,
+            actor.id,
+            `حذف التسوية ${existing.settlementNumber} — رجوع حركة الخزينة`,
+          );
+          await tx.treasuryTransaction.update({ where: { id: linked.id }, data: { settlementId: null } });
+        }
+        await tx.journalEntry.deleteMany({
+          where: { referenceType: { in: ["SETTLEMENT", "Settlement"] }, referenceId: id },
+        });
+        await tx.settlement.delete({ where: { id } });
+      }, { timeout: 30_000, maxWait: 15_000 });
+      return NextResponse.json({
+        message: "تم حذف التسوية ورجّعنا حركة الخزينة زي ما كانت.",
       });
-      return NextResponse.json(
-        {
-          error: posted
-            ? "التسوية دي مرحّلة للخزينة، فمينفعش تتحذف وهي كده. الغِ التحقق الأول (وبترجع حركة الخزينة زي ما كانت)، وبعدها تقدر تحذفها."
-            : "التسوية دي متحقق منها. الغِ التحقق الأول، وبعدها تقدر تحذفها.",
-          code: "SETTLEMENT_VERIFIED",
-        },
-        { status: 409 },
-      );
     }
     await prisma.settlement.delete({ where: { id } });
     return NextResponse.json({ message: "تم الحذف" });
