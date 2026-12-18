@@ -28,13 +28,18 @@ async function GET__raw(request: Request) {
       const allowed = reportCompanyIds(user);
       // A pick list that changes once a week, keyed by the reader's scope so one
       // company's list is never served to another's user.
-      const scopeKey = allowed === null ? "all" : [...allowed].sort().join(",");
+      const scopeKey = `${allowed === null ? "all" : [...allowed].sort().join(",")}|${searchParams.get("includeArchived") === "1" ? "withArchived" : "live"}`;
       const companies = await cachedReference(
         ["companies", scopeKey],
         REFERENCE_TAGS.companies,
         () =>
           prisma.company.findMany({
-            where: allowed === null ? undefined : { id: { in: allowed } },
+            // Archived companies leave every picker; they are only listed when
+            // the companies screen explicitly asks for them.
+            where: {
+              ...(allowed === null ? {} : { id: { in: allowed } }),
+              ...(searchParams.get("includeArchived") === "1" ? {} : { archivedAt: null }),
+            },
             orderBy: { createdAt: "desc" },
           }),
       );

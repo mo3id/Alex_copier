@@ -28,6 +28,10 @@ async function PUT__raw(
     }
 
     const data: Record<string, unknown> = {};
+    // Archiving retires a company from the lists without touching its books.
+    if ("archived" in body) {
+      data.archivedAt = body.archived ? new Date() : null;
+    }
     if ("name" in body) {
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!name) {

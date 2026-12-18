@@ -9,7 +9,7 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import { apiErrorMessage } from "@/lib/api-client";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useToast, useConfirm } from "@/components/UIProvider";
-import { FileText, Pencil, Plus, Save, Trash2, Eraser, Building2, TrendingUp, TrendingDown, Wallet } from "lucide-react";
+import { FileText, Pencil, Plus, Save, Trash2, Eraser, Building2, TrendingUp, TrendingDown, Wallet, Archive } from "lucide-react";
 import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
@@ -29,6 +29,7 @@ interface CompanyData {
   address?: string | null;
   phone?: string | null;
   email?: string | null;
+  archivedAt?: string | null;
   totalSales: number;
   totalPurchases: number;
   totalExpenses: number;
@@ -216,6 +217,31 @@ export default function CompaniesPage() {
     refresh();
     notifyDataChanged(["companies"]);
     toastSuccess(t("common.deletedSuccessfully"));
+  };
+
+  const handleArchive = async (id: string, archived: boolean) => {
+    const company = companies.find((c) => c.id === id);
+    const ok = await confirmAction({
+      title: archived ? `أرشفة: ${company?.name || id}` : `إلغاء أرشفة: ${company?.name || id}`,
+      message: archived
+        ? "الشركة هتختفي من قوائم الشاشات ومن الشغل اليومي، وكل قيودها وفواتيرها وأرصدتها هتفضل زي ما هي. تقدر ترجّعها في أي وقت."
+        : "الشركة هترجع تظهر في القوائم والشاشات تاني.",
+      confirmLabel: archived ? "أرشفة" : "إلغاء الأرشفة",
+    });
+    if (!ok) return;
+    const res = await fetch(`/api/companies/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ archived }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      toastError(apiErrorMessage(data, t));
+      return;
+    }
+    refresh();
+    notifyDataChanged(["companies"]);
+    toastSuccess(archived ? "تمت الأرشفة — الشركة خرجت من القوائم وبياناتها كما هي." : "تم إلغاء الأرشفة.");
   };
 
   const handleReset = async () => {
@@ -506,6 +532,12 @@ export default function CompaniesPage() {
                     </div>
                     <div className="flex flex-none items-center gap-1">
                       <RowAction label={t("common.edit")} icon={<Pencil size={18} />} onClick={() => openEdit(company)} tone="primary" />
+                      <RowAction
+                        label={company.archivedAt ? "إلغاء الأرشفة" : "أرشفة"}
+                        icon={<Archive size={18} />}
+                        onClick={() => handleArchive(company.id, !company.archivedAt)}
+                        tone={company.archivedAt ? "neutral" : "warning"}
+                      />
                       <RowAction label={t("common.delete")} icon={<Trash2 size={18} />} onClick={() => handleDelete(company.id)} tone="danger" />
                     </div>
                   </div>

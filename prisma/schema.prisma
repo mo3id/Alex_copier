@@ -300,6 +300,11 @@ model Company {
   phone         String?
   email         String?
   isActive      Boolean  @default(true)
+  /// A company that has traded is archived rather than deleted: out of the
+  /// lists and the daily work, its books left exactly as they are.
+  archivedAt    DateTime?
+
+  @@index([archivedAt])
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
