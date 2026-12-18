@@ -539,9 +539,9 @@ export interface NegativeStockRow {
  * a deficit is a purchasing problem, so the useful number is what it will cost
  * to cover, not what it would have been sold for.
  */
-export async function loadNegativeStock(): Promise<NegativeStockRow[]> {
+export async function loadNegativeStock(companyId?: string | null): Promise<NegativeStockRow[]> {
   const rows = await prisma.warehouseInventory.findMany({
-    where: { quantity: { lt: 0 } },
+    where: { quantity: { lt: 0 }, ...(companyId ? { warehouse: { companyId } } : {}) },
     select: {
       id: true,
       productId: true,
