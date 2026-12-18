@@ -2,6 +2,7 @@ import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
+import { postJournalEntry, resolveAccountId, type JournalLine } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
@@ -459,6 +460,36 @@ async function POST__raw(request: Request) {
           transactionDate: new Date(raw.orderDate),
           actorId: actor.id,
           treasuryId: typeof raw.treasuryId === "string" ? raw.treasuryId : null,
+        });
+      }
+
+      // The sale and its ledger entry land together: a receivable (or the cash
+      // that was actually taken), revenue for the net, and the output VAT.
+      {
+        const taxAmount = Math.round((total - taxable) * 100) / 100;
+        const cashPortion = Math.round((paymentMethod === "CASH" ? total : creditSplit.cashUpfront) * 100) / 100;
+        const receivablePortion = Math.round((total - cashPortion) * 100) / 100;
+        const lines: JournalLine[] = [];
+        if (cashPortion > 0) {
+          lines.push({ accountId: await resolveAccountId(tx, companyId, "CASH"), debit: cashPortion });
+        }
+        if (receivablePortion > 0) {
+          lines.push({ accountId: await resolveAccountId(tx, companyId, "CUSTOMER_RECEIVABLE"), debit: receivablePortion });
+        }
+        lines.push({
+          accountId: await resolveAccountId(tx, companyId, "SALES_REVENUE"),
+          credit: Math.round((total - taxAmount) * 100) / 100,
+        });
+        if (taxAmount > 0) {
+          lines.push({ accountId: await resolveAccountId(tx, companyId, "VAT_OUTPUT"), credit: taxAmount });
+        }
+        await postJournalEntry(tx, {
+          companyId,
+          date: new Date(raw.orderDate),
+          description: `فاتورة بيع ${order.id}`,
+          referenceType: "SALES_ORDER",
+          referenceId: order.id,
+          lines,
         });
       }
 

@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { getEffectiveTotal } from "@/lib/payment-status";
@@ -147,6 +148,18 @@ async function POST__raw(
         customerPaymentId: record.id,
         createdBy: actor.id,
         skipSideEffects: true,
+      });
+
+      await postJournalEntry(tx, {
+        companyId,
+        date: paymentDateTime,
+        description: `تحصيل من العميل ${order.customer.name}`,
+        referenceType: "CUSTOMER_PAYMENT",
+        referenceId: record.id,
+        lines: [
+          { accountId: await resolveAccountId(tx, companyId, "CASH"), debit: paymentAmount },
+          { accountId: await resolveAccountId(tx, companyId, "CUSTOMER_RECEIVABLE"), credit: paymentAmount },
+        ],
       });
 
       return { record, applied };

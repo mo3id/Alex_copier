@@ -239,6 +239,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
           : null;
       const unitPrice = saleReturnValue ? saleReturnValue.unitPrice : invoiceItem ? invoiceItem.unitPrice : item.unitPrice;
       const total = saleReturnValue ? saleReturnValue.total : Number((item.quantity * unitPrice).toFixed(2));
+      const taxAmount = saleReturnValue ? saleReturnValue.tax : 0;
       const returnNumber = await nextDocumentNumber(tx, "RETURN");
       const row = await tx.returnTransaction.create({
         data: {
@@ -255,6 +256,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
           quantity: item.quantity,
           unitPrice,
           total,
+          taxAmount,
           reason,
           // A new return waits for approval: stock, cash and the customer or
           // supplier balance only move when someone approves it (T11). The

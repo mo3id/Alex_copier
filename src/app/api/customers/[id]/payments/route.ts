@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
@@ -193,6 +194,19 @@ async function POST__raw(
           skipSideEffects: true,
         });
       }
+
+      // The receipt and its entry land together: cash in, receivable down.
+      await postJournalEntry(tx, {
+        companyId: resolvedCompanyId,
+        date: payDate,
+        description: `تحصيل من العميل ${customer.name}`,
+        referenceType: "CUSTOMER_PAYMENT",
+        referenceId: record.id,
+        lines: [
+          { accountId: await resolveAccountId(tx, resolvedCompanyId, "CASH"), debit: paymentAmount },
+          { accountId: await resolveAccountId(tx, resolvedCompanyId, "CUSTOMER_RECEIVABLE"), credit: paymentAmount },
+        ],
+      });
 
       // Expose how much was actually applied to orders for transparency
       (record as Record<string, unknown>)._distributedToOrders =

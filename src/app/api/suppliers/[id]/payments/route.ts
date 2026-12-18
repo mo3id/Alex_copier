@@ -14,6 +14,7 @@ import {
   TreasuryError,
   validateTreasuryForCompany,
 } from "@/lib/treasury";
+import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 
 async function GET__raw(
   _request: Request,
@@ -157,6 +158,22 @@ async function POST__raw(
           skipSideEffects: true,
           allowNegativeOverride: false,
           ...readOverdraftConfirmation(body),
+        });
+      }
+
+      // The payment and its entry land together: the supplier's balance down,
+      // the cash that left the treasury out.
+      if (resolvedCompanyId) {
+        await postJournalEntry(tx, {
+          companyId: resolvedCompanyId,
+          date: payDate,
+          description: `دفعة للمورد ${supplier.name}`,
+          referenceType: "SUPPLIER_PAYMENT",
+          referenceId: created.id,
+          lines: [
+            { accountId: await resolveAccountId(tx, resolvedCompanyId, "SUPPLIER_PAYABLE"), debit: paymentAmount },
+            { accountId: await resolveAccountId(tx, resolvedCompanyId, "CASH"), credit: paymentAmount },
+          ],
         });
       }
 

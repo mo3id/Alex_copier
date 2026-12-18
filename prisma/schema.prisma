@@ -895,6 +895,8 @@ model ReturnTransaction {
   quantity            Int
   unitPrice           Float
   total               Float
+  /// The tax part of `total`, so the return can reverse the sale's VAT exactly.
+  taxAmount           Float        @default(0)
   reason              String?
   status              ReturnStatus @default(PENDING)
   createdAt           DateTime     @default(now())
@@ -2668,5 +2670,19 @@ model WorkshopPartMovement {
   @@index([engineerId])
   @@index([customerId])
   @@index([deletedAt])
+  @@index([companyId])
+}
+
+/// Which account a company uses for each accounting role. Kept as data rather
+/// than a fixed code so the same build works for any client's chart of accounts.
+model AccountingRoleMap {
+  id        String   @id @default(cuid())
+  companyId String
+  role      String
+  accountId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([companyId, role])
   @@index([companyId])
 }

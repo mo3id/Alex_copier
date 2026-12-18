@@ -6,6 +6,7 @@ type OverdraftAcceptanceInput = {
 import type { prisma } from "@/lib/prisma";
 import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
+import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -19,6 +20,7 @@ export interface SimpleReturnEffects {
   productId: string;
   quantity: number;
   total: number;
+  taxAmount?: number;
   warehouseId: string | null;
 }
 
@@ -160,6 +162,35 @@ export async function postSimpleReturnEffects(
         docNumber: settlementNumber,
         notes: `مرتجع مشتريات — ${ret.id}`,
       },
+    });
+  }
+
+  // The return and its entry land together: the sale's own split, reversed.
+  {
+    const tax = Number(ret.taxAmount ?? 0);
+    const net = Number((ret.total - tax).toFixed(2));
+    const lines = isSale
+      ? [
+          { accountId: await resolveAccountId(tx, ret.companyId, "SALES_REVENUE"), debit: net },
+          ...(tax > 0 ? [{ accountId: await resolveAccountId(tx, ret.companyId, "VAT_OUTPUT"), debit: tax }] : []),
+          ...(refundToDebt > 0
+            ? [{ accountId: await resolveAccountId(tx, ret.companyId, "CUSTOMER_RECEIVABLE"), credit: refundToDebt }]
+            : []),
+          ...(cashAmount > 0
+            ? [{ accountId: await resolveAccountId(tx, ret.companyId, "CASH"), credit: cashAmount }]
+            : []),
+        ]
+      : [
+          { accountId: await resolveAccountId(tx, ret.companyId, "SUPPLIER_PAYABLE"), debit: ret.total },
+          { accountId: await resolveAccountId(tx, ret.companyId, "INVENTORY"), credit: ret.total },
+        ];
+    await postJournalEntry(tx, {
+      companyId: ret.companyId,
+      date: new Date(),
+      description: `${isSale ? "مرتجع مبيعات" : "مرتجع مشتريات"} ${ret.returnNumber ?? ret.id}`,
+      referenceType: "RETURN",
+      referenceId: ret.id,
+      lines,
     });
   }
 }

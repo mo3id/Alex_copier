@@ -23,6 +23,16 @@ export interface StandardAccount {
     | "advancesAccountId"
     | "socialInsuranceAccountId"
     | "taxAuthorityAccountId";
+  /** The accounting role this account fills for the journal layer. */
+  accountingRole?:
+    | "CUSTOMER_RECEIVABLE"
+    | "SUPPLIER_PAYABLE"
+    | "SALES_REVENUE"
+    | "VAT_OUTPUT"
+    | "VAT_INPUT"
+    | "INVENTORY"
+    | "COGS"
+    | "CASH";
 }
 
 export const STANDARD_ACCOUNTS: StandardAccount[] = [
@@ -35,6 +45,12 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   { code: "2003", name: "التأمينات الاجتماعية", accountType: "LIABILITY", hrField: "socialInsuranceAccountId" },
   { code: "2004", name: "مصلحة الضرائب / كسب العمل", accountType: "LIABILITY", hrField: "taxAuthorityAccountId" },
   { code: "5001", name: "مصروف الرواتب والأجور", accountType: "EXPENSE", hrField: "payrollExpenseAccountId" },
+  // The sales side: a sale needs a receivable, revenue and the output VAT it
+  // collects, so every flow can post an entry without a hardcoded code.
+  { code: "1100", name: "العملاء / المدينون", accountType: "ASSET", accountingRole: "CUSTOMER_RECEIVABLE" },
+  { code: "4001", name: "إيرادات المبيعات", accountType: "REVENUE", accountingRole: "SALES_REVENUE" },
+  { code: "2101", name: "ضريبة المبيعات المستحقة", accountType: "LIABILITY", accountingRole: "VAT_OUTPUT" },
+  { code: "5002", name: "تكلفة المبيعات", accountType: "EXPENSE", accountingRole: "COGS" },
 ];
 
 export interface SeedResult {
@@ -99,6 +115,27 @@ export async function ensureStandardAccounts(companyId: string): Promise<SeedRes
     if (Object.keys(patch).length > 0) {
       await prisma.hrSetting.update({ where: { companyId }, data: patch });
     }
+  }
+
+  // Map each accounting role to the company's own account, so the journal layer
+  // reads data rather than a fixed code. Roles already mapped keep their account.
+  const roleCodes: { role: string; code: string }[] = [
+    { role: "CUSTOMER_RECEIVABLE", code: "1100" },
+    { role: "SUPPLIER_PAYABLE", code: "2001" },
+    { role: "SALES_REVENUE", code: "4001" },
+    { role: "VAT_OUTPUT", code: "2101" },
+    { role: "INVENTORY", code: "1200" },
+    { role: "COGS", code: "5002" },
+    { role: "CASH", code: "1001" },
+  ];
+  for (const { role, code } of roleCodes) {
+    const account = byCode.get(code);
+    if (!account) continue;
+    await prisma.accountingRoleMap.upsert({
+      where: { companyId_role: { companyId, role } },
+      update: {},
+      create: { companyId, role, accountId: account.id },
+    });
   }
 
   return { created, existing: alreadyThere, linkedHrFields };

@@ -1,0 +1,144 @@
+import type { Prisma } from "@/generated/prisma/client";
+
+/**
+ * The accounting layer every money flow posts through.
+ *
+ * One rule: the entry is written inside the same transaction as the operation
+ * that caused it, with the company's own accounts. If an account the entry
+ * needs is missing, the operation is refused — never a partial entry, never a
+ * silent skip, and never a hardcoded code standing in for the client's chart.
+ */
+
+export type AccountingRole =
+  | "CUSTOMER_RECEIVABLE"
+  | "SUPPLIER_PAYABLE"
+  | "SALES_REVENUE"
+  | "VAT_OUTPUT"
+  | "VAT_INPUT"
+  | "INVENTORY"
+  | "COGS"
+  | "CASH";
+
+/** Standard codes the app has always used, tried only when no mapping exists. */
+const STANDARD_CODES: Record<AccountingRole, string[]> = {
+  CUSTOMER_RECEIVABLE: ["1100", "1200", "2001"],
+  SUPPLIER_PAYABLE: ["2001"],
+  SALES_REVENUE: ["4001"],
+  VAT_OUTPUT: ["2101", "2004"],
+  VAT_INPUT: ["2102", "2004"],
+  INVENTORY: ["1200"],
+  COGS: ["5002"],
+  CASH: ["1001", "1002"],
+};
+
+const ROLE_LABELS: Record<AccountingRole, string> = {
+  CUSTOMER_RECEIVABLE: "حساب العملاء (المدينون)",
+  SUPPLIER_PAYABLE: "حساب الموردين (الدائنون)",
+  SALES_REVENUE: "حساب إيرادات المبيعات",
+  VAT_OUTPUT: "حساب ضريبة المبيعات المستحقة",
+  VAT_INPUT: "حساب ضريبة المشتريات",
+  INVENTORY: "حساب المخزون",
+  COGS: "حساب تكلفة المبيعات",
+  CASH: "حساب الخزينة النقدية",
+};
+
+export class AccountingError extends Error {
+  code: string;
+  status: number;
+  constructor(message: string, code = "ACCOUNT_MISSING", status = 400) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+type Tx = Prisma.TransactionClient;
+
+/**
+ * The account a company uses for a role: its own mapping first, then the
+ * standard code inside its own chart. Throws with the missing account named.
+ */
+export async function resolveAccountId(
+  tx: Tx,
+  companyId: string,
+  role: AccountingRole,
+): Promise<string> {
+  const mapped = await tx.accountingRoleMap.findUnique({
+    where: { companyId_role: { companyId, role } },
+    select: { accountId: true },
+  });
+  if (mapped) {
+    const account = await tx.account.findFirst({
+      where: { id: mapped.accountId, companyId, isActive: true },
+      select: { id: true },
+    });
+    if (account) return account.id;
+  }
+
+  for (const code of STANDARD_CODES[role]) {
+    const account = await tx.account.findFirst({
+      where: { companyId, code, isActive: true },
+      select: { id: true },
+    });
+    if (account) return account.id;
+  }
+
+  throw new AccountingError(
+    `لا يمكن إتمام العملية: ${ROLE_LABELS[role]} غير موجود في دليل حسابات الشركة. أضفه من شاشة دليل الحسابات ثم أعد المحاولة.`,
+    "ACCOUNT_MISSING",
+    400,
+  );
+}
+
+export type JournalLine = { accountId: string; debit?: number; credit?: number };
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Writes one balanced entry. Refuses an unbalanced or empty one. */
+export async function postJournalEntry(
+  tx: Tx,
+  input: {
+    companyId: string;
+    date: Date;
+    description: string;
+    referenceType?: string;
+    referenceId?: string;
+    lines: JournalLine[];
+  },
+): Promise<string> {
+  const lines = input.lines
+    .map((l) => ({ accountId: l.accountId, debit: round2(l.debit ?? 0), credit: round2(l.credit ?? 0) }))
+    .filter((l) => l.debit > 0 || l.credit > 0);
+
+  const debit = round2(lines.reduce((s, l) => s + l.debit, 0));
+  const credit = round2(lines.reduce((s, l) => s + l.credit, 0));
+
+  if (lines.length === 0 || debit === 0) {
+    throw new AccountingError("لا يمكن ترحيل قيد بلا مبالغ.", "EMPTY_ENTRY", 400);
+  }
+  if (Math.abs(debit - credit) > 0.005) {
+    throw new AccountingError(
+      `القيد غير متوازن: مدين ${debit} ودائن ${credit}. لم يتم ترحيل أي شيء.`,
+      "UNBALANCED_ENTRY",
+      400,
+    );
+  }
+
+  const year = input.date.getFullYear();
+  const entryNumber = `JE-${year}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+
+  const entry = await tx.journalEntry.create({
+    data: {
+      companyId: input.companyId,
+      entryNumber,
+      date: input.date,
+      description: input.description,
+      referenceType: input.referenceType ?? null,
+      referenceId: input.referenceId ?? null,
+      items: { create: lines.map((l) => ({ accountId: l.accountId, debit: l.debit, credit: l.credit })) },
+    },
+    select: { id: true },
+  });
+
+  return entry.id;
+}
