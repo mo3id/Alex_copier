@@ -29,7 +29,7 @@ async function POST__raw(request: Request) {
 
   const companyFilter = onlyCompanyId ? { companyId: onlyCompanyId } : {};
 
-  const [sales, payments, returns, supplierPayments] = await Promise.all([
+  const [sales, payments, returns, supplierPayments, purchaseInvoices] = await Promise.all([
     prisma.salesOrder.findMany({
       where: { ...companyFilter, status: { not: "CANCELLED" } },
       select: {
@@ -53,6 +53,11 @@ async function POST__raw(request: Request) {
       select: { id: true, companyId: true, amount: true, paymentDate: true },
       orderBy: { paymentDate: "asc" },
     }),
+    prisma.purchaseOrder.findMany({
+      where: { ...companyFilter, status: "RECEIVED" },
+      select: { id: true, companyId: true, total: true, paidAmount: true, orderDate: true },
+      orderBy: { orderDate: "asc" },
+    }),
   ]);
 
   const plan: { kind: string; id: string; companyId: string; amount: number }[] = [];
@@ -72,6 +77,14 @@ async function POST__raw(request: Request) {
   for (const r of returns) {
     if (already.has(`RETURN:${r.id}`)) { skipped.push({ kind: "return", id: r.id, reason: "already posted" }); continue; }
     plan.push({ kind: "return", id: r.id, companyId: r.companyId, amount: r.total });
+  }
+  for (const po of purchaseInvoices) {
+    if (already.has(`PurchaseOrder:${po.id}`)) { skipped.push({ kind: "purchaseInvoice", id: po.id, reason: "already posted" }); continue; }
+    if (!po.companyId) { problems.push({ kind: "purchaseInvoice", id: po.id, reason: "no company" }); continue; }
+    // Only the invoice side is missing on these: the cash side is already
+    // posted by the supplier payment's own entry (Dr payables / Cr cash), so
+    // posting cash here as well would count it twice.
+    plan.push({ kind: "purchaseInvoice", id: po.id, companyId: po.companyId, amount: po.total });
   }
   for (const sp of supplierPayments) {
     if (already.has(`SUPPLIER_PAYMENT:${sp.id}`)) { skipped.push({ kind: "supplierPayment", id: sp.id, reason: "already posted" }); continue; }
@@ -93,7 +106,7 @@ async function POST__raw(request: Request) {
   if (dryRun) {
     return NextResponse.json({
       dryRun: true,
-      counts: { sales: sales.length, collections: payments.length, returns: returns.length, supplierPayments: supplierPayments.length },
+      counts: { sales: sales.length, collections: payments.length, returns: returns.length, supplierPayments: supplierPayments.length, purchaseInvoices: purchaseInvoices.length },
       wouldPost: postable.length,
       zeroValue: zeroValue.length,
       zeroValueSample: zeroValue.slice(0, 5),
@@ -142,6 +155,22 @@ async function POST__raw(request: Request) {
                   { accountId: await resolveAccountId(tx, item.companyId, "SUPPLIER_PAYABLE"), debit: item.amount },
                   { accountId: await resolveAccountId(tx, item.companyId, "CASH"), credit: item.amount },
                 ],
+          });
+        } else if (item.kind === "purchaseInvoice") {
+          const po = purchaseInvoices.find((p) => p.id === item.id)!;
+          // The goods are in the warehouse and the supplier is owed: inventory
+          // up, payables up, for the whole invoice. The cash already left in the
+          // payment's own entry, so nothing here touches the treasury.
+          await postJournalEntry(tx, {
+            companyId: item.companyId,
+            date: po.orderDate ?? new Date(),
+            description: `فاتورة شراء (ترحيل سابق) ${po.id}`,
+            referenceType: "PurchaseOrder",
+            referenceId: po.id,
+            lines: [
+              { accountId: await resolveAccountId(tx, item.companyId, "INVENTORY"), debit: po.total },
+              { accountId: await resolveAccountId(tx, item.companyId, "SUPPLIER_PAYABLE"), credit: po.total },
+            ],
           });
         } else if (item.kind === "return") {
           const ret = returns.find((r) => r.id === item.id)!;
