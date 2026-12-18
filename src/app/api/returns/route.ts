@@ -159,6 +159,9 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
   }
 
   let invoiceItemMap: Map<string, InvoiceItemInfo> | null = null;
+  // The order itself is needed to value returned units at their share of the
+  // invoice discount and tax, not at the raw list price.
+  let saleOrderForValue: Parameters<typeof returnValueForLine>[0] | null = null;
   if (type === "SALE_RETURN") {
     const salesOrder = await prisma.salesOrder.findUnique({
       where: { id: salesOrderId },
@@ -173,6 +176,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     if (!salesOrder || salesOrder.customerId !== customerId || salesOrder.companyId !== companyId) {
       return NextResponse.json({ error: "فاتورة البيع غير موجودة أو لا تخص هذا العميل", code: "SALES_ORDER_NOT_FOUND" }, { status: 404 });
     }
+    saleOrderForValue = salesOrder;
     invoiceItemMap = buildInvoiceItemMap(salesOrder.items, salesOrder.returns);
     for (const item of normalized) {
       const soItem = invoiceItemMap.get(item.productId);
@@ -227,8 +231,14 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     const rows: { id: string }[] = [];
     for (const item of normalized) {
       const invoiceItem = invoiceItemMap?.get(item.productId);
-      const unitPrice = invoiceItem ? invoiceItem.unitPrice : item.unitPrice;
-      const total = Number((item.quantity * unitPrice).toFixed(2));
+      // A sale return is worth the returned units' share of the net invoice plus
+      // their share of the tax; a purchase return keeps the ordered unit price.
+      const saleReturnValue =
+        type === "SALE_RETURN" && invoiceItem && saleOrderForValue
+          ? returnValueForLine(saleOrderForValue, invoiceItem.id, item.quantity)
+          : null;
+      const unitPrice = saleReturnValue ? saleReturnValue.unitPrice : invoiceItem ? invoiceItem.unitPrice : item.unitPrice;
+      const total = saleReturnValue ? saleReturnValue.total : Number((item.quantity * unitPrice).toFixed(2));
       const returnNumber = await nextDocumentNumber(tx, "RETURN");
       const row = await tx.returnTransaction.create({
         data: {
