@@ -90,7 +90,8 @@
     "reportSatisfaction": "Customer Satisfaction",
     "reportInvestors": "Investor Distribution",
     "reportSpareParts": "Spare Parts Matrix",
-    "reportNegativeStock": "Negative Stock Balances"
+    "reportNegativeStock": "Negative Stock Balances",
+    "chartOfAccounts": "Chart of accounts"
   },
   "dashboard": {
     "title": "Dashboard",

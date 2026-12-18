@@ -1,0 +1,76 @@
+import { NextResponse } from "next/server";
+import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { prisma } from "@/lib/prisma";
+import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { ensureStandardAccounts, STANDARD_ACCOUNTS } from "@/lib/chart-of-accounts";
+
+export const dynamic = "force-dynamic";
+
+async function GET__raw(request: Request) {
+  const user = await requirePageAccess("companies");
+  if (!user) return authFailure(await requireAuth());
+
+  const { searchParams } = new URL(request.url);
+  const companyId = searchParams.get("companyId");
+  if (!companyId) {
+    return NextResponse.json({ error: "اختر الشركة أولاً.", code: "VALIDATION_FAILED" }, { status: 400 });
+  }
+
+  const accounts = await prisma.account.findMany({
+    where: { companyId },
+    orderBy: { code: "asc" },
+    select: { id: true, code: true, name: true, accountType: true, isActive: true, balance: true },
+  });
+
+  return NextResponse.json({ accounts, standard: STANDARD_ACCOUNTS });
+}
+
+async function POST__raw(request: Request) {
+  const body = await request.json().catch(() => ({}));
+  const companyId = typeof body?.companyId === "string" ? body.companyId : "";
+  if (!companyId) {
+    return NextResponse.json({ error: "اختر الشركة أولاً.", code: "VALIDATION_FAILED" }, { status: 400 });
+  }
+
+  // Creating the standard set is the one action a new company needs; adding a
+  // single account is the same permission.
+  const actor = await requireAction("companies", "add");
+  if (!actor) {
+    return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  }
+
+  if (body?.action === "seed") {
+    const result = await ensureStandardAccounts(companyId);
+    return NextResponse.json({
+      ...result,
+      message:
+        result.created.length === 0
+          ? "كل الحسابات القياسية موجودة بالفعل — لم يتغير شيء."
+          : `اتعمل ${result.created.length} حساب قياسي${result.linkedHrFields.length ? " واتربطت بإعدادات الرواتب" : ""}.`,
+    });
+  }
+
+  const code = String(body?.code ?? "").trim();
+  const name = String(body?.name ?? "").trim();
+  const accountType = String(body?.accountType ?? "");
+  if (!code || !name) {
+    return NextResponse.json({ error: "كود الحساب واسمه مطلوبان.", code: "VALIDATION_FAILED" }, { status: 400 });
+  }
+  if (!["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"].includes(accountType)) {
+    return NextResponse.json({ error: "نوع الحساب غير صحيح.", code: "VALIDATION_FAILED" }, { status: 400 });
+  }
+
+  const clash = await prisma.account.findFirst({ where: { companyId, code }, select: { id: true } });
+  if (clash) {
+    return NextResponse.json({ error: `الكود ${code} مستخدم بالفعل في هذه الشركة.`, code: "CODE_TAKEN" }, { status: 409 });
+  }
+
+  const account = await prisma.account.create({
+    data: { companyId, code, name, accountType: accountType as "ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE" },
+    select: { id: true, code: true, name: true, accountType: true, isActive: true },
+  });
+  return NextResponse.json({ account });
+}
+
+export const GET = withApiErrors(GET__raw);
+export const POST = withApiErrors(POST__raw);

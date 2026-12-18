@@ -90,7 +90,8 @@
     "reportSatisfaction": "رضا العملاء",
     "reportInvestors": "توزيع الأرباح",
     "reportSpareParts": "مصفوفة قطع الغيار",
-    "reportNegativeStock": "أرصدة مخزون سالبة"
+    "reportNegativeStock": "أرصدة مخزون سالبة",
+    "chartOfAccounts": "دليل الحسابات"
   },
   "dashboard": {
     "title": "لوحة التحكم",
