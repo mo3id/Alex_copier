@@ -184,6 +184,12 @@ export default function AccountsPage() {
             >
               إنشاء الحسابات القياسية
             </button>
+            <a
+              href="/accounts/opening-balances"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              الأرصدة الافتتاحية
+            </a>
             {missingStandard && (
               <span className="text-xs text-amber-700">الشركة دي ملهاش حسابات لسه — الزرار بيعمل المجموعة القياسية مرة واحدة.</span>
             )}
