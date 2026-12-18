@@ -119,7 +119,7 @@ export async function getCompanyHrSettings(companyId: string): Promise<HrPolicyC
         insuranceCompanyRate: 18.75,
         insuranceMinSalary: 2000.0,
         insuranceMaxSalary: 12600.0,
-        taxEnabled: true,
+        taxEnabled: false,
         taxPersonalExemption: 20000.0,
         taxBrackets: DEFAULT_TAX_BRACKETS,
       },

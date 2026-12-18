@@ -2398,7 +2398,7 @@ model HrSetting {
   insuranceCompanyRate       Float    @default(18.75)
   insuranceMinSalary         Float    @default(2000.0)
   insuranceMaxSalary         Float    @default(12600.0)
-  taxEnabled                 Boolean  @default(true)
+  taxEnabled                 Boolean  @default(false)
   taxPersonalExemption       Float    @default(20000.0)
   taxBrackets                Json?
   payrollExpenseAccountId    String?
