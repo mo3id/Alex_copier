@@ -405,7 +405,7 @@ async function PUT__raw(
               await postJournalEntry(tx, {
                 companyId: existing.companyId,
                 date: new Date(),
-                description: `مرتجع مبيعات ${existing.returnNumber ?? existing.id}`,
+                description: `مرتجع مبيعات ${existing.returnNumber ?? displayOrderReference(existing.id, "SO")}`,
                 referenceType: "RETURN",
                 referenceId: existing.id,
                 lines: [

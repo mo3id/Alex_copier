@@ -2,6 +2,7 @@ import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
+import { displayOrderReference } from "@/lib/order-reference";
 import { postJournalEntry, resolveAccountId, type JournalLine } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -486,7 +487,7 @@ async function POST__raw(request: Request) {
         await postJournalEntry(tx, {
           companyId,
           date: new Date(raw.orderDate),
-          description: `فاتورة بيع ${order.id}`,
+          description: `فاتورة بيع ${displayOrderReference(order.id, "SO")}`,
           referenceType: "SALES_ORDER",
           referenceId: order.id,
           lines,
