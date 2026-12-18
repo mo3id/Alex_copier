@@ -224,6 +224,9 @@ async function PUT__raw(
             return;
           }
           const { cashRefunded } = await reverseLegacyReturnTreasury(tx, existing, actor.id);
+          // The credit note's ledger entry goes with it: an undone return used
+          // to leave its entry posted after the goods and the cash came back.
+          await tx.journalEntry.deleteMany({ where: { referenceType: "RETURN", referenceId: id } });
           const debtRestore = existing.type === "SALE_RETURN" ? Math.max(0, existing.total - cashRefunded) : existing.total;
 
           if (existing.warehouseId) {
@@ -573,6 +576,9 @@ async function DELETE__raw(
           return;
         }
         const { cashRefunded } = await reverseLegacyReturnTreasury(tx, existing, actor.id);
+          // The credit note's ledger entry goes with it: an undone return used
+          // to leave its entry posted after the goods and the cash came back.
+          await tx.journalEntry.deleteMany({ where: { referenceType: "RETURN", referenceId: id } });
         const debtRestore = existing.type === "SALE_RETURN" ? Math.max(0, existing.total - cashRefunded) : existing.total;
 
         if (existing.warehouseId) {
