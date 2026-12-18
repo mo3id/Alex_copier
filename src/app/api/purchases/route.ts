@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { findOrCreateMainWarehouse, receivePurchaseIntoStock } from "@/lib/stock-movement-helper";
+import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
 import { normalizePurchaseItems } from "@/lib/purchase-items";
 import { traceError } from "@/lib/prisma-errors";
 import { getPurchasesFeed } from "@/lib/purchases-feed";
@@ -268,6 +269,32 @@ async function POST__raw(request: Request) {
         }
       }
 
+      // A received purchase posts its own entry inside the same transaction:
+      // stock in against the supplier liability. Before this the stock rose and
+      // the payable rose while the ledger stayed empty, so every purchase
+      // invoice was missing from the trial balance.
+      if (created.status === "RECEIVED" && created.total > 0) {
+        const alreadyPosted = await tx.journalEntry.findFirst({
+          where: { companyId: created.companyId, referenceType: "PURCHASE", referenceId: created.id },
+          select: { id: true },
+        });
+        if (!alreadyPosted) {
+          const inventoryAccountId = await resolveAccountId(tx, created.companyId, "INVENTORY");
+          const payableAccountId = await resolveAccountId(tx, created.companyId, "SUPPLIER_PAYABLE");
+          await postJournalEntry(tx, {
+            companyId: created.companyId,
+            date: created.orderDate,
+            description: `فاتورة شراء ${created.orderNumber}${created.supplier?.name ? ` — ${created.supplier.name}` : ""}`,
+            referenceType: "PURCHASE",
+            referenceId: created.id,
+            lines: [
+              { accountId: inventoryAccountId, debit: created.total },
+              { accountId: payableAccountId, credit: created.total },
+            ],
+          });
+        }
+      }
+
       // استلام فوري عند الإنشاء: أدخل البضاعة للمخزون مرتبطة بأمر الشراء الحقيقي.
       if (created.status === "RECEIVED") {
         const warehouse = await findOrCreateMainWarehouse(tx, created.companyId);
@@ -338,6 +365,11 @@ async function POST__raw(request: Request) {
     const uniqueWarnings = [...new Set(warnings)];
     return NextResponse.json(uniqueWarnings.length ? { ...purchaseOrder, warnings: uniqueWarnings } : purchaseOrder, { status: 201 });
   } catch (error) {
+    // A missing chart of accounts, or a missing account for one of the roles,
+    // must read as a sentence the accountant can act on, not as a 500.
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }

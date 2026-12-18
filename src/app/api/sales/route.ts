@@ -3,7 +3,7 @@ import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { displayOrderReference } from "@/lib/order-reference";
-import { postJournalEntry, resolveAccountId, type JournalLine } from "@/lib/accounting/journal";
+import { postJournalEntry, resolveAccountId, type JournalLine, AccountingError } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
@@ -519,6 +519,11 @@ async function POST__raw(request: Request) {
       { status: 201 },
     );
   } catch (error) {
+    // A company without a chart of accounts used to answer 500 here. The sale
+    // cannot post without its accounts, so say which step opens the way.
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     if (error instanceof StockShortfallError) {
       // The two answers are deliberately distinct. BLOCKED means the company
       // has not opted in and the numbers must not change. CONFIRM_REQUIRED
