@@ -321,8 +321,22 @@ async function DELETE__raw(
     const { id } = await params;
     const existing = await prisma.settlement.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    // A verified settlement has already moved the treasury. Deleting it used to
+    // answer "try again" with no way forward; say what holds it and the order.
     if (existing.status === "VERIFIED") {
-      return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 400 });
+      const posted = await prisma.treasuryTransaction.findFirst({
+        where: { settlementId: existing.id, isDeleted: false },
+        select: { id: true },
+      });
+      return NextResponse.json(
+        {
+          error: posted
+            ? "التسوية دي مرحّلة للخزينة، فمينفعش تتحذف وهي كده. الغِ التحقق الأول (وبترجع حركة الخزينة زي ما كانت)، وبعدها تقدر تحذفها."
+            : "التسوية دي متحقق منها. الغِ التحقق الأول، وبعدها تقدر تحذفها.",
+          code: "SETTLEMENT_VERIFIED",
+        },
+        { status: 409 },
+      );
     }
     await prisma.settlement.delete({ where: { id } });
     return NextResponse.json({ message: "تم الحذف" });
