@@ -71,6 +71,35 @@ async function PUT__raw(
     const denied = employeeCrossCompanyResponse(actor, existing.companyId);
     if (denied) return denied;
 
+    // A delete that only fails at the database gives the screen a generic
+    // "could not delete" and leaves the person stuck. Name what holds the
+    // employee and the way through, before anything is attempted.
+    const [payrollItems, advances, loans, bonuses, penalties] = await Promise.all([
+      prisma.payrollItem.count({ where: { employeeId: id } }),
+      prisma.employeeAdvance.count({ where: { employeeId: id } }),
+      prisma.employeeLoan.count({ where: { employeeId: id } }),
+      prisma.employeeBonus.count({ where: { employeeId: id } }),
+      prisma.employeePenalty.count({ where: { employeeId: id } }),
+    ]);
+    const blockers: { key: string; label: string; count: number }[] = [
+      { key: "payrollItems", label: "بنود رواتب", count: payrollItems },
+      { key: "advances", label: "سلف", count: advances },
+      { key: "loans", label: "قروض", count: loans },
+      { key: "bonuses", label: "حوافز", count: bonuses },
+      { key: "penalties", label: "جزاءات", count: penalties },
+    ].filter((b) => b.count > 0);
+    if (blockers.length > 0) {
+      const details = blockers.map((b) => `${b.label} ${b.count}`).join("، ");
+      return NextResponse.json(
+        {
+          error: `لا يمكن حذف الموظف ${existing.fullName} لأن له ${details}. الغِ كشف الرواتب أو اعكسه، أو شيل السلفة/الحافز/الجزاء من الكشف الأول — أو غيّر حالة الموظف إلى «منتهي» بدل حذفه، وسجله يفضل في التقارير.`,
+          code: "EMPLOYEE_HAS_HISTORY",
+          blockers,
+        },
+        { status: 409 },
+      );
+    }
+
     let companyId = existing.companyId;
     if (body.companyId !== undefined) {
       const requestedCompanyId = String(body.companyId ?? "").trim();
