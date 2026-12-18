@@ -9,6 +9,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { AlertKind, DashboardPayload } from "@/lib/dashboard";
 import { formatNumberAr, formatMoneyAr, formatCountAr, formatNumberByLocale } from "@/lib/format-number";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 const PRIORITY_LABELS: Record<string, string> = {
   NORMAL: "عادي",
@@ -91,7 +92,15 @@ const ALERT_META: Record<AlertKind, { labelKey: string; className: string }> = {
   },
 };
 
-const getQuickActions = (role?: string) => {
+type QuickAction = {
+  label: string;
+  href: string;
+  color: string;
+  /** The page the link opens, so the dashboard can drop the ones the reader cannot open. */
+  page?: "machines" | "serviceRequests" | "sales" | "customers";
+};
+
+const getQuickActions = (role?: string): QuickAction[] => {
   if (role === "ENGINEER") {
     return [
       {
@@ -121,21 +130,25 @@ const getQuickActions = (role?: string) => {
     {
       label: "dashboard.addMachine",
       href: "/machines?add=1",
+      page: "machines" as const,
       color: "bg-blue-50 text-blue-700 hover:bg-blue-100",
     },
     {
       label: "dashboard.createServiceRequest",
       href: "/service-requests?add=1",
+      page: "serviceRequests" as const,
       color: "bg-amber-50 text-amber-700 hover:bg-amber-100",
     },
     {
       label: "dashboard.newSale",
       href: "/sales?add=1",
+      page: "sales" as const,
       color: "bg-green-50 text-green-700 hover:bg-green-100",
     },
     {
       label: "dashboard.addCustomer",
       href: "/customers?add=1",
+      page: "customers" as const,
       color: "bg-purple-50 text-purple-700 hover:bg-purple-100",
     },
   ];
@@ -144,6 +157,7 @@ const getQuickActions = (role?: string) => {
 const fmt = (value: number) => formatNumberAr(value);
 
 export default function Dashboard() {
+  const { can } = usePermissions();
   const { t, locale } = useI18n();
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [failed, setFailed] = useState(false);
@@ -631,7 +645,12 @@ export default function Dashboard() {
           {t("dashboard.quickActions")}
         </h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {getQuickActions(data.role).map((action) => (
+          {getQuickActions(data.role)
+            // A quick action that opens a page the role cannot open lands on
+            // /unauthorized, which reads as a broken link. The employee role saw
+            // four of those. Only the ones it can actually open are offered.
+            .filter((action) => !action.page || can(action.page))
+            .map((action) => (
             <IntentLink
               key={action.label}
               href={action.href}
@@ -639,7 +658,7 @@ export default function Dashboard() {
             >
               {t(action.label)}
             </IntentLink>
-          ))}
+            ))}
         </div>
       </div>
     </div>

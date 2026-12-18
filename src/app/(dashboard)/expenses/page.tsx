@@ -18,7 +18,7 @@ import FormModal from "@/components/FormModal";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
-import { DateTimeCell } from "@/components/DateTimeCell";
+import { DateOnlyCell } from "@/components/DateOnlyCell";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { apiErrorMessage, fill } from "@/lib/api-client";
@@ -170,11 +170,17 @@ export default function FinancePage() {
   const today = formatEgyptDateISO(new Date());
   const currentMonth = today.slice(0, 7);
   const total = filtered.reduce((sum, e) => sum + (e.amount || 0), 0);
+  // The date is stored as an instant, and an expense recorded today is Cairo
+  // midnight — which in UTC is still yesterday. Comparing the raw ISO string
+  // dropped it out of "today" and out of its own month. The calendar day is
+  // read in Cairo, which is the day the accountant means.
+  const expenseDay = (e: { date?: string | null; createdAt: string }) =>
+    formatEgyptDateISO(new Date(e.date || e.createdAt));
   const todayTotal = filtered
-    .filter((e) => (e.date || e.createdAt).slice(0, 10) === today)
+    .filter((e) => expenseDay(e) === today)
     .reduce((sum, e) => sum + (e.amount || 0), 0);
   const monthTotal = filtered
-    .filter((e) => (e.date || e.createdAt).slice(0, 7) === currentMonth)
+    .filter((e) => expenseDay(e).slice(0, 7) === currentMonth)
     .reduce((sum, e) => sum + (e.amount || 0), 0);
   const stats = { count: filtered.length, total, today: todayTotal, month: monthTotal };
   const batchTotal = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
@@ -725,7 +731,7 @@ export default function FinancePage() {
           {selected && (
             <>
               <div className="mb-4 grid grid-cols-1 gap-3 text-sm text-slate-700 md:grid-cols-2 xl:grid-cols-3">
-                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.date")}</span><span className="mt-1 block font-medium text-slate-800"><DateTimeCell value={selected.date || selected.createdAt} /></span></div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.date")}</span><span className="mt-1 block font-medium text-slate-800"><DateOnlyCell value={selected.date || selected.createdAt} /></span></div>
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.company")}</span><span className="mt-1 block font-medium text-slate-800">{selected.company?.name || "—"}</span></div>
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("finance.category")}</span><span className="mt-1 block font-medium text-slate-800">{selected.expenseCategory?.name || selected.category}</span></div>
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.amount")}</span><span className="mt-1 block font-bold text-slate-800">{formatNumberAr(selected.amount)}</span></div>
@@ -804,7 +810,7 @@ export default function FinancePage() {
                 <tbody className="divide-y divide-gray-200">
                   {paged.map((expense) => (
                     <tr key={expense.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 text-sm"><DateTimeCell value={expense.date || expense.createdAt} /></td>
+                      <td className="px-4 py-3 text-sm"><DateOnlyCell value={expense.date || expense.createdAt} /></td>
                       <td className="px-4 py-3 text-sm">{expense.expenseCategory?.name || expense.category}</td>
                       <td className="px-4 py-3 text-sm">{localizeJournalDescription(expense.description)}</td>
                       <td className="px-4 py-3 text-sm">{expense.company?.name || "—"}</td>
