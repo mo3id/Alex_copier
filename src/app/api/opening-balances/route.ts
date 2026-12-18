@@ -110,11 +110,19 @@ export async function POST(request: Request) {
         );
       }
 
+      // Each figure goes on the side its sign asks for. A treasury can be
+      // overdrawn on the day the books open, and dropping that from the entry
+      // would post something different from the screen the accountant approved.
+      const side = (accountId: string, value: number, naturalDebit: boolean) => {
+        if (Math.abs(value) < 0.005) return [];
+        const debit = naturalDebit ? value > 0 : value < 0;
+        return [{ accountId, debit: debit ? Math.abs(value) : 0, credit: debit ? 0 : Math.abs(value) }];
+      };
       const lines = [
-        ...(customersTotal > 0 ? [{ accountId: receivable, debit: customersTotal }] : []),
-        ...(stockValue > 0 ? [{ accountId: inventory, debit: stockValue }] : []),
-        ...(cashTotal > 0 ? [{ accountId: cash, debit: cashTotal }] : []),
-        ...(suppliersTotal > 0 ? [{ accountId: payable, credit: suppliersTotal }] : []),
+        ...side(receivable, customersTotal, true),
+        ...side(inventory, stockValue, true),
+        ...side(cash, cashTotal, true),
+        ...side(payable, suppliersTotal, false),
       ];
       const debit = lines.reduce((s, l) => s + (l.debit ?? 0), 0);
       const credit = lines.reduce((s, l) => s + (l.credit ?? 0), 0);
@@ -123,8 +131,8 @@ export async function POST(request: Request) {
       // entry balance and the balance sheet honest.
       lines.push(
         difference >= 0
-          ? { accountId: equity.id, credit: Math.abs(difference) }
-          : { accountId: equity.id, debit: Math.abs(difference) },
+          ? { accountId: equity.id, debit: 0, credit: Math.abs(difference) }
+          : { accountId: equity.id, debit: Math.abs(difference), credit: 0 },
       );
 
       const entryId = await postJournalEntry(tx, {
