@@ -35,7 +35,7 @@ export async function askOverdraftAcceptance(
   const message = (data as { error?: string } | null)?.error || "رصيد الخزينة لا يكفي لصرف المبلغ المطلوب.";
   const result = await askReason({
     title: "الرصيد غير كافٍ",
-    message: `${message}\n\nلو كمّلت، الخزينة هتفضل بالسالب. اكتب سبب الصرف مع رصيد غير كافٍ عشان يتسجل في سجل الاعتمادات.`,
+    message: `${message}\n\nاكتب سبب الصرف عشان يتسجل في سجل الاعتمادات. لو مش عايز تكمل، اضغط «إلغاء».`,
     confirmLabel: "متابعة مع رصيد سالب",
     reasonLabel: "سبب الصرف مع رصيد غير كافٍ (مطلوب)",
     reasonPlaceholder: "مثال: صرف مرتبات قبل تحصيل إيرادات الشهر",

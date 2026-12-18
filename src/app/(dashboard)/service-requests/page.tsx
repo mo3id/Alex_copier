@@ -2,7 +2,7 @@
 
 import { formatEgyptDateISO } from "@/lib/datetime";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { isFullAccessRole } from "@/lib/permissions";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -100,6 +100,9 @@ export default function ServiceRequestsPage() {
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
+  // A list request that started before a successful write may be stale by the
+  // time the slower reference data arrives. It must not undo a confirmed row.
+  const requestRevision = useRef(0);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [engineers, setEngineers] = useState<Engineer[]>([]);
   const myEngineerId = engineers.find((engineer) => engineer.user?.id === session?.user?.id || engineer.userId === session?.user?.id)?.id ?? null;
@@ -133,6 +136,7 @@ export default function ServiceRequestsPage() {
   const PAGE_SIZE = 10;
 
   const fetchData = async () => {
+    const revision = requestRevision.current;
     try {
       const [reqRes, custRes, engRes, machineRes] = await Promise.all([
         fetch("/api/service-requests", { cache: "no-store" }),
@@ -144,7 +148,7 @@ export default function ServiceRequestsPage() {
         // A 500 still parses as JSON: check the response or a broken
         // load falls through to the empty state.
         const failure = await reqRes.json().catch(() => null);
-        setLoadError(apiErrorMessage(failure, t));
+        if (revision === requestRevision.current) setLoadError(apiErrorMessage(failure, t));
         return;
       }
       // Guard the shape: a failed request resolves to an error object, and
@@ -155,14 +159,15 @@ export default function ServiceRequestsPage() {
         engRes.json(),
         machineRes.json(),
       ]);
-      setRequests(Array.isArray(requestsData) ? requestsData : []);
+      if (revision === requestRevision.current) {
+        setRequests(Array.isArray(requestsData) ? requestsData : []);
+        setLoadError("");
+      }
       setCustomers(Array.isArray(customersData) ? customersData : []);
       setEngineers(Array.isArray(engineersData) ? engineersData : []);
       setMachines(Array.isArray(machinesData) ? machinesData : []);
-      setLoadError("");
     } catch {
-      setLoadError(t("common.loadFailed"));
-      setRequests([]);
+      if (revision === requestRevision.current) setLoadError(t("common.loadFailed"));
       setCustomers([]);
       setEngineers([]);
       setMachines([]);
@@ -200,6 +205,11 @@ export default function ServiceRequestsPage() {
       if (!res.ok) {
         toastError(apiErrorMessage(data, t));
         return;
+      }
+      if (data && typeof data.id === "string") {
+        const created = data as ServiceRequest;
+        requestRevision.current += 1;
+        setRequests((current) => [created, ...current.filter(({ id }) => id !== created.id)]);
       }
       setForm({ customerId: "", locationId: "", machineId: "", description: "", priority: "NORMAL" });
       setShowForm(false);
@@ -270,6 +280,8 @@ export default function ServiceRequestsPage() {
     const res = await fetch(`/api/service-requests/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+    requestRevision.current += 1;
+    setRequests((current) => current.filter((request) => request.id !== id));
     refresh();
     notifyDataChanged(["service-requests", "notifications"]);
     toastSuccess(t("common.deletedSuccessfully"));
