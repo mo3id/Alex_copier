@@ -64,8 +64,19 @@ async function POST__raw(request: Request) {
     const description = typeof body.description === "string" ? body.description.trim() : "";
     const amount = Number(body.amount);
 
-    if (!companyId || !category || !description || !Number.isFinite(amount) || amount <= 0) {
-      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+    // One message that says "check the fields" without naming any leaves the
+    // person guessing. Each missing field gets its own sentence.
+    if (!companyId) {
+      return NextResponse.json({ error: "الشركة مطلوبة.", code: "VALIDATION_FAILED", field: "companyId" }, { status: 400 });
+    }
+    if (!category) {
+      return NextResponse.json({ error: "نوع المصروف مطلوب — اكتب الفئة (مثلاً: تشغيل، إيجار، صيانة).", code: "VALIDATION_FAILED", field: "category" }, { status: 400 });
+    }
+    if (!description) {
+      return NextResponse.json({ error: "وصف المصروف مطلوب.", code: "VALIDATION_FAILED", field: "description" }, { status: 400 });
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return NextResponse.json({ error: "المبلغ لازم يكون رقم أكبر من صفر.", code: "VALIDATION_FAILED", field: "amount" }, { status: 400 });
     }
 
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
