@@ -26,10 +26,15 @@ async function POST__raw(request: Request) {
   const onlyKinds = Array.isArray(body?.kinds) ? new Set(body.kinds.filter((k: unknown): k is string => typeof k === "string")) : null;
 
   const existing = await prisma.journalEntry.findMany({
-    where: { referenceType: { in: ["SALES_ORDER", "CUSTOMER_PAYMENT", "RETURN", "SUPPLIER_PAYMENT", "PurchaseOrder"] } },
+    where: { referenceType: { in: ["SALES_ORDER", "SalesOrder", "CUSTOMER_PAYMENT", "RETURN", "SUPPLIER_PAYMENT", "PurchaseOrder"] } },
     select: { referenceType: true, referenceId: true },
   });
-  const already = new Set(existing.map((e) => `${e.referenceType}:${e.referenceId}`));
+  // The intercompany path writes "SalesOrder" while everything else writes
+  // "SALES_ORDER"; a document must count as posted whichever spelling its entry
+  // carries, or the backfill posts a second entry for the same invoice.
+  const already = new Set(
+    existing.map((e) => `${(e.referenceType === "SalesOrder" ? "SALES_ORDER" : e.referenceType)}:${e.referenceId}`),
+  );
 
   const companyFilter = onlyCompanyId ? { companyId: onlyCompanyId } : {};
 

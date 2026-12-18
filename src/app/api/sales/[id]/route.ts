@@ -682,7 +682,7 @@ async function DELETE__raw(
       // The invoice's own ledger entry goes with it. Deleting the sale used to
       // reverse the treasury and the stock but leave the revenue entry posted,
       // so every deleted invoice kept inflating sales in the trial balance.
-      await tx.journalEntry.deleteMany({ where: { referenceType: "SALES_ORDER", referenceId: id } });
+      await tx.journalEntry.deleteMany({ where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: id } });
 
       // Delete the order (cascades to items, installments via Prisma)
       await tx.salesOrder.delete({ where: { id } });
