@@ -44,6 +44,7 @@ import {
   type InvestorStatementEntry,
   type InvestorTreasuryTxLite,
 } from "@/lib/investor-statement";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Company {
   id: string;
@@ -831,7 +832,7 @@ export default function InvestorsPage() {
               ) : viewingInvestor.distributions && viewingInvestor.distributions.length > 0 ? (
                 <div className="rounded-xl border border-slate-200">
                   <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
-                    توزيعات الأرباح ({viewingInvestor.distributions.length})
+                    توزيعات الأرباح ({formatNumberAr(viewingInvestor.distributions.length)})
                   </div>
                   <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
                     {viewingInvestor.distributions.map((d) => (
@@ -893,7 +894,7 @@ export default function InvestorsPage() {
                 return (
                   <div className="rounded-xl border border-slate-200">
                     <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
-                      حركات الخزينة للمستثمر ({activeTxs.length})
+                      حركات الخزينة للمستثمر ({formatNumberAr(activeTxs.length)})
                     </div>
                     <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
                       {activeTxs.map((tx) => (
@@ -1024,7 +1025,7 @@ export default function InvestorsPage() {
                 companyTab === ALL_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"
               }`}
             >
-              {t("investors.allInvestors")} <span className="ms-1 text-xs opacity-80">({baseFiltered.length})</span>
+              {t("investors.allInvestors")} <span className="ms-1 text-xs opacity-80">({formatNumberAr(baseFiltered.length)})</span>
             </button>
             {activeCompanies.map((c) => (
               <button
@@ -1037,7 +1038,7 @@ export default function InvestorsPage() {
                   companyTab === c.id ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                {c.nameAr || c.name} <span className="ms-1 text-xs opacity-80">({tabCounts[c.id] ?? 0})</span>
+                {c.nameAr || c.name} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[c.id] ?? 0)})</span>
               </button>
             ))}
           </div>

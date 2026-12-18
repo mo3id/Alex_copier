@@ -33,6 +33,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Supplier {
   id: string;
@@ -309,7 +310,7 @@ export default function SuppliersPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("suppliers.title")}{" "}
-            <span className="ms-1 text-sm font-medium text-gray-400">({filtered.length})</span>
+            <span className="ms-1 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -453,7 +454,7 @@ export default function SuppliersPage() {
                     }`}
                   >
                     <FileText size={14} />
-                    كشف الحساب وسجل الحركات ({st.entries.length})
+                    كشف الحساب وسجل الحركات ({formatNumberAr(st.entries.length)})
                   </button>
 
                   {invList.length > 0 && (
@@ -466,7 +467,7 @@ export default function SuppliersPage() {
                       }`}
                     >
                       <Package size={14} />
-                      فواتير المشتريات والآلات ({invList.length})
+                      فواتير المشتريات والآلات ({formatNumberAr(invList.length)})
                     </button>
                   )}
 

@@ -10,6 +10,7 @@ import { useParams, useRouter } from "next/navigation";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface ReportData {
   company: {
@@ -1175,7 +1176,7 @@ function LedgerTable({ ledger, t }: { ledger: LedgerEntry[]; t: (key: string) =>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3">
           <h2 className="text-lg font-bold text-slate-900">{t("reports.activityLedger")}</h2>
           <p className="text-sm text-gray-500">
-            {t("pagination.showing")} {ledger.length} {t("pagination.of")}
+            {t("pagination.showing")} {formatNumberAr(ledger.length)} {t("pagination.of")}
           </p>
         </div>
         <div className="overflow-x-auto">

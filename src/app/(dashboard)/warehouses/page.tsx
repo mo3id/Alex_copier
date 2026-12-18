@@ -20,6 +20,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Company {
   id: string;
@@ -369,13 +370,13 @@ export default function WarehousesPage() {
                 onClick={() => setDetailTab("inventory")}
                 className={`rounded-lg px-4 py-2 text-sm font-medium transition ${detailTab === "inventory" ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
               >
-                <Box size={14} className="inline-block me-1.5" />{t("warehouses.itemsCount")} ({detailInventory.length})
+                <Box size={14} className="inline-block me-1.5" />{t("warehouses.itemsCount")} ({formatNumberAr(detailInventory.length)})
               </button>
               <button
                 onClick={() => setDetailTab("movements")}
                 className={`rounded-lg px-4 py-2 text-sm font-medium transition ${detailTab === "movements" ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
               >
-                {t("warehouses.movements")} ({detailMovements.length})
+                {t("warehouses.movements")} ({formatNumberAr(detailMovements.length)})
               </button>
             </div>
 

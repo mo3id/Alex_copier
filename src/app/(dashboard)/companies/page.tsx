@@ -18,6 +18,7 @@ import ExportButton from "@/components/ExportButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import RowAction from "@/components/RowAction";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface CompanyData {
   id: string;
@@ -474,7 +475,7 @@ export default function CompaniesPage() {
           <ExportButton filename="companies" getExport={getExport} disabled={filtered.length === 0} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
           <p className="text-sm text-gray-500">
-            {t("pagination.showing")} {filtered.length} {t("pagination.of")} {companies.length}
+            {t("pagination.showing")} {formatNumberAr(filtered.length)} {t("pagination.of")} {formatNumberAr(companies.length)}
           </p>
         </div>
       </div>

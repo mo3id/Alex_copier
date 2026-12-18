@@ -2932,7 +2932,7 @@ export default function ComprehensivePayrollPage() {
           {ocPreview && (
             <div className="space-y-3">
               <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-800">
-                <p className="font-bold mb-1">سيتم احتساب ({ocPreview.included.length})</p>
+                <p className="font-bold mb-1">سيتم احتساب ({formatNumberAr(ocPreview.included.length)})</p>
                 {ocPreview.included.length === 0 && <p>مفيش موظفين هيتحسبوا.</p>}
                 {ocPreview.included.map((e) => (
                   <p key={e.id}>{"\u2066"}{e.code}{"\u2069"} - {e.fullNameAr || e.fullName} ({formatNumberByLocale(e.baseSalary || 0, locale)} ج.م)</p>
@@ -3074,7 +3074,7 @@ export default function ComprehensivePayrollPage() {
                         String(num(item.remainingAdvanceLoanBalance)),
                       ]),
                       [
-                        `${t("hr.payroll.workbook.total")} (${items.length})`,
+                        `${t("hr.payroll.workbook.total")} (${formatNumberAr(items.length)})`,
                         "",
                         String(totals.basic),
                         String(totals.allowances),
@@ -3189,7 +3189,7 @@ export default function ComprehensivePayrollPage() {
                   return (
                     <tfoot className="bg-gray-100 border-t-2 border-gray-300 font-bold text-gray-800">
                       <tr>
-                        <td className="p-2">الإجمالي ({selectedRunDetails.Items.length})</td>
+                        <td className="p-2">الإجمالي ({formatNumberAr(selectedRunDetails.Items.length)})</td>
                         <td className="p-2">{fmt(sums.basic)}</td>
                         <td className="p-2 text-emerald-700">+{fmt(sums.allowances)}</td>
                         <td className="p-2 text-emerald-700">+{fmt(sums.overtime)}</td>

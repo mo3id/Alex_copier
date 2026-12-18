@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
+import { formatNumberAr } from "@/lib/format-number";
 
 type Tone =
   | "amber"
@@ -62,7 +63,7 @@ export default function StatsCards({ stats, columns = 4, loading = false }: { st
               {loading ? (
                 <div className="mt-1.5 h-5 w-16 animate-pulse rounded bg-slate-200" aria-label="loading" />
               ) : (
-                <p className={`mt-0.5 truncate text-lg font-bold ${tone.text}`}>{stat.value}</p>
+                <p className={`mt-0.5 truncate text-lg font-bold ${tone.text}`}>{typeof stat.value === "number" ? formatNumberAr(stat.value) : stat.value}</p>
               )}
               {stat.sub && <p className="mt-0.5 truncate text-xs font-medium text-slate-400">{stat.sub}</p>}
             </div>

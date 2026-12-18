@@ -488,7 +488,7 @@ export default function FinancePage() {
             <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
             <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
               {t("finance.expenses")}{" "}
-              <span className="ms-1 text-sm font-medium text-gray-400">({filtered.length})</span>
+              <span className="ms-1 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">

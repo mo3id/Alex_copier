@@ -28,8 +28,8 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, UNALLOCATED_TAB, balanceForCompanyTab, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
-import { formatNumberAr } from "@/lib/format-number";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import { formatNumberAr } from "@/lib/format-number";
 
 const safeNum = (v: unknown): number => {
   const n = Number(v);
@@ -772,7 +772,7 @@ export default function CustomersPage() {
               className="mt-1 block text-sm font-medium whitespace-nowrap text-gray-400 sm:mt-0 sm:ms-1 sm:inline"
               title={companyTab ? "عدد العملاء في الشركة المختارة" : companyTabsTotal !== tabsAll ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}
             >
-              ({companyTab ? total : tabsAll})
+              ({formatNumberAr(companyTab ? total : tabsAll)})
             </span>
           </h1>
         </div>
@@ -802,12 +802,12 @@ export default function CustomersPage() {
         </div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-3">
           <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
-          <p className="mt-1 text-lg font-bold text-red-600">{loadError ? "—" : stats.debtorsCount}</p>
+          <p className="mt-1 text-lg font-bold text-red-600">{loadError ? "—" : formatNumberAr(stats.debtorsCount)}</p>
         </div>
         <div className="rounded-xl border border-green-200 bg-green-50 p-3">
           <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
           <p className="mt-1 text-lg font-bold text-green-700">
-            {loadError ? "—" : stats.creditCount > 0 ? `${stats.totalCredit.toLocaleString("ar-EG")} ج.م (${stats.creditCount})` : "—"}
+            {loadError ? "—" : stats.creditCount > 0 ? `${stats.totalCredit.toLocaleString("ar-EG")} ج.م (${formatNumberAr(stats.creditCount)})` : "—"}
           </p>
         </div>
       </div>
@@ -1046,7 +1046,7 @@ export default function CustomersPage() {
               )}
               {selected.payments && selected.payments.length > 0 && (
                 <div>
-                  <h4 className="text-xs font-semibold text-amber-700 mb-2">{t("payments.history")} ({selected.payments.length})</h4>
+                  <h4 className="text-xs font-semibold text-amber-700 mb-2">{t("payments.history")} ({formatNumberAr(selected.payments.length)})</h4>
                   <div className="max-h-40 overflow-y-auto space-y-1">
                     {selected.payments.map((p) => {
                       const locked = isCreditUsedNote(p.notes);
@@ -1226,7 +1226,7 @@ export default function CustomersPage() {
             onClick={() => selectCompanyTab("")}
             className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === "" ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
           >
-            {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({tabsAll})</span>
+            {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabsAll)})</span>
           </button>
           {activeCompanies.map((company) => (
             <button
@@ -1237,7 +1237,7 @@ export default function CustomersPage() {
               onClick={() => selectCompanyTab(company.id)}
               className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === company.id ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
             >
-              {company.nameAr || company.name} <span className="ms-1 text-xs opacity-80">({tabCounts[company.id] ?? 0})</span>
+              {company.nameAr || company.name} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[company.id] ?? 0)})</span>
             </button>
           ))}
           {(tabCounts[NO_COMPANY_TAB] ?? 0) > 0 || companyTab === NO_COMPANY_TAB ? (
@@ -1248,7 +1248,7 @@ export default function CustomersPage() {
               onClick={() => selectCompanyTab(NO_COMPANY_TAB)}
               className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === NO_COMPANY_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
             >
-              {t("customers.noCompany")} <span className="ms-1 text-xs opacity-80">({tabCounts[NO_COMPANY_TAB] ?? 0})</span>
+              {t("customers.noCompany")} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[NO_COMPANY_TAB] ?? 0)})</span>
             </button>
           ) : null}
           </div>
@@ -1574,7 +1574,8 @@ export default function CustomersPage() {
 }
 
 function Summary({ label, value }: { label: string; value: string | number }) {
-  return <div className="rounded-lg bg-gray-50 border border-gray-200 p-3"><p className="text-xs text-gray-500">{label}</p><p className="mt-1 text-lg font-bold text-slate-900">{value}</p></div>;
+  const shown = typeof value === "number" ? formatNumberAr(value) : value;
+  return <div className="rounded-lg bg-gray-50 border border-gray-200 p-3"><p className="text-xs text-gray-500">{label}</p><p className="mt-1 text-lg font-bold text-slate-900">{shown}</p></div>;
 }
 
 function CustomerPanel({ title, children }: { title: string; children: React.ReactNode }) {

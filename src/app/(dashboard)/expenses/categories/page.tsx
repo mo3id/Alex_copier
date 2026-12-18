@@ -18,6 +18,7 @@ import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Company { id: string; name: string; }
 interface Category {
@@ -159,7 +160,7 @@ export default function ExpenseCategoriesPage() {
           </div>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("finance.expenseCategories")}
-            <span className="ms-2 text-sm font-medium text-gray-400">({filtered.length})</span>
+            <span className="ms-2 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
           </h1>
         </div>
         <button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700"><Plus size={16} />{t("finance.addCategory")}</button>

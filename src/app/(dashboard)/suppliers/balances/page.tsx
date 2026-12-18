@@ -19,6 +19,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { PurchaseOrderLite, PurchaseReturnLite, SupplierPaymentLite } from "@/lib/supplier-statement";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Supplier {
   id: string;
@@ -234,7 +235,7 @@ export default function SupplierBalancesPage() {
               <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600">ERP</p>
               <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
                 {t("suppliers.balancesTitle")}
-                <span className="ms-2 text-sm font-medium text-gray-400">({filtered.length})</span>
+                <span className="ms-2 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
               </h1>
             </div>
           </div>

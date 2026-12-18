@@ -23,6 +23,7 @@ import {
   customerCompanyIds,
   isCustomerInCompanyTab,
 } from "@/lib/customer-company-tabs";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface Company { id: string; name: string; nameAr?: string | null; isActive?: boolean }
 
@@ -276,7 +277,7 @@ export default function CustomerBalancesPage() {
               <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600">ERP</p>
               <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
                 {t("customers.balancesTitle")}
-                <span className="ms-2 text-sm font-medium text-gray-400">({filtered.length})</span>
+                <span className="ms-2 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
               </h1>
             </div>
           </div>
@@ -304,7 +305,7 @@ export default function CustomerBalancesPage() {
           <div className="rounded-xl border border-green-200 bg-green-50 p-3">
             <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
             <p className="mt-1 text-lg font-bold text-green-700">
-              {stats.creditCount > 0 ? `${stats.totalCredit.toLocaleString("ar-EG")} ج.م (${stats.creditCount})` : "—"}
+              {stats.creditCount > 0 ? `${stats.totalCredit.toLocaleString("ar-EG")} ج.م (${formatNumberAr(stats.creditCount)})` : "—"}
             </p>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
@@ -329,7 +330,7 @@ export default function CustomerBalancesPage() {
               onClick={() => selectCompanyTab("")}
               className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === "" ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
             >
-              {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({tabCounts[""] ?? 0})</span>
+              {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[""] ?? 0)})</span>
             </button>
             {activeCompanies.map((company) => (
               <button
@@ -340,7 +341,7 @@ export default function CustomerBalancesPage() {
                 onClick={() => selectCompanyTab(company.id)}
                 className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === company.id ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
               >
-                {company.nameAr || company.name} <span className="ms-1 text-xs opacity-80">({tabCounts[company.id] ?? 0})</span>
+                {company.nameAr || company.name} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[company.id] ?? 0)})</span>
               </button>
             ))}
             {(tabCounts[UNALLOCATED_TAB] ?? 0) > 0 || companyTab === UNALLOCATED_TAB ? (
@@ -352,7 +353,7 @@ export default function CustomerBalancesPage() {
                 title="مديونية مسجّلة على العميل ولم تُنسب إلى شركة"
                 className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === UNALLOCATED_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
               >
-                رصيد غير موزّع <span className="ms-1 text-xs opacity-80">({tabCounts[UNALLOCATED_TAB] ?? 0})</span>
+                رصيد غير موزّع <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[UNALLOCATED_TAB] ?? 0)})</span>
               </button>
             ) : null}
             {(tabCounts[NO_COMPANY_TAB] ?? 0) > 0 || companyTab === NO_COMPANY_TAB ? (
@@ -363,7 +364,7 @@ export default function CustomerBalancesPage() {
                 onClick={() => selectCompanyTab(NO_COMPANY_TAB)}
                 className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === NO_COMPANY_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
               >
-                {t("customers.noCompany")} <span className="ms-1 text-xs opacity-80">({tabCounts[NO_COMPANY_TAB] ?? 0})</span>
+                {t("customers.noCompany")} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[NO_COMPANY_TAB] ?? 0)})</span>
               </button>
             ) : null}
             </div>

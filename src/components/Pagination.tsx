@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/i18n/context";
+import { formatNumberAr } from "@/lib/format-number";
 
 interface PaginationProps {
   currentPage: number;
@@ -21,7 +22,7 @@ export default function Pagination({ currentPage, totalPages, onPageChange, tota
     return (
       <div className="flex items-center mt-4 px-4 py-3 bg-white rounded-xl shadow-sm">
         <span className="text-xs sm:text-sm text-gray-500 text-center">
-          {t("pagination.showing")} {totalItems === 0 ? 0 : 1} - {Math.min(totalItems, pageSize)} {t("pagination.of")} {totalItems}
+          {t("pagination.showing")} {formatNumberAr(totalItems === 0 ? 0 : 1)} - {formatNumberAr(Math.min(totalItems, pageSize))} {t("pagination.of")} {formatNumberAr(totalItems)}
         </span>
       </div>
     );
@@ -44,7 +45,7 @@ export default function Pagination({ currentPage, totalPages, onPageChange, tota
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between mt-4 px-4 py-3 bg-white rounded-xl shadow-sm">
       {totalItems != null && pageSize != null && (
         <span className="text-xs sm:text-sm text-gray-500 text-center">
-          {t("pagination.showing")} {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, totalItems)} {t("pagination.of")} {totalItems}
+          {t("pagination.showing")} {formatNumberAr((currentPage - 1) * pageSize + 1)} - {formatNumberAr(Math.min(currentPage * pageSize, totalItems))} {t("pagination.of")} {formatNumberAr(totalItems)}
         </span>
       )}
       <div className="flex items-center gap-1 flex-wrap justify-center">
@@ -68,7 +69,7 @@ export default function Pagination({ currentPage, totalPages, onPageChange, tota
                   : "border-gray-300 hover:bg-gray-100"
               }`}
             >
-              {page}
+              {typeof page === "number" ? formatNumberAr(page) : page}
             </button>
           )
         )}
