@@ -169,6 +169,16 @@ export async function postSimpleReturnEffects(
   {
     const tax = Number(ret.taxAmount ?? 0);
     const net = Number((ret.total - tax).toFixed(2));
+    // The returned units come back to the warehouse at their cost, so the
+    // inventory account and cost of goods sold move with them.
+    const returnedCost = await (async () => {
+      if (!isSale || !ret.productId) return 0;
+      const product = await tx.product.findUnique({
+        where: { id: ret.productId },
+        select: { purchasePrice: true },
+      });
+      return Math.round(Number(product?.purchasePrice ?? 0) * Number(ret.quantity ?? 0) * 100) / 100;
+    })();
     const lines = isSale
       ? [
           { accountId: await resolveAccountId(tx, ret.companyId, "SALES_REVENUE"), debit: net },
@@ -178,6 +188,12 @@ export async function postSimpleReturnEffects(
             : []),
           ...(cashAmount > 0
             ? [{ accountId: await resolveAccountId(tx, ret.companyId, "CASH"), credit: cashAmount }]
+            : []),
+          ...(returnedCost > 0
+            ? [
+                { accountId: await resolveAccountId(tx, ret.companyId, "INVENTORY"), debit: returnedCost },
+                { accountId: await resolveAccountId(tx, ret.companyId, "COGS"), credit: returnedCost },
+              ]
             : []),
         ]
       : [

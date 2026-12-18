@@ -405,6 +405,19 @@ async function PUT__raw(
             {
               const tax = Number(existing.taxAmount ?? 0);
               const net = Number((existing.total - tax).toFixed(2));
+              // The goods came back to the warehouse, so their cost comes back
+              // to the inventory account and out of cost of goods sold. Without
+              // this the return credited the customer and left the cost of the
+              // returned units sitting in the profit and loss.
+              const returnedCost = await (async () => {
+                if (!existing.productId) return 0;
+                const product = await tx.product.findUnique({
+                  where: { id: existing.productId },
+                  select: { purchasePrice: true },
+                });
+                const unit = Number(product?.purchasePrice ?? 0);
+                return Math.round(unit * Number(existing.quantity ?? 0) * 100) / 100;
+              })();
               await postJournalEntry(tx, {
                 companyId: existing.companyId,
                 date: new Date(),
@@ -421,6 +434,12 @@ async function PUT__raw(
                     : []),
                   ...(refundCash > 0
                     ? [{ accountId: await resolveAccountId(tx, existing.companyId, "CASH"), credit: refundCash }]
+                    : []),
+                  ...(returnedCost > 0
+                    ? [
+                        { accountId: await resolveAccountId(tx, existing.companyId, "INVENTORY"), debit: returnedCost },
+                        { accountId: await resolveAccountId(tx, existing.companyId, "COGS"), credit: returnedCost },
+                      ]
                     : []),
                 ],
               });
