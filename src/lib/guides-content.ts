@@ -445,6 +445,25 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         ],
       },
       {
+        id: "full-access-roles",
+        category: "الصلاحيات والمستخدمون",
+        title: "مين عنده صلاحية كاملة على كل حاجة",
+        summary: "المدير العام ومدير الشركة والمحاسب بيدخلوا كل صفحة ويعملوا كل إجراء في السيستم، وصلاحيتهم محمية وما ينفعش تتقيد من مصفوفة الأدوار.",
+        screens: ["الأدوار والصلاحيات", "المستخدمون"],
+        steps: [
+          "افتح «الأدوار والصلاحيات»: المدير العام ومدير الشركة والمحاسب ظاهرين بعدد ٣٣ صفحة و١٢٣ إجراء، أي كل الصفحات وكل الإجراءات.",
+          "كل واحد من التلاتة عليه شارة «محمي»، والشاشة نفسها بتقول: هذا الدور محمي بصلاحية كاملة على جميع الصفحات والإجراءات ولا يمكن تقييده من المصفوفة.",
+          "أي دور تاني — مدير الصيانة، مدير الورشة، مهندس، موظف مبيعات، مدير موارد بشرية، موظف، أو دور مخصص — بيتقيد بالمصفوفة: بتحدد له الصفحات والإجراءات المسموحة.",
+          "لو ظهر إن المدير العام أو مدير الشركة أو المحاسب ممنوع من صفحة أو زر، اعتبره عيب في النظام وبلّغ عنه؛ مش سلوك صحيح.",
+        ],
+        effects: [
+          "صلاحية التلاتة بتتنفذ من السيرفر مباشرة، مش من إخفاء زر في الشاشة: أي طلب منهم بيتقبل حتى لو المصفوفة اتقيدت بالغلط.",
+          "الأدوار التانية بتقرأ مصفوفتها الحية، وأي تعديل عليها بيسري على الطلب اللي بعده فوراً.",
+          "الأدوار اللي مش من التلاتة دول ما بتقدرش تفتح صفحة مش في مصفوفتها، وبترجع رسالة عربية توضح إن مفيش صلاحية.",
+        ],
+        note: "القاعدة عند المحاسب: المدير العام ومدير الشركة والمحاسب = كل حاجة. أي حاجة مقفولة عليهم تتسجل كعيب وتتصلح قبل التسليم.",
+      },
+      {
         id: "roles-protected",
         category: "الصلاحيات والمستخدمون",
         title: "الأدوار المبنية محمية ولا تتعدل",
@@ -497,7 +516,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         ],
         effects: [
           "قائمة المستخدمين نفسها ما بتحملش أي كلمة مرور، بتحمل بس «فيه كلمة مرور» أو لا.",
-          "الكشف بيتم لحساب واحد في كل طلب، وبيرفض أي دور تاني برسالة: «كشف كلمة المرور متاح للمدير العام والمحاسبين فقط.»",
+          "الكشف بيتم لحساب واحد في كل طلب، وبيرفض أي دور تاني برسالة: «كشف كلمة المرور متاح للمدير العام ومدير الشركة والمحاسبين فقط.»",
           "ملف التصدير بتاع المستخدمين ما فيهوش كلمة مرور.",
         ],
         note: "مهم تعرفها: لأن العين بتقرأ كلمة المرور، فهي مخزّنة بشكل يمكن قراءته، وأي حد معاه صلاحية كشفها يقدر يقرأ كلمة مرور أي مستخدم. متديش الصلاحية دي لغير المدير العام والمحاسبين، ولازم المستخدمين يعرفوا إن كلمات مرورهم قابلة للكشف.",
@@ -1124,6 +1143,24 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Capital contributions post to the treasury as usual.",
           "Profit distribution allocates 0 to 0% investors without errors or NaN.",
         ],
+      },
+      {
+        id: "full-access-roles",
+        category: "Permissions and users",
+        title: "Who has full access to everything",
+        summary: "The general manager, the company manager and the accountant can open every page and perform every action, and their access is protected so the role matrix cannot reduce it.",
+        screens: ["Roles and permissions", "Users"],
+        steps: [
+          "Open Roles and permissions: the general manager, company manager and accountant each show 33 pages and 123 actions, which is every page and every action.",
+          "All three carry a Protected badge, and the screen states their access is full and cannot be limited from the matrix.",
+          "Every other role, including custom roles, follows its matrix: only the pages and actions granted there.",
+          "If the general manager, company manager or accountant is blocked from a page or a button, treat it as a defect and report it, not as correct behaviour.",
+        ],
+        effects: [
+          "Their access is enforced on the server, not by hiding a button: their requests are accepted even if the matrix was narrowed by mistake.",
+          "Other roles read their live matrix, and a change applies on their next request.",
+        ],
+        note: "The accountant's rule: general manager, company manager and accountant get everything. Anything closed to them is logged as a defect and fixed before handover.",
       },
       {
         id: "who-sees-what",

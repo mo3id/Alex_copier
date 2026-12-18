@@ -27,7 +27,7 @@ async function GET__raw(
       if (!authed) return authFailure(authed);
       return NextResponse.json(
         {
-          error: "كشف كلمة المرور متاح للمدير العام والمحاسبين فقط.",
+          error: "كشف كلمة المرور متاح للمدير العام ومدير الشركة والمحاسبين فقط.",
           code: "FORBIDDEN",
         },
         { status: 403 },
