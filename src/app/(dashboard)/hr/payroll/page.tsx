@@ -946,11 +946,14 @@ export default function ComprehensivePayrollPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "فشل قفل الكشف");
 
+      setLockBlockedMessage(null);
       toastSuccess("تم قفل كشف الرواتب وتوليد القيد المحاسبي بنجاح!");
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      const message = errorMessage(err, "حدث خطأ غير متوقع");
+      setLockBlockedMessage(message);
+      toastError(message);
     }
   };
 
@@ -986,6 +989,9 @@ export default function ComprehensivePayrollPage() {
 
   // Printing from the row asks which company first: the same period can hold a
   // run per company, and the row itself only knows its own.
+  // A refused lock must stay on the screen. As a toast it vanished with the
+  // reason, and the accountant was left believing the month was closed.
+  const [lockBlockedMessage, setLockBlockedMessage] = useState<string | null>(null);
   const [printRunTarget, setPrintRunTarget] = useState<PayrollRun | null>(null);
   const [printRunScope, setPrintRunScope] = useState("__current__");
   const [printRunBusy, setPrintRunBusy] = useState(false);
@@ -1661,6 +1667,25 @@ export default function ComprehensivePayrollPage() {
               </button>
             </div>
           </div>
+
+          {lockBlockedMessage && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+              <div className="flex items-start gap-3">
+                <AlertOctagon className="mt-0.5 shrink-0 text-rose-600" size={20} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-rose-900">الكشف لم يتقفل — السبب ظاهر هنا لحد ما يتحل</p>
+                  <p className="mt-1 whitespace-pre-line text-xs text-rose-800">{lockBlockedMessage}</p>
+                  <button
+                    type="button"
+                    onClick={() => switchTab("settings")}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700"
+                  >
+                    اختار الحسابات من إعدادات الـ HR
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* The lock refusal was only a toast, so the accounts were invisible
               until someone pressed lock and read a message. The gap is shown on
