@@ -23,6 +23,7 @@ import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { apiErrorMessage } from "@/lib/api-client";
+import { returnValueForLine } from "@/lib/sales-return-value";
 import { displayOrderReference } from "@/lib/order-reference";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
@@ -58,6 +59,7 @@ interface InvoiceItemOption {
   productName: string;
   sku?: string | null;
   unitPrice: number;
+  discount?: number | null;
   quantity: number;
   returnedQuantity: number;
   availableQuantity: number;
@@ -72,6 +74,9 @@ interface InvoiceOption {
   createdAt?: string | null;
   status?: string | null;
   total?: number;
+  discount?: number | null;
+  discountType?: string | null;
+  taxRate?: number | null;
   customer?: { id: string; name: string } | null;
   supplier?: { id: string; name: string } | null;
   items: InvoiceItemOption[];
@@ -318,6 +323,29 @@ export default function ReturnsPage() {
   const invoiceItemFor = (productId: string) =>
     selectedInvoice?.items.find((item) => item.productId === productId) ?? null;
 
+  // What one returned unit is actually worth: its share of the invoice after the
+  // line and order discounts, plus its share of the tax. The screen must show the
+  // same figure the server stores, otherwise the accountant reads one number and
+  // the ledger holds another.
+  const invoiceUnitValue = (invoice: InvoiceOption | null, item: InvoiceItemOption | null, qty = 1) => {
+    if (!invoice || !item) return null;
+    return returnValueForLine(
+      {
+        discount: invoice.discount ?? 0,
+        discountType: invoice.discountType ?? "FIXED",
+        taxRate: invoice.taxRate ?? 0,
+        items: invoice.items.map((line) => ({
+          id: line.id,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          discount: line.discount ?? 0,
+        })),
+      },
+      item.id,
+      Math.max(1, qty)
+    );
+  };
+
   const invoiceAvailableItems = selectedInvoice?.items.filter((item) => item.availableQuantity > 0) ?? [];
 
   const updateLine = (key: string, patch: Partial<ReturnLine>) => {
@@ -327,7 +355,8 @@ export default function ReturnsPage() {
   const handleProductChange = (key: string, productId: string) => {
     const invoiceItem = invoiceItemFor(productId);
     if (invoiceItem) {
-      updateLine(key, { productId, unitPrice: String(invoiceItem.unitPrice ?? 0) });
+      const value = form.type === "SALE_RETURN" ? invoiceUnitValue(selectedInvoice, invoiceItem, 1) : null;
+      updateLine(key, { productId, unitPrice: String(value ? value.unitPrice : invoiceItem.unitPrice ?? 0) });
       return;
     }
     const product = options.products.find((p) => p.id === productId);
@@ -878,6 +907,13 @@ export default function ReturnsPage() {
                 lines.map((line, index) => {
                   const invoiceItem = invoiceItemFor(line.productId);
                   const available = invoiceItem?.availableQuantity ?? 0;
+                  const lineQty = Math.max(1, Number(line.quantity || 0));
+                  const lineValue =
+                    invoiceItem && form.type === "SALE_RETURN" ? invoiceUnitValue(selectedInvoice, invoiceItem, lineQty) : null;
+                  const grossUnit = invoiceItem?.unitPrice ?? 0;
+                  const netPerUnit = lineValue ? Math.round((lineValue.net / lineQty) * 100) / 100 : 0;
+                  const taxPerUnit = lineValue ? Math.round((lineValue.tax / lineQty) * 100) / 100 : 0;
+                  const discountPerUnit = lineValue ? Math.round((grossUnit - netPerUnit) * 100) / 100 : 0;
                   return (
                     <div key={line.key} className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
                       <div className="space-y-1.5">
@@ -923,7 +959,11 @@ export default function ReturnsPage() {
                           placeholder="0.00"
                           required
                         />
-                        <p className="text-xs text-gray-500">السعر من الفاتورة</p>
+                        <p className="text-xs text-gray-500">
+                          {lineValue
+                            ? `سعر الفاتورة ${formatNumberAr(grossUnit)} − خصم ${formatNumberAr(discountPerUnit)} + ضريبة ${formatNumberAr(taxPerUnit)} = صافي الوحدة ${formatNumberAr(lineValue.unitPrice)}`
+                            : "السعر من الفاتورة"}
+                        </p>
                       </div>
                       <button
                         type="button"

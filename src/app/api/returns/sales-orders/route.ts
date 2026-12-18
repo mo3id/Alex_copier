@@ -54,6 +54,9 @@ async function GET__raw(request: Request) {
       createdAt: order.createdAt,
       status: order.status,
       total: order.total,
+      discount: order.discount,
+      discountType: order.discountType,
+      taxRate: order.taxRate,
       customer: order.customer,
       items: order.items.map((item) => {
         const returnedQuantity = item.returns.reduce((sum, r) => sum + r.quantity, 0);
@@ -63,6 +66,7 @@ async function GET__raw(request: Request) {
           productName: item.product.name,
           sku: item.product.sku,
           unitPrice: item.unitPrice,
+          discount: item.discount,
           quantity: item.quantity,
           returnedQuantity,
           availableQuantity: Math.max(0, item.quantity - returnedQuantity),
