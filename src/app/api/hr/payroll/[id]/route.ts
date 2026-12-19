@@ -2,6 +2,7 @@ import { deletePayrollRunJournal } from "@/lib/hr-payroll-journal";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -187,7 +188,15 @@ async function DELETE__raw(
       return NextResponse.json({ ok: true, cancelled: true, run: cancelled });
     }
 
+    // The run is logged before it goes: the log keeps what was deleted.
+    const runBefore = await prisma.payrollRun.findUnique({
+      where: { id },
+      include: { Items: true },
+    });
+    claimAudit("PayrollRun");
+
     await prisma.$transaction(async (tx) => {
+      await recordAudit(tx, { entity: "PayrollRun", entityId: id, action: "DELETE", before: runBefore });
       await tx.payrollItemComponent.deleteMany({ where: { PayrollItem: { payrollRunId: id } } });
       await tx.payrollItem.deleteMany({ where: { payrollRunId: id } });
       await deletePayrollRunJournal(tx, id);
