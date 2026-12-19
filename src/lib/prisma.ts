@@ -48,6 +48,40 @@ function baseClient() {
   return globalForPrisma.prisma || createPrismaClient();
 }
 
+
+/**
+ * Some entities carry no company column of their own — a counter reading and a
+ * copier test are about a machine and a customer, and the company is theirs.
+ * The log used to write those rows with an empty company, which made the
+ * company filter on the audit page lie. The row's own relation answers first.
+ */
+async function relatedCompanyId(
+  model: string,
+  row: unknown,
+): Promise<string | null> {
+  const source = row as { machineId?: unknown; customerId?: unknown } | null;
+  if (!source) return null;
+  try {
+    if (model === "MeterReading" && typeof source.machineId === "string") {
+      const machine = await baseClient().machine.findUnique({
+        where: { id: source.machineId },
+        select: { companyId: true },
+      });
+      return machine?.companyId ?? null;
+    }
+    if (model === "CopierTest" && typeof source.customerId === "string") {
+      const customer = await baseClient().customer.findUnique({
+        where: { id: source.customerId },
+        select: { companyId: true },
+      });
+      return customer?.companyId ?? null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 const audited = baseClient().$extends({
   query: {
     $allModels: {
@@ -115,6 +149,7 @@ const audited = baseClient().$extends({
               companyId:
                 (typeof (after as { companyId?: unknown } | null)?.companyId === "string" && (after as { companyId?: string }).companyId)
                 || (typeof (before as { companyId?: unknown } | null)?.companyId === "string" && (before as { companyId?: string }).companyId)
+                || (await relatedCompanyId(model, after ?? before))
                 || actor?.companyId
                 || null,
               entity: model,
