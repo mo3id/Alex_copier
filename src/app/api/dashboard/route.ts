@@ -935,6 +935,10 @@ async function GET__raw(request: Request) {
       alerts: sortAlertsByMoney(alerts),
     });
   } catch (error) {
+    // TEMP-DIAG
+    try {
+      await prisma.errorReport.create({ data: { code: "DASHBOARD_DIAG", path: "/api/dashboard", messageAr: "diag", messageEn: "diag", details: (error instanceof Error ? error.message + "\n" + String(error.stack ?? "").slice(0, 1500) : String(error)) } });
+    } catch {}
     console.error("[dashboard]", error);
     return NextResponse.json(
       { error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" },
