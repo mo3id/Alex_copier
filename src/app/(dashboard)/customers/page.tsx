@@ -17,6 +17,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
+import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RowAction from "@/components/RowAction";
@@ -136,6 +137,12 @@ export default function CustomersPage() {
   const { success: toastSuccess, error: toastError } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  // Every treasury picker names the owner, so a shared treasury is never read as
+  // this company's own cash.
+  const treasuryOwnerNames = useMemo(
+    () => new Map(companies.map((c) => [c.id, c.nameAr || c.name])),
+    [companies],
+  );
   const [engineersList, setEngineersList] = useState<{ id: string; name: string }[]>([]);
   const urlParams = useUrlParams(["q"]);
   const [search, setSearchInput] = useSearchWithDefault(urlParams.q ?? "");
@@ -1479,7 +1486,7 @@ export default function CustomersPage() {
               {treasuryOptions
                 .filter((tr) => !paymentCompanyId || tr.companyId === paymentCompanyId || tr.companyId === null)
                 .map((tr) => (
-                  <option key={tr.id} value={tr.id}>{tr.name}</option>
+                  <option key={tr.id} value={tr.id}>{treasuryOptionLabel(tr, treasuryOwnerNames)}</option>
                 ))}
             </select>
           </div>

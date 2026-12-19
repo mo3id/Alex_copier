@@ -15,6 +15,7 @@ import StatsCards from "@/components/StatsCards";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
+import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import ExportButton from "@/components/ExportButton";
 import { printHtmlDocument } from "@/lib/print-document";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -492,6 +493,10 @@ export default function ComprehensivePayrollPage() {
   // whose company differs from the run's company was missing.
   const [calcCompanyId, setCalcCompanyId] = useState<string>("");
   const [companyOptions, setCompanyOptions] = useState<Array<{ id: string; name: string; nameAr: string | null }>>([]);
+  const treasuryOwnerNames = useMemo(
+    () => new Map(companyOptions.map((c) => [c.id, c.nameAr || c.name])),
+    [companyOptions],
+  );
   const [departments, setDepartments] = useState<Array<{ id: string; name: string; nameAr?: string | null }>>([]);
 
   // ─────────────────────────────────────────────
@@ -3385,7 +3390,7 @@ export default function ComprehensivePayrollPage() {
                 </option>
                 {advTreasuryOptions.map((tr) => (
                   <option key={tr.id} value={tr.id}>
-                    {tr.name} ({formatNumberAr(tr.currentBalance)} ج.م)
+                    {treasuryOptionLabel(tr, treasuryOwnerNames)} ({formatNumberAr(tr.currentBalance)} ج.م)
                   </option>
                 ))}
               </select>

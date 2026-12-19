@@ -2,7 +2,7 @@
 
 import { formatEgyptDateISO } from "@/lib/datetime";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n } from "@/i18n/context";
@@ -18,6 +18,7 @@ import SelectWithAdd from "@/components/SelectWithAdd";
 import PrintMenu from "@/components/PrintMenu";
 import { DateOnlyCell } from "@/components/DateOnlyCell";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import { apiErrorMessage } from "@/lib/api-client";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
@@ -178,6 +179,10 @@ export default function ContractsPage() {
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const treasuryOwnerNames = useMemo(
+    () => new Map(companies.map((c) => [c.id, c.nameAr || c.name])),
+    [companies],
+  );
   const [treasuries, setTreasuries] = useState<ContractTreasury[]>([]);
   // Only the chosen customer's machines: the covered-machines picker never
   // showed anything else, and the whole book was 274 KB for 2,353 rows.
@@ -648,8 +653,7 @@ export default function ContractsPage() {
                       .filter((tr) => !form.companyId || tr.companyId === form.companyId || tr.companyId === null)
                       .map((tr) => (
                         <option key={tr.id} value={tr.id}>
-                          {tr.name}
-                          {tr.companyId === null ? " (مشتركة)" : ""}
+                          {treasuryOptionLabel(tr, treasuryOwnerNames)}
                           {` — رصيد ${formatNumberByLocale(tr.currentBalance, locale)} ج.م`}
                         </option>
                       ))}

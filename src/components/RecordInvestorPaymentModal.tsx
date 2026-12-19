@@ -10,6 +10,7 @@ import { useI18n } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 
 export interface InvestorForPayment {
   id: string;
@@ -349,7 +350,7 @@ export default function RecordInvestorPaymentModal({
               <option value="">الخزينة الافتراضية للشركة</option>
               {matchingTreasuries.map((tr) => (
                 <option key={tr.id} value={tr.id}>
-                  {tr.name} ({tr.currentBalance.toLocaleString("ar-EG")} ج.م)
+                  {treasuryOptionLabel(tr)} ({tr.currentBalance.toLocaleString("ar-EG")} ج.م)
                 </option>
               ))}
             </select>
