@@ -19,6 +19,7 @@ import ExportButton from "@/components/ExportButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Company { id: string; name: string; }
 interface Category {
@@ -84,6 +85,12 @@ export default function SalesCategoriesPage() {
     headers: [t("sales.categoryName"), t("common.company")],
     rows: filtered.map((cat) => [cat.name, cat.company?.name || ""]),
   });
+
+  // Readable by roles that may not write to it: the buttons follow the matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("sales", "add");
+  const canEdit = canAct("sales", "edit");
+  const canDelete = canAct("sales", "delete");
 
   const openCreate = () => {
     setForm({ name: "", companyId: "" });
@@ -159,7 +166,7 @@ export default function SalesCategoriesPage() {
             <span className="ms-2 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
           </h1>
         </div>
-        <button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"><Plus size={16} />{t("sales.addCategory")}</button>
+        {canAdd && (<button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"><Plus size={16} />{t("sales.addCategory")}</button>)}
       </div>
 
       {formError && (
@@ -224,12 +231,12 @@ export default function SalesCategoriesPage() {
                     <td className="px-4 py-3 text-sm">{cat.company?.name || "—"}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        <button onClick={() => openEdit(cat)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
+                        {canEdit && <button onClick={() => openEdit(cat)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
                           <Pencil size={14} />{t("common.edit")}
-                        </button>
-                        <button onClick={() => handleDelete(cat.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                        </button>}
+                        {canDelete && <button onClick={() => handleDelete(cat.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
                           <Trash2 size={14} />{t("common.delete")}
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>
