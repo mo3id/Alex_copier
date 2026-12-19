@@ -4,29 +4,24 @@ const { requireAuth, db } = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   db: {
     company: { findMany: vi.fn() },
-    machine: { groupBy: vi.fn() },
+    treasury: { findMany: vi.fn() },
+    treasuryTransaction: { groupBy: vi.fn() },
+    customerLedger: { findMany: vi.fn() },
     contract: { count: vi.fn(), findMany: vi.fn() },
+    machine: { groupBy: vi.fn() },
     serviceRequest: { count: vi.fn(), groupBy: vi.fn(), findMany: vi.fn() },
-    visit: { count: vi.fn(), groupBy: vi.fn() },
-    installment: { aggregate: vi.fn() },
-    engineer: { findMany: vi.fn() },
-    salesOrder: { aggregate: vi.fn() },
-    purchaseOrder: { aggregate: vi.fn() },
-    interCompanyInvoice: { aggregate: vi.fn() },
-    returnTransaction: { aggregate: vi.fn() },
-    expense: { aggregate: vi.fn() },
-    treasuryTransaction: { findMany: vi.fn() },
-    warehouseInventory: { count: vi.fn(), findMany: vi.fn() },
+    visit: { count: vi.fn() },
+    engineer: { findUnique: vi.fn() },
+    returnTransaction: { groupBy: vi.fn() },
+    $queryRaw: vi.fn(),
   },
 }));
 
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth,
-  // 1.7: the dashboard now checks the "dashboard" page. These tests are about
-  // the payload, not the permission table, so mirror requireAuth.
+  // These tests are about the payload, not the permission table: mirror
+  // requireAuth so a signed-in user passes the page guard.
   requirePageAccess: vi.fn(async () => requireAuth()),
-  // Action guards delegate to the page guard: these tests decide who is
-  // allowed, not which action, and the page answer is what they mean.
   requireAction: vi.fn(async () => requireAuth()),
   requireAnyAction: vi.fn(async () => requireAuth()),
   requireAnyPage: vi.fn(async () => requireAuth()),
@@ -38,111 +33,108 @@ vi.mock("@/lib/prisma", () => ({
 
 import { GET } from "@/app/api/dashboard/route";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const FIXED_NOW = new Date("2026-08-15T12:00:00.000Z");
+const FIXED_NOW = new Date("2026-12-19T10:00:00.000Z");
 
-function sum(total: number | null) {
-  return Promise.resolve({ _sum: { total } });
-}
-function sumAmount(amount: number | null) {
-  return Promise.resolve({ _sum: { amount } });
+function request(query = ""): Request {
+  return new Request(`http://localhost/api/dashboard${query}`);
 }
 
-function stubCleanQueries(overrides?: {
-  openTotal?: number;
-  urgent?: number;
-  unassigned?: number;
-  companyOpen?: Record<string, number>;
-  lowStockItems?: number;
-  negativeItems?: number;
-  expiredContracts?: number;
-}) {
-  const companyOpen = overrides?.companyOpen ?? { c1: 3 };
+const RAW = {
+  invoices: [
+    { id: "inv-old", customerId: "cust1", orderDate: new Date("2026-09-01T00:00:00.000Z"), remaining: 40_000 },
+    { id: "inv-new", customerId: "cust1", orderDate: new Date("2026-12-10T00:00:00.000Z"), remaining: 10_000 },
+  ],
+  sales: [{ companyId: "c1", total: 115_000, vat: 15_000, tradeInTotal: 0, orders: 2 }],
+  costs: [{ companyId: "c1", cost: 40_000 }],
+  stock: [{ companyId: "c1", value: 500_000, items: 120 }],
+  dead: [{ companyId: "c1", value: 200_000, items: 30 }],
+  health: [{ negative: 2, low: 7, negativeValue: -1_500 }],
+  negativeValue: [{ value: -1_500 }],
+};
+
+/**
+ * The route reads six different aggregates through $queryRaw. Each is matched
+ * by a phrase only that query contains, so the stub stays honest about which
+ * number lands where instead of returning the same array to every caller.
+ */
+function stubRaw() {
+  db.$queryRaw.mockImplementation((strings: TemplateStringsArray) => {
+    const sql = Array.isArray(strings) ? strings.join(" ? ") : "";
+    if (sql.includes("NOT EXISTS")) return Promise.resolve(RAW.dead);
+    if (sql.includes("FILTER (WHERE wi.quantity < 0)")) return Promise.resolve(RAW.health);
+    if (sql.includes("wi.quantity < 0") && sql.includes('AS "value"')) return Promise.resolve(RAW.negativeValue);
+    if (sql.includes('AS "remaining"')) return Promise.resolve(RAW.invoices);
+    if (sql.includes('AS "cost"')) return Promise.resolve(RAW.costs);
+    if (sql.includes('AS "vat"')) return Promise.resolve(RAW.sales);
+    return Promise.resolve(RAW.stock);
+  });
+}
+
+function stubMoneyQueries() {
   db.company.findMany.mockResolvedValue([
     { id: "c1", name: "alex-copier", nameAr: "اليكس كوبير" },
     { id: "c2", name: "gulf-copier", nameAr: "الخليج كوبير" },
   ]);
-  db.machine.groupBy.mockResolvedValue([
-    { currentStatus: "UNDER_MAINTENANCE", _count: { _all: 4 } },
-    { currentStatus: "IN_WAREHOUSE", _count: { _all: 9 } },
-    { currentStatus: "SOLD", _count: { _all: 30 } },
-  ]);
-  db.contract.count.mockImplementation((args: { where: Record<string, unknown> }) =>
-    Promise.resolve(
-      args.where && "endDate" in args.where ? (overrides?.expiredContracts ?? 0) : 12
-    )
-  );
-  db.warehouseInventory.count.mockResolvedValue(overrides?.negativeItems ?? 3);
-  db.warehouseInventory.findMany.mockResolvedValue(
-    Array.from({ length: overrides?.lowStockItems ?? 3 }, () => ({ quantity: 2, product: { minStock: null } }))
-  );
-  db.serviceRequest.count.mockImplementation((args: { where: Record<string, unknown> }) => {
-    const where = args.where;
-    if ("companyId" in where) return Promise.resolve(companyOpen[where.companyId as string] ?? 0);
-    if ("priority" in where) return Promise.resolve(overrides?.urgent ?? 2);
-    if ("engineerId" in where && (where.engineerId === null || (typeof where.engineerId === "object" && where.engineerId !== null))) {
-      return Promise.resolve(overrides?.unassigned ?? 1);
-    }
-    return Promise.resolve(overrides?.openTotal ?? 7);
-  });
-  db.visit.count.mockResolvedValue(15);
-  db.serviceRequest.findMany.mockResolvedValue([
+  db.treasury.findMany.mockResolvedValue([
     {
-      id: "r1",
-      requestNumber: "SR-0001",
-      description: "الجهاز لا تعمل",
-      priority: "URGENT",
-      status: "ASSIGNED",
-      createdAt: new Date("2026-08-01T00:00:00.000Z"),
-      customer: { name: "شركة مصر" },
-      machine: { serialNumber: "SN-77" },
-      engineer: { name: "أحمد" },
+      id: "t1",
+      name: "خزينة الشركة",
+      code: "CASH-1",
+      type: "CASH",
+      currentBalance: -20_000,
+      companyId: "c1",
+      company: { name: "alex-copier", nameAr: "اليكس كوبير" },
+    },
+    {
+      id: "t2",
+      name: "خزينة الخليج",
+      code: "CASH-2",
+      type: "CASH",
+      currentBalance: 5_000,
+      companyId: "c2",
+      company: { name: "gulf-copier", nameAr: "الخليج كوبير" },
     },
   ]);
-  db.visit.groupBy.mockResolvedValue([{ engineerId: "e1", _count: { _all: 6 } }]);
-  db.serviceRequest.groupBy.mockResolvedValue([
-    { engineerId: "e1", _count: { _all: 3 } },
-    { engineerId: "e2", _count: { _all: 5 } },
-  ]);
-  db.installment.aggregate.mockResolvedValue({ _count: { _all: 2 }, _sum: { amount: 7500 } });
-  db.contract.findMany.mockResolvedValue([
+  // Called twice: the selected period, then today.
+  db.treasuryTransaction.groupBy
+    .mockResolvedValueOnce([
+      { direction: "IN", _sum: { amount: 30_000 }, _count: { _all: 4 } },
+      { direction: "OUT", _sum: { amount: 50_000 }, _count: { _all: 6 } },
+    ])
+    .mockResolvedValueOnce([
+      { direction: "IN", _sum: { amount: 1_000 }, _count: { _all: 1 } },
+    ]);
+  db.customerLedger.findMany.mockResolvedValue([
     {
-      id: "k1",
-      contractNumber: "CT-10",
-      endDate: new Date(FIXED_NOW.getTime() + 10 * DAY_MS),
+      customerId: "cust1",
+      companyId: "c1",
+      balance: 45_000,
       customer: { name: "مكتب النور" },
+      company: { name: "alex-copier", nameAr: "اليكس كوبير" },
     },
     {
-      id: "k2",
-      contractNumber: "CT-11",
-      endDate: new Date(FIXED_NOW.getTime() + 45 * DAY_MS),
-      customer: null,
+      customerId: "cust2",
+      companyId: "c1",
+      balance: 5_000,
+      customer: { name: "شركة مصر" },
+      company: { name: "alex-copier", nameAr: "اليكس كوبير" },
     },
   ]);
-  db.engineer.findMany.mockResolvedValue([
-    { id: "e1", name: "أحمد" },
-    { id: "e2", name: "محمد" },
+  db.returnTransaction.groupBy.mockResolvedValue([
+    { companyId: "c1", _sum: { total: 11_000, taxAmount: 1_000 } },
   ]);
-
-  db.salesOrder.aggregate.mockImplementation((args: { where: { companyId: string } }) =>
-    sum(args.where.companyId === "c1" ? 12345 : 0)
-  );
-  db.purchaseOrder.aggregate.mockImplementation((args: { where: { companyId: string } }) =>
-    sum(args.where.companyId === "c1" ? 5000 : 0)
-  );
-  db.interCompanyInvoice.aggregate.mockResolvedValue({ _sum: { total: null } });
-  db.returnTransaction.aggregate.mockResolvedValue({ _sum: { total: null } });
-  db.expense.aggregate.mockImplementation((args: { where: { companyId: string } }) =>
-    sumAmount(args.where.companyId === "c1" ? 1200 : 0)
-  );
-  db.treasuryTransaction.findMany.mockImplementation((args: { where: { companyId: string; reversedTransactionId?: unknown } }) => {
-    if (args.where.reversedTransactionId && typeof args.where.reversedTransactionId === "object") return Promise.resolve([]);
-    return Promise.resolve(
-      args.where.companyId === "c1"
-        ? [{ id: "t1", direction: "IN", voucherType: "RECEIPT", status: "POSTED", amount: 9000, partyType: "CUSTOMER", customerPaymentId: "p1" }]
-        : []
-    );
-  });
+  db.contract.count
+    .mockResolvedValueOnce(247)
+    .mockResolvedValueOnce(126)
+    .mockResolvedValueOnce(42)
+    .mockResolvedValueOnce(92);
+  db.contract.findMany.mockResolvedValue([]);
+  db.machine.groupBy.mockResolvedValue([
+    { currentStatus: "RENTED", _count: { _all: 224 } },
+    { currentStatus: "SOLD", _count: { _all: 2_118 } },
+  ]);
+  db.serviceRequest.count.mockResolvedValue(0);
+  stubRaw();
 }
 
 describe("GET /api/dashboard", () => {
@@ -160,122 +152,175 @@ describe("GET /api/dashboard", () => {
   it("rejects unauthenticated requests with 401 without touching the database", async () => {
     requireAuth.mockResolvedValue(null);
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(401);
-    // Arabic-first: the message comes from the catalogue, the code is the stable part.
     expect(body.code).toBe("UNAUTHORIZED");
     expect(body.error).not.toBe("Unauthorized");
     expect(db.company.findMany).not.toHaveBeenCalled();
   });
 
-  it("builds the full operations payload from real aggregates", async () => {
-    stubCleanQueries({ expiredContracts: 2 });
+  it("answers the money questions: cash, debt, sales and margin, stock", async () => {
+    stubMoneyQueries();
 
-    const response = await GET();
+    const response = await GET(request("?period=month"));
     expect(response.status).toBe(200);
-
     const body = await response.json();
-    // The month starts at 00:00 Cairo (UTC+3 in August), not UTC midnight.
-    const expectedMonthStart = new Date("2026-07-31T21:00:00.000Z").toISOString();
 
-    expect(body.monthStart).toBe(expectedMonthStart);
-    expect(new Date(body.generatedAt).toISOString()).toBe(FIXED_NOW.toISOString());
+    // ── Cash ──
+    expect(body.cash.total).toBe(-15_000);
+    expect(body.cash.in).toBe(30_000);
+    expect(body.cash.out).toBe(50_000);
+    expect(body.cash.net).toBe(-20_000);
+    expect(body.cash.todayIn).toBe(1_000);
+    expect(body.cash.todayOut).toBe(0);
+    expect(body.cash.negative).toEqual([{ id: "t1", name: "خزينة الشركة", balance: -20_000 }]);
+    expect(body.cash.negativeTotal).toBe(-20_000);
+    expect(body.cash.treasuries).toHaveLength(2);
 
-    expect(body.kpis).toEqual({
-      openRequests: 7,
-      urgentRequests: 2,
-      unassignedRequests: 1,
-      visitsThisMonth: 15,
-      activeContracts: 12,
-      machinesInService: 4,
-      returnsTotal: 0,
-      netSalesTotal: 12345,
+    // ── Receivables: the ledger total, aged against the invoices ──
+    expect(body.receivables.total).toBe(50_000);
+    expect(body.receivables.customers).toBe(2);
+    const buckets = Object.fromEntries(
+      body.receivables.buckets.map((bucket: { key: string; amount: number }) => [bucket.key, bucket.amount]),
+    );
+    // cust1 owes 45,000: 40,000 on a September invoice, 5,000 on December's.
+    // cust2 owes 5,000 with no invoice at all, so it has no age to report.
+    expect(buckets["90+"]).toBe(40_000);
+    expect(buckets["0-30"]).toBe(5_000);
+    expect(buckets.no_invoice).toBe(5_000);
+    expect(body.receivables.top[0]).toMatchObject({ customerId: "cust1", balance: 45_000, oldestDays: 109 });
+    // The buckets must add up to the ledger, or the card contradicts itself.
+    const bucketTotal = body.receivables.buckets.reduce(
+      (sum: number, bucket: { amount: number }) => sum + bucket.amount,
+      0,
+    );
+    expect(Math.round(bucketTotal * 100) / 100).toBe(body.receivables.total);
+
+    // ── Sales: VAT out, returns out, margin against the cost of the items ──
+    // 115,000 gross − 15,000 VAT − 10,000 net return = 90,000 revenue.
+    expect(body.sales.revenue).toBe(90_000);
+    expect(body.sales.cost).toBe(40_000);
+    expect(body.sales.margin).toBe(50_000);
+    expect(body.sales.marginPct).toBe(55.56);
+    expect(body.sales.orders).toBe(2);
+
+    // ── Stock ──
+    expect(body.stock).toMatchObject({
+      value: 500_000,
+      deadValue: 200_000,
+      deadItems: 30,
+      low: 7,
+      negative: 2,
+      negativeValue: -1_500,
     });
 
-    expect(body.machineStatuses).toEqual({ UNDER_MAINTENANCE: 4, IN_WAREHOUSE: 9, SOLD: 30 });
-
-    expect(body.companies).toEqual([
-      { id: "c1", name: "اليكس كوبير", nameAr: "اليكس كوبير", sales: 12345, returns: 0, purchases: 5000, expenses: 1200, collected: 9000, openRequests: 3 },
-      { id: "c2", name: "الخليج كوبير", nameAr: "الخليج كوبير", sales: 0, returns: 0, purchases: 0, expenses: 0, collected: 0, openRequests: 0 },
-    ]);
-
-    expect(body.alerts.map((alert: { kind: string }) => alert.kind)).toEqual([
-      "URGENT_REQUESTS",
-      // Deficit stock, reported alongside low stock: an allowed sale can leave a
-      // balance below zero and that has to be visible without opening a report.
-      "NEGATIVE_STOCK",
-      "OVERDUE_INSTALLMENTS",
-      "CONTRACTS_EXPIRED",
-      "UNASSIGNED_REQUESTS",
-      "CONTRACTS_EXPIRING",
-      "LOW_STOCK",
-    ]);
-    const installmentAlert = body.alerts.find((alert: { kind: string }) => alert.kind === "OVERDUE_INSTALLMENTS");
-    expect(installmentAlert.totalAmount).toBe(7500);
-    const contractAlert = body.alerts.find((alert: { kind: string }) => alert.kind === "CONTRACTS_EXPIRING");
-    expect(contractAlert.details).toHaveLength(1);
-    expect(contractAlert.details[0]).toMatchObject({
-      id: "k1",
-      contractNumber: "CT-10",
-      customerName: "مكتب النور",
-      daysLeft: 10,
+    // ── Contracts: active means "not ended yet" ──
+    expect(body.contracts).toMatchObject({
+      active: 247,
+      expiredButActive: 126,
+      expiring30: 42,
+      expiring60: 92,
     });
-
-    expect(body.recentRequests).toEqual([
-      expect.objectContaining({
-        id: "r1",
-        requestNumber: "SR-0001",
-        customerName: "شركة مصر",
-        machineSerial: "SN-77",
-        engineerName: "أحمد",
-        createdAt: "2026-08-01T00:00:00.000Z",
-      }),
-    ]);
-
-    expect(body.engineerWorkload).toEqual([
-      { engineerId: "e2", name: "محمد", visitsThisMonth: 0, openAssigned: 5 },
-      { engineerId: "e1", name: "أحمد", visitsThisMonth: 6, openAssigned: 3 },
-    ]);
+    expect(body.machines).toEqual({ RENTED: 224, SOLD: 2_118 });
   });
 
-  it("returns an empty alert list and zeroed finance for a quiet database", async () => {
-    stubCleanQueries({
-      openTotal: 0,
-      urgent: 0,
-      unassigned: 0,
-      companyOpen: {},
-      lowStockItems: 0,
-      negativeItems: 0,
-    });
-    db.installment.aggregate.mockResolvedValue({ _count: { _all: 0 }, _sum: { amount: null } });
+  it("orders alerts by the money at stake, not by severity alone", async () => {
+    stubMoneyQueries();
+
+    const response = await GET(request());
+    const body = await response.json();
+    const kinds = body.alerts.map((alert: { kind: string }) => alert.kind);
+
+    // Dead stock (200k) outranks the 40k of debt older than 90 days, which
+    // outranks the negative treasury (20k) — the money decides the order.
+    expect(kinds[0]).toBe("DEAD_STOCK");
+    expect(kinds[1]).toBe("OVERDUE_RECEIVABLES");
+    expect(kinds[2]).toBe("NEGATIVE_TREASURY");
+    expect(kinds.indexOf("LOW_STOCK")).toBeGreaterThan(kinds.indexOf("CONTRACTS_EXPIRED"));
+
+    const dead = body.alerts.find((alert: { kind: string }) => alert.kind === "DEAD_STOCK");
+    expect(dead.amount).toBe(200_000);
+    const treasury = body.alerts.find((alert: { kind: string }) => alert.kind === "NEGATIVE_TREASURY");
+    expect(treasury.amount).toBe(20_000);
+  });
+
+  it("keeps a company-scoped user inside their own company", async () => {
+    stubMoneyQueries();
+    requireAuth.mockResolvedValue({ id: "u2", role: "COMPANY_MANAGER", companyId: "c2" });
+    db.company.findMany.mockResolvedValue([{ id: "c2", name: "gulf-copier", nameAr: "الخليج كوبير" }]);
+
+    const response = await GET(request("?companyId=c1"));
+    const body = await response.json();
+
+    expect(body.companyId).toBe("c2");
+    expect(db.treasury.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ companyId: "c2" }) }),
+    );
+  });
+
+  it("moves the window when the period changes", async () => {
+    stubMoneyQueries();
+
+    const response = await GET(request("?period=last_month"));
+    const body = await response.json();
+
+    // November 2026 in Cairo time: 31 Oct 22:00Z → 30 Nov 22:00Z.
+    expect(body.period.from).toBe("2026-10-31T22:00:00.000Z");
+    expect(body.period.to).toBe("2026-11-30T22:00:00.000Z");
+    expect(body.period.previousIsMonth).toBe(true);
+  });
+
+  it("returns zeros and no alerts on a quiet database", async () => {
+    db.company.findMany.mockResolvedValue([{ id: "c1", name: "alex-copier", nameAr: "اليكس كوبير" }]);
+    db.treasury.findMany.mockResolvedValue([]);
+    db.treasuryTransaction.groupBy.mockResolvedValue([]);
+    db.customerLedger.findMany.mockResolvedValue([]);
+    db.returnTransaction.groupBy.mockResolvedValue([]);
+    db.contract.count.mockResolvedValue(0);
     db.contract.findMany.mockResolvedValue([]);
     db.machine.groupBy.mockResolvedValue([]);
-    db.salesOrder.aggregate.mockResolvedValue({ _sum: { total: null } });
-    db.purchaseOrder.aggregate.mockResolvedValue({ _sum: { total: null } });
-    db.expense.aggregate.mockResolvedValue({ _sum: { amount: null } });
-    db.treasuryTransaction.findMany.mockResolvedValue([]);
+    db.serviceRequest.count.mockResolvedValue(0);
+    db.$queryRaw.mockResolvedValue([]);
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.kpis.openRequests).toBe(0);
-    expect(body.kpis.machinesInService).toBe(0);
+    expect(body.cash.total).toBe(0);
+    expect(body.receivables.total).toBe(0);
+    expect(body.sales.revenue).toBe(0);
+    expect(body.sales.marginPct).toBeNull();
+    expect(body.stock.value).toBe(0);
     expect(body.alerts).toEqual([]);
-    expect(body.companies.every((company: { sales: number }) => company.sales === 0)).toBe(true);
+  });
+
+  it("gives an engineer his own queue instead of the group's money", async () => {
+    requireAuth.mockResolvedValue({ id: "u3", role: "ENGINEER" });
+    db.engineer.findUnique.mockResolvedValue({ id: "e1", name: "أحمد" });
+    db.serviceRequest.count.mockResolvedValueOnce(4).mockResolvedValueOnce(2);
+    db.visit.count.mockResolvedValue(9);
+    db.serviceRequest.groupBy.mockResolvedValue([{ engineerId: "e1", _count: { _all: 4 } }]);
+    db.serviceRequest.findMany.mockResolvedValue([]);
+
+    const response = await GET(request());
+    const body = await response.json();
+
+    expect(body.view).toBe("ENGINEER");
+    expect(body.kpis).toEqual({ openRequests: 4, urgentRequests: 2, visitsThisPeriod: 9 });
+    // The treasury is not his to read, so the block is absent rather than zeroed.
+    expect(body.cash).toBeUndefined();
+    expect(db.treasury.findMany).not.toHaveBeenCalled();
   });
 
   it("maps database failures to a 500 error", async () => {
     db.company.findMany.mockRejectedValue(new Error("connection refused"));
 
-    const response = await GET();
+    const response = await GET(request());
     const body = await response.json();
 
     expect(response.status).toBe(500);
-    // The route now answers through the error catalogue, so the message follows
-    // the interface language; the code is the stable part.
     expect(body.code).toBe("FETCH_FAILED");
     expect(body.error).toBe("تعذر تحميل البيانات. أعد المحاولة.");
   });

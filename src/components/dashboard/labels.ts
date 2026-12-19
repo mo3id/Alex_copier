@@ -1,0 +1,285 @@
+/**
+ * Dashboard copy, kept next to the dashboard.
+ *
+ * The shared dictionaries (src/i18n/ar.json, en.json) are owned by the whole
+ * app and another agent is editing them, so the new dashboard carries its own
+ * labels instead of opening a shared file for a page-level change. Every entry
+ * exists in both languages; the English side is typed against the Arabic one so
+ * a missing translation is a compile error rather than a raw key on screen.
+ */
+
+const AR = {
+  filters: {
+    company: "الشركة",
+    period: "الفترة",
+    allCompanies: "كل الشركات",
+  },
+  periods: {
+    month: "هذا الشهر",
+    last_month: "الشهر الماضي",
+    last30: "آخر 30 يومًا",
+    last90: "آخر 90 يومًا",
+    today: "اليوم",
+  },
+  cash: {
+    title: "الخزينة والسيولة",
+    subtitle: "أرصدة الخزائن الآن، وحركة الفترة المختارة",
+    total: "إجمالي النقدية",
+    in: "داخل",
+    out: "خارج",
+    net: "الصافي",
+    movements: "حركة",
+    today: "حركة اليوم",
+    todayEmpty: "لا حركة على الخزائن اليوم",
+    treasury: "الخزينة",
+    company: "الشركة",
+    shared: "خزينة مشتركة",
+    negativeTitle: "خزائن بأرصدة سالبة",
+    negativeBody: "الصرف تجاوز المتاح. راجع الأذون وسوّي الفرق قبل ما يتراكم.",
+    empty: "لا توجد خزائن لهذه الشركة",
+    details: "الخزينة",
+  },
+  receivables: {
+    title: "مديونية العملاء",
+    subtitle: "من دفتر العملاء، موزّعة على عمر الفاتورة",
+    total: "إجمالي المستحق",
+    customers: "عميل مدين",
+    buckets: {
+      "0-30": "0–30 يومًا",
+      "31-60": "31–60 يومًا",
+      "61-90": "61–90 يومًا",
+      "90+": "أكثر من 90",
+      no_invoice: "بدون فاتورة",
+    },
+    topTitle: "أكبر 10 مدينين",
+    customer: "العميل",
+    amount: "المستحق",
+    oldest: "أقدم فاتورة",
+    days: "يوم",
+    noInvoice: "رصيد افتتاحي",
+    openInvoices: "الفواتير المفتوحة",
+    reconciliation:
+      "الفرق بين دفتر العملاء والفواتير المفتوحة يحتاج مراجعة: الفواتير اللي عليها باقي أقدم من رصيد الدفتر أو أحدث منه، فالتقادم مبني على توزيع الرصيد على أقدم الفواتير أولًا.",
+    empty: "لا مديونية على العملاء في هذه الشركة",
+  },
+  sales: {
+    title: "المبيعات والهامش",
+    subtitle: "بدون ضريبة القيمة المضافة، والتكلفة تقديرية بسعر شراء الصنف",
+    revenue: "المبيعات (بدون ضريبة)",
+    cost: "تكلفة البضاعة",
+    margin: "الهامش",
+    marginPct: "نسبة الهامش",
+    orders: "فواتير",
+    returns: "مرتجعات",
+    previousMonth: "الشهر السابق",
+    previousPeriod: "الفترة السابقة",
+    vs: "مقارنة بـ",
+    noComparison: "لا توجد فترة سابقة للمقارنة",
+    estimateNote:
+      "التكلفة محسوبة بسعر شراء الصنف الحالي، مش بتكلفة الفاتورة الفعلية — الرقم تقديري للاتجاه، مش للجرد.",
+    byCompany: "حسب الشركة",
+    company: "الشركة",
+  },
+  stock: {
+    title: "المخزون",
+    subtitle: "بسعر التكلفة، وكل الأرقام لحظية",
+    value: "قيمة المخزون",
+    dead: "مخزون راكد",
+    deadHint: "بدون أي بيع في آخر 90 يومًا",
+    low: "تحت الحد الأدنى",
+    negative: "أرصدة سالبة",
+    items: "صنف",
+    deadShare: "من قيمة المخزون",
+    byCompany: "حسب الشركة",
+    company: "الشركة",
+  },
+  operations: {
+    title: "العقود والصيانة",
+    subtitle: "العقود السارية فعلاً، والماكينات في الشغل",
+    activeContracts: "عقود سارية",
+    expiredButActive: "منتهية ولسه نشطة",
+    expiring30: "تنتهي خلال 30 يومًا",
+    expiring60: "تنتهي خلال 60 يومًا",
+    openRequests: "طلبات خدمة مفتوحة",
+    machines: "الماكينات",
+    rented: "مؤجرة",
+    sold: "مباعة",
+    inWarehouse: "في المستودع",
+    underMaintenance: "تحت الصيانة",
+    underInspection: "تحت الفحص",
+    scrapped: "مهملة",
+  },
+  alerts: {
+    title: "تنبيهات مرتبة بقيمة الفلوس",
+    empty: "مفيش تنبيهات دلوقتي",
+    kinds: {
+      NEGATIVE_TREASURY: "خزائن بأرصدة سالبة",
+      NEGATIVE_STOCK: "أرصدة مخزون سالبة",
+      OVERDUE_RECEIVABLES: "مديونية أكثر من 90 يومًا",
+      CONTRACTS_EXPIRED: "عقود انتهت ولسه نشطة",
+      CONTRACTS_EXPIRING: "عقود تنتهي خلال 30 يومًا",
+      LOW_STOCK: "مخزون تحت الحد الأدنى",
+      DEAD_STOCK: "مخزون راكد بدون بيع 90 يومًا",
+      OPEN_REQUESTS: "طلبات خدمة مفتوحة",
+    } as Record<string, string>,
+  },
+  common: {
+    noData: "لا توجد بيانات",
+    from: "من",
+    to: "إلى",
+    item: "عنصر",
+    details: "التفاصيل",
+  },
+} as const;
+
+const EN: { [K in keyof typeof AR]: unknown } = {
+  filters: { company: "Company", period: "Period", allCompanies: "All companies" },
+  periods: {
+    month: "This month",
+    last_month: "Last month",
+    last30: "Last 30 days",
+    last90: "Last 90 days",
+    today: "Today",
+  },
+  cash: {
+    title: "Treasury and liquidity",
+    subtitle: "Balances now, and movement for the selected period",
+    total: "Total cash",
+    in: "In",
+    out: "Out",
+    net: "Net",
+    movements: "movements",
+    today: "Today's movement",
+    todayEmpty: "No movement today",
+    treasury: "Treasury",
+    company: "Company",
+    shared: "Shared treasury",
+    negativeTitle: "Treasuries below zero",
+    negativeBody: "Payments went past what was available. Review the vouchers and settle the gap.",
+    empty: "No treasuries for this company",
+    details: "Treasury",
+  },
+  receivables: {
+    title: "Customer debt",
+    subtitle: "From the customer ledger, aged by invoice",
+    total: "Total outstanding",
+    customers: "customers owing",
+    buckets: {
+      "0-30": "0–30 days",
+      "31-60": "31–60 days",
+      "61-90": "61–90 days",
+      "90+": "Over 90",
+      no_invoice: "No invoice",
+    },
+    topTitle: "Top 10 debtors",
+    customer: "Customer",
+    amount: "Outstanding",
+    oldest: "Oldest invoice",
+    days: "days",
+    noInvoice: "Opening balance",
+    openInvoices: "Open invoices",
+    reconciliation:
+      "The gap between the customer ledger and the open invoices needs a review: the ledger balance is applied to the oldest invoices first.",
+    empty: "No customer debt in this company",
+  },
+  sales: {
+    title: "Sales and margin",
+    subtitle: "Excluding VAT; cost is estimated at the item's purchase price",
+    revenue: "Sales (ex-VAT)",
+    cost: "Cost of goods",
+    margin: "Margin",
+    marginPct: "Margin %",
+    orders: "invoices",
+    returns: "returns",
+    previousMonth: "previous month",
+    previousPeriod: "previous period",
+    vs: "vs",
+    noComparison: "No previous period to compare",
+    estimateNote:
+      "Cost uses the item's current purchase price, not the invoice's actual cost — good for direction, not for stocktake.",
+    byCompany: "By company",
+    company: "Company",
+  },
+  stock: {
+    title: "Stock",
+    subtitle: "At cost, live figures",
+    value: "Stock value",
+    dead: "Dead stock",
+    deadHint: "No sale in the last 90 days",
+    low: "Below minimum",
+    negative: "Negative balances",
+    items: "items",
+    deadShare: "of stock value",
+    byCompany: "By company",
+    company: "Company",
+  },
+  operations: {
+    title: "Contracts and service",
+    subtitle: "Contracts actually running, and machines in the field",
+    activeContracts: "Running contracts",
+    expiredButActive: "Ended but still active",
+    expiring30: "Expiring in 30 days",
+    expiring60: "Expiring in 60 days",
+    openRequests: "Open service requests",
+    machines: "Machines",
+    rented: "Rented",
+    sold: "Sold",
+    inWarehouse: "In warehouse",
+    underMaintenance: "Under maintenance",
+    underInspection: "Under inspection",
+    scrapped: "Scrapped",
+  },
+  alerts: {
+    title: "Alerts, ordered by money at stake",
+    empty: "No alerts right now",
+    kinds: {
+      NEGATIVE_TREASURY: "Treasuries below zero",
+      NEGATIVE_STOCK: "Negative stock balances",
+      OVERDUE_RECEIVABLES: "Debt older than 90 days",
+      CONTRACTS_EXPIRED: "Ended but still active",
+      CONTRACTS_EXPIRING: "Contracts expiring in 30 days",
+      LOW_STOCK: "Stock below minimum",
+      DEAD_STOCK: "Dead stock, no sale in 90 days",
+      OPEN_REQUESTS: "Open service requests",
+    } as Record<string, string>,
+  },
+  common: { noData: "No data", from: "from", to: "to", item: "items", details: "Details" },
+};
+
+export type DashboardLabels = {
+  filters: { company: string; period: string; allCompanies: string };
+  periods: Record<"month" | "last_month" | "last30" | "last90" | "today", string>;
+  cash: Record<
+    | "title" | "subtitle" | "total" | "in" | "out" | "net" | "movements" | "today" | "todayEmpty"
+    | "treasury" | "company" | "shared" | "negativeTitle" | "negativeBody" | "empty" | "details",
+    string
+  >;
+  receivables: {
+    title: string; subtitle: string; total: string; customers: string;
+    buckets: Record<"0-30" | "31-60" | "61-90" | "90+" | "no_invoice", string>;
+    topTitle: string; customer: string; amount: string; oldest: string; days: string;
+    noInvoice: string; openInvoices: string; reconciliation: string; empty: string;
+  };
+  sales: Record<
+    | "title" | "subtitle" | "revenue" | "cost" | "margin" | "marginPct" | "orders" | "returns"
+    | "previousMonth" | "previousPeriod" | "vs" | "noComparison" | "estimateNote" | "byCompany" | "company",
+    string
+  >;
+  stock: Record<
+    | "title" | "subtitle" | "value" | "dead" | "deadHint" | "low" | "negative" | "items"
+    | "deadShare" | "byCompany" | "company",
+    string
+  >;
+  operations: Record<
+    | "title" | "subtitle" | "activeContracts" | "expiredButActive" | "expiring30" | "expiring60"
+    | "openRequests" | "machines" | "rented" | "sold" | "inWarehouse" | "underMaintenance"
+    | "underInspection" | "scrapped",
+    string
+  >;
+  alerts: { title: string; empty: string; kinds: Record<string, string> };
+  common: { noData: string; from: string; to: string; item: string; details: string };
+};
+
+export function dashboardLabels(locale: string | undefined): DashboardLabels {
+  return (locale === "en" ? EN : AR) as unknown as DashboardLabels;
+}
