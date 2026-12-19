@@ -13,7 +13,7 @@ interface Suggestion {
   suppliersCount: number;
   stockValue: number;
   treasuries: Array<{ id: string; name: string; balance: number }>;
-  customers: Array<{ id: string; name: string; balance: number }>;
+  customers: Array<{ id: string; name: string; balance: number; ledger?: number }>;
 }
 
 interface StockItem {
@@ -114,10 +114,9 @@ export default function OpeningBalancesPage() {
       });
       setCustomerLines(
         Object.fromEntries(
-          (suggested.customers ?? []).map((customer) => [
-            customer.id,
-            String(Math.round(Number(customer.balance ?? 0) * 100) / 100),
-          ]),
+          // The boxes start at zero: the screen posts a new opening entry, so
+          // prefilling what the books already say would double it.
+          (suggested.customers ?? []).map((customer) => [customer.id, "0"]),
         ),
       );
       // The shelves come in as quantities, so the stock figure is derived from
@@ -200,6 +199,7 @@ export default function OpeningBalancesPage() {
   const customersSearch = locale === "en" ? "Filter by name" : "فلترة بالاسم";
   const customerNameHead = locale === "en" ? "Customer" : "العميل";
   const customerAmountHead = locale === "en" ? "Opening balance" : "الرصيد الافتتاحى";
+  const customerLedgerHead = locale === "en" ? "Customer ledger today" : "دفتر العملاء حاليًا";
   const cashTitle = locale === "en" ? "Cash — one line per treasury" : "النقدية — خزينة لكل سطر";
   const cashIntro =
     locale === "en"
@@ -370,6 +370,7 @@ export default function OpeningBalancesPage() {
                     <thead>
                       <tr className="border-b border-slate-200 text-xs text-slate-500">
                         <th className="py-2 text-start font-medium">{customerNameHead}</th>
+                        <th className="py-2 text-start font-medium">{customerLedgerHead}</th>
                         <th className="py-2 text-start font-medium">{customerAmountHead}</th>
                         <th className="py-2 text-start font-medium">1100</th>
                       </tr>
@@ -380,6 +381,9 @@ export default function OpeningBalancesPage() {
                         .map((customer) => (
                           <tr key={customer.id} className="border-b border-slate-100">
                             <td className="py-2 pe-2 text-slate-700">{customer.name}</td>
+                            <td className="py-2 pe-2 tabular-nums text-slate-500" dir="ltr">
+                              {money(Number(customer.ledger ?? 0))}
+                            </td>
                             <td className="py-2 pe-2">
                               <input
                                 type="number"
