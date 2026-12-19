@@ -165,14 +165,12 @@ export default function LeavesPage() {
     const toStr = new Date(leave.endDate).toLocaleDateString(dateFmt);
     const balanceLine =
       leave.category === "UNPAID"
-        ? `الرصيد المتاح: ${currentBalance} يوم (إجازة بدون أجر — لا يُخصم من الرصيد)`
-        : `الرصيد المتاح: ${currentBalance} يوم ← الرصيد بعد الاعتماد: ${afterBalance} يوم${
-            afterBalance < 0 ? "\n⚠️ تنبيه: الرصيد المتاح لا يكفي وسيصبح سالباً بعد الاعتماد." : ""
-          }`;
+        ? t("ui.availableBalanceP1DaysUnpaid", { p1: currentBalance })
+        : t("ui.availableBalanceP1DaysBalance", { p1: currentBalance, p2: afterBalance, p3: afterBalance < 0 ? t("ui.warningTheAvailableBalanceIs") : "" });
 
     const ok = await confirmAction({
       title: t("hr.leaves.approveConfirmTitle"),
-      message: `${t("hr.leaves.approveConfirmMsg")}\n\nالموظف: ${empName}${empCode}\nنوع الإجازة: ${getLeaveTypeLabel(leave.category)}\nالفترة: من ${fromStr} إلى ${toStr} (${leave.daysCount} يوم)\n${balanceLine}`,
+      message: t("ui.p1EmployeeP2P3Leave", { p1: t("hr.leaves.approveConfirmMsg"), p2: empName, p3: empCode, p4: getLeaveTypeLabel(leave.category), p5: fromStr, p6: toStr, p7: leave.daysCount, p8: balanceLine }),
     });
     if (!ok) return;
 
@@ -252,11 +250,11 @@ export default function LeavesPage() {
     }
     const reversing = leave.status === "APPROVED";
     const ok = await confirmAction({
-      title: reversing ? "إلغاء الإجازة" : t("common.delete"),
+      title: reversing ? t("ui.cancelTheLeave") : t("common.delete"),
       message: reversing
-        ? `سيتم إلغاء الإجازة المقبولة وإرجاع ${leave.daysCount} يوم إلى رصيد الموظف — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`
+        ? t("ui.theApprovedLeaveWillBe", { p1: leave.daysCount, p2: leave.Employee?.fullNameAr || leave.Employee?.fullName || "" })
         : `${t("common.deleteConfirm")} — ${leave.Employee?.fullNameAr || leave.Employee?.fullName || ""}`,
-      confirmLabel: reversing ? "إلغاء الإجازة" : t("common.delete"),
+      confirmLabel: reversing ? t("ui.cancelTheLeave") : t("common.delete"),
     });
     if (!ok) return;
     try {
@@ -474,9 +472,9 @@ export default function LeavesPage() {
                         <button
                           onClick={() => void handleDelete(l)}
                           className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
-                          title="إلغاء الإجازة وإرجاع الرصيد"
+                          title={t("ui.cancelTheLeaveAndReturn")}
                         >
-                          <Trash2 size={13} />إلغاء الإجازة
+                          <Trash2 size={13} />{t("ui.cancelTheLeave")}
                         </button>
                       ) : (
                         // A rejected or cancelled leave had no action at all, so
@@ -487,7 +485,7 @@ export default function LeavesPage() {
                           <button
                             onClick={() => void handleDelete(l)}
                             className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
-                            title="حذف الطلب من السجل"
+                            title={t("ui.deleteTheRequestFromThe")}
                           >
                             <Trash2 size={13} />{t("common.delete")}
                           </button>

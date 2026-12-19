@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Printer, Phone, Lock, LogIn, User, Shield } from "lucide-react";
 import PrinterLoader from "@/components/PrinterLoader";
+import { useI18n } from "@/i18n/context";
 
 /**
  * Quick-login buttons for seeded/demo accounts.
@@ -26,6 +27,7 @@ const testAccounts = [
 ];
 
 export default function LoginPage() {
+  const { t } = useI18n();
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -44,7 +46,7 @@ export default function LoginPage() {
     });
 
     if (result?.error) {
-      setError("رقم التليفون أو كلمة المرور غير صحيحة");
+      setError(t("ui.thePhoneNumberOrThe"));
     } else {
       router.push("/");
       return;
@@ -64,7 +66,7 @@ export default function LoginPage() {
     });
 
     if (result?.error) {
-      setError("فشل تسجيل الدخول للحساب التجريبي");
+      setError(t("ui.signingInToTheDemo"));
     } else {
       router.push("/");
       return;
@@ -75,7 +77,7 @@ export default function LoginPage() {
 
   return (
     <div dir="rtl" className="min-h-screen flex flex-col lg:flex-row bg-gray-50">
-      {loading && <PrinterLoader fullScreen label="جاري تسجيل الدخول..." />}
+      {loading && <PrinterLoader fullScreen label={t("ui.signing")} />}
       {/* Right side — Logo + Form */}
       <div className={`flex flex-col items-center justify-center px-4 py-8 sm:p-8 lg:p-16 ${showTestAccounts ? "w-full lg:w-1/2" : "w-full"}`}>
         <div className="w-full max-w-md">
@@ -85,17 +87,17 @@ export default function LoginPage() {
                 <Printer className="h-7 w-7 sm:h-10 sm:w-10 text-white" />
               </div>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-2">اليكس كوبير</h1>
+            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-2">{t("ui.alexCopier")}</h1>
             <p className="text-gray-500 text-sm sm:text-base">Alex Copier ERP System</p>
           </div>
 
           <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-8">
-            <h2 className="text-xl font-bold text-gray-800 mb-1">تسجيل الدخول</h2>
-            <p className="text-sm text-gray-500 mb-6">أدخل بياناتك للدخول إلى النظام</p>
+            <h2 className="text-xl font-bold text-gray-800 mb-1">{t("ui.sign")}</h2>
+            <p className="text-sm text-gray-500 mb-6">{t("ui.enterYourDetailsToSign")}</p>
 
             <form noValidate onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1.5">رقم التليفون</label>
+                <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1.5">{t("ui.phoneNumber")}</label>
                 <div className="relative">
                   <input
                     id="phone"
@@ -114,7 +116,7 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1.5">كلمة المرور</label>
+                <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1.5">{t("ui.password")}</label>
                 <div className="relative">
                   <input
                     id="password"
@@ -141,7 +143,7 @@ export default function LoginPage() {
                 className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
               >
                 <LogIn size={18} />
-                {loading ? "جاري تسجيل الدخول..." : "تسجيل الدخول"}
+                {loading ? t("ui.signing") : t("ui.sign")}
               </button>
             </form>
           </div>
@@ -157,8 +159,8 @@ export default function LoginPage() {
               <Shield className="h-5 w-5 sm:h-6 sm:w-6 text-blue-400" />
             </div>
             <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white">حسابات تجريبية</h2>
-              <p className="text-gray-400 text-xs sm:text-sm">اختر أي حساب للدخول السريع</p>
+              <h2 className="text-xl sm:text-2xl font-bold text-white">{t("ui.demoAccounts")}</h2>
+              <p className="text-gray-400 text-xs sm:text-sm">{t("ui.chooseAnyAccountToSign")}</p>
             </div>
           </div>
 

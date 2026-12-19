@@ -7,7 +7,7 @@ import Link from "next/link";
 import { isFullAccessRole } from "@/lib/permissions";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useSessionUser } from "@/components/SessionUserProvider";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -30,12 +30,12 @@ import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { SERVICE_REQUEST_STATUS_LABELS } from "@/lib/service-request-status";
 
-const PRIORITY_LABELS: Record<string, string> = {
-  NORMAL: "عادي",
-  IMPORTANT: "مهم",
-  URGENT: "عاجل",
-  EMERGENCY: "طارئ",
-};
+const PRIORITY_LABELS = (t: TFn): Record<string, string> => ({
+  NORMAL: t("ui.normal"),
+  IMPORTANT: t("ui.important"),
+  URGENT: t("ui.urgent"),
+  EMERGENCY: t("ui.emergency"),
+});
 
 // Shared with the machine's lifecycle panel, which used to print the raw
 // status code for the same request.
@@ -356,7 +356,7 @@ export default function ServiceRequestsPage() {
       req.requestNumber,
       req.customer.name,
       req.machine?.serialNumber || "",
-      PRIORITY_LABELS[req.priority] || req.priority,
+      PRIORITY_LABELS(t)[req.priority] || req.priority,
       STATUS_LABELS[req.status] || req.status,
       req.engineer?.name || "",
       formatEgyptDateISO(req.createdAt),
@@ -401,14 +401,14 @@ export default function ServiceRequestsPage() {
             options={customers.map((c) => ({ value: c.id, label: c.name }))}
             placeholder={t("serviceRequests.selectCustomer")}
             required
-            quickAddTitle="إضافة عميل جديد"
+            quickAddTitle={t("ui.addANewCustomer")}
             quickAddFields={[
-              { key: "name", label: "اسم العميل", required: true },
-              { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx" },
-              { key: "email", label: "البريد الإلكتروني", type: "email" },
-              { key: "address", label: "العنوان" },
-              { key: "city", label: "المدينة" },
-              { key: "customerType", label: "نوع العميل", type: "select", options: [{ value: "INDIVIDUAL", label: "فرد" }, { value: "COMPANY", label: "شركة" }] },
+              { key: "name", label: t("ui.customerName"), required: true },
+              { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx" },
+              { key: "email", label: t("ui.email"), type: "email" },
+              { key: "address", label: t("ui.address") },
+              { key: "city", label: t("ui.city") },
+              { key: "customerType", label: t("ui.customerType"), type: "select", options: [{ value: "INDIVIDUAL", label: t("ui.individual") }, { value: "COMPANY", label: t("ui.company") }] },
             ]}
             quickAddEndpoint="/api/customers"
             onQuickAddSuccess={(item) => {
@@ -431,10 +431,10 @@ export default function ServiceRequestsPage() {
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("serviceRequests.priority")}</label>
             <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={inputClass}>
-              <option value="NORMAL">{PRIORITY_LABELS.NORMAL}</option>
-              <option value="IMPORTANT">{PRIORITY_LABELS.IMPORTANT}</option>
-              <option value="URGENT">{PRIORITY_LABELS.URGENT}</option>
-              <option value="EMERGENCY">{PRIORITY_LABELS.EMERGENCY}</option>
+              <option value="NORMAL">{PRIORITY_LABELS(t).NORMAL}</option>
+              <option value="IMPORTANT">{PRIORITY_LABELS(t).IMPORTANT}</option>
+              <option value="URGENT">{PRIORITY_LABELS(t).URGENT}</option>
+              <option value="EMERGENCY">{PRIORITY_LABELS(t).EMERGENCY}</option>
             </select>
           </div>
           <div className="space-y-1.5">
@@ -460,13 +460,13 @@ export default function ServiceRequestsPage() {
           {scope && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-800 border border-cyan-200">
               {scope === "month"
-                ? "زيارات هذا الشهر"
+                ? t("ui.visitsThisMonth")
                 : scope === "urgent"
-                  ? "طلبات عاجلة وطارئة"
+                  ? t("ui.urgentAndEmergencyRequests")
                   : scope === "unassigned"
-                    ? "طلبات غير معينة"
-                    : "الطلبات المفتوحة"}
-              <button type="button" onClick={() => setScopeOverride("")} className="hover:text-cyan-950" aria-label="مسح النطاق">×</button>
+                    ? t("ui.unassignedRequests")
+                    : t("ui.openRequests")}
+              <button type="button" onClick={() => setScopeOverride("")} className="hover:text-cyan-950" aria-label={t("ui.clearTheScope")}>×</button>
             </span>
           )}
           {hasActiveFilters && (
@@ -529,7 +529,7 @@ export default function ServiceRequestsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${priorityColors[req.priority] || ""}`}>
-                        {PRIORITY_LABELS[req.priority] || req.priority}
+                        {PRIORITY_LABELS(t)[req.priority] || req.priority}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -538,7 +538,7 @@ export default function ServiceRequestsPage() {
                       </span>
                       {req.resolutionNote && (
                         <p className="mt-1 max-w-[220px] text-xs text-slate-500" title={req.resolutionNote}>
-                          الحل: {req.resolutionNote}
+                          {t("ui.resolutionP1", { p1: req.resolutionNote })}
                         </p>
                       )}
                     </td>
@@ -580,7 +580,7 @@ export default function ServiceRequestsPage() {
                           <button onClick={() => handleStatus(req.id, "CLOSED")} className="text-gray-600 hover:underline text-xs">{t("serviceRequests.closed")}</button>
                         )}
                         {canManageRequests && (req.status === "RESOLVED" || req.status === "CLOSED") && (
-                          <button onClick={() => handleStatus(req.id, req.engineerId ? "ASSIGNED" : "NEW")} className="text-sky-600 hover:underline text-xs">إعادة فتح</button>
+                          <button onClick={() => handleStatus(req.id, req.engineerId ? "ASSIGNED" : "NEW")} className="text-sky-600 hover:underline text-xs">{t("ui.reopen")}</button>
                         )}
                         {canManageRequests && (
                           <>
@@ -623,10 +623,10 @@ export default function ServiceRequestsPage() {
                 onChange={(e) => setEditingRequest({ ...editingRequest, priority: e.target.value })}
                 className={inputClass}
               >
-                <option value="NORMAL">{PRIORITY_LABELS.NORMAL}</option>
-                <option value="IMPORTANT">{PRIORITY_LABELS.IMPORTANT}</option>
-                <option value="URGENT">{PRIORITY_LABELS.URGENT}</option>
-                <option value="EMERGENCY">{PRIORITY_LABELS.EMERGENCY}</option>
+                <option value="NORMAL">{PRIORITY_LABELS(t).NORMAL}</option>
+                <option value="IMPORTANT">{PRIORITY_LABELS(t).IMPORTANT}</option>
+                <option value="URGENT">{PRIORITY_LABELS(t).URGENT}</option>
+                <option value="EMERGENCY">{PRIORITY_LABELS(t).EMERGENCY}</option>
               </select>
             </div>
             <div className="space-y-1.5">
@@ -672,14 +672,14 @@ export default function ServiceRequestsPage() {
           </div>
         )}
       </FormModal>
-      <FormModal open={Boolean(resolvingId)} onClose={() => setResolvingId(null)} title="تأكيد حل الطلب">
+      <FormModal open={Boolean(resolvingId)} onClose={() => setResolvingId(null)} title={t("ui.confirmResolvingTheRequest")}>
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">سيتم تحويل الطلب إلى «تم الحل». اكتب ما الذي تم (إلزامي).</p>
+          <p className="text-sm text-slate-600">{t("ui.theRequestWillMoveTo")}</p>
           <textarea
             value={resolutionNote}
             onChange={(e) => setResolutionNote(e.target.value)}
             rows={4}
-            placeholder="مثال: تم تغيير وحدة التحميل وتجربة الطباعة"
+            placeholder={t("ui.exampleTheFuserUnitWas")}
             className={inputClass}
           />
           <div className="flex justify-end gap-2">
@@ -690,7 +690,7 @@ export default function ServiceRequestsPage() {
               onClick={() => resolvingId && handleStatus(resolvingId, "RESOLVED", resolutionNote.trim())}
               className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              تم الحل
+              {t("ui.resolved_2")}
             </button>
           </div>
         </div>

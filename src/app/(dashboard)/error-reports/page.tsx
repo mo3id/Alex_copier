@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import { useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import { getErrorDefinition } from "@/lib/error-catalog";
@@ -229,14 +229,14 @@ export default function ErrorReportsPage() {
                   <td colSpan={5} className="p-3">
                     <div className="grid gap-3 md:grid-cols-2">
                       <div className="space-y-1 text-xs text-slate-700">
-                        <div><span className="font-semibold">الكود: </span><bdi dir="ltr" className="font-mono">{report.code}</bdi></div>
-                        <div><span className="font-semibold">الرسالة: </span>{report.messageAr}</div>
-                        {report.hintAr && <div><span className="font-semibold">ما العمل: </span>{report.hintAr}</div>}
-                        <div><span className="font-semibold">الصفحة: </span><bdi dir="ltr">{report.path || "—"}</bdi></div>
-                        {report.action && <div><span className="font-semibold">الإجراء: </span>{report.action}</div>}
-                        <div><span className="font-semibold">رقم الطلب: </span><bdi dir="ltr" className="font-mono">{report.requestId || "—"}</bdi></div>
-                        <div><span className="font-semibold">وقت البلاغ: </span><DateTimeCell value={report.createdAt} /></div>
-                        {report.resolvedAt && <div><span className="font-semibold">تم حله: </span><DateTimeCell value={report.resolvedAt} /></div>}
+                        <div><span className="font-semibold">{t("ui.code_2")} </span><bdi dir="ltr" className="font-mono">{report.code}</bdi></div>
+                        <div><span className="font-semibold">{t("ui.message")} </span>{report.messageAr}</div>
+                        {report.hintAr && <div><span className="font-semibold">{t("ui.whatToDo")} </span>{report.hintAr}</div>}
+                        <div><span className="font-semibold">{t("ui.page")} </span><bdi dir="ltr">{report.path || "—"}</bdi></div>
+                        {report.action && <div><span className="font-semibold">{t("ui.action")} </span>{report.action}</div>}
+                        <div><span className="font-semibold">{t("ui.requestNumber")} </span><bdi dir="ltr" className="font-mono">{report.requestId || "—"}</bdi></div>
+                        <div><span className="font-semibold">{t("ui.reportTime")} </span><DateTimeCell value={report.createdAt} /></div>
+                        {report.resolvedAt && <div><span className="font-semibold">{t("ui.resolved")} </span><DateTimeCell value={report.resolvedAt} /></div>}
                         {canEditReports && (
                           <div className="pt-2">
                             {report.status === "NEW" ? (
@@ -260,9 +260,9 @@ export default function ErrorReportsPage() {
                         )}
                       </div>
                       <div>
-                        <div className="mb-1 text-xs font-semibold text-slate-700">تفاصيل الخطأ كما وصلت</div>
+                        <div className="mb-1 text-xs font-semibold text-slate-700">{t("ui.theErrorDetailsAsThey")}</div>
                         <pre dir="ltr" className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-left text-[11px] leading-relaxed">
-                          {report.details ? report.details : "لا توجد تفاصيل محفوظة لهذا البلاغ"}
+                          {report.details ? report.details : t("ui.noDetailsWereSavedFor")}
                         </pre>
                       </div>
                     </div>

@@ -111,14 +111,14 @@ export default function DepartmentsPage() {
     setFormError("");
 
     if (!deptForm.code || !deptForm.name || !deptForm.nameAr.trim()) {
-      setFormError("الكود والاسم الإنجليزي والاسم العربي للقسم مطلوبة");
+      setFormError(t("ui.theDepartmentSCodeEnglish"));
       return;
     }
 
     // The same code may exist in another company, so the company has to be
     // chosen explicitly instead of falling back to the signed-in user's.
     if (!editingDeptId && !deptForm.companyId) {
-      setFormError("اختر الشركة التي سيتبعها القسم");
+      setFormError(t("ui.chooseTheCompanyTheDepartment"));
       return;
     }
 
@@ -145,18 +145,18 @@ export default function DepartmentsPage() {
   };
 
   const handleDeleteDept = async (dept: Department) => {
-    if (!(await confirmAction({ message: `هل أنت متأكد من حذف القسم "${dept.nameAr || dept.name}"؟` }))) return;
+    if (!(await confirmAction({ message: t("ui.areYouSureYouWant_17", { p1: dept.nameAr || dept.name }) }))) return;
     try {
       const res = await fetch(`/api/hr/departments/${dept.id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || "تعذر حذف القسم");
+        toastError(data.error || t("ui.couldNotDeleteTheDepartment"));
         return;
       }
       toastSuccess(t("common.deletedSuccessfully"));
       reload();
     } catch {
-      toastError("تعذر حذف القسم");
+      toastError(t("ui.couldNotDeleteTheDepartment"));
     }
   };
 
@@ -192,18 +192,18 @@ export default function DepartmentsPage() {
   };
 
   const handleDeleteJob = async (job: JobTitle) => {
-    if (!(await confirmAction({ message: `هل أنت متأكد من حذف المسمى الوظيفي "${job.titleAr || job.title}"؟` }))) return;
+    if (!(await confirmAction({ message: t("ui.areYouSureYouWant_18", { p1: job.titleAr || job.title }) }))) return;
     try {
       const res = await fetch(`/api/hr/job-titles/${job.id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || "تعذر حذف المسمى الوظيفي");
+        toastError(data.error || t("ui.couldNotDeleteTheJob"));
         return;
       }
       toastSuccess(t("common.deletedSuccessfully"));
       reload();
     } catch {
-      toastError("تعذر حذف المسمى الوظيفي");
+      toastError(t("ui.couldNotDeleteTheJob"));
     }
   };
 
@@ -265,7 +265,7 @@ export default function DepartmentsPage() {
           // Counted the same way as the list below it: the «بدون قسم» bucket is a
           // row in that list, so leaving it out of the card made 19 and 20. The
           // label says which rows it counts so the extra one is not a surprise.
-          { label: `${t("hr.departments.statDepartments")} + بدون قسم`, value: formatNumberByLocale(displayDepartments.length, locale), icon: <Building2 size={18} />, tone: "sky" },
+          { label: t("ui.p1NoDepartment", { p1: t("hr.departments.statDepartments") }), value: formatNumberByLocale(displayDepartments.length, locale), icon: <Building2 size={18} />, tone: "sky" },
           { label: t("hr.departments.statJobTitles"), value: formatNumberByLocale(jobTitles.length, locale), icon: <Briefcase size={18} />, tone: "green" },
           { label: t("hr.departments.statEmployees"), value: formatNumberByLocale(departmentCounts.total, locale), icon: <Users size={18} />, tone: "purple" },
         ]}
@@ -314,7 +314,7 @@ export default function DepartmentsPage() {
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
-                                aria-label={`تعديل ${d.nameAr || d.name}`}
+                                aria-label={t("ui.editP1", { p1: d.nameAr || d.name })}
                                 onClick={() => {
                                   setFormError("");
                                   setEditingDeptId(d.id);
@@ -327,7 +327,7 @@ export default function DepartmentsPage() {
                               </button>
                               <button
                                 type="button"
-                                aria-label={`حذف ${d.nameAr || d.name}`}
+                                aria-label={t("ui.deleteP1", { p1: d.nameAr || d.name })}
                                 onClick={() => void handleDeleteDept(d)}
                                 className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
                               >
@@ -387,7 +387,7 @@ export default function DepartmentsPage() {
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              aria-label={`تعديل ${j.titleAr || j.title}`}
+                              aria-label={t("ui.editP1", { p1: j.titleAr || j.title })}
                               onClick={() => {
                                 setFormError("");
                                 setEditingJobId(j.id);
@@ -405,7 +405,7 @@ export default function DepartmentsPage() {
                             </button>
                             <button
                               type="button"
-                              aria-label={`حذف ${j.titleAr || j.title}`}
+                              aria-label={t("ui.deleteP1", { p1: j.titleAr || j.title })}
                               onClick={() => void handleDeleteJob(j)}
                               className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
                             >

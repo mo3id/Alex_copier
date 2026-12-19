@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { clientExceptionInfo, reportClientError } from "@/lib/client-errors";
+import { useI18n } from "@/i18n/context";
 
 /**
  * Last-resort boundary. It replaces the whole document, so it must render its
@@ -15,6 +16,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useI18n();
   const [sent, setSent] = useState(false);
   const info = useMemo(() => clientExceptionInfo(error, "global-error"), [error]);
 
@@ -56,10 +58,10 @@ export default function GlobalError({
             !
           </div>
           <h1 style={{ fontSize: "1.125rem", fontWeight: "700", margin: "0 0 0.5rem" }}>
-            حصل خطأ في التطبيق
+            {t("ui.aClientErrorOccurred")}
           </h1>
           <p dir="rtl" style={{ fontSize: "0.875rem", lineHeight: "1.75", color: "#4b5563", margin: "0 0 0.75rem" }}>
-            حصل خطأ غير متوقع في التطبيق. جرّب تحميل الصفحة تاني، ولو المشكلة فضلت موجودة اضغط «إرسال البلاغ».
+            {t("ui.anUnexpectedClientErrorOccurred")}
           </p>
           <p dir="ltr" style={{ fontSize: "0.8125rem", lineHeight: "1.7", color: "#6b7280", margin: "0 0 1.25rem", textAlign: "center" }}>
             An unexpected error interrupted the app. Retry; if it persists, send us the report below.
@@ -78,7 +80,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              إعادة المحاولة
+              {t("ui.retry")}
             </button>
             <button
               onClick={() => window.location.assign("/login")}
@@ -93,7 +95,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              صفحة الدخول
+              {t("ui.loginPage")}
             </button>
             <button
               onClick={async () => {
@@ -111,7 +113,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              {sent ? "تم الإرسال ✓" : "إرسال البلاغ / Report"}
+              {sent ? t("ui.sent") : t("ui.sendTheReport")}
             </button>
           </div>
           {error.digest && (

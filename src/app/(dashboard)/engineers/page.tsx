@@ -423,7 +423,7 @@ export default function EngineersPage() {
         stats={[
           { label: t("engineers.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "sky" },
           { label: t("engineers.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <UserCheck size={18} />, tone: "green" },
-          { label: t("engineers.stats.salaries"), value: `${stats.salaries.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("engineers.stats.salaries"), value: t("ui.p1Egp", { p1: stats.salaries.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: "purple" },
           { label: t("engineers.stats.openRequests"), value: stats.openRequests.toLocaleString("ar-EG"), icon: <ClipboardList size={18} />, tone: "amber" },
         ]}
       />

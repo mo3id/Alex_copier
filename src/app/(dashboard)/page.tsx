@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import IntentLink from "@/components/IntentLink";
 import PrinterLoader from "@/components/PrinterLoader";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -29,22 +29,22 @@ import type {
 } from "@/components/dashboard/types";
 import { count } from "@/components/dashboard/ui";
 
-const PRIORITY_LABELS: Record<string, string> = {
-  NORMAL: "عادي",
-  IMPORTANT: "مهم",
-  URGENT: "عاجل",
-  EMERGENCY: "طارئ",
-};
+const PRIORITY_LABELS = (t: TFn): Record<string, string> => ({
+  NORMAL: t("ui.normal"),
+  IMPORTANT: t("ui.important"),
+  URGENT: t("ui.urgent"),
+  EMERGENCY: t("ui.emergency"),
+});
 
-const STATUS_LABELS: Record<string, string> = {
-  NEW: "جديد",
-  ASSIGNED: "تم التعيين",
-  VISITED: "تمت الزيارة",
-  RESOLVED: "تم الحل",
-  NOT_RESOLVED: "لم يتم الحل",
-  REASSIGNED: "إعادة التعيين",
-  CLOSED: "مغلق",
-};
+const STATUS_LABELS = (t: TFn): Record<string, string> => ({
+  NEW: t("ui.new"),
+  ASSIGNED: t("ui.assigned"),
+  VISITED: t("ui.visited"),
+  RESOLVED: t("ui.resolved_2"),
+  NOT_RESOLVED: t("ui.notResolved"),
+  REASSIGNED: t("ui.reassigned"),
+  CLOSED: t("ui.closed"),
+});
 
 const priorityColors: Record<string, string> = {
   NORMAL: "bg-gray-100 text-gray-800",
@@ -299,12 +299,12 @@ export default function Dashboard() {
                       <td className="py-2 px-2 whitespace-nowrap text-sm">{request.customerName}</td>
                       <td className="py-2 px-2">
                         <span className={`rounded-full px-2 py-0.5 text-xs ${priorityColors[request.priority] || ""}`}>
-                          {PRIORITY_LABELS[request.priority] || request.priority}
+                          {PRIORITY_LABELS(t)[request.priority] || request.priority}
                         </span>
                       </td>
                       <td className="py-2 px-2">
                         <span className={`rounded-full px-2 py-0.5 text-xs ${statusColors[request.status] || "bg-gray-100 text-gray-800"}`}>
-                          {STATUS_LABELS[request.status] || request.status}
+                          {STATUS_LABELS(t)[request.status] || request.status}
                         </span>
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-xs text-gray-400">

@@ -419,7 +419,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
       setBackgroundTasksEnabled(value);
       setBackgroundTasksEnvOverride(Boolean(data.backgroundTasksEnvOverride));
       setProviderBackgroundTasksEnabled(value);
-      setBanner({ type: "success", text: value ? "تم تشغيل مهام الخلفية" : "تم إيقاف مهام الخلفية" });
+      setBanner({ type: "success", text: value ? t("ui.backgroundTasksWereStarted") : t("ui.backgroundTasksWereStopped") });
     } catch {
       setBanner({ type: "error", text: t("common.error") });
     } finally {
@@ -432,7 +432,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
     if (vatSaving) return;
     const rate = Number(defaultVatRate);
     if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
-      setBanner({ type: "error", text: "نسبة ضريبة القيمة المضافة يجب أن تكون بين 0 و 100" });
+      setBanner({ type: "error", text: t("ui.theVatRateMustBe") });
       return;
     }
     setVatSaving(true);
@@ -448,7 +448,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
         return;
       }
       setDefaultVatRate(String(data.defaultVatRate ?? rate));
-      setBanner({ type: "success", text: `تم حفظ نسبة ضريبة القيمة المضافة الافتراضية (${data.defaultVatRate ?? rate}%)` });
+      setBanner({ type: "success", text: t("ui.theDefaultVatRateWas", { p1: data.defaultVatRate ?? rate }) });
     } catch {
       setBanner({ type: "error", text: t("common.error") });
     } finally {
@@ -471,7 +471,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
       }
       setNotificationsEnabled(Boolean(data.notificationsEnabled));
       setNotifEnvOverride(Boolean(data.envOverride));
-      setBanner({ type: "success", text: data.notificationsEnabled ? "تم تشغيل إشعارات النظام" : "تم إيقاف إشعارات النظام" });
+      setBanner({ type: "success", text: data.notificationsEnabled ? t("ui.systemNotificationsWereTurned") : t("ui.systemNotificationsWereTurnedOff") });
       notifyDataChanged(["notifications"]);
     } catch {
       setBanner({ type: "error", text: t("common.error") });
@@ -523,12 +523,12 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             <div className="p-5 sm:p-6 border-b bg-slate-50/60">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><BellOff size={18} /> إشعارات النظام</h2>
-                  <p className="mt-1 text-sm text-slate-600">إيقاف الإشعارات يقلل حمل السيرفر وقاعدة البيانات. الوضع الافتراضي في الكود: متوقفة. عند الانتقال لسيرفر جديد يمكنك تشغيلها من هنا.</p>
-                  {notifEnvOverride && <p className="mt-1 text-xs text-amber-700">متغير البيئة NOTIFICATIONS_ENABLED مفعّل وقد يتجاوز إعداد الواجهة.</p>}
+                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><BellOff size={18} /> {t("ui.systemNotifications")}</h2>
+                  <p className="mt-1 text-sm text-slate-600">{t("ui.turningNotificationsOffReducesThe")}</p>
+                  {notifEnvOverride && <p className="mt-1 text-xs text-amber-700">{t("ui.theNotificationsEnabledEnvironmentVariable")}</p>}
                 </div>
                 <label className="inline-flex items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm font-medium">
-                  <span>{notificationsEnabled ? "مفعّلة" : "متوقفة"}</span>
+                  <span>{notificationsEnabled ? t("ui.on") : t("ui.off")}</span>
                   <input
                     type="checkbox"
                     className="h-5 w-5"
@@ -545,12 +545,12 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             <div className="p-5 sm:p-6 border-b bg-slate-50/60">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Server size={18} /> مهام الخلفية والتحديث التلقائي</h2>
-                  <p className="mt-1 text-sm text-slate-600">إيقاف التحديث التلقائي والـ polling يقلل استهلاك السيرفر بشكل كبير. الوضع الافتراضي: متوقفة. شغّلها فقط بعد نقل السيرفر.</p>
-                  {backgroundTasksEnvOverride && <p className="mt-1 text-xs text-amber-700">متغير البيئة BACKGROUND_TASKS_ENABLED مفعّل وقد يتجاوز إعداد الواجهة.</p>}
+                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Server size={18} /> {t("ui.backgroundTasksAndAutoRefresh")}</h2>
+                  <p className="mt-1 text-sm text-slate-600">{t("ui.turningOffAutoRefreshAnd")}</p>
+                  {backgroundTasksEnvOverride && <p className="mt-1 text-xs text-amber-700">{t("ui.theBackgroundTasksEnabledEnvironment")}</p>}
                 </div>
                 <label className="inline-flex items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm font-medium">
-                  <span>{backgroundTasksEnabled ? "مفعّلة" : "متوقفة"}</span>
+                  <span>{backgroundTasksEnabled ? t("ui.on") : t("ui.off")}</span>
                   <input
                     type="checkbox"
                     className="h-5 w-5"
@@ -567,8 +567,8 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             <div className="p-5 sm:p-6 border-b bg-slate-50/60">
               <form onSubmit={handleVatSave} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Percent size={18} /> ضريبة القيمة المضافة الافتراضية (VAT)</h2>
-                  <p className="mt-1 text-sm text-slate-600">تُستخدم تلقائياً عند تفعيل خيار «فاتورة ضريبية» في فواتير المبيعات الجديدة مع إمكانية تعديلها لكل فاتورة دون التأثير على الفواتير السابقة.</p>
+                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Percent size={18} /> {t("ui.defaultVatRate")}</h2>
+                  <p className="mt-1 text-sm text-slate-600">{t("ui.itIsUsedAutomaticallyWhen")}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <div className="relative">
@@ -577,7 +577,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                       min="0"
                       max="100"
                       step="0.01"
-                      aria-label="نسبة ضريبة القيمة المضافة الافتراضية"
+                      aria-label={t("ui.defaultVatRate_2")}
                       value={defaultVatRate}
                       disabled={notifLoading || vatSaving}
                       onChange={(e) => setDefaultVatRate(e.target.value)}
@@ -592,7 +592,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                     className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
                   >
                     <Save size={16} />
-                    {vatSaving ? "جاري الحفظ..." : "حفظ"}
+                    {vatSaving ? t("ui.saving") : t("ui.save")}
                   </button>
                 </div>
               </form>
@@ -659,7 +659,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("settings.colRole")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("settings.colStatus")}</th>
                       {canViewPasswords && (
-                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">كلمة المرور</th>
+                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.password")}</th>
                       )}
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.date")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500 w-28">{t("common.actions") || ""}</th>
@@ -714,17 +714,17 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                                     aria-busy={Boolean(revealingPasswords[user.id])}
                                     title={
                                       revealingPasswords[user.id]
-                                        ? "جاري إظهار كلمة المرور..."
+                                        ? t("ui.showingThePassword")
                                         : revealedPasswords[user.id]
-                                          ? "إخفاء كلمة المرور"
-                                          : "إظهار كلمة المرور"
+                                          ? t("ui.hideThePassword")
+                                          : t("ui.showThePassword")
                                     }
                                     aria-label={
                                       revealingPasswords[user.id]
-                                        ? "جاري إظهار كلمة المرور..."
+                                        ? t("ui.showingThePassword")
                                         : revealedPasswords[user.id]
-                                          ? "إخفاء كلمة المرور"
-                                          : "إظهار كلمة المرور"
+                                          ? t("ui.hideThePassword")
+                                          : t("ui.showThePassword")
                                     }
                                     className="text-gray-400 transition hover:text-gray-700 disabled:cursor-wait disabled:opacity-60"
                                   >
@@ -868,7 +868,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
               </div>
 
               <div>
-                <label htmlFor="user-phone" className="mb-1 block text-sm font-medium text-gray-700">رقم التليفون</label>
+                <label htmlFor="user-phone" className="mb-1 block text-sm font-medium text-gray-700">{t("ui.phoneNumber")}</label>
                 <input
                   id="user-phone"
                   type="tel"
@@ -935,14 +935,14 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
               </div>
 
               <div>
-                <label htmlFor="user-company" className="mb-1 block text-sm font-medium text-gray-700">الشركة</label>
+                <label htmlFor="user-company" className="mb-1 block text-sm font-medium text-gray-700">{t("ui.company_3")}</label>
                 <select
                   id="user-company"
                   value={form.companyId}
                   onChange={(e) => setForm({ ...form, companyId: e.target.value })}
                   className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                 >
-                  {isGeneralManager && <option value="">بدون شركة (مستوى المجموعة)</option>}
+                  {isGeneralManager && <option value="">{t("ui.noCompanyGroupLevel")}</option>}
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
                   ))}

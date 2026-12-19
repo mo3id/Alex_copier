@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -90,20 +90,20 @@ const emptyMovementForm: MovementForm = {
   performedByName: "",
 };
 
-const MOVEMENT_TYPE_LABELS: Record<string, string> = {
-  SALE: "بيع",
-  REPLACEMENT: "استبدال",
-  RETURN: "مرتجع",
-};
+const MOVEMENT_TYPE_LABELS = (t: TFn): Record<string, string> => ({
+  SALE: t("ui.sale"),
+  REPLACEMENT: t("ui.trade_2"),
+  RETURN: t("ui.return"),
+});
 
-const STATUS_LABELS: Record<string, string> = {
-  UNDER_INSPECTION: "تحت الفحص",
-  UNDER_MAINTENANCE: "تحت الصيانة",
-  SOLD: "مباع",
-  RENTED: "مؤجر",
-  IN_WAREHOUSE: "في المستودع",
-  SCRAPPED: "مهمل",
-};
+const STATUS_LABELS = (t: TFn): Record<string, string> => ({
+  UNDER_INSPECTION: t("ui.underInspection"),
+  UNDER_MAINTENANCE: t("ui.underMaintenance"),
+  SOLD: t("ui.sold"),
+  RENTED: t("ui.rented"),
+  IN_WAREHOUSE: t("ui.inTheWarehouse"),
+  SCRAPPED: t("ui.scrapped"),
+});
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -764,19 +764,19 @@ export default function WorkshopPage() {
                 }}
                 options={customers.map((c) => ({ value: c.id, label: c.name }))}
                 placeholder={t("workshop.movements.selectCustomer")}
-                quickAddTitle="إضافة عميل جديد"
+                quickAddTitle={t("ui.addANewCustomer")}
                 quickAddFields={[
-                  { key: "name", label: "اسم العميل", required: true, colSpan: 2 },
-                  { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
-                  { key: "email", label: "البريد الإلكتروني", type: "email", colSpan: 1 },
-                  { key: "address", label: "العنوان", colSpan: 2 },
+                  { key: "name", label: t("ui.customerName"), required: true, colSpan: 2 },
+                  { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
+                  { key: "email", label: t("ui.email"), type: "email", colSpan: 1 },
+                  { key: "address", label: t("ui.address"), colSpan: 2 },
                   {
                     key: "customerType",
-                    label: "نوع العميل",
+                    label: t("ui.customerType"),
                     type: "select",
                     options: [
-                      { value: "INDIVIDUAL", label: "فرد" },
-                      { value: "COMPANY", label: "شركة" },
+                      { value: "INDIVIDUAL", label: t("ui.individual") },
+                      { value: "COMPANY", label: t("ui.company") },
                     ],
                     colSpan: 1,
                   },
@@ -786,7 +786,7 @@ export default function WorkshopPage() {
                 onQuickAddSuccess={(item) => {
                   setCustomers((prev) => (prev.some((c) => c.id === item.id) ? prev : [...prev, item]));
                   setForm((prev) => ({ ...prev, customerId: item.id, customerName: item.name || "" }));
-                  toastSuccess("تمت إضافة العميل بنجاح");
+                  toastSuccess(t("ui.theCustomerWasAdded"));
                 }}
               />
               <div className="md:col-span-2 lg:col-span-3 space-y-1.5">
@@ -821,7 +821,7 @@ export default function WorkshopPage() {
                   <option value="RETURN">{t("workshop.movements.return")}</option>
                 </select>
                 <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
-                  البيع الفعلي بيتسجل من صفحة المبيعات. حركات الورشة هنا استبدال أو مرتجع فقط.
+                  {t("ui.anActualSaleIsRecorded")}
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -931,7 +931,7 @@ export default function WorkshopPage() {
                         <td className="px-4 py-3 text-sm">{machine.model}</td>
                         <td className="px-4 py-3 text-sm">
                           <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                            {STATUS_LABELS[machine.status] || machine.status}
+                            {STATUS_LABELS(t)[machine.status] || machine.status}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-sm">

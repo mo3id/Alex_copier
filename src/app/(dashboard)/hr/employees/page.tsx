@@ -242,7 +242,7 @@ function EmployeesContent() {
           const savedName = data?.fullNameAr || data?.fullName || formData.fullNameAr || formData.fullName || "";
           toastSuccess(
             savedName
-              ? `اتحفظ ${editingEmployee ? "تعديل " : ""}الموظف «${savedName}» — ظاهر دلوقتي في القائمة`
+              ? t("ui.savedP1TheEmployeeP2", { p1: editingEmployee ? t("ui.edit") : "", p2: savedName })
               : editingEmployee
                 ? t("hr.employees.toastUpdated")
                 : t("hr.employees.toastAdded"),
@@ -772,12 +772,12 @@ function EmployeesContent() {
         title={t("hr.employees.deleteTitle")}
         subject={deleteTarget ? `${deleteTarget.fullNameAr || deleteTarget.fullName} (${deleteTarget.code})` : undefined}
         consequences={[
-          "الموظف هيتشال من القوائم نهائياً، ومش هتظهر له بيانات ولا كشوف رواتب بعد كده.",
-          "أي سجلات مرتبطة بيه (حضور، إجازات، سلف) ممكن تمنع الحذف، وساعتها النظام هيقولك السبب.",
+          t("ui.theEmployeeWillBeRemoved"),
+          t("ui.anyRecordsLinkedToThem"),
         ]}
         confirmLabel={t("common.delete")}
         busyLabel={t("common.saving")}
-        placeholder="مثال: الموظف اتسجل مرتين بالغلط"
+        placeholder={t("ui.exampleTheEmployeeWasRecorded")}
         busy={deleteBusy}
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}

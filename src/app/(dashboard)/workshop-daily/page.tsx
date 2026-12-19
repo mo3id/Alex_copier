@@ -156,7 +156,7 @@ export default function WorkshopDailyPage() {
   const [showClose, setShowClose] = useState(false);
   const [closeBookId, setCloseBookId] = useState("");
   const [closeTotalsOverride, setCloseTotalsOverride] = useState<Totals | null>(null);
-  const [handoverTo, setHandoverTo] = useState("الخزينة الرئيسية");
+  const [handoverTo, setHandoverTo] = useState(t("ui.mainTreasury"));
   const [handoverNote, setHandoverNote] = useState("");
   const [closeError, setCloseError] = useState("");
   const [closing, setClosing] = useState(false);
@@ -230,7 +230,7 @@ export default function WorkshopDailyPage() {
   // close the previous day" case.
   const leftOpenDays = openDays.filter((d) => d.id !== data?.book?.id);
 
-  const fmtMoney = (n: number) => `${n.toLocaleString(locale === "ar" ? "ar-EG" : "en-US")} ج.م`;
+  const fmtMoney = (n: number) => t("ui.p1Egp", { p1: n.toLocaleString(locale === "ar" ? "ar-EG" : "en-US") });
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" });
   const fmtDate = (iso: string) => formatEgyptDateDDMMYYYY(iso);
@@ -828,8 +828,8 @@ export default function WorkshopDailyPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-bold text-slate-900">{t("workshopDaily.daysHistory")}</h2>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600" title="عدد أيام هذا الأسبوع">{days.length} في هذا الأسبوع</span>
-              <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-500" title="إجمالي أيام السجل في كل الأسابيع">إجمالي السجل: {daysTotal}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600" title={t("ui.numberOfDaysThisWeek")}>{t("ui.p1ThisWeek", { p1: days.length })}</span>
+              <span className="rounded-full bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-500" title={t("ui.totalRecordDaysAcrossAll")}>{t("ui.recordTotalP1", { p1: daysTotal })}</span>
               <span className="ms-auto flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">
                 <span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">
                   {t("workshopDaily.week")}: {data?.weekStart ? fmtDate(data.weekStart) : ""} — {data?.weekEnd ? fmtDate(data.weekEnd) : ""}
@@ -847,7 +847,7 @@ export default function WorkshopDailyPage() {
             {days.length === 0 ? (
               <p className="py-4 text-center text-sm text-gray-400">
                 {t("workshopDaily.noDays")}
-                {daysTotal > 0 ? ` — في السجل ${daysTotal} يوم في أسابيع أخرى، استخدم الأسابيع بالأسفل` : ""}
+                {daysTotal > 0 ? t("ui.theRecordHasP1Days", { p1: daysTotal }) : ""}
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -971,19 +971,19 @@ export default function WorkshopDailyPage() {
               onChange={setCustomerId}
               options={customers.map((c) => ({ value: c.id, label: c.name }))}
               placeholder={t("workshopDaily.selectCustomer")}
-              quickAddTitle="إضافة عميل جديد"
+              quickAddTitle={t("ui.addANewCustomer")}
               quickAddFields={[
-                { key: "name", label: "اسم العميل", required: true, colSpan: 2 },
-                { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
-                { key: "email", label: "البريد الإلكتروني", type: "email", colSpan: 1 },
-                { key: "address", label: "العنوان", colSpan: 2 },
+                { key: "name", label: t("ui.customerName"), required: true, colSpan: 2 },
+                { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
+                { key: "email", label: t("ui.email"), type: "email", colSpan: 1 },
+                { key: "address", label: t("ui.address"), colSpan: 2 },
               ]}
               quickAddEndpoint="/api/customers"
               notifyEntities={["customers"]}
               onQuickAddSuccess={(item) => {
                 setCustomers((prev) => (prev.some((c) => c.id === item.id) ? prev : [...prev, item]));
                 setCustomerId(item.id);
-                toastSuccess("تمت إضافة العميل بنجاح");
+                toastSuccess(t("ui.theCustomerWasAdded"));
               }}
             />
           )}
@@ -994,20 +994,20 @@ export default function WorkshopDailyPage() {
               onChange={setCategoryId}
               options={categories.map((c) => ({ value: c.id, label: c.name }))}
               placeholder={t("workshopDaily.noCategory")}
-              quickAddTitle="إضافة تصنيف مصروفات جديد"
+              quickAddTitle={t("ui.addANewExpenseCategory_2")}
               quickAddFields={[
-                { key: "name", label: "اسم التصنيف", required: true, colSpan: 2 },
+                { key: "name", label: t("ui.categoryName"), required: true, colSpan: 2 },
               ]}
               quickAddEndpoint="/api/workshop-daily/categories"
               onQuickAddSuccess={(item) => {
                 setData((prev) => (prev ? { ...prev, categories: [...(prev.categories ?? []), item] } : prev));
                 setCategoryId(item.id);
-                toastSuccess("تمت إضافة التصنيف بنجاح");
+                toastSuccess(t("ui.theCategoryWasAdded"));
               }}
             />
           )}
           <div className="space-y-1.5">
-            <label className="mb-1 block text-sm font-medium">{t("workshopDaily.amount")} (ج.م)</label>
+            <label className="mb-1 block text-sm font-medium">{t("ui.p1Egp_11", { p1: t("workshopDaily.amount") })}</label>
             <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} dir="ltr" placeholder="200" className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div className="space-y-1.5">

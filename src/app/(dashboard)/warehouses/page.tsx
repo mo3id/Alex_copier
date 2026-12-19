@@ -237,8 +237,8 @@ export default function WarehousesPage() {
   const handleToggleArchive = async (warehouse: Warehouse) => {
     const nextActive = warehouse.isActive === false;
     const msg = nextActive
-      ? `استعادة المستودع «${warehouse.name}» ليكون نشطًا في القوائم؟`
-      : `أرشفة المستودع «${warehouse.name}»؟ سيختفي من القوائم المنسدلة مع بقاء سجل الحركات والأرصدة.`;
+      ? t("ui.restoreTheWarehouseP1So", { p1: warehouse.name })
+      : t("ui.archiveTheWarehouseP1It", { p1: warehouse.name });
     if (!(await confirmAction({ message: msg }))) return;
     const res = await fetch(`/api/warehouses/${warehouse.id}`, {
       method: "PATCH",
@@ -252,7 +252,7 @@ export default function WarehousesPage() {
     }
     refresh();
     notifyDataChanged(["warehouses", "inventory"]);
-    toastSuccess(nextActive ? "تمت استعادة المستودع" : "تمت أرشفة المستودع");
+    toastSuccess(nextActive ? t("ui.theWarehouseWasRestored") : t("ui.theWarehouseWasArchived"));
   };
 
   return (
@@ -334,11 +334,11 @@ export default function WarehousesPage() {
               id="warehouse-name"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="اسم المستودع"
+              placeholder={t("ui.warehouseName")}
               className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             />
-            <p className="text-[11px] text-slate-500">اسم الشركة هو الاسم الافتراضي، وتقدر تغيّره عشان تفرّق بين مستودعين في نفس الشركة.</p>
+            <p className="text-[11px] text-slate-500">{t("ui.theCompanyNameIsThe")}</p>
           </div>
           <div className="flex items-end gap-2 pb-1">
             <input
@@ -480,14 +480,14 @@ export default function WarehousesPage() {
             />
           </div>
           <select
-            aria-label="حالة المستودع"
+            aria-label={t("ui.warehouseStatus")}
             value={archiveFilter}
             onChange={(e) => { setArchiveFilter(e.target.value as "active" | "archived" | "all"); setPage(1); }}
             className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-slate-700"
           >
-            <option value="active">النشطة</option>
-            <option value="archived">المؤرشفة</option>
-            <option value="all">الكل</option>
+            <option value="active">{t("ui.active_2")}</option>
+            <option value="archived">{t("ui.archived_2")}</option>
+            <option value="all">{t("ui.all")}</option>
           </select>
           {hasActiveFilters && (
             <button
@@ -531,7 +531,7 @@ export default function WarehousesPage() {
                       {warehouse.name}
                       {warehouse.isActive === false && (
                         <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                          مؤرشف
+                          {t("ui.archived_3")}
                         </span>
                       )}
                     </td>
@@ -563,9 +563,9 @@ export default function WarehousesPage() {
                           className="text-amber-600 hover:text-amber-800 text-sm"
                         >
                           {warehouse.isActive === false ? (
-                            <><ArchiveRestore size={14} className="inline-block me-1" />استعادة</>
+                            <><ArchiveRestore size={14} className="inline-block me-1" />{t("ui.restore")}</>
                           ) : (
-                            <><Archive size={14} className="inline-block me-1" />أرشفة</>
+                            <><Archive size={14} className="inline-block me-1" />{t("ui.archive_2")}</>
                           )}
                         </button>
                         <button

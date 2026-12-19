@@ -145,7 +145,7 @@ export default function AttendancePage() {
       return;
     }
     if (formData.notes.trim().length < 3) {
-      setFormError("سبب التعديل اليدوي مطلوب — اكتب ليه بتعدّل الحضور");
+      setFormError(t("ui.theManualEditReasonIs"));
       return;
     }
 
@@ -380,8 +380,8 @@ export default function AttendancePage() {
                         // computed, and the column used to say "on time" —
                         // the opposite of the badge beside it. Say what is
                         // true: late, minutes not calculated.
-                        <span className="text-amber-700 text-xs font-medium whitespace-nowrap" title="الحالة متأخر، ودقائق التأخير لم تُحسب على هذا السجل">
-                          متأخر (الدقائق غير محسوبة)
+                        <span className="text-amber-700 text-xs font-medium whitespace-nowrap" title={t("ui.theStatusIsLateAnd")}>
+                          {t("ui.lateTheMinutesWereNot")}
                         </span>
                       ) : (
                         <span className="text-emerald-600 text-xs font-medium whitespace-nowrap">{t("hr.attendance.onTime")}</span>
@@ -390,8 +390,8 @@ export default function AttendancePage() {
                     <td className="p-3">
                       {getStatusBadge(rec.status)}
                       {rec.isManual && (
-                        <span className="mt-1 block text-[11px] font-medium text-sky-700" title={rec.notes || "تعديل يدوي بدون سبب مسجل"}>
-                          تعديل يدوي{rec.notes ? `: ${rec.notes}` : ""}
+                        <span className="mt-1 block text-[11px] font-medium text-sky-700" title={rec.notes || t("ui.aManualEditWithNo")}>
+                          {t("ui.manualEditP1", { p1: rec.notes ? `: ${rec.notes}` : "" })}
                         </span>
                       )}
                     </td>
@@ -513,10 +513,10 @@ export default function AttendancePage() {
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
-                placeholder="مثال: البصمة ما اشتغلتش، اتحسب بإذن المدير"
+                placeholder={t("ui.exampleTheClockInDid")}
                 required
               />
-              <p className="mt-1 text-[11px] text-gray-500">السبب مطلوب — هو اللي بيفسّر التعديل اليدوي في سجل التحضير.</p>
+              <p className="mt-1 text-[11px] text-gray-500">{t("ui.theReasonIsRequiredIt")}</p>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-gray-200">
