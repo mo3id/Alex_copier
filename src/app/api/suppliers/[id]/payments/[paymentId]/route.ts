@@ -1,4 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { softDeleteTreasuryTransaction } from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
@@ -157,7 +158,31 @@ async function DELETE__raw(
       );
     }
 
+    const reason = (await (async () => {
+      const body = await _request.json().catch(() => ({}));
+      return typeof (body as { reason?: string })?.reason === "string" ? (body as { reason: string }).reason : "";
+    })());
+
     await auditTransaction(async (tx) => {
+      // The payment, its voucher and its entry are one movement. Deleting the
+      // row alone left the cash out of the treasury and the entry in the books,
+      // which is the worst of both: the books say money left and the treasury
+      // says it did not.
+      const linked = await tx.treasuryTransaction.findFirst({
+        where: { supplierPaymentId: paymentId, isDeleted: false },
+        select: { id: true },
+      });
+      if (linked) {
+        await softDeleteTreasuryTransaction(
+          tx,
+          linked.id,
+          (actor as { id?: string }).id ?? "",
+          reason || `حذف دفعة المورد ${payment.amount}`,
+        );
+      }
+      await tx.journalEntry.deleteMany({
+        where: { referenceType: "SUPPLIER_PAYMENT", referenceId: paymentId },
+      });
       await tx.supplierPayment.delete({ where: { id: paymentId } });
 
       if (payment.purchaseOrderId) {
