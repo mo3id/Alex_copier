@@ -184,10 +184,33 @@ async function persistErrorReport(body: ApiErrorBody, path: string, action: stri
  * Wrap a Next.js route handler so an unexpected exception becomes a clean
  * bilingual error instead of Next's generic HTML 500 page.
  */
+/** A 400 response when the request body is not JSON, or null when it is fine. */
+async function malformedJsonBody(request: Request | undefined): Promise<NextResponse | null> {
+  if (!request || typeof request.clone !== "function") return null;
+  const method = (request.method || "").toUpperCase();
+  if (method !== "POST" && method !== "PUT" && method !== "PATCH") return null;
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.includes("json")) return null;
+  const raw = await request.clone().text();
+  if (!raw.trim()) return null;
+  try {
+    JSON.parse(raw);
+    return null;
+  } catch {
+    return NextResponse.json(buildApiError("INVALID_JSON"), { status: 400 });
+  }
+}
+
 export function withApiErrors<Args extends unknown[]>(
   handler: (...args: Args) => Promise<Response> | Response,
 ): (...args: Args) => Promise<Response> {
   return async (...args: Args) => {
+    // A body that is not JSON at all is the caller's mistake, so it deserves a
+    // 400 with an Arabic message — not the route's own catch-all turning it into
+    // «تعذرت الإضافة» 500 and an error report. Checked here, before the handler
+    // runs, so every route gets the same answer without repeating the check.
+    const malformed = await malformedJsonBody(args[0] as Request | undefined);
+    if (malformed) return malformed;
     try {
       // Every API request runs inside an audit store, so the guard can stamp the
       // actor and every write below it is attributed without threading it down.

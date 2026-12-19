@@ -187,6 +187,10 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   DRAFT_CANNOT_BE_PAID: { ar: "أمر الشراء بحالة مسودة لا يمكن تسجيل دفعة نقدية عليه — اختر «تم الاستلام» أو غيّر طريقة الدفع إلى آجل.", en: "Draft purchase orders cannot record a cash payment.", status: 400 },
   NO_COMPANY_TREASURY: { ar: "الشركة لا تحتوي على خزينة نشطة — أنشئ خزينة للشركة أولاً.", en: "This company has no active treasury. Create one first.", status: 400 },
 
+  // A body the server could not parse is the caller's mistake, not a server
+  // fault: 400 keeps it out of the error reports and out of the 500 alerts.
+  INVALID_JSON: { ar: "صيغة الطلب غير سليمة، فمفيش حاجة اتسجلت. أعد تحميل الصفحة وجرب تاني.", en: "The request body is not valid JSON, so nothing was saved. Reload the page and try again.", status: 400 },
+
   // ---- Generic CRUD messages used by many routes ----
   CREATE_FAILED: { ar: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", en: "Could not create the record. Nothing was saved.", status: 500 },
   UPDATE_FAILED: { ar: "تعذر التعديل. لم يتم حفظ أي تغييرات.", en: "Could not update the record. No changes were saved.", status: 500 },

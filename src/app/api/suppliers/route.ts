@@ -2,7 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
-import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { companyScopeFilter, canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(request?: Request) {
   try {
@@ -122,6 +122,12 @@ async function POST__raw(request: Request) {
 
     if (!name || !companyId) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+    }
+
+    // The company has to be one the actor may work in. Without this a company
+    // manager could create a supplier inside another company by sending its id.
+    if (!canViewCompanyReport(actor, companyId)) {
+      return NextResponse.json({ error: "مش ممكن تضيف مورد لشركة مش تابعة لك", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });

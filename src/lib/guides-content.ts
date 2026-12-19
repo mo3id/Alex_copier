@@ -35,6 +35,462 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     empty: "لا توجد نتيجة مطابقة. جرّب كلمة أخرى.",
     sections: [
       {
+        id: "employees",
+        category: "الموارد البشرية",
+        title: "الموظفون — الأساسي والبصمة والحالة",
+        summary:
+          "شاشة الموظفين هي أصل كل حساب رواتب: الأساسي والبدلات ورقم البصمة وحالة التعيين. أي خطأ هنا بيظهر في كل كشف راتب بعد كده، والحساب مربوط بمستخدم حتى يدخل النظام.",
+        screens: ["الموظفون", "كشوف الرواتب", "التحضير والبصمة"],
+        steps: [
+          "افتح «الموظفون» واضغط «إضافة موظف».",
+          "اكتب الكود بالشكل EMP-001 والاسم وتاريخ التعيين والأساسي.",
+          "اربط الموظف بحساب مستخدم من شاشة المستخدمين.",
+          "راجع الأساسي قبل كل كشف — التعديل بعده يحتاج إعادة احتساب.",
+        ],
+        effects: [
+          "الأساسي بيدخل كشف الرواتب تلقائياً كل شهر.",
+          "الموظف غير النشط لا يدخل الكشوف الجديدة.",
+        ],
+        note: "كود الموظف له شكل واحد EMP-001؛ الأكواد بأشكال مختلفة بتعمل سجلات مكرّرة.",
+      },
+      {
+        id: "attendance",
+        category: "الموارد البشرية",
+        title: "التحضير والبصمة — الحضور والانصراف",
+        summary:
+          "سجلات الحضور هي مصدر خصم الغياب والتأخير في كشف الرواتب. اليوم بلا بصمة يعني غياب، والتأخير بيتحسب على أساس مواعيد الشيفت.",
+        screens: ["التحضير والبصمة", "كشوف الرواتب"],
+        steps: [
+          "افتح «التحضير والبصمة» واختار الشهر والشركة.",
+          "راجع الأيام بلا بصمة قبل إغلاق الشهر.",
+          "صحّح السجل بقيد يدوي بسبب مكتوب لو الموظف كان حاضراً.",
+          "أعد احتساب الكشف بعد التصحيح.",
+        ],
+        effects: [
+          "الغياب والتأخير بيظهروا في عمودهم في كشف الرواتب وبيخصموا من الصافي.",
+          "التصحيح بعد الاحتساب يحتاج إعادة احتساب حتى يظهر أثره.",
+        ],
+      },
+      {
+        id: "leaves",
+        category: "الموارد البشرية",
+        title: "الإجازات والاستئذانات — الرصيد والموافقة",
+        summary:
+          "كل إجازة بتتسجل على رصيد الموظف: سنوية أو مرضية أو اضطرارية. الموافقة بتخصم من الرصيد، والرفض ما بيغيّرش حاجة، والإجازة غير المعتمدة مش إجازة.",
+        screens: ["الإجازات والاستئذانات", "الموظفون"],
+        steps: [
+          "افتح «الإجازات والاستئذانات» واضغط «إضافة».",
+          "اختار الموظف ونوع الإجازة ومن تاريخ إلى تاريخ.",
+          "اعتمد الطلب بعد المراجعة.",
+          "راجع رصيد الموظف بعد الاعتماد.",
+        ],
+        effects: [
+          "الاعتماد بيخصم الأيام من رصيد الإجازات.",
+          "الإجازة المعتمدة بتظهر في سجل الموظف.",
+        ],
+      },
+      {
+        id: "expenses",
+        category: "المالية والخزينة",
+        title: "المصروفات — من الطلب لحد الصرف",
+        summary:
+          "المصروف بيتسجل بتصنيفه ومبلغه، ولما بيتصرف بيتسجل صرف من الخزينة بقيده. التصنيف هو اللي بيخلّي تقرير المصروفات مفيداً، فمصروف بلا تصنيف بيضيع في الإجمالي.",
+        screens: ["المصروفات", "الخزينة ← صرف نقدية"],
+        steps: [
+          "افتح «المصروفات» واضغط «إضافة مصروف».",
+          "اختار التصنيف واكتب المبلغ والتاريخ والبيان.",
+          "سجّل الصرف من الخزينة لو المبلغ خرج فعلاً.",
+          "راجع تقرير المصروفات حسب التصنيف آخر الشهر.",
+        ],
+        effects: [
+          "المصروف بيدخل على حسابه في الدليل وبيقلل الربح.",
+          "الصرف من الخزينة بيقلل رصيدها وبيترحّل قيده.",
+        ],
+      },
+      {
+        id: "settlements",
+        category: "المالية والخزينة",
+        title: "التسويات — مطابقة الخزينة مع الدفتر",
+        summary:
+          "التسوية بتطابق رصيد الخزينة الفعلي مع اللي في الدفتر. لما يختلفوا، التسوية بتسجل الفرق بقيده بسبب مكتوب، والتحقق منها بيمنع تعديلها بعد كده.",
+        screens: ["التسويات", "الخزينة"],
+        steps: [
+          "افتح «التسويات» واضغط «إضافة تسوية».",
+          "اختار الخزينة واكتب الرصيد الفعلي والتاريخ والسبب.",
+          "راجع الفرق اللي النظام بيحسبه قبل الحفظ.",
+          "اضغط «تحقق» بعد المراجعة — التحقق يقفل التسوية.",
+        ],
+        effects: [
+          "الفرق بيتسجل قيداً على حساب التسويات، فرصيد الخزينة يتطابق مع الفعلي.",
+          "التسوية المتحققة لا تُعدّل؛ لإلغائها يُلغى التحقق أولاً.",
+        ],
+      },
+      {
+        id: "users",
+        category: "الإدارة",
+        title: "المستخدمون — الحساب والدور والصلاحيات",
+        summary:
+          "المستخدم هو من يدخل النظام، ودوره هو ما يحدد صفحاته وأزراره. كل مستخدم لازم يكون له دور واضح، والحساب الموقوف لا يدخل. وعلى نفس الشاشة مفاتيح النظام العامة (الإشعارات، المهام الخلفية، ونسبة الضريبة الافتراضية).",
+        screens: ["المستخدمون", "الأدوار والصلاحيات"],
+        steps: [
+          "افتح «المستخدمون» واضغط «إضافة مستخدم».",
+          "اكتب الاسم والتليفون وكلمة المرور واختار الدور والشركة.",
+          "لتغيير صلاحيات دور كامل: «الأدوار والصلاحيات» ثم احفظ.",
+          "لإيقاف حساب: زر التعطيل بدل الحذف — الحذف بيمسح أثره في السجل.",
+        ],
+        effects: [
+          "الدور بيحدد الصفحات والأزرار المتاحة للمستخدم فوراً بعد الحفظ.",
+          "المستخدم الموقوف لا يستطيع الدخول ولا يفقد سجله.",
+        ],
+        note: "نسبة الضريبة الافتراضية هنا واحدة لكل الشركات، بخلاف إعدادات الرواتب التي لكل شركة على حدة.",
+      },
+      {
+        id: "warehouses",
+        category: "المشتريات والمخزون",
+        title: "المستودعات — أين توجد الكمية",
+        summary:
+          "المستودع هو المكان اللي الكمية بتتحفظ فيه. الرصيد بيتحسب لكل منتج في كل مستودع، فصنف موجود في مستودعين بيظهر كسطرين — والتحويل بينهم حركة لا بيع.",
+        screens: ["المستودعات", "المخزون"],
+        steps: [
+          "افتح «المستودعات» واضغط «إضافة مستودع».",
+          "اكتب الاسم والفرع، وحدّد المستودع الرئيسي لو واحد فقط.",
+          "سجّل تحويل الكميات بين المستودعات من شاشة المخزون.",
+          "راجع أرصدة المخزون لكل مستودع آخر الشهر.",
+        ],
+        effects: [
+          "التحويل بين المستودعات بينقل الكمية ولا يغيّر إجمالي المخزون.",
+          "البيع من مستودع بيقلل كميته هو، لا كميات باقي المستودعات.",
+        ],
+      },
+      {
+        id: "products",
+        category: "المشتريات والمخزون",
+        title: "المنتجات وقطع الغيار — الصنف وسعره",
+        summary:
+          "الصنف هو ما يُباع ويُشترى: كود واسم وسعر شراء وسعر بيع وحد أدنى للكمية. الأسعار هنا هي الافتراضية، وأي سعر مختلف على فاتورة بيتسجل على الفاتورة نفسها.",
+        screens: ["المنتجات وقطع الغيار", "المخزون", "المبيعات"],
+        steps: [
+          "افتح «المنتجات وقطع الغيار» واضغط «إضافة منتج».",
+          "اكتب الكود والاسم والوحدة وسعري الشراء والبيع.",
+          "حدّد حد الطلب الأدنى لو الصنف بيتحرك بسرعة.",
+          "راجع قائمة الأصناف تحت الحد الأدنى قبل الشراء.",
+        ],
+        effects: [
+          "سعر البيع الافتراضي بيتحط في الفاتورة الجديدة، ويمكن تعديله لكل فاتورة.",
+          "حركة الصنف بتظهر في كارت الصنف: شراء، بيع، مرتجع، تسوية.",
+        ],
+      },
+      {
+        id: "trade-ins",
+        category: "المبيعات والعملاء",
+        title: "منتجات الاستبدال — ماكينات تدخل بدل الفلوس",
+        summary:
+          "الاستبدال معناه عميل بيسلّم ماكينة قديمة وبيخصم ثمنها من فاتورة جديدة. الماكينة الداخلة بتتسجل كمنتج استبدال بقيمتها، والفرق هو اللي بيتحصّل.",
+        screens: ["منتجات الاستبدال", "المبيعات ← فاتورة استبدال"],
+        steps: [
+          "افتح «منتجات الاستبدال» واضغط «إضافة».",
+          "سجّل الماكينة الداخلة والعميل وقيمة التقييم.",
+          "اعمل فاتورة استبدال من «المبيعات» واختار الماكينة.",
+          "راجع أن الفاتورة بتظهر بقيمة الاستبدال والفرق المطلوب.",
+        ],
+        effects: [
+          "قيمة الاستبدال بتخصم من إجمالي الفاتورة، والتحصيل بيكون على الفرق.",
+          "الماكينة الداخلة بتدخل المخزون كمنتج استبدال بقيمتها.",
+        ],
+      },
+      {
+        id: "workshop",
+        category: "الصيانة",
+        title: "الورشة — قطع الغيار الخارجة والداخلة",
+        summary:
+          "الورشة بتسجل حركة قطع الغيار: خروج قطعة لجهاز، وبيع قطعة، ومرتجع. كل حركة بتخصم من المخزون أو تضيف له، والبيان بيقول القطعة رايحة فين.",
+        screens: ["الورشة", "المخزون"],
+        steps: [
+          "افتح «الورشة» واضغط «إضافة حركة».",
+          "اختار القطعة والكمية والجهاز أو العميل.",
+          "اكتب البيان: إصلاح، بيع، أو مرتجع.",
+          "راجع رصيد القطعة بعد الحركة.",
+        ],
+        effects: [
+          "خروج القطعة بيقلل رصيد المخزون فوراً.",
+          "الحركة بتظهر في بيان حركة قطع غيار الورشة.",
+        ],
+      },
+      {
+        id: "treasury-receipt",
+        category: "المالية والخزينة",
+        title: "استلام نقدية — الفلوس الداخلة",
+        summary:
+          "سند الاستلام هو إثبات دخول فلوس الخزينة. لازم يتحدد مصدره: تحصيل من عميل، أو إيداع من المالك، أو غير ذلك — لأن المصدر هو اللي بيحدد القيد والحساب.",
+        screens: ["الخزينة ← استلام نقدية", "الخزينة"],
+        steps: [
+          "افتح «الخزينة» واضغط «استلام نقدية».",
+          "اختار الخزينة والمبلغ والتاريخ ومصدر التحصيل.",
+          "لو التحصيل من عميل، اختار العميل والفاتورة.",
+          "احفظ وراجع رصيد الخزينة وكشف العميل.",
+        ],
+        effects: [
+          "رصيد الخزينة بيزيد بالمبلغ فوراً.",
+          "تحصيل العميل بيقلل مديونيته، والإيداع من المالك بيترحّل على حساب رأس المال.",
+        ],
+      },
+      {
+        id: "error-reports",
+        category: "الإدارة",
+        title: "بلاغات الأخطاء — ما أرسله المستخدمون",
+        summary:
+          "لما عملية تفشل، المستخدم يقدر يبعت بلاغ من نافذة تفاصيل الخطأ. البلاغ بيوصل هنا بالكود والصفحة ووقت الحدوث وتفاصيل تقنية، ومن هنا بيتحوّل لشغل إصلاح.",
+        screens: ["بلاغات الأخطاء"],
+        steps: [
+          "افتح «بلاغات الأخطاء» واختار «جديدة».",
+          "افتح البلاغ لتشوف الكود والصفحة ورقم الطلب والتفاصيل.",
+          "بعد الإصلاح اضغط «تم الحل».",
+          "راجع تبويب «تم حلها» للتأكد أن لا شيء قديم عالق.",
+        ],
+        effects: [
+          "البلاغ المحلول بيخرج من «جديدة» ويفضل في السجل.",
+          "إعادة الفتح ترجّعه للقائمة لو المشكلة رجعت.",
+        ],
+      },
+      {
+        id: "inventory-settings",
+        category: "المشتريات والمخزون",
+        title: "إعدادات المخزون — طريقة التقييم والتنبيهات",
+        summary:
+          "هنا تُضبط قواعد المخزون: طريقة التقييم، وسماح البيع بالسالب، وحدود التنبيه. تغيير هذه القواعد يغيّر أرقام المخزون في التقارير، فتُضبط مرة وتُراجع عند الحاجة فقط.",
+        screens: ["إعدادات المخزون", "المخزون"],
+        steps: [
+          "افتح «إعدادات المخزون» واختار الشركة.",
+          "اضبط سماح البيع بدون رصيد حسب سياستك.",
+          "حدّد طريقة التقييم المعتمدة.",
+          "احفظ ثم راجع تقرير المخزون للتأكد من الأثر.",
+        ],
+        effects: [
+          "السماح بالبيع بالسالب يجعل رصيد الصنف يظهر سالباً بدل رفض البيع.",
+          "تغيير طريقة التقييم يغيّر قيمة المخزون في التقارير اللاحقة.",
+        ],
+        note: "لا تُغيّر الإعدادات في منتصف الشهر: قارن التقارير قبل وبعد.",
+      },
+      {
+        id: "workshop-daily",
+        category: "الصيانة",
+        title: "يومية الورشة — عمل اليوم",
+        summary:
+          "يومية الورشة بتسجل شغل كل يوم: مين اشتغل على إيه وكم استغرق. هي سجل تشغيلي للورشة، وتقريرها بيوريك أين الوقت بيضيع.",
+        screens: ["يومية الورشة"],
+        steps: [
+          "افتح «يومية الورشة» واضغط «إضافة يومية».",
+          "اختار التاريخ والفني والجهاز أو الطلب.",
+          "اكتب العمل اللي تم والملاحظات.",
+          "راجع اليومية آخر اليوم قبل إغلاقه.",
+        ],
+        effects: [
+          "اليومية بتظهر في تقرير الورشة وتُستخدم في متابعة الإنتاجية.",
+          "ربط اليومية بطلب خدمة بيفضل ظاهر في الطلب.",
+        ],
+      },
+      {
+        id: "hr-dashboard",
+        category: "الموارد البشرية",
+        title: "لوحة الموارد البشرية — نظرة الشهر",
+        summary:
+          "اللوحة بتجمع أرقام الشهر في مكان واحد: الموظفون النشطون، الحضور، الإجازات، وآخر كشف رواتب. هي نقطة البداية قبل فتح الكشوف، لأنها بتوريك إن كان في شيء ناقص.",
+        screens: ["لوحة الموارد البشرية"],
+        steps: [
+          "افتح «لوحة الموارد البشرية» واختار الشهر.",
+          "راجع عدد الموظفين النشطين والحضور.",
+          "لو في كشف غير محسوب، افتح «كشوف الرواتب» وابدأ الاحتساب.",
+          "راجع الإجازات المعلقة قبل إغلاق الشهر.",
+        ],
+        effects: [
+          "الأرقام هنا مجمّعة من نفس مصادر الشاشات التفصيلية.",
+          "أي نقص هنا معناه نقص في الشاشة التفصيلية المقابلة.",
+        ],
+      },
+      {
+        id: "hr-departments",
+        category: "الموارد البشرية",
+        title: "الأقسام والمسميات — الهيكل التنظيمي",
+        summary:
+          "الأقسام والمسميات هي هيكل الشركة: كل موظف له قسم ومسمى. الهيكل بيفيد في كشف خاص بقسم معيّن وفي تقارير الموارد البشرية.",
+        screens: ["الأقسام والمسميات", "الموظفون"],
+        steps: [
+          "افتح «الأقسام والمسميات» واضغط «إضافة قسم» أو «إضافة مسمى».",
+          "اكتب الكود والاسم بالعربي والإنجليزي.",
+          "اربط الموظفين بالأقسام من شاشة الموظفين.",
+          "راجع عدد الموظفين في كل قسم.",
+        ],
+        effects: [
+          "كشف الرواتب يقدر يتحسب لقسم كامل بدل موظف واحد.",
+          "حذف قسم مرتبط بموظفين مرفوض حتى يُنقلوا.",
+        ],
+      },
+      {
+        id: "treasury-payment",
+        category: "المالية والخزينة",
+        title: "صرف نقدية — الفلوس الخارجة",
+        summary:
+          "سند الصرف هو إثبات خروج فلوس من الخزينة. لازم يتحدد نوع الصرف: لمورد، لمصروف، لموظف، أو للمالك — لأن النوع هو اللي بيحدد الحساب والقيد.",
+        screens: ["الخزينة ← صرف نقدية", "الخزينة"],
+        steps: [
+          "افتح «الخزينة» واضغط «صرف نقدية».",
+          "اختار الخزينة والمبلغ والتاريخ ونوع الصرف.",
+          "اختار الطرف: المورد أو الموظف أو المصروف.",
+          "احفظ وراجع رصيد الخزينة.",
+        ],
+        effects: [
+          "رصيد الخزينة بيقل بالمبلغ فوراً.",
+          "لو الرصيد لا يكفي، النظام يحذّرك أن الرصيد هيبقى سالباً ويطلب سبباً — وده تحذير مش رفض.",
+        ],
+      },
+      {
+        id: "customer-tests",
+        category: "الصيانة",
+        title: "اختبارات العملاء — العدادات والنتيجة",
+        summary:
+          "الاختبار هو تسجيل حالة الماكينة عند العميل: العدادات، والإصلاح، وقطع الغيار المستخدمة. من الاختبار بتتحدّث عدادات الماكينة وبيتحدد شغل الصيانة اللي تم.",
+        screens: ["اختبارات العملاء", "الماكينات"],
+        steps: [
+          "افتح «اختبارات العملاء» واضغط «إضافة اختبار».",
+          "اختار العميل والماكينة واكتب العدادات.",
+          "سجّل الإصلاح وقطع الغيار المستخدمة.",
+          "احفظ وراجع عداد الماكينة في كارت الماكينة.",
+        ],
+        effects: [
+          "قراءة العداد في الاختبار بتحدّث عداد الماكينة.",
+          "قطعة الغيار المستخدمة بتخصم من المخزون.",
+        ],
+      },
+      {
+        id: "roles",
+        category: "الإدارة",
+        title: "الأدوار والصلاحيات — من يرى ماذا",
+        summary:
+          "كل دور بيحدد الصفحات والأزرار اللي صاحبه يقدر يستخدمها. الشاشة بتعرض المصفوفة كاملة، والتعديل بيسري فوراً على كل مستخدمي الدور — فالتغيير هنا خطير ويحتاج مراجعة.",
+        screens: ["الأدوار والصلاحيات", "المستخدمون"],
+        steps: [
+          "افتح «الأدوار والصلاحيات» واختار الدور.",
+          "فعّل أو عطّل الصفحات المطلوبة.",
+          "حدّد الأزرار داخل كل صفحة (عرض، إضافة، تعديل، حذف).",
+          "احفظ ثم اختبر بحساب من نفس الدور.",
+        ],
+        effects: [
+          "الحفظ بيسري على كل مستخدمي الدور فوراً.",
+          "الدور المحمي «المدير العام» لا يمكن تقييده.",
+        ],
+        note: "قبل أي تعديل: اعرف مين في هذا الدور — التغيير بيأثر عليهم كلهم مرة واحدة.",
+      },
+      {
+        id: "guides-page",
+        category: "الإدارة",
+        title: "الشروحات — كيف تستخدم النظام",
+        summary:
+          "هذه الصفحة نفسها: دليل عملي لكل عملية، من أين تبدأ وأين تظهر وما الذي تتأثر به. زر «شرح الصفحة» في أي شاشة يفتح شرحها من هنا، فالمصدر واحد ولا يتعارض.",
+        screens: ["الشروحات", "كل صفحة ← شرح الصفحة"],
+        steps: [
+          "افتح «الشروحات» وابحث باسم العملية أو بالكلمة المفتاحية.",
+          "اختار التصنيف (مبيعات، خزينة، موارد بشرية...).",
+          "اقرأ «كيف تتعمل» ثم «أين تُسجَّل وما الذي تتأثر به».",
+          "ارجع للشاشة نفسها واضغط «شرح الصفحة» للوصول السريع.",
+        ],
+        effects: [
+          "أي تحديث للشرح هنا بيظهر فوراً في زر «شرح الصفحة».",
+          "لا يوجد شرح مكرر في مكانين.",
+        ],
+      },
+      {
+        id: "dashboard",
+        category: "الإدارة",
+        title: "لوحة التحكم — صورة اليوم",
+        summary:
+          "لوحة التحكم بتجمع أهم الأرقام في مكان واحد: حركة البيع، مديونية العملاء، تنبيهات الخزينة والعقود. هي نقطة البداية كل صباح، وكل رقم فيها قابل للنقر للوصول لتفاصيله.",
+        screens: ["لوحة التحكم"],
+        steps: [
+          "افتح لوحة التحكم واختار الفترة (اليوم، الشهر، آخر ٣٠ يوماً).",
+          "راجع التنبيهات المرتبة بقيمة الفلوس أولاً — الخزائن السالبة والعقود المنتهية.",
+          "اضغط على أي رقم للوصول للشاشة التفصيلية.",
+          "لو ظهر تحذير بفرق بين بطاقة العميل والدفتر، افتح كشف الحساب للمراجعة.",
+        ],
+        effects: [
+          "كل رقم هنا مجمّع من شاشاته التفصيلية، ولا يُدخل يدوياً.",
+          "التنبيهات بتختفي تلقائياً بعد معالجة سببها.",
+        ],
+      },
+      {
+        id: "machines",
+        category: "المبيعات والعملاء",
+        title: "الماكينات — العدادات والملكية",
+        summary:
+          "شاشة الماكينات فيها كل ماكينة بعميلها وعدادها: قراءة العداد هي أساس فاتورة الصيانة والتأجير، والنظام بيرفض أي قراءة أقل من اللي قبلها إلا لو العداد اتصفّر. الملكية بتتغيّر ببيع أو استبدال، وكل تغيير ملكية بيتسجل بتاريخه.",
+        screens: ["الماكينات", "كارت الماكينة ← العدادات"],
+        steps: [
+          "افتح «الماكينات» وابحث بالرقم التسلسلي أو باسم العميل.",
+          "من كارت الماكينة اضغط «إدخال عداد» واكتب القراءة الحالية.",
+          "لو القراءة أقل من السابقة، النظام يرفضها ويطلب تأكيد إعادة التصفير.",
+          "لنقل الملكية: «تغيير الملكية» واختار العميل الجديد والتاريخ.",
+        ],
+        effects: [
+          "قراءة العداد بتتسجل في سجل عدادات الماكينة، ومنها بتتحسب فروق الاستخدام.",
+          "تغيير الملكية بيتسجل في سجل ملكية الماكينة ولا يمسح المالك القديم.",
+        ],
+        note: "لا تُدخل قراءة تقديرية لتعديل رقم: عدّل القراءة الخاطئة بسبب مكتوب، فالعداد هو مستند المحاسبة.",
+      },
+      {
+        id: "contracts",
+        category: "المبيعات والعملاء",
+        title: "العقود — المدة والقيمة والتجديد",
+        summary:
+          "العقد بيربط العميل بماكينة أو خدمة لمدة محددة بقيمة متفق عليها. النظام بينبهك قبل انتهاء العقد بـ ٣٠ يوماً، والعقود المنتهية ولسه نشطة بتظهر في التنبيهات لحد ما تتجدد أو تتقفل.",
+        screens: ["العقود", "لوحة التحكم ← التنبيهات"],
+        steps: [
+          "افتح «العقود» واضغط «إضافة عقد».",
+          "اختار العميل والماكينة، واكتب تاريخ البداية والمدة والقيمة.",
+          "راجع تنبيهات «عقود تنتهي خلال ٣٠ يوماً» من لوحة التحكم أسبوعياً.",
+          "للتجديد: افتح العقد وعدّل تاريخ النهاية والقيمة بدل إنشاء عقد جديد.",
+        ],
+        effects: [
+          "قيمة العقد تظهر في تقرير ربحية العقود، ولازم تكون مكتوبة وإلا التقرير يطلع صفر.",
+          "تجديد العقد بيحدّث تاريخ النهاية ويخرجه من قائمة المنتهية.",
+        ],
+        note: "العقد بلا قيمة بيخلّي تقرير الربحية أصفاراً — اكتب القيمة وقت الإنشاء.",
+      },
+      {
+        id: "service-requests",
+        category: "الصيانة",
+        title: "طلبات الخدمة — من الاتصال لحد الإغلاق",
+        summary:
+          "طلب الخدمة هو بداية أي شغل صيانة: بيتسجل باسم العميل والماكينة، بيتحوّل لمهندس، وبيتقفل بعد الزيارة. الطلب المفتوح معناه شغل لسه ما اتعملش، فلازم يفضل قدام عين المسؤول.",
+        screens: ["طلبات الخدمة", "المهندسون", "الورشة"],
+        steps: [
+          "افتح «طلبات الخدمة» واضغط «طلب جديد».",
+          "اكتب العميل والماكينة ووصف المشكلة ودرجة الاستعجال.",
+          "عيّن المهندس المسؤول من الطلب.",
+          "بعد الزيارة: سجّل ما تم وأغلق الطلب.",
+        ],
+        effects: [
+          "الطلب المغلق بيخرج من قائمة المفتوح وبيظهر في تقرير الرضا لو اتربط بتقييم.",
+          "تعيين مهندس بيظهر الطلب في قائمته.",
+        ],
+      },
+      {
+        id: "engineers",
+        category: "الصيانة",
+        title: "المهندسون — الزيارات والأداء",
+        summary:
+          "شاشة المهندسين فيها كل مهندس وحسابه: عدد الزيارات، والحلول، والمبيعات اللي عملها. الحساب مرتبط بحساب مستخدم حتى يقدر يدخل النظام ويشوف شغله.",
+        screens: ["المهندسون", "اختبارات العملاء"],
+        steps: [
+          "افتح «المهندسين» واضغط «إضافة مهندس».",
+          "اكتب الاسم والتليفون ونسبة العمولة لو موجودة.",
+          "اربطه بحساب مستخدم من شاشة المستخدمين بدور «مهندس».",
+          "راجع أداءه من تقرير أداء المهندسين.",
+        ],
+        effects: [
+          "الزيارات والمبيعات بتتحسب من الاختبارات والطلبات المسجلة باسمه.",
+          "المهندس بيدخل النظام ويشوف صفحاته المسموحة فقط.",
+        ],
+      },
+      {
         id: "stock-adjustments",
         category: "المشتريات والمخزون",
         title: "تسوية المخزون — تصحيح الكمية لأعلى أو لأسفل",
@@ -1185,6 +1641,462 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     noteLabel: "Important note",
     empty: "No match found. Try another word.",
     sections: [
+      {
+        id: "employees",
+        category: "HR",
+        title: "Employees — salary, fingerprint and status",
+        summary:
+          "The employees screen is the base of every payroll figure: basic salary, allowances, fingerprint number and employment status. A mistake here shows in every payroll sheet after it, and the record is linked to a user so the employee can sign in.",
+        screens: ["Employees", "Payroll", "Attendance"],
+        steps: [
+          "Open Employees and press Add employee.",
+          "Enter the code as EMP-001, the name, the hire date and the basic salary.",
+          "Link the employee to a user account from the users screen.",
+          "Check the basic salary before each sheet: changing it afterwards needs a recalculation.",
+        ],
+        effects: [
+          "The basic salary enters the payroll sheet automatically every month.",
+          "An inactive employee is left out of new sheets.",
+        ],
+        note: "An employee code has one shape, EMP-001; mixed shapes create duplicate records.",
+      },
+      {
+        id: "attendance",
+        category: "HR",
+        title: "Attendance — in and out",
+        summary:
+          "Attendance records are where absence and lateness deductions come from. A day with no punch is an absence, and lateness is measured against the shift.",
+        screens: ["Attendance", "Payroll"],
+        steps: [
+          "Open Attendance and pick the month and company.",
+          "Review days with no punch before closing the month.",
+          "Correct the record with a manual entry and a written reason when the employee was present.",
+          "Recalculate the sheet after the correction.",
+        ],
+        effects: [
+          "Absence and lateness appear in their own column and reduce the net.",
+          "A correction after calculation needs a recalculation to take effect.",
+        ],
+      },
+      {
+        id: "leaves",
+        category: "HR",
+        title: "Leaves — balance and approval",
+        summary:
+          "Every leave is recorded against the employee's balance: annual, sick or emergency. Approval deducts from the balance, rejection changes nothing, and an unapproved leave is not a leave.",
+        screens: ["Leaves", "Employees"],
+        steps: [
+          "Open Leaves and press Add.",
+          "Pick the employee, the leave type and the dates.",
+          "Approve the request after review.",
+          "Check the employee balance after approval.",
+        ],
+        effects: [
+          "Approval deducts the days from the leave balance.",
+          "An approved leave appears in the employee's record.",
+        ],
+      },
+      {
+        id: "expenses",
+        category: "Finance & treasury",
+        title: "Expenses — from the request to the payment",
+        summary:
+          "An expense is recorded with its category and amount, and when it is paid it is recorded as a treasury payment with its entry. The category is what makes the expense report useful, so an uncategorised expense disappears into the total.",
+        screens: ["Expenses", "Treasury → cash payment"],
+        steps: [
+          "Open Expenses and press Add expense.",
+          "Pick the category and enter the amount, the date and the description.",
+          "Record the payment from the treasury when the money actually left.",
+          "Review the expense report by category at month end.",
+        ],
+        effects: [
+          "The expense hits its account in the chart and reduces profit.",
+          "Paying from the treasury reduces its balance and posts its entry.",
+        ],
+      },
+      {
+        id: "settlements",
+        category: "Finance & treasury",
+        title: "Settlements — matching the treasury to the books",
+        summary:
+          "A settlement matches the actual treasury balance with the one in the books. When they differ it records the difference with its entry and a written reason, and verifying it locks it from further edits.",
+        screens: ["Settlements", "Treasury"],
+        steps: [
+          "Open Settlements and press Add settlement.",
+          "Pick the treasury, enter the actual balance, the date and the reason.",
+          "Review the difference the system computes before saving.",
+          "Press Verify after review: verification locks the settlement.",
+        ],
+        effects: [
+          "The difference is posted to the settlements account, so the treasury matches reality.",
+          "A verified settlement cannot be edited; unverify it first.",
+        ],
+      },
+      {
+        id: "users",
+        category: "Administration",
+        title: "Users — account, role and permissions",
+        summary:
+          "A user is who signs in, and their role is what decides their pages and buttons. Every user needs a clear role, and a disabled account cannot sign in. The same screen carries the system-wide switches: notifications, background jobs and the default VAT rate.",
+        screens: ["Users", "Roles and permissions"],
+        steps: [
+          "Open Users and press Add user.",
+          "Enter the name, phone, password, then pick the role and the company.",
+          "To change a whole role: Roles and permissions, then save.",
+          "To stop an account: disable it instead of deleting it; deleting erases its trace in the log.",
+        ],
+        effects: [
+          "The role decides the pages and buttons available right after saving.",
+          "A disabled user cannot sign in and keeps their history.",
+        ],
+        note: "The default VAT rate here is one rate for all companies, unlike payroll settings, which are per company.",
+      },
+      {
+        id: "warehouses",
+        category: "Purchases & inventory",
+        title: "Warehouses — where the quantity sits",
+        summary:
+          "A warehouse is where quantity is held. Stock is counted per product per warehouse, so one item in two warehouses shows as two lines, and a transfer between them is a movement, not a sale.",
+        screens: ["Warehouses", "Inventory"],
+        steps: [
+          "Open Warehouses and press Add warehouse.",
+          "Enter the name and branch, and mark the main one if there is only one.",
+          "Record transfers between warehouses from the inventory screen.",
+          "Review stock balances per warehouse at month end.",
+        ],
+        effects: [
+          "A transfer moves the quantity without changing total stock.",
+          "A sale from one warehouse reduces that warehouse only.",
+        ],
+      },
+      {
+        id: "products",
+        category: "Purchases & inventory",
+        title: "Products and spare parts — the item and its price",
+        summary:
+          "An item is what you buy and sell: code, name, purchase price, sale price and a minimum quantity. These prices are the defaults; a different price on an invoice is stored on that invoice.",
+        screens: ["Products and spare parts", "Inventory", "Sales"],
+        steps: [
+          "Open Products and spare parts and press Add product.",
+          "Enter the code, name, unit and both prices.",
+          "Set the reorder minimum for fast-moving items.",
+          "Review the below-minimum list before buying.",
+        ],
+        effects: [
+          "The default sale price fills a new invoice and can be changed per invoice.",
+          "Every movement shows on the item card: purchase, sale, return, adjustment.",
+        ],
+      },
+      {
+        id: "trade-ins",
+        category: "Sales & customers",
+        title: "Trade-ins — a machine instead of money",
+        summary:
+          "A trade-in means the customer hands over an old machine and its value is deducted from a new invoice. The incoming machine is recorded as a trade-in product at its value, and the difference is what gets collected.",
+        screens: ["Trade-ins", "Sales → trade-in invoice"],
+        steps: [
+          "Open Trade-ins and press Add.",
+          "Record the incoming machine, the customer and the valuation.",
+          "Raise a trade-in invoice from Sales and pick the machine.",
+          "Check that the invoice shows the trade-in value and the difference due.",
+        ],
+        effects: [
+          "The trade-in value reduces the invoice total, so collection is on the difference.",
+          "The incoming machine enters stock as a trade-in product at its value.",
+        ],
+      },
+      {
+        id: "workshop",
+        category: "Maintenance",
+        title: "Workshop — parts out and in",
+        summary:
+          "The workshop records spare-part movement: a part going into a machine, a part sold, a part returned. Every movement takes from stock or adds to it, and the description says where the part went.",
+        screens: ["Workshop", "Inventory"],
+        steps: [
+          "Open Workshop and press Add movement.",
+          "Pick the part, the quantity and the machine or customer.",
+          "Write the description: repair, sale or return.",
+          "Check the part balance after the movement.",
+        ],
+        effects: [
+          "A part going out reduces stock immediately.",
+          "The movement appears in the workshop parts statement.",
+        ],
+      },
+      {
+        id: "treasury-receipt",
+        category: "Finance & treasury",
+        title: "Cash receipt — money coming in",
+        summary:
+          "A receipt voucher proves money entered the treasury. Its source must be set: collection from a customer, a deposit from the owner, or something else, because the source decides the entry and the account.",
+        screens: ["Treasury → cash receipt", "Treasury"],
+        steps: [
+          "Open Treasury and press Cash receipt.",
+          "Pick the treasury, the amount, the date and the collection source.",
+          "For a customer collection, pick the customer and the invoice.",
+          "Save, then check the treasury balance and the customer statement.",
+        ],
+        effects: [
+          "The treasury balance rises by the amount immediately.",
+          "A customer collection reduces their debt; an owner deposit posts to capital.",
+        ],
+      },
+      {
+        id: "error-reports",
+        category: "Administration",
+        title: "Error reports — what users sent",
+        summary:
+          "When an action fails, the user can send a report from the error details window. It arrives here with the code, the page, the time and technical details, and it is where a fix starts.",
+        screens: ["Error reports"],
+        steps: [
+          "Open Error reports and choose New.",
+          "Open a report to see the code, page, request id and details.",
+          "After fixing, press Resolved.",
+          "Check the Resolved tab so nothing old is stuck.",
+        ],
+        effects: [
+          "A resolved report leaves New and stays in the record.",
+          "Reopening returns it to the list when the problem comes back.",
+        ],
+      },
+      {
+        id: "inventory-settings",
+        category: "Purchases & inventory",
+        title: "Inventory settings — valuation and alerts",
+        summary:
+          "This is where stock rules live: the valuation method, whether selling below zero is allowed, and the alert thresholds. Changing them changes stock numbers in reports, so set them once and revisit only when needed.",
+        screens: ["Inventory settings", "Inventory"],
+        steps: [
+          "Open Inventory settings and pick the company.",
+          "Set whether selling without stock is allowed, per your policy.",
+          "Choose the valuation method.",
+          "Save, then check the inventory report for the effect.",
+        ],
+        effects: [
+          "Allowing negative sales makes the item balance go negative instead of refusing the sale.",
+          "Changing the valuation method changes stock value in later reports.",
+        ],
+        note: "Do not change settings mid-month: compare the reports before and after.",
+      },
+      {
+        id: "workshop-daily",
+        category: "Maintenance",
+        title: "Workshop daily — the day's work",
+        summary:
+          "The workshop daily records each day's work: who worked on what and for how long. It is an operations record, and its report shows where the time goes.",
+        screens: ["Workshop daily"],
+        steps: [
+          "Open Workshop daily and press Add.",
+          "Pick the date, the technician and the machine or request.",
+          "Write the work done and any notes.",
+          "Review the day before closing it.",
+        ],
+        effects: [
+          "The entry appears in the workshop report and feeds productivity tracking.",
+          "Linking it to a service request keeps it visible on that request.",
+        ],
+      },
+      {
+        id: "hr-dashboard",
+        category: "HR",
+        title: "HR dashboard — the month at a glance",
+        summary:
+          "The dashboard gathers the month's numbers: active employees, attendance, leaves and the latest payroll sheet. It is where you start before opening the sheets, because it shows what is missing.",
+        screens: ["HR dashboard"],
+        steps: [
+          "Open the HR dashboard and pick the month.",
+          "Check active employees and attendance.",
+          "If a sheet is not calculated, open Payroll and start it.",
+          "Review pending leaves before closing the month.",
+        ],
+        effects: [
+          "These numbers are gathered from the same sources as the detail screens.",
+          "A gap here means a gap in the matching detail screen.",
+        ],
+      },
+      {
+        id: "hr-departments",
+        category: "HR",
+        title: "Departments and titles — the structure",
+        summary:
+          "Departments and job titles are the company structure: every employee belongs to a department with a title. The structure is what allows a payroll sheet for a whole department and makes HR reports readable.",
+        screens: ["Departments and titles", "Employees"],
+        steps: [
+          "Open Departments and titles and press Add department or Add title.",
+          "Enter the code and the Arabic and English names.",
+          "Assign employees to departments from the employees screen.",
+          "Check the headcount per department.",
+        ],
+        effects: [
+          "A payroll sheet can be calculated for a department instead of one employee.",
+          "Deleting a department that still has employees is refused until they move.",
+        ],
+      },
+      {
+        id: "treasury-payment",
+        category: "Finance & treasury",
+        title: "Cash payment — money going out",
+        summary:
+          "A payment voucher proves money left the treasury. Its type must be set: supplier, expense, employee or owner, because the type decides the account and the entry.",
+        screens: ["Treasury → cash payment", "Treasury"],
+        steps: [
+          "Open Treasury and press Cash payment.",
+          "Pick the treasury, the amount, the date and the payment type.",
+          "Pick the party: supplier, employee or expense.",
+          "Save, then check the treasury balance.",
+        ],
+        effects: [
+          "The treasury balance drops by the amount immediately.",
+          "If the balance is short, the system warns that it will go negative and asks for a reason; that is a warning, not a refusal.",
+        ],
+      },
+      {
+        id: "customer-tests",
+        category: "Maintenance",
+        title: "Customer tests — counters and outcome",
+        summary:
+          "A test records the machine's state at the customer: counters, the repair and the parts used. It is where the machine counters are updated and where the maintenance work is captured.",
+        screens: ["Customer tests", "Machines"],
+        steps: [
+          "Open Customer tests and press Add test.",
+          "Pick the customer and machine and enter the counters.",
+          "Record the repair and the parts used.",
+          "Save, then check the machine counter on the machine card.",
+        ],
+        effects: [
+          "The counter in the test updates the machine counter.",
+          "A part used is deducted from stock.",
+        ],
+      },
+      {
+        id: "roles",
+        category: "Administration",
+        title: "Roles and permissions — who sees what",
+        summary:
+          "A role decides the pages and buttons its holder can use. The screen shows the whole matrix, and a change applies to every user of that role at once, which makes it a serious screen that needs review.",
+        screens: ["Roles and permissions", "Users"],
+        steps: [
+          "Open Roles and permissions and pick the role.",
+          "Turn the pages on or off.",
+          "Set the buttons inside each page: view, add, edit, delete.",
+          "Save, then test with an account that holds the role.",
+        ],
+        effects: [
+          "Saving applies to every user of the role immediately.",
+          "The protected general-manager role cannot be restricted.",
+        ],
+        note: "Before editing, know who holds the role: the change hits all of them at once.",
+      },
+      {
+        id: "guides-page",
+        category: "Administration",
+        title: "Guides — how to use the system",
+        summary:
+          "This page is the manual: every operation, where it starts, where it shows and what it affects. The «شرح الصفحة» button on any screen opens that screen's explanation from here, so there is one source and no drift.",
+        screens: ["Guides", "Any page → page help"],
+        steps: [
+          "Open Guides and search by operation or keyword.",
+          "Pick a category (sales, treasury, HR...).",
+          "Read the steps, then what it records and affects.",
+          "Back on the screen, press «شرح الصفحة» for the same text.",
+        ],
+        effects: [
+          "An edit here shows in the page-help popup immediately.",
+          "No explanation exists twice.",
+        ],
+      },
+      {
+        id: "dashboard",
+        category: "Administration",
+        title: "Dashboard — the day at a glance",
+        summary:
+          "The dashboard gathers the numbers that matter: sales movement, customer debt, treasury and contract alerts. It is where the day starts, and every number on it opens its detail.",
+        screens: ["Dashboard"],
+        steps: [
+          "Open the dashboard and pick the period (today, this month, last 30 days).",
+          "Read the money-ordered alerts first: negative treasuries and expired contracts.",
+          "Click any number to reach its detail screen.",
+          "If a warning shows a gap between a customer card and the ledger, open the statement.",
+        ],
+        effects: [
+          "Every figure is gathered from its detail screen and never typed here.",
+          "An alert disappears on its own once its cause is handled.",
+        ],
+      },
+      {
+        id: "machines",
+        category: "Sales & customers",
+        title: "Machines — counters and ownership",
+        summary:
+          "The machines screen carries every machine with its customer and counter. A counter reading is what a maintenance or rental invoice is built on, and the system refuses a reading lower than the previous one unless the counter was reset. Ownership changes by sale or trade-in, and every change is recorded with its date.",
+        screens: ["Machines", "Machine card → readings"],
+        steps: [
+          "Open Machines and search by serial number or customer name.",
+          "From the machine card press Enter reading and type the current number.",
+          "If it is lower than the last one, the system refuses it and asks you to confirm a counter reset.",
+          "To move ownership: Change owner, then pick the customer and the date.",
+        ],
+        effects: [
+          "The reading is stored in the machine's counter log, which is where usage differences come from.",
+          "An ownership change is stored in the machine ownership history and never erases the previous owner.",
+        ],
+        note: "Do not type an estimated reading to fix a number: correct the wrong reading with a written reason, because the counter is the accounting document.",
+      },
+      {
+        id: "contracts",
+        category: "Sales & customers",
+        title: "Contracts — term, value and renewal",
+        summary:
+          "A contract ties a customer to a machine or a service for a fixed term at an agreed value. The system warns you 30 days before it ends, and expired contracts that are still active stay in the alerts until they are renewed or closed.",
+        screens: ["Contracts", "Dashboard → alerts"],
+        steps: [
+          "Open Contracts and press Add contract.",
+          "Pick the customer and machine, then enter the start date, term and value.",
+          "Check the ending-within-30-days alert weekly from the dashboard.",
+          "To renew: open the contract and change the end date and value instead of creating a new one.",
+        ],
+        effects: [
+          "The contract value feeds the contract profitability report, so a contract saved without one reports zero.",
+          "Renewing updates the end date and removes it from the expired list.",
+        ],
+        note: "A contract with no value makes the profitability report all zeros: enter the value when you create it.",
+      },
+      {
+        id: "service-requests",
+        category: "Maintenance",
+        title: "Service requests — from the call to the close",
+        summary:
+          "A service request is where maintenance work starts: it is logged against the customer and the machine, assigned to an engineer, and closed after the visit. An open request means work that has not happened yet, so it has to stay in front of whoever owns it.",
+        screens: ["Service requests", "Engineers", "Workshop"],
+        steps: [
+          "Open Service requests and press New request.",
+          "Enter the customer, the machine, the fault description and the urgency.",
+          "Assign the engineer responsible from the request.",
+          "After the visit: record what was done and close the request.",
+        ],
+        effects: [
+          "A closed request leaves the open list and appears in the satisfaction report when it is linked to a rating.",
+          "Assigning an engineer puts the request in that engineer's list.",
+        ],
+      },
+      {
+        id: "engineers",
+        category: "Maintenance",
+        title: "Engineers — visits and performance",
+        summary:
+          "The engineers screen carries every engineer and their record: visits, fixes and the sales they made. The record is linked to a user account so the engineer can sign in and see their own work.",
+        screens: ["Engineers", "Customer tests"],
+        steps: [
+          "Open Engineers and press Add engineer.",
+          "Enter the name, phone and commission rate when there is one.",
+          "Link them to a user account from the users screen with the engineer role.",
+          "Review their numbers from the engineer performance report.",
+        ],
+        effects: [
+          "Visits and sales are counted from the tests and requests recorded under their name.",
+          "The engineer can sign in and sees only the pages their role allows.",
+        ],
+      },
       {
         id: "stock-adjustments",
         category: "Purchases & inventory",
