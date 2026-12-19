@@ -28,6 +28,7 @@ import { displayOrderReference } from "@/lib/order-reference";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Company { id: string; name: string; nameAr?: string; }
 interface Customer { id: string; name: string; }
@@ -629,6 +630,13 @@ export default function ReturnsPage() {
     setLines([{ key: `line-${Date.now()}`, productId: "", quantity: "1", unitPrice: "" }]);
   };
 
+  // The page is readable by roles that may not write to it: every write action
+  // here (create, approve, reject, reverse, edit, delete) follows the matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("returns", "add");
+  const canEdit = canAct("returns", "edit");
+  const canDelete = canAct("returns", "delete");
+
   const openCreate = () => {
     resetForm();
     setShowForm(true);
@@ -644,10 +652,12 @@ export default function ReturnsPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-violet-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">{t("returns.title")}</h1>
         </div>
+        {canAdd && (
         <button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700">
           <Plus size={16} />
           {t("returns.addReturn")}
         </button>
+        )}
       </div>
 
       <StatsCards
@@ -763,18 +773,18 @@ export default function ReturnsPage() {
                       <div className="flex gap-2">
                         <RowAction label={t("common.view")} icon={<Eye size={14} />} onClick={() => setViewingReturn(item)} />
                         <PrintMenu type="return" id={item.id} />
-                        {(item.status === "REJECTED" || item.status === "REVERSED") && (
+                        {canDelete && (item.status === "REJECTED" || item.status === "REVERSED") && (
                           <RowAction label="حذف السجل" hint="حذف السجل (أثره المالي صفر)" icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
                         )}
                         {item.status === "PENDING" && (
                           <>
-                            <RowAction label={"اعتماد المرتجع (يرحّل المخزون والخزينة والرصيد)"} icon={<BadgeCheck size={14} />} onClick={() => handleApprove(item.id)} tone="success" />
-                            <RowAction label={"رفض المرتجع"} icon={<Ban size={14} />} onClick={() => handleReject(item.id)} tone="warning" />
-                            <RowAction label={t("common.edit")} icon={<Pencil size={14} />} onClick={() => { setEditingReturn(item); }} tone="primary" />
-                            <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
+                            {canEdit && <RowAction label={"اعتماد المرتجع (يرحّل المخزون والخزينة والرصيد)"} icon={<BadgeCheck size={14} />} onClick={() => handleApprove(item.id)} tone="success" />}
+                            {canEdit && <RowAction label={"رفض المرتجع"} icon={<Ban size={14} />} onClick={() => handleReject(item.id)} tone="warning" />}
+                            {canEdit && <RowAction label={t("common.edit")} icon={<Pencil size={14} />} onClick={() => { setEditingReturn(item); }} tone="primary" />}
+                            {canDelete && <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />}
                           </>
                         )}
-                        {item.status === "APPROVED" && (
+                        {canEdit && item.status === "APPROVED" && (
                           <RowAction label="عكس الاعتماد" hint="عكس الاعتماد (يرجّع المخزون ورصيد العميل/المورد)" icon={<Undo2 size={14} />} onClick={() => handleReverse(item.id)} tone="warning" />
                         )}
                       </div>
