@@ -382,8 +382,9 @@ export default function OpeningBalancesPage() {
                               <div className="truncate text-slate-700" title={customer.name}>
                                 {customer.name}
                               </div>
-                              <div className="whitespace-nowrap text-[11px] text-slate-500">
-                                {customerLedgerHead}: <span dir="ltr">{money(Number(customer.ledger ?? 0))}</span>
+                              <div className="text-[11px] text-slate-500">
+                                {customerLedgerHead}:{" "}
+                                <span dir="ltr">{Math.round(Number(customer.ledger ?? 0)).toLocaleString("en-US")}</span>
                               </div>
                             </td>
                             <td className="py-2 pe-2">
