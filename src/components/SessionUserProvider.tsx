@@ -21,6 +21,8 @@ export interface SessionUser {
   name?: string | null;
   email?: string | null;
   role?: string;
+  /** The role's own name, so the header can print «مهندس» and not the enum base. */
+  roleName?: string | null;
   companyId?: string | null;
 }
 

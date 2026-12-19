@@ -24,6 +24,12 @@ export const PERMISSION_CACHE_TTL_MS = 15_000;
 export interface RolePermissions {
   roleId: string;
   roleKey: string;
+  /**
+   * The role's own name, as the roles screen shows it. The header prints this
+   * under the user's name; without it the shell fell back to the enum base and
+   * an engineer read «موظف» under his own name.
+   */
+  roleName: string | null;
   isSystem: boolean;
   /** Pages the role may open. */
   pages: Set<Page>;
@@ -66,6 +72,7 @@ async function loadRolePermissions(where: RoleLookup): Promise<RolePermissions> 
     select: {
       id: true,
       key: true,
+      name: true,
       isSystem: true,
       pages: { where: { canView: true }, select: { page: { select: { key: true } } } },
       actionPermissions: {
@@ -77,7 +84,7 @@ async function loadRolePermissions(where: RoleLookup): Promise<RolePermissions> 
 
   if (!role) {
     // A dangling roleId must fail closed, never open.
-    return { roleId: "id" in where ? where.id : "", roleKey: "", isSystem: false, pages: new Set(), actions: new Set() };
+    return { roleId: "id" in where ? where.id : "", roleKey: "", roleName: null, isSystem: false, pages: new Set(), actions: new Set() };
   }
 
   const pages = new Set<Page>();
@@ -88,7 +95,7 @@ async function loadRolePermissions(where: RoleLookup): Promise<RolePermissions> 
     actions.add(actionRef(action.page.key, action.key));
   }
 
-  return { roleId: role.id, roleKey: role.key, isSystem: role.isSystem, pages, actions };
+  return { roleId: role.id, roleKey: role.key, roleName: role.name ?? null, isSystem: role.isSystem, pages, actions };
 }
 
 export async function getRolePermissions(roleId: string | null | undefined): Promise<RolePermissions | null> {
