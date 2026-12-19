@@ -64,15 +64,26 @@ export default function CashSection({
           tone={data.net < 0 ? "negative" : "positive"}
           hint={`${count(data.count, locale)} ${labels.cash.movements}`}
         />
-        <Stat
-          label={labels.cash.today}
-          value={`${money(data.todayIn, locale)} / ${money(data.todayOut, locale)}`}
-          hint={
-            data.todayCount > 0
-              ? `${labels.cash.in} / ${labels.cash.out}`
-              : labels.cash.todayEmpty
-          }
-        />
+        <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
+          <p className="text-[11px] font-medium text-slate-500">{labels.cash.today}</p>
+          {data.todayCount === 0 ? (
+            <p className="mt-1 text-sm text-slate-400">{labels.cash.todayEmpty}</p>
+          ) : (
+            <div className="mt-1 space-y-0.5">
+              <p className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="text-slate-500">{labels.cash.todayIn}</span>
+                <span className="font-bold tabular-nums text-emerald-700">{money(data.todayIn, locale)}</span>
+              </p>
+              <p className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="text-slate-500">{labels.cash.todayOut}</span>
+                <span className="font-bold tabular-nums text-rose-700">{money(data.todayOut, locale)}</span>
+              </p>
+            </div>
+          )}
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            {count(data.todayCount, locale)} {labels.cash.movements}
+          </p>
+        </div>
       </div>
 
       {data.treasuries.length === 0 ? (

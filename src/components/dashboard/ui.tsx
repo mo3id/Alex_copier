@@ -43,17 +43,34 @@ function currencySuffix(locale: string | undefined): string {
   return locale === "en" ? "EGP" : "ج.م";
 }
 
+/**
+ * A negative amount is written with the sign first, in both languages: the
+ * Arabic locale emits its own minus inside the digits ("؜-٩٩٬٢١٦"), which
+ * flips to the end of the line the moment the surrounding direction changes.
+ * Formatting the absolute value and prefixing the sign keeps "-99,216 EGP" and
+ * "-٩٩٬٢١٦ ج.م" reading the same way wherever they sit on the page.
+ */
+function signed(value: number, formatted: string): string {
+  return value < 0 ? `-${formatted}` : formatted;
+}
+
 export function money(value: number, locale: string | undefined): string {
-  return `${formatNumberByLocale(value, locale, { maximumFractionDigits: 0 })} ${currencySuffix(locale)}`;
+  return signed(
+    value,
+    `${formatNumberByLocale(Math.abs(value), locale, { maximumFractionDigits: 0 })} ${currencySuffix(locale)}`,
+  );
 }
 
 export function moneyExact(value: number, locale: string | undefined): string {
   const rounded = Math.round(value * 100) / 100;
   const hasFraction = Math.abs(rounded - Math.trunc(rounded)) > 0.001;
-  return `${formatNumberByLocale(rounded, locale, {
-    minimumFractionDigits: hasFraction ? 2 : 0,
-    maximumFractionDigits: 2,
-  })} ${currencySuffix(locale)}`;
+  return signed(
+    rounded,
+    `${formatNumberByLocale(Math.abs(rounded), locale, {
+      minimumFractionDigits: hasFraction ? 2 : 0,
+      maximumFractionDigits: 2,
+    })} ${currencySuffix(locale)}`,
+  );
 }
 
 export function count(value: number, locale: string | undefined): string {
