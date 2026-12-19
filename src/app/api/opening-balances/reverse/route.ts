@@ -154,6 +154,30 @@ export async function POST(request: Request) {
       };
     });
 
+    // The change log has to show the reversal against the company and the
+    // person who did it: the automatic row carries neither inside a
+    // transaction, and a reversal nobody can trace is not a control.
+    await prisma.auditLog.create({
+      data: {
+        entity: "JournalEntry",
+        entityId: result.reversalEntryId,
+        action: "CREATE",
+        companyId,
+        actorId: (actor as { id?: string }).id ?? null,
+        actorName: (actor as { name?: string }).name ?? null,
+        actorRole: String((actor as { role?: string }).role ?? "") || null,
+        screen: "POST /api/opening-balances/reverse",
+        after: {
+          reversedEntryId: result.reversedEntryId,
+          reversedEntryNumber: result.reversedEntryNumber,
+          customers: result.customers,
+          suppliers: result.suppliers,
+          treasuries: result.treasuries,
+          stockRows: result.stockRows,
+        },
+      },
+    });
+
     return NextResponse.json({ ok: true, ...result }, { status: 201 });
   } catch (error) {
     if (error instanceof AccountingError) {
