@@ -8,7 +8,7 @@ import { localizeJournalDescription } from "@/lib/journal-description";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import IntentLink from "@/components/IntentLink";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
@@ -211,31 +211,31 @@ const MAINTENANCE_CONTRACT_TYPES = new Set([
   "WARRANTY",
 ]);
 
-const PARTY_LABELS: Record<string, string> = {
-  CUSTOMER: "عميل",
-  SUPPLIER: "مورد",
-  EXPENSE: "مصروف",
-  ENGINEER: "مهندس",
-  EMPLOYEE: "موظف",
-  INVESTOR: "مستثمر",
-  MAINTENANCE_CONTRACT: "عقد صيانة",
-  RENTAL: "عقد إيجار",
-  SETTLEMENT: "تسوية",
-  WORKSHOP: "ورشة",
-  OTHER: "أخرى",
-};
+const PARTY_LABELS = (t: TFn): Record<string, string> => ({
+  CUSTOMER: t("ui.customer"),
+  SUPPLIER: t("ui.supplier"),
+  EXPENSE: t("ui.expense"),
+  ENGINEER: t("ui.engineer"),
+  EMPLOYEE: t("ui.employee_3"),
+  INVESTOR: t("ui.investor_2"),
+  MAINTENANCE_CONTRACT: t("ui.maintenanceContract"),
+  RENTAL: t("ui.rentalContract"),
+  SETTLEMENT: t("ui.settlement"),
+  WORKSHOP: t("ui.workshop"),
+  OTHER: t("ui.other"),
+});
 
-const EMPLOYEE_PAYMENT_KIND_LABELS: Record<string, string> = {
-  SALARY: "راتب",
-  ADVANCE: "سلفة",
-  LOAN: "قرض",
-};
+const EMPLOYEE_PAYMENT_KIND_LABELS = (t: TFn): Record<string, string> => ({
+  SALARY: t("ui.salary"),
+  ADVANCE: t("ui.advance"),
+  LOAN: t("ui.loan"),
+});
 
-const TREASURY_TYPE_LABELS: Record<string, string> = {
-  CASH: "نقدية",
-  BANK: "حساب بنكي",
-  CUSTODY: "عهدة",
-};
+const TREASURY_TYPE_LABELS = (t: TFn): Record<string, string> => ({
+  CASH: t("ui.cash"),
+  BANK: t("ui.bankAccount"),
+  CUSTODY: t("ui.custody"),
+});
 
 export default function TreasuryPage() {
   const { t, locale } = useI18n();
@@ -572,21 +572,21 @@ export default function TreasuryPage() {
     `${employee.fullNameAr || employee.fullName} (${employee.code})`;
 
   const contractOptionLabel = (contract: (typeof partyOptions.contracts)[number]) =>
-    `${contract.contractNumber} - ${contract.customer?.name || "بدون عميل"} (${contract.contractType})`;
+    t("ui.p1P2P3", { p1: contract.contractNumber, p2: contract.customer?.name || t("ui.noCustomer"), p3: contract.contractType });
 
   const partyDisplayName = (tx: TreasuryTxItem) => {
     if (tx.employee) {
       const base = tx.employee.fullNameAr || tx.employee.fullName;
-      const kind = tx.employeePaymentKind ? ` - ${EMPLOYEE_PAYMENT_KIND_LABELS[tx.employeePaymentKind]}` : "";
+      const kind = tx.employeePaymentKind ? ` - ${EMPLOYEE_PAYMENT_KIND_LABELS(t)[tx.employeePaymentKind]}` : "";
       return `${base}${kind}`;
     }
     if (tx.investor) return tx.investor.name;
-    if (tx.contract) return `عقد ${tx.contract.contractNumber}`;
+    if (tx.contract) return t("ui.contractP1", { p1: tx.contract.contractNumber });
     return (
       tx.customer?.name ||
       tx.supplier?.name ||
       tx.expenseCategory?.name ||
-      PARTY_LABELS[tx.partyType] ||
+      PARTY_LABELS(t)[tx.partyType] ||
       tx.partyType
     );
   };
@@ -695,23 +695,23 @@ export default function TreasuryPage() {
     setErrorMsg("");
 
     if (!formCompanyId) {
-      setErrorMsg("اختر الشركة أولاً");
+      setErrorMsg(t("ui.chooseTheCompanyFirst"));
       return;
     }
     if (!formTreasuryId) {
-      setErrorMsg("اختر الخزينة أولاً");
+      setErrorMsg(t("ui.chooseTheTreasuryFirst"));
       return;
     }
     if (!Number.isFinite(Number(formAmount)) || Number(formAmount) <= 0) {
-      setErrorMsg("المبلغ يجب أن يكون رقماً أكبر من صفر");
+      setErrorMsg(t("ui.theAmountMustBeA"));
       return;
     }
     if (!formDate) {
-      setErrorMsg("اختر تاريخ الحركة أولاً");
+      setErrorMsg(t("ui.chooseTheMovementDateFirst"));
       return;
     }
     if (!formDescription.trim()) {
-      setErrorMsg("البيان / الوصف مطلوب");
+      setErrorMsg(t("ui.theDescriptionIsRequired"));
       return;
     }
     const selectedTr = allTreasuries.find((tr) => tr.id === formTreasuryId);
@@ -723,38 +723,38 @@ export default function TreasuryPage() {
       Number(formAmount) > Number(selectedTr.currentBalance)
     ) {
       setErrorMsg(
-        `رصيد الخزينة (${formatNumberByLocale(Number(selectedTr.currentBalance), locale)} ج.م) لا يكفي، وهذه الخزينة لا تسمح بالسحب على المكشوف`,
+        t("ui.theTreasuryBalanceP1Egp", { p1: formatNumberByLocale(Number(selectedTr.currentBalance), locale) }),
       );
       return;
     }
     if (formPartyType === "CUSTOMER" && !formCustomerId) {
-      setErrorMsg("اختر العميل أولاً");
+      setErrorMsg(t("ui.chooseTheCustomerFirst"));
       return;
     }
     if (formPartyType === "SUPPLIER" && !formSupplierId) {
-      setErrorMsg("اختر المورد أولاً");
+      setErrorMsg(t("ui.chooseTheSupplierFirst"));
       return;
     }
     if (formPartyType === "EMPLOYEE" && !formEmployeeId) {
-      setErrorMsg("اختر الموظف أولاً");
+      setErrorMsg(t("ui.chooseTheEmployeeFirst_2"));
       return;
     }
     if (
       formPartyType === "EMPLOYEE" &&
       (!Number.isFinite(Number(formAmount)) || Number(formAmount) <= 0)
     ) {
-      setErrorMsg("أدخل مبلغاً صحيحاً أكبر من صفر");
+      setErrorMsg(t("ui.enterAValidAmountGreater"));
       return;
     }
     if (formPartyType === "INVESTOR" && !formInvestorId) {
-      setErrorMsg("اختر المستثمر أولاً");
+      setErrorMsg(t("ui.chooseTheInvestorFirst"));
       return;
     }
     if (
       (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") &&
       !formContractId
     ) {
-      setErrorMsg("اختر العقد أولاً");
+      setErrorMsg(t("ui.chooseTheContractFirst"));
       return;
     }
     if (
@@ -762,7 +762,7 @@ export default function TreasuryPage() {
       (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") &&
       Number(formAmount) > contractRemaining
     ) {
-      setErrorMsg("المبلغ أكبر من المتبقي على العقد");
+      setErrorMsg(t("ui.theAmountIsMoreThan"));
       return;
     }
 
@@ -810,7 +810,7 @@ export default function TreasuryPage() {
       if (res.status === 409 && isInsufficientFunds(data)) {
         const acceptance = await askOverdraftAcceptance(askReason, data);
         if (!acceptance) {
-          setErrorMsg(data.error || "تم إلغاء العملية");
+          setErrorMsg(data.error || t("ui.theOperationWasCancelled"));
           return;
         }
         res = await fetch("/api/treasury/transactions", {
@@ -822,12 +822,12 @@ export default function TreasuryPage() {
       }
       if (res.status === 409 && typeof data.code === "string" && data.code.endsWith("_CONFIRM_REQUIRED")) {
         const ok = await confirmAction({
-          title: "تنبيه — يرجى التأكيد",
-          message: data.error || "هل تريد المتابعة؟",
-          confirmLabel: "تأكيد والمتابعة",
+          title: t("ui.warningPleaseConfirm"),
+          message: data.error || t("ui.doYouWantToContinue"),
+          confirmLabel: t("ui.confirmAndContinue"),
         });
         if (!ok) {
-          setErrorMsg(data.error || "تم إلغاء العملية");
+          setErrorMsg(data.error || t("ui.theOperationWasCancelled"));
           return;
         }
         res = await fetch("/api/treasury/transactions", {
@@ -838,7 +838,7 @@ export default function TreasuryPage() {
         data = await res.json();
       }
       if (!res.ok) {
-        setErrorMsg(data.error || "تعذر حفظ الإذن");
+        setErrorMsg(data.error || t("ui.couldNotSaveTheVoucher"));
         return;
       }
       voucherRequestIdRef.current = null;
@@ -854,9 +854,9 @@ export default function TreasuryPage() {
         "contracts",
         "hr",
       ]);
-      toastSuccess("تم حفظ وترحيل الإذن بنجاح");
+      toastSuccess(t("ui.theVoucherWasSavedAnd"));
     } catch {
-      setErrorMsg("حدث خطأ أثناء الاتصال بالخادم");
+      setErrorMsg(t("ui.anErrorOccurredWhileContacting"));
     } finally {
       setSubmitting(false);
     }
@@ -884,7 +884,7 @@ export default function TreasuryPage() {
       if (res.status === 409 && isInsufficientFunds(data)) {
         const acceptance = await askOverdraftAcceptance(askReason, data);
         if (!acceptance) {
-          setErrorMsg(data.error || "تم إلغاء العملية");
+          setErrorMsg(data.error || t("ui.theOperationWasCancelled"));
           return;
         }
         const retry = await fetch("/api/treasury/transactions", {
@@ -903,20 +903,20 @@ export default function TreasuryPage() {
         });
         data = await retry.json();
         if (!retry.ok) {
-          setErrorMsg(data.error || "تعذر تنفيذ التحويل");
+          setErrorMsg(data.error || t("ui.couldNotCarryOutThe"));
           return;
         }
       }
       if (!res.ok && !(res.status === 409 && isInsufficientFunds(data))) {
-        setErrorMsg(data.error || "تعذر تنفيذ التحويل");
+        setErrorMsg(data.error || t("ui.couldNotCarryOutThe"));
         return;
       }
       setTransferModal(false);
       await fetchData();
       notifyDataChanged(["treasury"]);
-      toastSuccess("تم تنفيذ التحويل بنجاح");
+      toastSuccess(t("ui.theTransferWasCarriedOut"));
     } catch {
-      setErrorMsg("حدث خطأ أثناء الاتصال بالخادم");
+      setErrorMsg(t("ui.anErrorOccurredWhileContacting"));
     } finally {
       setSubmitting(false);
     }
@@ -942,15 +942,15 @@ export default function TreasuryPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "تعذر إضافة الخزينة");
+        setErrorMsg(data.error || t("ui.couldNotAddTheTreasury"));
         return;
       }
       setAddTreasuryModal(false);
       await fetchData();
       notifyDataChanged(["treasury"]);
-      toastSuccess("تمت إضافة الخزينة بنجاح");
+      toastSuccess(t("ui.theTreasuryWasAdded"));
     } catch {
-      setErrorMsg("حدث خطأ أثناء الاتصال بالخادم");
+      setErrorMsg(t("ui.anErrorOccurredWhileContacting"));
     } finally {
       setSubmitting(false);
     }
@@ -964,18 +964,18 @@ export default function TreasuryPage() {
     // that was easy to miss.
     if (txCount > 0) {
       await confirmAction({
-        title: "الخزينة فيها حركات — مش هتتحذف دلوقتي",
-        message: `الخزينة "${tr.name}" فيها ${txCount} حركة سارية. النظام ما بيحذفش خزينة فيها حركات: اعكس السندات أو احذفها الأول من حركات الخزينة، وبعدها احذف الخزينة.`,
-        confirmLabel: "تمام",
-        cancelLabel: "تمام",
+        title: t("ui.theTreasuryHasMovementsIt"),
+        message: t("ui.theTreasuryP1HasP2", { p1: tr.name, p2: txCount }),
+        confirmLabel: t("ui.got"),
+        cancelLabel: t("ui.got"),
       });
       return;
     }
 
     const confirmed = await confirmAction({
-      title: "حذف الخزينة",
-      message: `هل أنت متأكد من حذف الخزينة "${tr.name}"؟`,
-      confirmLabel: "حذف",
+      title: t("ui.deleteTheTreasury"),
+      message: t("ui.areYouSureYouWant_9", { p1: tr.name }),
+      confirmLabel: t("ui.delete"),
     });
     if (!confirmed) return;
 
@@ -985,7 +985,7 @@ export default function TreasuryPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || "تعذر حذف الخزينة");
+        toastError(data.error || t("ui.couldNotDeleteTheTreasury"));
         return;
       }
       if (selectedTreasuryId === tr.id) {
@@ -993,9 +993,9 @@ export default function TreasuryPage() {
       }
       await fetchData();
       notifyDataChanged(["treasury"]);
-      toastSuccess("تم حذف الخزينة بنجاح");
+      toastSuccess(t("ui.theTreasuryWasDeleted"));
     } catch {
-      toastError("حدث خطأ أثناء الاتصال بالخادم");
+      toastError(t("ui.anErrorOccurredWhileContacting"));
     }
   };
 
@@ -1008,7 +1008,7 @@ export default function TreasuryPage() {
   const submitReverseTx = async () => {
     if (!reverseTx) return;
     if (!reverseReason.trim()) {
-      setReverseError("سبب العكس مطلوب");
+      setReverseError(t("ui.theReversalReasonIsRequired"));
       return;
     }
     setReverseError("");
@@ -1020,7 +1020,7 @@ export default function TreasuryPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setReverseError(data.error || "تعذر عكس السند");
+        setReverseError(data.error || t("ui.couldNotReverseTheVoucher"));
         return;
       }
       setReverseTx(null);
@@ -1029,9 +1029,9 @@ export default function TreasuryPage() {
       // second fetch that used to run here raced it and could land last with an
       // empty list, blanking the cards until a manual refresh.
       await fetchData();
-      toastSuccess("تم عكس السند بنجاح");
+      toastSuccess(t("ui.theVoucherWasReversed"));
     } catch {
-      setReverseError("حدث خطأ أثناء الاتصال بالخادم");
+      setReverseError(t("ui.anErrorOccurredWhileContacting"));
     }
   };
 
@@ -1053,7 +1053,7 @@ export default function TreasuryPage() {
   const handleEditTx = async () => {
     if (!editTx) return;
     if (editingTx) return;
-    if (!editReason.trim()) { setEditError("سبب التعديل مطلوب"); return; }
+    if (!editReason.trim()) { setEditError(t("ui.theEditReasonIsRequired")); return; }
     setEditError("");
     setEditingTx(true);
     if (!editRequestIdRef.current) editRequestIdRef.current = globalThis.crypto.randomUUID();
@@ -1079,14 +1079,14 @@ export default function TreasuryPage() {
         // not come back, which is not the same as a refusal: the edit may well
         // be applied. Say that instead of "failed", so nobody retries blind.
         if (res.status === 502 || res.status === 503 || res.status === 504) {
-          const message = "تم إرسال التعديل والسيرفر ما ردّش في الوقت — التعديل ممكن يكون اتحفظ فعلاً. أعد تحميل الصفحة للتحقق قبل ما تعيد المحاولة.";
+          const message = t("ui.theEditWasSentAnd");
           setEditError(message);
           toastError(message);
           return;
         }
         // A refusal is never silent: it lands in the dialog and as a toast, so
         // a dialog that closes or a scroll position cannot hide it.
-        const message = (data && typeof data.error === "string" && data.error) || `تعذر تعديل السند (${res.status})`;
+        const message = (data && typeof data.error === "string" && data.error) || t("ui.couldNotEditTheVoucher", { p1: res.status });
         setEditError(message);
         toastError(message);
         return;
@@ -1098,9 +1098,9 @@ export default function TreasuryPage() {
       // empty list, blanking the cards until a manual refresh.
       await fetchData();
       if (data?.id && data.id !== editTx.id && data.voucherNumber) {
-        toastSuccess(`تم عكس السند القديم وإنشاء السند ${data.voucherNumber} بنجاح`);
+        toastSuccess(t("ui.theOldVoucherWasReversed", { p1: data.voucherNumber }));
       } else {
-        toastSuccess("تم تعديل السند بنجاح");
+        toastSuccess(t("ui.theVoucherWasEdited"));
       }
     } catch (error) {
       // A timeout or a dropped connection is not a refusal either.
@@ -1108,8 +1108,8 @@ export default function TreasuryPage() {
         (error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")) ||
         (error instanceof TypeError);
       const message = maybeSaved
-        ? "تم إرسال التعديل والسيرفر ما ردّش — التعديل ممكن يكون اتحفظ فعلاً. أعد تحميل الصفحة للتحقق قبل ما تعيد المحاولة."
-        : "حدث خطأ أثناء الاتصال بالخادم أثناء تعديل السند";
+        ? t("ui.theEditWasSentAnd_2")
+        : t("ui.anErrorOccurredWhileContacting_2");
       setEditError(message);
       toastError(message);
     } finally {
@@ -1143,7 +1143,7 @@ export default function TreasuryPage() {
     if (!deleteTx) return;
     const reason = (reasonFromDialog ?? deleteReason).trim();
     if (reason.length < 3) {
-      setDeleteError("سبب الحذف مطلوب");
+      setDeleteError(t("ui.theDeletionReasonIsRequired"));
       return;
     }
     setDeleteError("");
@@ -1155,9 +1155,9 @@ export default function TreasuryPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        const message = data?.error || "تعذر حذف السند لأن الخادم لم يعطِ نتيجة واضحة. حدّث القائمة وتأكد من حالة السند قبل إعادة المحاولة.";
+        const message = data?.error || t("ui.couldNotDeleteTheVoucher");
         const hint = typeof data?.hintAr === "string" ? data.hintAr : "";
-        const reference = typeof data?.requestId === "string" ? `رقم المتابعة: ${data.requestId}` : "";
+        const reference = typeof data?.requestId === "string" ? t("ui.followUpNumberP1", { p1: data.requestId }) : "";
         setDeleteError([message, hint, reference].filter(Boolean).join(" "));
         return;
       }
@@ -1167,9 +1167,9 @@ export default function TreasuryPage() {
       // second fetch that used to run here raced it and could land last with an
       // empty list, blanking the cards until a manual refresh.
       await fetchData();
-      toastSuccess("تم حذف السند بنجاح");
+      toastSuccess(t("ui.theVoucherWasDeleted"));
     } catch {
-      setDeleteError("انقطع الاتصال أثناء حذف السند، فممكن تكون العملية تمت. حدّث قائمة الخزينة وتأكد من حالة السند قبل إعادة المحاولة.");
+      setDeleteError(t("ui.theConnectionDroppedWhileDeleting"));
     }
   };
 
@@ -1189,8 +1189,8 @@ export default function TreasuryPage() {
         tx.voucherNumber,
         formatEgyptDateISO(tx.transactionDate),
         tx.company?.nameAr || tx.company?.name || "",
-        tx.direction === "IN" ? "وارد" : "صادر",
-        PARTY_LABELS[tx.partyType] || tx.partyType,
+        tx.direction === "IN" ? t("ui.in") : t("ui.out"),
+        PARTY_LABELS(t)[tx.partyType] || tx.partyType,
         localizeJournalDescription(tx.description),
         String(tx.direction === "IN" ? tx.amount : -tx.amount),
         tx.balanceAfter !== null ? String(tx.balanceAfter) : "",
@@ -1209,20 +1209,20 @@ export default function TreasuryPage() {
   const partyCards =
     voucherModal === "RECEIPT"
       ? [
-        { value: "CUSTOMER", label: "عميل", hint: "تحصيل يخصم المديونية", icon: Users, tone: "emerald" },
-        { value: "SUPPLIER", label: "مورد", hint: "استرداد نقدية من مورد", icon: Truck, tone: "sky" },
-        { value: "INVESTOR", label: "مستثمر", hint: "إيداع / تمويل من مستثمر", icon: TrendingUp, tone: "amber" },
-        { value: "MAINTENANCE_CONTRACT", label: "عقود صيانة", hint: "تحصيل من عقد صيانة", icon: Wrench, tone: "sky" },
-        { value: "RENTAL", label: "إيجارات", hint: "تحصيل من عقد إيجار", icon: Home, tone: "amber" },
-        { value: "OTHER", label: "أخرى", hint: "إيراد أو جهة أخرى", icon: MoreHorizontal, tone: "slate" },
+        { value: "CUSTOMER", label: t("ui.customer"), hint: t("ui.aCollectionThatReducesThe"), icon: Users, tone: "emerald" },
+        { value: "SUPPLIER", label: t("ui.supplier"), hint: t("ui.aCashRefundFromA"), icon: Truck, tone: "sky" },
+        { value: "INVESTOR", label: t("ui.investor_2"), hint: t("ui.aDepositFundingFromAn"), icon: TrendingUp, tone: "amber" },
+        { value: "MAINTENANCE_CONTRACT", label: t("ui.maintenanceContracts"), hint: t("ui.aCollectionFromAMaintenance"), icon: Wrench, tone: "sky" },
+        { value: "RENTAL", label: t("ui.rentals"), hint: t("ui.aCollectionFromARental"), icon: Home, tone: "amber" },
+        { value: "OTHER", label: t("ui.other"), hint: t("ui.otherIncomeOrParty"), icon: MoreHorizontal, tone: "slate" },
       ]
       : [
-        { value: "SUPPLIER", label: "موردون", hint: "دفعة لمورد", icon: Truck, tone: "sky" },
-        { value: "CUSTOMER", label: "عملاء", hint: "رد مبلغ لعميل", icon: Users, tone: "emerald" },
-        { value: "EMPLOYEE", label: "سلف ورواتب", hint: "راتب / سلفة", icon: Wallet, tone: "violet" },
-        { value: "INVESTOR", label: "مستثمرون", hint: "صرف للمستثمر", icon: TrendingUp, tone: "amber" },
-        { value: "EXPENSE", label: "مصروفات", hint: "يُسجل في المصروفات", icon: Receipt, tone: "rose" },
-        { value: "OTHER", label: "أخرى", hint: "صرف عام من الخزينة", icon: MoreHorizontal, tone: "slate" },
+        { value: "SUPPLIER", label: t("ui.suppliers"), hint: t("ui.aPaymentToASupplier"), icon: Truck, tone: "sky" },
+        { value: "CUSTOMER", label: t("ui.customers"), hint: t("ui.aRefundToACustomer"), icon: Users, tone: "emerald" },
+        { value: "EMPLOYEE", label: t("ui.advancesAndSalaries"), hint: t("ui.salaryAdvance"), icon: Wallet, tone: "violet" },
+        { value: "INVESTOR", label: t("ui.investors"), hint: t("ui.aPaymentToAnInvestor"), icon: TrendingUp, tone: "amber" },
+        { value: "EXPENSE", label: t("ui.expenses"), hint: t("ui.recordedInExpenses"), icon: Receipt, tone: "rose" },
+        { value: "OTHER", label: t("ui.other"), hint: t("ui.aGeneralPaymentFromThe"), icon: MoreHorizontal, tone: "slate" },
       ];
 
   const impactList = useMemo<string[]>(() => {
@@ -1232,69 +1232,69 @@ export default function TreasuryPage() {
       case "CUSTOMER":
         return isReceipt
           ? [
-            "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام (RCV) في دفتر الخزينة.",
-            "سداد فواتير البيع الآجلة غير المسددة للعميل داخل الشركة المختارة (الأقدم أولاً).",
-            "تخفيض مديونية العميل وإضافة الدفعة في كشف حساب العميل ورابط الكشف العام.",
-            "تحديث التدفقات النقدية وتقارير الشركة المالية وتقارير النقدية.",
+            t("ui.increasesTheBalanceOfThe"),
+            t("ui.settlesTheCustomerSUnpaid"),
+            t("ui.reducesTheCustomerSDebt"),
+            t("ui.updatesTheCashFlowsThe"),
           ]
           : [
-            "خصم المبلغ من رصيد الخزينة المختارة وتسجيل إذن صرف (PAY) في دفتر الخزينة.",
-            "زيادة رصيد/مديونية العميل داخل الشركة وتسجيل الحركة في كشف حساب العميل.",
-            "تحديث الموقف النقدي والتقارير المالية للشركة المختارة وتقرير النقدية.",
+            t("ui.deductsTheAmountFromThe"),
+            t("ui.increasesTheCustomerSBalance"),
+            t("ui.updatesTheCashPositionThe"),
           ];
       case "SUPPLIER":
         return isReceipt
           ? [
-            "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام (RCV) من المورد.",
-            "إضافة حركة استلام نقدية في كشف حساب المورد وتعديل رصيده المستحق.",
-            "تحديث الموقف النقدي والتقارير المالية للشركة وتقرير النقدية.",
+            t("ui.increasesTheBalanceOfThe_2"),
+            t("ui.addsACashReceiptMovement"),
+            t("ui.updatesTheCashPositionThe_2"),
           ]
           : [
-            "خصم المبلغ من رصيد الخزينة المختارة وتسجيل إذن صرف (PAY) للمورد.",
-            "إنشاء سجل سداد مورد ينعكس تلقائياً في أرصدة الموردين وكشف حساب المورد.",
-            "تحديث الموقف النقدي والتقارير المالية للشركة وتقرير النقدية.",
+            t("ui.deductsTheAmountFromThe_2"),
+            t("ui.createsASupplierPaymentRecord"),
+            t("ui.updatesTheCashPositionThe_2"),
           ];
       case "EMPLOYEE":
         if (formEmployeePaymentKind === "ADVANCE") {
           return [
-            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) — يُسمح بالرصيد السالب.",
-            "تسجيل السلفة مباشرة على الموظف كسلفة مصروفة ونشطة دون الحاجة لأي موافقة.",
-            "ظهور نفس السلفة تلقائياً في صفحة الرواتب للخصم في شهر الاستحقاق وفي التقارير.",
+            t("ui.deductsTheAmountFromThe_3"),
+            t("ui.recordsTheAdvanceDirectlyOn"),
+            t("ui.theSameAdvanceThenAppears"),
           ];
         }
         return [
-          "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف راتب (PAY) للموظف.",
-          "الظهور في سجل الخزينة والموقف النقدي بالتقرير المالي للشركة.",
+          t("ui.deductsTheAmountFromThe_4"),
+          t("ui.itAppearsInTheTreasury"),
         ];
       case "INVESTOR":
         return isReceipt
           ? [
-            "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام (RCV) مرتبط بالمستثمر.",
-            "ظهور الحركة في تفاصيل المستثمر بصفحة المستثمرين والتقرير المالي للشركة.",
+            t("ui.increasesTheBalanceOfThe_3"),
+            t("ui.theMovementAppearsInThe"),
           ]
           : [
-            "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY) مرتبط بالمستثمر.",
-            "ظهور الحركة في تفاصيل المستثمر بصفحة المستثمرين والموقف النقدي للشركة.",
+            t("ui.deductsTheAmountFromThe_5"),
+            t("ui.theMovementAppearsInThe_2"),
           ];
       case "MAINTENANCE_CONTRACT":
       case "RENTAL":
         return [
-          "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام (RCV) مرتبط بالعقد.",
-          "زيادة المبلغ المحصّل من العقد وتحديث المتبقي في العقود وتقرير العقود.",
-          "تحديث الموقف النقدي والتقرير المالي للشركة وتقرير النقدية.",
+          t("ui.increasesTheBalanceOfThe_4"),
+          t("ui.increasesTheAmountCollectedOn"),
+          t("ui.updatesTheCashPositionThe_3"),
         ];
       case "EXPENSE":
         return [
-          "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف (PAY).",
-          "إنشاء سجل مصروف تلقائياً في وحدة المصروفات بالفئة المختارة.",
-          "تحديث قائمة الدخل (صافي الربح) والموقف النقدي والتقارير المالية للشركة.",
+          t("ui.deductsTheAmountFromThe_6"),
+          t("ui.createsAnExpenseRecordAutomatically"),
+          t("ui.updatesTheIncomeStatementNet"),
         ];
       default:
         return [
           isReceipt
-            ? "زيادة رصيد الخزينة المختارة وتسجيل إذن استلام عام (RCV)."
-            : "خصم المبلغ من الخزينة المختارة وتسجيل إذن صرف عام (PAY).",
-          "تحديث الموقف النقدي بالتقرير المالي للشركة وتقرير النقدية.",
+            ? t("ui.increasesTheBalanceOfThe_5")
+            : t("ui.deductsTheAmountFromThe_7"),
+          t("ui.updatesTheCashPositionIn"),
         ];
     }
   }, [voucherModal, formPartyType, formEmployeePaymentKind]);
@@ -1320,9 +1320,9 @@ export default function TreasuryPage() {
       [t("treasury.party"), partyDisplayName(tx)],
       [t("treasury.amount"), moneyFormatter(tx.amount, locale)],
       [t("treasury.description"), tx.description || ""],
-      ["توقيع المستلم", ""],
-      ["توقيع المحاسب", ""],
-      ["توقيع المدير", ""],
+      [t("ui.recipientSignature"), ""],
+      [t("ui.accountantSignature"), ""],
+      [t("ui.managerSignature"), ""],
     ];
     void printHtmlDocument(buildPrintTable(title, [t("reports.item"), t("reports.value")], rows, locale), title)
       .catch(() => toastError(t("common.printFailed")));
@@ -1344,14 +1344,14 @@ export default function TreasuryPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100"
               >
                 <ArrowDownLeft className="h-4 w-4" />
-                استلام نقدية
+                {t("ui.cashReceipt")}
               </IntentLink>
               <IntentLink
                 href="/treasury/payment"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100"
               >
                 <ArrowUpRight className="h-4 w-4" />
-                صرف نقدية
+                {t("ui.cashPayment")}
               </IntentLink>
               <button
                 type="button"
@@ -1404,7 +1404,7 @@ export default function TreasuryPage() {
         />
       )}
 
-      <p className="no-print text-[11px] text-slate-500">ترقيم السندات (RCV / PAY / TRF) مستقل لكل شركة، لذلك قد يتكرر نفس الرقم في شركتين مختلفتين. أما سندات الخزينة المشتركة فليها سلسلة المجموعة لوحدها (RCV-MAIN / PAY-MAIN / TRF-MAIN)، فمستحيل تتلخبط مع سند شركة.</p>
+      <p className="no-print text-[11px] text-slate-500">{t("ui.voucherNumberingRcvPayTrf")}</p>
 
       {/* KPI Cards */}
       <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -1413,7 +1413,7 @@ export default function TreasuryPage() {
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(totalBalance, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-violet-800 shadow-sm">
-          <div className="text-xs font-medium opacity-80">الرصيد الافتتاحي</div>
+          <div className="text-xs font-medium opacity-80">{t("ui.openingBalance")}</div>
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(totalOpening, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-emerald-50 p-4 text-emerald-800 shadow-sm">
@@ -1425,7 +1425,7 @@ export default function TreasuryPage() {
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : loadError ? "—" : moneyFormatter(summary.totalOut, locale)}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-800 shadow-sm">
-          <div className="text-xs font-medium opacity-80">{t("treasury.netFlow")} (بدون الرصيد الافتتاحي)</div>
+          <div className="text-xs font-medium opacity-80">{t("ui.p1ExcludingTheOpeningBalance", { p1: t("treasury.netFlow") })}</div>
           <div className={`mt-1.5 text-xl font-bold sm:text-2xl ${summary.netFlow >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
             {loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : loadError ? "—" : moneyFormatter(summary.netFlow, locale)}
           </div>
@@ -1462,11 +1462,11 @@ export default function TreasuryPage() {
                   <div className="flex items-center gap-1.5 shrink-0">
                     {tr.isDefault && (
                       <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
-                        افتراضية
+                        {t("ui.default")}
                       </span>
                     )}
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                      {TREASURY_TYPE_LABELS[tr.type] || tr.type}
+                      {TREASURY_TYPE_LABELS(t)[tr.type] || tr.type}
                     </span>
                     {canDelete && (
                       // A bare icon read as decoration, and the card it sits on
@@ -1481,18 +1481,18 @@ export default function TreasuryPage() {
                           void handleDeleteTreasury(tr);
                         }}
                         onKeyDown={(event) => event.stopPropagation()}
-                        title={`حذف الخزينة ${tr.name}`}
-                        aria-label={`حذف الخزينة ${tr.name}`}
+                        title={t("ui.deleteTheTreasuryP1", { p1: tr.name })}
+                        aria-label={t("ui.deleteTheTreasuryP1", { p1: tr.name })}
                         className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        حذف
+                        {t("ui.delete")}
                       </button>
                     )}
                   </div>
                 </div>
                 <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
-                  <span>{tr.company ? tr.company.nameAr || tr.company.name : "لكل الشركات"}</span>
+                  <span>{tr.company ? tr.company.nameAr || tr.company.name : t("ui.forAllCompanies_2")}</span>
                   <span>•</span>
                   <span dir="ltr">{tr.code}</span>
                 </div>
@@ -1509,13 +1509,13 @@ export default function TreasuryPage() {
           the rows below are then already narrowed on the server, so say so and offer the way back. */}
       {(linkCustomer || linkSupplier) && (
         <div className="no-print flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
-          <span>{linkSupplier ? "معروض: حركات مورد واحد فقط" : "معروض: حركات عميل واحد فقط"}</span>
+          <span>{linkSupplier ? t("ui.showingOneSupplierSMovements") : t("ui.showingOneCustomerSMovements")}</span>
           <button
             type="button"
             onClick={() => router.replace("/treasury")}
             className="self-start text-xs font-semibold text-sky-700 underline"
           >
-            عرض كل حركات الخزينة
+            {t("ui.showAllTreasuryMovements")}
           </button>
         </div>
       )}
@@ -1526,7 +1526,7 @@ export default function TreasuryPage() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="بحث برقم الإذن، البيان، العميل أو المورد..."
+          placeholder={t("ui.searchByVoucherNumberDescription")}
           className="min-w-56 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
         />
         <select
@@ -1534,10 +1534,10 @@ export default function TreasuryPage() {
           onChange={(e) => setVoucherTypeFilter(e.target.value)}
           className="w-40 rounded-xl border border-slate-200 px-3 py-2 text-sm"
         >
-          <option value="">كل الحركات</option>
-          <option value="RECEIPT">أذون استلام</option>
-          <option value="PAYMENT">أذون صرف</option>
-          <option value="TRANSFER">تحويلات</option>
+          <option value="">{t("ui.allMovements")}</option>
+          <option value="RECEIPT">{t("ui.receiptVouchers")}</option>
+          <option value="PAYMENT">{t("ui.paymentVouchers")}</option>
+          <option value="TRANSFER">{t("ui.transfers")}</option>
         </select>
         <input
           type="date"
@@ -1558,7 +1558,7 @@ export default function TreasuryPage() {
             onChange={(e) => setIncludeDeleted(e.target.checked)}
             className="h-4 w-4 rounded border-slate-300"
           />
-          عرض المحذوفة
+          {t("ui.showDeleted")}
         </label>
       </div>
 
@@ -1571,15 +1571,15 @@ export default function TreasuryPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-bold text-violet-900">
-                حركة الخزينة المشتركة لمصلحة {beneficiary.companyName ?? "الشركة"}
+                {t("ui.sharedTreasuryMovementOnBehalf", { p1: beneficiary.companyName ?? t("ui.company_3") })}
               </p>
               <p className="mt-0.5 text-xs text-violet-800">
-                الفلوس دي اتحركت من الخزينة المشتركة، مش من خزينة الشركة — عشان كده مش محسوبة في أرصدتها.
+                {t("ui.thisMoneyMovedFromThe")}
               </p>
             </div>
             <div className="flex shrink-0 gap-4 text-xs font-semibold text-violet-900">
-              <span>وارد {moneyFormatter(beneficiary.totalIn, locale)}</span>
-              <span>صادر {moneyFormatter(beneficiary.totalOut, locale)}</span>
+              <span>{t("ui.inP1_2", { p1: moneyFormatter(beneficiary.totalIn, locale) })}</span>
+              <span>{t("ui.outP1", { p1: moneyFormatter(beneficiary.totalOut, locale) })}</span>
             </div>
           </div>
           <div className="mt-3 divide-y divide-violet-100">
@@ -1624,7 +1624,7 @@ export default function TreasuryPage() {
                   <th className="px-4 py-3 text-start">{t("treasury.voucherNumber")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.date")}</th>
                   <th className="px-4 py-3 text-start">{t("common.company")}</th>
-                  <th className="px-4 py-3 text-start">الخزينة</th>
+                  <th className="px-4 py-3 text-start">{t("ui.treasury")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.type")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.party")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.description")}</th>
@@ -1646,7 +1646,7 @@ export default function TreasuryPage() {
                           <span>{tx.voucherNumber}</span>
                           {tx.treasury?.companyId === null ? (
                             <span className="rounded bg-sky-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-800">
-                              خزينة مشتركة
+                              {t("ui.sharedTreasury")}
                             </span>
                           ) : (
                             (tx.company?.nameAr || tx.company?.name) && (
@@ -1657,22 +1657,22 @@ export default function TreasuryPage() {
                           )}
                           {tx.beneficiaryCompany && (
                             <span className="rounded bg-violet-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-violet-800">
-                              لصالح {tx.beneficiaryCompany.nameAr || tx.beneficiaryCompany.name}
+                              {t("ui.onBehalfOfP1", { p1: tx.beneficiaryCompany.nameAr || tx.beneficiaryCompany.name })}
                             </span>
                           )}
                           {tx.isDeleted && (
                             <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                              محذوف
+                              {t("ui.deleted")}
                             </span>
                           )}
                           {tx.isReversed && !tx.isDeleted && (
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                              {tx.reversedByVoucherNumber ? `معكوس بـ ${tx.reversedByVoucherNumber}` : "معكوس"}
+                              {tx.reversedByVoucherNumber ? t("ui.reversedByP1", { p1: tx.reversedByVoucherNumber }) : t("ui.reversed")}
                             </span>
                           )}
                           {tx.reversedTransactionId && !tx.isDeleted && (
                             <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                              سند عكسي
+                              {t("ui.reversalVoucher_2")}
                             </span>
                           )}
                         </div>
@@ -1684,7 +1684,7 @@ export default function TreasuryPage() {
                         {tx.treasury?.companyId === null
                           ? tx.beneficiaryCompany
                             ? tx.beneficiaryCompany.nameAr || tx.beneficiaryCompany.name
-                            : "المجموعة"
+                            : t("ui.group")
                           : tx.company?.nameAr || tx.company?.name}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-700">{tx.treasury?.name}</td>
@@ -1696,15 +1696,15 @@ export default function TreasuryPage() {
                             }`}
                         >
                           {tx.voucherType === "TRANSFER"
-                            ? "تحويل"
+                            ? t("ui.transfer")
                             : tx.direction === "IN"
-                              ? "استلام"
-                              : "صرف"}
+                              ? t("ui.receipt")
+                              : t("ui.payment")}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-700">{partyName}</td>
                       <td className="max-w-xs truncate px-4 py-3 text-slate-600" title={tx.isDeleted ? tx.deleteReason || localizeJournalDescription(tx.description) : localizeJournalDescription(tx.description)}>
-                        {tx.isDeleted ? `محذوف: ${tx.deleteReason || localizeJournalDescription(tx.description)}` : localizeJournalDescription(tx.description)}
+                        {tx.isDeleted ? t("ui.deletedP1", { p1: tx.deleteReason || localizeJournalDescription(tx.description) }) : localizeJournalDescription(tx.description)}
                       </td>
                       <td
                         className={`whitespace-nowrap px-4 py-3 text-end font-bold ${tx.direction === "IN" ? "text-emerald-700" : "text-rose-600"
@@ -1720,19 +1720,19 @@ export default function TreasuryPage() {
                         <div className="inline-flex items-center gap-1">
                           <RowAction label={t("treasury.print")} icon={<Printer className="h-4 w-4" />} onClick={() => printTransaction(tx)} />
                           {canEdit && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && tx.voucherType !== "TRANSFER" && (
-                            <RowAction label={"تعديل السند"} icon={<Pencil className="h-4 w-4" />} onClick={() => openEditTx(tx)} tone="primary" />
+                            <RowAction label={t("ui.editTheVoucher")} icon={<Pencil className="h-4 w-4" />} onClick={() => openEditTx(tx)} tone="primary" />
                           )}
                           {tx.voucherType === "TRANSFER" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             // The server refuses to edit either leg of a transfer,
                             // so the button is not offered: the way to change a
                             // transfer is to reverse it and record a new one.
-                            <span className="whitespace-nowrap text-[11px] text-slate-500">لتغيير التحويل: اعكسه ثم سجّل تحويلاً جديداً</span>
+                            <span className="whitespace-nowrap text-[11px] text-slate-500">{t("ui.toChangeATransferReverse")}</span>
                           )}
                           {canAdd && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             <RowAction label={t("treasury.reverse")} icon={<RotateCcw className="h-4 w-4" />} onClick={() => handleReverse(tx)} tone="warning" />
                           )}
                           {canDelete && !tx.isDeleted && (
-                            <RowAction label={"حذف السند"} icon={<Trash2 className="h-4 w-4" />} onClick={() => handleDeleteTx(tx)} tone="danger" />
+                            <RowAction label={t("ui.deleteTheVoucher")} icon={<Trash2 className="h-4 w-4" />} onClick={() => handleDeleteTx(tx)} tone="danger" />
                           )}
                         </div>
                       </td>
@@ -1770,7 +1770,7 @@ export default function TreasuryPage() {
             <form onSubmit={handleVoucherSubmit} noValidate className="space-y-3.5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">الشركة</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
                   <select
                     value={formCompanyId}
                     onChange={(e) => {
@@ -1797,16 +1797,16 @@ export default function TreasuryPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">الخزينة</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.treasury")}</label>
                   <SearchableSelect
                     value={formTreasuryId}
                     onChange={setFormTreasuryId}
                     options={formCompanyTreasuries.map((tr) => ({
                       value: tr.id,
-                      label: `${tr.name}${tr.companyId === null ? " (لكل الشركات)" : ""} (${moneyFormatter(tr.currentBalance, locale)})`,
+                      label: t("ui.p1P2P3_2", { p1: tr.name, p2: tr.companyId === null ? t("ui.forAllCompanies") : "", p3: moneyFormatter(tr.currentBalance, locale) }),
                     }))}
-                    placeholder="اختر الخزينة..."
-                    searchPlaceholder="ابحث عن خزينة..."
+                    placeholder={t("ui.chooseTheTreasury")}
+                    searchPlaceholder={t("ui.searchForATreasury")}
                     required
                   />
                 </div>
@@ -1822,7 +1822,7 @@ export default function TreasuryPage() {
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">نوع الجهة</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.partyType")}</label>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {partyCards.map((card) => {
                     const Icon = card.icon;
@@ -1848,7 +1848,7 @@ export default function TreasuryPage() {
 
               {formPartyType === "CUSTOMER" && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">العميل</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.customer_2")}</label>
                   <SelectWithAdd
                     value={formCustomerId}
                     onChange={(val) => {
@@ -1856,24 +1856,24 @@ export default function TreasuryPage() {
                       markPartyLoading("CUSTOMER", val);
                     }}
                     options={customers.map((c) => ({ value: c.id, label: c.name }))}
-                    placeholder="اختر العميل..."
+                    placeholder={t("ui.chooseTheCustomer")}
                     required
-                    quickAddTitle="إضافة عميل جديد"
+                    quickAddTitle={t("ui.addANewCustomer")}
                     quickAddFields={[
-                      { key: "companyId", label: "الشركة", type: "hidden" },
-                      { key: "name", label: "اسم العميل", required: true, colSpan: 2 },
-                      { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
+                      { key: "companyId", label: t("ui.company_3"), type: "hidden" },
+                      { key: "name", label: t("ui.customerName"), required: true, colSpan: 2 },
+                      { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
                       {
                         key: "customerType",
-                        label: "نوع العميل",
+                        label: t("ui.customerType"),
                         type: "select",
                         options: [
-                          { value: "INDIVIDUAL", label: "فرد" },
-                          { value: "COMPANY", label: "شركة" },
+                          { value: "INDIVIDUAL", label: t("ui.individual") },
+                          { value: "COMPANY", label: t("ui.company") },
                         ],
                         colSpan: 1,
                       },
-                      { key: "address", label: "العنوان", colSpan: 2 },
+                      { key: "address", label: t("ui.address"), colSpan: 2 },
                     ]}
                     quickAddDefaults={{ companyId: formCompanyId, customerType: "INDIVIDUAL" }}
                     quickAddEndpoint="/api/customers"
@@ -1881,20 +1881,20 @@ export default function TreasuryPage() {
                     onQuickAddSuccess={(item) => {
                       setCustomers((prev) => (prev.some((c) => c.id === item.id) ? prev : [item, ...prev]));
                       setFormCustomerId(item.id);
-                      toastSuccess("تمت إضافة العميل واختياره بنجاح");
+                      toastSuccess(t("ui.theCustomerWasAddedAnd"));
                     }}
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
                     {voucherModal === "RECEIPT"
-                      ? "سيتم خصم المبلغ من مديونية العميل تلقائياً."
-                      : "سيتم رد المبلغ وتحديث رصيد العميل/الخزينة حسب الاتجاه."}
+                      ? t("ui.theAmountWillBeDeducted")
+                      : t("ui.theAmountWillBeRefunded")}
                   </p>
                 </div>
               )}
 
               {formPartyType === "SUPPLIER" && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">المورد</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.supplier_2")}</label>
                   <SelectWithAdd
                     value={formSupplierId}
                     onChange={(val) => {
@@ -1902,15 +1902,15 @@ export default function TreasuryPage() {
                       markPartyLoading("SUPPLIER", val);
                     }}
                     options={formSuppliers.map((s) => ({ value: s.id, label: s.name }))}
-                    placeholder="اختر المورد..."
+                    placeholder={t("ui.chooseTheSupplier")}
                     required
-                    quickAddTitle="إضافة مورد جديد"
+                    quickAddTitle={t("ui.addANewSupplier")}
                     quickAddFields={[
-                      { key: "companyId", label: "الشركة", type: "hidden" },
-                      { key: "name", label: "اسم المورد", required: true, colSpan: 2 },
-                      { key: "contactName", label: "اسم المسؤول", colSpan: 1 },
-                      { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
-                      { key: "address", label: "العنوان", colSpan: 2 },
+                      { key: "companyId", label: t("ui.company_3"), type: "hidden" },
+                      { key: "name", label: t("ui.supplierName"), required: true, colSpan: 2 },
+                      { key: "contactName", label: t("ui.contactPerson"), colSpan: 1 },
+                      { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
+                      { key: "address", label: t("ui.address"), colSpan: 2 },
                     ]}
                     quickAddDefaults={{ companyId: formCompanyId }}
                     quickAddEndpoint="/api/suppliers"
@@ -1922,18 +1922,18 @@ export default function TreasuryPage() {
                           : [{ id: item.id, name: item.name, companyId: item.companyId || formCompanyId }, ...prev],
                       );
                       setFormSupplierId(item.id);
-                      toastSuccess("تمت إضافة المورد واختياره بنجاح");
+                      toastSuccess(t("ui.theSupplierWasAddedAnd"));
                     }}
                   />
                   {formSuppliers.length === 0 && (
                     <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
-                      لا يوجد موردون لهذه الشركة. اختر خزينة شركة أخرى أو أضف مورداً جديداً من الزر أعلاه.
+                      {t("ui.thisCompanyHasNoSuppliers")}
                     </p>
                   )}
                   <p className="mt-1 text-[11px] text-slate-500">
                     {voucherModal === "RECEIPT"
-                      ? "سيتم تسجيل استلام النقدية من المورد وإظهاره في كشف حساب المورد وتعديل رصيده."
-                      : "سيتم تسجيل الدفعة كمدفوعات مورد وتحديث مستحقاته وكشف حسابه."}
+                      ? t("ui.theCashReceiptFromThe")
+                      : t("ui.thePaymentWillBeRecorded")}
                   </p>
                 </div>
               )}
@@ -1941,7 +1941,7 @@ export default function TreasuryPage() {
               {formPartyType === "EMPLOYEE" && (
                 <div className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/50 p-3">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">الموظف</label>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.employee")}</label>
                     <SelectWithAdd
                       value={formEmployeeId}
                       onChange={(value) => {
@@ -1953,17 +1953,17 @@ export default function TreasuryPage() {
                         value: employee.id,
                         label: employeeOptionLabel(employee),
                       }))}
-                      placeholder="اختر الموظف..."
+                      placeholder={t("ui.chooseTheEmployee_2")}
                       required
-                      quickAddTitle="إضافة موظف جديد"
+                      quickAddTitle={t("ui.addANewEmployee")}
                       quickAddFields={[
-                        { key: "companyId", label: "الشركة", type: "hidden" },
-                        { key: "code", label: "كود الموظف", required: true, placeholder: "EMP-001", colSpan: 1 },
-                        { key: "hireDate", label: "تاريخ التعيين", type: "date", required: true, colSpan: 1 },
-                        { key: "fullName", label: "الاسم الكامل (إنجليزي)", required: true, colSpan: 1 },
-                        { key: "fullNameAr", label: "الاسم بالعربية", colSpan: 1 },
-                        { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
-                        { key: "baseSalary", label: "الراتب الأساسي", type: "number", placeholder: "0", colSpan: 1 },
+                        { key: "companyId", label: t("ui.company_3"), type: "hidden" },
+                        { key: "code", label: t("ui.employeeCode"), required: true, placeholder: "EMP-001", colSpan: 1 },
+                        { key: "hireDate", label: t("ui.hireDate"), type: "date", required: true, colSpan: 1 },
+                        { key: "fullName", label: t("ui.fullNameEnglish"), required: true, colSpan: 1 },
+                        { key: "fullNameAr", label: t("ui.nameInArabic"), colSpan: 1 },
+                        { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
+                        { key: "baseSalary", label: t("ui.basicSalary"), type: "number", placeholder: "0", colSpan: 1 },
                       ]}
                       quickAddDefaults={{
                         companyId: formCompanyId,
@@ -1988,13 +1988,13 @@ export default function TreasuryPage() {
                         }));
                         setFormEmployeeId(newEmp.id);
                         setFormAmount("");
-                        toastSuccess("تمت إضافة الموظف واختياره بنجاح");
+                        toastSuccess(t("ui.theEmployeeWasAddedAnd"));
                       }}
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">نوع الدفعة</label>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.paymentType")}</label>
                     <div className="grid grid-cols-2 gap-2">
                       {(["SALARY", "ADVANCE"] as const).map((kind) => (
                         <button
@@ -2009,7 +2009,7 @@ export default function TreasuryPage() {
                               : "border-slate-200 bg-white text-slate-600"
                             }`}
                         >
-                          {EMPLOYEE_PAYMENT_KIND_LABELS[kind]}
+                          {EMPLOYEE_PAYMENT_KIND_LABELS(t)[kind]}
                         </button>
                       ))}
                     </div>
@@ -2017,7 +2017,7 @@ export default function TreasuryPage() {
 
                   {formEmployeePaymentKind === "SALARY" && (
                     <p className="text-[11px] leading-relaxed text-slate-600">
-                      يسجل صرف راتب ويخصم من الخزينة فقط، لأن استحقاق الراتب مسجل مسبقاً في الرواتب.
+                      {t("ui.recordsASalaryPaymentAnd")}
                     </p>
                   )}
 
@@ -2025,7 +2025,7 @@ export default function TreasuryPage() {
                     <div className="space-y-2">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-slate-600">شهر الخصم من الراتب</label>
+                          <label className="mb-1 block text-[11px] font-semibold text-slate-600">{t("ui.deductionMonthFromTheSalary")}</label>
                           <select
                             value={formDeductMonth}
                             onChange={(e) => setFormDeductMonth(e.target.value)}
@@ -2033,13 +2033,13 @@ export default function TreasuryPage() {
                           >
                             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                               <option key={m} value={String(m)}>
-                                شهر {m}
+                                {t("ui.monthP1", { p1: m })}
                               </option>
                             ))}
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-slate-600">سنة الخصم</label>
+                          <label className="mb-1 block text-[11px] font-semibold text-slate-600">{t("ui.deductionYear_2")}</label>
                           <input
                             type="number"
                             min={2000}
@@ -2051,7 +2051,7 @@ export default function TreasuryPage() {
                         </div>
                       </div>
                       <p className="text-[11px] leading-relaxed text-slate-600">
-                        تُنشأ السلفة وتُصرف مباشرة للموظف بدون موافقات مسبقة، وتظهر تلقائياً في صفحة الرواتب.
+                        {t("ui.theAdvanceIsCreatedAnd")}
                       </p>
                     </div>
                   )}
@@ -2060,7 +2060,7 @@ export default function TreasuryPage() {
 
               {formPartyType === "INVESTOR" && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">المستثمر</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.investor")}</label>
                   <SelectWithAdd
                     value={formInvestorId}
                     onChange={(val) => {
@@ -2071,16 +2071,16 @@ export default function TreasuryPage() {
                       value: investor.id,
                       label: investor.name,
                     }))}
-                    placeholder="اختر المستثمر..."
+                    placeholder={t("ui.chooseTheInvestor")}
                     required
-                    quickAddTitle="إضافة مستثمر جديد"
+                    quickAddTitle={t("ui.addANewInvestor")}
                     quickAddFields={[
-                      { key: "companyId", label: "الشركة", type: "hidden" },
-                      { key: "name", label: "اسم المستثمر", required: true, colSpan: 2 },
-                      { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
-                      { key: "investedAmount", label: "مبلغ الاستثمار", type: "number", placeholder: "0", colSpan: 1 },
-                      { key: "ownershipPct", label: "نسبة الملكية (%)", type: "number", placeholder: "0", colSpan: 1 },
-                      { key: "monthlyProfit", label: "الربح الشهري", type: "number", placeholder: "0", colSpan: 1 },
+                      { key: "companyId", label: t("ui.company_3"), type: "hidden" },
+                      { key: "name", label: t("ui.investorName"), required: true, colSpan: 2 },
+                      { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
+                      { key: "investedAmount", label: t("ui.investmentAmount"), type: "number", placeholder: "0", colSpan: 1 },
+                      { key: "ownershipPct", label: t("ui.ownershipShare"), type: "number", placeholder: "0", colSpan: 1 },
+                      { key: "monthlyProfit", label: t("ui.monthlyProfit"), type: "number", placeholder: "0", colSpan: 1 },
                     ]}
                     quickAddDefaults={{ companyId: formCompanyId }}
                     quickAddEndpoint="/api/investors"
@@ -2097,20 +2097,20 @@ export default function TreasuryPage() {
                           : [newInv, ...prev.investors],
                       }));
                       setFormInvestorId(newInv.id);
-                      toastSuccess("تمت إضافة المستثمر واختياره بنجاح");
+                      toastSuccess(t("ui.theInvestorWasAddedAnd"));
                     }}
                   />
                   <p className="mt-1 text-[11px] text-slate-500">
                     {voucherModal === "RECEIPT"
-                      ? "يتم ربط الاستلام بسجل المستثمر وإظهاره في تفاصيل المستثمر والتقرير المالي."
-                      : "يتم ربط الصرف بسجل المستثمر وإظهاره في صفحة المستثمرين وتفاصيله."}
+                      ? t("ui.theReceiptIsLinkedTo")
+                      : t("ui.thePaymentIsLinkedTo")}
                   </p>
                 </div>
               )}
 
               {formPartyType === "MAINTENANCE_CONTRACT" && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">عقد الصيانة</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.maintenanceContract_2")}</label>
                   <SelectWithAdd
                     value={formContractId}
                     onChange={selectContract}
@@ -2118,13 +2118,13 @@ export default function TreasuryPage() {
                       value: contract.id,
                       label: contractOptionLabel(contract),
                     }))}
-                    placeholder="اختر العقد..."
+                    placeholder={t("ui.chooseTheContract")}
                     required
-                    quickAddTitle="إضافة عقد صيانة جديد"
+                    quickAddTitle={t("ui.addANewMaintenanceContract")}
                     quickAddFields={[
                       {
                         key: "customerId",
-                        label: "العميل",
+                        label: t("ui.customer_2"),
                         type: "select",
                         required: true,
                         options: customers.map((c) => ({ value: c.id, label: c.name })),
@@ -2132,36 +2132,36 @@ export default function TreasuryPage() {
                       },
                       {
                         key: "contractType",
-                        label: "نوع العقد",
+                        label: t("ui.contractType"),
                         type: "select",
                         required: true,
                         options: [
-                          { value: "MAINTENANCE", label: "صيانة" },
-                          { value: "MAINTENANCE_ONLY", label: "صيانة فقط" },
-                          { value: "MAINTENANCE_AND_PARTS", label: "صيانة وقطع غيار" },
-                          { value: "MAINTENANCE_AND_PRINTING", label: "صيانة وطباعة" },
-                          { value: "VISIT", label: "زيارة" },
-                          { value: "WARRANTY", label: "ضمان" },
+                          { value: "MAINTENANCE", label: t("ui.maintenance") },
+                          { value: "MAINTENANCE_ONLY", label: t("ui.maintenanceOnly") },
+                          { value: "MAINTENANCE_AND_PARTS", label: t("ui.maintenanceAndSpareParts") },
+                          { value: "MAINTENANCE_AND_PRINTING", label: t("ui.maintenanceAndPrinting") },
+                          { value: "VISIT", label: t("ui.visit") },
+                          { value: "WARRANTY", label: t("ui.warranty") },
                         ],
                         colSpan: 1,
                       },
                       {
                         key: "billingCycle",
-                        label: "دورة الفوترة",
+                        label: t("ui.billingCycle"),
                         type: "select",
                         required: true,
                         options: [
-                          { value: "MONTHLY", label: "شهري" },
-                          { value: "QUARTERLY", label: "ربع سنوي" },
-                          { value: "HALF_YEARLY", label: "نصف سنوي" },
-                          { value: "YEARLY", label: "سنوي" },
+                          { value: "MONTHLY", label: t("ui.monthly") },
+                          { value: "QUARTERLY", label: t("ui.quarterly") },
+                          { value: "HALF_YEARLY", label: t("ui.halfYearly") },
+                          { value: "YEARLY", label: t("ui.yearly") },
                         ],
                         colSpan: 1,
                       },
-                      { key: "startDate", label: "تاريخ البداية", type: "date", required: true, colSpan: 1 },
-                      { key: "endDate", label: "تاريخ النهاية", type: "date", required: true, colSpan: 1 },
-                      { key: "value", label: "قيمة العقد", type: "number", required: true, placeholder: "0", colSpan: 1 },
-                      { key: "notes", label: "ملاحظات", colSpan: 1 },
+                      { key: "startDate", label: t("ui.startDate"), type: "date", required: true, colSpan: 1 },
+                      { key: "endDate", label: t("ui.endDate"), type: "date", required: true, colSpan: 1 },
+                      { key: "value", label: t("ui.contractValue"), type: "number", required: true, placeholder: "0", colSpan: 1 },
+                      { key: "notes", label: t("ui.notes"), colSpan: 1 },
                     ]}
                     quickAddDefaults={{
                       contractType: "MAINTENANCE",
@@ -2180,13 +2180,12 @@ export default function TreasuryPage() {
                       setFormContractId(item.id);
                       const remaining = Math.max(Number(item.value ?? 0) - Number(item.amountPaid ?? 0), 0);
                       setFormAmount(String(remaining));
-                      toastSuccess("تمت إضافة عقد الصيانة واختياره بنجاح");
+                      toastSuccess(t("ui.theMaintenanceContractWasAdded"));
                     }}
                   />
                   {selectedContract && (
                     <p className="mt-1 text-[11px] text-slate-500">
-                      إجمالي العقد: {moneyFormatter(selectedContract.value, locale)} — المتبقي:{" "}
-                      {moneyFormatter(contractRemaining, locale)}
+                      {t("ui.contractTotalP1RemainingP2", { p1: moneyFormatter(selectedContract.value, locale), p2: moneyFormatter(contractRemaining, locale) })}
                     </p>
                   )}
                 </div>
@@ -2194,7 +2193,7 @@ export default function TreasuryPage() {
 
               {formPartyType === "RENTAL" && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">عقد الإيجار</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.rentalContract_2")}</label>
                   <SelectWithAdd
                     value={formContractId}
                     onChange={selectContract}
@@ -2202,14 +2201,14 @@ export default function TreasuryPage() {
                       value: contract.id,
                       label: contractOptionLabel(contract),
                     }))}
-                    placeholder="اختر العقد..."
+                    placeholder={t("ui.chooseTheContract")}
                     required
-                    quickAddTitle="إضافة عقد إيجار جديد"
+                    quickAddTitle={t("ui.addANewRentalContract")}
                     quickAddFields={[
-                      { key: "contractType", label: "نوع العقد", type: "hidden" },
+                      { key: "contractType", label: t("ui.contractType"), type: "hidden" },
                       {
                         key: "customerId",
-                        label: "العميل",
+                        label: t("ui.customer_2"),
                         type: "select",
                         required: true,
                         options: customers.map((c) => ({ value: c.id, label: c.name })),
@@ -2217,21 +2216,21 @@ export default function TreasuryPage() {
                       },
                       {
                         key: "billingCycle",
-                        label: "دورة الفوترة",
+                        label: t("ui.billingCycle"),
                         type: "select",
                         required: true,
                         options: [
-                          { value: "MONTHLY", label: "شهري" },
-                          { value: "QUARTERLY", label: "ربع سنوي" },
-                          { value: "HALF_YEARLY", label: "نصف سنوي" },
-                          { value: "YEARLY", label: "سنوي" },
+                          { value: "MONTHLY", label: t("ui.monthly") },
+                          { value: "QUARTERLY", label: t("ui.quarterly") },
+                          { value: "HALF_YEARLY", label: t("ui.halfYearly") },
+                          { value: "YEARLY", label: t("ui.yearly") },
                         ],
                         colSpan: 1,
                       },
-                      { key: "value", label: "قيمة العقد", type: "number", required: true, placeholder: "0", colSpan: 1 },
-                      { key: "startDate", label: "تاريخ البداية", type: "date", required: true, colSpan: 1 },
-                      { key: "endDate", label: "تاريخ النهاية", type: "date", required: true, colSpan: 1 },
-                      { key: "notes", label: "ملاحظات", colSpan: 2 },
+                      { key: "value", label: t("ui.contractValue"), type: "number", required: true, placeholder: "0", colSpan: 1 },
+                      { key: "startDate", label: t("ui.startDate"), type: "date", required: true, colSpan: 1 },
+                      { key: "endDate", label: t("ui.endDate"), type: "date", required: true, colSpan: 1 },
+                      { key: "notes", label: t("ui.notes"), colSpan: 2 },
                     ]}
                     quickAddDefaults={{
                       contractType: "RENTAL",
@@ -2250,13 +2249,12 @@ export default function TreasuryPage() {
                       setFormContractId(item.id);
                       const remaining = Math.max(Number(item.value ?? 0) - Number(item.amountPaid ?? 0), 0);
                       setFormAmount(String(remaining));
-                      toastSuccess("تمت إضافة عقد الإيجار واختياره بنجاح");
+                      toastSuccess(t("ui.theRentalContractWasAdded"));
                     }}
                   />
                   {selectedContract && (
                     <p className="mt-1 text-[11px] text-slate-500">
-                      إجمالي العقد: {moneyFormatter(selectedContract.value, locale)} — المتبقي:{" "}
-                      {moneyFormatter(contractRemaining, locale)}
+                      {t("ui.contractTotalP1RemainingP2", { p1: moneyFormatter(selectedContract.value, locale), p2: moneyFormatter(contractRemaining, locale) })}
                     </p>
                   )}
                 </div>
@@ -2264,16 +2262,16 @@ export default function TreasuryPage() {
 
               {formPartyType === "EXPENSE" && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">فئة المصروف</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.expenseCategory")}</label>
                   <SelectWithAdd
                     value={formExpenseCategoryId}
                     onChange={setFormExpenseCategoryId}
                     options={formExpenseCategories.map((cat) => ({ value: cat.id, label: cat.name }))}
-                    placeholder="مصروفات خزينة عامة"
-                    quickAddTitle="إضافة فئة مصروف جديدة"
+                    placeholder={t("ui.generalTreasuryExpenses")}
+                    quickAddTitle={t("ui.addANewExpenseCategory")}
                     quickAddFields={[
-                      { key: "companyId", label: "الشركة", type: "hidden" },
-                      { key: "name", label: "اسم فئة المصروف", required: true, colSpan: 2 },
+                      { key: "companyId", label: t("ui.company_3"), type: "hidden" },
+                      { key: "name", label: t("ui.expenseCategoryName"), required: true, colSpan: 2 },
                     ]}
                     quickAddDefaults={{ companyId: formCompanyId }}
                     quickAddEndpoint="/api/expense-categories"
@@ -2285,16 +2283,16 @@ export default function TreasuryPage() {
                           : [{ id: item.id, name: item.name, companyId: item.companyId || formCompanyId }, ...prev],
                       );
                       setFormExpenseCategoryId(item.id);
-                      toastSuccess("تمت إضافة فئة المصروف واختيارها بنجاح");
+                      toastSuccess(t("ui.theExpenseCategoryWasAdded"));
                     }}
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">يُسجل المصروف تلقائياً في وحدة المصروفات.</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{t("ui.theExpenseIsRecordedAutomatically")}</p>
                 </div>
               )}
 
               {formPartyType === "OTHER" && (
                 <p className="rounded-xl bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
-                  حركة عامة بدون ربط بموديول آخر. استخدمها فقط للإيرادات أو المصروفات التي لا تندرج تحت أي بند أعلاه.
+                  {t("ui.aGeneralMovementWithNo")}
                 </p>
               )}
 
@@ -2312,7 +2310,7 @@ export default function TreasuryPage() {
                   {isPartyBalanceLoading ? (
                     <div className="flex items-center gap-2 py-1 text-slate-600">
                       <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-400 border-t-transparent" />
-                      <span>جاري فحص موقف الحساب والأرصدة...</span>
+                      <span>{t("ui.checkingTheAccountPositionAnd")}</span>
                     </div>
                   ) : activePartyBalance ? (
                     <div className="space-y-2">
@@ -2326,12 +2324,12 @@ export default function TreasuryPage() {
                           <div>
                             <span className="me-1.5 inline-block rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold">
                               {activePartyBalance.standing === "RECEIVABLE"
-                                ? "عليه للشركة"
+                                ? t("ui.heOwesTheCompany")
                                 : activePartyBalance.standing === "PAYABLE"
-                                  ? "له عند الشركة"
+                                  ? t("ui.theCompanyOwesHim")
                                   : activePartyBalance.standing === "SETTLED"
-                                    ? "حساب متزن"
-                                    : "ملخص الحساب"}
+                                    ? t("ui.balancedAccount")
+                                    : t("ui.accountSummary")}
                             </span>
                             <span className="font-bold">{activePartyBalance.headline}</span>
                           </div>
@@ -2344,7 +2342,7 @@ export default function TreasuryPage() {
                               className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-800 shadow-sm ring-1 ring-slate-300/70 transition hover:bg-slate-100"
                             >
                               <Sparkles className="h-3 w-3 text-sky-600" />
-                              {activePartyBalance.suggestedLabel || "تعبئة المبلغ"} (
+                              {activePartyBalance.suggestedLabel || t("ui.fillInTheAmount")} (
                               {moneyFormatter(activePartyBalance.suggestedAmount, locale)})
                             </button>
                           )}
@@ -2406,7 +2404,7 @@ export default function TreasuryPage() {
                   {selectedContract &&
                     (formPartyType === "MAINTENANCE_CONTRACT" || formPartyType === "RENTAL") && (
                       <p className="mt-1 text-[11px] text-slate-500">
-                        الحد الأقصى: {moneyFormatter(contractRemaining, locale)}
+                        {t("ui.maximumP1", { p1: moneyFormatter(contractRemaining, locale) })}
                       </p>
                     )}
                 </div>
@@ -2436,14 +2434,14 @@ export default function TreasuryPage() {
                   required
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="أدخل بيان الحركة..."
+                  placeholder={t("ui.enterTheMovementDescription")}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
 
               {impactList.length > 0 && (
                 <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-900">
-                  <div className="mb-1 font-bold text-sky-950">الأماكن التي سيؤثر عليها هذا الإذن تلقائياً:</div>
+                  <div className="mb-1 font-bold text-sky-950">{t("ui.whatThisVoucherWillAffect")}</div>
                   <ul className="list-disc space-y-1 ps-4 text-[11px] leading-relaxed">
                     {impactList.map((line) => (
                       <li key={line}>{line}</li>
@@ -2458,7 +2456,7 @@ export default function TreasuryPage() {
                   onClick={() => setVoucherModal(null)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 >
-                  إلغاء
+                  {t("ui.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -2468,7 +2466,7 @@ export default function TreasuryPage() {
                       : "bg-rose-600 hover:bg-rose-700"
                     }`}
                 >
-                  {submitting ? "جاري الحفظ..." : "حفظ وترحيل"}
+                  {submitting ? t("ui.saving") : t("ui.saveAndPost")}
                 </button>
               </div>
             </form>
@@ -2494,7 +2492,7 @@ export default function TreasuryPage() {
             {errorMsg && <div className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</div>}
             <form noValidate onSubmit={handleTransferSubmit} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">الشركة</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
                 <select
                   value={formCompanyId}
                   onChange={(e) => {
@@ -2516,21 +2514,21 @@ export default function TreasuryPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">من خزينة</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.fromTreasury")}</label>
                 <SearchableSelect
                   value={trFromId}
                   onChange={setTrFromId}
                   options={formCompanyTreasuries.map((tr) => ({
                     value: tr.id,
-                    label: `${tr.name}${tr.companyId === null ? " (لكل الشركات)" : ""} (${moneyFormatter(tr.currentBalance, locale)})`,
+                    label: t("ui.p1P2P3_2", { p1: tr.name, p2: tr.companyId === null ? t("ui.forAllCompanies") : "", p3: moneyFormatter(tr.currentBalance, locale) }),
                   }))}
-                  placeholder="اختر الخزينة..."
-                  searchPlaceholder="ابحث عن خزينة..."
+                  placeholder={t("ui.chooseTheTreasury")}
+                  searchPlaceholder={t("ui.searchForATreasury")}
                   required
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">إلى خزينة</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.toTreasury")}</label>
                 <SearchableSelect
                   value={trToId}
                   onChange={setTrToId}
@@ -2538,10 +2536,10 @@ export default function TreasuryPage() {
                     .filter((tr) => tr.id !== trFromId)
                     .map((tr) => ({
                       value: tr.id,
-                      label: `${tr.name}${tr.companyId === null ? " (لكل الشركات)" : ""} (${moneyFormatter(tr.currentBalance, locale)})`,
+                      label: t("ui.p1P2P3_2", { p1: tr.name, p2: tr.companyId === null ? t("ui.forAllCompanies") : "", p3: moneyFormatter(tr.currentBalance, locale) }),
                     }))}
-                  placeholder="اختر الخزينة..."
-                  searchPlaceholder="ابحث عن خزينة..."
+                  placeholder={t("ui.chooseTheTreasury")}
+                  searchPlaceholder={t("ui.searchForATreasury")}
                   required
                 />
               </div>
@@ -2575,7 +2573,7 @@ export default function TreasuryPage() {
                   type="text"
                   value={trDescription}
                   onChange={(e) => setTrDescription(e.target.value)}
-                  placeholder="تحويل نقدية..."
+                  placeholder={t("ui.cashTransfer")}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
@@ -2585,14 +2583,14 @@ export default function TreasuryPage() {
                   onClick={() => setTransferModal(false)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600"
                 >
-                  إلغاء
+                  {t("ui.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700"
                 >
-                  {submitting ? "جاري التحويل..." : "تنفيذ التحويل"}
+                  {submitting ? t("ui.transferring") : t("ui.carryOutTheTransfer")}
                 </button>
               </div>
             </form>
@@ -2618,14 +2616,14 @@ export default function TreasuryPage() {
             {errorMsg && <div className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</div>}
             <form noValidate onSubmit={handleAddTreasury} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">الشركة</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
                 <select
                   value={formCompanyId}
                   onChange={(e) => setFormCompanyId(e.target.value)}
                   required={!isGroupManager}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 >
-                  {isGroupManager && <option value="">خزينة رئيسية (لكل الشركات)</option>}
+                  {isGroupManager && <option value="">{t("ui.mainTreasuryForAllCompanies")}</option>}
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nameAr || c.name}
@@ -2634,19 +2632,19 @@ export default function TreasuryPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">اسم الخزينة</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.treasuryName")}</label>
                 <input
                   type="text"
                   required
                   value={newTrName}
                   onChange={(e) => setNewTrName(e.target.value)}
-                  placeholder="مثال: خزينة الفرع / حساب البنك الأهلي"
+                  placeholder={t("ui.exampleBranchTreasuryNbeBank")}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">الكود (اختياري)</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.codeOptional")}</label>
                   <input
                     type="text"
                     value={newTrCode}
@@ -2656,20 +2654,20 @@ export default function TreasuryPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">النوع</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.type")}</label>
                   <select
                     value={newTrType}
                     onChange={(e) => setNewTrType(e.target.value as "CASH" | "BANK" | "CUSTODY")}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   >
-                    <option value="CASH">خزينة نقدية</option>
-                    <option value="BANK">حساب بنكي</option>
-                    <option value="CUSTODY">عهدة</option>
+                    <option value="CASH">{t("ui.cashTreasury")}</option>
+                    <option value="BANK">{t("ui.bankAccount")}</option>
+                    <option value="CUSTODY">{t("ui.custody")}</option>
                   </select>
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">الرصيد الافتتاحي</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.openingBalance")}</label>
                 <input
                   type="number"
                   step="0.01"
@@ -2685,7 +2683,7 @@ export default function TreasuryPage() {
                     checked={newTrAllowNegative}
                     onChange={(e) => setNewTrAllowNegative(e.target.checked)}
                   />
-                  السماح بالرصيد السالب (مرن)
+                  {t("ui.allowANegativeBalanceFlexible")}
                 </label>
                 <label className="flex items-center gap-2">
                   <input
@@ -2693,7 +2691,7 @@ export default function TreasuryPage() {
                     checked={newTrIsDefault}
                     onChange={(e) => setNewTrIsDefault(e.target.checked)}
                   />
-                  افتراضية للشركة
+                  {t("ui.defaultForTheCompany")}
                 </label>
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -2702,14 +2700,14 @@ export default function TreasuryPage() {
                   onClick={() => setAddTreasuryModal(false)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600"
                 >
-                  إلغاء
+                  {t("ui.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
                   className="rounded-xl bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-700"
                 >
-                  {submitting ? "جاري الحفظ..." : "إضافة"}
+                  {submitting ? t("ui.saving") : t("ui.add")}
                 </button>
               </div>
             </form>
@@ -2721,44 +2719,44 @@ export default function TreasuryPage() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`تعديل السند ${editTx.voucherNumber}`}
+          aria-label={t("ui.editVoucherP1", { p1: editTx.voucherNumber })}
           className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">تعديل السند {editTx.voucherNumber}</h2>
+              <h2 className="text-lg font-bold text-slate-900">{t("ui.editVoucherP1", { p1: editTx.voucherNumber })}</h2>
               <button type="button" onClick={() => setEditTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
             </div>
             <div className="space-y-3">
-              <div><label htmlFor="edit-voucher-amount" className="text-xs font-medium text-slate-600">المبلغ</label><input id="edit-voucher-amount" type="number" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label htmlFor="edit-voucher-date" className="text-xs font-medium text-slate-600">التاريخ</label><input id="edit-voucher-date" type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label className="text-xs font-medium text-slate-600">الخزينة</label><select value={editTreasuryId} onChange={(e) => setEditTreasuryId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{treasuries.map(tr => <option key={tr.id} value={tr.id}>{tr.name}</option>)}</select></div>
-              <div><label className="text-xs font-medium text-slate-600">البيان</label><input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label className="text-xs font-medium text-slate-600">سبب التعديل (إجباري)</label><textarea value={editReason} onChange={(e) => setEditReason(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" rows={2} /></div>
+              <div><label htmlFor="edit-voucher-amount" className="text-xs font-medium text-slate-600">{t("ui.amount")}</label><input id="edit-voucher-amount" type="number" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label htmlFor="edit-voucher-date" className="text-xs font-medium text-slate-600">{t("ui.date")}</label><input id="edit-voucher-date" type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="text-xs font-medium text-slate-600">{t("ui.treasury")}</label><select value={editTreasuryId} onChange={(e) => setEditTreasuryId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{treasuries.map(tr => <option key={tr.id} value={tr.id}>{tr.name}</option>)}</select></div>
+              <div><label className="text-xs font-medium text-slate-600">{t("ui.description")}</label><input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label className="text-xs font-medium text-slate-600">{t("ui.reasonForTheEditRequired")}</label><textarea value={editReason} onChange={(e) => setEditReason(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" rows={2} /></div>
               {editError && (
                 <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed font-medium text-rose-700">
                   {editError}
                 </div>
               )}
-              <div className="flex gap-2 justify-end"><button type="button" onClick={() => setEditTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>{!editTx.isDeleted && !editTx.reversedTransactionId && !editTx.isReversed && canEdit && editTx.status === "POSTED" ? (
+              <div className="flex gap-2 justify-end"><button type="button" onClick={() => setEditTx(null)} className="rounded-xl border px-4 py-2 text-sm">{t("ui.cancel")}</button>{!editTx.isDeleted && !editTx.reversedTransactionId && !editTx.isReversed && canEdit && editTx.status === "POSTED" ? (
                 <button
                   type="button"
                   onClick={handleEditTx}
                   disabled={editingTx}
                   className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60"
                 >
-                  {editingTx ? "جارٍ الحفظ..." : "حفظ التعديل"}
+                  {editingTx ? t("ui.saving_2") : t("ui.saveTheEdit")}
                 </button>
               ) : null}</div>
               <div className="border-t pt-3">
-                <div className="text-sm font-semibold text-slate-800 mb-2">سجل التعديلات</div>
-                {editAudits.length === 0 ? <div className="text-xs text-slate-500">لا توجد تعديلات سابقة.</div> : (
+                <div className="text-sm font-semibold text-slate-800 mb-2">{t("ui.editHistory")}</div>
+                {editAudits.length === 0 ? <div className="text-xs text-slate-500">{t("ui.noPreviousEdits")}</div> : (
                   <div className="space-y-2 max-h-48 overflow-auto">{editAudits.map((a) => (
                     <div key={a.id} className="rounded-lg bg-slate-50 p-2 text-xs">
                       <div className="font-semibold">{a.action} - {new Date(a.createdAt).toLocaleString("ar-EG")}</div>
-                      <div>المنفذ: {a.actorName || a.actorId} {a.reason ? "| السبب: " + a.reason : ""}</div>
-                      <div className="text-slate-500 break-all">قبل: {JSON.stringify(a.oldValues || {})}</div>
-                      <div className="text-slate-500 break-all">بعد: {JSON.stringify(a.newValues || {})}</div>
+                      <div>{t("ui.byP1P2", { p1: a.actorName || a.actorId, p2: a.reason ? t("ui.reason") + a.reason : "" })}</div>
+                      <div className="text-slate-500 break-all">{t("ui.beforeP1", { p1: JSON.stringify(a.oldValues || {}) })}</div>
+                      <div className="text-slate-500 break-all">{t("ui.afterP1", { p1: JSON.stringify(a.newValues || {}) })}</div>
                     </div>
                   ))}</div>
                 )}
@@ -2768,30 +2766,30 @@ export default function TreasuryPage() {
         </div>
       )}
       {reverseTx && (
-        <div role="dialog" aria-modal="true" aria-label={`تأكيد عكس السند ${reverseTx.voucherNumber}`} className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div role="dialog" aria-modal="true" aria-label={t("ui.confirmReversingVoucherP1", { p1: reverseTx.voucherNumber })} className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">تأكيد عكس السند {reverseTx.voucherNumber}</h2>
+              <h2 className="text-lg font-bold text-slate-900">{t("ui.confirmReversingVoucherP1", { p1: reverseTx.voucherNumber })}</h2>
               <button type="button" onClick={() => setReverseTx(null)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
             </div>
             <p className="text-sm text-slate-600">
-              سيتم إنشاء سند عكسي وتعديل رصيد الخزينة والحسابات المرتبطة{reverseTx.voucherType === "TRANSFER" ? " (وطرفي التحويل معاً)" : ""}.
+              {t("ui.aReversalVoucherWillBe", { p1: reverseTx.voucherType === "TRANSFER" ? t("ui.andBothSidesOfThe") : "" })}
             </p>
             {reverseError && <div className="rounded-xl bg-rose-50 p-2.5 text-xs font-medium text-rose-700">{reverseError}</div>}
             <div>
-              <label htmlFor="reverse-reason" className="mb-1 block text-xs font-semibold text-slate-700">سبب العكس (إجباري)</label>
+              <label htmlFor="reverse-reason" className="mb-1 block text-xs font-semibold text-slate-700">{t("ui.reasonForTheReversalRequired")}</label>
               <textarea
                 id="reverse-reason"
                 value={reverseReason}
                 onChange={(e) => setReverseReason(e.target.value)}
                 rows={3}
-                placeholder="اكتب سبب عكس السند..."
+                placeholder={t("ui.writeTheReasonForReversing")}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setReverseTx(null)} className="rounded-xl border px-4 py-2 text-sm">إلغاء</button>
-              <button type="button" onClick={submitReverseTx} className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">تأكيد العكس</button>
+              <button type="button" onClick={() => setReverseTx(null)} className="rounded-xl border px-4 py-2 text-sm">{t("ui.cancel")}</button>
+              <button type="button" onClick={submitReverseTx} className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">{t("ui.confirmTheReversal")}</button>
             </div>
           </div>
         </div>
@@ -2799,19 +2797,19 @@ export default function TreasuryPage() {
 
       <GuardedDeleteDialog
         open={Boolean(deleteTx)}
-        title={`حذف السند ${deleteTx?.voucherNumber ?? ""}`}
+        title={t("ui.deleteVoucherP1", { p1: deleteTx?.voucherNumber ?? "" })}
         consequences={[
           deleteTx?.reversalOriginalDeleted
-            ? "السند الأصلي لهذا السند العكسي محذوف بالفعل، فلم يبق من الزوج غيره. حذفه وحده يعدّل رصيد الخزينة بمقدار أثره، لأنه ما زال محسوباً في الرصيد."
+            ? t("ui.theOriginalVoucherOfThis")
             : (deleteTx?.isReversed || deleteTx?.reversedTransactionId)
-            ? "هذا السند جزء من زوج عكسي: سيُحذف السند الأصلي والسند العكسي معًا كوحدة واحدة صافية أثرها صفر، فلن يتغيّر أي رصيد."
+            ? t("ui.thisVoucherIsPartOf")
             : deleteTx?.voucherType === "TRANSFER"
-              ? "هذا سند تحويل بين خزينتين: سيُحذف معه الطرف الآخر من نفس التحويل في الخزينة الأخرى، ورصيد الخزينتين يرجع زي ما كان قبل التحويل. لو التحويل معمول له سند عكسي، العكسي والأصلي بيتشالوا مع بعض كوحدة واحدة أثرها صفر."
-              : "سيتم عكس الأثر المالي وتعديل رصيد الخزينة والحسابات المرتبطة تلقائياً.",
+              ? t("ui.thisIsATransferVoucher")
+              : t("ui.theFinancialEffectWillBe"),
         ]}
-        confirmLabel="تأكيد الحذف"
-        busyLabel="جارٍ الحذف…"
-        placeholder="اكتب سبب حذف السند..."
+        confirmLabel={t("ui.confirmTheDeletion")}
+        busyLabel={t("ui.deleting")}
+        placeholder={t("ui.writeTheReasonForDeleting")}
         error={deleteError || null}
         onCancel={() => setDeleteTx(null)}
         onConfirm={(reason) => void submitDeleteTx(reason)}
