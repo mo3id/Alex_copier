@@ -14,6 +14,7 @@ interface Suggestion {
   stockValue: number;
   treasuries: Array<{ id: string; name: string; balance: number }>;
   customers: Array<{ id: string; name: string; balance: number; ledger?: number }>;
+  suppliers?: Array<{ id: string; name: string; ledger?: number }>;
 }
 
 interface StockItem {
@@ -75,6 +76,8 @@ export default function OpeningBalancesPage() {
   // and the customer ledger can never equal 1100.
   const [customerLines, setCustomerLines] = useState<Record<string, string>>({});
   const [customerQuery, setCustomerQuery] = useState("");
+  const [supplierLines, setSupplierLines] = useState<Record<string, string>>({});
+  const [supplierQuery, setSupplierQuery] = useState("");
   const [suppliersTotal, setSuppliersTotal] = useState("0");
   const [stockRows, setStockRows] = useState<StockItem[]>([]);
   // One cash figure per treasury, not one total: the entry posts a line per
@@ -136,7 +139,9 @@ export default function OpeningBalancesPage() {
           ]),
         ),
       );
-      setSuppliersTotal("0");
+      setSupplierLines(
+        Object.fromEntries((suggested.suppliers ?? []).map((supplier) => [supplier.id, "0"])),
+      );
     } catch {
       setState({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
       toast.error(t("openingBalances.loadFailed"));
@@ -175,14 +180,17 @@ export default function OpeningBalancesPage() {
         Math.round(
           Object.values(customerLines).reduce((sum, value) => sum + (Number(value) || 0), 0) * 100,
         ) / 100,
-      suppliers: Number(suppliersTotal) || 0,
+      suppliers:
+        Math.round(
+          Object.values(supplierLines).reduce((sum, value) => sum + (Number(value) || 0), 0) * 100,
+        ) / 100,
       stock: stockValue,
       cash:
         Math.round(
           Object.values(cashLines).reduce((sum, value) => sum + (Number(value) || 0), 0) * 100,
         ) / 100,
     }),
-    [customerLines, suppliersTotal, stockValue, cashLines],
+    [customerLines, supplierLines, stockValue, cashLines],
   );
 
   const debit = numbers.customers + numbers.stock + numbers.cash;
@@ -200,6 +208,14 @@ export default function OpeningBalancesPage() {
   const customerNameHead = locale === "en" ? "Customer" : "العميل";
   const customerAmountHead = locale === "en" ? "Opening balance" : "الرصيد الافتتاحى";
   const customerLedgerHead = locale === "en" ? "Customer ledger today" : "دفتر العملاء حاليًا";
+  const suppliersTitle = locale === "en" ? "Suppliers — one line per supplier" : "الموردون — مورد لكل سطر";
+  const suppliersIntro =
+    locale === "en"
+      ? "Each supplier's opening balance lands on his own ledger row, and the sum goes to 2001 as one entry."
+      : "رصيد كل مورد بيتسجل على سطره فى دفتر الموردين، والمجموع بيتحط على 2001 فى قيد واحد.";
+  const suppliersHint = locale === "en" ? "Added up from the supplier table below" : "بيتجمع من جدول الموردين تحت";
+  const suppliersEmpty =
+    locale === "en" ? "This company has no suppliers yet." : "الشركة دى مفيش فيها موردين لسه.";
   const cashTitle = locale === "en" ? "Cash — one line per treasury" : "النقدية — خزينة لكل سطر";
   const cashIntro =
     locale === "en"
@@ -250,6 +266,9 @@ export default function OpeningBalancesPage() {
           customersTotal: numbers.customers,
           customerLines: Object.entries(customerLines)
             .map(([customerId, value]) => ({ customerId, amount: Number(value) || 0 }))
+            .filter((line) => line.amount !== 0),
+          supplierLines: Object.entries(supplierLines)
+            .map(([supplierId, value]) => ({ supplierId, amount: Number(value) || 0 }))
             .filter((line) => line.amount !== 0),
           suppliersTotal: numbers.suppliers,
           stockValue: numbers.stock,
@@ -340,7 +359,13 @@ export default function OpeningBalancesPage() {
               </div>
               <span className="mt-1 block text-xs text-slate-500">{cashHint}</span>
             </div>
-            {field(t("openingBalances.suppliers"), suppliersTotal, setSuppliersTotal, t("openingBalances.suppliersHint"))}
+            <div className="block">
+              <span className="mb-1 block text-sm font-medium text-slate-700">{t("openingBalances.suppliers")}</span>
+              <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
+                {money(numbers.suppliers)}
+              </div>
+              <span className="mt-1 block text-xs text-slate-500">{suppliersHint}</span>
+            </div>
             <label className="block sm:col-span-2 xl:col-span-1">
               <span className="mb-1 block text-sm font-medium text-slate-700">{t("openingBalances.date")}</span>
               <input
@@ -350,6 +375,62 @@ export default function OpeningBalancesPage() {
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
               />
             </label>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-1 text-sm font-semibold text-slate-700">{suppliersTitle}</div>
+            <p className="mb-3 text-xs text-slate-500">{suppliersIntro}</p>
+            {(state.suggested?.suppliers ?? []).length === 0 ? (
+              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{suppliersEmpty}</div>
+            ) : (
+              <>
+                <input
+                  value={supplierQuery}
+                  onChange={(event) => setSupplierQuery(event.target.value)}
+                  placeholder={customersSearch}
+                  className="mb-2 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-sky-500 focus:outline-none sm:w-64"
+                />
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs text-slate-500">
+                        <th className="py-2 text-start font-medium">{customerNameHead}</th>
+                        <th className="py-2 text-start font-medium">{customerAmountHead}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(state.suggested?.suppliers ?? [])
+                        .filter((supplier) => supplier.name.toLowerCase().includes(supplierQuery.trim().toLowerCase()))
+                        .map((supplier) => (
+                          <tr key={supplier.id} className="border-b border-slate-100">
+                            <td className="w-full py-2 pe-2">
+                              <div className="truncate text-slate-700" title={supplier.name}>
+                                {supplier.name}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {locale === "en" ? "Supplier ledger today" : "دفتر الموردين حاليًا"}:{" "}
+                                <span dir="ltr">{Math.round(Number(supplier.ledger ?? 0)).toLocaleString("en-US")}</span>
+                              </div>
+                            </td>
+                            <td className="py-2 pe-2">
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={supplierLines[supplier.id] ?? "0"}
+                                onChange={(event) =>
+                                  setSupplierLines((current) => ({ ...current, [supplier.id]: event.target.value }))
+                                }
+                                className="w-32 rounded-xl border border-slate-300 px-3 py-1.5 text-sm tabular-nums focus:border-sky-500 focus:outline-none"
+                                aria-label={`${supplier.name} — 2001`}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
