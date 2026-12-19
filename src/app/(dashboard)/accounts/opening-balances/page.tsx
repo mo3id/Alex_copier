@@ -370,9 +370,7 @@ export default function OpeningBalancesPage() {
                     <thead>
                       <tr className="border-b border-slate-200 text-xs text-slate-500">
                         <th className="py-2 text-start font-medium">{customerNameHead}</th>
-                        <th className="py-2 text-start font-medium">{customerLedgerHead}</th>
                         <th className="py-2 text-start font-medium">{customerAmountHead}</th>
-                        <th className="py-2 text-start font-medium">1100</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -380,11 +378,13 @@ export default function OpeningBalancesPage() {
                         .filter((customer) => customer.name.toLowerCase().includes(customerQuery.trim().toLowerCase()))
                         .map((customer) => (
                           <tr key={customer.id} className="border-b border-slate-100">
-                            <td className="max-w-[16rem] truncate py-2 pe-2 text-slate-700" title={customer.name}>
-                              {customer.name}
-                            </td>
-                            <td className="whitespace-nowrap py-2 pe-2 tabular-nums text-slate-500" dir="ltr">
-                              {money(Number(customer.ledger ?? 0))}
+                            <td className="py-2 pe-2">
+                              <div className="max-w-[18rem] truncate text-slate-700" title={customer.name}>
+                                {customer.name}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {customerLedgerHead}: <span dir="ltr">{money(Number(customer.ledger ?? 0))}</span>
+                              </div>
                             </td>
                             <td className="py-2 pe-2">
                               <input
@@ -397,9 +397,6 @@ export default function OpeningBalancesPage() {
                                 className="w-32 rounded-xl border border-slate-300 px-3 py-1.5 text-sm tabular-nums focus:border-sky-500 focus:outline-none"
                                 aria-label={`${customer.name} — 1100`}
                               />
-                            </td>
-                            <td className="py-2 text-xs text-slate-500" dir="ltr">
-                              1100
                             </td>
                           </tr>
                         ))}
