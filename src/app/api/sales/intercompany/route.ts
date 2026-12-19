@@ -3,6 +3,7 @@ import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { internalCashAmount, postInterCompanyTreasury } from "@/lib/intercompany-treasury";
 import { TreasuryError } from "@/lib/treasury";
@@ -390,13 +391,29 @@ async function POST__raw(request: Request) {
       const tgtEntryNumber = `JE-IC-${suffix}-2`;
       const tgtCash = split.paidAmount;
       const tgtReceivable = total - tgtCash;
+      // One order, one entry: the sales path posts the same order, so whichever
+      // runs second must not add a second receivable and a second revenue line.
+      const alreadyPostedForOrder = await tx.journalEntry.count({
+        where: {
+          companyId: toCompanyId,
+          referenceId: order.id,
+          referenceType: { in: ["SALES_ORDER", "SalesOrder"] },
+        },
+      });
+      if (alreadyPostedForOrder > 0) {
+        throw new AccountingError(
+          "فاتورة البيع دي اترحّلت قبل كده لنفس الشركة — مفيش ترحيل تاني.",
+          "ALREADY_POSTED",
+          409,
+        );
+      }
       await tx.journalEntry.create({
         data: {
           companyId: toCompanyId,
           entryNumber: tgtEntryNumber,
           date: new Date(),
           description: `بيع للعميل + شراء داخلي من ${fromCompanyId} — ${order.id.slice(0, 8)}`,
-          referenceType: "SalesOrder",
+          referenceType: "SALES_ORDER",
           referenceId: order.id,
           isVerified: true,
           items: {
@@ -439,6 +456,9 @@ async function POST__raw(request: Request) {
     // warehouse, so the UI can state the resulting balance.
     return NextResponse.json({ ...result, negativeStockShortfalls: acceptedShortfalls }, { status: 201 });
   } catch (error) {
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     if (error instanceof StockShortfallError) {
       if (error.code === STOCK_CONFIRM_REQUIRED) {
         return NextResponse.json(

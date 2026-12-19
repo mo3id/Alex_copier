@@ -103,6 +103,14 @@ export async function postJournalEntry(
     description: string;
     referenceType?: string;
     referenceId?: string;
+    /**
+     * Refuse to post when the same document already has an entry, whatever
+     * spelling of the reference type the earlier path used. Two paths posting
+     * one sales order used to double the receivable and the revenue, and a
+     * retried save did the same; the check is inside the caller's transaction,
+     * so two concurrent requests cannot both pass it.
+     */
+    uniquePerReference?: boolean;
     lines: JournalLine[];
   },
 ): Promise<string> {
@@ -112,6 +120,23 @@ export async function postJournalEntry(
 
   const debit = round2(lines.reduce((s, l) => s + l.debit, 0));
   const credit = round2(lines.reduce((s, l) => s + l.credit, 0));
+
+  if (input.uniquePerReference && input.referenceId && input.referenceType) {
+    const alreadyPosted = await tx.journalEntry.count({
+      where: {
+        companyId: input.companyId,
+        referenceId: input.referenceId,
+        referenceType: { equals: input.referenceType, mode: "insensitive" },
+      },
+    });
+    if (alreadyPosted > 0) {
+      throw new AccountingError(
+        "المستند ده اترحّل قبل كده لنفس الشركة — مفيش ترحيل تاني.",
+        "ALREADY_POSTED",
+        409,
+      );
+    }
+  }
 
   if (lines.length === 0 || debit === 0) {
     throw new AccountingError("لا يمكن ترحيل قيد بلا مبالغ.", "EMPTY_ENTRY", 400);

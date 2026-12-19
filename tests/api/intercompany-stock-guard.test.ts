@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
     customerLedger: { upsert: vi.fn() },
     customerPayment: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     returnTransaction: { findMany: vi.fn() },
-    journalEntry: { create: vi.fn(), deleteMany: vi.fn() },
+    journalEntry: { create: vi.fn(), deleteMany: vi.fn(), count: vi.fn().mockResolvedValue(0) },
     treasuryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
     installment: { deleteMany: vi.fn() },
     account: { findFirst: vi.fn() },
