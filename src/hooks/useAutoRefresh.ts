@@ -84,7 +84,14 @@ export function useAutoRefresh(
     void Promise.resolve().then(() => runRef.current());
   }, [immediate]);
 
-  const refresh = useCallback(() => {
+  /**
+   * A mutation that just succeeded must land on screen, not behind the
+   * freshness window the passive paths use. `refresh({ force: true })` clears
+   * that window before running, so the row the user just changed is re-read.
+   * Only success handlers pass it — polling and mount stay on the plain call.
+   */
+  const refresh = useCallback((options?: { force?: boolean }) => {
+    if (options?.force) state.current.lastDoneAt = 0;
     void runRef.current();
   }, []);
 

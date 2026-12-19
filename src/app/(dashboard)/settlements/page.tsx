@@ -102,7 +102,7 @@ export default function SettlementsPage() {
 
   const fetchData = async () => {
     try {
-      const [sRes, coRes, cuRes, eRes] = await Promise.all([fetch("/api/settlements"), fetch("/api/companies"), fetch("/api/customers?fields=id,name"), fetch("/api/engineers/options")]);
+      const [sRes, coRes, cuRes, eRes] = await Promise.all([fetch("/api/settlements", { cache: "no-store" }), fetch("/api/companies"), fetch("/api/customers?fields=id,name"), fetch("/api/engineers/options")]);
       const sData = await sRes.json().catch(() => []);
       const cData = await coRes.json().catch(() => []);
       const cuData = await cuRes.json().catch(() => []);
@@ -133,7 +133,7 @@ export default function SettlementsPage() {
       if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
       setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION" });
       setShowForm(false);
-      await refresh();
+      await refresh({ force: true });
       notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
       const savedNumber = data?.settlementNumber || "";
       toastSuccess(
@@ -247,7 +247,7 @@ export default function SettlementsPage() {
     } else {
       toastSuccess(`اتعتمدت التسوية ${formatSettlementRef(settlement.settlementNumber)} — ظاهرة دلوقتي في القائمة`);
     }
-    await refresh();
+    await refresh({ force: true });
     notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
   };
 
@@ -273,7 +273,7 @@ export default function SettlementsPage() {
     }
     if (!res.ok) toastError(apiErrorMessage(data, t));
     else toastSuccess(t("common.savedSuccessfully"));
-    await refresh();
+    await refresh({ force: true });
     notifyDataChanged(["settlements", "treasury"]);
   };
 
@@ -298,7 +298,7 @@ export default function SettlementsPage() {
       toastSuccess("اتلغى التحقق ورجع أثر التسوية زي ما كان");
       setUnverifyTarget(null);
       setUnverifyReason("");
-      await refresh();
+      await refresh({ force: true });
       notifyDataChanged(["settlements", "customers", "treasury"]);
     } finally {
       setUnverifyBusy(false);
@@ -310,7 +310,7 @@ export default function SettlementsPage() {
     const res = await fetch(`/api/settlements/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
-    await refresh();
+    await refresh({ force: true });
     notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
     toastSuccess(t("common.deletedSuccessfully"));
   };
