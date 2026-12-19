@@ -24,9 +24,9 @@ export default function SalesSection({
   showCompanyTable: boolean;
 }) {
   const previousLabel = data.previousIsMonth ? labels.sales.previousMonth : labels.sales.previousPeriod;
-  // "1 invoices" reads as a bug in an English screen; Arabic has no plural mark
-  // on a counted noun after 3, so only the English side needs the switch.
-  const ordersLabel = locale === "en" && data.orders === 1 ? "invoice" : labels.sales.orders;
+  // "1 invoices" / "١ فواتير" read as a bug: one invoice takes the singular.
+  const ordersLabel =
+    data.orders === 1 ? (locale === "en" ? "invoice" : "فاتورة") : labels.sales.orders;
   const revenueChange = signedPercent(data.revenueChangePct, locale);
   const marginChange = signedPercent(data.marginChangePct, locale);
 
