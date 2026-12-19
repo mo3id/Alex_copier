@@ -2698,3 +2698,27 @@ model AccountingRoleMap {
   @@unique([companyId, role])
   @@index([companyId])
 }
+
+/// One row per create/update/delete anywhere in the system, written inside the
+/// same transaction as the change itself. Immutable: no screen edits or deletes
+/// it, and there is no API that can.
+model AuditLog {
+  id            String   @id @default(cuid())
+  actorId       String?
+  actorName     String?
+  actorRole     String?
+  companyId     String?
+  entity        String
+  entityId      String?
+  action        String
+  screen        String?
+  before        Json?
+  after         Json?
+  changedFields Json?
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([entity, createdAt])
+  @@index([companyId, createdAt])
+}

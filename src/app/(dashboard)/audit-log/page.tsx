@@ -1,0 +1,281 @@
+"use client";
+
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { History, Search } from "lucide-react";
+import { useI18n } from "@/i18n/context";
+import { formatNumberByLocale } from "@/lib/format-number";
+
+interface AuditRow {
+  id: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  companyId: string | null;
+  entity: string;
+  entityId: string | null;
+  action: string;
+  screen: string | null;
+  before: unknown;
+  after: unknown;
+  changedFields: string[] | null;
+  createdAt: string;
+}
+
+interface AuditResponse {
+  total: number;
+  rows: AuditRow[];
+  entities: Array<{ entity: string; count: number }>;
+  actors: Array<{ id: string | null; name: string | null; count: number }>;
+}
+
+/** Where each entity's record lives, so a row opens the thing it describes. */
+const ENTITY_ROUTES: Record<string, (id: string) => string> = {
+  SalesOrder: (id) => `/sales/${id}`,
+  PurchaseOrder: (id) => `/purchases/${id}`,
+  Customer: (id) => `/customers/${id}`,
+  Supplier: (id) => `/suppliers/${id}`,
+  Product: (id) => `/products/${id}`,
+  Machine: (id) => `/machines/${id}`,
+  Contract: (id) => `/contracts/${id}`,
+  Expense: (id) => `/expenses/${id}`,
+  Treasury: (id) => `/treasury/${id}`,
+  TreasuryTransaction: () => `/treasury`,
+  JournalEntry: () => `/reports`,
+  ReturnTransaction: (id) => `/returns/${id}`,
+  Settlement: (id) => `/settlements/${id}`,
+  User: () => `/users`,
+  Company: () => `/companies`,
+};
+
+const ACTION_LABEL: Record<string, { ar: string; en: string }> = {
+  CREATE: { ar: "إضافة", en: "Created" },
+  UPDATE: { ar: "تعديل", en: "Updated" },
+  DELETE: { ar: "حذف", en: "Deleted" },
+};
+
+/**
+ * سجل التغييرات — every create, update and delete in the system, who did it and
+ * when. Read-only: nothing here edits or removes a row.
+ */
+export default function AuditLogPage() {
+  const { t, locale } = useI18n();
+  const isArabic = locale === "ar";
+
+  const [data, setData] = useState<AuditResponse>({ total: 0, rows: [], entities: [], actors: [] });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+
+  const [actorId, setActorId] = useState("");
+  const [entity, setEntity] = useState("");
+  const [action, setAction] = useState("");
+  const [screen, setScreen] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [search, setSearch] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams();
+      if (actorId) params.set("actorId", actorId);
+      if (entity) params.set("entity", entity);
+      if (action) params.set("action", action);
+      if (screen) params.set("screen", screen);
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      if (search) params.set("q", search);
+      const res = await fetch(`/api/audit-log?${params.toString()}`, { cache: "no-store" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.error || t("auditLog.loadFailed"));
+        return;
+      }
+      setData({
+        total: Number(body?.total ?? 0),
+        rows: Array.isArray(body?.rows) ? body.rows : [],
+        entities: Array.isArray(body?.entities) ? body.entities : [],
+        actors: Array.isArray(body?.actors) ? body.actors : [],
+      });
+    } catch {
+      setError(t("auditLog.loadFailed"));
+    } finally {
+      setLoading(false);
+    }
+  }, [actorId, entity, action, screen, from, to, search, t]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [load]);
+
+  const when = useMemo(
+    () =>
+      (value: string) =>
+        new Date(value).toLocaleString(isArabic ? "ar-EG" : "en-GB", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        }),
+    [isArabic],
+  );
+
+  const json = (value: unknown) => (value ? JSON.stringify(value, null, 2) : "—");
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-bold sm:text-2xl">{t("auditLog.title")}</h1>
+        <p className="mt-1 text-sm text-slate-600">{t("auditLog.subtitle")}</p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.user")}</span>
+          <select value={actorId} onChange={(event) => setActorId(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <option value="">{t("auditLog.allUsers")}</option>
+            {data.actors.map((actor) => (
+              <option key={actor.id} value={actor.id ?? ""}>
+                {actor.name || actor.id}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.entity")}</span>
+          <select value={entity} onChange={(event) => setEntity(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <option value="">{t("auditLog.allEntities")}</option>
+            {data.entities.map((row) => (
+              <option key={row.entity} value={row.entity}>
+                {row.entity} ({formatNumberByLocale(row.count, locale)})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.action")}</span>
+          <select value={action} onChange={(event) => setAction(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            <option value="">{t("auditLog.allActions")}</option>
+            <option value="CREATE">{t("auditLog.create")}</option>
+            <option value="UPDATE">{t("auditLog.update")}</option>
+            <option value="DELETE">{t("auditLog.delete")}</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.screen")}</span>
+          <input value={screen} onChange={(event) => setScreen(event.target.value)} placeholder="/sales" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.from")}</span>
+          <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.to")}</span>
+          <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </label>
+        <label className="block sm:col-span-2">
+          <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.search")}</span>
+          <div className="flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-2">
+            <Search size={15} className="text-slate-400" />
+            <input value={search} onChange={(event) => setSearch(event.target.value)} className="w-full text-sm outline-none" />
+          </div>
+        </label>
+      </div>
+
+      {error && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
+          <History size={16} />
+          {t("auditLog.total")}: {formatNumberByLocale(data.total, locale)}
+        </div>
+        {loading ? (
+          <div className="py-6 text-center text-sm text-slate-500">{t("common.loading")}</div>
+        ) : data.rows.length === 0 ? (
+          <div className="py-6 text-center text-sm text-slate-500">{t("auditLog.empty")}</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs text-slate-500">
+                  <th className="py-2 text-start font-medium">{t("auditLog.when")}</th>
+                  <th className="py-2 text-start font-medium">{t("auditLog.user")}</th>
+                  <th className="py-2 text-start font-medium">{t("auditLog.action")}</th>
+                  <th className="py-2 text-start font-medium">{t("auditLog.entity")}</th>
+                  <th className="py-2 text-start font-medium">{t("auditLog.screen")}</th>
+                  <th className="py-2 text-start font-medium">{t("auditLog.changed")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((row) => {
+                  const route = row.entityId ? ENTITY_ROUTES[row.entity]?.(row.entityId) : undefined;
+                  return (
+                    <Fragment key={row.id}>
+                      <tr
+                        className="cursor-pointer border-b border-slate-100 hover:bg-slate-50"
+                        onClick={() => setOpenRow(openRow === row.id ? null : row.id)}
+                      >
+                        <td className="py-2 text-xs text-slate-600">{when(row.createdAt)}</td>
+                        <td className="py-2 text-xs">{row.actorName || row.actorId || t("auditLog.system")}</td>
+                        <td className="py-2 text-xs">
+                          <span
+                            className={
+                              row.action === "DELETE"
+                                ? "rounded-full bg-rose-50 px-2 py-0.5 text-rose-700"
+                                : row.action === "CREATE"
+                                  ? "rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700"
+                                  : "rounded-full bg-amber-50 px-2 py-0.5 text-amber-700"
+                            }
+                          >
+                            {ACTION_LABEL[row.action]?.[isArabic ? "ar" : "en"] ?? row.action}
+                          </span>
+                        </td>
+                        <td className="py-2 text-xs">
+                          {route ? (
+                            <Link href={route} className="text-sky-700 hover:underline" onClick={(event) => event.stopPropagation()}>
+                              {row.entity}
+                            </Link>
+                          ) : (
+                            row.entity
+                          )}
+                          {row.entityId && <span className="ms-1 font-mono text-[10px] text-slate-400">{row.entityId.slice(0, 8)}</span>}
+                        </td>
+                        <td className="py-2 text-xs text-slate-600">{row.screen ?? "—"}</td>
+                        <td className="py-2 text-xs text-slate-600">
+                          {Array.isArray(row.changedFields) && row.changedFields.length
+                            ? row.changedFields.slice(0, 5).join(", ")
+                            : "—"}
+                        </td>
+                      </tr>
+                      {openRow === row.id && (
+                        <tr className="border-b border-slate-100 bg-slate-50">
+                          <td colSpan={6} className="p-3">
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                              <div>
+                                <div className="mb-1 text-xs font-semibold text-slate-700">{t("auditLog.before")}</div>
+                                <pre className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-[11px] leading-relaxed" dir="ltr">
+                                  {json(row.before)}
+                                </pre>
+                              </div>
+                              <div>
+                                <div className="mb-1 text-xs font-semibold text-slate-700">{t("auditLog.after")}</div>
+                                <pre className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-[11px] leading-relaxed" dir="ltr">
+                                  {json(row.after)}
+                                </pre>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

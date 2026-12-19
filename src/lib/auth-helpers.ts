@@ -1,4 +1,6 @@
 import { auth } from "@/auth";
+import { headers } from "next/headers";
+import { setAuditActor } from "@/lib/audit-context";
 import { prisma } from "@/lib/prisma";
 import {
   canPerformAction,
@@ -51,6 +53,30 @@ export async function requireAuth(): Promise<AuthedUser | null> {
     },
   });
   if (!dbUser || !dbUser.isActive) return null;
+
+  // Every write this request makes is attributed to this user. The screen is the
+  // page that called the API, so the log can be read by screen, not only by table.
+  try {
+    const headerList = await headers();
+    const referer = headerList.get("referer") ?? "";
+    let screen: string | null = null;
+    if (referer) {
+      try {
+        screen = new URL(referer).pathname;
+      } catch {
+        screen = null;
+      }
+    }
+    setAuditActor({
+      id: dbUser.id,
+      name: typeof session.user.name === "string" ? session.user.name : null,
+      role: dbUser.role,
+      companyId: dbUser.companyId,
+      screen,
+    });
+  } catch {
+    setAuditActor({ id: dbUser.id, role: dbUser.role, companyId: dbUser.companyId });
+  }
 
   return {
     ...(session.user as Record<string, unknown>),

@@ -92,7 +92,8 @@
     "reportSpareParts": "Spare Parts Matrix",
     "reportNegativeStock": "Negative Stock Balances",
     "chartOfAccounts": "Chart of accounts",
-    "journal": "Journal"
+    "journal": "Journal",
+    "auditLog": "Change log"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -2405,5 +2406,30 @@
     "affectedAccounts": "Accounts affected",
     "affectedAccountsValue": "1200 Inventory and 3900 Opening balances",
     "existingEntriesWarning": "This company already has {count} entries on its books. It is not opening them for the first time — posting this adds the net {amount} on top of what is already recorded; it does not replace it."
+  },
+  "auditLog": {
+    "title": "Change log",
+    "subtitle": "Every create, update and delete in the system: who did it, when, and from which screen. The log cannot be edited or erased.",
+    "user": "User",
+    "allUsers": "All users",
+    "entity": "Entity",
+    "allEntities": "All entities",
+    "action": "Operation",
+    "allActions": "All operations",
+    "create": "Created",
+    "update": "Updated",
+    "delete": "Deleted",
+    "screen": "Screen",
+    "from": "From",
+    "to": "To",
+    "search": "Search by record id, user name or screen",
+    "total": "Results",
+    "empty": "No changes match these filters.",
+    "when": "Date and time",
+    "changed": "Changed fields",
+    "before": "Before",
+    "after": "After",
+    "system": "System",
+    "loadFailed": "Could not load the change log."
   }
 }

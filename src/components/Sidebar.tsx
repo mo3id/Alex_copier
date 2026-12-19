@@ -11,6 +11,7 @@ import { useSidebar } from "@/components/SidebarContext";
 import { isRolesAdminRole, type Page } from "@/lib/permissions";
 import { useNotifications } from "@/components/NotificationsProvider";
 import {
+  History,
   LayoutDashboard,
   Printer,
   Users,
@@ -164,6 +165,7 @@ const navGroups: NavGroup[] = [
       { key: "navigation.chartOfAccounts", href: "/accounts", icon: BookOpen, page: "companies" },
       { key: "navigation.journal", href: "/accounting/journal", icon: BookOpen, page: "companies" },
       { key: "navigation.users", href: "/users", icon: Users, page: "settings", canAdd: true },
+      { key: "navigation.auditLog", href: "/audit-log", icon: History, page: "auditLog" },
       // Gated on the role, not on a page permission: the roles screen is about
       // the system itself, and "settings" is also held by a company manager.
       { key: "navigation.roles", href: "/settings/roles", icon: ShieldCheck, adminOnly: true },

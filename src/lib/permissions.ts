@@ -36,6 +36,8 @@ export type Page =
   | "workshopDaily"
   /** Copier tests (اختبارات العملاء) — recorded by the engineer on site. */
   | "copierTests"
+  /** The change log — every create/update/delete with who did it and when. */
+  | "auditLog"
   // HR pages
   | "hrDashboard"
   | "hrEmployees"
@@ -101,9 +103,11 @@ export function isRolesAdminRole(role: string | null | undefined): boolean {
 }
 
 export const ROLE_PERMISSIONS: Record<Role, Page[]> = {
-  GENERAL_MANAGER: ALL_PAGES,
-  COMPANY_MANAGER: ALL_PAGES,
-  ACCOUNTANT: ALL_PAGES,
+  // The change log is deliberately not in ALL_PAGES: it is the owner's and the
+  // accountant's screen, not one every manager reads.
+  GENERAL_MANAGER: [...ALL_PAGES, "auditLog"],
+  COMPANY_MANAGER: [...ALL_PAGES, "auditLog"],
+  ACCOUNTANT: [...ALL_PAGES, "auditLog"],
   MAINTENANCE_MANAGER: ALL_PAGES,
   WORKSHOP_MANAGER: ALL_PAGES,
 

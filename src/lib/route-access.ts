@@ -47,6 +47,7 @@ export const ROUTE_RULES: RouteRule[] = [
   { prefix: "/hr/payroll", page: "hrPayroll" },
   { prefix: "/hr/departments", page: "hrSettings" },
   { prefix: "/hr", page: "hrDashboard" },
+  { prefix: "/audit-log", page: "auditLog" },
   { prefix: "/users", page: "settings" },
   { prefix: "/settings/roles", page: "ADMIN" },
   { prefix: "/settings", page: "settings" },
