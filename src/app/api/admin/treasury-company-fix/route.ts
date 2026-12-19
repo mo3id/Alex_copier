@@ -33,7 +33,7 @@ async function GET__raw() {
   const mismatched = rows
     .filter((row) => Boolean(row.companyId))
     .map((row) => ({ ...row, treasury: byId.get(row.treasuryId) }))
-    .filter((row) => row.treasury && row.treasury.companyId && row.treasury.companyId !== row.companyId);
+    .filter((row) => row.treasury && row.treasury.companyId !== row.companyId);
 
   return NextResponse.json({
     count: mismatched.length,
@@ -81,7 +81,7 @@ async function POST__raw(request: Request) {
         : null;
       if (!voucher) return { refused: { id, reason: "السند مش موجود" } };
       if (!voucher.companyId) return { refused: { id, reason: "السند مش متسجل باسم شركة" } };
-      if (sourceTreasury?.companyId === voucher.companyId) {
+      if (sourceTreasury && sourceTreasury.companyId === voucher.companyId) {
         return { refused: { id, reason: "السند أصلًا على خزينة شركته" } };
       }
       const target = await tx.treasury.findFirst({
