@@ -86,14 +86,14 @@ export default function InvestorStatementModal({
     exportRowsToXlsx(
       `investor-statement-${statement.investorName.replace(/\s+/g, "_")}`,
       [
-        "التاريخ",
-        "رقم السند / المرجع",
-        "نوع الحركة",
-        "البيان والتفاصيل",
-        "الخزينة",
-        "مدين (منصرف)",
-        "دائن (أرباح)",
-        "الرصيد التراكمي",
+        t("ui.date"),
+        t("ui.voucherReferenceNumber"),
+        t("ui.movementType"),
+        t("ui.descriptionAndDetails"),
+        t("ui.treasury"),
+        t("ui.debitPaidOut"),
+        t("ui.creditProfits"),
+        t("ui.runningBalance"),
       ],
       statement.entries.map((e) => [
         e.date.split("T")[0],
@@ -114,7 +114,7 @@ export default function InvestorStatementModal({
     if (savingProfit) return;
     const amt = Number(profitAmount);
     if (!Number.isFinite(amt) || amt <= 0) {
-      toastError("مبلغ الربح يجب أن يكون أكبر من صفر");
+      toastError(t("ui.theProfitAmountMustBe"));
       return;
     }
     setSavingProfit(true);
@@ -130,17 +130,17 @@ export default function InvestorStatementModal({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toastError(data?.error || "تعذر تسجيل استحقاق الربح");
+        toastError(data?.error || t("ui.couldNotRecordTheProfit"));
         return;
       }
-      toastSuccess("تم تسجيل استحقاق الربح في كشف حساب المستثمر بنجاح");
+      toastSuccess(t("ui.theProfitAccrualWasRecorded"));
       setShowAddProfit(false);
       setProfitAmount("");
       setProfitNotes("");
       notifyDataChanged(["investors"]);
       onChanged?.();
     } catch {
-      toastError("حدث خطأ أثناء تسجيل استحقاق الربح");
+      toastError(t("ui.anErrorOccurredWhileRecording_2"));
     } finally {
       setSavingProfit(false);
     }
@@ -148,8 +148,8 @@ export default function InvestorStatementModal({
 
   const handleDeleteProfit = async (entry: InvestorStatementEntry) => {
     const confirmed = await confirmAction({
-      title: "حذف استحقاق الربح",
-      message: `هل أنت متأكد من حذف بند الربح (${entry.label}) بقيمة ${entry.credit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م؟`,
+      title: t("ui.deleteTheProfitAccrual"),
+      message: t("ui.areYouSureYouWant_14", { p1: entry.label, p2: entry.credit.toLocaleString("ar-EG").replace(/\u061C/g, "") }),
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
@@ -160,14 +160,14 @@ export default function InvestorStatementModal({
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toastError(data?.error || "تعذر حذف بند الربح");
+        toastError(data?.error || t("ui.couldNotDeleteTheProfit"));
         return;
       }
-      toastSuccess("تم حذف بند الربح بنجاح");
+      toastSuccess(t("ui.theProfitItemWasDeleted"));
       notifyDataChanged(["investors"]);
       onChanged?.();
     } catch {
-      toastError("حدث خطأ أثناء حذف بند الربح");
+      toastError(t("ui.anErrorOccurredWhileDeleting_3"));
     }
   };
 
@@ -181,59 +181,59 @@ export default function InvestorStatementModal({
     <FormModal
       open={open}
       onClose={onClose}
-      title={`كشف حساب المستثمر — ${statement.investorName}`}
+      title={t("ui.investorStatementP1", { p1: statement.investorName })}
       wide
     >
       {/* 4 Summary Cards */}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-blue-700 font-medium">
-            <span>إجمالي الأرباح (دائن)</span>
+            <span>{t("ui.totalProfitsCredit")}</span>
             <ArrowUpRight size={14} className="text-blue-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-blue-900">
-            {statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+            {t("ui.p1Egp_2", { p1: statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
           </span>
           <span className="text-[11px] text-blue-600 font-medium">
-            {statement.profitsCount} بند ربح مستحق
+            {t("ui.p1ProfitItemsDue", { p1: statement.profitsCount })}
           </span>
         </div>
 
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-emerald-700 font-medium">
-            <span>الدفعات المصروفة (مدين)</span>
+            <span>{t("ui.paymentsMadeDebit")}</span>
             <ArrowDownLeft size={14} className="text-emerald-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-emerald-900">
-            {statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+            {t("ui.p1Egp_2", { p1: statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
           </span>
           <span className="text-[11px] text-emerald-600 font-medium">
-            {statement.paymentsCount} دفعة من الخزينة
+            {t("ui.p1PaymentsFromTheTreasury", { p1: statement.paymentsCount })}
           </span>
         </div>
 
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-amber-700 font-semibold">
-            <span>{statement.balance >= 0 ? "صافي المستحق (دائن)" : "دفعة مقدمة"}</span>
+            <span>{statement.balance >= 0 ? t("ui.netDueCredit") : t("ui.downPayment")}</span>
             <Receipt size={14} className="text-amber-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-amber-900">
-            {Math.abs(statement.balance).toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+            {t("ui.p1Egp_2", { p1: Math.abs(statement.balance).toLocaleString("ar-EG").replace(/\u061C/g, "") })}
           </span>
           <span className="text-[11px] text-amber-700 font-medium">
-            {statement.balance > 0 ? "متبقي للمستثمر" : statement.balance < 0 ? "دفعة مقدمة تحت الحساب" : "حساب متزن"}
+            {statement.balance > 0 ? t("ui.remainingToTheInvestor") : statement.balance < 0 ? t("ui.aDownPaymentOnAccount") : t("ui.balancedAccount")}
           </span>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>آخر دفعة مصروفة</span>
+            <span>{t("ui.lastPaymentMade")}</span>
             <CheckCircle2 size={14} className="text-slate-500" />
           </div>
           <span className="mt-1 block text-base font-bold text-slate-800">
             {statement.lastPaymentAmount
-              ? `${statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م`
-              : "لا توجد"}
+              ? t("ui.p1Egp", { p1: statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "") })
+              : t("ui.none")}
           </span>
           <span className="text-[11px] text-slate-500 font-mono">
             {statement.lastPaymentDate || "—"}
@@ -245,23 +245,23 @@ export default function InvestorStatementModal({
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-600">
         {statement.companyName && (
           <span>
-            الشركة: <b className="text-slate-800">{statement.companyName}</b>
+            {t("ui.company_4")} <b className="text-slate-800">{statement.companyName}</b>
           </span>
         )}
         <span>
-          رأس المال: <b className="text-slate-900">{statement.investedAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م</b>
+          {t("ui.capital")} <b className="text-slate-900">{t("ui.p1Egp_2", { p1: statement.investedAmount.toLocaleString("ar-EG").replace(/\u061C/g, "") })}</b>
         </span>
         <span>
-          الربح الشهري: <b className="text-emerald-700">{statement.monthlyProfit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م</b>
+          {t("ui.monthlyProfit_2")} <b className="text-emerald-700">{t("ui.p1Egp_2", { p1: statement.monthlyProfit.toLocaleString("ar-EG").replace(/\u061C/g, "") })}</b>
         </span>
         {statement.ownershipPct != null && (
           <span>
-            نسبة الملكية: <b className="text-slate-900">{statement.ownershipPct}%</b>
+            {t("ui.ownershipShare_2")} <b className="text-slate-900">{statement.ownershipPct}%</b>
           </span>
         )}
         {statement.totalCapitalDeposited > 0 && (
           <span>
-            إيداعات الخزينة: <b className="text-purple-700">{statement.totalCapitalDeposited.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م</b>
+            {t("ui.treasuryDeposits")} <b className="text-purple-700">{t("ui.p1Egp_2", { p1: statement.totalCapitalDeposited.toLocaleString("ar-EG").replace(/\u061C/g, "") })}</b>
           </span>
         )}
       </div>
@@ -272,8 +272,7 @@ export default function InvestorStatementModal({
           second, so say that instead of leaving the gap unexplained. */}
       {statement.totalCapitalDeposited > 0 && Math.abs(statement.totalCapitalDeposited - statement.investedAmount) > 0.005 && (
         <p className="mb-3 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs leading-5 text-purple-800">
-          «إيداعات الخزينة» هي المبالغ اللي دخلت الخزينة باسم المستثمر، و«رأس المال» هو المبلغ المسجّل اللي نسبة الملكية محسوبة عليه.
-          السند اللي بيتسجل من الخزينة يزوّد الإيداعات ومش بيغيّر رأس المال المسجّل.
+          {t("ui.treasuryDepositsAreTheAmounts")}
         </p>
       )}
 
@@ -281,7 +280,7 @@ export default function InvestorStatementModal({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
           <FileText size={15} className="text-slate-700" />
-          سجل الأرباح والدفعات ({statement.entries.length} حركة)
+          {t("ui.profitAndPaymentHistoryP1", { p1: statement.entries.length })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -292,7 +291,7 @@ export default function InvestorStatementModal({
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 shadow-xs"
             >
               <Wallet size={14} />
-              صرف دفعة أرباح
+              {t("ui.payAProfitShare")}
             </button>
           )}
           {canAdd && (
@@ -305,7 +304,7 @@ export default function InvestorStatementModal({
               className="inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
             >
               <Plus size={14} />
-              إضافة توزيع ربح
+              {t("ui.addAProfitDistribution")}
             </button>
           )}
           <button
@@ -314,7 +313,7 @@ export default function InvestorStatementModal({
             className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-700 shadow-xs"
           >
             <Printer size={14} />
-            طباعة كشف الحساب
+            {t("ui.printTheStatement")}
           </button>
           <button
             type="button"
@@ -322,7 +321,7 @@ export default function InvestorStatementModal({
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50"
           >
             <Download size={14} />
-            تصدير (Excel)
+            {t("ui.exportExcel")}
           </button>
         </div>
       </div>
@@ -334,9 +333,9 @@ export default function InvestorStatementModal({
           className="mb-4 rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2.5 text-xs"
         >
           <div className="flex items-center justify-between">
-            <span className="font-bold text-blue-900">تسجيل توزيع ربح مستحق للمستثمر</span>
+            <span className="font-bold text-blue-900">{t("ui.recordAProfitDistributionDue")}</span>
             <span className="text-[11px] text-blue-700">
-              تسجيل ربح لشهر يحل محل الربح الشهري التلقائي لنفس الشهر دون تكرار.
+              {t("ui.recordingAProfitForA")}
             </span>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -345,7 +344,7 @@ export default function InvestorStatementModal({
               min="0.01"
               step="0.01"
               required
-              placeholder="مبلغ الربح (ج.م)"
+              placeholder={t("ui.profitAmountEgp")}
               value={profitAmount}
               onChange={(e) => setProfitAmount(e.target.value)}
               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-bold"
@@ -359,7 +358,7 @@ export default function InvestorStatementModal({
             />
             <input
               type="text"
-              placeholder="ملاحظات / البيان (اختياري)"
+              placeholder={t("ui.notesDescriptionOptional_2")}
               value={profitNotes}
               onChange={(e) => setProfitNotes(e.target.value)}
               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs"
@@ -371,14 +370,14 @@ export default function InvestorStatementModal({
               onClick={() => setShowAddProfit(false)}
               className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700"
             >
-              إلغاء
+              {t("ui.cancel")}
             </button>
             <button
               type="submit"
               disabled={savingProfit}
               className="rounded-lg bg-blue-600 px-3.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              {savingProfit ? "جاري الحفظ..." : "حفظ الربح المستحق"}
+              {savingProfit ? t("ui.saving") : t("ui.saveTheProfitDue")}
             </button>
           </div>
         </form>
@@ -387,20 +386,20 @@ export default function InvestorStatementModal({
       {/* Statement Ledger Table */}
       {statement.entries.length === 0 ? (
         <div className="py-12 text-center text-sm text-gray-400">
-          لا توجد أرباح أو دفعات مسجلة لهذا المستثمر حتى الآن.
+          {t("ui.noProfitsOrPaymentsAre")}
         </div>
       ) : (
         <div className="max-h-[52vh] overflow-auto rounded-xl border border-gray-200 shadow-xs">
           <table className="w-full min-w-[740px] text-xs">
             <thead className="sticky top-0 z-10 bg-slate-100 text-slate-800 border-b border-gray-200">
               <tr>
-                <th className="px-3 py-3 text-start font-bold">التاريخ</th>
-                <th className="px-3 py-3 text-center font-bold">رقم السند / المرجع</th>
-                <th className="px-3 py-3 text-start font-bold">النوع</th>
-                <th className="px-3 py-3 text-start font-bold">البيان والتفاصيل</th>
-                <th className="px-3 py-3 text-end font-bold text-emerald-700">مدين (منصرف)</th>
-                <th className="px-3 py-3 text-end font-bold text-blue-700">دائن (أرباح)</th>
-                <th className="px-3 py-3 text-end font-bold text-amber-800">الرصيد التراكمي</th>
+                <th className="px-3 py-3 text-start font-bold">{t("ui.date")}</th>
+                <th className="px-3 py-3 text-center font-bold">{t("ui.voucherReferenceNumber")}</th>
+                <th className="px-3 py-3 text-start font-bold">{t("ui.type")}</th>
+                <th className="px-3 py-3 text-start font-bold">{t("ui.descriptionAndDetails")}</th>
+                <th className="px-3 py-3 text-end font-bold text-emerald-700">{t("ui.debitPaidOut")}</th>
+                <th className="px-3 py-3 text-end font-bold text-blue-700">{t("ui.creditProfits")}</th>
+                <th className="px-3 py-3 text-end font-bold text-amber-800">{t("ui.runningBalance")}</th>
                 {showActions && <th className="px-3 py-3 text-center font-bold">{t("common.actions")}</th>}
               </tr>
             </thead>
@@ -429,13 +428,13 @@ export default function InvestorStatementModal({
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-emerald-700">
-                    {e.debit > 0 ? `${e.debit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م` : "—"}
+                    {e.debit > 0 ? t("ui.p1Egp", { p1: e.debit.toLocaleString("ar-EG").replace(/\u061C/g, "") }) : "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-blue-700">
-                    {e.credit > 0 ? `${e.credit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م` : "—"}
+                    {e.credit > 0 ? t("ui.p1Egp", { p1: e.credit.toLocaleString("ar-EG").replace(/\u061C/g, "") }) : "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-black text-amber-800">
-                    {e.runningBalance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                    {t("ui.p1Egp_2", { p1: e.runningBalance.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                   </td>
                   {showActions && (
                     <td className="whitespace-nowrap px-2 py-2.5 text-center">
@@ -445,7 +444,7 @@ export default function InvestorStatementModal({
                             type="button"
                             onClick={() => onEditPayment(e)}
                             className="rounded-md border border-blue-200 bg-blue-50 p-1.5 text-blue-700 transition hover:bg-blue-100"
-                            title="تعديل الدفعة"
+                            title={t("ui.editThePayment")}
                           >
                             <Pencil size={13} />
                           </button>
@@ -455,7 +454,7 @@ export default function InvestorStatementModal({
                             type="button"
                             onClick={() => onDeletePayment(e)}
                             className="rounded-md border border-red-200 bg-red-50 p-1.5 text-red-600 transition hover:bg-red-100"
-                            title="حذف وعكس الدفعة"
+                            title={t("ui.deleteAndReverseThePayment")}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -465,7 +464,7 @@ export default function InvestorStatementModal({
                             type="button"
                             onClick={() => handleDeleteProfit(e)}
                             className="rounded-md border border-red-200 bg-red-50 p-1.5 text-red-600 transition hover:bg-red-100"
-                            title="حذف بند الربح"
+                            title={t("ui.deleteTheProfitItem")}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -479,16 +478,16 @@ export default function InvestorStatementModal({
             <tfoot className="sticky bottom-0 z-10 bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300">
               <tr>
                 <td colSpan={4} className="px-3 py-2.5 text-start">
-                  الإجمالي العام ({statement.entries.length} حركة)
+                  {t("ui.grandTotalP1Movements", { p1: statement.entries.length })}
                 </td>
                 <td className="px-3 py-2.5 text-end text-emerald-800">
-                  {statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                  {t("ui.p1Egp_2", { p1: statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                 </td>
                 <td className="px-3 py-2.5 text-end text-blue-800">
-                  {statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                  {t("ui.p1Egp_2", { p1: statement.totalProfits.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                 </td>
                 <td className="px-3 py-2.5 text-end font-black text-amber-900">
-                  {Math.abs(statement.balance).toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م{statement.balance < 0 ? " (دفعة مقدمة)" : ""}
+                  {t("ui.p1Egp_2", { p1: Math.abs(statement.balance).toLocaleString("ar-EG").replace(/\u061C/g, "") })}{statement.balance < 0 ? t("ui.downPayment_2") : ""}
                 </td>
                 {showActions && <td className="px-2 py-2.5" />}
               </tr>

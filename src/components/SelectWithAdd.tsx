@@ -115,7 +115,7 @@ export default function SelectWithAdd({
       if (field.required) {
         const val = quickAddForm[field.key];
         if (val === undefined || val === null || String(val).trim() === "") {
-          setError(`حقل "${field.label}" مطلوب`);
+          setError(t("ui.theP1FieldIsRequired", { p1: field.label }));
           return;
         }
       }
@@ -170,7 +170,7 @@ export default function SelectWithAdd({
   // The label is sometimes the field's placeholder («اختر المورد»), and gluing
   // «إضافة» onto that produced «إضافة اختر المورد». Use the dialog's own title
   // when the caller gives one, and never repeat the word «اختر» in a button.
-  const addTitle = quickAddTitle || (label ? `${t("common.add")} ${label.replace(/^اختر\s+/, "")}` : t("common.add"));
+  const addTitle = quickAddTitle || (label ? t("ui.p1P2", { p1: t("common.add"), p2: label.replace(/^اختر\s+/, "") }) : t("common.add"));
   const titleText = buttonTitle || addTitle;
 
   return (
@@ -232,7 +232,7 @@ export default function SelectWithAdd({
                 type="button"
                 onClick={() => setShowQuickAdd(false)}
                 className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
-                aria-label="إغلاق"
+                aria-label={t("ui.close")}
               >
                 <X size={18} />
               </button>

@@ -189,9 +189,9 @@ export default function CompanyAccessSection() {
         })
         .join("، ");
       const ok = await confirmAction({
-        title: "توسيع صلاحية شركة",
-        message: `هتضيف للمستخدم «${user.name}» صلاحية الاطلاع على تقارير: ${names}. هل تريد المتابعة؟`,
-        confirmLabel: "إضافة الصلاحية",
+        title: t("ui.extendACompanyPermission"),
+        message: t("ui.youWillGiveUserP1", { p1: user.name, p2: names }),
+        confirmLabel: t("ui.addThePermission"),
       });
       if (!ok) return;
     }
@@ -299,8 +299,7 @@ export default function CompanyAccessSection() {
                 </div>
 
                 <p className="mt-2 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
-                  علّم على الشركات اللي <span className="font-semibold">{user.name}</span> يقدر يشوف
-                  تقاريرها المالية. اللي مش متعلّم ما بيشوفهوش.
+                  {t("ui.tickTheCompaniesWhose")} <span className="font-semibold">{user.name}</span> {t("ui.financialReportsTheyCanSee")}
                 </p>
 
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">

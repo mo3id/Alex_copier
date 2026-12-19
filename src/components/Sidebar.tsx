@@ -355,7 +355,7 @@ export default function Sidebar() {
                             setMobileOpen(false);
                             router.push(`${item.href}?add=1`);
                           }}
-                          title={`إضافة ${t(item.key)}`}
+                          title={t("ui.addP1", { p1: t(item.key) })}
                           className="ms-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-gray-500 transition hover:bg-gray-800 hover:text-white"
                         >
                           <Plus size={14} />
@@ -373,7 +373,7 @@ export default function Sidebar() {
         {!isCollapsed && (
           <p
             className="mb-2 px-2 text-[10px] leading-4 text-gray-500"
-            title={`آخر تحديث للبناء — ${buildInfoLabel(locale)}`}
+            title={t("ui.lastBuildUpdateP1", { p1: buildInfoLabel(locale) })}
           >
             {buildInfoLabel(locale)}
           </p>

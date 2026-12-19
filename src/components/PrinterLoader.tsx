@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { useI18n } from "@/i18n/context";
 
 interface PrinterLoaderProps {
   fullScreen?: boolean;
@@ -15,7 +16,9 @@ const SIZES = {
   lg: { width: 200, height: 160, bar: "w-44", label: "text-sm", gap: "gap-5" },
 } as const;
 
-export default function PrinterLoader({ fullScreen = false, label = "جاري التحميل...", dark = false, size = "lg" }: PrinterLoaderProps) {
+export default function PrinterLoader({ fullScreen = false, label: labelProp, dark = false, size = "lg" }: PrinterLoaderProps) {
+  const { t } = useI18n();
+  const label = labelProp ?? t("ui.loading");
   const clipId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const gradientId = `${clipId}-grad`;
   const s = SIZES[size];

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/i18n/context";
+
 interface SubmitButtonProps {
   loading?: boolean;
   disabled?: boolean;
@@ -18,11 +20,14 @@ interface SubmitButtonProps {
 export default function SubmitButton({
   loading = false,
   disabled = false,
-  label = "حفظ",
-  loadingLabel = "جاري الحفظ...",
+  label: labelProp,
+  loadingLabel: loadingLabelProp,
   className = "bg-blue-600 hover:bg-blue-700 text-white",
   children,
 }: SubmitButtonProps) {
+  const { t } = useI18n();
+  const label = labelProp ?? t("ui.save_2");
+  const loadingLabel = loadingLabelProp ?? t("ui.saving");
   const blocked = loading || disabled;
   return (
     <button

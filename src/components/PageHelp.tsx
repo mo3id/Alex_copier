@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { HelpCircle, X } from "lucide-react";
 import { guides } from "@/lib/guides-content";
+import { useI18n } from "@/i18n/context";
 
 /**
  * The page's own explanation, opened where the person already is.
@@ -57,6 +58,7 @@ const PAGE_GUIDES: Record<string, string> = {
 };
 
 export default function PageHelp() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -83,12 +85,12 @@ export default function PageHelp() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="شرح الصفحة"
-        title="شرح الصفحة"
+        aria-label={t("ui.pageGuide")}
+        title={t("ui.pageGuide")}
         className="fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-lg hover:bg-slate-50"
       >
         <HelpCircle size={18} className="text-slate-500" />
-        <span className="hidden sm:inline">شرح الصفحة</span>
+        <span className="hidden sm:inline">{t("ui.pageGuide")}</span>
       </button>
 
       {open && (
@@ -106,36 +108,36 @@ export default function PageHelp() {
                 <p className="text-[11px] font-medium text-slate-500">{item.category}</p>
                 <h2 className="text-lg font-bold text-slate-800">{item.title}</h2>
               </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
+              <button type="button" onClick={() => setOpen(false)} aria-label={t("ui.close")} className="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
                 <X size={20} />
               </button>
             </div>
 
             <p className="mb-4 text-sm leading-7 text-slate-700">{item.summary}</p>
 
-            <h3 className="mb-1 text-sm font-semibold text-slate-800">من أين تتم</h3>
+            <h3 className="mb-1 text-sm font-semibold text-slate-800">{t("ui.whereItIsDone")}</h3>
             <ul className="mb-4 list-inside list-disc text-sm text-slate-700">
               {item.screens.map((screen) => <li key={screen}>{screen}</li>)}
             </ul>
 
-            <h3 className="mb-1 text-sm font-semibold text-slate-800">كيف تتعمل</h3>
+            <h3 className="mb-1 text-sm font-semibold text-slate-800">{t("ui.howItIsDone")}</h3>
             <ol className="mb-4 list-inside list-decimal space-y-1 text-sm text-slate-700">
               {item.steps.map((step) => <li key={step}>{step}</li>)}
             </ol>
 
-            <h3 className="mb-1 text-sm font-semibold text-slate-800">أين تُسجَّل وما الذي تتأثر به</h3>
+            <h3 className="mb-1 text-sm font-semibold text-slate-800">{t("ui.whereItIsRecordedAnd")}</h3>
             <ul className="mb-4 list-inside list-disc space-y-1 text-sm text-slate-700">
               {item.effects.map((effect) => <li key={effect}>{effect}</li>)}
             </ul>
 
             {item.note && (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                <span className="font-semibold">تنبيه مهم: </span>
+                <span className="font-semibold">{t("ui.importantNote")} </span>
                 {item.note}
               </div>
             )}
 
-            <p className="mt-4 text-xs text-slate-500">نفس الشرح موجود كامل في صفحة «الشروحات».</p>
+            <p className="mt-4 text-xs text-slate-500">{t("ui.theSameExplanationIsAvailable")}</p>
           </div>
         </div>
       )}

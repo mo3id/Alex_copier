@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useI18n } from "@/i18n/context";
 
 /**
  * The frame a list draws while its rows are on the way.
@@ -58,7 +59,9 @@ export default function ListSkeleton({
  * Appears only after the wait has gone on long enough to need explaining.
  * A quick load never shows it.
  */
-export function SlowRequestHint({ label = "التحميل بياخد وقت أطول من المعتاد…", afterMs = 3000 }: { label?: string; afterMs?: number }) {
+export function SlowRequestHint({ label: labelProp, afterMs = 3000 }: { label?: string; afterMs?: number }) {
+  const { t } = useI18n();
+  const label = labelProp ?? t("ui.theLoadIsTakingLonger");
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -93,14 +96,17 @@ export function StatValue({ value, loading, format }: { value: number | string |
  * in one line a phone can read, and offers the retry.
  */
 export function ListErrorState({
-  message = "تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.",
-  retryLabel = "إعادة المحاولة",
+  message: messageProp,
+  retryLabel: retryLabelProp,
   onRetry,
 }: {
   message?: string;
   retryLabel?: string;
   onRetry?: () => void;
 }) {
+  const { t } = useI18n();
+  const message = messageProp ?? t("ui.couldNotLoadTheData");
+  const retryLabel = retryLabelProp ?? t("ui.retry_2");
   return (
     <div
       role="alert"

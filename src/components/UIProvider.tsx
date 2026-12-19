@@ -462,7 +462,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
                         says why. A disabled button alone read as a broken screen. */}
                     {!reasonDraft.trim() && (
                       <p id="confirm-reason-hint" className="mt-1 text-xs font-medium text-rose-600">
-                        اكتب السبب هنا — زر التأكيد مقفول لحد ما تكتبه
+                        {t("ui.writeTheReasonHereThe")}
                       </p>
                     )}
                   </div>
@@ -476,11 +476,11 @@ export default function UIProvider({ children }: { children: ReactNode }) {
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400/40"
                   >
                     <X size={15} />
-                    {options.cancelLabel || (options.confirmLabel?.includes("إلغاء") ? "رجوع" : t("common.cancel"))}
+                    {options.cancelLabel || (options.confirmLabel?.includes(t("ui.cancel")) ? t("ui.back") : t("common.cancel"))}
                   </button>
                   {asksReason && !reasonDraft.trim() && (
                     <span className="me-auto self-center text-xs font-medium text-rose-600">
-                      السبب مطلوب قبل التأكيد
+                      {t("ui.theReasonIsRequiredBefore")}
                     </span>
                   )}
                   <button

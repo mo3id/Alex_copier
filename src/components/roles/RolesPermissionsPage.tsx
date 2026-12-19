@@ -256,11 +256,11 @@ export default function RolesPermissionsPage() {
     const name = newRole.name.trim();
     const key = newRole.key.trim().toLowerCase();
     if (!name) {
-      setCreateError("اكتب اسم الدور الأول.");
+      setCreateError(t("ui.enterTheRoleNameFirst"));
       return;
     }
     if (!/^[a-z0-9_]+$/.test(key)) {
-      setCreateError("مفتاح الدور غير صالح — استخدم حروفاً إنجليزية صغيرة وأرقاماً وشرطة سفلية.");
+      setCreateError(t("ui.theRoleKeyIsNot"));
       return;
     }
     setCreateBusy(true);
@@ -278,17 +278,17 @@ export default function RolesPermissionsPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        const message = (data && typeof data.error === "string" && data.error) || "تعذر إنشاء الدور";
+        const message = (data && typeof data.error === "string" && data.error) || t("ui.couldNotCreateTheRole");
         setCreateError(message);
         toast.error(message);
         return;
       }
-      toast.success(`تم إنشاء الدور «${name}» — افتحه من القائمة وحدد صلاحياته`);
+      toast.success(t("ui.roleP1WasCreatedOpen", { p1: name }));
       setShowCreate(false);
       await loadRoles();
       if (data?.id) setSelectedId(data.id);
     } catch {
-      const message = "تعذر الاتصال بالخادم أثناء إنشاء الدور";
+      const message = t("ui.couldNotReachTheServer_3");
       setCreateError(message);
       toast.error(message);
     } finally {
@@ -309,7 +309,7 @@ export default function RolesPermissionsPage() {
     if (!selectedRole || renameBusy) return;
     const name = renameDraft.name.trim();
     if (!name) {
-      setRenameError("اكتب اسم الدور الأول.");
+      setRenameError(t("ui.enterTheRoleNameFirst"));
       return;
     }
     setRenameBusy(true);
@@ -322,16 +322,16 @@ export default function RolesPermissionsPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        const message = (data && typeof data.error === "string" && data.error) || "تعذر تعديل الدور";
+        const message = (data && typeof data.error === "string" && data.error) || t("ui.couldNotEditTheRole");
         setRenameError(message);
         toast.error(message);
         return;
       }
-      toast.success(`تم تعديل الدور إلى «${name}»`);
+      toast.success(t("ui.theRoleWasChangedTo", { p1: name }));
       setRenameOpen(false);
       await loadRoles();
     } catch {
-      const message = "تعذر الاتصال بالخادم أثناء تعديل الدور";
+      const message = t("ui.couldNotReachTheServer_4");
       setRenameError(message);
       toast.error(message);
     } finally {
@@ -342,9 +342,9 @@ export default function RolesPermissionsPage() {
   const handleDeleteRole = async () => {
     if (!selectedRole || selectedRole.protected) return;
     const ok = await confirmAction({
-      title: "حذف الدور",
-      message: `هل أنت متأكد من حذف الدور «${selectedRole.name}»؟ صلاحياته هتتشال معاه، والخطوة دي مش بترجع.`,
-      confirmLabel: "حذف الدور",
+      title: t("ui.deleteTheRole"),
+      message: t("ui.areYouSureYouWant_16", { p1: selectedRole.name }),
+      confirmLabel: t("ui.deleteTheRole"),
     });
     if (!ok) return;
     try {
@@ -355,15 +355,15 @@ export default function RolesPermissionsPage() {
         // says what to do rather than "failed".
         const message =
           data?.code === "ROLE_IN_USE" && typeof data.userCount === "number"
-            ? `الدور مستخدم على ${data.userCount} مستخدم — انقلهم لدور آخر الأول، وبعدها احذفه.`
-            : (data && typeof data.error === "string" && data.error) || "تعذر حذف الدور";
+            ? t("ui.theRoleIsAssignedTo", { p1: data.userCount })
+            : (data && typeof data.error === "string" && data.error) || t("ui.couldNotDeleteTheRole");
         toast.error(message);
         return;
       }
-      toast.success("تم حذف الدور");
+      toast.success(t("ui.theRoleWasDeleted"));
       await loadRoles();
     } catch {
-      toast.error("تعذر الاتصال بالخادم أثناء حذف الدور");
+      toast.error(t("ui.couldNotReachTheServer_5"));
     }
   };
 
@@ -398,7 +398,7 @@ export default function RolesPermissionsPage() {
             onClick={openCreate}
             className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
-            إضافة دور
+            {t("ui.addARole")}
           </button>
         {selectedRole && !selectedRole.protected && (
           <div className="flex items-center gap-2">
@@ -407,14 +407,14 @@ export default function RolesPermissionsPage() {
               onClick={openRename}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             >
-              تعديل الدور
+              {t("ui.editTheRole")}
             </button>
             <button
               type="button"
               onClick={() => void handleDeleteRole()}
               className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100"
             >
-              حذف الدور
+              {t("ui.deleteTheRole")}
             </button>
           </div>
         )}
@@ -445,10 +445,10 @@ export default function RolesPermissionsPage() {
         </div>
       </div>
 
-      <FormModal open={renameOpen} onClose={() => { if (!renameBusy) setRenameOpen(false); }} title={`تعديل الدور — ${selectedRole?.name ?? ""}`}>
+      <FormModal open={renameOpen} onClose={() => { if (!renameBusy) setRenameOpen(false); }} title={t("ui.editTheRoleP1", { p1: selectedRole?.name ?? "" })}>
         <div className="space-y-4 text-sm">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-600">اسم الدور *</span>
+            <span className="mb-1 block text-xs font-medium text-slate-600">{t("ui.roleName")}</span>
             <input
               value={renameDraft.name}
               onChange={(e) => setRenameDraft((prev) => ({ ...prev, name: e.target.value }))}
@@ -456,7 +456,7 @@ export default function RolesPermissionsPage() {
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-600">وصف (اختياري)</span>
+            <span className="mb-1 block text-xs font-medium text-slate-600">{t("ui.descriptionOptional")}</span>
             <input
               value={renameDraft.description}
               onChange={(e) => setRenameDraft((prev) => ({ ...prev, description: e.target.value }))}
@@ -475,7 +475,7 @@ export default function RolesPermissionsPage() {
               disabled={renameBusy}
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-60"
             >
-              إلغاء
+              {t("ui.cancel")}
             </button>
             <button
               type="button"
@@ -483,28 +483,28 @@ export default function RolesPermissionsPage() {
               disabled={renameBusy}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
-              {renameBusy ? "جارٍ الحفظ..." : "حفظ"}
+              {renameBusy ? t("ui.saving_2") : "حفظ"}
             </button>
           </div>
         </div>
       </FormModal>
 
-      <FormModal open={showCreate} onClose={() => { if (!createBusy) setShowCreate(false); }} title="إضافة دور جديد">
+      <FormModal open={showCreate} onClose={() => { if (!createBusy) setShowCreate(false); }} title={t("ui.addANewRole")}>
         <div className="space-y-4 text-sm">
           <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sky-900">
-            الدور الجديد بيبدأ بصلاحيات الدور اللي تختاره، وبعد كده تعدّلها من المصفوفة. أدوار النظام التسعة محمية ومش بتتعدل.
+            {t("ui.theNewRoleStartsWith")}
           </div>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-600">اسم الدور *</span>
+            <span className="mb-1 block text-xs font-medium text-slate-600">{t("ui.roleName")}</span>
             <input
               value={newRole.name}
               onChange={(e) => setNewRole((prev) => ({ ...prev, name: e.target.value }))}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
-              placeholder="مثال: مسؤول المخزن"
+              placeholder={t("ui.exampleWarehouseSupervisor")}
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-600">المفتاح (إنجليزي) *</span>
+            <span className="mb-1 block text-xs font-medium text-slate-600">{t("ui.keyEnglish")}</span>
             <input
               value={newRole.key}
               onChange={(e) => setNewRole((prev) => ({ ...prev, key: e.target.value.toLowerCase() }))}
@@ -512,16 +512,16 @@ export default function RolesPermissionsPage() {
               dir="ltr"
               placeholder="storekeeper"
             />
-            <span className="mt-1 block text-[11px] text-slate-500">حروف إنجليزية صغيرة وأرقام وشرطة سفلية، ومش مسموح بمفتاح دور نظام موجود.</span>
+            <span className="mt-1 block text-[11px] text-slate-500">{t("ui.lowercaseEnglishLettersDigitsAnd")}</span>
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-600">يبدأ بصلاحيات</span>
+            <span className="mb-1 block text-xs font-medium text-slate-600">{t("ui.startsWithThePermissions")}</span>
             <select
               value={newRole.copyFromKey}
               onChange={(e) => setNewRole((prev) => ({ ...prev, copyFromKey: e.target.value }))}
               className="w-full rounded-lg border border-slate-300 px-3 py-2"
             >
-              <option value="">بدون صلاحيات — أضفها من المصفوفة</option>
+              <option value="">{t("ui.noPermissionsAddThemFrom")}</option>
               {roles.map((role) => (
                 <option key={role.id} value={role.key}>
                   {roleLabel(role.key, locale, role.name)}
@@ -530,7 +530,7 @@ export default function RolesPermissionsPage() {
             </select>
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-600">وصف (اختياري)</span>
+            <span className="mb-1 block text-xs font-medium text-slate-600">{t("ui.descriptionOptional")}</span>
             <input
               value={newRole.description}
               onChange={(e) => setNewRole((prev) => ({ ...prev, description: e.target.value }))}
@@ -549,7 +549,7 @@ export default function RolesPermissionsPage() {
               disabled={createBusy}
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-60"
             >
-              إلغاء
+              {t("ui.cancel")}
             </button>
             <button
               type="button"
@@ -557,7 +557,7 @@ export default function RolesPermissionsPage() {
               disabled={createBusy}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
-              {createBusy ? "جارٍ الإنشاء..." : "إنشاء الدور"}
+              {createBusy ? t("ui.creating") : t("ui.createTheRole")}
             </button>
           </div>
         </div>
@@ -576,7 +576,7 @@ export default function RolesPermissionsPage() {
         <>
           {irreducible && (
             <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800" role="status">
-              هذا الدور محمي بصلاحية كاملة على جميع الصفحات والإجراءات (٣٣/٣٣ صفحة و١٢٣/١٢٣ إجراءً) ولا يمكن تقييده من المصفوفة.
+              {t("ui.thisRoleIsProtectedWith")}
             </div>
           )}
           <PermissionsMatrix

@@ -260,7 +260,7 @@ export default function Header({ title }: { title: string }) {
                 {notificationsLoading ? (
                   <div className="flex justify-center px-4 py-6"><PrinterLoader size="sm" /></div>
                 ) : notificationsDisabled ? (
-                  <div className="px-4 py-6 text-sm text-gray-500 text-center">إشعارات النظام متوقفة حالياً لتقليل حمل السيرفر.</div>
+                  <div className="px-4 py-6 text-sm text-gray-500 text-center">{t("ui.systemNotificationsArePausedRight")}</div>
                 ) : notifications.length === 0 ? (
                   <div className="px-4 py-6 text-sm text-gray-500 text-center">{t("notifications.empty")}</div>
                 ) : (

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import FormModal from "@/components/FormModal";
+import { useI18n } from "@/i18n/context";
 
 /**
  * The one delete dialog every guarded delete renders.
@@ -32,15 +33,19 @@ export default function GuardedDeleteDialog({
   title,
   consequences,
   subject,
-  confirmLabel = "حذف نهائي",
-  busyLabel = "جارٍ الحذف…",
-  placeholder = "اكتب سبب الحذف…",
+  confirmLabel: confirmLabelProp,
+  busyLabel: busyLabelProp,
+  placeholder: placeholderProp,
   minReasonLength = 3,
   busy = false,
   error,
   onCancel,
   onConfirm,
 }: GuardedDeleteDialogProps) {
+  const { t } = useI18n();
+  const confirmLabel = confirmLabelProp ?? t("ui.deletePermanently");
+  const busyLabel = busyLabelProp ?? t("ui.deleting");
+  const placeholder = placeholderProp ?? t("ui.writeTheReasonForDeleting_4");
   const [reason, setReason] = useState("");
 
   // Every open starts from an empty reason: a reason typed for the previous row
@@ -62,17 +67,17 @@ export default function GuardedDeleteDialog({
       <div className="space-y-4 text-sm">
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
           {subject && <p className="font-semibold">{subject}</p>}
-          <p className="mt-1 font-semibold">اللي هيحصل بالظبط:</p>
+          <p className="mt-1 font-semibold">{t("ui.whatWillHappenExactly")}</p>
           <ul className="mt-1 list-disc space-y-1 pe-5">
             {consequences.map((line) => (
               <li key={line}>{line}</li>
             ))}
-            <li>سبب الحذف هيتسجل في سجل الاعتمادات باسمك.</li>
+            <li>{t("ui.theDeletionReasonIsRecorded")}</li>
           </ul>
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="guarded-delete-reason">
-            سبب الحذف <span className="text-rose-600">*</span>
+            {t("ui.deletionReason")} <span className="text-rose-600">*</span>
           </label>
           <textarea
             id="guarded-delete-reason"
@@ -89,8 +94,8 @@ export default function GuardedDeleteDialog({
           {tooShort && (
             <p id="guarded-delete-reason-hint" className="mt-1 text-xs font-medium text-rose-600">
               {reason.length === 0
-                ? `اكتب سبب الحذف هنا — الزر تحت مقفول لحد ما تكتب ${minReasonLength} حروف على الأقل`
-                : `اكتب سبباً من ${minReasonLength} حروف على الأقل`}
+                ? t("ui.writeTheDeletionReasonHere", { p1: minReasonLength })
+                : t("ui.writeAReasonOfAt", { p1: minReasonLength })}
             </p>
           )}
         </div>
@@ -100,11 +105,11 @@ export default function GuardedDeleteDialog({
               disabled sits right beside it. */}
           {tooShort && !busy && (
             <span className="me-auto text-xs font-medium text-rose-600">
-              الزر مقفول لحد ما تكتب سبب الحذف فوق
+              {t("ui.theButtonStaysLockedUntil")}
             </span>
           )}
           <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
-            رجوع
+            {t("ui.back")}
           </button>
           <button
             type="button"

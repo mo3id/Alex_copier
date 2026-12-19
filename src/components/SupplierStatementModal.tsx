@@ -66,7 +66,7 @@ export default function SupplierStatementModal({
   const handlePrint = () => {
     const html = buildSupplierStatementPrintHtml(
       supplierName,
-      companyName || "شركة جملة آلات",
+      companyName || t("ui.jumlaMachinesCo"),
       statement,
       new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
     );
@@ -76,17 +76,17 @@ export default function SupplierStatementModal({
 
   const handleExport = () => {
     exportRowsToXlsx(`supplier-statement-${supplierName.replace(/\s+/g, "_")}`, [
-      "التاريخ",
-      "رقم المستند",
-      "نوع الحركة",
-      "البيان والتفاصيل",
-      "مدين (مسدد)",
-      "دائن (مستحق)",
-      "الرصيد التراكمي",
+      t("ui.date"),
+      t("ui.documentNumber"),
+      t("ui.movementType"),
+      t("ui.descriptionAndDetails"),
+      t("ui.debitPaid"),
+      t("ui.creditDue"),
+      t("ui.runningBalance"),
     ], statement.entries.map((e) => [
       e.date.split("T")[0],
       e.docNumber || "—",
-      e.docType || (e.kind === "PURCHASE" ? "فاتورة مشتريات" : "مرتجع"),
+      e.docType || (e.kind === "PURCHASE" ? t("ui.purchaseInvoice_3") : t("ui.return")),
       e.label,
       String(e.debit || 0),
       String(e.credit || 0),
@@ -111,55 +111,55 @@ export default function SupplierStatementModal({
     <FormModal
       open={open}
       onClose={onClose}
-      title={`كشف حساب المورد — ${supplierName} ${statement.code ? `(كود ${statement.code})` : ""}`}
+      title={t("ui.supplierStatementP1P2", { p1: supplierName, p2: statement.code ? t("ui.codeP1_3", { p1: statement.code }) : "" })}
       wide
     >
       {/* 4 Summary Cards */}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-blue-700 font-medium">
-            <span>إجمالي الفواتير (دائن)</span>
+            <span>{t("ui.totalInvoicesCredit")}</span>
             <ArrowUpRight size={14} className="text-blue-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-blue-900">
-            {statement.totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+            {t("ui.p1Egp_2", { p1: statement.totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
           </span>
           <span className="text-[11px] text-blue-600 font-medium">
-            {statement.ordersCount} فاتورة ومستند
+            {t("ui.p1InvoicesAndDocuments", { p1: statement.ordersCount })}
           </span>
         </div>
 
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-emerald-700 font-medium">
-            <span>المسدد كاش ودفعات (مدين)</span>
+            <span>{t("ui.paidInCashAndPayments")}</span>
             <ArrowDownLeft size={14} className="text-emerald-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-emerald-900">
-            {statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+            {t("ui.p1Egp_2", { p1: statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
           </span>
-          <span className="text-[11px] text-emerald-600 font-medium">دفعات وصرف نقدي</span>
+          <span className="text-[11px] text-emerald-600 font-medium">{t("ui.paymentsAndCashPaidOut")}</span>
         </div>
 
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-amber-700 font-semibold">
-            <span>صافي المستحق (دائن)</span>
+            <span>{t("ui.netDueCredit")}</span>
             <Receipt size={14} className="text-amber-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-amber-900">
-            {statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+            {t("ui.p1Egp_2", { p1: statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
           </span>
-          <span className="text-[11px] text-amber-700 font-medium">رصيد قائم للمورد</span>
+          <span className="text-[11px] text-amber-700 font-medium">{t("ui.outstandingBalanceWithTheSupplier")}</span>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 shadow-xs">
           <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>آخر دفعة مسددة</span>
+            <span>{t("ui.lastPaymentMade_2")}</span>
             <CheckCircle2 size={14} className="text-slate-500" />
           </div>
           <span className="mt-1 block text-base font-bold text-slate-800">
             {statement.lastPaymentAmount
-              ? `${statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م`
-              : "لا توجد"}
+              ? t("ui.p1Egp", { p1: statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "") })
+              : t("ui.none")}
           </span>
           <span className="text-[11px] text-slate-500 font-mono">
             {statement.lastPaymentDate || "—"}
@@ -179,7 +179,7 @@ export default function SupplierStatementModal({
             }`}
           >
             <FileText size={14} />
-            كشف الحساب وحركات الأرصدة ({statement.entries.length})
+            {t("ui.statementAndBalanceMovementsP1", { p1: statement.entries.length })}
           </button>
           {invoiceDetails.length > 0 && (
             <button
@@ -191,7 +191,7 @@ export default function SupplierStatementModal({
               }`}
             >
               <Package size={14} />
-              تفاصيل أصناف فواتير المشتريات ({invoiceDetails.length})
+              {t("ui.purchaseInvoiceItemDetailsP1", { p1: invoiceDetails.length })}
             </button>
           )}
         </div>
@@ -203,7 +203,7 @@ export default function SupplierStatementModal({
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 shadow-xs"
             >
               <Wallet size={14} />
-              تسجيل دفعة سداد
+              {t("ui.recordAPayment")}
             </button>
           )}
           <button
@@ -211,14 +211,14 @@ export default function SupplierStatementModal({
             className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-700 shadow-xs"
           >
             <Printer size={14} />
-            طباعة كشف الحساب
+            {t("ui.printTheStatement")}
           </button>
           <button
             onClick={handleExport}
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50"
           >
             <Download size={14} />
-            تصدير كشف الحساب (Excel)
+            {t("ui.exportTheStatementExcel")}
           </button>
         </div>
       </div>
@@ -235,13 +235,13 @@ export default function SupplierStatementModal({
               <table className="w-full min-w-[700px] text-xs">
                 <thead className="sticky top-0 z-10 bg-slate-100 text-slate-800 border-b border-gray-200">
                   <tr>
-                    <th className="px-3 py-3 text-start font-bold">التاريخ</th>
-                    <th className="px-3 py-3 text-center font-bold">رقم المستند</th>
-                    <th className="px-3 py-3 text-start font-bold">نوع الحركة</th>
-                    <th className="px-3 py-3 text-start font-bold">البيان والملاحظات</th>
-                    <th className="px-3 py-3 text-end font-bold text-emerald-700">مدين (مسدد)</th>
-                    <th className="px-3 py-3 text-end font-bold text-blue-700">دائن (مستحق)</th>
-                    <th className="px-3 py-3 text-end font-bold text-amber-800">الرصيد التراكمي</th>
+                    <th className="px-3 py-3 text-start font-bold">{t("ui.date")}</th>
+                    <th className="px-3 py-3 text-center font-bold">{t("ui.documentNumber")}</th>
+                    <th className="px-3 py-3 text-start font-bold">{t("ui.movementType")}</th>
+                    <th className="px-3 py-3 text-start font-bold">{t("ui.descriptionAndNotes")}</th>
+                    <th className="px-3 py-3 text-end font-bold text-emerald-700">{t("ui.debitPaid")}</th>
+                    <th className="px-3 py-3 text-end font-bold text-blue-700">{t("ui.creditDue")}</th>
+                    <th className="px-3 py-3 text-end font-bold text-amber-800">{t("ui.runningBalance")}</th>
                     {showActions && <th className="px-3 py-3 text-center font-bold">{t("common.actions")}</th>}
                   </tr>
                 </thead>
@@ -265,7 +265,7 @@ export default function SupplierStatementModal({
                               e.debit,
                             )}`}
                           >
-                            {e.docType || (e.kind === "PURCHASE" ? "فاتورة مشتريات" : "مرتجع")}
+                            {e.docType || (e.kind === "PURCHASE" ? t("ui.purchaseInvoice_3") : t("ui.return"))}
                           </span>
                         </td>
                         <td className="px-3 py-2.5 text-slate-700 max-w-xs">
@@ -281,13 +281,13 @@ export default function SupplierStatementModal({
                           )}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-emerald-700">
-                          {e.debit > 0 ? `${e.debit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م` : "—"}
+                          {e.debit > 0 ? t("ui.p1Egp", { p1: e.debit.toLocaleString("ar-EG").replace(/\u061C/g, "") }) : "—"}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-blue-700">
-                          {e.credit > 0 ? `${e.credit.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م` : "—"}
+                          {e.credit > 0 ? t("ui.p1Egp", { p1: e.credit.toLocaleString("ar-EG").replace(/\u061C/g, "") }) : "—"}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-end font-black text-amber-800">
-                          {e.runningBalance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                          {t("ui.p1Egp_2", { p1: e.runningBalance.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                         </td>
                         {showActions && (
                           <td className="whitespace-nowrap px-2 py-2.5 text-center">
@@ -324,16 +324,16 @@ export default function SupplierStatementModal({
                 <tfoot className="sticky bottom-0 z-10 bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300">
                   <tr>
                     <td colSpan={4} className="px-3 py-2.5 text-start">
-                      الإجمالي العام ({statement.entries.length} حركة)
+                      {t("ui.grandTotalP1Movements", { p1: statement.entries.length })}
                     </td>
                     <td className="px-3 py-2.5 text-end text-emerald-800">
-                      {statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                      {t("ui.p1Egp_2", { p1: statement.totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                     </td>
                     <td className="px-3 py-2.5 text-end text-blue-800">
-                      {statement.totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                      {t("ui.p1Egp_2", { p1: statement.totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                     </td>
                     <td className="px-3 py-2.5 text-end font-black text-amber-900">
-                      {statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                      {t("ui.p1Egp_2", { p1: statement.balance.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                     </td>
                     {showActions && <td className="px-2 py-2.5" />}
                   </tr>
@@ -352,26 +352,26 @@ export default function SupplierStatementModal({
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-sky-100 pb-3 gap-2">
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">
-                    فاتورة رقم {inv.invoiceNumber} — {inv.supplierName}
+                    {t("ui.invoiceNumberP1P2", { p1: inv.invoiceNumber, p2: inv.supplierName })}
                   </h3>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    التاريخ: {inv.date} {inv.branch ? `| ${inv.branch}` : ""}
+                    {t("ui.dateP1P2", { p1: inv.date, p2: inv.branch ? `| ${inv.branch}` : "" })}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="rounded-md bg-slate-100 px-2 py-1 font-medium text-slate-700">
-                    الإجمالي: {inv.total.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                    {t("ui.totalP1Egp", { p1: inv.total.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                   </span>
                   {inv.discount > 0 && (
                     <span className="rounded-md bg-red-50 px-2 py-1 font-medium text-red-700 border border-red-200">
-                      خصم: {inv.discount.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                      {t("ui.discountP1Egp", { p1: inv.discount.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                     </span>
                   )}
                   <span className="rounded-md bg-emerald-50 px-2 py-1 font-bold text-emerald-800 border border-emerald-200">
-                    مسدد كاش: {inv.cashPaid.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                    {t("ui.paidInCashP1Egp", { p1: inv.cashPaid.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                   </span>
                   <span className="rounded-md bg-amber-100 px-2.5 py-1 font-black text-amber-900">
-                    آجل متبقي: {inv.remainingDue.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                    {t("ui.creditRemainingP1Egp", { p1: inv.remainingDue.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                   </span>
                 </div>
               </div>
@@ -386,12 +386,12 @@ export default function SupplierStatementModal({
                 <table className="w-full text-start text-xs border-collapse">
                   <thead>
                     <tr className="bg-slate-50 text-slate-700 border-b border-gray-200">
-                      <th className="py-2 px-2 text-center w-8">م</th>
-                      <th className="py-2 px-2 text-start font-semibold">كود الصنف</th>
-                      <th className="py-2 px-2 text-start font-semibold">اسم الصنف / الموديل</th>
-                      <th className="py-2 px-2 text-center font-semibold">الكمية</th>
-                      <th className="py-2 px-2 text-end font-semibold">سعر الوحدة</th>
-                      <th className="py-2 px-2 text-end font-semibold">الصافي</th>
+                      <th className="py-2 px-2 text-center w-8">{t("ui.no")}</th>
+                      <th className="py-2 px-2 text-start font-semibold">{t("ui.itemCode")}</th>
+                      <th className="py-2 px-2 text-start font-semibold">{t("ui.itemModelName")}</th>
+                      <th className="py-2 px-2 text-center font-semibold">{t("ui.quantity")}</th>
+                      <th className="py-2 px-2 text-end font-semibold">{t("ui.unitPrice")}</th>
+                      <th className="py-2 px-2 text-end font-semibold">{t("ui.net")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -402,10 +402,10 @@ export default function SupplierStatementModal({
                         <td className="py-2 px-2 font-bold text-slate-800">{item.name}</td>
                         <td className="py-2 px-2 text-center font-semibold text-slate-700">{item.quantity}</td>
                         <td className="py-2 px-2 text-end text-slate-600">
-                          {item.unitPrice.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                          {t("ui.p1Egp_2", { p1: item.unitPrice.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                         </td>
                         <td className="py-2 px-2 text-end font-bold text-slate-900">
-                          {item.total.toLocaleString("ar-EG").replace(/\u061C/g, "")} ج.م
+                          {t("ui.p1Egp_2", { p1: item.total.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
                         </td>
                       </tr>
                     ))}

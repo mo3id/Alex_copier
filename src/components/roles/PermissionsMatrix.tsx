@@ -85,6 +85,7 @@ function Switch({
   label: string;
   size?: "sm" | "md";
 }) {
+  const { t } = useI18n();
   // track width - 2*2px inset - knob diameter
   const travel = size === "sm" ? 16 : 20;
   const track = size === "sm" ? "h-5 w-9" : "h-6 w-11";
@@ -107,8 +108,8 @@ function Switch({
     return (
       <span
         role="img"
-        aria-label={checked ? `${label}: ${"مفعّل"} (محمي)` : `${label}: ${"غير مفعّل"} (محمي)`}
-        title={`${label} — ${"محمي بدور النظام"}`}
+        aria-label={checked ? t("ui.p1P2Protected", { p1: label, p2: t("ui.enabled") }) : t("ui.p1P2Protected", { p1: label, p2: t("ui.notEnabled") })}
+        title={t("ui.p1P2_2", { p1: label, p2: t("ui.protectedByASystemRole") })}
         className={`inline-flex ${size === "sm" ? "size-5" : "size-6"} min-h-0 shrink-0 items-center justify-center rounded-md
           ${checked ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" : "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"}`}
       >

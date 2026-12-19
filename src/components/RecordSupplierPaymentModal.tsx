@@ -6,7 +6,7 @@ import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
 import type { SupplierPaymentLite } from "@/lib/supplier-statement";
@@ -32,13 +32,13 @@ interface Props {
   canDelete?: boolean;
 }
 
-const PAYMENT_METHODS = [
-  { value: "كاش", label: "كاش (نقداً)" },
-  { value: "صرف نقدية", label: "صرف نقدية من الخزينة" },
-  { value: "تحويل بنكي", label: "تحويل بنكي" },
-  { value: "شيك", label: "شيك مصرفي" },
-  { value: "أخرى", label: "أخرى" },
-];
+const PAYMENT_METHODS = (t: TFn) => ([
+  { value: "كاش", label: t("ui.cashInCash") },
+  { value: "صرف نقدية", label: t("ui.cashPaymentFromTheTreasury") },
+  { value: "تحويل بنكي", label: t("ui.bankTransfer") },
+  { value: "شيك", label: t("ui.bankCheque") },
+  { value: "أخرى", label: t("ui.other") },
+]);
 
 function toDateInput(value: string | Date): string {
   const d = typeof value === "string" ? new Date(value) : value;
@@ -66,7 +66,7 @@ export default function RecordSupplierPaymentModal({
   const [paymentDate, setPaymentDate] = useState(() =>
     payment ? toDateInput(payment.paymentDate) : new Date().toISOString().slice(0, 10),
   );
-  const [paymentMethod, setPaymentMethod] = useState(() => payment?.paymentMethod || "كاش");
+  const [paymentMethod, setPaymentMethod] = useState(() => payment?.paymentMethod || t("ui.cash_4"));
   const [docNumber, setDocNumber] = useState(() => payment?.docNumber || "");
   const [notes, setNotes] = useState(() => payment?.notes || "");
   const [companyId, setCompanyId] = useState(() =>
@@ -91,13 +91,13 @@ export default function RecordSupplierPaymentModal({
     setFormError("");
 
     if (!numAmount || numAmount <= 0) {
-      const msg = "المبلغ يجب أن يكون أكبر من صفر";
+      const msg = t("ui.theAmountMustBeGreater_2");
       setFormError(msg);
       toastError(msg);
       return;
     }
     if (newBalance < 0 && !confirmOverpay) {
-      const msg = "يرجى تفعيل مربع تأكيد صرف مبلغ أكبر من الرصيد المستحق للمورد";
+      const msg = t("ui.pleaseTickTheConfirmationBox");
       setFormError(msg);
       toastError(msg);
       return;
@@ -158,13 +158,13 @@ export default function RecordSupplierPaymentModal({
       toastSuccess(
         payment
           ? t("payments.updated")
-          : `تم تسجيل دفعة بقيمة ${numAmount.toLocaleString("ar-EG")} ج.م للمورد ${supplier.name} بنجاح`,
+          : t("ui.aPaymentOfP1Egp", { p1: numAmount.toLocaleString("ar-EG"), p2: supplier.name }),
       );
       notifyDataChanged(["suppliers", "purchases", "payments"]);
       onSuccess();
       onClose();
     } catch {
-      const msg = "حدث خطأ أثناء حفظ الدفعة";
+      const msg = t("ui.anErrorOccurredWhileSaving");
       setFormError(msg);
       toastError(msg);
     } finally {
@@ -211,7 +211,7 @@ export default function RecordSupplierPaymentModal({
       title={
         payment
           ? `${t("payments.editTitle")} — ${supplier.name}`
-          : `تسجيل دفعة مدفوعة للمورد — ${supplier.name}`
+          : t("ui.recordAPaymentMadeTo", { p1: supplier.name })
       }
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs sm:text-sm">
@@ -220,34 +220,34 @@ export default function RecordSupplierPaymentModal({
           <div className="flex items-center justify-between">
             <span className="font-semibold text-amber-900 flex items-center gap-1.5">
               <Wallet size={16} className="text-amber-700" />
-              حساب ومستحقات المورد الحالية
+              {t("ui.theSupplierSCurrentAccount")}
             </span>
             {currentBalance > 0 && (
               <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
-                دائن
+                {t("ui.credit_3")}
               </span>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3">
             <div className="rounded-lg bg-white p-2 border border-amber-100">
-              <span className="block text-[11px] text-gray-500">الرصيد المستحق الحالي</span>
+              <span className="block text-[11px] text-gray-500">{t("ui.theCurrentBalanceDue")}</span>
               <span className="text-sm font-black text-amber-900">
-                {currentBalance.toLocaleString("ar-EG")} ج.م
+                {t("ui.p1Egp_2", { p1: currentBalance.toLocaleString("ar-EG") })}
               </span>
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100">
-              <span className="block text-[11px] text-gray-500">المبلغ المدخل للسداد</span>
+              <span className="block text-[11px] text-gray-500">{t("ui.theAmountEnteredForThe")}</span>
               <span className="text-sm font-bold text-emerald-700">
-                {numAmount > 0 ? `${numAmount.toLocaleString("ar-EG")} ج.م` : "—"}
+                {numAmount > 0 ? t("ui.p1Egp", { p1: numAmount.toLocaleString("ar-EG") }) : "—"}
               </span>
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100 col-span-2 sm:col-span-1">
-              <span className="block text-[11px] text-gray-500">المتبقي بعد السداد</span>
+              <span className="block text-[11px] text-gray-500">{t("ui.remainingAfterThePayment_2")}</span>
               <span className={`text-sm font-black ${newBalance <= 0 ? "text-emerald-700" : "text-amber-900"}`}>
-                {newBalance.toLocaleString("ar-EG")} ج.م
+                {t("ui.p1Egp_2", { p1: newBalance.toLocaleString("ar-EG") })}
               </span>
             </div>
           </div>
@@ -255,7 +255,7 @@ export default function RecordSupplierPaymentModal({
           {newBalance < 0 && (
             <div className="space-y-2 pt-1">
               <p className="text-[11px] text-emerald-700 font-medium">
-                * تنبيه: المبلغ يتجاوز الرصيد الحالي وسيصبح للمنشأة رصيد دائن لدى المورد بمقدار {Math.abs(newBalance).toLocaleString("ar-EG")} ج.م.
+                {t("ui.noteTheAmountIsMore_2", { p1: Math.abs(newBalance).toLocaleString("ar-EG") })}
               </p>
               <label className="flex items-center gap-2 rounded-lg border border-amber-300 bg-white p-2 text-xs font-semibold text-amber-900 cursor-pointer">
                 <input
@@ -264,7 +264,7 @@ export default function RecordSupplierPaymentModal({
                   onChange={(e) => setConfirmOverpay(e.target.checked)}
                   className="h-4 w-4 rounded border-amber-400 text-amber-600"
                 />
-                <span>أؤكد صرف مبلغ أكبر من الرصيد المستحق (تسجيل كدفعة مقدمة على المورد)</span>
+                <span>{t("ui.iConfirmPayingMoreThan")}</span>
               </label>
             </div>
           )}
@@ -290,13 +290,13 @@ export default function RecordSupplierPaymentModal({
         {/* Company & Payment Method */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">الشركة / الفرع</label>
+            <label className="block font-medium text-slate-700">{t("ui.companyBranch")}</label>
             <select
               value={companyId}
               onChange={(e) => setCompanyId(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">شركة المورد الافتراضية</option>
+              <option value="">{t("ui.theSupplierSDefaultCompany")}</option>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -306,19 +306,19 @@ export default function RecordSupplierPaymentModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">طريقة السداد *</label>
+            <label className="block font-medium text-slate-700">{t("ui.paymentMethod_4")}</label>
             <select
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             >
-              {PAYMENT_METHODS.map((m) => (
+              {PAYMENT_METHODS(t).map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
                 </option>
               ))}
-              {paymentMethod && !PAYMENT_METHODS.some((m) => m.value === paymentMethod) && (
+              {paymentMethod && !PAYMENT_METHODS(t).some((m) => m.value === paymentMethod) && (
                 <option value={paymentMethod}>{paymentMethod}</option>
               )}
             </select>
@@ -329,7 +329,7 @@ export default function RecordSupplierPaymentModal({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="block font-medium text-slate-700">
-              المبلغ المسدد (ج.م) *
+              {t("ui.amountPaidEgp_2")}
             </label>
             <input
               type="number"
@@ -345,7 +345,7 @@ export default function RecordSupplierPaymentModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">تاريخ السداد *</label>
+            <label className="block font-medium text-slate-700">{t("ui.paymentDate_4")}</label>
             <input
               type="date"
               value={paymentDate}
@@ -359,23 +359,23 @@ export default function RecordSupplierPaymentModal({
         {/* Receipt / Doc Number & Notes */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">رقم السند / الإيصال / الشيك</label>
+            <label className="block font-medium text-slate-700">{t("ui.voucherReceiptChequeNumber")}</label>
             <input
               type="text"
               value={docNumber}
               onChange={(e) => setDocNumber(e.target.value)}
-              placeholder="مثال: سند صرف 104 أو رقم الشيك"
+              placeholder={t("ui.examplePaymentVoucher104Or")}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">البيان وملاحظات السداد</label>
+            <label className="block font-medium text-slate-700">{t("ui.descriptionAndPaymentNotes")}</label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="دفعة تحت الحساب / سداد فاتورة..."
+              placeholder={t("ui.aPaymentOnAccountSettling")}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -407,7 +407,7 @@ export default function RecordSupplierPaymentModal({
             </button>
             <SubmitButton
               loading={saving || deleting}
-              label={payment ? t("payments.saveEdit") : "تأكيد وتسجيل الدفعة"}
+              label={payment ? t("payments.saveEdit") : t("ui.confirmAndRecordThePayment")}
               loadingLabel={t("payments.updating")}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
             >

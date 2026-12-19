@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
 import SubmitButton from "@/components/SubmitButton";
@@ -33,13 +33,13 @@ export interface ProductFormData {
   description: string;
 }
 
-export const PRICE_TIER_OPTIONS = [
-  { key: "legacyCustomer", label: "عميل قديم" },
-  { key: "newCustomer", label: "عميل جديد" },
-  { key: "jumlaMachines", label: "شركة جملة آلات" },
-  { key: "jumlaParts", label: "شركة جملة قطع غيار" },
-  { key: "sectori", label: "شركة قطاعي" },
-  { key: "engineer", label: "مهندس" },
+export const PRICE_TIER_OPTIONS = (t: TFn) => [
+  { key: "legacyCustomer", label: t("ui.existingCustomer") },
+  { key: "newCustomer", label: t("ui.newCustomer") },
+  { key: "jumlaMachines", label: t("ui.jumlaMachinesCo") },
+  { key: "jumlaParts", label: t("ui.jumlaSparePartsCo") },
+  { key: "sectori", label: t("ui.sectoriCompany") },
+  { key: "engineer", label: t("ui.engineer") },
 ] as const;
 
 export const emptyPricingTiers = {
@@ -161,7 +161,7 @@ export default function ProductFormModal({
         purchasePrice: form.purchasePrice === "" ? null : Number(form.purchasePrice),
         quantity: form.quantity === "" ? undefined : Number(form.quantity),
         pricingTiers: Object.fromEntries(
-          PRICE_TIER_OPTIONS.map(({ key }) => [
+          PRICE_TIER_OPTIONS(t).map(({ key }) => [
             key,
             form.pricingTiers[key] === "" ? null : Number(form.pricingTiers[key]),
           ])
@@ -281,24 +281,23 @@ export default function ProductFormModal({
               />
             </div>
             <div className="space-y-1.5">
-              <label className="mb-1 block text-sm font-medium text-slate-700">كود EGS</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.egsCode")}</label>
               <input
                 type="text"
                 dir="ltr"
-                placeholder="اختياري"
+                placeholder={t("ui.optional")}
                 value={form.egsCode}
                 onChange={(e) => setForm({ ...form, egsCode: e.target.value })}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <p className="text-[11px] text-slate-500">كود المنتج في نظام EGS، اختياري، ويُبحث به مع الكود الداخلي.</p>
+              <p className="text-[11px] text-slate-500">{t("ui.theProductCodeInThe")}</p>
             </div>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-slate-50 p-4">
-            <h3 className="mb-1 text-sm font-semibold text-slate-700">أسعار المنتج</h3>
+            <h3 className="mb-1 text-sm font-semibold text-slate-700">{t("ui.productPrices")}</h3>
             <p className="mb-3 text-[11px] leading-5 text-slate-500">
-              كل سعر لفئة عميل معيّنة: «عميل جديد» لمن لم يشترِ قبل كده، «عميل قديم» لمن اشترى، وأسعار الشركات والمهندس
-              للفئة المطابقة. فاتورة البيع تاخد سعر فئة العميل تلقائيًا، ولو الفئة دي فاضية تاخد سعر القطاعي.
+              {t("ui.eachPriceIsForA")}
             </p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
@@ -313,7 +312,7 @@ export default function ProductFormModal({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700">الكمية الحالية</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.currentQuantity")}</label>
                 <input
                   type="number"
                   min="0"
@@ -327,9 +326,9 @@ export default function ProductFormModal({
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-slate-50 p-4">
-            <h3 className="mb-3 text-sm font-semibold text-slate-700">أسعار البيع حسب شريحة العميل</h3>
+            <h3 className="mb-3 text-sm font-semibold text-slate-700">{t("ui.salePricesByCustomerTier")}</h3>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {PRICE_TIER_OPTIONS.map(({ key, label }) => (
+              {PRICE_TIER_OPTIONS(t).map(({ key, label }) => (
                 <div key={key} className="space-y-1.5">
                   <label className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
                   <input

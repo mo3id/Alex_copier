@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import { useToast } from "@/components/UIProvider";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
@@ -53,14 +53,14 @@ export interface MachineBlockers {
   warranty: { id: string; endDate: string; isExpired: boolean } | null;
 }
 
-const MACHINE_STATUS_AR: Record<string, string> = {
-  SOLD: "مباع",
-  RENTED: "مؤجرة",
-  IN_WAREHOUSE: "في المستودع",
-  UNDER_MAINTENANCE: "تحت الصيانة",
-  UNDER_INSPECTION: "تحت الفحص",
-  SCRAPPED: "مُتلفة",
-};
+const MACHINE_STATUS_AR = (t: TFn): Record<string, string> => ({
+  SOLD: t("ui.sold"),
+  RENTED: t("ui.rentedOut"),
+  IN_WAREHOUSE: t("ui.inTheWarehouse"),
+  UNDER_MAINTENANCE: t("ui.underMaintenance"),
+  UNDER_INSPECTION: t("ui.underInspection"),
+  SCRAPPED: t("ui.damaged"),
+});
 
 /**
  * Explains why a machine cannot be deleted, and — when the blocker is a
@@ -202,7 +202,7 @@ export default function ReplaceMachineModal({
     async (event: React.FormEvent) => {
       event.preventDefault();
       if (!companyId) {
-        toastError("اختر الشركة المستلمة للماكينة المستردة");
+        toastError(t("ui.chooseTheCompanyReceivingThe"));
         return;
       }
       setSaving(true);
@@ -222,7 +222,7 @@ export default function ReplaceMachineModal({
         });
         const json = await res.json();
         if (!res.ok) {
-          toastError(json.error ?? "فشل تنفيذ الاستبدال");
+          toastError(json.error ?? t("ui.theReplacementCouldNotBe"));
           return;
         }
         const r = json.replacement;
@@ -236,7 +236,7 @@ export default function ReplaceMachineModal({
         onDone();
         onClose();
       } catch {
-        toastError("فشل تنفيذ الاستبدال");
+        toastError(t("ui.theReplacementCouldNotBe"));
       } finally {
         setSaving(false);
       }
@@ -361,7 +361,7 @@ export default function ReplaceMachineModal({
                 <option key={c.id} value={c.id}>
                   {c.serialNumber}
                   {c.manufacturer || c.model ? ` — ${[c.manufacturer, c.model].filter(Boolean).join(" ")}` : ""}
-                  {` (${MACHINE_STATUS_AR[c.currentStatus] ?? c.currentStatus})`}
+                  {` (${MACHINE_STATUS_AR(t)[c.currentStatus] ?? c.currentStatus})`}
                 </option>
               ))}
             </select>

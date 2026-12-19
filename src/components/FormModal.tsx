@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { useI18n } from "@/i18n/context";
 import { X } from "lucide-react";
 
 interface FormModalProps {
@@ -18,6 +19,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export default function FormModal({ open, onClose, title, children, wide, xl, maxWidthClass }: FormModalProps) {
+  const { t } = useI18n();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -111,8 +113,8 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق"
-            title="إغلاق"
+            aria-label={t("ui.close")}
+            title={t("ui.close")}
             className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
           >
             <X size={18} />

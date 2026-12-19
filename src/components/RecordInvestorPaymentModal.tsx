@@ -6,7 +6,7 @@ import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatEgyptDateISO } from "@/lib/datetime";
@@ -52,12 +52,12 @@ interface Props {
   canDelete?: boolean;
 }
 
-const PAYMENT_METHODS = [
-  { value: "كاش", label: "كاش (نقداً من الخزينة)" },
-  { value: "تحويل بنكي", label: "تحويل بنكي" },
-  { value: "شيك", label: "شيك مصرفي" },
-  { value: "أخرى", label: "أخرى" },
-];
+const PAYMENT_METHODS = (t: TFn) => ([
+  { value: "كاش", label: t("ui.cashInCashFromThe") },
+  { value: "تحويل بنكي", label: t("ui.bankTransfer") },
+  { value: "شيك", label: t("ui.bankCheque") },
+  { value: "أخرى", label: t("ui.other") },
+]);
 
 export default function RecordInvestorPaymentModal({
   open,
@@ -92,7 +92,7 @@ export default function RecordInvestorPaymentModal({
     payment ? formatEgyptDateISO(payment.date) : formatEgyptDateISO(new Date()),
   );
   const [treasuryId, setTreasuryId] = useState(() => defaultTreasuryId);
-  const [paymentMethod, setPaymentMethod] = useState("كاش");
+  const [paymentMethod, setPaymentMethod] = useState(t("ui.cash_4"));
   const [docNumber, setDocNumber] = useState("");
   const [notes, setNotes] = useState(() => (payment ? payment.label : ""));
   const [saving, setSaving] = useState(false);
@@ -114,7 +114,7 @@ export default function RecordInvestorPaymentModal({
     setFormError("");
 
     if (!Number.isFinite(numAmount) || numAmount <= 0) {
-      const msg = "المبلغ يجب أن يكون أكبر من صفر";
+      const msg = t("ui.theAmountMustBeGreater_2");
       setFormError(msg);
       toastError(msg);
       return;
@@ -123,9 +123,9 @@ export default function RecordInvestorPaymentModal({
     let advanceConfirmed = false;
     if (newBalance < 0) {
       const proceed = await confirmAction({
-        title: "متابعة كدفعة مقدمة",
-        message: `المبلغ المدخل (${numAmount.toLocaleString("ar-EG")} ج.م) يتجاوز الأرباح المستحقة الحالية (${Math.max(0, balanceBeforeThisPayment).toLocaleString("ar-EG")} ج.م)، وسيُحسب الفرق (${Math.abs(newBalance).toLocaleString("ar-EG")} ج.م) كدفعة مقدمة / تحت الحساب.\n\nهل تريد المتابعة؟`,
-        confirmLabel: "متابعة كدفعة مقدمة",
+        title: t("ui.continueAsADownPayment"),
+        message: t("ui.theAmountEnteredP1Egp", { p1: numAmount.toLocaleString("ar-EG"), p2: Math.max(0, balanceBeforeThisPayment).toLocaleString("ar-EG"), p3: Math.abs(newBalance).toLocaleString("ar-EG") }),
+        confirmLabel: t("ui.continueAsADownPayment"),
       });
       if (!proceed) {
         // Cancelling is an outcome, not silence: the handler stops here and the
@@ -220,14 +220,14 @@ export default function RecordInvestorPaymentModal({
       clientReqRef.current = null;
       toastSuccess(
         payment
-          ? "تم تعديل دفعة المستثمر وتحديث الخزينة بنجاح"
-          : `تم صرف دفعة أرباح بقيمة ${numAmount.toLocaleString("ar-EG")} ج.م للمستثمر ${investor.name} بنجاح`,
+          ? t("ui.theInvestorPaymentWasUpdated")
+          : t("ui.aProfitPaymentOfP1", { p1: numAmount.toLocaleString("ar-EG"), p2: investor.name }),
       );
       notifyDataChanged(["investors", "treasury"]);
       await Promise.resolve(onSuccess());
       onClose();
     } catch {
-      const msg = "حدث خطأ أثناء حفظ الدفعة";
+      const msg = t("ui.anErrorOccurredWhileSaving");
       setFormError(msg);
       toastError(msg);
     } finally {
@@ -238,8 +238,8 @@ export default function RecordInvestorPaymentModal({
   const handleDelete = async () => {
     if (!payment || saving || deleting) return;
     const confirmed = await confirmAction({
-      title: "حذف وعكس دفعة المستثمر",
-      message: `هل أنت متأكد من حذف الدفعة (${payment.docNumber || ""}) بقيمة ${payment.amount.toLocaleString("ar-EG")} ج.م؟\n\nسيتم عكس أثر السند في الخزينة تلقائياً وإرجاع الرصيد المستحق للمستثمر.`,
+      title: t("ui.deleteAndReverseTheInvestor"),
+      message: t("ui.areYouSureYouWant_15", { p1: payment.docNumber || "", p2: payment.amount.toLocaleString("ar-EG") }),
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
@@ -254,7 +254,7 @@ export default function RecordInvestorPaymentModal({
         toastError(data?.error || apiErrorMessage(data, t));
         return;
       }
-      toastSuccess("تم حذف الدفعة وعكس أثرها من الخزينة بنجاح");
+      toastSuccess(t("ui.thePaymentWasDeletedAnd"));
       notifyDataChanged(["investors", "treasury"]);
       await Promise.resolve(onSuccess());
       onClose();
@@ -271,8 +271,8 @@ export default function RecordInvestorPaymentModal({
       onClose={onClose}
       title={
         payment
-          ? `تعديل دفعة أرباح — ${investor.name}`
-          : `صرف دفعة من الأرباح — ${investor.name}`
+          ? t("ui.editAProfitPaymentP1", { p1: investor.name })
+          : t("ui.payAShareOfThe_2", { p1: investor.name })
       }
     >
       <form noValidate onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
@@ -281,7 +281,7 @@ export default function RecordInvestorPaymentModal({
           <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="font-semibold text-amber-900 flex items-center gap-1.5">
               <Wallet size={16} className="text-amber-700" />
-              موقف أرباح المستثمر
+              {t("ui.theInvestorSProfitPosition")}
             </span>
             {currentBalance > 0 && !payment && (
               <button
@@ -290,43 +290,43 @@ export default function RecordInvestorPaymentModal({
                 className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-amber-800 border border-amber-300 shadow-2xs hover:bg-amber-100"
               >
                 <Sparkles size={12} className="text-amber-600" />
-                تعبئة المتبقي ({currentBalance.toLocaleString("ar-EG")} ج.م)
+                {t("ui.fillInTheRemainingP1", { p1: currentBalance.toLocaleString("ar-EG") })}
               </button>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <div className="rounded-lg bg-white p-2 border border-amber-100">
-              <span className="block text-[11px] text-gray-500">الأرباح المستحقة الحالية</span>
+              <span className="block text-[11px] text-gray-500">{t("ui.theCurrentProfitDue")}</span>
               <span className="text-sm font-black text-amber-900">
-                {currentBalance.toLocaleString("ar-EG")} ج.م
+                {t("ui.p1Egp_2", { p1: currentBalance.toLocaleString("ar-EG") })}
               </span>
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100">
-              <span className="block text-[11px] text-gray-500">المبلغ المدخل للصرف</span>
+              <span className="block text-[11px] text-gray-500">{t("ui.theAmountEnteredForPayment")}</span>
               <span className="text-sm font-bold text-emerald-700">
-                {Number.isFinite(numAmount) && numAmount > 0 ? `${numAmount.toLocaleString("ar-EG")} ج.م` : "—"}
+                {Number.isFinite(numAmount) && numAmount > 0 ? t("ui.p1Egp", { p1: numAmount.toLocaleString("ar-EG") }) : "—"}
               </span>
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100 col-span-2 sm:col-span-1">
-              <span className="block text-[11px] text-gray-500">{newBalance < 0 ? "دفعة مقدمة بعد الصرف" : "المتبقي بعد الصرف"}</span>
+              <span className="block text-[11px] text-gray-500">{newBalance < 0 ? t("ui.aDownPaymentAfterThe") : t("ui.remainingAfterThePayment")}</span>
               <span className={`text-sm font-black ${newBalance < 0 ? "text-sky-700" : newBalance === 0 ? "text-emerald-700" : "text-amber-900"}`}>
-                {Math.abs(newBalance).toLocaleString("ar-EG")} ج.م
+                {t("ui.p1Egp_2", { p1: Math.abs(newBalance).toLocaleString("ar-EG") })}
               </span>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-3 text-[11px] text-slate-600 pt-0.5">
-            <span>إجمالي الأرباح: <b>{totalProfits.toLocaleString("ar-EG")} ج.م</b></span>
-            <span>إجمالي المسدد: <b>{totalPaid.toLocaleString("ar-EG")} ج.م</b></span>
-            <span>الربح الشهري: <b>{(investor.monthlyProfit || 0).toLocaleString("ar-EG")} ج.م</b></span>
+            <span>{t("ui.totalProfits_2")} <b>{t("ui.p1Egp_2", { p1: totalProfits.toLocaleString("ar-EG") })}</b></span>
+            <span>{t("ui.totalPaid_2")} <b>{t("ui.p1Egp_2", { p1: totalPaid.toLocaleString("ar-EG") })}</b></span>
+            <span>{t("ui.monthlyProfit_2")} <b>{t("ui.p1Egp_2", { p1: (investor.monthlyProfit || 0).toLocaleString("ar-EG") })}</b></span>
           </div>
 
           {newBalance < 0 && (
             <p className="text-[11px] text-sky-800 font-medium">
-              * تنبيه: المبلغ يتجاوز الأرباح المستحقة حالياً وسيُحسب الفرق ({Math.abs(newBalance).toLocaleString("ar-EG")} ج.م) كدفعة مقدمة / تحت الحساب.
+              {t("ui.noteTheAmountIsMore", { p1: Math.abs(newBalance).toLocaleString("ar-EG") })}
             </p>
           )}
         </div>
@@ -341,16 +341,16 @@ export default function RecordInvestorPaymentModal({
         {/* Treasury & Payment Method */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">الخزينة المصروف منها *</label>
+            <label className="block font-medium text-slate-700">{t("ui.treasuryPaid")}</label>
             <select
               value={treasuryId}
               onChange={(e) => setTreasuryId(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              <option value="">الخزينة الافتراضية للشركة</option>
+              <option value="">{t("ui.theCompanySDefaultTreasury")}</option>
               {matchingTreasuries.map((tr) => (
                 <option key={tr.id} value={tr.id}>
-                  {treasuryOptionLabel(tr)} ({tr.currentBalance.toLocaleString("ar-EG")} ج.م)
+                  {t("ui.p1P2Egp", { p1: treasuryOptionLabel(tr), p2: tr.currentBalance.toLocaleString("ar-EG") })}
                 </option>
               ))}
             </select>
@@ -358,13 +358,13 @@ export default function RecordInvestorPaymentModal({
 
           {!payment && (
             <div className="space-y-1.5">
-              <label className="block font-medium text-slate-700">طريقة الصرف</label>
+              <label className="block font-medium text-slate-700">{t("ui.paymentMethod_3")}</label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                {PAYMENT_METHODS.map((m) => (
+                {PAYMENT_METHODS(t).map((m) => (
                   <option key={m.value} value={m.value}>
                     {m.label}
                   </option>
@@ -377,7 +377,7 @@ export default function RecordInvestorPaymentModal({
         {/* Amount & Date */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">المبلغ المدفوع (ج.م) *</label>
+            <label className="block font-medium text-slate-700">{t("ui.amountPaidEgp")}</label>
             <input
               type="number"
               min="0.01"
@@ -392,7 +392,7 @@ export default function RecordInvestorPaymentModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">تاريخ الدفعة *</label>
+            <label className="block font-medium text-slate-700">{t("ui.paymentDate_3")}</label>
             <input
               type="date"
               value={paymentDate}
@@ -408,11 +408,11 @@ export default function RecordInvestorPaymentModal({
           {!payment && (
             <div className="space-y-1.5">
               <label className="block font-medium text-slate-700">
-                رقم المرجع / الإيصال <span className="text-xs text-slate-400">(اختياري)</span>
+                {t("ui.referenceReceiptNumber")} <span className="text-xs text-slate-400">{t("ui.optional_2")}</span>
               </label>
               <input
                 type="text"
-                placeholder="مثال: INV-001"
+                placeholder={t("ui.exampleInv001")}
                 value={docNumber}
                 onChange={(e) => setDocNumber(e.target.value)}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -422,11 +422,11 @@ export default function RecordInvestorPaymentModal({
 
           <div className="space-y-1.5">
             <label className="block font-medium text-slate-700">
-              {payment ? "البيان والملاحظات" : "ملاحظات"}
+              {payment ? t("ui.descriptionAndNotes") : t("ui.notes")}
             </label>
             <input
               type="text"
-              placeholder="مثال: دفعة من أرباح شهر ديسمبر"
+              placeholder={t("ui.exampleAShareOfThe")}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -445,7 +445,7 @@ export default function RecordInvestorPaymentModal({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
               >
                 <Trash2 size={15} />
-                {deleting ? "جاري الحذف..." : "حذف وعكس الدفعة"}
+                {deleting ? t("ui.deleting_2") : t("ui.deleteAndReverseThePayment")}
               </button>
             )}
           </div>
@@ -459,7 +459,7 @@ export default function RecordInvestorPaymentModal({
             </button>
             <SubmitButton
               loading={saving}
-              label={payment ? "حفظ التعديل" : "تأكيد صرف الدفعة"}
+              label={payment ? t("ui.saveTheEdit") : t("ui.confirmThePayment_2")}
               loadingLabel={t("common.saving")}
               className="bg-emerald-600 text-white hover:bg-emerald-700"
             >

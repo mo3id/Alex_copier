@@ -49,9 +49,9 @@ export default function SearchableSelect({
   value,
   onChange,
   options,
-  placeholder = "اختر...",
-  searchPlaceholder = "ابحث...",
-  emptyText = "لا توجد نتائج",
+  placeholder: placeholderProp,
+  searchPlaceholder: searchPlaceholderProp,
+  emptyText: emptyTextProp,
   disabled,
   required,
   className = "",
@@ -70,7 +70,10 @@ export default function SearchableSelect({
   const floatingRef = useRef<HTMLElement | null>(null);
   const reactId = useId();
   const inputId = id || `ss-${reactId.replace(/:/g, "")}`;
-  const { dir } = useI18n();
+  const { t, dir } = useI18n();
+  const placeholder = placeholderProp ?? t("ui.choose");
+  const searchPlaceholder = searchPlaceholderProp ?? t("ui.search");
+  const emptyText = emptyTextProp ?? t("ui.noResults");
 
   const { refs, floatingStyles } = useFloating({
     open,
@@ -248,7 +251,7 @@ export default function SearchableSelect({
               type="button"
               onClick={() => setQuery("")}
               className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-600"
-              aria-label="مسح البحث"
+              aria-label={t("ui.clearTheSearch")}
             >
               <X size={14} />
             </button>
@@ -303,14 +306,14 @@ export default function SearchableSelect({
 
         {filtered.length === 0 && (
           <div className="px-3 py-6 text-center text-sm text-gray-400">
-            {isRemote && remoteLoading ? "جاري البحث..." : emptyText}
+            {isRemote && remoteLoading ? t("ui.searching") : emptyText}
           </div>
         )}
         {filtered.length > visible.length && (
           <div className="px-3 py-2 text-center text-xs text-gray-400">
-            عرض {visible.length} من {filtered.length} — اكتب للبحث أو{" "}
+            {t("ui.showingP1OfP2Type", { p1: visible.length, p2: filtered.length })}
             <button type="button" onClick={() => setRenderLimit((n) => n + MAX_RENDER)} className="font-medium text-blue-600 hover:underline">
-              عرض المزيد
+              {t("ui.showMore")}
             </button>
           </div>
         )}
@@ -318,7 +321,7 @@ export default function SearchableSelect({
 
       {filtered.length > 0 && (
         <div className="border-t border-gray-100 bg-slate-50 px-3 py-1.5 text-xs text-gray-400">
-          {filtered.length} نتيجة
+          {t("ui.p1Results", { p1: filtered.length })}
         </div>
       )}
     </div>,
@@ -372,7 +375,7 @@ export default function SearchableSelect({
           {value && !disabled && (
             <button
               type="button"
-              aria-label="مسح الاختيار"
+              aria-label={t("ui.clearTheSelection")}
               onClick={(e) => {
                 e.stopPropagation();
                 pick("");
