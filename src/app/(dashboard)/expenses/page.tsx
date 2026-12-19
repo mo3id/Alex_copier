@@ -448,12 +448,17 @@ export default function FinancePage() {
   };
 
   const handleDelete = async (id: string) => {
+    // Name the record: the dialog has to say which expense is going.
+    const record = expenses.find((row) => row.id === id);
+    const recordLabel = record
+      ? ` «${record.description || (typeof record.category === "string" ? record.category : "")}» بمبلغ ${formatNumberAr(record.amount)}`
+      : "";
     const confirmed = await confirmAction({
-      title: dir === "rtl" ? "تأكيد حذف المصروف" : "Confirm expense deletion",
+      title: dir === "rtl" ? `تأكيد حذف المصروف${recordLabel}` : `Confirm expense deletion${recordLabel}`,
       message:
         dir === "rtl"
-          ? "هل أنت متأكد من حذف هذا المصروف؟ سيتم عكس سند الخزينة المرتبط تلقائياً وتحديث رصيد الخزينة."
-          : "Are you sure you want to delete this expense? The linked treasury voucher will be reversed automatically.",
+          ? `سيتم حذف المصروف${recordLabel} نهائياً، وعكس سند الخزينة المرتبط به تلقائياً، وتحديث رصيد الخزينة.`
+          : `Expense${recordLabel} will be deleted; its linked treasury voucher will be reversed and the treasury balance updated.`,
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;

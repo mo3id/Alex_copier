@@ -527,12 +527,16 @@ export default function ReturnsPage() {
   };
 
   const handleDelete = async (id: string) => {
+    // The dialog names the record: a list of identical "delete this return?"
+    // dialogs is how the wrong row gets deleted.
+    const record = returns.find((row) => row.id === id);
+    const recordLabel = record ? ` ${displayReturnNumber(record)}` : "";
     const confirmed = await confirmAction({
-      title: dir === "rtl" ? "تأكيد حذف المرتجع" : "Confirm return deletion",
+      title: dir === "rtl" ? `تأكيد حذف المرتجع${recordLabel}` : `Confirm deletion of return${recordLabel}`,
       message:
         dir === "rtl"
-          ? "هل أنت متأكد من حذف هذا المرتجع؟ سيتم إرجاع الكمية للمخزون وعكس أثر المبلغ على حساب العميل والشركة (إن كان معتمداً)."
-          : "Are you sure you want to delete this return? Stock quantities and customer/company balances will be reversed if approved.",
+          ? `سيتم حذف المرتجع${recordLabel} نهائياً، وإرجاع الكمية للمخزون، وعكس أثر المبلغ على حساب العميل والشركة (إن كان معتمداً).`
+          : `Return${recordLabel} will be deleted permanently; stock quantities and customer/company balances will be reversed if approved.`,
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
