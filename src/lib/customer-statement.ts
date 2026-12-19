@@ -31,6 +31,21 @@ async function loadCompanyNames(ids: (string | null)[]): Promise<Map<string, str
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
+/** The company records behind the statement, for the printed header. */
+async function loadCompanyRecords(ids: (string | null)[]) {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (unique.length === 0) return [];
+  const finder = prisma.company?.findMany;
+  if (typeof finder !== "function") return [];
+  return finder({
+    where: { id: { in: unique } },
+    select: {
+      id: true, name: true, nameAr: true, address: true, phone: true, email: true,
+      taxNumber: true, tradeRegister: true,
+    },
+  });
+}
+
 /**
  * Build a full chronological statement for a customer by merging every
  * financial movement: sales invoices, payments, sale returns, and settlements.
@@ -285,6 +300,7 @@ export async function buildCustomerStatement(
   // own «بدون شركة» part where it is visible instead of quietly inflating a
   // company that never received it.
   const companyNames = await loadCompanyNames(moves.map((m) => m.companyId));
+  const companyRecords = await loadCompanyRecords(moves.map((m) => m.companyId));
   const grouped = new Map<string, { companyId: string | null; rows: Movement[] }>();
   for (const move of moves) {
     const key = companyKey(move.companyId);
@@ -380,5 +396,6 @@ export async function buildCustomerStatement(
     selectedPartKeys: visibleParts.map((part) => part.key),
     filtered,
     unallocatedOpening,
+    companies: companyRecords,
   };
 }

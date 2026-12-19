@@ -375,7 +375,6 @@ function buildPayrollPrintHtml(runs: PayrollRunDetail[], locale: string): string
     return {
       lang,
       landscape: true,
-      rowsPerPage: 14,
       company: run.Company ?? null,
       title: label("print.payrollStatement"),
       meta: [

@@ -43,6 +43,19 @@ export interface StatementPart {
   creditBalance: number;
 }
 
+/** The company a part belongs to, as its own record holds it: the printed
+ *  statement carries the identity of the company it is issued for. */
+export interface StatementCompany {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  taxNumber: string | null;
+  tradeRegister: string | null;
+}
+
 export interface CustomerStatement {
   customerId: string;
   customerName: string;
@@ -66,6 +79,8 @@ export interface CustomerStatement {
   filtered: boolean;
   /** Debt the recorded movements do not explain. Only rides on the consolidated view. */
   unallocatedOpening: number;
+  /** The records behind the parts' company names. */
+  companies: StatementCompany[];
 }
 
 export interface StatementOptions {

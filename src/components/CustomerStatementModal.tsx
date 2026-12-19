@@ -8,6 +8,21 @@ import { printHtmlDocument } from "@/lib/print-document";
 import { esc as escapeHtml } from "@/lib/html-escape";
 import { UNASSIGNED_PART_KEY, type CustomerStatement, type StatementPart } from "@/lib/statement-parts";
 import { formatNumberByLocale } from "@/lib/format-number";
+import {
+  printDate,
+  printInteger,
+  printLabels,
+  printMoney,
+  printNumber,
+  printText,
+  renderPrintDocument,
+  type PrintCell,
+  type PrintColumn,
+  type PrintDocumentInput,
+  type PrintLang,
+  type PrintMetaField,
+  type PrintSummaryField,
+} from "@/lib/print-layout";
 import { useI18n, type TFn } from "@/i18n/context";
 
 const TYPE_AR = (t: TFn): Record<string, string> => ({
@@ -28,6 +43,96 @@ interface Props {
   customerId: string;
   customerName: string;
   onClose: () => void;
+}
+
+/**
+ * The customer statement, on the shared print layout.
+ *
+ * The company block is the identity of the company the statement is issued for,
+ * taken from its own record; a consolidated statement over several companies
+ * has no single issuer, so it names the companies in the meta instead. Figures
+ * are the ones on screen, printed as they are: nothing is recomputed here.
+ */
+export function buildCustomerStatementPrintHtml(
+  data: CustomerStatement,
+  selectedCount: number,
+  selectionLabel: string,
+  typeLabel: (type: string) => string,
+  locale: string,
+): string {
+  const lang: PrintLang = locale === "en" ? "en" : "ar";
+  const labels = printLabels(lang);
+  const label = (key: string) => printText(lang, key);
+
+  const companies = data.companies ?? [];
+  const issuer = companies.length === 1 ? companies[0] : null;
+
+  const columns: PrintColumn[] = [
+    { label: label("print.colIndex"), align: "center", width: "9mm", nowrap: true },
+    { label: label("print.colDate"), align: "start", width: "20mm", nowrap: true },
+    { label: label("print.colDocType"), align: "start", width: "24mm", nowrap: true },
+    { label: label("print.colDocNumber"), align: "start", width: "26mm", nowrap: true },
+    { label: label("print.colDetails"), align: "start" },
+    { label: `${label("print.colDebit")} (${labels.egp})`, align: "end", width: "21mm" },
+    { label: `${label("print.colCredit")} (${labels.egp})`, align: "end", width: "21mm" },
+    { label: `${label("print.colRunning")} (${labels.egp})`, align: "end", width: "26mm" },
+  ];
+
+  const rows: PrintCell[][] = data.rows.map((row, index) => [
+    { text: printInteger(index + 1, lang), align: "center", muted: true },
+    { text: printDate(row.date, lang), align: "start" },
+    { text: typeLabel(row.type), align: "start" },
+    { text: row.ref ?? "", align: "start" },
+    { text: row.description ?? "", align: "start" },
+    { text: row.debit > 0 ? printNumber(row.debit, lang) : "—", align: "end" },
+    { text: row.credit > 0 ? printNumber(row.credit, lang) : "—", align: "end" },
+    { text: printNumber(row.balance, lang), align: "end", strong: true },
+  ]);
+
+  const totalDebit = data.rows.reduce((sum, row) => sum + (Number(row.debit) || 0), 0);
+  const totalCredit = data.rows.reduce((sum, row) => sum + (Number(row.credit) || 0), 0);
+  const totals: PrintCell[] = [
+    { text: labels.total, align: "start", strong: true, span: 5 },
+    { text: printNumber(totalDebit, lang), align: "end", strong: true },
+    { text: printNumber(totalCredit, lang), align: "end", strong: true },
+    { text: printNumber(data.closingBalance, lang), align: "end", strong: true },
+  ];
+
+  const meta: PrintMetaField[] = [{ label: label("print.issuedOn"), value: printDate(new Date(), lang) }];
+  if (selectedCount > 0 && selectionLabel) {
+    meta.unshift({ label: label("print.period"), value: selectionLabel });
+  }
+  if (!issuer && companies.length > 1) {
+    meta.push({ label: label("print.companyLabel"), value: companies.map((c) => c.nameAr || c.name).join(" · ") });
+  }
+  meta.push({ label: label("print.sumCount"), value: printInteger(data.rows.length, lang) });
+
+  const summary: PrintSummaryField[] = [
+    { label: label("print.sumDue"), value: printMoney(data.totalBilled, lang) },
+    { label: label("print.sumPaid"), value: printMoney(data.totalPaid, lang) },
+    { label: label("print.sumBalance"), value: printMoney(data.closingBalance, lang), emphasis: true },
+  ];
+  if (data.cardDifference !== 0) {
+    summary.push({
+      label: label("print.statementCardDifference").replace("{p1}", "").trim(),
+      value: printMoney(Math.abs(data.cardDifference), lang),
+    });
+  }
+
+  return renderPrintDocument({
+    lang,
+    company: issuer,
+    title: label("print.customerStatementTitle"),
+    subtitle: data.customerName,
+    meta,
+    summary,
+    columns,
+    rows,
+    totals,
+    emptyText: label("print.noMovements"),
+    signatures: [labels.preparedBy, labels.reviewedBy, labels.approvedBy],
+    footerNote: label("print.issuedFrom"),
+  });
 }
 
 export default function CustomerStatementModal({ customerId, customerName, onClose }: Props) {
@@ -132,21 +237,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
 
   const print = () => {
     if (!data) return;
-    const scope = selected.length > 0 ? ` — ${selectionLabel()}` : "";
-    // The printed statement follows the interface language: direction, font,
-    // alignment and figures, so an English print never comes out laid out as
-    // an Arabic document.
-    const printLang = locale === "en" ? "en" : "ar";
-    const printDir = printLang === "en" ? "ltr" : "rtl";
-    const printFont = printLang === "en" ? '"Segoe UI",Arial,Tahoma,sans-serif' : "Tahoma,Arial,sans-serif";
-    const printAlign = printLang === "en" ? "left" : "right";
-    const body = data.rows
-      .map(
-        (r) =>
-          `<tr><td>${escapeHtml(dateText(r.date))}</td><td>${escapeHtml(TYPE_AR(t)[r.type] ?? r.type)}</td><td>${escapeHtml(r.ref ?? "")}</td><td>${escapeHtml(r.description ?? "")}</td><td>${r.debit > 0 ? money(r.debit) : "—"}</td><td>${r.credit > 0 ? money(r.credit) : "—"}</td><td>${money(r.balance)}</td></tr>`,
-      )
-      .join("");
-    const html = `<!doctype html><html dir="${printDir}" lang="${printLang}"><head><meta charset="utf-8"><title>${escapeHtml(t("ui.statementP1", { p1: customerName }))}</title><style>body{font-family:${printFont};padding:24px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccc;padding:6px;text-align:${printAlign}}th{background:#f3f4f6}h1{font-size:20px}</style></head><body><h1>${escapeHtml(t("print.statementHeading"))} ${escapeHtml(customerName)}${escapeHtml(scope)}</h1><p>${escapeHtml(t("print.statementTotals", { p1: money(data.totalBilled), p2: money(data.totalPaid), p3: money(data.closingBalance) }))}</p>${data.cardDifference !== 0 ? `<p style="color:#92400e">${escapeHtml(t("print.statementCardDifference", { p1: money(Math.abs(data.cardDifference)) }))}</p>` : ""}<table><thead><tr><th>${escapeHtml(t("ui.date"))}</th><th>${escapeHtml(t("ui.type"))}</th><th>${escapeHtml(t("ui.number"))}</th><th>${escapeHtml(t("ui.description"))}</th><th>${escapeHtml(t("ui.debit"))}</th><th>${escapeHtml(t("ui.credit_3"))}</th><th>${escapeHtml(t("ui.balance"))}</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
+    const html = buildCustomerStatementPrintHtml(data, selected.length, selectionLabel(), (type) => TYPE_AR(t)[type] ?? type, locale);
     // One print path for every statement and invoice: a hidden frame that is
     // removed after printing, so no empty tab is left behind.
     void printHtmlDocument(html, t("ui.statementP1", { p1: customerName })).catch(() => toastError(t("ui.couldNotOpenThePrint")));
