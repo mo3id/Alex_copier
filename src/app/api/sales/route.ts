@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { displayOrderReference } from "@/lib/order-reference";
 import { postJournalEntry, resolveAccountId, type JournalLine, AccountingError } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote } from "@/lib/customer-credit";
@@ -337,6 +338,10 @@ async function POST__raw(request: Request) {
     // items were recorded below zero (the UI acknowledges the deficit).
     let acceptedShortfalls: StockShortfall[] = [];
 
+    // The order is logged inside its own transaction, so a rollback leaves no
+    // log row and a commit always has one.
+    claimAudit("SalesOrder");
+
     const salesOrder = await prisma.$transaction(async (tx) => {
       // The negative-stock policy is read here, inside the transaction that
       // moves the stock, and the client's confirmation flag is honoured only
@@ -390,6 +395,8 @@ async function POST__raw(request: Request) {
           ...(installmentData && { installments: installmentData }),
         },
       });
+
+      await recordAudit(tx, { entity: "SalesOrder", entityId: order.id, action: "CREATE", after: order });
 
       // Update the customer balance:
       // - unpaid => new debt (totalDebt + remainingDebt)
