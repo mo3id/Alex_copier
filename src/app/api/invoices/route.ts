@@ -128,6 +128,23 @@ async function GET__raw(request: Request) {
         }),
       ]);
 
+      const openOrders = order.customerId
+        ? await prisma.salesOrder.findMany({
+            where: {
+              customerId: order.customerId,
+              companyId: order.companyId,
+              paymentStatus: { not: "PAID" },
+            },
+            select: { total: true, paidAmount: true },
+          })
+        : [];
+      const customerDebt = Math.round(
+        openOrders.reduce(
+          (sum, row) => sum + Math.max(0, Number(row.total) - Number(row.paidAmount || 0)),
+          0,
+        ) * 100,
+      ) / 100;
+
       invoiceData = {
         type: "sale",
         subType,
@@ -155,10 +172,19 @@ async function GET__raw(request: Request) {
         dueAmount,
         engineerName: order.engineer?.name || undefined,
         warehouseName: mainWarehouse?.name || undefined,
-        customerDebt: order.customer ? Number(order.customer.remainingDebt) || 0 : undefined,
+        // The printed invoice is the one document that goes to the customer, so
+        // its balance block reads from the orders themselves — total minus what
+        // was actually paid — not from the stored remainingDebt, which can drift
+        // away from the movements (it printed «المستحق ١٠٠» on a fully paid
+        // invoice). A balance that the movements do not support prints as zero.
+        customerDebt,
+        // «آخر دفعة» is the payment actually recorded on this order when there is
+        // no CustomerPayment row: a cash invoice records paidAmount on the order.
         customerLastPayment: lastPayment
           ? { amount: Number(lastPayment.amount), date: lastPayment.paymentDate.toISOString() }
-          : undefined,
+          : paidAmount > 0
+            ? { amount: paidAmount, date: (order.orderDate ?? order.createdAt).toISOString() }
+            : undefined,
         invoiceAddedDebt: order.paymentMethod === "CASH" ? 0 : dueAmount,
         notes: order.notes || undefined,
         extraFields: tradeInLines.length > 0
