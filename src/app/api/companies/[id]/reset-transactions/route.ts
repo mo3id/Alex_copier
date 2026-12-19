@@ -108,8 +108,9 @@ async function POST__raw(
       );
     }
 
-    const counts = await prisma.$transaction(async (tx) => {
-      const before = await preview(id);
+    const before = await preview(id);
+
+    await prisma.$transaction(async (tx) => {
 
       // Vouchers first: they point at the documents below.
       await tx.treasuryTransactionAudit.deleteMany({ where: { companyId: id } });
@@ -163,11 +164,16 @@ async function POST__raw(
       await tx.customerLedger.updateMany({ where: { companyId: id }, data: { balance: 0 } });
       await tx.treasury.updateMany({ where: { companyId: id }, data: { currentBalance: 0 } });
 
-      const after = await preview(id);
-      return { before: before.willClear, after: after.willClear, kept: after.willKeep };
     }, { timeout: 60_000, maxWait: 20_000 });
 
-    return NextResponse.json({ ok: true, company, counts });
+    // Read the counts after the commit: a preview inside the transaction sees
+    // the rows it has not deleted yet and would report "nothing was cleared".
+    const after = await preview(id);
+    return NextResponse.json({
+      ok: true,
+      company,
+      counts: { before: before.willClear, after: after.willClear, kept: after.willKeep },
+    });
   } catch (error) {
     console.error("[companies/reset-transactions] POST failed:", error);
     return NextResponse.json({ error: "فشل تصفير بيانات الشركة" }, { status: 500 });
