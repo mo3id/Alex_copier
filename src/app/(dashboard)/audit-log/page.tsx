@@ -195,7 +195,8 @@ export default function AuditLogPage() {
         ) : data.rows.length === 0 ? (
           <div className="py-6 text-center text-sm text-slate-500">{t("auditLog.empty")}</div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[860px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs text-slate-500">
@@ -241,7 +242,9 @@ export default function AuditLogPage() {
                           )}
                           {row.entityId && <span className="ms-1 font-mono text-[10px] text-slate-400">{row.entityId.slice(0, 8)}</span>}
                         </td>
-                        <td className="py-2 text-xs text-slate-600">{row.screen ?? "—"}</td>
+                        <td className="py-2 text-xs text-slate-600">
+                          {row.screen ? <bdi dir="ltr">{row.screen}</bdi> : "—"}
+                        </td>
                         <td className="py-2 text-xs text-slate-600">
                           {Array.isArray(row.changedFields) && row.changedFields.length
                             ? row.changedFields.slice(0, 5).join(", ")
@@ -251,16 +254,16 @@ export default function AuditLogPage() {
                       {openRow === row.id && (
                         <tr className="border-b border-slate-100 bg-slate-50">
                           <td colSpan={6} className="p-3">
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            <div className="space-y-3">
                               <div>
                                 <div className="mb-1 text-xs font-semibold text-slate-700">{t("auditLog.before")}</div>
-                                <pre className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-[11px] leading-relaxed" dir="ltr">
+                                <pre className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-left text-[11px] leading-relaxed" dir="ltr">
                                   {json(row.before)}
                                 </pre>
                               </div>
                               <div>
                                 <div className="mb-1 text-xs font-semibold text-slate-700">{t("auditLog.after")}</div>
-                                <pre className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-[11px] leading-relaxed" dir="ltr">
+                                <pre className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-left text-[11px] leading-relaxed" dir="ltr">
                                   {json(row.after)}
                                 </pre>
                               </div>
@@ -274,6 +277,69 @@ export default function AuditLogPage() {
               </tbody>
             </table>
           </div>
+
+          {/* On a phone the table is too wide to read: one card per change. */}
+          <div className="space-y-2 md:hidden">
+            {data.rows.map((row) => {
+              const route = row.entityId ? ENTITY_ROUTES[row.entity]?.(row.entityId) : undefined;
+              return (
+                <div key={row.id} className="rounded-xl border border-slate-200 p-3">
+                  <button
+                    type="button"
+                    onClick={() => setOpenRow(openRow === row.id ? null : row.id)}
+                    className="w-full text-start"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-slate-500">{when(row.createdAt)}</span>
+                      <span
+                        className={
+                          row.action === "DELETE"
+                            ? "rounded-full bg-rose-50 px-2 py-0.5 text-[11px] text-rose-700"
+                            : row.action === "CREATE"
+                              ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700"
+                              : "rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700"
+                        }
+                      >
+                        {ACTION_LABEL[row.action]?.[isArabic ? "ar" : "en"] ?? row.action}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-sm font-medium text-slate-800">
+                      {route ? (
+                        <Link href={route} className="text-sky-700 hover:underline" onClick={(event) => event.stopPropagation()}>
+                          {row.entity}
+                        </Link>
+                      ) : (
+                        row.entity
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-600">{row.actorName || row.actorId || t("auditLog.system")}</div>
+                    {row.screen && (
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        <bdi dir="ltr">{row.screen}</bdi>
+                      </div>
+                    )}
+                  </button>
+                  {openRow === row.id && (
+                    <div className="mt-2 space-y-2">
+                      <div>
+                        <div className="mb-1 text-[11px] font-semibold text-slate-700">{t("auditLog.before")}</div>
+                        <pre className="max-h-48 overflow-auto rounded-lg bg-slate-50 p-2 text-left text-[10px] leading-relaxed" dir="ltr">
+                          {json(row.before)}
+                        </pre>
+                      </div>
+                      <div>
+                        <div className="mb-1 text-[11px] font-semibold text-slate-700">{t("auditLog.after")}</div>
+                        <pre className="max-h-48 overflow-auto rounded-lg bg-slate-50 p-2 text-left text-[10px] leading-relaxed" dir="ltr">
+                          {json(row.after)}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          </>
         )}
       </div>
     </div>
