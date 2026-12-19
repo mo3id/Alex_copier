@@ -1645,6 +1645,7 @@ model TreasuryTransaction {
   id                    String              @id @default(cuid())
   voucherNumber         String
   companyId             String
+  beneficiaryCompanyId String?
   treasuryId            String
   direction             TreasuryTxDirection
   voucherType           TreasuryVoucherType

@@ -383,6 +383,9 @@ export async function postTreasuryTransaction(
   if (!treasury) {
     throw new TreasuryError("الخزينة غير موجودة", "TREASURY_NOT_FOUND", 404);
   }
+  // The company of a movement is the company of its treasury. Callers that pass
+  // a different one are refused rather than silently corrected, so the screen
+  // can tell the accountant which of the two is wrong.
   if (treasury.companyId !== null && treasury.companyId !== input.companyId) {
     // Name both sides: "it does not belong to this company" left the accountant
     // guessing which of the two was wrong.
