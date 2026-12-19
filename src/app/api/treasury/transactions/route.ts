@@ -163,6 +163,9 @@ async function GET__raw(request: Request) {
     transactionDate: true,
     description: true,
     partyType: true,
+    // Which company a shared-treasury movement was for, so the row can say
+    // whose money this was without the reader opening the voucher.
+    beneficiaryCompanyId: true,
     reversedTransactionId: true,
     employeePaymentKind: true,
     isDeleted: true,
@@ -171,7 +174,9 @@ async function GET__raw(request: Request) {
     deletedBy: true,
     editedAt: true,
     editedBy: true,
-    treasury: { select: { id: true, name: true, code: true, type: true, currency: true } },
+    // companyId is null on the shared treasury: the row shows that instead of
+    // the posting company's name, which is not whose money it is.
+    treasury: { select: { id: true, name: true, code: true, type: true, currency: true, companyId: true } },
     company: { select: { id: true, name: true, nameAr: true } },
     customer: { select: { id: true, name: true } },
     supplier: { select: { id: true, name: true } },
@@ -210,11 +215,107 @@ async function GET__raw(request: Request) {
       })
     : [];
   const reversalMap = new Map(reversals.map((r) => [r.reversedTransactionId, r.voucherNumber]));
+  // Beneficiary names for the rows on this page, in one lookup. There is no
+  // relation on the column, so they are joined here rather than per row.
+  const beneficiaryIds = Array.from(
+    new Set(transactions.map((t) => t.beneficiaryCompanyId).filter((id): id is string => Boolean(id))),
+  );
+  const beneficiaryCompanies = beneficiaryIds.length
+    ? await prisma.company.findMany({
+        where: { id: { in: beneficiaryIds } },
+        select: { id: true, name: true, nameAr: true },
+      })
+    : [];
+  const beneficiaryById = new Map(beneficiaryCompanies.map((c) => [c.id, c]));
   const enrichedTransactions = transactions.map((t) => ({
     ...t,
     isReversed: reversalMap.has(t.id),
     reversedByVoucherNumber: reversalMap.get(t.id) ?? null,
+    beneficiaryCompany: t.beneficiaryCompanyId ? beneficiaryById.get(t.beneficiaryCompanyId) ?? null : null,
   }));
+
+  // Shared-treasury movements posted for one company (?beneficiaryOf=). They are
+  // not that company's own cash — the money sits in the shared treasury — so
+  // they come back as their own block and are never added to its totals.
+  const beneficiaryOf = (searchParams.get("beneficiaryOf") ?? "").trim();
+  let beneficiary: {
+    companyId: string;
+    companyName: string | null;
+    totalIn: number;
+    totalOut: number;
+    rows: Array<{
+      id: string;
+      voucherNumber: string;
+      direction: "IN" | "OUT";
+      voucherType: string;
+      amount: number;
+      transactionDate: Date;
+      description: string;
+      treasuryName: string;
+    }>;
+  } | null = null;
+  if (beneficiaryOf) {
+    const reversalsForBeneficiary = await prisma.treasuryTransaction.findMany({
+      where: { beneficiaryCompanyId: beneficiaryOf, isDeleted: false, reversedTransactionId: { not: null } },
+      select: { reversedTransactionId: true },
+    });
+    const reversedBeneficiaryIds = Array.from(
+      new Set(
+        reversalsForBeneficiary
+          .map((row) => row.reversedTransactionId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    const beneficiaryWhere = {
+      beneficiaryCompanyId: beneficiaryOf,
+      isDeleted: false,
+      status: "POSTED" as const,
+      treasury: { companyId: null },
+      reversedTransactionId: null as null,
+      ...(reversedBeneficiaryIds.length ? { id: { notIn: reversedBeneficiaryIds } } : {}),
+    };
+    const [beneficiaryRows, beneficiaryTotals, beneficiaryCompany] = await Promise.all([
+      prisma.treasuryTransaction.findMany({
+        where: beneficiaryWhere,
+        select: {
+          id: true,
+          voucherNumber: true,
+          direction: true,
+          voucherType: true,
+          amount: true,
+          transactionDate: true,
+          description: true,
+          treasury: { select: { name: true } },
+        },
+        orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
+        take: 100,
+      }),
+      prisma.treasuryTransaction.groupBy({
+        by: ["direction"],
+        where: beneficiaryWhere,
+        _sum: { amount: true },
+      }),
+      prisma.company.findUnique({ where: { id: beneficiaryOf }, select: { name: true, nameAr: true } }),
+    ]);
+    const beneficiarySum = (direction: "IN" | "OUT") =>
+      Number(beneficiaryTotals.find((row) => row.direction === direction)?._sum?.amount ?? 0);
+    beneficiary = {
+      companyId: beneficiaryOf,
+      companyName: beneficiaryCompany?.nameAr || beneficiaryCompany?.name || null,
+      totalIn: beneficiarySum("IN"),
+      totalOut: beneficiarySum("OUT"),
+      rows: beneficiaryRows.map((row) => ({
+        id: row.id,
+        voucherNumber: row.voucherNumber,
+        direction: row.direction,
+        voucherType: row.voucherType,
+        amount: row.amount,
+        transactionDate: row.transactionDate,
+        description: row.description,
+        treasuryName: row.treasury?.name ?? "",
+      })),
+    };
+  }
 
   const sumFor = (direction: "IN" | "OUT") =>
     Number(byDirection.find((row) => row.direction === direction)?._sum?.amount ?? 0);
@@ -228,6 +329,7 @@ async function GET__raw(request: Request) {
       totalOut,
       netFlow: totalIn - totalOut,
     },
+    beneficiary,
   });
 }
 

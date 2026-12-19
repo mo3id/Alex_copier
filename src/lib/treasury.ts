@@ -170,18 +170,26 @@ export async function validateTreasuryForCompany(
 /**
  * Generates a sequential voucher number per company, voucher type, and year.
  * Example: RCV-2026-0001, PAY-2026-0001, TRF-2026-0001.
+ *
+ * The shared treasury belongs to no company, so its vouchers carry the group's
+ * own series instead of borrowing a company's: RCV-MAIN-0001, PAY-MAIN-0001,
+ * TRF-MAIN-0001. A shared-treasury receipt numbered RCV-2026-0014 read as
+ * company 2's voucher, which is the one confusion nobody can afford on a
+ * treasury that three companies share. MAIN is a single running series, not
+ * year-scoped, so the number keeps the same shape for good.
  */
 export async function nextVoucherNumber(
   tx: PrismaTx,
-  companyId: string,
+  companyId: string | null,
   voucherType: TreasuryVoucherType,
   date: Date = new Date(),
 ): Promise<string> {
   const prefix =
     voucherType === "RECEIPT" ? "RCV" : voucherType === "PAYMENT" ? "PAY" : "TRF";
+  const shared = companyId === null;
   const year = date.getFullYear();
-  const base = `${prefix}-${year}-`;
-  const lockKey = `treasury-voucher:${companyId}:${voucherType}:${year}`;
+  const base = shared ? `${prefix}-MAIN-` : `${prefix}-${year}-`;
+  const lockKey = `treasury-voucher:${shared ? "MAIN" : companyId}:${voucherType}:${shared ? "all" : year}`;
 
   if (typeof tx.$executeRaw === "function") {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey})::bigint)`;
@@ -191,7 +199,8 @@ export async function nextVoucherNumber(
 
   const latest = await tx.treasuryTransaction.findFirst({
     where: {
-      companyId,
+      // The MAIN series is the group's, so it is not narrowed to a company.
+      ...(shared ? {} : { companyId }),
       voucherNumber: { startsWith: base },
     },
     orderBy: { voucherNumber: "desc" },
@@ -424,7 +433,10 @@ export async function postTreasuryTransaction(
 
   const status: TreasuryTxStatus = input.status ?? "POSTED";
   const txDate = input.transactionDate ?? new Date();
-  const voucherNumber = await nextVoucherNumber(tx, input.companyId, input.voucherType, txDate);
+  // The series belongs to the treasury's owner, not to whoever is posting: a
+  // voucher on the shared treasury takes the group's MAIN series instead of
+  // borrowing the posting company's number, so the two can never be confused.
+  const voucherNumber = await nextVoucherNumber(tx, treasury.companyId, input.voucherType, txDate);
   const partyType: TreasuryPartyType = input.partyType ?? "OTHER";
 
   if (!input.skipSideEffects) {

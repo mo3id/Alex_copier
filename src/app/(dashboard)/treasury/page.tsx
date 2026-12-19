@@ -80,6 +80,9 @@ interface TreasuryTxItem {
   transactionDate: string;
   description: string;
   partyType: string;
+  /** Which company a shared-treasury movement was for. */
+  beneficiaryCompanyId?: string | null;
+  beneficiaryCompany?: { id: string; name: string; nameAr: string | null } | null;
   reversedTransactionId: string | null;
   isReversed?: boolean;
   reversedByVoucherNumber?: string | null;
@@ -91,7 +94,15 @@ interface TreasuryTxItem {
   deletedBy?: string | null;
   editedAt?: string | null;
   editedBy?: string | null;
-  treasury?: { id: string; name: string; code: string; type: string; currency: string };
+  treasury?: {
+    id: string;
+    name: string;
+    code: string;
+    type: string;
+    currency: string;
+    /** null on the shared treasury. */
+    companyId?: string | null;
+  };
   company?: { id: string; name: string; nameAr: string | null };
   customer?: { id: string; name: string } | null;
   supplier?: { id: string; name: string } | null;
@@ -109,6 +120,28 @@ interface TreasuryTxItem {
   employeePaymentKind?: "SALARY" | "ADVANCE" | "LOAN" | null;
   expenseCategory?: { id: string; name: string } | null;
   createdByUser?: { id: string; name: string } | null;
+}
+
+/**
+ * Shared-treasury movements posted for the company in view. They are reported on
+ * their own, never added to that company's treasury totals: the money moved from
+ * the shared treasury, not from the company's own cash.
+ */
+interface BeneficiaryBlock {
+  companyId: string;
+  companyName: string | null;
+  totalIn: number;
+  totalOut: number;
+  rows: Array<{
+    id: string;
+    voucherNumber: string;
+    direction: "IN" | "OUT";
+    voucherType: string;
+    amount: number;
+    transactionDate: string;
+    description: string;
+    treasuryName: string;
+  }>;
 }
 
 interface TreasuryAuditItem {
@@ -220,6 +253,7 @@ export default function TreasuryPage() {
   const isGroupManager = roleKey === "GENERAL_MANAGER" || allTreasuries.some((tr) => tr.companyId === null);
   const [transactions, setTransactions] = useState<TreasuryTxItem[]>([]);
   const [summary, setSummary] = useState({ totalIn: 0, totalOut: 0, netFlow: 0 });
+  const [beneficiary, setBeneficiary] = useState<BeneficiaryBlock | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const fetchSeqRef = useRef(0);
@@ -411,7 +445,10 @@ export default function TreasuryPage() {
       // Links from a customer or a supplier arrive as ?customer= / ?supplier=.
       if (linkCustomer) txParams.set("customer", linkCustomer);
       if (linkSupplier) txParams.set("supplier", linkSupplier);
-      if (companyId) txParams.set("companyId", companyId);
+      if (companyId) {
+        txParams.set("companyId", companyId);
+        txParams.set("beneficiaryOf", companyId);
+      }
       if (selectedTreasuryId) txParams.set("treasuryId", selectedTreasuryId);
       if (voucherTypeFilter) txParams.set("voucherType", voucherTypeFilter);
       if (search.trim()) txParams.set("search", search.trim());
@@ -444,6 +481,7 @@ export default function TreasuryPage() {
         const txData = await txRes.json();
         setTransactions(Array.isArray(txData?.transactions) ? txData.transactions : []);
         setSummary(txData?.summary ?? { totalIn: 0, totalOut: 0, netFlow: 0 });
+        setBeneficiary(txData?.beneficiary ?? null);
       }
       setLoadError("");
     } catch {
@@ -1524,6 +1562,49 @@ export default function TreasuryPage() {
         </label>
       </div>
 
+      {/* Shared-treasury movements posted for the company in view. Their own
+          block, deliberately outside the company's totals: the money moved from
+          the shared treasury, so counting it here would overstate this company's
+          cash. */}
+      {beneficiary && beneficiary.rows.length > 0 && (
+        <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-4 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-violet-900">
+                حركة الخزينة المشتركة لمصلحة {beneficiary.companyName ?? "الشركة"}
+              </p>
+              <p className="mt-0.5 text-xs text-violet-800">
+                الفلوس دي اتحركت من الخزينة المشتركة، مش من خزينة الشركة — عشان كده مش محسوبة في أرصدتها.
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-4 text-xs font-semibold text-violet-900">
+              <span>وارد {moneyFormatter(beneficiary.totalIn, locale)}</span>
+              <span>صادر {moneyFormatter(beneficiary.totalOut, locale)}</span>
+            </div>
+          </div>
+          <div className="mt-3 divide-y divide-violet-100">
+            {beneficiary.rows.slice(0, 8).map((row) => (
+              <div
+                key={row.id}
+                className="flex flex-wrap items-center gap-2 py-1.5 text-xs text-violet-900"
+              >
+                <span className="font-mono font-semibold" dir="ltr">
+                  {row.voucherNumber}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{row.description}</span>
+                <span className="text-[11px] text-violet-700">{row.treasuryName}</span>
+                <span
+                  className={`font-bold ${row.direction === "IN" ? "text-emerald-700" : "text-rose-700"}`}
+                >
+                  {row.direction === "IN" ? "+" : "−"}
+                  {moneyFormatter(row.amount, locale)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Ledger Table */}
       <div className="no-print overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {loading ? (
@@ -1563,9 +1644,20 @@ export default function TreasuryPage() {
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-800">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span>{tx.voucherNumber}</span>
-                          {(tx.company?.nameAr || tx.company?.name) && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-600">
-                              {tx.company.nameAr || tx.company.name}
+                          {tx.treasury?.companyId === null ? (
+                            <span className="rounded bg-sky-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sky-800">
+                              خزينة مشتركة
+                            </span>
+                          ) : (
+                            (tx.company?.nameAr || tx.company?.name) && (
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-600">
+                                {tx.company.nameAr || tx.company.name}
+                              </span>
+                            )
+                          )}
+                          {tx.beneficiaryCompany && (
+                            <span className="rounded bg-violet-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-violet-800">
+                              لصالح {tx.beneficiaryCompany.nameAr || tx.beneficiaryCompany.name}
                             </span>
                           )}
                           {tx.isDeleted && (
@@ -1589,7 +1681,11 @@ export default function TreasuryPage() {
                         {new Date(tx.transactionDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US")}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                        {tx.company?.nameAr || tx.company?.name}
+                        {tx.treasury?.companyId === null
+                          ? tx.beneficiaryCompany
+                            ? tx.beneficiaryCompany.nameAr || tx.beneficiaryCompany.name
+                            : "المجموعة"
+                          : tx.company?.nameAr || tx.company?.name}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-700">{tx.treasury?.name}</td>
                       <td className="whitespace-nowrap px-4 py-3">

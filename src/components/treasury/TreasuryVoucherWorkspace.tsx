@@ -108,8 +108,9 @@ interface VoucherTx {
   status?: string;
   isReversed?: boolean;
   reversedTransactionId?: string | null;
-  treasury?: { id: string; name: string; code: string } | null;
+  treasury?: { id: string; name: string; code: string; companyId?: string | null } | null;
   company?: { id: string; name: string; nameAr?: string | null } | null;
+  beneficiaryCompany?: { id: string; name: string; nameAr?: string | null } | null;
   customer?: { id: string; name: string } | null;
   supplier?: { id: string; name: string } | null;
   employee?: { id: string; fullName: string; fullNameAr?: string | null } | null;
@@ -1456,6 +1457,16 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                           <span className="font-mono font-bold text-slate-800" dir="ltr">
                             {tx.voucherNumber}
                           </span>
+                          {tx.treasury?.companyId === null && (
+                            <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">
+                              خزينة مشتركة
+                            </span>
+                          )}
+                          {tx.beneficiaryCompany && (
+                            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-800">
+                              لصالح {tx.beneficiaryCompany.nameAr || tx.beneficiaryCompany.name}
+                            </span>
+                          )}
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
                             {PARTY_LABELS[tx.partyType] || tx.partyType}
                           </span>
