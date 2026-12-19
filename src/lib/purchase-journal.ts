@@ -1,6 +1,7 @@
 import { round2 } from "@/lib/purchase-pricing";
 import { AccountingError, resolveAccountId } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
+import { auditEntryDeletion } from "@/lib/audit";
 
 export const PURCHASE_JE_REF = "PurchaseOrder";
 
@@ -22,6 +23,9 @@ function suffix(): string {
 
 /** Remove the journal entry of a purchase invoice (delete, cancel, un-receive). */
 export async function deletePurchaseJournal(tx: PrismaTx, purchaseOrderId: string) {
+  // The entry is logged with its number and every line before it goes: the log
+  // has to keep what the ledger is losing.
+  await auditEntryDeletion(tx, { referenceType: PURCHASE_JE_REF, referenceId: purchaseOrderId }, "حذف قيد فاتورة شراء");
   await tx.journalEntry.deleteMany({ where: { referenceType: PURCHASE_JE_REF, referenceId: purchaseOrderId } });
 }
 
