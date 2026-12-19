@@ -132,6 +132,13 @@ const AR = {
     pendingDist: "أرباح مستحقة",
     lastDistribution: "آخر توزيع",
     noDistribution: "مفيش توزيعات",
+    investorOne: "مستثمر",
+    payrollStatus: {
+      DRAFT: "مسودة",
+      CALCULATED: "محسوب",
+      APPROVED: "معتمد",
+      LOCKED: "مقفل",
+    } as Record<string, string>,
     trendTitle: "آخر ٦ شهور",
     trendRevenue: "مبيعات",
     trendMargin: "هامش",
@@ -279,6 +286,13 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     pendingDist: "Profit due",
     lastDistribution: "Last distribution",
     noDistribution: "No distributions",
+    investorOne: "investors",
+    payrollStatus: {
+      DRAFT: "Draft",
+      CALCULATED: "Calculated",
+      APPROVED: "Approved",
+      LOCKED: "Locked",
+    } as Record<string, string>,
     trendTitle: "Last 6 months",
     trendRevenue: "Sales",
     trendMargin: "Margin",
@@ -335,9 +349,9 @@ export type DashboardLabels = {
     | "suppliersTitle" | "suppliers" | "purchases" | "payments" | "payable" | "openingMissing"
     | "payrollTitle" | "employees" | "netDue" | "pendingRuns" | "latest" | "noRun"
     | "investorsTitle" | "capital" | "distributed" | "pendingDist" | "lastDistribution"
-    | "noDistribution" | "trendTitle" | "trendRevenue" | "trendMargin",
+    | "noDistribution" | "trendTitle" | "trendRevenue" | "trendMargin" | "investorOne",
     string
-  >;
+  > & { payrollStatus: Record<string, string> };
   alerts: { title: string; empty: string; kinds: Record<string, string> };
   common: { noData: string; from: string; to: string; item: string; details: string };
 };

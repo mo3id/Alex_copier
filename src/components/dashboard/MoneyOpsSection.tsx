@@ -88,7 +88,9 @@ export default function MoneyOpsSection({
                   {" · "}
                   <span className="tabular-nums">{money(payroll.latest.net, locale)}</span>
                   {" · "}
-                  <span className="text-xs text-slate-500">{payroll.latest.status}</span>
+                  <span className="text-xs text-slate-500">
+                    {labels.moneyOps.payrollStatus[payroll.latest.status] ?? payroll.latest.status}
+                  </span>
                 </p>
               ) : (
                 <p className="mt-1 text-sm text-slate-400">{labels.moneyOps.noRun}</p>
@@ -129,7 +131,9 @@ export default function MoneyOpsSection({
                     { timeZone: "Africa/Cairo" },
                   )
                 : labels.moneyOps.noDistribution}
-              {investors.count > 0 ? ` · ${count(investors.count, locale)}` : ""}
+              {investors.count > 0
+                ? ` · ${count(investors.count, locale)} ${labels.moneyOps.investorOne}`
+                : ""}
             </p>
           </div>
         </Card>
