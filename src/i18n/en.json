@@ -2387,6 +2387,20 @@
     "postFailed": "Could not post the opening balances. Nothing was written.",
     "loadFailed": "Could not load the suggested figures.",
     "empty": "Every figure is zero — there is nothing to post.",
-    "alreadyPosted": "This company already has opening balances. To change them, reverse the old entry first."
+    "alreadyPosted": "This company already has opening balances. To change them, reverse the old entry first.",
+    "stockTitle": "Opening stock (quantities)",
+    "stockIntro": "Type each product's quantity in its warehouse. The value comes from the purchase price, and an «opening in» movement is written to the product card — with no purchase invoice.",
+    "stockDerived": "Calculated from quantities × purchase price. Not typed.",
+    "noProducts": "This company has no products yet. Add them from the products screen first.",
+    "noWarehouses": "This company has no warehouses yet. Add a warehouse first.",
+    "stockEmpty": "No opening quantities — press Add product.",
+    "product": "Product",
+    "warehouse": "Warehouse",
+    "quantity": "Quantity",
+    "rowValue": "Value",
+    "pickProduct": "Pick a product",
+    "pickWarehouse": "Pick a warehouse",
+    "addRow": "Add product",
+    "removeRow": "Remove row"
   }
 }

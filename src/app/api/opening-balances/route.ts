@@ -31,15 +31,25 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة.", code: "FORBIDDEN" }, { status: 403 });
   }
 
-  const [customers, suppliers, stock, treasuries, posted] = await Promise.all([
+  const [customers, suppliers, stock, treasuries, posted, products, warehouses] = await Promise.all([
     prisma.customerLedger.findMany({ where: { companyId }, select: { balance: true } }),
     prisma.supplier.findMany({ where: { companyId }, select: { id: true, name: true } }),
     prisma.warehouseInventory.findMany({
       where: { warehouse: { companyId } },
-      select: { quantity: true, product: { select: { purchasePrice: true } } },
+      select: { quantity: true, warehouseId: true, productId: true, product: { select: { purchasePrice: true } } },
     }),
     prisma.treasury.findMany({ where: { companyId }, select: { id: true, name: true, currentBalance: true } }),
     prisma.journalEntry.count({ where: { companyId, referenceType: OPENING_REF } }),
+    prisma.product.findMany({
+      where: { companyId },
+      select: { id: true, name: true, sku: true, purchasePrice: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.warehouse.findMany({
+      where: { companyId },
+      select: { id: true, name: true },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
 
   const stockValue = stock.reduce(
@@ -56,6 +66,14 @@ export async function GET(request: Request) {
       stockValue: Math.round(stockValue * 100) / 100,
       treasuries: treasuries.map((t) => ({ id: t.id, name: t.name, balance: t.currentBalance })),
     },
+    // The shelves the books open with: a company that starts mid-life has stock
+    // before it has a single purchase invoice, so the screen lets the accountant
+    // type the quantities instead of asking him to invent a purchase.
+    products: products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, purchasePrice: p.purchasePrice })),
+    warehouses: warehouses.map((w) => ({ id: w.id, name: w.name })),
+    stockItems: stock
+      .filter((row) => Number(row.quantity) > 0)
+      .map((row) => ({ warehouseId: row.warehouseId, productId: row.productId, quantity: Number(row.quantity) })),
   });
 }
 
@@ -78,8 +96,60 @@ export async function POST(request: Request) {
 
     const customersTotal = Math.round(Number(body?.customersTotal ?? 0) * 100) / 100;
     const suppliersTotal = Math.round(Number(body?.suppliersTotal ?? 0) * 100) / 100;
-    const stockValue = Math.round(Number(body?.stockValue ?? 0) * 100) / 100;
     const cashTotal = Math.round(Number(body?.cashTotal ?? 0) * 100) / 100;
+
+    // The opening stock is entered as quantities, not as a value: the entry then
+    // carries the same number the shelves will show (quantity × purchase price),
+    // so Dr 1200 can never disagree with the stock report.
+    const rawStockItems: Array<{ productId: string; warehouseId: string; quantity: number }> = [];
+    if (Array.isArray(body?.stockItems)) {
+      const seen = new Set<string>();
+      for (const item of body.stockItems) {
+        const productId = typeof item?.productId === "string" ? item.productId : "";
+        const warehouseId = typeof item?.warehouseId === "string" ? item.warehouseId : "";
+        const quantity = Number(item?.quantity);
+        if (!productId || !warehouseId || !Number.isInteger(quantity) || quantity <= 0) {
+          return NextResponse.json(
+            { error: "صف المخزون الافتتاحي غير صالح: اختر الصنف والمخزن، والكمية لازم تكون عدد صحيح أكبر من صفر.", code: "INVALID_STOCK_ITEM" },
+            { status: 400 },
+          );
+        }
+        const key = `${warehouseId}:${productId}`;
+        if (seen.has(key)) {
+          return NextResponse.json(
+            { error: "الصنف متكرر على نفس المخزن في المخزون الافتتاحي. اجمع الكمية في صف واحد.", code: "DUPLICATE_STOCK_ITEM" },
+            { status: 400 },
+          );
+        }
+        seen.add(key);
+        rawStockItems.push({ productId, warehouseId, quantity });
+      }
+    }
+
+    let stockValue: number;
+    if (rawStockItems.length) {
+      const [items, stockProducts] = await Promise.all([
+        Promise.resolve(rawStockItems),
+        prisma.product.findMany({
+          where: { id: { in: rawStockItems.map((i) => i.productId) }, companyId },
+          select: { id: true, purchasePrice: true },
+        }),
+      ]);
+      const [warehouseRows] = await Promise.all([
+        prisma.warehouse.findMany({ where: { id: { in: items.map((i) => i.warehouseId) }, companyId }, select: { id: true } }),
+      ]);
+      if (stockProducts.length !== new Set(items.map((i) => i.productId)).size) {
+        return NextResponse.json({ error: "في صنف مش تابع للشركة دي.", code: "STOCK_PRODUCT_NOT_IN_COMPANY" }, { status: 400 });
+      }
+      if (warehouseRows.length !== new Set(items.map((i) => i.warehouseId)).size) {
+        return NextResponse.json({ error: "في مخزن مش تابع للشركة دي.", code: "STOCK_WAREHOUSE_NOT_IN_COMPANY" }, { status: 400 });
+      }
+      const priceById = new Map(stockProducts.map((p) => [p.id, Number(p.purchasePrice ?? 0)]));
+      const value = items.reduce((sum, item) => sum + (priceById.get(item.productId) ?? 0) * item.quantity, 0);
+      stockValue = Math.round(value * 100) / 100;
+    } else {
+      stockValue = Math.round(Number(body?.stockValue ?? 0) * 100) / 100;
+    }
 
     if (![customersTotal, suppliersTotal, stockValue, cashTotal].some((v) => Math.abs(v) > 0.005)) {
       return NextResponse.json({ error: "مفيش أرصدة افتتاحية تتسجل — كل الأرقام صفر.", code: "EMPTY_OPENING" }, { status: 400 });
@@ -144,14 +214,28 @@ export async function POST(request: Request) {
         lines,
       });
 
-      // The stock the books open with is also recorded as movements, one per
-      // product and warehouse, so a product's card and its movement history start
-      // from the same quantity. The inventory rows are the source: this writes
-      // the movement that was missing, it does not touch the quantity.
-      const stockRows = await tx.warehouseInventory.findMany({
-        where: { warehouse: { companyId } },
-        select: { warehouseId: true, productId: true, quantity: true },
-      });
+      // The stock the books open with becomes the shelf itself: the row is
+      // created when the company has never held the product, and its quantity is
+      // set to the opening quantity. This is the one place allowed to do that —
+      // /api/inventory still refuses to invent stock out of nothing, because a
+      // purchase, a sale and an adjustment must all start from a real document.
+      // Every row also gets its OPENING_IN movement so the product card and the
+      // movement history start from the same number.
+      if (rawStockItems.length) {
+        for (const item of rawStockItems) {
+          await tx.warehouseInventory.upsert({
+            where: { warehouseId_productId: { warehouseId: item.warehouseId, productId: item.productId } },
+            create: { warehouseId: item.warehouseId, productId: item.productId, quantity: item.quantity },
+            update: { quantity: item.quantity },
+          });
+        }
+      }
+      const stockRows = rawStockItems.length
+        ? rawStockItems
+        : await tx.warehouseInventory.findMany({
+            where: { warehouse: { companyId } },
+            select: { warehouseId: true, productId: true, quantity: true },
+          });
       const openingMovements = stockRows.filter((row) => Number(row.quantity) > 0);
       if (openingMovements.length) {
         await tx.stockMovement.createMany({

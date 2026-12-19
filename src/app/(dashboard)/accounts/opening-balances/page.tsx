@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Scale } from "lucide-react";
+import { ArrowRight, Plus, Scale, Trash2 } from "lucide-react";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
@@ -15,9 +15,29 @@ interface Suggestion {
   treasuries: Array<{ id: string; name: string; balance: number }>;
 }
 
+interface StockItem {
+  productId: string;
+  warehouseId: string;
+  quantity: string;
+}
+
+interface OpeningProduct {
+  id: string;
+  name: string;
+  sku: string | null;
+  purchasePrice: number | string | null;
+}
+
+interface OpeningWarehouse {
+  id: string;
+  name: string;
+}
+
 interface OpeningState {
   alreadyPosted: boolean;
   suggested: Suggestion | null;
+  products: OpeningProduct[];
+  warehouses: OpeningWarehouse[];
 }
 
 const EMPTY_SUGGESTION: Suggestion = {
@@ -43,14 +63,14 @@ export default function OpeningBalancesPage() {
 
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
   const [companyId, setCompanyId] = useState("");
-  const [state, setState] = useState<OpeningState>({ alreadyPosted: false, suggested: null });
+  const [state, setState] = useState<OpeningState>({ alreadyPosted: false, suggested: null, products: [], warehouses: [] });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
   const [customersTotal, setCustomersTotal] = useState("0");
   const [suppliersTotal, setSuppliersTotal] = useState("0");
-  const [stockValue, setStockValue] = useState("0");
+  const [stockRows, setStockRows] = useState<StockItem[]>([]);
   const [cashTotal, setCashTotal] = useState("0");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
 
@@ -71,19 +91,32 @@ export default function OpeningBalancesPage() {
       const res = await fetch(`/api/opening-balances?companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setState({ alreadyPosted: false, suggested: null });
+        setState({ alreadyPosted: false, suggested: null, products: [], warehouses: [] });
         toast.error(data?.error || t("openingBalances.loadFailed"));
         return;
       }
       const suggested: Suggestion = { ...EMPTY_SUGGESTION, ...(data?.suggested ?? {}) };
-      setState({ alreadyPosted: Boolean(data?.alreadyPosted), suggested });
+      setState({
+        alreadyPosted: Boolean(data?.alreadyPosted),
+        suggested,
+        products: Array.isArray(data?.products) ? data.products : [],
+        warehouses: Array.isArray(data?.warehouses) ? data.warehouses : [],
+      });
       setCustomersTotal(String(suggested.customersTotal ?? 0));
-      setStockValue(String(suggested.stockValue ?? 0));
+      // The shelves come in as quantities, so the stock figure is derived from
+      // them and can never be typed to a number the stock report will not show.
+      setStockRows(
+        (Array.isArray(data?.stockItems) ? data.stockItems : []).map((row: { productId: string; warehouseId: string; quantity: number }) => ({
+          productId: String(row.productId ?? ""),
+          warehouseId: String(row.warehouseId ?? ""),
+          quantity: String(row.quantity ?? ""),
+        })),
+      );
       const cash = (suggested.treasuries ?? []).reduce((sum, item) => sum + Number(item.balance ?? 0), 0);
       setCashTotal(String(Math.round(cash * 100) / 100));
       setSuppliersTotal("0");
     } catch {
-      setState({ alreadyPosted: false, suggested: null });
+      setState({ alreadyPosted: false, suggested: null, products: [], warehouses: [] });
       toast.error(t("openingBalances.loadFailed"));
     } finally {
       setLoading(false);
@@ -95,11 +128,30 @@ export default function OpeningBalancesPage() {
     load();
   }, [load]);
 
+  const priceById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const product of state.products) map.set(product.id, Number(product.purchasePrice ?? 0));
+    return map;
+  }, [state.products]);
+
+  const stockItems = useMemo(
+    () =>
+      stockRows
+        .filter((row) => row.productId && row.warehouseId && Number.isInteger(Number(row.quantity)) && Number(row.quantity) > 0)
+        .map((row) => ({ productId: row.productId, warehouseId: row.warehouseId, quantity: Number(row.quantity) })),
+    [stockRows],
+  );
+
+  const stockValue = useMemo(
+    () => Math.round(stockItems.reduce((sum, item) => sum + (priceById.get(item.productId) ?? 0) * item.quantity, 0) * 100) / 100,
+    [stockItems, priceById],
+  );
+
   const numbers = useMemo(
     () => ({
       customers: Number(customersTotal) || 0,
       suppliers: Number(suppliersTotal) || 0,
-      stock: Number(stockValue) || 0,
+      stock: stockValue,
       cash: Number(cashTotal) || 0,
     }),
     [customersTotal, suppliersTotal, stockValue, cashTotal],
@@ -142,6 +194,7 @@ export default function OpeningBalancesPage() {
           suppliersTotal: numbers.suppliers,
           stockValue: numbers.stock,
           cashTotal: numbers.cash,
+          stockItems,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -203,7 +256,13 @@ export default function OpeningBalancesPage() {
         <>
           <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
             {field(t("openingBalances.customers"), customersTotal, setCustomersTotal, t("openingBalances.customersHint"))}
-            {field(t("openingBalances.stock"), stockValue, setStockValue, t("openingBalances.stockHint"))}
+            <div className="block">
+              <span className="mb-1 block text-sm font-medium text-slate-700">{t("openingBalances.stock")}</span>
+              <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
+                {money(numbers.stock)}
+              </div>
+              <span className="mt-1 block text-xs text-slate-500">{t("openingBalances.stockDerived")}</span>
+            </div>
             {field(t("openingBalances.cash"), cashTotal, setCashTotal, t("openingBalances.cashHint"))}
             {field(t("openingBalances.suppliers"), suppliersTotal, setSuppliersTotal, t("openingBalances.suppliersHint"))}
             <label className="block sm:col-span-2 xl:col-span-1">
@@ -215,6 +274,110 @@ export default function OpeningBalancesPage() {
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
               />
             </label>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-1 text-sm font-semibold text-slate-700">{t("openingBalances.stockTitle")}</div>
+            <p className="mb-3 text-xs text-slate-500">{t("openingBalances.stockIntro")}</p>
+            {state.products.length === 0 || state.warehouses.length === 0 ? (
+              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+                {state.products.length === 0 ? t("openingBalances.noProducts") : t("openingBalances.noWarehouses")}
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs text-slate-500">
+                        <th className="py-2 text-start font-medium">{t("openingBalances.product")}</th>
+                        <th className="py-2 text-start font-medium">{t("openingBalances.warehouse")}</th>
+                        <th className="py-2 text-start font-medium">{t("openingBalances.quantity")}</th>
+                        <th className="py-2 text-start font-medium">{t("openingBalances.rowValue")}</th>
+                        <th className="py-2" />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {stockRows.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-3 text-center text-xs text-slate-500">
+                            {t("openingBalances.stockEmpty")}
+                          </td>
+                        </tr>
+                      )}
+                      {stockRows.map((row, index) => (
+                        <tr key={`${row.warehouseId}-${row.productId}-${index}`} className="border-b border-slate-100">
+                          <td className="py-2 pe-2">
+                            <select
+                              value={row.productId}
+                              onChange={(event) =>
+                                setStockRows((rows) => rows.map((r, i) => (i === index ? { ...r, productId: event.target.value } : r)))
+                              }
+                              className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                            >
+                              <option value="">{t("openingBalances.pickProduct")}</option>
+                              {state.products.map((product) => (
+                                <option key={product.id} value={product.id}>
+                                  {product.name}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="py-2 pe-2">
+                            <select
+                              value={row.warehouseId}
+                              onChange={(event) =>
+                                setStockRows((rows) => rows.map((r, i) => (i === index ? { ...r, warehouseId: event.target.value } : r)))
+                              }
+                              className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                            >
+                              <option value="">{t("openingBalances.pickWarehouse")}</option>
+                              {state.warehouses.map((warehouse) => (
+                                <option key={warehouse.id} value={warehouse.id}>
+                                  {warehouse.name}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="py-2 pe-2">
+                            <input
+                              type="number"
+                              min={1}
+                              step={1}
+                              value={row.quantity}
+                              onChange={(event) =>
+                                setStockRows((rows) => rows.map((r, i) => (i === index ? { ...r, quantity: event.target.value } : r)))
+                              }
+                              className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                            />
+                          </td>
+                          <td className="py-2 pe-2 text-xs text-slate-600">
+                            {money((priceById.get(row.productId) ?? 0) * (Number(row.quantity) || 0))}
+                          </td>
+                          <td className="py-2 text-end">
+                            <button
+                              type="button"
+                              onClick={() => setStockRows((rows) => rows.filter((_, i) => i !== index))}
+                              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              aria-label={t("openingBalances.removeRow")}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStockRows((rows) => [...rows, { productId: "", warehouseId: state.warehouses[0]?.id ?? "", quantity: "" }])}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Plus size={14} />
+                  {t("openingBalances.addRow")}
+                </button>
+              </>
+            )}
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
