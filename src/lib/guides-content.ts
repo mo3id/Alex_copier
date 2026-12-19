@@ -35,6 +35,80 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     empty: "لا توجد نتيجة مطابقة. جرّب كلمة أخرى.",
     sections: [
       {
+        id: "machines",
+        category: "المبيعات والعملاء",
+        title: "الماكينات — العدادات والملكية",
+        summary:
+          "شاشة الماكينات فيها كل ماكينة بعميلها وعدادها: قراءة العداد هي أساس فاتورة الصيانة والتأجير، والنظام بيرفض أي قراءة أقل من اللي قبلها إلا لو العداد اتصفّر. الملكية بتتغيّر ببيع أو استبدال، وكل تغيير ملكية بيتسجل بتاريخه.",
+        screens: ["الماكينات", "كارت الماكينة ← العدادات"],
+        steps: [
+          "افتح «الماكينات» وابحث بالرقم التسلسلي أو باسم العميل.",
+          "من كارت الماكينة اضغط «إدخال عداد» واكتب القراءة الحالية.",
+          "لو القراءة أقل من السابقة، النظام يرفضها ويطلب تأكيد إعادة التصفير.",
+          "لنقل الملكية: «تغيير الملكية» واختار العميل الجديد والتاريخ.",
+        ],
+        effects: [
+          "قراءة العداد بتتسجل في سجل عدادات الماكينة، ومنها بتتحسب فروق الاستخدام.",
+          "تغيير الملكية بيتسجل في سجل ملكية الماكينة ولا يمسح المالك القديم.",
+        ],
+        note: "لا تُدخل قراءة تقديرية لتعديل رقم: عدّل القراءة الخاطئة بسبب مكتوب، فالعداد هو مستند المحاسبة.",
+      },
+      {
+        id: "contracts",
+        category: "المبيعات والعملاء",
+        title: "العقود — المدة والقيمة والتجديد",
+        summary:
+          "العقد بيربط العميل بماكينة أو خدمة لمدة محددة بقيمة متفق عليها. النظام بينبهك قبل انتهاء العقد بـ ٣٠ يوماً، والعقود المنتهية ولسه نشطة بتظهر في التنبيهات لحد ما تتجدد أو تتقفل.",
+        screens: ["العقود", "لوحة التحكم ← التنبيهات"],
+        steps: [
+          "افتح «العقود» واضغط «إضافة عقد».",
+          "اختار العميل والماكينة، واكتب تاريخ البداية والمدة والقيمة.",
+          "راجع تنبيهات «عقود تنتهي خلال ٣٠ يوماً» من لوحة التحكم أسبوعياً.",
+          "للتجديد: افتح العقد وعدّل تاريخ النهاية والقيمة بدل إنشاء عقد جديد.",
+        ],
+        effects: [
+          "قيمة العقد تظهر في تقرير ربحية العقود، ولازم تكون مكتوبة وإلا التقرير يطلع صفر.",
+          "تجديد العقد بيحدّث تاريخ النهاية ويخرجه من قائمة المنتهية.",
+        ],
+        note: "العقد بلا قيمة بيخلّي تقرير الربحية أصفاراً — اكتب القيمة وقت الإنشاء.",
+      },
+      {
+        id: "service-requests",
+        category: "الصيانة",
+        title: "طلبات الخدمة — من الاتصال لحد الإغلاق",
+        summary:
+          "طلب الخدمة هو بداية أي شغل صيانة: بيتسجل باسم العميل والماكينة، بيتحوّل لمهندس، وبيتقفل بعد الزيارة. الطلب المفتوح معناه شغل لسه ما اتعملش، فلازم يفضل قدام عين المسؤول.",
+        screens: ["طلبات الخدمة", "المهندسون", "الورشة"],
+        steps: [
+          "افتح «طلبات الخدمة» واضغط «طلب جديد».",
+          "اكتب العميل والماكينة ووصف المشكلة ودرجة الاستعجال.",
+          "عيّن المهندس المسؤول من الطلب.",
+          "بعد الزيارة: سجّل ما تم وأغلق الطلب.",
+        ],
+        effects: [
+          "الطلب المغلق بيخرج من قائمة المفتوح وبيظهر في تقرير الرضا لو اتربط بتقييم.",
+          "تعيين مهندس بيظهر الطلب في قائمته.",
+        ],
+      },
+      {
+        id: "engineers",
+        category: "الصيانة",
+        title: "المهندسون — الزيارات والأداء",
+        summary:
+          "شاشة المهندسين فيها كل مهندس وحسابه: عدد الزيارات، والحلول، والمبيعات اللي عملها. الحساب مرتبط بحساب مستخدم حتى يقدر يدخل النظام ويشوف شغله.",
+        screens: ["المهندسون", "اختبارات العملاء"],
+        steps: [
+          "افتح «المهندسين» واضغط «إضافة مهندس».",
+          "اكتب الاسم والتليفون ونسبة العمولة لو موجودة.",
+          "اربطه بحساب مستخدم من شاشة المستخدمين بدور «مهندس».",
+          "راجع أداءه من تقرير أداء المهندسين.",
+        ],
+        effects: [
+          "الزيارات والمبيعات بتتحسب من الاختبارات والطلبات المسجلة باسمه.",
+          "المهندس بيدخل النظام ويشوف صفحاته المسموحة فقط.",
+        ],
+      },
+      {
         id: "stock-adjustments",
         category: "المشتريات والمخزون",
         title: "تسوية المخزون — تصحيح الكمية لأعلى أو لأسفل",
@@ -1185,6 +1259,80 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     noteLabel: "Important note",
     empty: "No match found. Try another word.",
     sections: [
+      {
+        id: "machines",
+        category: "Sales & customers",
+        title: "Machines — counters and ownership",
+        summary:
+          "The machines screen carries every machine with its customer and counter. A counter reading is what a maintenance or rental invoice is built on, and the system refuses a reading lower than the previous one unless the counter was reset. Ownership changes by sale or trade-in, and every change is recorded with its date.",
+        screens: ["Machines", "Machine card → readings"],
+        steps: [
+          "Open Machines and search by serial number or customer name.",
+          "From the machine card press Enter reading and type the current number.",
+          "If it is lower than the last one, the system refuses it and asks you to confirm a counter reset.",
+          "To move ownership: Change owner, then pick the customer and the date.",
+        ],
+        effects: [
+          "The reading is stored in the machine's counter log, which is where usage differences come from.",
+          "An ownership change is stored in the machine ownership history and never erases the previous owner.",
+        ],
+        note: "Do not type an estimated reading to fix a number: correct the wrong reading with a written reason, because the counter is the accounting document.",
+      },
+      {
+        id: "contracts",
+        category: "Sales & customers",
+        title: "Contracts — term, value and renewal",
+        summary:
+          "A contract ties a customer to a machine or a service for a fixed term at an agreed value. The system warns you 30 days before it ends, and expired contracts that are still active stay in the alerts until they are renewed or closed.",
+        screens: ["Contracts", "Dashboard → alerts"],
+        steps: [
+          "Open Contracts and press Add contract.",
+          "Pick the customer and machine, then enter the start date, term and value.",
+          "Check the ending-within-30-days alert weekly from the dashboard.",
+          "To renew: open the contract and change the end date and value instead of creating a new one.",
+        ],
+        effects: [
+          "The contract value feeds the contract profitability report, so a contract saved without one reports zero.",
+          "Renewing updates the end date and removes it from the expired list.",
+        ],
+        note: "A contract with no value makes the profitability report all zeros: enter the value when you create it.",
+      },
+      {
+        id: "service-requests",
+        category: "Maintenance",
+        title: "Service requests — from the call to the close",
+        summary:
+          "A service request is where maintenance work starts: it is logged against the customer and the machine, assigned to an engineer, and closed after the visit. An open request means work that has not happened yet, so it has to stay in front of whoever owns it.",
+        screens: ["Service requests", "Engineers", "Workshop"],
+        steps: [
+          "Open Service requests and press New request.",
+          "Enter the customer, the machine, the fault description and the urgency.",
+          "Assign the engineer responsible from the request.",
+          "After the visit: record what was done and close the request.",
+        ],
+        effects: [
+          "A closed request leaves the open list and appears in the satisfaction report when it is linked to a rating.",
+          "Assigning an engineer puts the request in that engineer's list.",
+        ],
+      },
+      {
+        id: "engineers",
+        category: "Maintenance",
+        title: "Engineers — visits and performance",
+        summary:
+          "The engineers screen carries every engineer and their record: visits, fixes and the sales they made. The record is linked to a user account so the engineer can sign in and see their own work.",
+        screens: ["Engineers", "Customer tests"],
+        steps: [
+          "Open Engineers and press Add engineer.",
+          "Enter the name, phone and commission rate when there is one.",
+          "Link them to a user account from the users screen with the engineer role.",
+          "Review their numbers from the engineer performance report.",
+        ],
+        effects: [
+          "Visits and sales are counted from the tests and requests recorded under their name.",
+          "The engineer can sign in and sees only the pages their role allows.",
+        ],
+      },
       {
         id: "stock-adjustments",
         category: "Purchases & inventory",
