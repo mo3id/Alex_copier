@@ -1,6 +1,8 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
+import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyLowStockAfterMovement } from "@/lib/notifications";
@@ -218,7 +220,16 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "بيانات حركة المخزون غير صالحة", code: "INVALID_MOVEMENT_DATA" }, { status: 400 });
     }
 
-    const incoming = ["OPENING_IN", "PURCHASE_IN", "INTER_COMPANY_IN", "ENGINEER_RETURN", "SALE_RETURN_IN"].includes(movementType);
+    const incoming = ["OPENING_IN", "PURCHASE_IN", "INTER_COMPANY_IN", "ENGINEER_RETURN", "SALE_RETURN_IN", "ADJUSTMENT_IN"].includes(movementType);
+    // A stock correction is the one movement nobody can explain from a document,
+    // so it carries its reason and its entry: increase Dr 1200 / Cr 5901,
+    // decrease the other way round, both at the product's purchase price.
+    const isAdjustment = movementType === "ADJUSTMENT" || movementType === "ADJUSTMENT_IN";
+    if (isAdjustment && !String(notes ?? "").trim()) {
+      return NextResponse.json({ error: "التسوية لازم يكون معاها سبب مكتوب.", code: "ADJUSTMENT_REASON_REQUIRED" }, { status: 400 });
+    }
+    claimAudit("StockMovement");
+
     const movement = await prisma.$transaction(async (tx) => {
       const existing = await tx.warehouseInventory.findUnique({
         where: { warehouseId_productId: { warehouseId, productId } },
@@ -239,10 +250,52 @@ async function POST__raw(request: Request) {
         throw new Error(`INSUFFICIENT_STOCK:0:${quantity}`);
       }
 
-      return tx.stockMovement.create({
+      const created = await tx.stockMovement.create({
         data: { warehouseId, productId, quantity, movementType, referenceId, notes },
         include: { warehouse: true, product: true },
       });
+
+      if (isAdjustment) {
+        const warehouse = await tx.warehouse.findUnique({ where: { id: warehouseId }, select: { companyId: true } });
+        const product = await tx.product.findUnique({ where: { id: productId }, select: { purchasePrice: true } });
+        const companyId = warehouse?.companyId;
+        const value = Math.round(Number(product?.purchasePrice ?? 0) * quantity * 100) / 100;
+        if (companyId && value > 0) {
+          const inventoryId = await resolveAccountId(tx, companyId, "INVENTORY");
+          let adjustmentAccount = await tx.account.findFirst({ where: { companyId, code: "5901" }, select: { id: true } });
+          if (!adjustmentAccount) {
+            adjustmentAccount = await tx.account.create({
+              data: { companyId, code: "5901", name: "تسويات المخزون", accountType: "EXPENSE", isActive: true },
+              select: { id: true },
+            });
+          }
+          await postJournalEntry(tx, {
+            companyId,
+            date: new Date(),
+            description: `تسوية مخزون (${incoming ? "زيادة" : "نقص"}): ${created.product?.name ?? ""} — ${notes}`,
+            referenceType: "STOCK_ADJUSTMENT",
+            referenceId: created.id,
+            lines: incoming
+              ? [
+                  { accountId: inventoryId, debit: value, credit: 0 },
+                  { accountId: adjustmentAccount.id, debit: 0, credit: value },
+                ]
+              : [
+                  { accountId: adjustmentAccount.id, debit: value, credit: 0 },
+                  { accountId: inventoryId, debit: 0, credit: value },
+                ],
+          });
+        }
+      }
+
+      await recordAudit(tx, {
+        entity: "StockMovement",
+        entityId: created.id,
+        action: "CREATE",
+        after: created,
+      });
+
+      return created;
     });
 
     // Business event: warn inventory custodians when stock runs low.

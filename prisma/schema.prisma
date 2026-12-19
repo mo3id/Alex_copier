@@ -700,6 +700,9 @@ enum StockMovementType {
   CONSUMED
   SCRAP
   ADJUSTMENT
+  /// A manual increase with a mandatory reason: the only way to correct stock
+  /// upwards when no purchase, return or opening balance exists to explain it.
+  ADJUSTMENT_IN
 }
 
 enum CustodyStatus {
