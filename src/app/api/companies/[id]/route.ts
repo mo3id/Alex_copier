@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canActOnCompany } from "@/lib/company-scope";
 import { isValidEmail } from "@/lib/validators";
@@ -195,7 +196,7 @@ async function DELETE__raw(
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       if (customersLedgerCount > 0) {
         await tx.customerLedger.deleteMany({ where: { companyId: id } });
       }

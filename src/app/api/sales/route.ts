@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { displayOrderReference } from "@/lib/order-reference";
 import { postJournalEntry, resolveAccountId, type JournalLine, AccountingError } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
-import { claimAudit, recordAudit } from "@/lib/audit";
+import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote } from "@/lib/customer-credit";
@@ -342,7 +342,7 @@ async function POST__raw(request: Request) {
     // log row and a commit always has one.
     claimAudit("SalesOrder");
 
-    const salesOrder = await prisma.$transaction(async (tx) => {
+    const salesOrder = await auditTransaction(async (tx) => {
       // The negative-stock policy is read here, inside the transaction that
       // moves the stock, and the client's confirmation flag is honoured only
       // against it — a browser cannot opt the company in on its own.

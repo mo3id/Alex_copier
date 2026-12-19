@@ -2,7 +2,7 @@ import { deletePayrollRunJournal } from "@/lib/hr-payroll-journal";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { claimAudit, recordAudit } from "@/lib/audit";
+import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -195,7 +195,7 @@ async function DELETE__raw(
     });
     claimAudit("PayrollRun");
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       await recordAudit(tx, { entity: "PayrollRun", entityId: id, action: "DELETE", before: runBefore });
       await tx.payrollItemComponent.deleteMany({ where: { PayrollItem: { payrollRunId: id } } });
       await tx.payrollItem.deleteMany({ where: { payrollRunId: id } });

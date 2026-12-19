@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
   allocationFor,
@@ -76,7 +77,7 @@ async function POST__raw(
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
     const method = typeof paymentMethod === "string" ? paymentMethod.trim() : "CASH";
 
-    const payment = await prisma.$transaction(async (tx) => {
+    const payment = await auditTransaction(async (tx) => {
       let resolvedTreasuryId: string | null =
         typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
 

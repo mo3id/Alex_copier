@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { isCompanyResetEnabled, isConfirmationValid } from "@/lib/data-reset";
 
@@ -116,7 +117,7 @@ async function POST__raw(
 
     const before = await preview(id);
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
 
       // Vouchers first: they point at the documents below.
       await tx.treasuryTransactionAudit.deleteMany({ where: { companyId: id } });

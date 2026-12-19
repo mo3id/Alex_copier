@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { isGroupLevelRole } from "@/lib/company-scope";
 import { ROLES } from "@/lib/permissions";
@@ -92,7 +93,7 @@ async function DELETE__raw(
     if (target.role === "ENGINEER") {
       const engineerId = target.engineer?.id;
       if (engineerId) {
-        const hasLinkedRecords = await prisma.$transaction(async (tx) => {
+        const hasLinkedRecords = await auditTransaction(async (tx) => {
           const [assignments, visits, settlements, custody, salaries, warranties] = await Promise.all([
             tx.serviceRequest.count({ where: { engineerId } }),
             tx.visit.count({ where: { engineerId } }),
@@ -114,7 +115,7 @@ async function DELETE__raw(
       }
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       const engineerProfile = await tx.engineer.findUnique({ where: { userId: id } });
 
       if (engineerProfile) {
@@ -371,7 +372,7 @@ async function PUT__raw(
     const newActive = (data.isActive as boolean | undefined) ?? target.isActive;
     const roleChanged = "role" in data && data.role !== target.role;
 
-    const user = await prisma.$transaction(async (tx) => {
+    const user = await auditTransaction(async (tx) => {
       const updated = await tx.user.update({
         where: { id },
         data,

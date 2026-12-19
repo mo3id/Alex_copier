@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, reverseTreasuryTransaction, TreasuryError } from "@/lib/treasury";
@@ -135,7 +136,7 @@ async function PUT__raw(
       }
     }
 
-    const contract = await prisma.$transaction(async (tx) => {
+    const contract = await auditTransaction(async (tx) => {
       const original = await tx.contract.findUnique({ where: { id }, select: { id: true, companyId: true, contractType: true, contractNumber: true, amountPaid: true, value: true, status: true } });
       if (!original) throw Object.assign(new Error("Contract not found"), { code: "P2025" });
       const requestedPaid = amountPaid === undefined ? Number(original.amountPaid) : Number(amountPaid);
@@ -229,7 +230,7 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       const original = await tx.contract.findUnique({ where: { id }, select: { contractNumber: true } });
       if (!original) throw Object.assign(new Error("Contract not found"), { code: "P2025" });
       const receipts = await tx.treasuryTransaction.findMany({

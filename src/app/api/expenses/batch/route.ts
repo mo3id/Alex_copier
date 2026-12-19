@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { TreasuryError, ensureDefaultTreasury, postTreasuryTransaction, validateTreasuryForCompany } from "@/lib/treasury";
@@ -104,7 +105,7 @@ async function POST__raw(request: Request) {
     }
 
     // Every expense is paid out of a treasury: the chosen one, else the company default.
-    const created = await prisma.$transaction(async (tx) => {
+    const created = await auditTransaction(async (tx) => {
       let treasuryId = await validateTreasuryForCompany(tx, requestedTreasuryId, companyId);
       if (!treasuryId) treasuryId = (await ensureDefaultTreasury(tx, companyId)).id;
       const rows = [];

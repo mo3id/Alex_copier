@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 
 async function PUT__raw(
@@ -46,7 +47,7 @@ async function PUT__raw(
     // Same rule on edit: one main warehouse per company, so promoting this one
     // demotes the company's previous main instead of standing beside it.
     const targetCompanyId = (data.companyId as string | undefined) ?? existing.companyId;
-    const warehouse = await prisma.$transaction(async (tx) => {
+    const warehouse = await auditTransaction(async (tx) => {
       if (data.isMain === true) {
         await tx.warehouse.updateMany({
           where: { companyId: targetCompanyId, isMain: true, id: { not: id } },

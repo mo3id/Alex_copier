@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { currentAuditActor, markExplicitAudit } from "@/lib/audit-context";
+import { currentAuditActor, markExplicitAudit, withAuditTx } from "@/lib/audit-context";
+import { prisma } from "@/lib/prisma";
 
 /**
  * The audit log for money paths.
@@ -41,6 +42,41 @@ export interface AuditEntry {
   action: "CREATE" | "UPDATE" | "DELETE";
   before?: unknown;
   after?: unknown;
+  /** The company the change belongs to, when the row itself does not carry one. */
+  companyId?: string | null;
+}
+
+/**
+ * The company a change belongs to.
+ *
+ * The actor is often a group-level manager with no company of their own, so the
+ * row is asked first: a row that carries companyId names its company directly.
+ * Only when neither the row nor an explicit value answers does the actor's own
+ * company apply.
+ */
+export function resolveAuditCompanyId(...sources: Array<unknown>): string | null {
+  for (const source of sources) {
+    if (typeof source === "string" && source) return source;
+    if (source && typeof source === "object") {
+      const value = (source as { companyId?: unknown }).companyId;
+      if (typeof value === "string" && value) return value;
+    }
+  }
+  return currentAuditActor()?.companyId ?? null;
+}
+
+/**
+ * Runs a transaction with its audit rows inside it.
+ *
+ * Every write the callback makes logs through the same transaction, so a
+ * rollback takes the log row with it: the log can never claim a change that did
+ * not happen.
+ */
+export function auditTransaction<T>(
+  fn: (tx: AuditTx) => Promise<T>,
+  options?: { maxWait?: number; timeout?: number },
+): Promise<T> {
+  return auditTransaction((tx) => withAuditTx(tx, () => fn(tx)), options);
 }
 
 /** Marks the entity as logged by the caller for the rest of this request. */
@@ -59,7 +95,7 @@ export async function recordAudit(tx: AuditTx, entry: AuditEntry): Promise<void>
       actorId: actor?.id ?? null,
       actorName: actor?.name ?? null,
       actorRole: actor?.role ?? null,
-      companyId: actor?.companyId ?? null,
+      companyId: entry.companyId ?? resolveAuditCompanyId(entry.after, entry.before),
       entity: entry.entity,
       entityId: entry.entityId ?? null,
       action: entry.action,

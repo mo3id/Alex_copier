@@ -9,6 +9,7 @@ import {
 } from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import {
   applyCustomerPaymentDelta,
@@ -243,7 +244,7 @@ async function PUT__raw(
           : null;
     const linkedOrderId = linkedOrderIdFromNotes(payment.notes);
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await auditTransaction(async (tx) => {
       const record = await tx.customerPayment.update({
         where: { id: paymentId },
         data: {
@@ -379,7 +380,7 @@ async function DELETE__raw(
       select: { id: true, companyId: true },
     });
     if (voucher) {
-      await prisma.$transaction(async (tx) => {
+      await auditTransaction(async (tx) => {
         const reversal = await reverseTreasuryTransaction(tx, voucher.id, actor.id, reason);
         // The reason lands in the audit trail next to the voucher it cancelled,
         // so the money movement and the "why" are read in the same place.
@@ -419,7 +420,7 @@ async function DELETE__raw(
       return NextResponse.json({ message: "تم الحذف" });
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       await tx.customerPayment.delete({ where: { id: paymentId } });
 
       await tx.approvalLog.create({

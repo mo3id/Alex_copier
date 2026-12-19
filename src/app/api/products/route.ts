@@ -2,6 +2,7 @@ import { parseMinStock } from "@/lib/stock-level";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { duplicateProductMessage, findProductWithSameName } from "@/lib/product-uniqueness";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
@@ -152,7 +153,7 @@ async function POST__raw(request: Request) {
       return numeric;
     })();
 
-    const product = await prisma.$transaction(async (tx) => {
+    const product = await auditTransaction(async (tx) => {
       const created = await tx.product.create({
         data: {
           name,

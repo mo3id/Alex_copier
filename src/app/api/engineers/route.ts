@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
@@ -141,7 +142,7 @@ async function POST__raw(request: Request) {
 
     // Engineer + account are created atomically so no engineer ever exists
     // without a login.
-    const engineer = await prisma.$transaction(async (tx) => {
+    const engineer = await auditTransaction(async (tx) => {
       let linkedId = userId;
       if (createAccount) {
         const account = await tx.user.create({

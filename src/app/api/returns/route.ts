@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
@@ -227,7 +228,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     }
   }
 
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await auditTransaction(async (tx) => {
     const rows: { id: string }[] = [];
     for (const item of normalized) {
       const invoiceItem = invoiceItemMap?.get(item.productId);
@@ -479,7 +480,7 @@ async function POST__raw(request: Request) {
       const unitPrice = returnedValue ? returnedValue.unitPrice : salesItem.unitPrice;
       const total = returnedValue ? returnedValue.total : Number((normalizedQty * unitPrice).toFixed(2));
 
-      const returnRecord = await prisma.$transaction(async (tx) => {
+      const returnRecord = await auditTransaction(async (tx) => {
         const returnNumber = await nextDocumentNumber(tx, "RETURN");
         return tx.returnTransaction.create({
           data: {
@@ -607,7 +608,7 @@ async function POST__raw(request: Request) {
       const unitPrice = purchaseItem.unitPrice;
       const total = Number((normalizedQty * unitPrice).toFixed(2));
 
-      const returnRecord = await prisma.$transaction(async (tx) => {
+      const returnRecord = await auditTransaction(async (tx) => {
         const returnNumber = await nextDocumentNumber(tx, "RETURN");
         return tx.returnTransaction.create({
           data: {

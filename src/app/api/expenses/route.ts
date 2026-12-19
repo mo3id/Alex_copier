@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
@@ -94,7 +95,7 @@ async function POST__raw(request: Request) {
       }
     }
 
-    const expense = await prisma.$transaction(async (tx) => {
+    const expense = await auditTransaction(async (tx) => {
       let resolvedTreasuryId: string | null =
         typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
 

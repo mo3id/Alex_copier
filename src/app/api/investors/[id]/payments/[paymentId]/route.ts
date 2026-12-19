@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany } from "@/lib/company-scope";
 import {
@@ -118,7 +119,7 @@ async function PUT__raw(
       return existing.description;
     })();
 
-    const updated = await prisma.$transaction(
+    const updated = await auditTransaction(
       async (tx) => {
         const nextTreasuryId =
           typeof treasuryId === "string" && treasuryId
@@ -195,7 +196,7 @@ async function DELETE__raw(
       );
     }
 
-    const reversal = await prisma.$transaction(
+    const reversal = await auditTransaction(
       (tx) => reverseTreasuryTransaction(tx, existing.id, actor.id, "حذف دفعة مستثمر"),
       { timeout: 20000 },
     );

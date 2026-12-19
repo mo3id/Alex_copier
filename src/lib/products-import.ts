@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import-schemas";
 import { normalizeProductName } from "@/lib/product-uniqueness";
 
@@ -139,7 +140,7 @@ export async function importProductsCsv(
     };
   });
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       // Batched inserts: one round trip per chunk instead of one per row. A
       // full catalogue is a few hundred rows, which overruns the default 5s

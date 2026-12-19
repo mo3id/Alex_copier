@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
 
@@ -129,7 +130,7 @@ async function POST__raw(request: Request) {
   const written: string[] = [];
   for (const item of postable) {
     try {
-      await prisma.$transaction(async (tx) => {
+      await auditTransaction(async (tx) => {
         if (item.kind === "sale") {
           const sale = sales.find((s) => s.id === item.id)!;
           const tax = Math.round(sale.total * (sale.taxRate || 0) / (100 + (sale.taxRate || 0)) * 100) / 100;

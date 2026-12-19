@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { denyUnlessSelfEngineer } from "@/lib/engineer-scope";
 import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
@@ -159,7 +160,7 @@ async function DELETE__raw(
     }
     const { id } = await params;
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await auditTransaction(async (tx) => {
       const engineer = await tx.engineer.findUnique({
         where: { id },
         select: {

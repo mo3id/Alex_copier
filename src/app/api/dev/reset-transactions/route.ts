@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { isDataResetEnabled } from "@/lib/data-reset";
 
@@ -29,7 +30,7 @@ async function POST__raw() {
       return authFailure(authed);
     }
 
-    const counts = await prisma.$transaction(async (tx) => {
+    const counts = await auditTransaction(async (tx) => {
       // Returns first (they reference sales orders, no cascade on those FKs).
       const returns = await tx.returnTransaction.deleteMany({});
       const settlements = await tx.settlement.deleteMany({});

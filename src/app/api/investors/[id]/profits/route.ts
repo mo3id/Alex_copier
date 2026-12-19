@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 
 
@@ -40,7 +41,7 @@ async function POST__raw(
 
     const notes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null;
 
-    const distribution = await prisma.$transaction(async (tx) => {
+    const distribution = await auditTransaction(async (tx) => {
       const cycle = await tx.investorDistributionCycle.create({
         data: {
           cycleDate,

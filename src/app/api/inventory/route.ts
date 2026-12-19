@@ -1,7 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { claimAudit, recordAudit } from "@/lib/audit";
+import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -230,7 +230,7 @@ async function POST__raw(request: Request) {
     }
     claimAudit("StockMovement");
 
-    const movement = await prisma.$transaction(async (tx) => {
+    const movement = await auditTransaction(async (tx) => {
       const existing = await tx.warehouseInventory.findUnique({
         where: { warehouseId_productId: { warehouseId, productId } },
       });

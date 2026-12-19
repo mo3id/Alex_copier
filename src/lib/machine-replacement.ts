@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { findOrCreateMainWarehouse, type InventoryTx } from "@/lib/stock-movement-helper";
 import type { PrismaTx } from "@/lib/treasury";
 
@@ -175,7 +176,7 @@ export async function replaceMachine(
   // duplicate product row.
   const productName = buildProductName(oldMachine);
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const warehouse = await findOrCreateMainWarehouse(tx, companyId);
 

@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { zeroOwnershipWarning } from "@/lib/investor-warnings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
@@ -130,7 +131,7 @@ async function POST__raw(request: Request) {
     if (monthlyProfit > 0 && !(ownershipPct && ownershipPct > 0)) {
       return NextResponse.json({ error: "لازم تحدد نسبة ملكية أكبر من صفر لاحتساب الأرباح الشهرية", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
     }
-    const investor = await prisma.$transaction(async (tx) => {
+    const investor = await auditTransaction(async (tx) => {
       const created = await tx.investor.create({
         data: {
           name: body.name.trim(),

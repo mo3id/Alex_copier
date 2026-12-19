@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { authFailure } from "@/lib/api-errors";
 import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
@@ -346,7 +347,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await auditTransaction(async (tx) => {
       // A reversed posting is history, not a live one: the company can post
       // again after its entry has been reversed, and only then.
       const [postedEntries, reversedEntries] = await Promise.all([

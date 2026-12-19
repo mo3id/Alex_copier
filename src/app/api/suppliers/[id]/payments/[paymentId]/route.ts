@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 
@@ -87,7 +88,7 @@ async function PUT__raw(
       }
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await auditTransaction(async (tx) => {
       const record = await tx.supplierPayment.update({
         where: { id: paymentId },
         data: {
@@ -156,7 +157,7 @@ async function DELETE__raw(
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       await tx.supplierPayment.delete({ where: { id: paymentId } });
 
       if (payment.purchaseOrderId) {

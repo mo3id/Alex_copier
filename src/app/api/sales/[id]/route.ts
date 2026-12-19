@@ -4,7 +4,7 @@ import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { claimAudit, recordAudit } from "@/lib/audit";
+import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere } from "@/lib/customer-credit";
@@ -238,7 +238,7 @@ async function PUT__raw(
 
     claimAudit("SalesOrder");
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await auditTransaction(async (tx) => {
       // 1) Reverse stock from the ORIGINAL order using recorded movements
       const stockMovements = await tx.stockMovement.findMany({ where: { referenceId: id } });
       for (const movement of stockMovements) {
@@ -610,7 +610,7 @@ async function DELETE__raw(
 
     claimAudit("SalesOrder");
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       // Reverse the customer debt this invoice created (unpaid + consumed
       // under-account credit). The trade-in value covered part of the invoice
       // at creation, so it must not be reversed here.

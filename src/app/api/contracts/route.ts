@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ContractType } from "@/generated/prisma/enums";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -294,7 +295,7 @@ async function POST__raw(request: Request) {
     }
 
     try {
-      const contract = await prisma.$transaction(async (tx) => {
+      const contract = await auditTransaction(async (tx) => {
       const contractNumber = await nextContractNumber(tx as never);
       const created = await tx.contract.create({
         data: {

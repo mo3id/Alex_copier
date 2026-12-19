@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifySettlementVerified } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
@@ -76,7 +77,7 @@ async function PUT__raw(
       if (!["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"].includes((actor as { role?: string }).role ?? "")) {
         return NextResponse.json({ error: "لا تملك صلاحية الترحيل للخزينة", code: "FORBIDDEN" }, { status: 403 });
       }
-      const posted = await prisma.$transaction(async (tx) => {
+      const posted = await auditTransaction(async (tx) => {
         const already = await tx.treasuryTransaction.findUnique({ where: { settlementId: id }, select: { id: true } });
         if (already) return null;
         const targetTreasuryId =
@@ -127,7 +128,7 @@ async function PUT__raw(
       // running balances, which takes longer than Prisma's five-second default
       // and used to surface as «حدث خطأ غير متوقع». The work is still one
       // transaction; it just gets the time it needs.
-      const reverted = await prisma.$transaction(async (tx) => {
+      const reverted = await auditTransaction(async (tx) => {
         if (existing.customerId && Number.isFinite(amount) && amount > 0) {
           const effect = existing.direction === "SUBTRACTION" ? amount : -amount;
           const reversal = -effect;
@@ -223,7 +224,7 @@ async function PUT__raw(
 
     const verifyingNow = body.status === "VERIFIED" && existing.status !== "VERIFIED";
 
-    const settlement = await prisma.$transaction(async (tx) => {
+    const settlement = await auditTransaction(async (tx) => {
       const updated = await tx.settlement.update({
         where: { id },
         data,
@@ -327,7 +328,7 @@ async function DELETE__raw(
     // happen before calling this; nothing is destroyed silently.
     if (existing.status === "VERIFIED") {
       const amount = Number(existing.amount);
-      await prisma.$transaction(async (tx) => {
+      await auditTransaction(async (tx) => {
         if (existing.customerId && Number.isFinite(amount) && amount > 0) {
           const effect = existing.direction === "SUBTRACTION" ? amount : -amount;
           const reversal = -effect;

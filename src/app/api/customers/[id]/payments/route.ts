@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import {
@@ -121,7 +122,7 @@ async function POST__raw(
     const newRemaining = customer.remainingDebt - paymentAmount;
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
 
-    const payment = await prisma.$transaction(async (tx) => {
+    const payment = await auditTransaction(async (tx) => {
       // 1. Auto-distribute the payment across the customer's outstanding orders
       //    (FIFO by date). This updates each order's paidAmount + paymentStatus
       //    so every owning company's financial report reflects it immediately.

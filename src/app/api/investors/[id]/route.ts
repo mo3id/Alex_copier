@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { zeroOwnershipWarning } from "@/lib/investor-warnings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction, voucherEffectCompanyId, writeTreasuryAudit } from "@/lib/treasury";
@@ -192,7 +193,7 @@ async function PUT__raw(
     // through the treasury, so the caller can record it without a receipt.
     const postCapitalReceipt = body.postCapitalReceipt !== false;
 
-    const investor = await prisma.$transaction(async (tx) => {
+    const investor = await auditTransaction(async (tx) => {
       const nextCapital = Number(data.investedAmount ?? currentInvestor.investedAmount);
       const additionalCapital = Number((nextCapital - Number(currentInvestor.investedAmount)).toFixed(2));
       if (additionalCapital > 0 && postCapitalReceipt) {
@@ -314,7 +315,7 @@ async function DELETE__raw(
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       for (const movement of postedMovements) {
         const reversal = await reverseTreasuryTransaction(tx, movement.id, actor.id, reason);
         await writeTreasuryAudit(tx, {

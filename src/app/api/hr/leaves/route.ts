@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyLeaveRequested, notifyLeaveReviewed } from "@/lib/hr/hr-notifications";
 import { Prisma } from "@/generated/prisma/client";
@@ -323,7 +324,7 @@ async function DELETE__raw(request: Request) {
             : leave.category === "EMERGENCY"
               ? "emergencyLeaveBalance"
               : null;
-      await prisma.$transaction(async (tx) => {
+      await auditTransaction(async (tx) => {
         if (balanceField) {
           await tx.employee.update({
             where: { id: leave.employeeId },

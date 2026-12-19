@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
-import { claimAudit, recordAudit } from "@/lib/audit";
+import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
   canActInTreasuryCompany,
@@ -423,7 +423,7 @@ async function POST__raw(request: Request) {
         );
       }
 
-      const result = await prisma.$transaction(
+      const result = await auditTransaction(
         (tx) =>
           postTreasuryTransfer(tx, {
             companyId,
@@ -515,7 +515,7 @@ async function POST__raw(request: Request) {
       }
     }
 
-    const created = await prisma.$transaction(
+    const created = await auditTransaction(
       async (tx) => {
         // The voucher is logged inside the transaction that posts it.
         claimAudit("TreasuryTransaction");
