@@ -52,6 +52,7 @@ export async function buildCustomerStatement(
   customerId: string,
   options: StatementOptions = {},
 ): Promise<CustomerStatement | null> {
+  const isEn = options.locale === "en";
   const customer = await prisma.customer.findUnique({
     where: { id: customerId },
     select: { id: true, name: true, companyName: true, phone: true, totalDebt: true, remainingDebt: true },
@@ -160,7 +161,7 @@ export async function buildCustomerStatement(
         type: "CASH_RECEIPT",
         date: o.createdAt.toISOString(),
         ref: displayOrderReference(o.id, "SO"),
-        description: "تحصيل نقدي مع الفاتورة",
+        description: isEn ? "Cash collected with the invoice" : "تحصيل نقدي مع الفاتورة",
         debit: 0,
         credit: o.total,
         amount: -o.total,
@@ -181,7 +182,7 @@ export async function buildCustomerStatement(
         type: "TRADE_IN",
         date: o.createdAt.toISOString(),
         ref: o.id,
-        description: "قيمة استبدال",
+        description: isEn ? "Trade-in value" : "قيمة استبدال",
         debit: cash ? tradeIn : 0,
         credit: tradeIn,
         amount: cash ? 0 : -tradeIn,
@@ -229,7 +230,7 @@ export async function buildCustomerStatement(
   for (const s of settlements) {
     // ADDITION = money collected from the customer (reduces debt) => credit,
     // SUBTRACTION = money given to the customer (increases debt) => debit.
-    const statusNote = s.status === "INITIAL" ? " (غير معتمدة)" : "";
+    const statusNote = s.status === "INITIAL" ? (isEn ? " (not verified)" : " (غير معتمدة)") : "";
     const subtract = s.direction === "SUBTRACTION";
     moves.push({
       id: s.id,
@@ -264,7 +265,7 @@ export async function buildCustomerStatement(
       type: "SETTLEMENT",
       date: when.toISOString(),
       ref: t.voucherNumber,
-      description: `صرف نقدية من الخزينة: ${t.description}`,
+      description: isEn ? `Cash paid from the treasury: ${t.description}` : `صرف نقدية من الخزينة: ${t.description}`,
       debit: t.amount,
       credit: 0,
       amount: t.amount,

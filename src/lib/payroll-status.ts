@@ -1,12 +1,18 @@
-/** Shared Arabic status label for payroll screens and printed sheets. */
-export function payrollStatusLabel(status: string): string {
+/**
+ * Payroll status label, in the language the user is reading.
+ *
+ * The status is shown on the payroll screens and printed on the sheet, so it
+ * comes from the dictionary like every other label instead of a second copy of
+ * the Arabic text here.
+ */
+export function payrollStatusLabel(t: (key: string) => string, status: string): string {
   const map: Record<string, string> = {
-    DRAFT: "مسودة",
-    CALCULATED: "محسوب وجاهز للقفل",
-    APPROVED: "معتمد",
-    LOCKED: "مقفل",
+    DRAFT: "payrollStatus.draft",
+    CALCULATED: "payrollStatus.calculated",
+    APPROVED: "payrollStatus.approved",
+    LOCKED: "payrollStatus.locked",
   };
-  return map[status] || status || "-";
+  return map[status] ? t(map[status]) : status || "-";
 }
 
 /** The lock service only accepts a calculated run, so only that state shows the button. */

@@ -7,7 +7,7 @@ import { useToast } from "@/components/UIProvider";
 import { printHtmlDocument } from "@/lib/print-document";
 import { esc as escapeHtml } from "@/lib/html-escape";
 import { UNASSIGNED_PART_KEY, type CustomerStatement, type StatementPart } from "@/lib/statement-parts";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { useI18n, type TFn } from "@/i18n/context";
 
 const TYPE_AR = (t: TFn): Record<string, string> => ({
@@ -19,7 +19,6 @@ const TYPE_AR = (t: TFn): Record<string, string> => ({
   SETTLEMENT: t("ui.settlement"),
 });
 
-const money = (n: number) => formatNumberAr(n, { maximumFractionDigits: 2 });
 const dateText = (v: string) => new Date(v).toLocaleDateString("en-GB", { timeZone: "Africa/Cairo" });
 
 const partLabel = (part: StatementPart, t: TFn) =>
@@ -32,8 +31,10 @@ interface Props {
 }
 
 export default function CustomerStatementModal({ customerId, customerName, onClose }: Props) {
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
   const [data, setData] = useState<CustomerStatement | null>(null);
+  /** Amounts follow the interface language, on screen and on the printed statement. */
+  const money = (n: number) => formatNumberByLocale(n, locale, { maximumFractionDigits: 2 });
   const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
   const [error, setError] = useState("");
   const { error: toastError } = useToast();
@@ -65,7 +66,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
     return () => {
       cancelled = true;
     };
-  }, [customerId, selected]);
+  }, [customerId, selected, locale, t]);
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -132,13 +133,20 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
   const print = () => {
     if (!data) return;
     const scope = selected.length > 0 ? ` — ${selectionLabel()}` : "";
+    // The printed statement follows the interface language: direction, font,
+    // alignment and figures, so an English print never comes out laid out as
+    // an Arabic document.
+    const printLang = locale === "en" ? "en" : "ar";
+    const printDir = printLang === "en" ? "ltr" : "rtl";
+    const printFont = printLang === "en" ? '"Segoe UI",Arial,Tahoma,sans-serif' : "Tahoma,Arial,sans-serif";
+    const printAlign = printLang === "en" ? "left" : "right";
     const body = data.rows
       .map(
         (r) =>
           `<tr><td>${escapeHtml(dateText(r.date))}</td><td>${escapeHtml(TYPE_AR(t)[r.type] ?? r.type)}</td><td>${escapeHtml(r.ref ?? "")}</td><td>${escapeHtml(r.description ?? "")}</td><td>${r.debit > 0 ? money(r.debit) : "—"}</td><td>${r.credit > 0 ? money(r.credit) : "—"}</td><td>${money(r.balance)}</td></tr>`,
       )
       .join("");
-    const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف حساب ${escapeHtml(customerName)}</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccc;padding:6px;text-align:right}th{background:#f3f4f6}h1{font-size:20px}</style></head><body><h1>كشف حساب: ${escapeHtml(customerName)}${escapeHtml(scope)}</h1><p>إجمالي الفواتير: ${money(data.totalBilled)} | المسدد: ${money(data.totalPaid)} | الصافي: ${money(data.closingBalance)}</p>${data.cardDifference !== 0 ? `<p style="color:#92400e">فرق بين الكشف ورصيد بطاقة العميل: ${money(Math.abs(data.cardDifference))}</p>` : ""}<table><thead><tr><th>التاريخ</th><th>النوع</th><th>الرقم</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
+    const html = `<!doctype html><html dir="${printDir}" lang="${printLang}"><head><meta charset="utf-8"><title>${escapeHtml(t("ui.statementP1", { p1: customerName }))}</title><style>body{font-family:${printFont};padding:24px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccc;padding:6px;text-align:${printAlign}}th{background:#f3f4f6}h1{font-size:20px}</style></head><body><h1>${escapeHtml(t("print.statementHeading"))} ${escapeHtml(customerName)}${escapeHtml(scope)}</h1><p>${escapeHtml(t("print.statementTotals", { p1: money(data.totalBilled), p2: money(data.totalPaid), p3: money(data.closingBalance) }))}</p>${data.cardDifference !== 0 ? `<p style="color:#92400e">${escapeHtml(t("print.statementCardDifference", { p1: money(Math.abs(data.cardDifference)) }))}</p>` : ""}<table><thead><tr><th>${escapeHtml(t("ui.date"))}</th><th>${escapeHtml(t("ui.type"))}</th><th>${escapeHtml(t("ui.number"))}</th><th>${escapeHtml(t("ui.description"))}</th><th>${escapeHtml(t("ui.debit"))}</th><th>${escapeHtml(t("ui.credit_3"))}</th><th>${escapeHtml(t("ui.balance"))}</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
     // One print path for every statement and invoice: a hidden frame that is
     // removed after printing, so no empty tab is left behind.
     void printHtmlDocument(html, t("ui.statementP1", { p1: customerName })).catch(() => toastError(t("ui.couldNotOpenThePrint")));
@@ -146,7 +154,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" onClick={onClose}>
-      <div dir="rtl" className="max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div dir={dir} className="max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-200 p-4">
           <h2 className="text-lg font-bold text-slate-900">{t("ui.statementP1_2", { p1: customerName })}</h2>
           <div className="flex items-center gap-2">
@@ -237,7 +245,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                       : t("ui.theCardSaysTheyOwe")}
                   </div>
                 )}
-                <Stat label={t("ui.numberOfMovements")} value={formatNumberAr(data.rows.length)} tone="text-slate-700" />
+                <Stat label={t("ui.numberOfMovements")} value={formatNumberByLocale(data.rows.length, locale, { maximumFractionDigits: 0 })} tone="text-slate-700" />
               </div>
               {companyParts.length > 1 && (
                 <div className="mx-4 mb-3 rounded-xl border border-slate-200">

@@ -1,5 +1,6 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
@@ -65,7 +66,11 @@ async function GET__raw(
       }
     }
 
-    const statement = await buildCustomerStatement(id, { companyIds });
+    // The statement is read in the language the user is browsing in, which the
+    // provider keeps in a cookie so the server can see it.
+    const store = await cookies();
+    const locale = store.get("locale")?.value === "en" ? "en" : "ar";
+    const statement = await buildCustomerStatement(id, { companyIds, locale });
     if (!statement) {
       return NextResponse.json({ error: "العميل غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }

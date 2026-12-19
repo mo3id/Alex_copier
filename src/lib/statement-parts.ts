@@ -74,6 +74,12 @@ export interface StatementOptions {
    * company. An empty list (or omitting the option) means the whole account.
    */
   companyIds?: (string | null)[];
+  /**
+   * The language the statement is read in. It decides the few row descriptions
+   * the server writes itself, so an English statement does not carry Arabic
+   * lines in the middle of it.
+   */
+  locale?: "ar" | "en";
 }
 
 export const UNASSIGNED_PART_KEY = "__unassigned__";
