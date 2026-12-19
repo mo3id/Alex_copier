@@ -148,7 +148,7 @@ export default function Dashboard() {
 
   if (failed && !data) {
     return (
-      <div dir="rtl" className="text-center py-16">
+      <div dir={locale === "en" ? "ltr" : "rtl"} className="text-center py-16">
         <p className="text-red-600 mb-4">{t("common.error")}</p>
         <button
           onClick={() => {
@@ -165,7 +165,7 @@ export default function Dashboard() {
 
   if (!data) {
     return (
-      <div dir="rtl" className="min-h-[60vh] flex items-center justify-center">
+      <div dir={locale === "en" ? "ltr" : "rtl"} className="min-h-[60vh] flex items-center justify-center">
         <PrinterLoader label={t("dashboard.loadingDashboard")} />
       </div>
     );
@@ -235,7 +235,7 @@ export default function Dashboard() {
     ];
 
     return (
-      <div dir="rtl">
+      <div dir={locale === "en" ? "ltr" : "rtl"}>
         {header}
         {failureBanner}
         <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -328,7 +328,7 @@ export default function Dashboard() {
   const showCompanyColumn = (management.companies?.length ?? 0) > 1 && management.companyId === null;
 
   return (
-    <div dir="rtl">
+    <div dir={locale === "en" ? "ltr" : "rtl"}>
       {header}
       {failureBanner}
 
