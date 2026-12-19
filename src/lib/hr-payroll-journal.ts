@@ -1,5 +1,6 @@
 import { postJournalEntry, AccountingError } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
+import { auditEntryDeletion } from "@/lib/audit";
 
 export const PAYROLL_JE_REF = "PAYROLL_RUN";
 
@@ -63,5 +64,6 @@ export async function postPayrollRunJournal(
 
 /** Deleting a payroll run removes its entry. */
 export async function deletePayrollRunJournal(tx: PrismaTx, runId: string): Promise<void> {
+  await auditEntryDeletion(tx, { referenceType: PAYROLL_JE_REF, referenceId: runId }, "حذف قيد كشف رواتب");
   await tx.journalEntry.deleteMany({ where: { referenceType: PAYROLL_JE_REF, referenceId: runId } });
 }

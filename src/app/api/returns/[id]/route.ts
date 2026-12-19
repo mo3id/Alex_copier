@@ -215,7 +215,15 @@ async function PUT__raw(
       }
 
       if (status === "REJECTED" && existing.status === "APPROVED") {
+        claimAudit("ReturnTransaction");
         await prisma.$transaction(async (tx) => {
+          await recordAudit(tx, {
+            entity: "ReturnTransaction",
+            entityId: id,
+            action: "UPDATE",
+            before: existing,
+            after: { status: "REVERSED", note: "إلغاء مرتجع معتمد" },
+          });
           // Claim the transition inside the same transaction as the effects:
           // if anything below fails nothing is applied, and a second click sees
           // REVERSED already and cannot apply the stock/balance effects twice.
@@ -315,7 +323,15 @@ async function PUT__raw(
         if (isSimpleReturn(existing)) {
           if (!warehouse) throw new Error("NO_WAREHOUSE");
           approvedWarehouseId = warehouse.id;
+          claimAudit("ReturnTransaction");
           await prisma.$transaction(async (tx) => {
+            await recordAudit(tx, {
+              entity: "ReturnTransaction",
+              entityId: id,
+              action: "UPDATE",
+              before: existing,
+              after: { status: "APPROVED", note: "اعتماد مرتجع بسيط" },
+            });
             await claimPendingApproval(tx, id);
             await postSimpleReturnEffects(
               tx,
@@ -325,7 +341,15 @@ async function PUT__raw(
             );
           });
         } else if (warehouse && existing.type === "SALE_RETURN") {
+          claimAudit("ReturnTransaction");
           await prisma.$transaction(async (tx) => {
+            await recordAudit(tx, {
+              entity: "ReturnTransaction",
+              entityId: id,
+              action: "UPDATE",
+              before: existing,
+              after: { status: "APPROVED", note: "اعتماد مرتجع" },
+            });
             await claimPendingApproval(tx, id);
             await tx.warehouseInventory.upsert({
               where: { warehouseId_productId: { warehouseId: warehouse.id, productId: existing.productId } },
@@ -450,7 +474,15 @@ async function PUT__raw(
         }
 
         if (warehouse && existing.type === "PURCHASE_RETURN") {
+          claimAudit("ReturnTransaction");
           await prisma.$transaction(async (tx) => {
+            await recordAudit(tx, {
+              entity: "ReturnTransaction",
+              entityId: id,
+              action: "UPDATE",
+              before: existing,
+              after: { status: "APPROVED", note: "اعتماد مرتجع" },
+            });
             await claimPendingApproval(tx, id);
             const inv = await tx.warehouseInventory.findUnique({
               where: { warehouseId_productId: { warehouseId: warehouse.id, productId: existing.productId } },
