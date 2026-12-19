@@ -20,8 +20,24 @@ export interface AuditActor {
 
 const storage = new AsyncLocalStorage<AuditActor>();
 
+/**
+ * Runs a whole request inside its own store.
+ *
+ * The actor is only known after the guard runs, which is deeper in the call
+ * stack than the handler. An empty store created here is mutated by the guard,
+ * so every write the handler makes afterwards — at any depth — sees the actor.
+ */
+export function runWithAuditStore<T>(fn: () => Promise<T> | T): Promise<T> | T {
+  return storage.run({}, fn);
+}
+
 /** Set the actor for the rest of the current request. */
 export function setAuditActor(actor: AuditActor): void {
+  const store = storage.getStore();
+  if (store) {
+    Object.assign(store, actor);
+    return;
+  }
   storage.enterWith(actor);
 }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getErrorDefinition } from "./error-catalog";
+import { runWithAuditStore } from "./audit-context";
 import { errorMessage } from "./prisma-errors";
 
 /**
@@ -188,7 +189,9 @@ export function withApiErrors<Args extends unknown[]>(
 ): (...args: Args) => Promise<Response> {
   return async (...args: Args) => {
     try {
-      return await handler(...args);
+      // Every API request runs inside an audit store, so the guard can stamp the
+      // actor and every write below it is attributed without threading it down.
+      return await runWithAuditStore(() => handler(...args));
     } catch (error) {
       let body = normalizeError(error);
       const first = args[0] as { url?: string; method?: string } | undefined;
