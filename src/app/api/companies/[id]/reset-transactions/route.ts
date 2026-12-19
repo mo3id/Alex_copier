@@ -25,7 +25,8 @@ async function preview(companyId: string) {
     salesOrders, purchaseOrders, purchaseInvoices, settlements, expenses, returns,
     journalEntries, treasuryTransactions, customerPayments, supplierPayments,
     stockMovements, stockRows, advances, loans, payrollRuns, payrollItems,
-    investorCycles, workshopTransactions,
+    investorCycles, workshopTransactions, workshopBooks,
+    supplierBalances, accountBalances,
   ] = await Promise.all([
     prisma.salesOrder.count({ where: { companyId } }),
     prisma.purchaseOrder.count({ where: { companyId } }),
@@ -45,6 +46,9 @@ async function preview(companyId: string) {
     prisma.payrollItem.count({ where: { PayrollRun: { companyId } } }),
     prisma.investorDistributionCycle.count({ where: { companyId } }),
     prisma.workshopTransaction.count({ where: { companyId } }),
+    prisma.workshopDailyBook.count({ where: { companyId } }),
+    prisma.supplierLedger.count({ where: { companyId, balance: { not: 0 } } }),
+    prisma.account.count({ where: { companyId, balance: { not: 0 } } }),
   ]);
 
   const [customers, suppliers, employees, products, investors, treasuries, warehouses, accounts, users] = await Promise.all([
@@ -64,7 +68,8 @@ async function preview(companyId: string) {
       salesOrders, purchaseOrders, purchaseInvoices, settlements, expenses, returns,
       journalEntries, treasuryTransactions, customerPayments, supplierPayments,
       stockMovements, stockRows, advances, loans, payrollRuns, payrollItems,
-      investorCycles, workshopTransactions,
+      investorCycles, workshopTransactions, workshopBooks,
+      supplierBalances, accountBalances,
     },
     willKeep: { customers, suppliers, employees, products, investors, treasuries, warehouses, accounts, users },
   };
@@ -159,10 +164,18 @@ async function POST__raw(
       await tx.purchaseOrder.deleteMany({ where: { companyId: id } });
       await tx.salesOrder.deleteMany({ where: { companyId: id } });
 
+      // The workshop's daily cash books carry their own balances, so they go too.
+      await tx.workshopDailyBook.deleteMany({ where: { companyId: id } });
+
       // Every balance back to zero. Master data stays.
       await tx.customer.updateMany({ where: { companyId: id }, data: { totalDebt: 0, remainingDebt: 0 } });
       await tx.customerLedger.updateMany({ where: { companyId: id }, data: { balance: 0 } });
+      // A supplier ledger row outliving its documents would keep the supplier owing money.
+      await tx.supplierLedger.updateMany({ where: { companyId: id }, data: { balance: 0 } });
       await tx.treasury.updateMany({ where: { companyId: id }, data: { currentBalance: 0 } });
+      // The chart of accounts shows this figure on the accounts screen; left alone it
+      // would report money that no longer has a single entry behind it.
+      await tx.account.updateMany({ where: { companyId: id }, data: { balance: 0 } });
 
     }, { timeout: 60_000, maxWait: 20_000 });
 
