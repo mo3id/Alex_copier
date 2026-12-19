@@ -71,7 +71,10 @@ async function PUT__raw(
       "currentStatus",
       "currentOwnerId",
       "customerLocationId",
-      "meterReading",
+      // `meterReading` used to sit here, but a machine has no such column: the
+      // counter log is `MeterReading` rows. Any client that sent it made Prisma
+      // reject the whole update, so the machine's other edits were lost with a
+      // generic "تعذر التعديل". A counter is entered as a reading, never as a field.
       "notes",
       "serialNumber",
       "manufacturer",

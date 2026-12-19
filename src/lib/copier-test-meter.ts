@@ -15,7 +15,13 @@ export async function syncMachineMeterFromTest(params: {
   testDate: Date | null | undefined;
 }) {
   const tag = marker(params.testId);
-  const reading = params.blackCounter ?? params.pageCount;
+  // A test can be recorded with no counters at all (a repair visit, or a form
+  // the engineer left blank). The counter columns default to 0, so falling back
+  // to `pageCount` unconditionally wrote a reading of 0 and made the machine's
+  // "current meter" drop to zero while the real counter was 1,200. Only a real
+  // black counter, or a positive page count, is a reading.
+  const pageCount = params.pageCount != null && params.pageCount > 0 ? params.pageCount : null;
+  const reading = params.blackCounter ?? pageCount;
 
   const existing = await prisma.meterReading.findFirst({
     where: { notes: { startsWith: tag } },
