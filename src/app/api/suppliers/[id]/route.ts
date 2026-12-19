@@ -1,4 +1,4 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, unknownFieldBody, unknownFieldName } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { archivedBecauseUsedMessage, supplierUsage } from "@/lib/record-usage";
@@ -133,6 +133,12 @@ async function PUT__raw(
 
     return NextResponse.json(supplier);
   } catch (error) {
+    // A field the table does not have is a client mistake with a name; say the
+    // name instead of the generic "nothing was saved".
+    const unknownField = unknownFieldName(error);
+    if (unknownField) {
+      return NextResponse.json(unknownFieldBody(unknownField), { status: 400 });
+    }
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: traceError("[suppliers:PUT] update failed", error) });
   }
 }

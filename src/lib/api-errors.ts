@@ -94,8 +94,44 @@ export function errorResponse(error: unknown): NextResponse {
   return NextResponse.json(body, { status: body.status });
 }
 
+/**
+ * The name of a field the record does not have, when that is what went wrong.
+ *
+ * A screen that sends a field the schema lost used to get «تعذر التعديل» (or a
+ * bare 500) with no way to tell which field. Prisma names it in its own English
+ * message; this pulls that name out so the answer can name it too.
+ */
+export function unknownFieldName(error: unknown): string | null {
+  const message =
+    error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (!message) return null;
+  const name = error && typeof error === "object" ? (error as { name?: unknown }).name : null;
+  if (name !== "PrismaClientValidationError" && !/Unknown (argument|field)/i.test(message)) return null;
+  const match = /Unknown (?:argument|field) `([^`]+)`/i.exec(message);
+  return match?.[1] ?? null;
+}
+
+/** The 400 an unknown field deserves, naming the field. */
+export function unknownFieldBody(field: string, requestId = createRequestId()): ApiErrorBody {
+  const ar = `الحقل «${field}» مش موجود في هذا السجل، فمش ممكن حفظه.`;
+  const en = `The field "${field}" does not exist on this record, so it cannot be saved.`;
+  return {
+    error: ar,
+    code: "UNKNOWN_FIELD",
+    status: 400,
+    requestId,
+    messageAr: ar,
+    messageEn: en,
+    hintAr: "شيل الحقل من الطلب، أو ضيفه للسجل الأول.",
+    hintEn: "Remove the field from the request, or add it to the record first.",
+    fieldErrors: { [field]: ar },
+  };
+}
+
 /** Convert any thrown value into a safe, detailed, bilingual envelope. */
 export function normalizeError(error: unknown): ApiErrorBody {
+  const field = unknownFieldName(error);
+  if (field) return unknownFieldBody(field);
   const rawCode = codeFromError(error);
   const definition = getErrorDefinition(rawCode);
   // Never echo the raw thrown message: Prisma/driver text is English, can carry
