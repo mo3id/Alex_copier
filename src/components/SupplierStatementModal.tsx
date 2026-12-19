@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/context";
 import FormModal from "@/components/FormModal";
 import { useToast } from "@/components/UIProvider";
 import { printHtmlDocument } from "@/lib/print-document";
+import type { PrintCompany } from "@/lib/print-layout";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import {
   buildSupplierStatement,
@@ -22,6 +23,8 @@ interface Props {
   supplierName: string;
   supplierId: string;
   companyName?: string;
+  /** The company's own record, for the printed header. */
+  company?: PrintCompany | null;
   orders: PurchaseOrderLite[];
   returns: PurchaseReturnLite[];
   payments?: SupplierPaymentLite[];
@@ -36,6 +39,7 @@ export default function SupplierStatementModal({
   supplierName,
   supplierId,
   companyName,
+  company,
   orders,
   returns,
   payments,
@@ -66,9 +70,10 @@ export default function SupplierStatementModal({
   const handlePrint = () => {
     const html = buildSupplierStatementPrintHtml(
       supplierName,
-      companyName || t("ui.jumlaMachinesCo"),
+      company ?? (companyName ? { name: companyName } : null),
       statement,
-      new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
+      new Date().toISOString(),
+      locale,
     );
     // A hidden frame prints without a popup and leaves no empty tab behind.
     void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));

@@ -51,6 +51,11 @@ interface Company {
   name: string;
   nameAr?: string | null;
   isActive?: boolean;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  taxNumber?: string | null;
+  tradeRegister?: string | null;
 }
 
 interface InvestorDistributionItem extends InvestorDistributionLite {
@@ -1205,6 +1210,7 @@ export default function InvestorsPage() {
           setStatementDetail(null);
         }}
         statement={statementDetail}
+        company={companies.find((c) => c.id === (investors.find((x) => x.id === statementInvestorId)?.companyId ?? "")) ?? null}
         canAdd={canAdd}
         canEdit={canEdit}
         canDelete={canDelete}

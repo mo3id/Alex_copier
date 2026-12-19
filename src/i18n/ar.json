@@ -4355,7 +4355,22 @@
     "sumLastPayment": "آخر دفعة",
     "sumProfits": "إجمالي الأرباح المستحقة",
     "sumCapital": "رأس المال والإيداعات",
-    "sumCount": "عدد الحركات"
+    "sumCount": "عدد الحركات",
+    "codeLabel": "الكود",
+    "sumPaidOut": "إجمالي الدفعات المصروفة (مدين)",
+    "capitalLabel": "رأس المال",
+    "monthlyProfitLabel": "الربح الشهري",
+    "ownershipLabel": "نسبة الملكية",
+    "supplierFooter": "صادر من نظام أليكس كوبير ERP — الرصيد الدائن يعني مستحق للمورد.",
+    "investorFooter": "صادر من نظام أليكس كوبير ERP — الرصيد الدائن يعني مستحق للمستثمر.",
+    "docPurchaseInvoice": "فاتورة مشتريات",
+    "docPurchaseReturn": "مرتجع مشتريات",
+    "docPayment": "صرف نقدية",
+    "docReceipt": "استلام نقدية",
+    "docOpening": "رصيد افتتاحي",
+    "docProfit": "ربح مستحق",
+    "docInvestorPayment": "دفعة مصروفة",
+    "docCapitalIn": "إيداع رأس مال"
   },
   "shell": {
     "appTitle": "اليكس كوبير - نظام ERP",

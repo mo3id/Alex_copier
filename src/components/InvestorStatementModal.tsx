@@ -1,6 +1,7 @@
 "use client";
 
 import { printHtmlDocument } from "@/lib/print-document";
+import type { PrintCompany } from "@/lib/print-layout";
 import { useState } from "react";
 import {
   Printer,
@@ -31,6 +32,8 @@ interface Props {
   open: boolean;
   onClose: () => void;
   statement: InvestorStatement | null;
+  /** The company's own record, for the printed header. */
+  company?: PrintCompany | null;
   canAdd?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
@@ -51,6 +54,7 @@ export default function InvestorStatementModal({
   onEditPayment,
   onDeletePayment,
   onChanged,
+  company,
 }: Props) {
   const { t, locale } = useI18n();
   const { success: toastSuccess, error: toastError } = useToast();
@@ -77,7 +81,9 @@ export default function InvestorStatementModal({
   const handlePrint = () => {
     const html = buildInvestorStatementPrintHtml(
       statement,
-      new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB"),
+      company ?? null,
+      new Date().toISOString(),
+      locale,
     );
     void printHtmlDocument(html, t("common.print")).catch(() => toastError(t("common.printFailed")));
   };

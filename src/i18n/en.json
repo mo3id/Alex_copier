@@ -4355,7 +4355,22 @@
     "sumLastPayment": "Last payment",
     "sumProfits": "Total profit due",
     "sumCapital": "Capital and deposits",
-    "sumCount": "Movements"
+    "sumCount": "Movements",
+    "codeLabel": "Code",
+    "sumPaidOut": "Total paid out (debit)",
+    "capitalLabel": "Capital",
+    "monthlyProfitLabel": "Monthly profit",
+    "ownershipLabel": "Ownership",
+    "supplierFooter": "Issued from Alex Copier ERP — a credit balance is owed to the supplier.",
+    "investorFooter": "Issued from Alex Copier ERP — a credit balance is owed to the investor.",
+    "docPurchaseInvoice": "Purchase invoice",
+    "docPurchaseReturn": "Purchase return",
+    "docPayment": "Cash payment",
+    "docReceipt": "Cash receipt",
+    "docOpening": "Opening balance",
+    "docProfit": "Profit due",
+    "docInvestorPayment": "Payment made",
+    "docCapitalIn": "Capital deposit"
   },
   "shell": {
     "appTitle": "Alex Copier - ERP System",

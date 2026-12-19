@@ -59,7 +59,15 @@ interface Supplier {
   returns?: PurchaseReturnLite[];
   payments?: SupplierPaymentLite[];
 }
-interface Company { id: string; name: string; }
+interface Company {
+  id: string;
+  name: string;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  taxNumber?: string | null;
+  tradeRegister?: string | null;
+}
 
 const emptyForm = {
   name: "",
@@ -499,9 +507,10 @@ export default function SuppliersPage() {
                     onClick={() => {
                       const html = buildSupplierStatementPrintHtml(
                         selected.name,
-                        selected.company?.name || t("ui.jumlaMachinesCo"),
+                        selected.company ?? null,
                         st,
-                        new Date().toLocaleDateString("ar-EG")
+                        new Date().toISOString(),
+                        locale
                       );
                       // A hidden frame prints without a popup and leaves no
                       // empty tab behind.

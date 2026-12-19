@@ -23,6 +23,21 @@
  */
 
 import { esc } from "@/lib/html-escape";
+import {
+  printDate,
+  printInteger,
+  printLabels,
+  printMoney,
+  printNumber,
+  printText,
+  renderPrintDocument,
+  type PrintCell,
+  type PrintColumn,
+  type PrintCompany,
+  type PrintLang,
+  type PrintMetaField,
+  type PrintSummaryField,
+} from "@/lib/print-layout";
 import { displayOrderReference } from "@/lib/order-reference";
 import { getJumlaSupplierLedger } from "@/lib/jumla-suppliers-ledger";
 
@@ -358,129 +373,105 @@ export function buildSupplierBalances(
 }
 
 /** Printable HTML for a supplier statement (opened in a new window → print). */
+/**
+ * The supplier statement, on the shared print layout.
+ *
+ * The header is the company's own record — the statement is issued by the
+ * company that buys from the supplier, not by the supplier. Every figure is the
+ * one the statement computed; nothing is recomputed here. Labels follow the
+ * reader's language, data never does.
+ */
 export function buildSupplierStatementPrintHtml(
   supplierName: string,
-  companyName: string,
+  company: PrintCompany | null,
   statement: SupplierStatement,
   generatedAt: string,
+  locale: string,
 ): string {
+  const lang: PrintLang = locale === "en" ? "en" : "ar";
+  const labels = printLabels(lang);
+  const label = (key: string) => printText(lang, key);
+
   const totalPaid = statement.totalPaid ?? statement.returnsTotal ?? 0;
   const totalPurchases = statement.totalPurchases ?? 0;
   const balance = statement.balance ?? (totalPurchases - totalPaid);
 
-  const rows = (statement.entries || [])
-    .map((e) => {
-      const debit = e.debit ?? (e.amount < 0 ? -e.amount : 0);
-      const credit = e.credit ?? (e.amount > 0 ? e.amount : 0);
-      const runBal = e.runningBalance ?? e.amount ?? 0;
-      const dateStr = typeof e.date === "string" ? e.date.split("T")[0] : "";
+  // The kind is what the row is; the stored doc type is Arabic prose, so the
+  // label follows the reader's language instead.
+  const docTypeLabel = (entry: SupplierStatementEntry): string => {
+    switch (entry.kind) {
+      case "PURCHASE": return label("print.docPurchaseInvoice");
+      case "RETURN": return label("print.docPurchaseReturn");
+      case "PAYMENT": return label("print.docPayment");
+      case "RECEIPT": return label("print.docReceipt");
+      default: return label("print.docOpening");
+    }
+  };
 
-      return `<tr>
-        <td style="text-align:center">${esc(dateStr)}</td>
-        <td style="text-align:center;font-weight:bold">${esc(e.docNumber || "—")}</td>
-        <td><span class="badge ${debit > 0 ? "badge-debit" : "badge-credit"}">${esc(e.docType || (e.kind === "PURCHASE" ? "فاتورة مشتريات" : "مرتجع"))}</span></td>
-        <td>${esc(e.label || "")}</td>
-        <td style="text-align:right;color:#047857;font-weight:bold">${debit > 0 ? esc(debit.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "0"}</td>
-        <td style="text-align:right;color:#1e40af;font-weight:bold">${credit > 0 ? esc(credit.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "0"}</td>
-        <td style="text-align:right;font-weight:black;color:#b45309">${esc(runBal.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
-      </tr>`;
-    })
-    .join("");
+  const columns: PrintColumn[] = [
+    { label: label("print.colIndex"), align: "center", width: "8mm", nowrap: true },
+    { label: label("print.colDate"), align: "start", width: "19mm", nowrap: true },
+    { label: label("print.colDocNumber"), align: "start", width: "29mm", nowrap: true },
+    { label: label("print.colDocType"), align: "start", width: "26mm" },
+    { label: label("print.colDetails"), align: "start" },
+    { label: `${label("print.colDebit")} (${labels.egp})`, align: "end", width: "20mm" },
+    { label: `${label("print.colCredit")} (${labels.egp})`, align: "end", width: "20mm" },
+    { label: `${label("print.colRunning")} (${labels.egp})`, align: "end", width: "25mm" },
+  ];
 
-  return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-    <title>كشف حساب مورد تفصيلي — ${esc(supplierName)}</title>
-    <style>
-      @page { size: A4 portrait; margin: 12mm; }
-      body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 11pt; color: #0f172a; margin: 0; padding: 10px; background: #fff; }
-      .header { border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
-      .header-top { display: flex; justify-content: space-between; align-items: flex-start; }
-      .title { font-size: 20pt; font-weight: 900; margin: 0; color: #0f172a; }
-      .subtitle { font-size: 11pt; color: #475569; margin-top: 4px; }
-      .meta { text-align: left; font-size: 10pt; color: #334155; }
-      .summary-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
-      .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
-      .card-title { font-size: 9pt; color: #64748b; font-weight: bold; margin-bottom: 4px; }
-      .card-val { font-size: 13pt; font-weight: 900; }
-      .card-amber { background: #fffbeb; border-color: #fde68a; }
-      .card-amber .card-val { color: #b45309; }
-      .card-blue { background: #eff6ff; border-color: #bfdbfe; }
-      .card-blue .card-val { color: #1e40af; }
-      .card-green { background: #f0fdf4; border-color: #bbf7d0; }
-      .card-green .card-val { color: #15803d; }
-      table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 10pt; }
-      th, td { border: 1px solid #cbd5e1; padding: 7px 9px; vertical-align: middle; }
-      th { background: #f1f5f9; font-weight: 800; color: #1e293b; font-size: 9.5pt; }
-      tfoot tr { background: #f8fafc; font-weight: 900; border-top: 2px solid #0f172a; }
-      .badge { display: inline-block; padding: 2px 7px; border-radius: 9999px; font-size: 8.5pt; font-weight: bold; }
-      .badge-credit { background: #dbeafe; color: #1e40af; }
-      .badge-debit { background: #dcfce7; color: #15803d; }
-      .footer-note { font-size: 9pt; color: #64748b; margin-top: 16px; border-top: 1px dashed #cbd5e1; padding-top: 8px; }
-    </style>
-    </head><body>
-    <div class="header">
-      <div class="header-top">
-        <div>
-          <h1 class="title">كشف حساب مورد تفصيلي</h1>
-          <p class="subtitle">المورد: <b>${esc(supplierName)}</b> ${statement.code ? `(كود ${statement.code})` : ""} — ${esc(companyName || "شركة جملة آلات")}</p>
-        </div>
-        <div class="meta">
-          <p><b>تاريخ الطباعة:</b> ${esc(generatedAt)}</p>
-          <p><b>العملة:</b> جنيه مصري (EGP)</p>
-        </div>
-      </div>
-      <div class="summary-cards">
-        <div class="card card-blue">
-          <div class="card-title">إجمالي الاستحقاق / الفواتير (دائن)</div>
-          <div class="card-val">${esc(totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
-        </div>
-        <div class="card card-green">
-          <div class="card-title">إجمالي المسدد كاش ودفعات (مدين)</div>
-          <div class="card-val">${esc(totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
-        </div>
-        <div class="card card-amber">
-          <div class="card-title">صافي الرصيد المستحق (دائن)</div>
-          <div class="card-val">${esc(balance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</div>
-        </div>
-        <div class="card">
-          <div class="card-title">آخر دفعة مسددة</div>
-          <div class="card-val" style="font-size:11pt">
-            ${statement.lastPaymentAmount ? esc(statement.lastPaymentAmount.toLocaleString("ar-EG").replace(/\u061C/g, "")) + " ج.م" : "—"}
-            <span style="display:block;font-size:8.5pt;color:#64748b;font-weight:normal">${statement.lastPaymentDate ? esc(statement.lastPaymentDate) : ""}</span>
-          </div>
-        </div>
-      </div>
-    </div>
+  const rows: PrintCell[][] = (statement.entries || []).map((entry, index) => {
+    const debit = entry.debit ?? (entry.amount < 0 ? -entry.amount : 0);
+    const credit = entry.credit ?? (entry.amount > 0 ? entry.amount : 0);
+    const running = entry.runningBalance ?? entry.amount ?? 0;
+    return [
+      { text: printInteger(index + 1, lang), align: "center", muted: true },
+      { text: printDate(entry.date, lang), align: "start" },
+      { text: entry.docNumber || "—", align: "start" },
+      { text: docTypeLabel(entry), align: "start" },
+      { text: entry.label || "", align: "start" },
+      { text: debit > 0 ? printNumber(debit, lang) : "—", align: "end" },
+      { text: credit > 0 ? printNumber(credit, lang) : "—", align: "end" },
+      { text: printNumber(running, lang), align: "end", strong: true },
+    ];
+  });
 
-    <table>
-      <thead>
-        <tr>
-          <th style="width:12%">التاريخ</th>
-          <th style="width:10%">رقم المستند</th>
-          <th style="width:14%">النوع</th>
-          <th>البيان والملاحظات</th>
-          <th style="width:13%">مدين (مسدد)</th>
-          <th style="width:13%">دائن (مستحق)</th>
-          <th style="width:14%">الرصيد التراكمي</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rows || '<tr><td colspan="7" style="text-align:center;padding:24px;color:#94a3b8">لا توجد حركات مسجلة</td></tr>'}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td colspan="4" style="text-align:right">الإجمالي العام للحساب:</td>
-          <td style="text-align:right;color:#047857">${esc(totalPaid.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
-          <td style="text-align:right;color:#1e40af">${esc(totalPurchases.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
-          <td style="text-align:right;color:#b45309">${esc(balance.toLocaleString("ar-EG").replace(/\u061C/g, ""))} ج.م</td>
-        </tr>
-      </tfoot>
-    </table>
+  const totals: PrintCell[] = [
+    { text: labels.total, align: "start", strong: true, span: 5 },
+    { text: printNumber(totalPaid, lang), align: "end", strong: true },
+    { text: printNumber(totalPurchases, lang), align: "end", strong: true },
+    { text: printNumber(balance, lang), align: "end", strong: true },
+  ];
 
-    <div class="footer-note">
-      <p>• كشف الحساب صادر ومعتمد من نظام Alex Copier ERP لشركة جملة آلات. الرصيد دائن يعني مستحق للمورد.</p>
-    </div>
+  const meta: PrintMetaField[] = [{ label: label("print.issuedOn"), value: printDate(generatedAt, lang) }];
+  if (statement.code !== undefined && statement.code !== null) {
+    meta.push({ label: label("print.codeLabel"), value: printInteger(statement.code, lang) });
+  }
+  meta.push({ label: label("print.sumCount"), value: printInteger(rows.length, lang) });
 
-    <script>window.onload=()=>window.print()</script>
-    </body></html>`;
+  const summary: PrintSummaryField[] = [
+    { label: label("print.sumDue"), value: printMoney(totalPurchases, lang) },
+    { label: label("print.sumPaid"), value: printMoney(totalPaid, lang) },
+    { label: label("print.sumBalance"), value: printMoney(balance, lang), emphasis: true },
+    {
+      label: label("print.sumLastPayment"),
+      value: statement.lastPaymentAmount
+        ? `${printMoney(statement.lastPaymentAmount, lang)}${statement.lastPaymentDate ? `\u00A0·\u00A0${printDate(statement.lastPaymentDate, lang)}` : ""}`
+        : "—",
+    },
+  ];
+
+  return renderPrintDocument({
+    lang,
+    company: company ?? null,
+    title: label("print.supplierStatementTitle"),
+    subtitle: supplierName,
+    meta,
+    summary,
+    columns,
+    rows,
+    totals,
+    emptyText: label("print.noMovements"),
+    signatures: [labels.preparedBy, labels.reviewedBy, labels.approvedBy],
+    footerNote: label("print.supplierFooter"),
+  });
 }
-
