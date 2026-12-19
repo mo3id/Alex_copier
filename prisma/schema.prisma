@@ -1514,6 +1514,8 @@ model Account {
 
   company      Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
   journalItems JournalEntryItem[]
+  treasuries            Treasury[]        @relation("TreasuryAccount")
+  expenseCategories     ExpenseCategory[] @relation("ExpenseCategoryAccount")
 }
 
 model JournalEntry {
@@ -1602,8 +1604,11 @@ model ExpenseCategory {
   companyId String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  // Which expense account a payment in this category debits.
+  accountId String?
 
   company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account              Account?              @relation("ExpenseCategoryAccount", fields: [accountId], references: [id], onDelete: SetNull)
   expenses             Expense[]
   workshopTransactions WorkshopTransaction[]
   treasuryTransactions TreasuryTransaction[]
@@ -1695,8 +1700,13 @@ model Treasury {
   notes          String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
+  // The ledger account this box posts to. Without it a cash movement could not
+  // be booked, and every treasury would have to share one «الصندوق» account,
+  // which is wrong the moment a company keeps a bank box beside cash.
+  accountId      String?
 
   company          Company?              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  account          Account?              @relation("TreasuryAccount", fields: [accountId], references: [id], onDelete: SetNull)
   transactions     TreasuryTransaction[]
   expenses         Expense[]
   customerPayments CustomerPayment[]
