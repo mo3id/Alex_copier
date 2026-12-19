@@ -1,4 +1,4 @@
-import { PrismaClient } from "@/generated/prisma/client";
+import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { currentAuditActor } from "@/lib/audit-context";
 
@@ -50,7 +50,7 @@ function baseClient() {
 const audited = baseClient().$extends({
   query: {
     $allModels: {
-      async $allOperations({ model, operation, args, query }) {
+      async $allOperations(this: unknown, { model, operation, args, query }) {
         const isWrite = ["create", "createMany", "update", "updateMany", "delete", "deleteMany", "upsert"].includes(operation);
         const actor = currentAuditActor();
         if (!isWrite || AUDIT_SKIP.has(model)) return query(args);
@@ -83,7 +83,16 @@ const audited = baseClient().$extends({
           : "UPDATE";
 
         try {
-          await (baseClient() as unknown as { auditLog: { create: (a: unknown) => Promise<unknown> } }).auditLog.create({
+          // Written through the extension's own context, which is the transaction
+          // client when the change runs inside one. That is what makes the row
+          // part of the same commit: if the transaction rolls back, the log row
+          // goes with it, so the log never describes a change that did not happen.
+          const context = Prisma.getExtensionContext(this) as unknown as {
+            auditLog?: { create: (a: unknown) => Promise<unknown> };
+          };
+          const writer = context?.auditLog
+            ?? (baseClient() as unknown as { auditLog: { create: (a: unknown) => Promise<unknown> } }).auditLog;
+          await writer.create({
             data: {
               actorId: actor?.id ?? null,
               actorName: actor?.name ?? null,
