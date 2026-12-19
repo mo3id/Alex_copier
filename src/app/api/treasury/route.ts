@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
   canAccessSharedTreasury,
@@ -128,7 +129,7 @@ async function POST__raw(request: Request) {
     );
   }
 
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await auditTransaction(async (tx) => {
     if (isDefault) {
       await tx.treasury.updateMany({
         where: { companyId, isDefault: true },

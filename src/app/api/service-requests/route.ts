@@ -2,6 +2,7 @@ import { nextDocumentNumber } from "@/lib/document-number";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyServiceRequestCreated } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
@@ -115,7 +116,7 @@ async function POST__raw(request: Request) {
     }
 
     // Sequential SR-YYYY-NNNNNN. Older time-based numbers stay as they are.
-    const requestNumber = await prisma.$transaction((tx) => nextDocumentNumber(tx, "SERVICE_REQUEST"));
+    const requestNumber = await auditTransaction((tx) => nextDocumentNumber(tx, "SERVICE_REQUEST"));
 
     // Requests belong to a company; default to the actor's company.
     let companyId: string | null =

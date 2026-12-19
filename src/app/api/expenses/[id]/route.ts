@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { TreasuryError, postTreasuryTransaction, reverseTreasuryTransaction } from "@/lib/treasury";
@@ -171,7 +172,7 @@ async function PUT__raw(
       // A deleted/reversed voucher no longer moves cash, so the expense can be
       // edited directly. Detach it first so a replacement voucher can reuse
       // the unique expenseId.
-      const expense = await prisma.$transaction(async (tx) => {
+      const expense = await auditTransaction(async (tx) => {
         if (voucher) {
           await tx.treasuryTransaction.update({ where: { id: voucher.id }, data: { expenseId: null } });
         }
@@ -218,7 +219,7 @@ async function PUT__raw(
       // The voucher is live: reverse it, then post a fresh one for the edited
       // amounts. Detaching expenseId before the reversal keeps the expense row
       // (and its history) instead of letting the reversal delete it.
-      const expense = await prisma.$transaction(async (tx) => {
+      const expense = await auditTransaction(async (tx) => {
         const original = await tx.treasuryTransaction.findUnique({ where: { id: voucher!.id } });
         if (!original) {
           throw new TreasuryError("سند الخزينة المرتبط غير موجود", "TREASURY_TX_NOT_FOUND", 404);
@@ -252,7 +253,7 @@ async function PUT__raw(
     }
 
     // Non-financial edit on a live voucher: keep the same treasury movement.
-    const expense = await prisma.$transaction(async (tx) => {
+    const expense = await auditTransaction(async (tx) => {
       await tx.treasuryTransaction.update({
         where: { id: voucher!.id },
         data: {
@@ -299,7 +300,7 @@ async function DELETE__raw(
       return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       const voucher = existing.treasuryTransaction;
       if (voucher && !voucher.isDeleted && !voucher.reversedTransactionId) {
         if (voucher.status === "POSTED") {

@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction, requirePageAccess } from "@/lib/auth-helpers";
 
 // Which machines a spare part fits.
@@ -77,7 +78,7 @@ async function PUT__raw(
     }
   }
 
-  await prisma.$transaction(async (tx) => {
+  await auditTransaction(async (tx) => {
     await tx.sparePartCompatibility.deleteMany({ where: { sparePartId: id } });
     if (machineModelIds.length) {
       await tx.sparePartCompatibility.createMany({

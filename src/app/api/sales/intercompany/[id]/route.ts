@@ -3,6 +3,7 @@ import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import {
@@ -173,7 +174,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
     // items this edit left below zero in the source warehouse.
     let acceptedShortfalls: StockShortfall[] = [];
 
-    const result = await prisma.$transaction(async (tx: PrismaTx) => {
+    const result = await auditTransaction(async (tx: PrismaTx) => {
       const existing = await tx.salesOrder.findUnique({
         where: { id: orderId },
         select: {
@@ -667,7 +668,7 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
     }
     const { id: orderId } = await params;
 
-    await prisma.$transaction(async (tx: PrismaTx) => {
+    await auditTransaction(async (tx: PrismaTx) => {
       const existing = await tx.salesOrder.findUnique({ where: { id: orderId } });
       if (!existing) throw new Error("ORDER_NOT_FOUND");
       const invoice = await tx.interCompanyInvoice.findFirst({ where: { salesOrderId: orderId } });

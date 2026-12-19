@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import-schemas";
 import type { Prisma } from "@/generated/prisma/client";
@@ -102,7 +103,7 @@ async function POST__raw(request: Request) {
 
     // createMany cannot return ids, and each row may need a ledger per company,
     // so the rows are written one by one inside a transaction.
-    const created = await prisma.$transaction(async (tx) => {
+    const created = await auditTransaction(async (tx) => {
       let count = 0;
       for (const [index, data] of valid.entries()) {
         const { companyIds, cell } = links[index];

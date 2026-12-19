@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -66,7 +67,7 @@ async function DELETE__raw(_request: Request, { params }: Params) {
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       await tx.investorDistribution.deleteMany({ where: { cycleId: id } });
       await tx.investorDistributionCycle.delete({ where: { id } });
     });

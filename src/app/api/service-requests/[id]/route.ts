@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifyServiceRequestAssigned, notifyServiceRequestStatusChanged } from "@/lib/notifications";
 import { traceError } from "@/lib/prisma-errors";
@@ -217,7 +218,7 @@ async function DELETE__raw(
     if (!existing) {
       return NextResponse.json({ error: "طلب الصيانة غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       await tx.problemDetail.deleteMany({ where: { serviceRequestId: id } });
       await tx.visit.deleteMany({ where: { serviceRequestId: id } });
       await tx.serviceRequest.delete({ where: { id } });

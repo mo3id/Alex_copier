@@ -3,6 +3,7 @@ import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { internalCashAmount, postInterCompanyTreasury } from "@/lib/intercompany-treasury";
@@ -180,7 +181,7 @@ async function POST__raw(request: Request) {
     let acceptedShortfalls: StockShortfall[] = [];
     const invoiceNumber = makeInvoiceNumber();
 
-    const result = await prisma.$transaction(async (tx: PrismaTx) => {
+    const result = await auditTransaction(async (tx: PrismaTx) => {
       const warehouses = await tx.warehouse.findMany({
         where: { companyId: { in: [fromCompanyId, toCompanyId] }, isMain: true },
       });

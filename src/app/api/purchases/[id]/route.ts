@@ -2,7 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { claimAudit, recordAudit } from "@/lib/audit";
+import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { findOrCreateMainWarehouse, PurchaseStockReversalError, receivePurchaseIntoStock, reversePurchaseFromStock, syncPurchaseStockAfterEdit } from "@/lib/stock-movement-helper";
 import { normalizePurchaseItems } from "@/lib/purchase-items";
@@ -220,7 +220,7 @@ async function PUT__raw(
 
     claimAudit("PurchaseOrder");
 
-    const po = await prisma.$transaction(async (tx) => {
+    const po = await auditTransaction(async (tx) => {
       const updated = await tx.purchaseOrder.update({
         where: { id },
         data: {
@@ -396,7 +396,7 @@ async function DELETE__raw(
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     claimAudit("PurchaseOrder");
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       if (existing.status === "RECEIVED") {
         await reversePurchaseFromStock(tx, id);
       }

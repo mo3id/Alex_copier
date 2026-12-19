@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 ﻿import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@/lib/auth-helpers";
 import { notifySettlementPendingVerification } from "@/lib/notifications";
 import { nextDocumentNumber } from "@/lib/document-number";
@@ -239,7 +240,7 @@ async function POST__raw(
           (await prisma.company.findFirst({ where: { name: "اليكس كوبير" }, select: { id: true } })) ??
           (await prisma.company.findFirst({ select: { id: true } }));
         if (company) {
-          const settlement = await prisma.$transaction(async (tx) => {
+          const settlement = await auditTransaction(async (tx) => {
             const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT", testDate ?? new Date());
             return tx.settlement.create({
               data: {

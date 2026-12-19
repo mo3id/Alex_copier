@@ -13,6 +13,7 @@
  */
 import { postPayrollRunJournal } from "@/lib/hr-payroll-journal";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKETS } from "./hr-settings-service";
 import { PayrollItemFlag } from "@/generated/prisma/client";
 import { canLockPayrollRun } from "@/lib/payroll-status";
@@ -496,7 +497,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
   const totalTax = Math.round(calculatedItems.reduce((sum, i) => sum + i.taxAmount, 0) * 100) / 100;
 
   // 12. Transactional save: delete old items if existingRun, then create/update PayrollRun
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       let runId: string;
 
@@ -686,7 +687,7 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
 
   const { accountIds } = validation;
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       // 2. Mark PayrollRun as LOCKED
     const lockedRun = await tx.payrollRun.update({
@@ -1042,7 +1043,7 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
   const nextMonth = run.Period.month === 12 ? 1 : run.Period.month + 1;
   const nextYear = run.Period.month === 12 ? run.Period.year + 1 : run.Period.year;
 
-  return prisma.$transaction(async (tx) => {
+  return auditTransaction(async (tx) => {
     // 1. The two journal entries this run posted.
     for (const journalId of [run.journalEntryId, run.disbursementJournalEntryId]) {
       if (!journalId) continue;
@@ -1224,7 +1225,7 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
   const entryNumber = `JV-PAYOUT-${run.Period.year}-${String(run.Period.month).padStart(2, "0")}-${run.id.slice(-4).toUpperCase()}`;
   const description = `صرف رواتب وأجور شهر ${run.Period.month}/${run.Period.year}`;
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const journalEntry = await tx.journalEntry.create({
         data: {

@@ -1,6 +1,7 @@
 import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { WORKSHOP_SOURCE_LABEL, WORKSHOP_UNCATEGORIZED } from "@/lib/workshop-daily";
 
@@ -21,7 +22,7 @@ async function POST__raw(
     }
     const { id } = await params;
 
-    return await prisma.$transaction(async (db) => {
+    return await auditTransaction(async (db) => {
       const tx = await db.workshopTransaction.findUnique({
         where: { id },
         include: { book: true, category: true },

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canAccessSharedTreasury, canActInTreasuryCompany } from "@/lib/company-scope";
 
@@ -38,7 +39,7 @@ async function PATCH__raw(
   if (typeof body.isDefault === "boolean") data.isDefault = body.isDefault;
   if ("notes" in body) data.notes = typeof body.notes === "string" ? body.notes.trim() || null : null;
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const updated = await auditTransaction(async (tx) => {
     if (body.isDefault === true) {
       await tx.treasury.updateMany({
         where: { companyId: existing.companyId, isDefault: true, id: { not: id } },

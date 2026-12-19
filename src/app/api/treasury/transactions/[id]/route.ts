@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
-import { claimAudit, recordAudit } from "@/lib/audit";
+import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany } from "@/lib/company-scope";
 import {
@@ -136,7 +136,7 @@ async function POST__raw(
       if (!reason) {
         return NextResponse.json({ error: "سبب العكس مطلوب", code: "REVERSE_REASON_REQUIRED" }, { status: 400 });
       }
-      const reversal = await prisma.$transaction(async (tx) => {
+      const reversal = await auditTransaction(async (tx) => {
         const rev = await reverseTreasuryTransaction(tx, id, actor.id, reason);
         await writeTreasuryAudit(tx, {
           transactionId: id,
@@ -195,7 +195,7 @@ async function PATCH__raw(
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
     claimAudit("TreasuryTransaction");
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await auditTransaction(async (tx) => {
       const after = await editTreasuryTransaction(tx, id, actor.id, body);
       await recordAudit(tx, { entity: "TreasuryTransaction", entityId: id, action: "UPDATE", before: existing, after });
       return after;
@@ -246,7 +246,7 @@ async function DELETE__raw(
     // Deleting a historical voucher can recompute the running balance on many
     // later rows. Give it the same budget as settlement unverify (also calls
     // softDeleteTreasuryTransaction). A timeout still rolls back the whole delete.
-    const deleted = await prisma.$transaction(
+    const deleted = await auditTransaction(
       async (tx) => {
         claimAudit("TreasuryTransaction");
         const result = await softDeleteTreasuryTransaction(tx, id, actor.id, reason);

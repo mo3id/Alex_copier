@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
 import { isBuiltinRole, isIrreducibleRole } from "@/lib/permissions";
 import { invalidatePermissionCache } from "@/lib/permissions-server";
@@ -179,7 +180,7 @@ async function PUT__raw(request: Request, { params }: Params) {
     // Neon outlasts Prisma's 5s default interactive-transaction budget. The
     // whole thing has to be atomic though, or a reader could see a matrix that
     // is half applied.
-    const applied = await prisma.$transaction(
+    const applied = await auditTransaction(
       async (tx) => {
       const before = await tx.rolePage.findMany({ where: { roleId: id } });
       const beforeMap = new Map(before.map((r) => [r.pageId, r.canView]));

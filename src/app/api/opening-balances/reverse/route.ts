@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { authFailure } from "@/lib/api-errors";
 import { postJournalEntry, AccountingError } from "@/lib/accounting/journal";
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await auditTransaction(async (tx) => {
       const [postedEntries, reversals] = await Promise.all([
         tx.journalEntry.findMany({
           where: { companyId, referenceType: OPENING_REF },

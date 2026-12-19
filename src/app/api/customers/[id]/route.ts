@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { archivedBecauseUsedMessage, customerUsage } from "@/lib/record-usage";
 import { requireAuth, requirePageAccess, requireAction, type ActionKey } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
@@ -199,7 +200,7 @@ async function PUT__raw(
     }
 
     // Membership change requested: update fields + reconcile links atomically.
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await auditTransaction(async (tx) => {
       await tx.customer.update({ where: { id }, data: updateData });
 
       const current = await tx.customerLedger.findMany({ where: { customerId: id }, select: { companyId: true } });
@@ -320,7 +321,7 @@ async function DELETE__raw(
       }
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       if (allVouchers.length > 0) {
         // Preserve reversed voucher audit trail in treasury while unlinking the deleted test/unused customer.
         await tx.treasuryTransaction.updateMany({

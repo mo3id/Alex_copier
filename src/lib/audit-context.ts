@@ -18,6 +18,8 @@ export interface AuditActor {
   screen?: string | null;
   /** Entities a money route logs itself inside its transaction. */
   explicit?: string[];
+  /** The open interactive transaction, so a log row can join it and roll back with it. */
+  tx?: unknown;
 }
 
 const storage = new AsyncLocalStorage<AuditActor>();
@@ -52,6 +54,27 @@ export function markExplicitAudit(entities: string[]): void {
   const store = storage.getStore();
   if (!store) return;
   store.explicit = [...(store.explicit ?? []), ...entities];
+}
+
+/** The transaction this request is currently inside, if any. */
+export function currentAuditTx<T = unknown>(): T | null {
+  return (storage.getStore()?.tx as T | undefined) ?? null;
+}
+
+/**
+ * Runs fn with the transaction registered, so every log row written while it
+ * runs goes through the same transaction and disappears if it rolls back.
+ */
+export async function withAuditTx<Tx, T>(tx: Tx, fn: () => Promise<T>): Promise<T> {
+  const store = storage.getStore();
+  if (!store) return fn();
+  const previous = store.tx;
+  store.tx = tx;
+  try {
+    return await fn();
+  } finally {
+    store.tx = previous;
+  }
 }
 
 export function isExplicitlyAudited(entity: string): boolean {

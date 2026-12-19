@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { TreasuryError, postTreasuryTransaction } from "@/lib/treasury";
 
@@ -81,7 +82,7 @@ async function POST__raw(request: Request, { params }: { params: Promise<{ id: s
       return NextResponse.json({ ok: true, expenseId: expense.id, investorId: investor.id });
     }
 
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       if (voucher) {
         // Release the unique expenseId so a new voucher can point at the same
         // expense (the old voucher was deleted or already reversed).

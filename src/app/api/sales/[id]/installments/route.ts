@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 
@@ -55,7 +56,7 @@ async function POST__raw(
       );
     }
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await auditTransaction(async (tx) => {
       const payableInstallments = await tx.installment.findMany({
         where: {
           id: { in: installmentIds },

@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -70,7 +71,7 @@ async function POST__raw(request: Request) {
     // to leave two of them main in the same company, and every screen that
     // picks "the main warehouse" then picked one at random.
     const isMain = body.isMain === true;
-    const warehouse = await prisma.$transaction(async (tx) => {
+    const warehouse = await auditTransaction(async (tx) => {
       if (isMain) {
         await tx.warehouse.updateMany({
           where: { companyId, isMain: true },

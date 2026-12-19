@@ -2,6 +2,7 @@ import { parseMinStock } from "@/lib/stock-level";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import {
   duplicateProductMessage,
   findProductWithSameName,
@@ -161,7 +162,7 @@ async function PUT__raw(
       return NextResponse.json({ error: "لا توجد بيانات للتحديث", code: "NO_CHANGES" }, { status: 400 });
     }
 
-    const product = await prisma.$transaction(async (tx) => {
+    const product = await auditTransaction(async (tx) => {
       const updated = await tx.product.update({
         where: { id },
         data,
@@ -255,7 +256,7 @@ async function DELETE__raw(
     // only what carries no effect: movement history of an empty balance, stock
     // rows at zero, spare-part compatibilities and replacement links. Anything
     // with an effect was counted above and kept the product archived instead.
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       await tx.stockMovement.deleteMany({ where: { productId: id } });
       await tx.warehouseInventory.deleteMany({ where: { productId: id } });
       await tx.sparePartCompatibility.deleteMany({

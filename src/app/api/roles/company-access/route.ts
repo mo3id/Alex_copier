@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
 import { reportCompanyIds } from "@/lib/company-scope";
 
@@ -134,7 +135,7 @@ async function PUT__raw(request: Request) {
     // An empty list means "no explicit grant": the user falls back to their
     // home company (or to every company when they have none). This is also how
     // the screen's Reset button works.
-    await prisma.$transaction(async (tx) => {
+    await auditTransaction(async (tx) => {
       await tx.userCompanyAccess.deleteMany({ where: { userId } });
       if (companyIds.length > 0) {
         await tx.userCompanyAccess.createMany({

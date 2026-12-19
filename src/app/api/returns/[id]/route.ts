@@ -3,7 +3,7 @@ import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
-import { auditEntryDeletion, claimAudit, recordAudit } from "@/lib/audit";
+import { auditEntryDeletion, claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
@@ -216,7 +216,7 @@ async function PUT__raw(
 
       if (status === "REJECTED" && existing.status === "APPROVED") {
         claimAudit("ReturnTransaction");
-        await prisma.$transaction(async (tx) => {
+        await auditTransaction(async (tx) => {
           await recordAudit(tx, {
             entity: "ReturnTransaction",
             entityId: id,
@@ -324,7 +324,7 @@ async function PUT__raw(
           if (!warehouse) throw new Error("NO_WAREHOUSE");
           approvedWarehouseId = warehouse.id;
           claimAudit("ReturnTransaction");
-          await prisma.$transaction(async (tx) => {
+          await auditTransaction(async (tx) => {
             await recordAudit(tx, {
               entity: "ReturnTransaction",
               entityId: id,
@@ -342,7 +342,7 @@ async function PUT__raw(
           }, { timeout: 30_000, maxWait: 10_000 });
         } else if (warehouse && existing.type === "SALE_RETURN") {
           claimAudit("ReturnTransaction");
-          await prisma.$transaction(async (tx) => {
+          await auditTransaction(async (tx) => {
             await recordAudit(tx, {
               entity: "ReturnTransaction",
               entityId: id,
@@ -475,7 +475,7 @@ async function PUT__raw(
 
         if (warehouse && existing.type === "PURCHASE_RETURN") {
           claimAudit("ReturnTransaction");
-          await prisma.$transaction(async (tx) => {
+          await auditTransaction(async (tx) => {
             await recordAudit(tx, {
               entity: "ReturnTransaction",
               entityId: id,
@@ -638,7 +638,7 @@ async function DELETE__raw(
 
     if (existing.status === "APPROVED" || existing.status === "COMPLETED") {
       claimAudit("ReturnTransaction");
-      await prisma.$transaction(async (tx) => {
+      await auditTransaction(async (tx) => {
         // Logged first, inside the transaction: the row carries the whole return
         // as it was, and a rollback takes the row with it.
         await recordAudit(tx, { entity: "ReturnTransaction", entityId: id, action: "DELETE", before: existing });

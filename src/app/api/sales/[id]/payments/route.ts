@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { getEffectiveTotal } from "@/lib/payment-status";
 import { salesPaymentNote } from "@/lib/customer-credit";
@@ -100,7 +101,7 @@ async function POST__raw(
       );
     }
 
-    const payment = await prisma.$transaction(async (tx) => {
+    const payment = await auditTransaction(async (tx) => {
       // Apply to this customer's open orders FIFO so every order's paidAmount
       // and status stay true, whichever door the money came through.
       const { applied } = await distributeCustomerPaymentToOrders(

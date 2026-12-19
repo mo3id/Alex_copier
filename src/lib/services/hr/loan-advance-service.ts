@@ -10,6 +10,7 @@
  * - Safe cancellation with full Treasury reversal
  */
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { getCompanyHrSettings } from "./hr-settings-service";
 import { addMonths } from "date-fns";
 import { assertOrOverride, withOverrideNote } from "./rule-warning";
@@ -184,7 +185,7 @@ export async function requestAdvance(input: RequestAdvanceInput) {
 
   await getCompanyHrSettings(input.companyId);
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       try {
         if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === "function") {
@@ -356,7 +357,7 @@ export async function disburseAdvance(
   disbursementMethod?: string,
   treasuryAccountId?: string,
 ) {
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("طلب السلفة غير موجود");
@@ -415,7 +416,7 @@ export async function rejectAdvance(advanceId: string, rejectedBy: string, reaso
 }
 
 export async function cancelAdvance(advanceId: string, actorId: string, reason?: string) {
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("السلفة غير موجودة");
@@ -471,7 +472,7 @@ export async function repayAdvance(
   notes?: string,
   options?: RepaymentTreasuryOptions,
 ) {
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("طلب السلفة غير موجود");
@@ -662,7 +663,7 @@ export async function updateAdvance(
 
   const finalReason = withOverrideNote(cleanReason, warnings) || "سلفة موظف";
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("السلفة غير موجودة");
@@ -810,7 +811,7 @@ export async function updateAdvance(
 }
 
 export async function deleteAdvance(advanceId: string, actorId: string) {
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const advance = await tx.employeeAdvance.findUnique({ where: { id: advanceId } });
       if (!advance) throw new Error("السلفة غير موجودة");
@@ -919,7 +920,7 @@ export async function createLoan(input: CreateLoanInput) {
   const baseMonthly = installmentData[0]?.amount || 0;
   const txDate = input.transactionDate || new Date();
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const loanId = clientRequestId
         ? idempotentRecordId("loan", input.companyId, clientRequestId)
@@ -1014,7 +1015,7 @@ export async function rejectLoan(loanId: string, rejectedBy: string, reason?: st
 }
 
 export async function cancelLoan(loanId: string, actorId: string, reason?: string) {
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const loan = await tx.employeeLoan.findUnique({
         where: { id: loanId },
@@ -1082,7 +1083,7 @@ export async function disburseLoan(
   disbursementMethod?: string,
   treasuryAccountId?: string,
 ) {
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const loan = await tx.employeeLoan.findUnique({ where: { id: loanId } });
       if (!loan) throw new Error("القرض غير موجود");
@@ -1136,7 +1137,7 @@ export async function postponeInstallment(installmentId: string, actorId: string
   const nextNo = (lastInst?.installmentNo || inst.installmentNo) + 1;
   const nextDate = addMonths(lastInst ? new Date(lastInst.dueDate) : new Date(inst.dueDate), 1);
 
-  return prisma.$transaction(async (tx) => {
+  return auditTransaction(async (tx) => {
     // 1. Mark current installment as POSTPONED
     await tx.loanInstallment.update({
       where: { id: installmentId },
@@ -1183,7 +1184,7 @@ export async function earlyPayoffInstallment(
   if (!inst) throw new Error("القسط غير موجود");
   if (inst.status !== "PENDING_PAY") throw new Error("القسط ليس في حالة انتظار السداد");
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       if (inst.Loan.disbursedAt) {
         await postTreasuryTransaction(tx, {
@@ -1253,7 +1254,7 @@ export async function earlyPayoffLoan(
     throw new Error("القرض مسدد بالكامل مسبقاً");
   }
 
-  return prisma.$transaction(
+  return auditTransaction(
     async (tx) => {
       const month = paidDate.getMonth() + 1;
       const year = paidDate.getFullYear();

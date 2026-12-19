@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { currentAuditActor, isExplicitlyAudited } from "@/lib/audit-context";
+import { currentAuditActor, currentAuditTx, isExplicitlyAudited } from "@/lib/audit-context";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
@@ -59,11 +59,15 @@ const audited = baseClient().$extends({
 
         // The row as it stands before the change: the log's "before" side, and
         // for a delete the only copy left once the row is gone.
+        // When the request is inside an interactive transaction, the log row and
+        // the "before" read both go through it: a rollback removes them together.
+        const openTx = currentAuditTx<Record<string, { findFirst?: (a: unknown) => Promise<unknown>; create?: (a: unknown) => Promise<unknown> }>>();
         let before: unknown = null;
         let entityId: string | null = null;
         if (operation === "update" || operation === "delete") {
           try {
-            const delegate = (baseClient() as unknown as Record<string, { findFirst?: (a: unknown) => Promise<unknown> }>)[model];
+            const source = (openTx ?? baseClient()) as unknown as Record<string, { findFirst?: (a: unknown) => Promise<unknown> }>;
+            const delegate = source[model];
             const found = delegate?.findFirst ? await delegate.findFirst({ where: (args as { where?: unknown }).where }) : null;
             if (found) {
               before = found;
@@ -93,14 +97,22 @@ const audited = baseClient().$extends({
           const context = Prisma.getExtensionContext(this) as unknown as {
             auditLog?: { create: (a: unknown) => Promise<unknown> };
           };
-          const writer = context?.auditLog
-            ?? (baseClient() as unknown as { auditLog: { create: (a: unknown) => Promise<unknown> } }).auditLog;
+          const writer = (openTx?.auditLog
+            ?? context?.auditLog
+            ?? (baseClient() as unknown as { auditLog: { create: (a: unknown) => Promise<unknown> } }).auditLog) as {
+            create: (a: unknown) => Promise<unknown>;
+          };
           await writer.create({
             data: {
               actorId: actor?.id ?? null,
               actorName: actor?.name ?? null,
               actorRole: actor?.role ?? null,
-              companyId: actor?.companyId ?? null,
+              // The row names its company; the actor only answers when it cannot.
+              companyId:
+                (typeof (after as { companyId?: unknown } | null)?.companyId === "string" && (after as { companyId?: string }).companyId)
+                || (typeof (before as { companyId?: unknown } | null)?.companyId === "string" && (before as { companyId?: string }).companyId)
+                || actor?.companyId
+                || null,
               entity: model,
               entityId,
               action,

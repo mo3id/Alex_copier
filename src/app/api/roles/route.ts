@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
 import { isBuiltinRole, isIrreducibleRole } from "@/lib/permissions";
 
@@ -110,7 +111,7 @@ async function POST__raw(request: Request) {
     const copyFrom = typeof body.copyFromKey === "string" ? body.copyFromKey : null;
     const source = copyFrom ? await prisma.role.findUnique({ where: { key: copyFrom } }) : null;
 
-    const role = await prisma.$transaction(async (tx) => {
+    const role = await auditTransaction(async (tx) => {
       const created = await tx.role.create({
         data: {
           key,

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { companyScopeFilter, isGroupLevelRole, type CompanyScopedActor } from "@/lib/company-scope";
 import { ROLES } from "@/lib/permissions";
@@ -176,7 +177,7 @@ async function POST__raw(request: Request) {
     const passwordHash = await hash(password, 10);
     // Business rule: a user with the ENGINEER role always owns an engineer
     // profile (assignments, visits, custody). Create both atomically.
-    const user = await prisma.$transaction(async (tx) => {
+    const user = await auditTransaction(async (tx) => {
       const created = await tx.user.create({
         data: {
           name,
