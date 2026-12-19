@@ -25,7 +25,7 @@ async function preview(companyId: string) {
     salesOrders, purchaseOrders, purchaseInvoices, settlements, expenses, returns,
     journalEntries, treasuryTransactions, customerPayments, supplierPayments,
     stockMovements, stockRows, advances, loans, payrollRuns, payrollItems,
-    investorCycles, workshopTransactions, workshopBooks,
+    interCompanyInvoices, investorCycles, workshopTransactions, workshopBooks,
     supplierBalances, accountBalances,
   ] = await Promise.all([
     prisma.salesOrder.count({ where: { companyId } }),
@@ -44,6 +44,7 @@ async function preview(companyId: string) {
     prisma.employeeLoan.count({ where: { companyId } }),
     prisma.payrollRun.count({ where: { companyId } }),
     prisma.payrollItem.count({ where: { PayrollRun: { companyId } } }),
+    prisma.interCompanyInvoice.count({ where: { OR: [{ fromCompanyId: companyId }, { toCompanyId: companyId }] } }),
     prisma.investorDistributionCycle.count({ where: { companyId } }),
     prisma.workshopTransaction.count({ where: { companyId } }),
     prisma.workshopDailyBook.count({ where: { companyId } }),
@@ -68,7 +69,7 @@ async function preview(companyId: string) {
       salesOrders, purchaseOrders, purchaseInvoices, settlements, expenses, returns,
       journalEntries, treasuryTransactions, customerPayments, supplierPayments,
       stockMovements, stockRows, advances, loans, payrollRuns, payrollItems,
-      investorCycles, workshopTransactions, workshopBooks,
+      interCompanyInvoices, investorCycles, workshopTransactions, workshopBooks,
       supplierBalances, accountBalances,
     },
     willKeep: { customers, suppliers, employees, products, investors, treasuries, warehouses, accounts, users },
@@ -159,6 +160,10 @@ async function POST__raw(
 
       // Workshop money movements, then the documents they hang on.
       await tx.workshopTransaction.deleteMany({ where: { companyId: id } });
+
+      // An invoice between two companies is a document with a total; left behind it
+      // keeps owing money to a company whose books are now empty.
+      await tx.interCompanyInvoice.deleteMany({ where: { OR: [{ fromCompanyId: id }, { toCompanyId: id }] } });
 
       await tx.purchaseInvoice.deleteMany({ where: { companyId: id } });
       await tx.purchaseOrder.deleteMany({ where: { companyId: id } });
