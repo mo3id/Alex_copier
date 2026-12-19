@@ -178,11 +178,13 @@ export default function OpeningBalancesPage() {
   const reverseOpening = useCallback(async () => {
     if (!companyId) return;
     const isEn = locale === "en";
-    const ok = await confirm(
-      isEn
-        ? "Reverse the opening entry? The books keep both entries, and every customer, supplier, treasury and shelf goes back to where it was."
-        : "تعكس القيد الافتتاحي؟ الدفاتر هتفضل فيها القيد وقيد العكس، وكل عميل ومورد وخزينة وصنف هيرجع للى كان عليه.",
-    );
+    const ok = await confirmAction({
+      title: isEn ? "Reverse the opening entry?" : "تعكس القيد الافتتاحي؟",
+      message: isEn
+        ? "The books keep both the original entry and its reversal, and every customer, supplier, treasury and shelf goes back to where it was."
+        : "الدفاتر هتفضل فيها القيد الأصلى وقيد العكس، وكل عميل ومورد وخزينة وصنف هيرجعوا للى كانوا عليه.",
+      confirmLabel: isEn ? "Reverse the entry" : "اعكس القيد",
+    });
     if (!ok) return;
     setReversing(true);
     try {
@@ -203,7 +205,7 @@ export default function OpeningBalancesPage() {
     } finally {
       setReversing(false);
     }
-  }, [companyId, confirm, load, locale, toast]);
+  }, [companyId, confirmAction, load, locale, toast]);
 
   const numbers = useMemo(
     () => ({
