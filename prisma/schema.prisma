@@ -862,17 +862,29 @@ model MachineOwnerHistory {
 }
 
 model MeterReading {
-  id          String        @id @default(cuid())
-  machineId   String
-  reading     Int
-  source      ReadingSource @default(MANUAL)
-  readingDate DateTime      @default(now())
-  visitId     String?
-  notes       String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id           String        @id @default(cuid())
+  machineId    String
+  /// The black (or mono) counter. Always present: a reading is a number.
+  reading      Int
+  /// The colour counter as its own column. It used to live as text inside
+  /// `notes`, so nothing could add it up, filter it, or bill on it.
+  colorReading Int?
+  source       ReadingSource @default(MANUAL)
+  readingDate  DateTime      @default(now())
+  visitId      String?
+  notes        String?
+  /// Who entered the reading. A counter is only worth as much as its author.
+  enteredById  String?
+  /// True when this reading starts the counter over on purpose (a machine
+  /// replacement). Without it a lower reading is refused as a typo.
+  isRestart    Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   machine Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  /// The machine's counter is read newest-first on every machine screen.
+  @@index([machineId, readingDate])
 }
 
 model SparePartCompatibility {

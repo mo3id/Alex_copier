@@ -72,7 +72,7 @@ interface MachineDetails extends Machine {
   currentOwner: { id: string; name: string; phone?: string | null } | null;
   customerLocation: { name: string; address?: string | null; customer: { id: string; name: string } } | null;
   warranty: { startDate: string; endDate: string; isExpired: boolean } | null;
-  meterReadings: { id: string; reading: number; readingDate: string; source: string; notes?: string | null }[];
+  meterReadings: { id: string; reading: number; colorReading?: number | null; readingDate: string; source: string; notes?: string | null; enteredById?: string | null; isRestart?: boolean }[];
   history: { id: string; transactionType: string; date: string; financialValue?: number | null; notes?: string | null; customer?: { name: string } | null }[];
   contracts: { id: string; contract: { id: string; contractNumber: string; status: string; endDate: string; contractType: string } }[];
   serviceRequests: { id: string; requestNumber: string; status: string; priority: string; createdAt: string; engineer?: { name: string } | null; visits: { id: string; visitedAt: string; resolved: boolean; engineer: { name: string } }[] }[];
@@ -385,6 +385,38 @@ export default function MachinesPage() {
 
   const setField = (field: string, value: string | boolean) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // Recording a counter is a machine action, not a side effect of a test: the
+  // form posts to the machine's own counter log and the panel shows the answer.
+  const [counter, setCounter] = useState({ black: "", color: "", date: "", notes: "", restart: false });
+  const [counterState, setCounterState] = useState({ saving: false, error: "", ok: "" });
+
+  const submitCounter = async (machineId: string) => {
+    setCounterState({ saving: true, error: "", ok: "" });
+    try {
+      const res = await fetch(`/api/machines/${machineId}/readings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reading: counter.black === "" ? null : counter.black,
+          colorReading: counter.color === "" ? null : counter.color,
+          readingDate: counter.date || undefined,
+          notes: counter.notes,
+          isRestart: counter.restart,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setCounterState({ saving: false, error: data?.error || t("common.error"), ok: "" });
+        return;
+      }
+      setCounterState({ saving: false, error: "", ok: data?.message || t("machineDetails.counterSaved") });
+      setCounter({ black: "", color: "", date: "", notes: "", restart: false });
+      await openDetails(machineId);
+    } catch {
+      setCounterState({ saving: false, error: t("common.error"), ok: "" });
+    }
   };
 
   const openDetails = async (id: string) => {
@@ -787,7 +819,32 @@ export default function MachinesPage() {
                     {selected.contracts.length ? <div className="space-y-2">{selected.contracts.map(({ id, contract }) => <Link key={id} href={`/contracts?focus=${contract.id}`} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm hover:bg-slate-100"><span className="font-medium text-blue-600">{contract.contractNumber}</span><span>{contract.status} · {date(contract.endDate)}</span></Link>)}</div> : <Empty text={t("machineDetails.noContracts")} />}
                   </Panel>
                   <Panel title={t("machineDetails.meter")}>
-                    {selected.meterReadings.length ? <div className="space-y-2">{selected.meterReadings.slice(0, 5).map(reading => <div key={reading.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium">{formatNumberAr(reading.reading)}</span><span>{date(reading.readingDate)} · {reading.source}</span></div>)}</div> : <Empty text={t("machineDetails.noMeters")} />}
+                    <p className="mb-2 text-xs text-slate-500">{t("machineDetails.counterHint")}</p>
+                    {selected.meterReadings.length ? <div className="space-y-2">{selected.meterReadings.slice(0, 5).map(reading => <div key={reading.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium" dir="ltr">{formatNumberAr(reading.reading)}{reading.colorReading != null ? ` / ${formatNumberAr(reading.colorReading)}` : ""}{reading.isRestart ? " ↺" : ""}</span><span>{date(reading.readingDate)} · {reading.source}</span></div>)}</div> : <Empty text={t("machineDetails.noMeters")} />}
+                    <div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3">
+                      <p className="text-sm font-semibold">{t("machineDetails.addReading")}</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="text-xs text-slate-600">{t("machineDetails.blackCounter")}
+                          <input type="number" min="0" step="1" dir="ltr" value={counter.black} onChange={(e) => setCounter((prev) => ({ ...prev, black: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                        </label>
+                        <label className="text-xs text-slate-600">{t("machineDetails.colorCounter")}
+                          <input type="number" min="0" step="1" dir="ltr" value={counter.color} onChange={(e) => setCounter((prev) => ({ ...prev, color: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                        </label>
+                      </div>
+                      <label className="block text-xs text-slate-600">{t("machineDetails.readingDate")}
+                        <input type="date" value={counter.date} onChange={(e) => setCounter((prev) => ({ ...prev, date: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                      </label>
+                      <label className="block text-xs text-slate-600">{t("machineDetails.readingNotes")}
+                        <input type="text" value={counter.notes} onChange={(e) => setCounter((prev) => ({ ...prev, notes: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                      </label>
+                      <label className="flex items-start gap-2 text-xs text-slate-700">
+                        <input type="checkbox" checked={counter.restart} onChange={(e) => setCounter((prev) => ({ ...prev, restart: e.target.checked }))} className="mt-0.5" />
+                        <span>{t("machineDetails.restartCounter")}</span>
+                      </label>
+                      {counterState.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{counterState.error}</p>}
+                      {counterState.ok && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{counterState.ok}</p>}
+                      <button onClick={() => submitCounter(selected.id)} disabled={counterState.saving} className="w-full rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">{counterState.saving ? t("common.saving") : t("machineDetails.addReading")}</button>
+                    </div>
                   </Panel>
                 </section>
 
