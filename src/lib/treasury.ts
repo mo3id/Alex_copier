@@ -168,6 +168,31 @@ export async function validateTreasuryForCompany(
 }
 
 /**
+ * The company a voucher's company-bound effects belong to.
+ *
+ * A voucher on the shared treasury carries no company of its own: its
+ * beneficiary stands in for it, and the posting company is the last resort for
+ * rows written before the column became optional. A voucher with none of the
+ * three cannot post or undo a company-bound effect, so it is refused with the
+ * fix named rather than booked against a company nobody chose.
+ */
+export function voucherEffectCompanyId(row: {
+  companyId?: string | null;
+  beneficiaryCompanyId?: string | null;
+  voucherNumber?: string | null;
+}): string {
+  const resolved = row.companyId ?? row.beneficiaryCompanyId ?? null;
+  if (!resolved) {
+    throw new TreasuryError(
+      `السند ${row.voucherNumber ?? ""} مش مربوط بشركة، ومفيش جهة مستفيدة تحدد الشركة اللي الأثر المالي يتحسب عليها. حدّد الجهة المستفيدة على السند، أو سجّل الحركة على خزينة الشركة.`.replace("  ", " "),
+      "VOUCHER_COMPANY_REQUIRED",
+      400,
+    );
+  }
+  return resolved;
+}
+
+/**
  * Generates a sequential voucher number per company, voucher type, and year.
  * Example: RCV-2026-0001, PAY-2026-0001, TRF-2026-0001.
  *
@@ -976,7 +1001,7 @@ export async function postTreasuryTransaction(
   // the ledger never saw the expense.
   if (createdVoucher.voucherType === "PAYMENT" && (createdVoucher as { partyType?: string | null }).partyType === "EXPENSE") {
     await syncExpenseJournal(tx, {
-      companyId: createdVoucher.companyId,
+      companyId: voucherEffectCompanyId(createdVoucher),
       voucherId: createdVoucher.id,
       date: (createdVoucher as { transactionDate?: Date | string }).transactionDate ?? createdVoucher.createdAt,
       amount: createdVoucher.amount,
@@ -1137,9 +1162,9 @@ async function reverseSingleTreasuryTransaction(
       data: { remainingDebt: { increment: original.amount }, lastPaymentDate: latestPayment?.paymentDate ?? null },
     });
     await tx.customerLedger.upsert({
-      where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },
+      where: { customerId_companyId: { customerId: original.customerId, companyId: voucherEffectCompanyId(original) } },
       update: { balance: { increment: original.amount } },
-      create: { customerId: original.customerId, companyId: original.companyId, balance: original.amount },
+      create: { customerId: original.customerId, companyId: voucherEffectCompanyId(original), balance: original.amount },
     });
   } else if (original.voucherType === "PAYMENT" && original.partyType === "CUSTOMER" && original.customerId) {
     await tx.customer.update({
@@ -1147,9 +1172,9 @@ async function reverseSingleTreasuryTransaction(
       data: { remainingDebt: { decrement: original.amount } },
     });
     await tx.customerLedger.upsert({
-      where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },
+      where: { customerId_companyId: { customerId: original.customerId, companyId: voucherEffectCompanyId(original) } },
       update: { balance: { decrement: original.amount } },
-      create: { customerId: original.customerId, companyId: original.companyId, balance: -original.amount },
+      create: { customerId: original.customerId, companyId: voucherEffectCompanyId(original), balance: -original.amount },
     });
   }
 
@@ -1247,7 +1272,7 @@ async function reverseSingleTreasuryTransaction(
   }
 
   const rev = await postTreasuryTransaction(tx, {
-    companyId: original.companyId,
+    companyId: voucherEffectCompanyId(original),
     treasuryId: original.treasuryId,
     direction: counterDirection,
     voucherType: counterVoucherType,
@@ -1411,7 +1436,7 @@ async function assertNotReversed(tx: PrismaTx, txId: string, action: "تعديل
   if (rev) throw new TreasuryError(`لا يمكن ${action} حركة تم عكسها مسبقاً (رقم العكس: ${rev.voucherNumber}). استخدم السند العكسي أو أنشئ سنداً جديداً.`, "ALREADY_REVERSED", 409);
 }
 
-async function assertTreasuryTxNotProcessed(tx: PrismaTx, txRow: { advanceId?: string | null; loanId?: string | null; transactionDate?: Date | string | null; companyId: string }, action: "تعديل" | "حذف") {
+async function assertTreasuryTxNotProcessed(tx: PrismaTx, txRow: { advanceId?: string | null; loanId?: string | null; transactionDate?: Date | string | null; companyId: string | null }, action: "تعديل" | "حذف") {
   // advance deducted in payroll
   if (txRow.advanceId) {
     const adv = await tx.employeeAdvance.findUnique({ where: { id: txRow.advanceId }, select: { id: true, payrollItemId: true, status: true } });
@@ -1446,7 +1471,7 @@ async function assertTreasuryTxNotProcessed(tx: PrismaTx, txRow: { advanceId?: s
   }
 }
 
-async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseId?: string | null; supplierPaymentId?: string | null; customerPaymentId?: string | null; customerId?: string | null; companyId: string; amount: number; voucherType: string; partyType: string; advanceId?: string | null; employeePaymentKind?: string | null; loanId?: string | null; contractId?: string | null; settlementId?: string | null; purchaseOrderId?: string | null }) {
+async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseId?: string | null; supplierPaymentId?: string | null; customerPaymentId?: string | null; customerId?: string | null; companyId: string | null; amount: number; voucherType: string; partyType: string; advanceId?: string | null; employeePaymentKind?: string | null; loanId?: string | null; contractId?: string | null; settlementId?: string | null; purchaseOrderId?: string | null }) {
   // mirror reverseTreasuryTransaction side-effect undo, but no counter voucher
   if (original.expenseId) {
     await tx.expense.deleteMany({ where: { id: original.expenseId } });
@@ -1467,16 +1492,16 @@ async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseI
       data: { remainingDebt: { increment: original.amount }, lastPaymentDate: latestPayment?.paymentDate ?? null },
     });
     await tx.customerLedger.upsert({
-      where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },
+      where: { customerId_companyId: { customerId: original.customerId, companyId: voucherEffectCompanyId(original) } },
       update: { balance: { increment: original.amount } },
-      create: { customerId: original.customerId, companyId: original.companyId, balance: original.amount },
+      create: { customerId: original.customerId, companyId: voucherEffectCompanyId(original), balance: original.amount },
     });
   } else if (original.voucherType === "PAYMENT" && original.partyType === "CUSTOMER" && original.customerId) {
     await tx.customer.update({ where: { id: original.customerId }, data: { remainingDebt: { decrement: original.amount } } });
     await tx.customerLedger.upsert({
-      where: { customerId_companyId: { customerId: original.customerId, companyId: original.companyId } },
+      where: { customerId_companyId: { customerId: original.customerId, companyId: voucherEffectCompanyId(original) } },
       update: { balance: { decrement: original.amount } },
-      create: { customerId: original.customerId, companyId: original.companyId, balance: -original.amount },
+      create: { customerId: original.customerId, companyId: voucherEffectCompanyId(original), balance: -original.amount },
     });
   }
 
@@ -1531,7 +1556,7 @@ async function adjustTreasuryBalanceForRemovedPostedTx(tx: PrismaTx, txRow: { st
  */
 async function softDeleteOrphanReversal(
   tx: PrismaTx,
-  row: { id: string; treasuryId: string; companyId: string; amount: number; direction: string; status: string; description: string | null },
+  row: { id: string; treasuryId: string; companyId: string | null; amount: number; direction: string; status: string; description: string | null },
   actorId: string,
   reason: string,
 ) {
@@ -1565,7 +1590,7 @@ async function softDeleteOrphanReversal(
   await recomputeTreasuryBalanceAfter(tx, fresh.treasuryId);
   await writeTreasuryAudit(tx, {
     transactionId: fresh.id,
-    companyId: fresh.companyId,
+    companyId: voucherEffectCompanyId(fresh),
     action: "DELETE",
     actorId,
     reason,
@@ -1610,7 +1635,7 @@ async function softDeleteSingleTreasuryTransaction(
   await recomputeTreasuryBalanceAfter(tx, original.treasuryId);
   await writeTreasuryAudit(tx, {
     transactionId,
-    companyId: original.companyId,
+    companyId: voucherEffectCompanyId(original),
     action: "DELETE",
     actorId,
     reason,
@@ -1629,8 +1654,8 @@ async function softDeleteSingleTreasuryTransaction(
  */
 async function softDeleteReversalPair(
   tx: PrismaTx,
-  first: { id: string; treasuryId: string; companyId: string; amount: number; direction: string; status: string; voucherNumber: string | null; description: string | null },
-  second: { id: string; treasuryId: string; companyId: string; amount: number; direction: string; status: string; voucherNumber: string | null; description: string | null },
+  first: { id: string; treasuryId: string; companyId: string | null; amount: number; direction: string; status: string; voucherNumber: string | null; description: string | null },
+  second: { id: string; treasuryId: string; companyId: string | null; amount: number; direction: string; status: string; voucherNumber: string | null; description: string | null },
   actorId: string,
   reason: string,
 ) {
@@ -1671,7 +1696,7 @@ async function softDeleteReversalPair(
     });
     await writeTreasuryAudit(tx, {
       transactionId: row.id,
-      companyId: row.companyId,
+      companyId: voucherEffectCompanyId(row),
       action: "DELETE",
       actorId,
       reason,
@@ -1945,7 +1970,7 @@ export async function editTreasuryTransaction(
     }
     await reverseTreasuryTransaction(tx, transactionId, actorId, reason);
     const replacement = await postTreasuryTransaction(tx, {
-      companyId: original.companyId,
+      companyId: voucherEffectCompanyId(original),
       treasuryId: nextTreasuryId,
       direction: original.direction,
       voucherType: original.voucherType,
@@ -1969,7 +1994,7 @@ export async function editTreasuryTransaction(
     });
     await writeTreasuryAudit(tx, {
       transactionId,
-      companyId: original.companyId,
+      companyId: voucherEffectCompanyId(original),
       action: "EDIT",
       clientRequestId,
       actorId,
@@ -2071,7 +2096,7 @@ export async function editTreasuryTransaction(
 
   await writeTreasuryAudit(tx, {
     transactionId,
-    companyId: original.companyId,
+    companyId: voucherEffectCompanyId(original),
     action: "EDIT",
     actorId,
     reason,

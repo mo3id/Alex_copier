@@ -1644,7 +1644,9 @@ model Treasury {
 model TreasuryTransaction {
   id                    String              @id @default(cuid())
   voucherNumber         String
-  companyId             String
+  // Nullable: a voucher on the shared treasury belongs to no company. Every
+  // existing row keeps its company exactly as it was.
+  companyId             String?
   beneficiaryCompanyId String?
   treasuryId            String
   direction             TreasuryTxDirection
@@ -1692,7 +1694,7 @@ model TreasuryTransaction {
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
 
-  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company         Company?         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   treasury        Treasury         @relation(fields: [treasuryId], references: [id], onDelete: Cascade)
   customer        Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
   supplier        Supplier?        @relation(fields: [supplierId], references: [id], onDelete: SetNull)

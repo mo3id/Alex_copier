@@ -8,6 +8,7 @@ import {
   reverseTreasuryTransaction,
   TreasuryError,
   validateTreasuryForCompany,
+  voucherEffectCompanyId,
 } from "@/lib/treasury";
 
 
@@ -142,7 +143,7 @@ async function PUT__raw(
 
         await reverseTreasuryTransaction(tx, existing.id, actor.id, "تعديل دفعة مستثمر");
         return postTreasuryTransaction(tx, {
-          companyId: existing.companyId,
+          companyId: voucherEffectCompanyId(existing),
           treasuryId: nextTreasuryId,
           direction: "OUT",
           voucherType: "PAYMENT",

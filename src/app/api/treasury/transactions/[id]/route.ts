@@ -3,7 +3,14 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany } from "@/lib/company-scope";
-import { TreasuryError, reverseTreasuryTransaction, softDeleteTreasuryTransaction, editTreasuryTransaction, writeTreasuryAudit } from "@/lib/treasury";
+import {
+  TreasuryError,
+  reverseTreasuryTransaction,
+  softDeleteTreasuryTransaction,
+  editTreasuryTransaction,
+  voucherEffectCompanyId,
+  writeTreasuryAudit,
+} from "@/lib/treasury";
 
 async function GET__raw(
   _request: Request,
@@ -132,7 +139,7 @@ async function POST__raw(
         const rev = await reverseTreasuryTransaction(tx, id, actor.id, reason);
         await writeTreasuryAudit(tx, {
           transactionId: id,
-          companyId: existing.companyId,
+          companyId: voucherEffectCompanyId(existing),
           action: "REVERSE",
           actorId: actor.id,
           reason: reason || null,

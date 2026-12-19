@@ -5,6 +5,7 @@ import {
   TreasuryError,
   writeTreasuryAudit,
   type PrismaTx,
+  voucherEffectCompanyId,
 } from "@/lib/treasury";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -150,7 +151,7 @@ async function syncLinkedVoucher(
 
   await writeTreasuryAudit(tx, {
     transactionId: voucher.id,
-    companyId: voucher.companyId,
+    companyId: voucherEffectCompanyId(voucher),
     action: "EDIT",
     actorId: input.actorId,
     reason: "تعديل دفعة العميل — عُدّل السند معها في نفس العملية",
@@ -384,7 +385,7 @@ async function DELETE__raw(
         // so the money movement and the "why" are read in the same place.
         await writeTreasuryAudit(tx, {
           transactionId: voucher.id,
-          companyId: voucher.companyId,
+          companyId: voucherEffectCompanyId(voucher),
           action: "REVERSE",
           actorId: actor.id,
           reason,

@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
-import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction, writeTreasuryAudit } from "@/lib/treasury";
+import { ensureDefaultTreasury, postTreasuryTransaction, reverseTreasuryTransaction, voucherEffectCompanyId, writeTreasuryAudit } from "@/lib/treasury";
 import { canActInTreasuryCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
@@ -319,7 +319,7 @@ async function DELETE__raw(
         const reversal = await reverseTreasuryTransaction(tx, movement.id, actor.id, reason);
         await writeTreasuryAudit(tx, {
           transactionId: movement.id,
-          companyId: movement.companyId,
+          companyId: voucherEffectCompanyId(movement),
           action: "REVERSE",
           actorId: actor.id,
           reason,
