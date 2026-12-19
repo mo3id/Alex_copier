@@ -16,6 +16,16 @@ export interface EngineerStatementRow {
 export interface EngineerStatement {
   engineerId: string;
   engineerName: string;
+  /** The company the engineer works for: the issuer of the printed statement. */
+  company: {
+    name: string;
+    nameAr: string | null;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    taxNumber: string | null;
+    tradeRegister: string | null;
+  } | null;
   phone: string | null;
   isActive: boolean;
   baseSalary: number;
@@ -115,6 +125,8 @@ export interface EngineerBase {
 
 export interface EngineerStatementData {
   engineer: EngineerBase;
+  /** The company the engineer works for, when the caller loaded it. */
+  company?: EngineerStatement["company"];
   salesOrders: SaleRecord[];
   settlements: SettlementRecord[];
   serviceRequests: ServiceRequestRecord[];
@@ -239,6 +251,7 @@ export function assembleEngineerStatement(data: EngineerStatementData): Engineer
   return {
     engineerId: engineer.id,
     engineerName: engineer.name,
+    company: data.company ?? null,
     phone: engineer.phone,
     isActive: engineer.isActive,
     baseSalary: engineer.baseSalary,

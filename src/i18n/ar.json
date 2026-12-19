@@ -4370,7 +4370,9 @@
     "docOpening": "رصيد افتتاحي",
     "docProfit": "ربح مستحق",
     "docInvestorPayment": "دفعة مصروفة",
-    "docCapitalIn": "إيداع رأس مال"
+    "docCapitalIn": "إيداع رأس مال",
+    "sumBilled": "إجمالي الفواتير (مدين)",
+    "sumCollected": "إجمالي المسدد (دائن)"
   },
   "shell": {
     "appTitle": "اليكس كوبير - نظام ERP",

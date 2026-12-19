@@ -159,10 +159,14 @@ export function printDate(value: string | Date | null | undefined, lang: PrintLa
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;
   if (Number.isNaN(d.getTime())) return typeof value === "string" ? value : "—";
-  const day = printInteger(d.getUTCDate(), lang);
-  const month = printInteger(d.getUTCMonth() + 1, lang);
+  // Two digits for the day and the month, in the reader's digits, so dates line
+  // up down a column instead of jumping left and right.
+  const two = (value: number) => new Intl.NumberFormat(intlLocale(lang), {
+    minimumIntegerDigits: 2,
+    useGrouping: false,
+  }).format(value);
   const year = printInteger(d.getUTCFullYear(), lang);
-  return `${day}/${month}/${year}`;
+  return `${two(d.getUTCDate())}/${two(d.getUTCMonth() + 1)}/${year}`;
 }
 
 /** A month and a year, as a period is named on a payroll sheet. */

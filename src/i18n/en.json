@@ -4370,7 +4370,9 @@
     "docOpening": "Opening balance",
     "docProfit": "Profit due",
     "docInvestorPayment": "Payment made",
-    "docCapitalIn": "Capital deposit"
+    "docCapitalIn": "Capital deposit",
+    "sumBilled": "Total billed (debit)",
+    "sumCollected": "Total collected (credit)"
   },
   "shell": {
     "appTitle": "Alex Copier - ERP System",

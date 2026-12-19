@@ -108,8 +108,8 @@ export function buildCustomerStatementPrintHtml(
   meta.push({ label: label("print.sumCount"), value: printInteger(data.rows.length, lang) });
 
   const summary: PrintSummaryField[] = [
-    { label: label("print.sumDue"), value: printMoney(data.totalBilled, lang) },
-    { label: label("print.sumPaid"), value: printMoney(data.totalPaid, lang) },
+    { label: label("print.sumBilled"), value: printMoney(data.totalBilled, lang) },
+    { label: label("print.sumCollected"), value: printMoney(data.totalPaid, lang) },
     { label: label("print.sumBalance"), value: printMoney(data.closingBalance, lang), emphasis: true },
   ];
   if (data.cardDifference !== 0) {
