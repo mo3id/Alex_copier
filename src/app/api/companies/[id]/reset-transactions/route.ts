@@ -5,85 +5,174 @@ import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { isCompanyResetEnabled, isConfirmationValid } from "@/lib/data-reset";
 
 /**
- * POST /api/companies/[id]/reset-transactions
+ * Zero one company's numbers, and keep its master data.
  *
- * Test-only helper (GENERAL_MANAGER) that deletes the operational financial
- * transactions of ONE company — sales orders, purchase orders, settlements,
- * expenses and returns — including their linked records (sales items,
- * installments, purchase invoices, returns).
+ * Go-live needs a clean start: every document, entry, voucher, payment, stock
+ * movement and balance goes, while the customers, suppliers, employees,
+ * products, treasuries, warehouses, chart of accounts and users stay so the
+ * accountants can work the same day.
  *
- * Because every page (sales, purchases, settlements, returns, expenses) and the
- * financial report read straight from the database, deleting here immediately
- * reflects everywhere. Used by the admin to zero a company's numbers for
- * re-testing. Never exposed outside the GM role, and never runs unless the
- * request body carries the company's exact name in `confirm`.
+ * Two rules shape this endpoint:
+ *  - One transaction. A reset that half-runs leaves the books with documents
+ *    deleted and entries behind, which is worse than not resetting at all.
+ *  - Master data is never touched.
+ *
+ * GET previews the counts so the confirmation can show what is about to go.
+ * POST runs it; GENERAL_MANAGER only, and the company's exact name.
  */
+async function preview(companyId: string) {
+  const [
+    salesOrders, purchaseOrders, purchaseInvoices, settlements, expenses, returns,
+    journalEntries, treasuryTransactions, customerPayments, supplierPayments,
+    stockMovements, stockRows, advances, loans, payrollRuns, payrollItems,
+    investorCycles, workshopTransactions,
+  ] = await Promise.all([
+    prisma.salesOrder.count({ where: { companyId } }),
+    prisma.purchaseOrder.count({ where: { companyId } }),
+    prisma.purchaseInvoice.count({ where: { companyId } }),
+    prisma.settlement.count({ where: { companyId } }),
+    prisma.expense.count({ where: { companyId } }),
+    prisma.returnTransaction.count({ where: { companyId } }),
+    prisma.journalEntry.count({ where: { companyId } }),
+    prisma.treasuryTransaction.count({ where: { companyId } }),
+    prisma.customerPayment.count({ where: { companyId } }),
+    prisma.supplierPayment.count({ where: { companyId } }),
+    prisma.stockMovement.count({ where: { warehouse: { companyId } } }),
+    prisma.warehouseInventory.count({ where: { warehouse: { companyId } } }),
+    prisma.employeeAdvance.count({ where: { companyId } }),
+    prisma.employeeLoan.count({ where: { companyId } }),
+    prisma.payrollRun.count({ where: { companyId } }),
+    prisma.payrollItem.count({ where: { PayrollRun: { companyId } } }),
+    prisma.investorDistributionCycle.count({ where: { companyId } }),
+    prisma.workshopTransaction.count({ where: { companyId } }),
+  ]);
+
+  const [customers, suppliers, employees, products, investors, treasuries, warehouses, accounts, users] = await Promise.all([
+    prisma.customer.count({ where: { companyId } }),
+    prisma.supplier.count({ where: { companyId } }),
+    prisma.employee.count({ where: { companyId } }),
+    prisma.product.count({ where: { companyId } }),
+    prisma.investor.count({ where: { companyId } }),
+    prisma.treasury.count({ where: { companyId } }),
+    prisma.warehouse.count({ where: { companyId } }),
+    prisma.account.count({ where: { companyId } }),
+    prisma.userCompanyAccess.count({ where: { companyId } }),
+  ]);
+
+  return {
+    willClear: {
+      salesOrders, purchaseOrders, purchaseInvoices, settlements, expenses, returns,
+      journalEntries, treasuryTransactions, customerPayments, supplierPayments,
+      stockMovements, stockRows, advances, loans, payrollRuns, payrollItems,
+      investorCycles, workshopTransactions,
+    },
+    willKeep: { customers, suppliers, employees, products, investors, treasuries, warehouses, accounts, users },
+  };
+}
+
+async function GET__raw(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const admin = await requireRole("GENERAL_MANAGER");
+  if (!admin) return authFailure(await requireAuth());
+  const { id } = await params;
+  const company = await prisma.company.findUnique({ where: { id }, select: { id: true, name: true } });
+  if (!company) return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
+  return NextResponse.json({ company, enabled: isCompanyResetEnabled(), ...(await preview(id)) });
+}
+
 async function POST__raw(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    // A deployment can still lock this out entirely.
     if (!isCompanyResetEnabled()) {
       return NextResponse.json({ error: "غير متاح", code: "DISABLED" }, { status: 404 });
     }
 
     const admin = await requireRole("GENERAL_MANAGER");
-    if (!admin) {
-      const authed = await requireAuth();
-      return authFailure(authed);
-    }
+    if (!admin) return authFailure(await requireAuth());
 
     const { id } = await params;
-    const company = await prisma.company.findUnique({
-      where: { id },
-      select: { id: true, name: true },
-    });
-    if (!company) {
-      return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
-    }
+    const company = await prisma.company.findUnique({ where: { id }, select: { id: true, name: true } });
+    if (!company) return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
 
-    // The caller has to type the company's name. This is the guard that makes
-    // the reset safe to leave enabled: a misclick cannot satisfy it, and a
-    // request that never rendered the page has no way to know the name.
+    // The caller has to type the company's name. The name is never echoed back
+    // on failure, so a caller that never rendered the page cannot skip it.
     const body = await request.json().catch(() => null);
     if (!isConfirmationValid(body?.confirm, company.name)) {
-      // The name is deliberately NOT echoed back: returning it here would hand
-      // the answer to any caller, and the UI already has the name on screen to
-      // compare against locally.
       return NextResponse.json(
         { error: "لازم تكتب اسم الشركة بالظبط للتأكيد", code: "CONFIRMATION_REQUIRED" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const counts = await prisma.$transaction(async (tx) => {
-      // Returns first (they reference sales orders, no cascade on those FKs).
-      const returns = await tx.returnTransaction.deleteMany({ where: { companyId: id } });
-      const settlements = await tx.settlement.deleteMany({ where: { companyId: id } });
-      const expenses = await tx.expense.deleteMany({ where: { companyId: id } });
-      // Purchase invoices before purchase orders (loose FK).
-      const purchaseInvoices = await tx.purchaseInvoice.deleteMany({ where: { companyId: id } });
-      // Purchase orders cascade their items.
-      const purchases = await tx.purchaseOrder.deleteMany({ where: { companyId: id } });
-      // Sales orders cascade their items and installments.
-      const sales = await tx.salesOrder.deleteMany({ where: { companyId: id } });
+      const before = await preview(id);
 
-      return {
-        sales: sales.count,
-        purchases: purchases.count,
-        purchaseInvoices: purchaseInvoices.count,
-        settlements: settlements.count,
-        expenses: expenses.count,
-        returns: returns.count,
-      };
-    });
+      // Vouchers first: they point at the documents below.
+      await tx.treasuryTransactionAudit.deleteMany({ where: { companyId: id } });
+      await tx.treasuryTransaction.deleteMany({ where: { companyId: id } });
 
-    return NextResponse.json({ ok: true, company: { id: company.id, name: company.name }, counts });
+      // Documents that own a voucher or an entry.
+      await tx.returnTransaction.deleteMany({ where: { companyId: id } });
+      await tx.settlement.deleteMany({ where: { companyId: id } });
+      await tx.expense.deleteMany({ where: { companyId: id } });
+      await tx.customerPayment.deleteMany({ where: { companyId: id } });
+      await tx.supplierPayment.deleteMany({ where: { companyId: id } });
+
+      // The books.
+      await tx.journalEntry.deleteMany({ where: { companyId: id } });
+
+      // Stock: movements and the quantities they built.
+      await tx.stockMovement.deleteMany({ where: { warehouse: { companyId: id } } });
+      await tx.warehouseInventory.deleteMany({ where: { warehouse: { companyId: id } } });
+
+      // Payroll and staff money.
+      const advances = await tx.employeeAdvance.findMany({ where: { companyId: id }, select: { id: true } });
+      if (advances.length) {
+        await tx.employeeAdvanceSchedule.deleteMany({ where: { advanceId: { in: advances.map((a) => a.id) } } });
+      }
+      await tx.employeeAdvance.deleteMany({ where: { companyId: id } });
+      await tx.employeeLoan.deleteMany({ where: { companyId: id } });
+      await tx.employeeBonus.deleteMany({ where: { companyId: id } });
+      await tx.employeePenalty.deleteMany({ where: { companyId: id } });
+      const payrollRuns = await tx.payrollRun.findMany({ where: { companyId: id }, select: { id: true } });
+      if (payrollRuns.length) {
+        await tx.payrollItem.deleteMany({ where: { payrollRunId: { in: payrollRuns.map((r) => r.id) } } });
+      }
+      await tx.payrollRun.deleteMany({ where: { companyId: id } });
+
+      // Investor profit cycles.
+      const cycles = await tx.investorDistributionCycle.findMany({ where: { companyId: id }, select: { id: true } });
+      if (cycles.length) {
+        await tx.investorDistribution.deleteMany({ where: { cycleId: { in: cycles.map((c) => c.id) } } });
+      }
+      await tx.investorDistributionCycle.deleteMany({ where: { companyId: id } });
+
+      // Workshop money movements, then the documents they hang on.
+      await tx.workshopTransaction.deleteMany({ where: { companyId: id } });
+
+      await tx.purchaseInvoice.deleteMany({ where: { companyId: id } });
+      await tx.purchaseOrder.deleteMany({ where: { companyId: id } });
+      await tx.salesOrder.deleteMany({ where: { companyId: id } });
+
+      // Every balance back to zero. Master data stays.
+      await tx.customer.updateMany({ where: { companyId: id }, data: { totalDebt: 0, remainingDebt: 0 } });
+      await tx.customerLedger.updateMany({ where: { companyId: id }, data: { balance: 0 } });
+      await tx.treasury.updateMany({ where: { companyId: id }, data: { currentBalance: 0 } });
+
+      const after = await preview(id);
+      return { before: before.willClear, after: after.willClear, kept: after.willKeep };
+    }, { timeout: 60_000, maxWait: 20_000 });
+
+    return NextResponse.json({ ok: true, company, counts });
   } catch (error) {
     console.error("[companies/reset-transactions] POST failed:", error);
     return NextResponse.json({ error: "فشل تصفير بيانات الشركة" }, { status: 500 });
   }
 }
 
+export const GET = withApiErrors(GET__raw);
 export const POST = withApiErrors(POST__raw);
