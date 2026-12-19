@@ -4281,5 +4281,56 @@
     "theDataIsNotAvailable": "The data is not available right now. Try reloading the page, and if the problem persists send the report.",
     "systemNotificationsArePausedRight_2": "System notifications are paused right now to reduce server load. You can turn them on from the settings screen when you move to a stronger server.",
     "systemNotificationsArePausedRight_3": "System notifications are paused right now"
+  },
+  "guides": {
+    "contentsNav": "Guides contents",
+    "contents": "Contents",
+    "all": "All"
+  },
+  "payrollStatus": {
+    "draft": "Draft",
+    "calculated": "Calculated, ready to lock",
+    "approved": "Approved",
+    "locked": "Locked"
+  },
+  "print": {
+    "companyFallback": "Company",
+    "payrollTitle": "Payroll Run",
+    "companyLabel": "Company:",
+    "monthLabel": "Month:",
+    "runStatusLabel": "Run status:",
+    "employeeCountLabel": "Employees:",
+    "printedOnLabel": "Printed:",
+    "noEmployees": "No employees in this payroll run",
+    "preparedBy": "Prepared by:",
+    "reviewedBy": "Reviewed by:",
+    "approvedBy": "Approved by:",
+    "colEmployee": "Employee",
+    "colBasic": "Basic",
+    "colAllowances": "Allowances",
+    "colOvertime": "Overtime",
+    "colBonuses": "Bonuses",
+    "colAbsenceLate": "Absence / late",
+    "colPenalties": "Penalties",
+    "colAdvances": "Advances",
+    "colScheduledNextMonth": "Scheduled next month",
+    "colInsurance": "Insurance",
+    "colTax": "Tax",
+    "colNet": "Net",
+    "colRemainingAdvances": "Advances left after the month",
+    "total": "Total",
+    "statementHeading": "Statement:",
+    "statementTotals": "Total invoices: {p1} | Paid: {p2} | Net: {p3}",
+    "statementCardDifference": "Difference between the statement and the customer card balance: {p1}"
+  },
+  "shell": {
+    "appTitle": "Alex Copier - ERP System",
+    "appDescription": "Machine sales and maintenance management system - Alex Copier",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The link you tried to open is not available, or it has moved.",
+    "notFoundBack": "Back to home",
+    "dashboardNotFoundBody": "The path you asked for is not available, or it may have moved to another page in the system.",
+    "dashboardNotFoundBack": "Back to the dashboard",
+    "loading": "Loading..."
   }
 }
