@@ -547,21 +547,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         },
       });
 
-      // The sheet just changed, so the accrual it posted has to change with it.
-      // Recalculating used to leave the first amount in the ledger while the
-      // screen showed the new one. postPayrollRunJournal deletes this run's
-      // previous entry by reference and posts the new totals.
-      await postPayrollRunJournal(tx, {
-        id: runId,
-        companyId,
-        date: new Date(),
-        totalGross,
-        totalAdvances,
-        totalLoanInstallments,
-        totalWithheld:
-          Number(totalPenalties || 0) + Number(totalAbsenceDeductions || 0) + Number(totalLateDeductions || 0),
-        label: payrollRunJournalLabel(period.month, period.year, scopeKey),
-      });
+      // Calculating only computes. The accrual is posted when the sheet is
+      // approved (approvePayrollRun), because a draft is not a liability yet.
     } else {
       const createdRun = await tx.payrollRun.create({
         data: {
@@ -610,19 +597,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
           employeeCount: calculatedItems.length,
         },
       });
-      // The run is salary expense and a debt to the employees; it posts with
-      // the run itself, in the same transaction.
-      await postPayrollRunJournal(tx, {
-        id: createdRun.id,
-        companyId,
-        date: createdRun.calculatedAt ?? new Date(),
-        totalGross,
-        totalAdvances,
-        totalLoanInstallments,
-        totalWithheld:
-          Number(totalPenalties || 0) + Number(totalAbsenceDeductions || 0) + Number(totalLateDeductions || 0),
-        label: payrollRunJournalLabel(period.month, period.year, scopeKey),
-      });
+      // Calculating only computes; the accrual posts on approval.
     }
 
     // Insert items
@@ -697,14 +672,32 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
     throw new Error("الكشف ليس في حالة انتظار الاعتماد");
   }
 
-  return prisma.payrollRun.update({
-    where: { id: runId },
-    data: {
-      status: "APPROVED",
-      approvedBy: actorId || null,
-      approvedAt: new Date(),
-    },
-    include: { Period: true },
+  // Approving is the moment the sheet becomes a liability, so this is where the
+  // accrual is posted. Calculating only computes: a draft sheet used to post an
+  // entry the moment it was calculated, so the ledger claimed payables for a
+  // payroll nobody had approved yet.
+  return prisma.$transaction(async (tx) => {
+    await postPayrollRunJournal(tx, {
+      id: run.id,
+      companyId: run.companyId,
+      date: run.calculatedAt ?? new Date(),
+      totalGross: run.totalGross,
+      totalAdvances: run.totalAdvances,
+      totalLoanInstallments: run.totalLoanInstallments,
+      totalWithheld:
+        Number(run.totalPenalties || 0) + Number(run.totalAbsenceDeductions || 0) + Number(run.totalLateDeductions || 0),
+      label: payrollRunJournalLabel(run.Period?.month ?? 0, run.Period?.year ?? 0, run.scopeKey ?? "MONTHLY"),
+    });
+
+    return tx.payrollRun.update({
+      where: { id: runId },
+      data: {
+        status: "APPROVED",
+        approvedBy: actorId || null,
+        approvedAt: new Date(),
+      },
+      include: { Period: true },
+    });
   });
 }
 
