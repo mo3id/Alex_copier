@@ -78,6 +78,8 @@ export default function CompaniesPage() {
   // A deployment can still lock the per-company wipe out (ENABLE_COMPANY_RESET=0).
   const [resetEnabled, setResetEnabled] = useState(true);
   const [resetTarget, setResetTarget] = useState<CompanyData | null>(null);
+  /** What the reset will delete and what it keeps, read before the dialog shows it. */
+  const [resetPreview, setResetPreview] = useState<{ willClear: Record<string, number>; willKeep: Record<string, number> } | null>(null);
   const [resetConfirm, setResetConfirm] = useState("");
   const [resetError, setResetError] = useState("");
   const { success: toastSuccess, error: toastError } = useToast();
@@ -257,6 +259,25 @@ export default function CompaniesPage() {
     notifyDataChanged(["companies"]);
     toastSuccess(archived ? "تمت الأرشفة — الشركة خرجت من القوائم وبياناتها كما هي." : "تم إلغاء الأرشفة.");
   };
+
+  useEffect(() => {
+    if (!resetTarget) {
+      setResetPreview(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/companies/${resetTarget.id}/reset-transactions`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.willClear) {
+          setResetPreview({ willClear: data.willClear, willKeep: data.willKeep ?? {} });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [resetTarget]);
 
   const handleReset = async () => {
     const company = resetTarget;
@@ -440,6 +461,23 @@ export default function CompaniesPage() {
             </div>
 
             <div className="space-y-3 px-5 py-4">
+              {resetPreview && (
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700">
+                  <p className="font-semibold text-slate-800">{t("companies.resetData.countsTitle")}</p>
+                  <p>
+                    {t("companies.resetData.countsClear")}: {Object.entries(resetPreview.willClear)
+                      .filter(([, value]) => value > 0)
+                      .map(([key, value]) => `${t(`companies.resetData.items.${key}`)} ${value}`)
+                      .join(" · ") || t("companies.resetData.countsNone")}
+                  </p>
+                  <p className="text-emerald-800">
+                    {t("companies.resetData.countsKeep")}: {Object.entries(resetPreview.willKeep)
+                      .filter(([, value]) => value > 0)
+                      .map(([key, value]) => `${t(`companies.resetData.items.${key}`)} ${value}`)
+                      .join(" · ")}
+                  </p>
+                </div>
+              )}
               <p className="text-sm text-slate-600">
                 {t("companies.resetData.typeName")}
               </p>
