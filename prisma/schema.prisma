@@ -2091,7 +2091,10 @@ model Department {
   code      String
   name      String
   nameAr    String?
+  /// The department manager. This was a bare string with no relation, so a
+  /// department could point at a manager who does not exist.
   managerId String?
+  manager   Employee?  @relation("DepartmentManager", fields: [managerId], references: [id], onDelete: SetNull)
   companyId String
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
@@ -2175,6 +2178,7 @@ model Employee {
 
   Company          Company                   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   Department       Department?               @relation(fields: [departmentId], references: [id])
+  managedDepartments Department[]            @relation("DepartmentManager")
   JobTitle         JobTitle?                 @relation(fields: [jobTitleId], references: [id])
   Shift            Shift?                    @relation(fields: [shiftId], references: [id])
   User             User?                     @relation(fields: [userId], references: [id])
