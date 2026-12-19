@@ -407,7 +407,7 @@ ${STYLE}
 :root, .doc {
   --dir: ${dir};
   --font: ${font};
-  --sum-cols: ${Math.min(4, Math.max(1, first.summary?.length ?? 1))};
+  --sum-cols: ${Math.min(5, Math.max(1, first.summary?.length ?? 1))};
 }
 </style></head><body><div class="wrap">${sections}</div></body></html>`;
 }

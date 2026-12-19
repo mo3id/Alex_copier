@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Printer } from "lucide-react";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useI18n } from "@/i18n/context";
+import { printHtmlDocument } from "@/lib/print-document";
+import { buildEngineerStatementPrintHtml } from "@/lib/engineer-statement-print";
 import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
 type RowType = "SALE" | "SETTLEMENT" | "SERVICE_REQUEST" | "VISIT" | "SALARY";
@@ -160,7 +162,11 @@ export default function EngineerStatementPage({ params }: { params: Promise<{ to
             )}
           </div>
           <button
-            onClick={() => window.print()}
+            onClick={() => {
+              if (!data) return;
+              const html = buildEngineerStatementPrintHtml(data, locale);
+              void printHtmlDocument(html, t("common.print"));
+            }}
             className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
           >
             <Printer size={16} />{t("common.print")}

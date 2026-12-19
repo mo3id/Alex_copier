@@ -845,7 +845,9 @@
     "tradeInDiscount": "خصم استبدال",
     "taxAmount": "الضريبة",
     "netTotal": "الصافي",
-    "remainingAmount": "المتبقي"
+    "remainingAmount": "المتبقي",
+    "incompleteRow": "سطر غير مكتمل — راجع البيانات",
+    "selectCompany": "اختر الشركة"
   },
   "inventory": {
     "title": "المخزون",

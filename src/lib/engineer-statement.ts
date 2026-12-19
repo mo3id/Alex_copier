@@ -16,8 +16,8 @@ export interface EngineerStatementRow {
 export interface EngineerStatement {
   engineerId: string;
   engineerName: string;
-  /** The company the engineer works for: the issuer of the printed statement. */
-  company: {
+  /** The company the engineer works for, when the record names one. */
+  company?: {
     name: string;
     nameAr: string | null;
     address: string | null;

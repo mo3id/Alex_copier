@@ -852,7 +852,9 @@
     "tradeInDiscount": "Trade-in discount",
     "taxAmount": "Tax",
     "netTotal": "Net",
-    "remainingAmount": "Remaining"
+    "remainingAmount": "Remaining",
+    "incompleteRow": "Incomplete row - check the details",
+    "selectCompany": "Select a company"
   },
   "inventory": {
     "title": "Inventory",
