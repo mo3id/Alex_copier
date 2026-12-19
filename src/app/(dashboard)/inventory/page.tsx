@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -43,19 +43,19 @@ interface StockMovementForm {
   notes: string;
 }
 
-const MOVEMENT_LABELS: Record<string, string> = {
-  OPENING_IN: "رصيد افتتاحي",
-  PURCHASE_IN: "وارد شراء",
-  INTER_COMPANY_IN: "وارد بين الشركات",
-  INTER_COMPANY_OUT: "صادر بين الشركات",
-  SALE_OUT: "صادر مبيعات",
-  ENGINEER_CUSTODY_OUT: "عهدة مهندس (صادر)",
-  ENGINEER_RETURN: "مرتجع مهندس",
-  CONSUMED: "مستهلك",
-  SCRAP: "مهمل",
-  ADJUSTMENT: "تسوية صادر (نقص)",
-  ADJUSTMENT_IN: "تسوية وارد (زيادة)",
-};
+const MOVEMENT_LABELS = (t: TFn): Record<string, string> => ({
+  OPENING_IN: t("ui.openingBalance_2"),
+  PURCHASE_IN: t("ui.purchase"),
+  INTER_COMPANY_IN: t("ui.interCompany"),
+  INTER_COMPANY_OUT: t("ui.interCompanyOut"),
+  SALE_OUT: t("ui.salesOut"),
+  ENGINEER_CUSTODY_OUT: t("ui.engineerCustodyOut"),
+  ENGINEER_RETURN: t("ui.engineerReturn"),
+  CONSUMED: t("ui.consumed"),
+  SCRAP: t("ui.scrapped"),
+  ADJUSTMENT: t("ui.outAdjustmentShortage"),
+  ADJUSTMENT_IN: t("ui.inAdjustmentSurplus"),
+});
 
 export default function InventoryPage() {
   const { t, dir } = useI18n();
@@ -207,10 +207,10 @@ export default function InventoryPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrors: { warehouseId?: string; productId?: string; quantity?: string } = {};
-    if (!form.warehouseId) nextErrors.warehouseId = "اختيار المستودع مطلوب";
-    if (!form.productId) nextErrors.productId = "اختيار الصنف مطلوب";
+    if (!form.warehouseId) nextErrors.warehouseId = t("ui.choosingTheWarehouseIsRequired");
+    if (!form.productId) nextErrors.productId = t("ui.choosingTheItemIsRequired");
     if (!Number.isFinite(form.quantity) || form.quantity <= 0) {
-      nextErrors.quantity = "الكمية يجب أن تكون أكبر من صفر";
+      nextErrors.quantity = t("ui.theQuantityMustBeGreater");
     }
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
@@ -316,31 +316,31 @@ export default function InventoryPage() {
               options={products.map((product) => ({ value: product.id, label: `${product.name}${product.sku ? ` · ${product.sku}` : ""}` }))}
               placeholder={t("common.selectOption")}
               required
-              quickAddTitle="إضافة منتج جديد"
+              quickAddTitle={t("ui.addANewProduct")}
               quickAddFields={[
                 {
                   key: "companyId",
-                  label: "الشركة",
+                  label: t("ui.company_3"),
                   type: "select",
                   required: true,
                   options: companies.map((c) => ({ value: c.id, label: c.name })),
                   colSpan: 2,
                 },
-                { key: "name", label: "اسم المنتج", required: true, colSpan: 2 },
+                { key: "name", label: t("ui.productName"), required: true, colSpan: 2 },
                 {
                   key: "productType",
-                  label: "نوع المنتج",
+                  label: t("ui.productType"),
                   type: "select",
                   required: true,
                   options: [
-                    { value: "SPARE_PART", label: "قطعة غيار" },
-                    { value: "MACHINE", label: "ماكينة / آلة" },
+                    { value: "SPARE_PART", label: t("ui.sparePart") },
+                    { value: "MACHINE", label: t("ui.machine_2") },
                   ],
                   colSpan: 1,
                 },
-                { key: "sku", label: "كود الصنف / SKU", colSpan: 1 },
-                { key: "purchasePrice", label: "سعر الشراء", type: "number", placeholder: "0.00", colSpan: 1 },
-                { key: "retailPrice", label: "سعر القطاعي", type: "number", placeholder: "0.00", colSpan: 1 },
+                { key: "sku", label: t("ui.itemCodeSku"), colSpan: 1 },
+                { key: "purchasePrice", label: t("ui.purchasePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                { key: "retailPrice", label: t("ui.retailPrice"), type: "number", placeholder: "0.00", colSpan: 1 },
               ]}
               quickAddDefaults={{
                 companyId: (() => {
@@ -355,7 +355,7 @@ export default function InventoryPage() {
                 setProducts((prev) => (prev.some((p) => p.id === item.id) ? prev : [...prev, item]));
                 setForm((f) => ({ ...f, productId: item.id }));
                 setFieldErrors((prev) => ({ ...prev, productId: undefined }));
-                toastSuccess("تمت إضافة المنتج بنجاح");
+                toastSuccess(t("ui.theProductWasAdded"));
               }}
             />
             {fieldErrors.productId && <p className="text-xs text-red-600" role="alert">{fieldErrors.productId}</p>}
@@ -412,15 +412,15 @@ export default function InventoryPage() {
         <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
           <span>
             {productFilterName
-              ? `معروض: صفوف مخزون المنتج «${productFilterName}» فقط`
-              : "معروض: صفوف مخزون منتج واحد فقط"}
+              ? t("ui.showingStockRowsOfProduct", { p1: productFilterName })
+              : t("ui.showingOneProductSStock")}
           </span>
           <button
             type="button"
             onClick={() => router.replace("/inventory")}
             className="self-start text-xs font-semibold text-sky-700 underline"
           >
-            عرض كل المخزون
+            {t("ui.showAllStock")}
           </button>
         </div>
       )}
@@ -502,7 +502,7 @@ export default function InventoryPage() {
                       <button
                         type="button"
                         onClick={async () => {
-                          if (!(await confirmAction({ message: `هل أنت متأكد من حذف صف المخزون للمنتج «${item.product?.name || item.productId}» في «${item.warehouse?.name || item.warehouseId}»؟` }))) return;
+                          if (!(await confirmAction({ message: t("ui.areYouSureYouWant_11", { p1: item.product?.name || item.productId, p2: item.warehouse?.name || item.warehouseId }) }))) return;
                           const res = await fetch(`/api/inventory?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
                           const payload = await res.json().catch(() => null);
                           if (!res.ok) {

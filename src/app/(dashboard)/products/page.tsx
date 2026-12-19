@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -50,13 +50,13 @@ interface Product {
   isActive: boolean;
 }
 
-const PRICE_TIER_OPTIONS = [
-  { key: "legacyCustomer", label: "عميل قديم" },
-  { key: "newCustomer", label: "عميل جديد" },
-  { key: "jumlaMachines", label: "شركة جملة آلات" },
-  { key: "jumlaParts", label: "شركة جملة قطع غيار" },
-  { key: "sectori", label: "شركة القطاعي" },
-  { key: "engineer", label: "مهندس" },
+const PRICE_TIER_OPTIONS = (t: TFn) => [
+  { key: "legacyCustomer", label: t("ui.existingCustomer") },
+  { key: "newCustomer", label: t("ui.newCustomer") },
+  { key: "jumlaMachines", label: t("ui.jumlaMachinesCo") },
+  { key: "jumlaParts", label: t("ui.jumlaSparePartsCo") },
+  { key: "sectori", label: t("ui.sectoriCo") },
+  { key: "engineer", label: t("ui.engineer") },
 ] as const;
 
 const emptyPricingTiers = {
@@ -268,7 +268,7 @@ export default function ProductsPage() {
         ...form,
         ...(editingId ? {} : { quantity: form.quantity === "" ? undefined : Number(form.quantity) }),
         pricingTiers: Object.fromEntries(
-          PRICE_TIER_OPTIONS.map(({ key }) => [key, form.pricingTiers[key]])
+          PRICE_TIER_OPTIONS(t).map(({ key }) => [key, form.pricingTiers[key]])
         ),
       };
       const res = await fetch(editingId ? `/api/products/${editingId}` : "/api/products", {
@@ -288,7 +288,7 @@ export default function ProductsPage() {
       const savedProduct = data?.name || form.name || "";
       toastSuccess(
         savedProduct
-          ? `اتحفظ ${editingId ? "تعديل " : ""}الصنف «${savedProduct}» — ظاهر دلوقتي في القائمة`
+          ? t("ui.savedP1TheItemP2", { p1: editingId ? t("ui.edit") : "", p2: savedProduct })
           : t("common.savedSuccessfully"),
       );
     } finally {
@@ -309,11 +309,11 @@ export default function ProductsPage() {
         const list = details.filter((detail) => detail.count > 0).map((detail) => `${detail.label}: ${detail.count}`).join("، ");
         if (usage?.referenced) {
           message = dir === "rtl"
-            ? `المنتج «${product?.name || id}» لسه مرتبط بسجلات (${list})، فهيتأرشف بدل ما يتحذف نهائياً. البيانات التاريخية بتفضل زي ما هي. هل تريد المتابعة؟`
+            ? t("ui.productP1IsStillLinked", { p1: product?.name || id, p2: list })
             : `Product "${product?.name || id}" is still referenced (${list}) and will be archived instead of deleted. Continue?`;
         } else {
           message = dir === "rtl"
-            ? `المنتج «${product?.name || id}» مش مرتبط بأي سجل، فهيتحذف نهائياً. هل تريد المتابعة؟`
+            ? t("ui.productP1IsNotLinked", { p1: product?.name || id })
             : `Product "${product?.name || id}" has no references and will be deleted permanently. Continue?`;
         }
       }
@@ -337,7 +337,7 @@ export default function ProductsPage() {
     const action = product.isActive ? "deactivate" : "reactivate";
     const approved = await confirmAction({
       message: dir === "rtl"
-        ? (action === "deactivate" ? "هل تريد إيقاف تفعيل هذا المنتج؟" : "هل تريد إعادة تفعيل هذا المنتج؟")
+        ? (action === "deactivate" ? t("ui.doYouWantToDeactivate") : t("ui.doYouWantToReactivate"))
         : (action === "deactivate" ? "Deactivate this product?" : "Reactivate this product?"),
     });
     if (!approved) return;
@@ -426,17 +426,16 @@ export default function ProductsPage() {
                 <input id="product-field-2" type="text" dir="ltr" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               </div>
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-3">كود EGS</label>
-                <input id="product-field-3" type="text" dir="ltr" value={form.egsCode} onChange={(e) => setForm({ ...form, egsCode: e.target.value })} placeholder="اختياري" className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                <p className="text-[11px] text-slate-500">كود المنتج في نظام EGS، اختياري، ويُبحث به مع الكود الداخلي.</p>
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-3">{t("ui.egsCode")}</label>
+                <input id="product-field-3" type="text" dir="ltr" value={form.egsCode} onChange={(e) => setForm({ ...form, egsCode: e.target.value })} placeholder={t("ui.optional")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <p className="text-[11px] text-slate-500">{t("ui.theProductCodeInThe")}</p>
               </div>
             </div>
 
             <div className="rounded-lg border border-gray-200 bg-slate-50 p-4">
-              <h3 className="mb-1 text-sm font-semibold text-slate-700">أسعار المنتج</h3>
+              <h3 className="mb-1 text-sm font-semibold text-slate-700">{t("ui.productPrices")}</h3>
               <p className="mb-3 text-[11px] leading-5 text-slate-500">
-                كل سعر لفئة عميل معيّنة: «عميل جديد» لمن لم يشترِ قبل كده، «عميل قديم» لمن اشترى، وأسعار الشركات والمهندس
-                للفئة المطابقة. فاتورة البيع تاخد سعر فئة العميل تلقائيًا، ولو الفئة دي فاضية تاخد سعر القطاعي.
+                {t("ui.eachPriceIsForA")}
               </p>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="space-y-1.5">
@@ -445,22 +444,22 @@ export default function ProductsPage() {
                 </div>
                 {!editingId && (
                   <div className="space-y-1.5">
-                    <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-5">الكمية الحالية</label>
+                    <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-5">{t("ui.currentQuantity")}</label>
                     <input id="product-field-5" type="number" min="0" step="1" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                   </div>
                 )}
                 <div className="space-y-1.5">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-6">الحد الأدنى للمخزون</label>
+                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="product-field-6">{t("ui.minimumStock")}</label>
                   <input id="product-field-6" type="number" min="0" step="1" placeholder="5" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                  <p className="text-xs text-slate-500">يظهر تنبيه «مخزون منخفض» لما الكمية تنزل لهذا الرقم أو أقل. لو فاضي: 5.</p>
+                  <p className="text-xs text-slate-500">{t("ui.aLowStockWarningAppears")}</p>
                 </div>
               </div>
             </div>
 
             <div className="rounded-lg border border-gray-200 bg-slate-50 p-4">
-              <h3 className="mb-3 text-sm font-semibold text-slate-700">أسعار البيع حسب شريحة العميل</h3>
+              <h3 className="mb-3 text-sm font-semibold text-slate-700">{t("ui.salePricesByCustomerTier")}</h3>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {PRICE_TIER_OPTIONS.map(({ key, label }) => (
+                {PRICE_TIER_OPTIONS(t).map(({ key, label }) => (
                   <div key={key} className="space-y-1.5">
                     <label className="mb-1 block text-xs font-medium text-slate-600" htmlFor={`product-tier-${key}`}>{label}</label>
                     <input id={`product-tier-${key}`} type="number" min="0" step="0.01" value={form.pricingTiers[key] ?? ""} onChange={(e) => setForm({ ...form, pricingTiers: { ...form.pricingTiers, [key]: e.target.value } })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
@@ -485,7 +484,7 @@ export default function ProductsPage() {
         {viewProduct && (
           <div className="mb-3">
             <Link href={`/inventory?product=${viewProduct.id}`} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
-              صفوف مخزونه في المستودعات
+              {t("ui.itsStockRowsInThe")}
             </Link>
           </div>
         )}
@@ -517,7 +516,7 @@ export default function ProductsPage() {
                 <p className="mt-1 text-sm text-slate-800">{viewProduct.pricingTiers?.newCustomer != null ? formatNumberAr(Number(viewProduct.pricingTiers.newCustomer)) : "—"}</p>
               </div>
               <div>
-                <p className="text-xs font-medium text-slate-500">الكمية المتاحة (كل المستودعات)</p>
+                <p className="text-xs font-medium text-slate-500">{t("ui.availableQuantityAllWarehouses")}</p>
                 <p className="mt-1 text-sm font-semibold text-slate-800">{inventoryByProduct[viewProduct.id] ?? 0}</p>
                 {(stockDetailsByProduct[viewProduct.id]?.length ?? 0) > 0 && (
                   <p className="mt-1 text-xs text-slate-500">
@@ -567,7 +566,7 @@ export default function ProductsPage() {
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("warehouses.company")}</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">SKU</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("products.purchasePrice")}</th>
-                <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">الكمية المتاحة (كل المستودعات)</th>
+                <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("ui.availableQuantityAllWarehouses")}</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("common.status")}</th>
                 <th className="px-4 py-3 text-start text-sm font-semibold text-slate-600">{t("common.actions")}</th>
               </tr>
@@ -609,14 +608,14 @@ export default function ProductsPage() {
                             </span>
                             {details.length > 1 && (
                               <div className="text-[11px] text-slate-500">
-                                رئيسي {mainQty} • فرعي {otherQty}
+                                {t("ui.mainP1BranchP2", { p1: mainQty, p2: otherQty })}
                               </div>
                             )}
                           </div>
                         );
                       })()}
                     </td>
-                    <td className="px-4 py-3"><button onClick={() => toggleActive(product)} title={dir === "rtl" ? (product.isActive ? "إيقاف تفعيل المنتج" : "إعادة تفعيل المنتج") : (product.isActive ? "Deactivate product" : "Reactivate product")} className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${product.isActive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{product.isActive ? t("common.active") : t("common.inactive")}</button></td>
+                    <td className="px-4 py-3"><button onClick={() => toggleActive(product)} title={dir === "rtl" ? (product.isActive ? t("ui.deactivateTheProduct") : t("ui.reactivateTheProduct")) : (product.isActive ? "Deactivate product" : "Reactivate product")} className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${product.isActive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{product.isActive ? t("common.active") : t("common.inactive")}</button></td>
                     <td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => setViewProduct(product)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100"><Eye size={14} />{t("common.view")}</button><button onClick={() => openEdit(product)} className="text-sm font-medium text-sky-600 hover:text-sky-800"><Pencil size={14} className="me-1 inline-block" />{t("common.edit")}</button><button onClick={() => handleDelete(product.id)} className="text-sm font-medium text-red-600 hover:text-red-800"><Trash2 size={14} className="me-1 inline-block" />{t("common.delete")}</button></div></td>
                   </tr>
                 ))

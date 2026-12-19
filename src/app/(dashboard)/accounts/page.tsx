@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatNumberAr } from "@/lib/format-number";
+import { useI18n, type TFn } from "@/i18n/context";
 
 interface AccountRow {
   id: string;
@@ -14,15 +15,16 @@ interface AccountRow {
   balance: number;
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  ASSET: "أصول",
-  LIABILITY: "التزامات",
-  EQUITY: "حقوق ملكية",
-  REVENUE: "إيرادات",
-  EXPENSE: "مصروفات",
-};
+const TYPE_LABELS = (t: TFn): Record<string, string> => ({
+  ASSET: t("ui.assets"),
+  LIABILITY: t("ui.liabilities"),
+  EQUITY: t("ui.equity"),
+  REVENUE: t("ui.revenue"),
+  EXPENSE: t("ui.expenses"),
+});
 
 export default function AccountsPage() {
+  const { t } = useI18n();
   const toast = useToast();
   const confirmAction = useConfirm();
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
@@ -54,10 +56,10 @@ export default function AccountsPage() {
     try {
       const res = await fetch(`/api/accounts?companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || "تعذر تحميل الحسابات");
+      if (!res.ok) throw new Error(data?.error || t("ui.couldNotLoadTheAccounts"));
       setAccounts(Array.isArray(data.accounts) ? data.accounts : []);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر تحميل الحسابات");
+      toast.error(error instanceof Error ? error.message : t("ui.couldNotLoadTheAccounts"));
     } finally {
       setLoading(false);
     }
@@ -79,11 +81,11 @@ export default function AccountsPage() {
         body: JSON.stringify({ companyId, action: "seed" }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || "تعذر إنشاء الحسابات");
-      toast.success(data.message || "اتعملت الحسابات القياسية");
+      if (!res.ok) throw new Error(data?.error || t("ui.couldNotCreateTheAccounts"));
+      toast.success(data.message || t("ui.theStandardAccountsWereCreated"));
       await load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر إنشاء الحسابات");
+      toast.error(error instanceof Error ? error.message : t("ui.couldNotCreateTheAccounts"));
     } finally {
       setBusy(false);
     }
@@ -91,7 +93,7 @@ export default function AccountsPage() {
 
   const addAccount = async () => {
     if (!companyId || !newCode.trim() || !newName.trim()) {
-      toast.error("اكتب كود الحساب واسمه");
+      toast.error(t("ui.enterTheAccountCodeAnd"));
       return;
     }
     setBusy(true);
@@ -102,13 +104,13 @@ export default function AccountsPage() {
         body: JSON.stringify({ companyId, code: newCode.trim(), name: newName.trim(), accountType: newType }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || "تعذر إضافة الحساب");
-      toast.success(`اتضاف الحساب ${newCode.trim()} — ${newName.trim()}`);
+      if (!res.ok) throw new Error(data?.error || t("ui.couldNotAddTheAccount"));
+      toast.success(t("ui.accountP1P2WasAdded", { p1: newCode.trim(), p2: newName.trim() }));
       setNewCode("");
       setNewName("");
       await load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر إضافة الحساب");
+      toast.error(error instanceof Error ? error.message : t("ui.couldNotAddTheAccount"));
     } finally {
       setBusy(false);
     }
@@ -123,12 +125,12 @@ export default function AccountsPage() {
         body: JSON.stringify(patch),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || "تعذر تحديث الحساب");
-      toast.success("اتحدث الحساب");
+      if (!res.ok) throw new Error(data?.error || t("ui.couldNotUpdateTheAccount"));
+      toast.success(t("ui.theAccountWasUpdated"));
       setRenaming(null);
       await load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "تعذر تحديث الحساب");
+      toast.error(error instanceof Error ? error.message : t("ui.couldNotUpdateTheAccount"));
     } finally {
       setBusy(false);
     }
@@ -137,9 +139,9 @@ export default function AccountsPage() {
   const deleteAccount = async (id: string, code: string, name: string) => {
     // Nothing deletes without naming the record and what happens to it.
     const ok = await confirmAction({
-      title: `تأكيد حذف الحساب ${code} — ${name}`,
+      title: t("ui.confirmDeletingAccountP1P2", { p1: code, p2: name }),
       message:
-        "الحساب هيتشال من دليل الحسابات نهائيًا. الحسابات اللي عليها حركات مالية مش بتتحذف — النظام هيرفض ويقول الحركة اللي ماسكاه.",
+        t("ui.theAccountWillBeRemoved"),
     });
     if (!ok) return;
     setBusy(true);
@@ -148,13 +150,13 @@ export default function AccountsPage() {
       const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setDeleteBlock({ code, name, message: data?.error || "تعذر حذف الحساب." });
+        setDeleteBlock({ code, name, message: data?.error || t("ui.couldNotDeleteTheAccount") });
         return;
       }
-      toast.success(data?.message || `تم حذف الحساب ${code}`);
+      toast.success(data?.message || t("ui.accountP1WasDeleted", { p1: code }));
       await load();
     } catch {
-      setDeleteBlock({ code, name, message: "انقطع الاتصال أثناء الحذف. حدّث الصفحة وتأكد من حالة الحساب قبل إعادة المحاولة." });
+      setDeleteBlock({ code, name, message: t("ui.theConnectionDroppedDuringThe") });
     } finally {
       setBusy(false);
     }
@@ -163,16 +165,16 @@ export default function AccountsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold sm:text-2xl">دليل الحسابات</h1>
+        <h1 className="text-xl font-bold sm:text-2xl">{t("ui.chartOfAccounts")}</h1>
         <p className="mt-1 text-sm text-slate-600">
-          حسابات كل شركة على حدة. زرار واحد بينشئ المجموعة القياسية اللي النظام بيدوّر عليها، وتقدر تضيف حساب أو تغيّر اسمه أو توقفه.
+          {t("ui.eachCompanyHasItsOwn")}
         </p>
       </div>
 
       {companies.length > 0 && <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} />}
 
       {!companyId ? (
-        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">اختر الشركة لعرض حساباتها.</p>
+        <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">{t("ui.chooseTheCompanyToSee")}</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -182,29 +184,29 @@ export default function AccountsPage() {
               disabled={busy}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
             >
-              إنشاء الحسابات القياسية
+              {t("ui.createTheStandardAccounts")}
             </button>
             <a
               href="/accounts/opening-balances"
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              الأرصدة الافتتاحية
+              {t("ui.openingBalances")}
             </a>
             {missingStandard && (
-              <span className="text-xs text-amber-700">الشركة دي ملهاش حسابات لسه — الزرار بيعمل المجموعة القياسية مرة واحدة.</span>
+              <span className="text-xs text-amber-700">{t("ui.thisCompanyHasNoAccounts")}</span>
             )}
           </div>
 
           <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[120px_1fr_160px_auto]">
             <input
               className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-              placeholder="الكود"
+              placeholder={t("ui.code")}
               value={newCode}
               onChange={(event) => setNewCode(event.target.value)}
             />
             <input
               className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-              placeholder="اسم الحساب"
+              placeholder={t("ui.accountName")}
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
             />
@@ -223,35 +225,35 @@ export default function AccountsPage() {
               disabled={busy}
               className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
             >
-              إضافة حساب
+              {t("ui.addAnAccount")}
             </button>
           </div>
 
           {deleteBlock && (
             <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-              <div className="font-semibold">الحساب {deleteBlock.code} — {deleteBlock.name} لم يُحذف</div>
+              <div className="font-semibold">{t("ui.accountP1P2WasNot", { p1: deleteBlock.code, p2: deleteBlock.name })}</div>
               <div className="mt-1 leading-relaxed">{deleteBlock.message}</div>
-              <button type="button" className="mt-2 rounded border border-red-300 px-2 py-1 text-xs" onClick={() => setDeleteBlock(null)}>إغلاق</button>
+              <button type="button" className="mt-2 rounded border border-red-300 px-2 py-1 text-xs" onClick={() => setDeleteBlock(null)}>{t("ui.close")}</button>
             </div>
           )}
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
-                  <th className="px-3 py-2 text-start">الكود</th>
-                  <th className="px-3 py-2 text-start">الاسم</th>
-                  <th className="px-3 py-2 text-start">النوع</th>
-                  <th className="px-3 py-2 text-start">الرصيد</th>
-                  <th className="px-3 py-2 text-start">الحالة</th>
-                  <th className="px-3 py-2 text-start">إجراءات</th>
+                  <th className="px-3 py-2 text-start">{t("ui.code")}</th>
+                  <th className="px-3 py-2 text-start">{t("ui.name")}</th>
+                  <th className="px-3 py-2 text-start">{t("ui.type")}</th>
+                  <th className="px-3 py-2 text-start">{t("ui.balance")}</th>
+                  <th className="px-3 py-2 text-start">{t("ui.status")}</th>
+                  <th className="px-3 py-2 text-start">{t("ui.actions_2")}</th>
                 </tr>
               </thead>
               <tbody>
                 {loading && (
-                  <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">جاري التحميل...</td></tr>
+                  <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">{t("ui.loading")}</td></tr>
                 )}
                 {!loading && accounts.length === 0 && (
-                  <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">مفيش حسابات لهذه الشركة بعد. اضغط «إنشاء الحسابات القياسية».</td></tr>
+                  <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">{t("ui.thisCompanyHasNoAccounts_2")}</td></tr>
                 )}
                 {accounts.map((account) => (
                   <tr key={account.id} className="border-t border-slate-100">
@@ -267,9 +269,9 @@ export default function AccountsPage() {
                         account.name
                       )}
                     </td>
-                    <td className="px-3 py-2">{TYPE_LABELS[account.accountType] ?? account.accountType}</td>
+                    <td className="px-3 py-2">{TYPE_LABELS(t)[account.accountType] ?? account.accountType}</td>
                     <td className="px-3 py-2">{formatNumberAr(account.balance)}</td>
-                    <td className="px-3 py-2">{account.isActive ? "نشط" : "موقوف"}</td>
+                    <td className="px-3 py-2">{account.isActive ? t("ui.active") : t("ui.paused")}</td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-2">
                         {renaming?.id === account.id ? (
@@ -279,9 +281,9 @@ export default function AccountsPage() {
                               className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs text-blue-700"
                               onClick={() => void patchAccount(account.id, { name: renaming.name })}
                             >
-                              حفظ الاسم
+                              {t("ui.saveTheName")}
                             </button>
-                            <button type="button" className="rounded border px-2 py-1 text-xs" onClick={() => setRenaming(null)}>إلغاء</button>
+                            <button type="button" className="rounded border px-2 py-1 text-xs" onClick={() => setRenaming(null)}>{t("ui.cancel")}</button>
                           </>
                         ) : (
                           <button
@@ -289,7 +291,7 @@ export default function AccountsPage() {
                             className="rounded border border-slate-200 px-2 py-1 text-xs"
                             onClick={() => setRenaming({ id: account.id, name: account.name })}
                           >
-                            تعديل الاسم
+                            {t("ui.rename")}
                           </button>
                         )}
                         <button
@@ -297,14 +299,14 @@ export default function AccountsPage() {
                           className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800"
                           onClick={() => void patchAccount(account.id, { isActive: !account.isActive })}
                         >
-                          {account.isActive ? "إيقاف" : "تفعيل"}
+                          {account.isActive ? t("ui.deactivate") : t("ui.activate")}
                         </button>
                         <button
                           type="button"
                           className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700"
                           onClick={() => void deleteAccount(account.id, account.code, account.name)}
                         >
-                          حذف
+                          {t("ui.delete")}
                         </button>
                       </div>
                     </td>

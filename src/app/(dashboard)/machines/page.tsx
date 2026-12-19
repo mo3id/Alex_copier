@@ -7,7 +7,7 @@ import { serviceRequestStatusLabel } from "@/lib/service-request-status";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -87,14 +87,14 @@ const STATUS_COLORS: Record<string, string> = {
   SCRAPPED: "bg-red-100 text-red-800",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  SOLD: "مباع",
-  RENTED: "مؤجر",
-  IN_WAREHOUSE: "في المستودع",
-  UNDER_MAINTENANCE: "تحت الصيانة",
-  UNDER_INSPECTION: "تحت الفحص",
-  SCRAPPED: "مهمل",
-};
+const STATUS_LABELS = (t: TFn): Record<string, string> => ({
+  SOLD: t("ui.sold"),
+  RENTED: t("ui.rented"),
+  IN_WAREHOUSE: t("ui.inTheWarehouse"),
+  UNDER_MAINTENANCE: t("ui.underMaintenance"),
+  UNDER_INSPECTION: t("ui.underInspection"),
+  SCRAPPED: t("ui.scrapped"),
+});
 
 const emptyForm = {
   serialNumber: "",
@@ -331,13 +331,13 @@ export default function MachinesPage() {
         const code = typeof json?.code === "string" ? json.code : "";
         const serverMessage = typeof json?.error === "string" ? json.error : "";
         if (code === "SERIAL_DUPLICATE" || code === "SERIAL_REQUIRED") {
-          setSerialError(serverMessage || "رقم الماكينة (السيريال) مطلوب أو مسجل بالفعل");
+          setSerialError(serverMessage || t("ui.theMachineNumberSerialIs"));
         }
         // Only our own Arabic sentence reaches the toast; a raw server string
         // could be English and would leave the accountant with nothing to act on.
         toastError(
           code === "SERIAL_DUPLICATE" || code === "SERIAL_REQUIRED"
-            ? "راجع رقم الماكينة (السيريال) وحاول تاني"
+            ? t("ui.checkTheMachineNumberSerial")
             : t("common.error"),
         );
         return;
@@ -364,7 +364,7 @@ export default function MachinesPage() {
     const label = [target?.manufacturer, target?.model].filter(Boolean).join(" ");
     if (!(await confirmAction({
       title: `${t("common.delete")}: ${serialNumber}`,
-      message: `${t("common.deleteConfirm")}\n\nالماكينة: ${serialNumber}${label ? ` (${label})` : ""}\nيُحذف معها سجل دورة حياتها. إن كان لها عقود أو زيارات أو استبدال سابق سيُرفض الحذف مع بيان السبب.`,
+      message: t("ui.p1MachineP2P3Its", { p1: t("common.deleteConfirm"), p2: serialNumber, p3: label ? ` (${label})` : "" }),
     }))) return;
     const res = await fetch(`/api/machines/${id}`, { method: "DELETE" });
     const json = await res.json().catch(() => ({}));
@@ -430,9 +430,9 @@ export default function MachinesPage() {
       // A refusal or a server error used to close the loading panel and leave
       // nothing on screen, which reads as a button that does not work.
       const data = await res.json().catch(() => null);
-      toastError(data?.error || `تعذّر فتح سجل دورة الحياة (${res.status}). حاول تاني.`);
+      toastError(data?.error || t("ui.couldNotOpenTheLifecycle", { p1: res.status }));
     } catch {
-      toastError("تعذّر فتح سجل دورة الحياة — تحقق من الاتصال وحاول تاني.");
+      toastError(t("ui.couldNotOpenTheLifecycle_2"));
     } finally {
       setDetailsLoading(false);
     }
@@ -488,7 +488,7 @@ export default function MachinesPage() {
                 // The browser speaks English by default; this form is Arabic.
                 const input = e.currentTarget;
                 input.setCustomValidity(
-                  input.validity.valueMissing ? "رقم الماكينة (السيريال) مطلوب" : "راجع رقم الماكينة (السيريال)",
+                  input.validity.valueMissing ? t("ui.theMachineNumberSerialIs_2") : t("ui.checkTheMachineNumberSerial_2"),
                 );
               }}
               className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -509,9 +509,9 @@ export default function MachinesPage() {
             <input type="text" value={form.model} onChange={(e) => setField("model", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">المنتج</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.product")}</label>
             <select value={form.productId} onChange={(e) => setField("productId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">بدون منتج</option>
+              <option value="">{t("ui.noProduct")}</option>
               {productOptions.map((product) => (
                 <option key={product.id} value={product.id}>
                   {product.company?.name ? `${product.name} — ${product.company.name}` : product.name}
@@ -520,14 +520,14 @@ export default function MachinesPage() {
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">ملون</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.colour")}</label>
             <label className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5">
               <input type="checkbox" checked={form.isColor} onChange={(e) => setField("isColor", e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
               <span className="text-sm">نعم</span>
             </label>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">حجم الورق</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.paperSize")}</label>
             <select value={form.paperSize} onChange={(e) => setField("paperSize", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="A4">A4</option>
               <option value="A3">A3</option>
@@ -535,15 +535,15 @@ export default function MachinesPage() {
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">تاريخ الشراء</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.purchaseDate")}</label>
             <input type="date" value={form.purchaseDate} onChange={(e) => setField("purchaseDate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">سعر الشراء</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.purchasePrice")}</label>
             <input type="number" value={form.purchasePrice} onChange={(e) => setField("purchasePrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <SelectWithAdd
-            label="المالك الحالي"
+            label={t("ui.currentOwner")}
             value={form.currentOwnerId}
             onChange={(v) => {
               setField("currentOwnerId", v);
@@ -554,20 +554,20 @@ export default function MachinesPage() {
               if (ownerCompany && !form.companyId) setField("companyId", ownerCompany);
             }}
             options={customers.map((c) => ({ value: c.id, label: c.name }))}
-            placeholder="بدون مالك"
-            quickAddTitle="إضافة عميل جديد"
+            placeholder={t("ui.noOwner")}
+            quickAddTitle={t("ui.addANewCustomer")}
             quickAddFields={[
-              { key: "name", label: "اسم العميل", required: true, colSpan: 2 },
-              { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
-              { key: "email", label: "البريد الإلكتروني", type: "email", colSpan: 1 },
-              { key: "address", label: "العنوان", colSpan: 2 },
+              { key: "name", label: t("ui.customerName"), required: true, colSpan: 2 },
+              { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
+              { key: "email", label: t("ui.email"), type: "email", colSpan: 1 },
+              { key: "address", label: t("ui.address"), colSpan: 2 },
               {
                 key: "customerType",
-                label: "نوع العميل",
+                label: t("ui.customerType"),
                 type: "select",
                 options: [
-                  { value: "INDIVIDUAL", label: "فرد" },
-                  { value: "COMPANY", label: "شركة" },
+                  { value: "INDIVIDUAL", label: t("ui.individual") },
+                  { value: "COMPANY", label: t("ui.company") },
                 ],
                 colSpan: 1,
               },
@@ -577,18 +577,18 @@ export default function MachinesPage() {
             onQuickAddSuccess={(item) => {
               setCustomers((prev) => (prev.some((c) => c.id === item.id) ? prev : [...prev, item]));
               setField("currentOwnerId", item.id);
-              toastSuccess("تمت إضافة العميل بنجاح");
+              toastSuccess(t("ui.theCustomerWasAdded"));
             }}
           />
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">الشركة</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.company_3")}</label>
             <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">بدون شركة</option>
+              <option value="">{t("ui.noCompany")}</option>
               {companyOptions.map((c) => (
                 <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
               ))}
             </select>
-            <p className="text-[11px] text-slate-500">الشركة اللي الماكينة تبعها. بتتظبط تلقائياً من شركة العميل المالك، وتقدر تغيّرها.</p>
+            <p className="text-[11px] text-slate-500">{t("ui.theCompanyTheMachineBelongs")}</p>
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("machines.deliveryCounters")}</label>
@@ -674,8 +674,8 @@ export default function MachinesPage() {
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("machines.model")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("machines.deliveryCounters")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("machines.status")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">حجم الورق</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المالك الحالي</th>
+                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.paperSize")}</th>
+                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.currentOwner")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.date")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                 </tr>
@@ -695,7 +695,7 @@ export default function MachinesPage() {
                       </span>
                     ) : (
                       <span className="ms-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                        بدون شركة
+                        {t("ui.noCompany")}
                       </span>
                     )}
                     </td>
@@ -708,7 +708,7 @@ export default function MachinesPage() {
                           STATUS_COLORS[machine.currentStatus] || "bg-gray-100 text-gray-800"
                         }`}
                       >
-                        {STATUS_LABELS[machine.currentStatus] || machine.currentStatus}
+                        {STATUS_LABELS(t)[machine.currentStatus] || machine.currentStatus}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm">{machine.paperSize}</td>
@@ -787,7 +787,7 @@ export default function MachinesPage() {
                   <Info label={t("machines.model")} value={selected.model || "—"} />
                   <Info label={t("machines.deliveryCounters")} value={selected.deliveryBlack != null || selected.deliveryColor != null ? `${selected.deliveryBlack ?? "—"} / ${selected.deliveryColor ?? "—"}` : "—"} />
                   <Info label={t("machines.printer")} value={selected.isPrinter ? t("common.yes") : t("common.no")} />
-                  <Info label={t("machines.status")} value={STATUS_LABELS[selected.currentStatus] || selected.currentStatus} />
+                  <Info label={t("machines.status")} value={STATUS_LABELS(t)[selected.currentStatus] || selected.currentStatus} />
                   <Info label={t("machineDetails.currentMeter")} value={selected.meterReadings[0]?.reading?.toLocaleString() || "—"} />
                 </section>
 
