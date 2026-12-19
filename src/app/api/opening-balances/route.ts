@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة.", code: "FORBIDDEN" }, { status: 403 });
   }
 
-  const [customers, customerRows, suppliers, stock, treasuries, posted, products, warehouses, existingEntries] = await Promise.all([
+  const [customers, customerRows, suppliers, supplierLedgers, stock, treasuries, posted, products, warehouses, existingEntries] = await Promise.all([
     prisma.customerLedger.findMany({ where: { companyId }, select: { customerId: true, balance: true } }),
     // Opening balances are entered per customer, not as one total: a total
     // leaves every customer card at zero, so the customer ledger can never
@@ -45,7 +45,13 @@ export async function GET(request: Request) {
       orderBy: [{ remainingDebt: "desc" }, { name: "asc" }],
       take: 500,
     }),
-    prisma.supplier.findMany({ where: { companyId }, select: { id: true, name: true } }),
+    prisma.supplier.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+      take: 500,
+    }),
+    prisma.supplierLedger.findMany({ where: { companyId }, select: { supplierId: true, balance: true } }),
     prisma.warehouseInventory.findMany({
       where: { warehouse: { companyId } },
       select: { quantity: true, warehouseId: true, productId: true, product: { select: { purchasePrice: true } } },
@@ -67,6 +73,9 @@ export async function GET(request: Request) {
     // that are already on the books.
     prisma.journalEntry.count({ where: { companyId } }),
   ]);
+
+  const supplierLedgerBySupplier = new Map<string, number>();
+  for (const row of supplierLedgers) supplierLedgerBySupplier.set(row.supplierId, Number(row.balance ?? 0));
 
   const ledgerByCustomer = new Map<string, number>();
   for (const row of customers) ledgerByCustomer.set(row.customerId, Number(row.balance ?? 0));
@@ -97,6 +106,11 @@ export async function GET(request: Request) {
     suggested: {
       customersTotal: Math.round(customers.reduce((s, c) => s + Number(c.balance ?? 0), 0) * 100) / 100,
       suppliersCount: suppliers.length,
+      suppliers: suppliers.map((supplier) => ({
+        id: supplier.id,
+        name: supplier.name,
+        ledger: Math.round(Number(supplierLedgerBySupplier.get(supplier.id) ?? 0) * 100) / 100,
+      })),
       stockValue: Math.round(stockValue * 100) / 100,
       treasuries: treasuries.map((t) => ({ id: t.id, name: t.name, balance: t.currentBalance })),
       customers: openingCustomers.map((customer) => ({
@@ -160,7 +174,30 @@ export async function POST(request: Request) {
     const customersTotal = rawCustomerLines.length
       ? Math.round(rawCustomerLines.reduce((sum, line) => sum + line.amount, 0) * 100) / 100
       : Math.round(Number(body?.customersTotal ?? 0) * 100) / 100;
-    const suppliersTotal = Math.round(Number(body?.suppliersTotal ?? 0) * 100) / 100;
+    const rawSupplierLines: Array<{ supplierId: string; amount: number }> = [];
+    if (Array.isArray(body?.supplierLines)) {
+      for (const line of body.supplierLines) {
+        const supplierId = typeof line?.supplierId === "string" ? line.supplierId : "";
+        const amount = Math.round(Number(line?.amount ?? 0) * 100) / 100;
+        if (!supplierId || !Number.isFinite(amount)) {
+          return NextResponse.json(
+            { error: "سطر مورد غير صالح: اختر المورد واكتب مبلغًا صحيحًا.", code: "INVALID_SUPPLIER_LINE" },
+            { status: 400 },
+          );
+        }
+        if (amount === 0) continue;
+        if (rawSupplierLines.some((existing) => existing.supplierId === supplierId)) {
+          return NextResponse.json(
+            { error: "المورد مكرر في الأرصدة الافتتاحية. سطر واحد لكل مورد.", code: "DUPLICATE_SUPPLIER_LINE" },
+            { status: 400 },
+          );
+        }
+        rawSupplierLines.push({ supplierId, amount });
+      }
+    }
+    const suppliersTotal = rawSupplierLines.length
+      ? Math.round(rawSupplierLines.reduce((sum, line) => sum + line.amount, 0) * 100) / 100
+      : Math.round(Number(body?.suppliersTotal ?? 0) * 100) / 100;
     // Cash is entered per treasury. The entry posts one line per till against
     // the same cash account, so an overdrawn treasury stays visible instead of
     // being netted into a single total the accountant never sees.
@@ -243,6 +280,19 @@ export async function POST(request: Request) {
 
     if (![customersTotal, suppliersTotal, stockValue, cashTotal].some((v) => Math.abs(v) > 0.005)) {
       return NextResponse.json({ error: "مفيش أرصدة افتتاحية تتسجل — كل الأرقام صفر.", code: "EMPTY_OPENING" }, { status: 400 });
+    }
+
+    if (rawSupplierLines.length) {
+      const ownedSuppliers = await prisma.supplier.findMany({
+        where: { id: { in: rawSupplierLines.map((line) => line.supplierId) }, companyId },
+        select: { id: true },
+      });
+      if (ownedSuppliers.length !== rawSupplierLines.length) {
+        return NextResponse.json(
+          { error: "في مورد مش تابع للشركة دي.", code: "SUPPLIER_NOT_IN_COMPANY" },
+          { status: 400 },
+        );
+      }
     }
 
     if (rawCustomerLines.length) {
@@ -347,6 +397,16 @@ export async function POST(request: Request) {
           where: { customerId_companyId: { customerId: line.customerId, companyId } },
           create: { customerId: line.customerId, companyId, balance: line.amount },
           update: { balance: { increment: line.amount } },
+        });
+      }
+
+      // The supplier has no balance on his card, so his ledger row is the only
+      // place 2001 can be read supplier by supplier.
+      for (const line of rawSupplierLines) {
+        await tx.supplierLedger.upsert({
+          where: { supplierId_companyId: { supplierId: line.supplierId, companyId } },
+          create: { supplierId: line.supplierId, companyId, balance: -line.amount },
+          update: { balance: { increment: -line.amount } },
         });
       }
 

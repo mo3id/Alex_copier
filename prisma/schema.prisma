@@ -313,6 +313,7 @@ model Company {
   investors             Investor[]
   customers             Customer[]
   ledgers               CustomerLedger[]
+  supplierLedgers       SupplierLedger[]
   suppliers             Supplier[]
   products              Product[]
   machines              Machine[]
@@ -445,6 +446,21 @@ model CustomerLocation {
   serviceRequests ServiceRequest[]
 }
 
+/// The supplier's running balance per company, the mirror of CustomerLedger.
+/// A supplier card has no balance of its own, so 2001 can only be read per
+/// supplier through this table.
+model SupplierLedger {
+  id         String @id @default(cuid())
+  supplierId String
+  companyId  String
+  balance    Float  @default(0)
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([supplierId, companyId])
+}
+
 model CustomerLedger {
   id         String @id @default(cuid())
   customerId String
@@ -471,6 +487,7 @@ model Supplier {
   updatedAt   DateTime @updatedAt
 
   company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ledgers              SupplierLedger[]
   purchaseOrders       PurchaseOrder[]
   invoices             PurchaseInvoice[]
   returns              ReturnTransaction[]
