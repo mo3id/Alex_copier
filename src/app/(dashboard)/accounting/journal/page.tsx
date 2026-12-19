@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePermissions } from "@/components/PermissionsProvider";
 import { formatNumberAr } from "@/lib/format-number";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
@@ -21,6 +22,10 @@ interface TrialRow {
 }
 
 export default function JournalPage() {
+  // The screen sits behind the same permission as its two endpoints
+  // ("companies"). Without this guard a role with no access saw an empty
+  // ledger, which reads as missing data rather than as a refusal.
+  const { can, ready } = usePermissions();
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [tab, setTab] = useState<"journal" | "trial">("journal");
@@ -78,6 +83,17 @@ export default function JournalPage() {
   }, [companyId, tab, page]);
 
   useEffect(() => { void load(); }, [load]);
+
+  if (ready && !can("companies")) {
+    return (
+      <div className="p-6" dir="rtl">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+          <p className="text-lg font-bold text-amber-800">غير مصرح بالدخول</p>
+          <p className="mt-2 text-sm text-amber-700">لا تملك صلاحية الوصول إلى دفتر اليومية وميزان المراجعة. راجع مدير النظام لتعديل صلاحيات حسابك.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-4" dir="rtl">

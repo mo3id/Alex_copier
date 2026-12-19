@@ -150,7 +150,14 @@ export function canViewPage(perms: ResolvedPermissions | null, page: Page): bool
   // Protected roles retain their existing access. Editable roles get exactly
   // the pages and actions saved in the matrix.
   if (isIrreducibleRole(perms.roleKey)) return true;
-  return perms.pages.has(page);
+  if (!perms.pages.has(page)) return false;
+  // A page the matrix grants while withholding its view action is a door the
+  // user cannot open: the sidebar must hide it and the page must refuse, so the
+  // two never disagree. Roles with no actions recorded for the page at all keep
+  // the page, so older matrices are not emptied by this rule.
+  const hasActionsForPage = [...perms.actions].some((key) => key.startsWith(`${page}:`));
+  if (hasActionsForPage && !perms.actions.has(`${page}:view`)) return false;
+  return true;
 }
 
 export function canPerformAction(
