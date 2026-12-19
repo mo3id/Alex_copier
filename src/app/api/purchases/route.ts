@@ -3,6 +3,7 @@ import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { findOrCreateMainWarehouse, receivePurchaseIntoStock } from "@/lib/stock-movement-helper";
 import { AccountingError } from "@/lib/accounting/journal";
@@ -189,6 +190,7 @@ async function POST__raw(request: Request) {
     let purchaseOrder = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
+        claimAudit("PurchaseOrder");
         purchaseOrder = await prisma.$transaction(async (tx) => {
           // PO-YYYY-NNNNNN per company and year: each company keeps its own
           // books, so each company counts from its own highest number and a
@@ -319,10 +321,16 @@ async function POST__raw(request: Request) {
         })),
       );
 
-      return tx.purchaseOrder.findUnique({
+      const full = await tx.purchaseOrder.findUnique({
         where: { id: created.id },
         include: { supplier: true, company: true, items: { include: { product: true } }, invoices: true },
       });
+
+      // Logged inside the transaction that creates the invoice: one row, and a
+      // rollback leaves none.
+      await recordAudit(tx, { entity: "PurchaseOrder", entityId: created.id, action: "CREATE", after: full });
+
+      return full;
     }, { maxWait: 10000, timeout: 60000 });
         break;
       } catch (err) {
