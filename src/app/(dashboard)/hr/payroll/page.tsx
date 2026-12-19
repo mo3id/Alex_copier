@@ -19,6 +19,14 @@ import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import ExportButton from "@/components/ExportButton";
 import { printHtmlDocument } from "@/lib/print-document";
 import {
+  buildPayrollPrintHtml,
+  type HREmployeeRef,
+  type PayrollCompanyRef,
+  type PayrollItem,
+  type PayrollPeriod,
+  type PayrollRunDetail,
+} from "@/lib/payroll-print";
+import {
   printDate,
   printLabels,
   printInteger,
@@ -78,14 +86,6 @@ import {
 type BonusCalcType = "FIXED_AMOUNT" | "PERCENTAGE_OF_BASIC";
 type PenaltyCalcType = "FIXED_AMOUNT" | "DAILY_RATE";
 
-interface HREmployeeRef {
-  id: string;
-  code: string;
-  fullName: string;
-  fullNameAr: string | null;
-  baseSalary: number;
-}
-
 interface HRDepartmentRef {
   name: string;
   nameAr: string | null;
@@ -111,55 +111,7 @@ interface PayrollRun {
   _count: { Items: number };
 }
 
-interface PayrollPeriod {
-  id: string;
-  month: number;
-  year: number;
-  status: string;
-}
 
-interface PayrollCompanyRef {
-  id: string;
-  name: string;
-  nameAr: string | null;
-}
-
-/** GET /api/hr/payroll/[id] -> `include: { Period: true, Company, Items: { include: { Employee } } }` */
-interface PayrollRunDetail {
-  id: string;
-  companyId: string;
-  status: string;
-  totalGross: number;
-  totalDeductions: number;
-  totalNet: number;
-  Period: PayrollPeriod;
-  Company?: PayrollCompanyRef | null;
-  Items: PayrollItem[];
-}
-
-interface PayrollItem {
-  id: string;
-  employeeId: string;
-  basicSalary: number;
-  allowancesAmount: number;
-  overtimeAmount: number;
-  absenceAmount: number;
-  lateAmount: number;
-  loansAmount: number;
-  advancesAmount: number;
-  bonusesAmount: number;
-  penaltiesAmount: number;
-  taxAmount: number;
-  employeeInsuranceAmount: number;
-  netSalary: number;
-  advanceScheduledNextMonth?: number;
-  deferredAdvanceAmount?: number;
-  scheduledAdvancesAmount?: number;
-  remainingAdvanceLoanBalance?: number;
-  Employee: HREmployeeRef;
-}
-
-/** GET /api/hr/advances -> Employee includes Department, JobTitle, PayrollItem, TreasuryTransactions. */
 interface AdvanceTreasuryTx {
   id: string;
   voucherNumber: string;
@@ -305,95 +257,6 @@ interface MappingValidation {
  * document a manager signs, so two companies never share a page or a header.
  * The company block comes from the run's own company record.
  */
-function buildPayrollPrintHtml(runs: PayrollRunDetail[], locale: string): string {
-  const lang: PrintLang = locale === "en" ? "en" : "ar";
-  const labels = printLabels(lang);
-  const label = (key: string) => printText(lang, key);
-
-  const columns: PrintColumn[] = [
-    { label: label("print.colIndex"), align: "center", width: "12mm", nowrap: true },
-    { label: label("print.colEmployee"), align: "start", width: "52mm" },
-    { label: label("print.colBasic"), align: "end" },
-    { label: label("print.colAllowances"), align: "end" },
-    { label: label("print.colOvertime"), align: "end" },
-    { label: label("print.colBonuses"), align: "end" },
-    { label: label("print.colAbsenceLate"), align: "end" },
-    { label: label("print.colPenalties"), align: "end" },
-    { label: label("print.colAdvances"), align: "end" },
-    { label: label("print.colScheduledNextMonth"), align: "end" },
-    { label: label("print.colInsurance"), align: "end" },
-    { label: label("print.colTax"), align: "end" },
-    { label: label("print.colNet"), align: "end" },
-    { label: label("print.colRemainingAdvances"), align: "end" },
-  ];
-
-  const documents: PrintDocumentInput[] = runs.map((run) => {
-    const items = Array.isArray(run.Items) ? run.Items : [];
-    const sum = (pick: (item: PayrollItem) => number) => items.reduce((total, item) => total + (Number(pick(item)) || 0), 0);
-    const absenceLate = (item: PayrollItem) => Number(item.absenceAmount || 0) + Number(item.lateAmount || 0);
-    const advLoans = (item: PayrollItem) => Number(item.advancesAmount || 0) + Number(item.loansAmount || 0);
-    const nextMonth = (item: PayrollItem) =>
-      Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0);
-
-    const rows: PrintCell[][] = items.map((item, index) => [
-      { text: printInteger(index + 1, lang), align: "center", muted: true },
-      {
-        text: `${item.Employee?.fullNameAr || item.Employee?.fullName || "-"}${item.Employee?.code ? ` (${item.Employee.code})` : ""}`,
-        align: "start",
-        strong: true,
-      },
-      { text: printNumber(item.basicSalary, lang), align: "end" },
-      { text: printNumber(item.allowancesAmount, lang), align: "end" },
-      { text: printNumber(item.overtimeAmount, lang), align: "end" },
-      { text: printNumber(item.bonusesAmount, lang), align: "end" },
-      { text: printNumber(absenceLate(item), lang), align: "end" },
-      { text: printNumber(item.penaltiesAmount, lang), align: "end" },
-      { text: printNumber(advLoans(item), lang), align: "end" },
-      { text: printNumber(nextMonth(item), lang), align: "end" },
-      { text: printNumber(item.employeeInsuranceAmount, lang), align: "end" },
-      { text: printNumber(item.taxAmount, lang), align: "end" },
-      { text: printNumber(item.netSalary, lang), align: "end", strong: true },
-      { text: printNumber(item.remainingAdvanceLoanBalance, lang), align: "end" },
-    ]);
-
-    const totals: PrintCell[] = [
-      { text: labels.total, align: "start", strong: true, span: 2 },
-      { text: printNumber(sum((i) => i.basicSalary), lang), align: "end" },
-      { text: printNumber(sum((i) => i.allowancesAmount), lang), align: "end" },
-      { text: printNumber(sum((i) => i.overtimeAmount), lang), align: "end" },
-      { text: printNumber(sum((i) => i.bonusesAmount), lang), align: "end" },
-      { text: printNumber(sum(absenceLate), lang), align: "end" },
-      { text: printNumber(sum((i) => i.penaltiesAmount), lang), align: "end" },
-      { text: printNumber(sum(advLoans), lang), align: "end" },
-      { text: printNumber(sum(nextMonth), lang), align: "end" },
-      { text: printNumber(sum((i) => i.employeeInsuranceAmount), lang), align: "end" },
-      { text: printNumber(sum((i) => i.taxAmount), lang), align: "end" },
-      { text: printNumber(sum((i) => i.netSalary), lang), align: "end" },
-      { text: printNumber(sum((i) => Number(i.remainingAdvanceLoanBalance || 0)), lang), align: "end" },
-    ];
-
-    return {
-      lang,
-      landscape: true,
-      company: run.Company ?? null,
-      title: label("print.payrollStatement"),
-      meta: [
-        { label: label("print.period"), value: printPeriod(run.Period?.month, run.Period?.year, lang) },
-        { label: label("print.runStatusLabel"), value: payrollStatusLabel((key) => printText(lang, key), run.status) },
-        { label: label("print.employeeCountLabel"), value: printInteger(items.length, lang) },
-        { label: label("print.issuedOn"), value: printDate(new Date(), lang) },
-      ],
-      columns,
-      rows,
-      totals,
-      emptyText: label("print.noEmployees"),
-      signatures: [labels.preparedBy, labels.reviewedBy, labels.approvedBy],
-      footerNote: label("print.issuedFrom"),
-    };
-  });
-
-  return renderPrintDocuments(documents);
-}
 
 export default function ComprehensivePayrollPage() {
   const { dir, locale, t } = useI18n();
