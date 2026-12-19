@@ -106,7 +106,7 @@ export function ListErrorState({
 }) {
   const { t } = useI18n();
   const message = messageProp ?? t("ui.couldNotLoadTheData");
-  const retryLabel = retryLabelProp ?? t("ui.retry_2");
+  const retryLabel = retryLabelProp ?? t("ui.retry");
   return (
     <div
       role="alert"

@@ -26,7 +26,7 @@ export default function SubmitButton({
   children,
 }: SubmitButtonProps) {
   const { t } = useI18n();
-  const label = labelProp ?? t("ui.save_2");
+  const label = labelProp ?? t("ui.save");
   const loadingLabel = loadingLabelProp ?? t("ui.saving");
   const blocked = loading || disabled;
   return (
