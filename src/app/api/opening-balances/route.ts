@@ -32,7 +32,19 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة.", code: "FORBIDDEN" }, { status: 403 });
   }
 
-  const [customers, customerRows, suppliers, supplierLedgers, stock, treasuries, posted, products, warehouses, existingEntries] = await Promise.all([
+  const [
+    customers,
+    customerRows,
+    suppliers,
+    supplierLedgers,
+    stock,
+    treasuries,
+    postedEntries,
+    reversalEntries,
+    products,
+    warehouses,
+    existingEntries,
+  ] = await Promise.all([
     prisma.customerLedger.findMany({ where: { companyId }, select: { customerId: true, balance: true } }),
     // Opening balances are entered per customer, not as one total: a total
     // leaves every customer card at zero, so the customer ledger can never
@@ -58,7 +70,14 @@ export async function GET(request: Request) {
       select: { quantity: true, warehouseId: true, productId: true, product: { select: { purchasePrice: true } } },
     }),
     prisma.treasury.findMany({ where: { companyId }, select: { id: true, name: true, currentBalance: true } }),
-    prisma.journalEntry.count({ where: { companyId, referenceType: OPENING_REF } }),
+    prisma.journalEntry.findMany({
+      where: { companyId, referenceType: OPENING_REF },
+      select: { id: true },
+    }),
+    prisma.journalEntry.findMany({
+      where: { companyId, referenceType: OPENING_REVERSAL_REF },
+      select: { referenceId: true },
+    }),
     prisma.product.findMany({
       where: { companyId },
       select: { id: true, name: true, sku: true, purchasePrice: true },
@@ -74,6 +93,11 @@ export async function GET(request: Request) {
     // that are already on the books.
     prisma.journalEntry.count({ where: { companyId } }),
   ]);
+
+  // An entry that has been reversed is history: the screen opens again so the
+  // manager can post the corrected numbers.
+  const reversedOpeningIds = new Set(reversalEntries.map((entry) => entry.referenceId ?? ""));
+  const posted = postedEntries.filter((entry) => !reversedOpeningIds.has(entry.id)).length;
 
   const supplierLedgerBySupplier = new Map<string, number>();
   for (const row of supplierLedgers) supplierLedgerBySupplier.set(row.supplierId, Number(row.balance ?? 0));
