@@ -141,10 +141,28 @@ export async function validateTreasuryForCompany(
       isActive: true,
       OR: [{ companyId }, { companyId: null }],
     },
-    select: { id: true },
+    select: { id: true, name: true, companyId: true },
   });
   if (!treasury) {
-    throw new TreasuryError("الخزينة المختارة غير صالحة لهذه الشركة", "TREASURY_INVALID", 400);
+    // Say which treasury and which company, so the accountant sees the two
+    // sides instead of a flat "not valid".
+    const [picked, movement] = await Promise.all([
+      tx.treasury.findUnique({ where: { id: treasuryId }, select: { name: true, companyId: true, isActive: true } }),
+      tx.company.findUnique({ where: { id: companyId }, select: { name: true } }),
+    ]);
+    const ownerCompany = picked?.companyId
+      ? await tx.company.findUnique({ where: { id: picked.companyId }, select: { name: true } })
+      : null;
+    const detail = picked
+      ? `الخزينة «${picked.name}» تتبع «${ownerCompany?.name ?? "شركة تانية"}»، والحركة متسجلة على «${movement?.name ?? companyId}».`
+      : `الخزينة المطلوبة مش موجودة.`;
+    throw new TreasuryError(
+      picked && !picked.isActive
+        ? `${detail} الخزينة متوقفة — فعّلها أو اختار غيرها.`
+        : `${detail} اختار خزينة الشركة الصح أو غيّر الشركة.`,
+      "TREASURY_INVALID",
+      400,
+    );
   }
   return treasury.id;
 }
