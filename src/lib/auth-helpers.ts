@@ -67,6 +67,12 @@ export async function requireAuth(): Promise<AuthedUser | null> {
         screen = null;
       }
     }
+    // A write with no page behind it — an API call, a script, a backfill — still
+    // has to say where it came from. The matched route is the closest honest
+    // answer, and an empty column reads as a change with no origin.
+    if (!screen) {
+      screen = headerList.get("x-matched-path") ?? headerList.get("next-url") ?? null;
+    }
     setAuditActor({
       id: dbUser.id,
       name: typeof session.user.name === "string" ? session.user.name : null,
