@@ -24,6 +24,9 @@ export default function SalesSection({
   showCompanyTable: boolean;
 }) {
   const previousLabel = data.previousIsMonth ? labels.sales.previousMonth : labels.sales.previousPeriod;
+  // "1 invoices" reads as a bug in an English screen; Arabic has no plural mark
+  // on a counted noun after 3, so only the English side needs the switch.
+  const ordersLabel = locale === "en" && data.orders === 1 ? "invoice" : labels.sales.orders;
   const revenueChange = signedPercent(data.revenueChangePct, locale);
   const marginChange = signedPercent(data.marginChangePct, locale);
 
@@ -64,7 +67,7 @@ export default function SalesSection({
         <Stat
           label={labels.sales.marginPct}
           value={percent(data.marginPct, locale)}
-          hint={`${count(data.orders, locale)} ${labels.sales.orders} · ${labels.sales.returns}: ${money(
+          hint={`${count(data.orders, locale)} ${ordersLabel} · ${labels.sales.returns}: ${money(
             data.returns,
             locale,
           )}`}
