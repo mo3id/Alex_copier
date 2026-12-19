@@ -1404,7 +1404,7 @@ export default function TreasuryPage() {
         />
       )}
 
-      <p className="no-print text-[11px] text-slate-500">ترقيم السندات (RCV / PAY / TRF) مستقل لكل شركة، لذلك قد يتكرر نفس الرقم في شركتين مختلفتين.</p>
+      <p className="no-print text-[11px] text-slate-500">ترقيم السندات (RCV / PAY / TRF) مستقل لكل شركة، لذلك قد يتكرر نفس الرقم في شركتين مختلفتين. أما سندات الخزينة المشتركة فليها سلسلة المجموعة لوحدها (RCV-MAIN / PAY-MAIN / TRF-MAIN)، فمستحيل تتلخبط مع سند شركة.</p>
 
       {/* KPI Cards */}
       <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
