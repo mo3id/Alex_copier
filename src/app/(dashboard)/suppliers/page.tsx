@@ -827,17 +827,6 @@ export default function SuppliersPage() {
         onImported={refresh}
       />
 
-      <RecordSupplierPaymentModal
-        open={showPaymentModal}
-        onClose={() => {
-          setShowPaymentModal(false);
-          setPaymentSupplier(null);
-        }}
-        supplier={paymentSupplier}
-        companies={companies}
-        onSuccess={refresh}
-      />
-
       {statementId && (() => {
         const s = suppliers.find((x) => x.id === statementId) || null;
         return s ? (
@@ -857,6 +846,20 @@ export default function SuppliersPage() {
           />
         ) : null;
       })()}
+
+      {/* After the statement on purpose: both overlays share a z-index, so the
+          later one paints on top. Rendered before it, the payment form opened
+          underneath the statement and the button looked dead. */}
+      <RecordSupplierPaymentModal
+        open={showPaymentModal}
+        onClose={() => {
+          setShowPaymentModal(false);
+          setPaymentSupplier(null);
+        }}
+        supplier={paymentSupplier}
+        companies={companies}
+        onSuccess={refresh}
+      />
     </div>
   );
 }
