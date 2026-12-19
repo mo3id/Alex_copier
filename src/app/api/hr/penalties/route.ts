@@ -51,7 +51,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(penalties);
   } catch (error) {
     console.error("GET /api/hr/penalties error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to fetch penalties") }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تحميل الجزاءات. أعد المحاولة.") }, { status: 500 });
   }
 }
 
@@ -101,7 +101,7 @@ async function POST__raw(request: Request) {
     console.error("POST /api/hr/penalties error:", error);
     const warning = ruleWarningResponse(error);
     if (warning) return warning;
-    return NextResponse.json({ error: errorMessage(error, "Failed to create penalty") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تسجيل الجزاء. أعد المحاولة.") }, { status: 400 });
   }
 }
 
@@ -133,7 +133,7 @@ async function PATCH__raw(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("PATCH /api/hr/penalties error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to update penalty") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تعديل الجزاء. أعد المحاولة.") }, { status: 400 });
   }
 }
 
@@ -182,7 +182,7 @@ async function DELETE__raw(request: Request) {
     return NextResponse.json({ ok: true, deleted: true });
   } catch (error) {
     console.error("DELETE /api/hr/penalties error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to delete penalty") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر حذف الجزاء. أعد المحاولة.") }, { status: 400 });
   }
 }
 

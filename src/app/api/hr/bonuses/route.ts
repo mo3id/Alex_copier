@@ -51,7 +51,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(bonuses);
   } catch (error) {
     console.error("GET /api/hr/bonuses error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to fetch bonuses") }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تحميل الحوافز. أعد المحاولة.") }, { status: 500 });
   }
 }
 
@@ -101,7 +101,7 @@ async function POST__raw(request: Request) {
     console.error("POST /api/hr/bonuses error:", error);
     const warning = ruleWarningResponse(error);
     if (warning) return warning;
-    return NextResponse.json({ error: errorMessage(error, "Failed to create bonus") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تسجيل الحافز. أعد المحاولة.") }, { status: 400 });
   }
 }
 
@@ -133,7 +133,7 @@ async function PATCH__raw(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     console.error("PATCH /api/hr/bonuses error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to update bonus") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تعديل الحافز. أعد المحاولة.") }, { status: 400 });
   }
 }
 
@@ -184,7 +184,7 @@ async function DELETE__raw(request: Request) {
     return NextResponse.json({ ok: true, deleted: true });
   } catch (error) {
     console.error("DELETE /api/hr/bonuses error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to delete bonus") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر حذف الحافز. أعد المحاولة.") }, { status: 400 });
   }
 }
 

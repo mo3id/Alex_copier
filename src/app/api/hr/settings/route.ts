@@ -42,7 +42,7 @@ async function GET__raw(request: Request) {
     });
   } catch (error) {
     console.error("GET /api/hr/settings error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to fetch settings") }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تحميل الإعدادات. أعد المحاولة.") }, { status: 500 });
   }
 }
 
@@ -65,7 +65,7 @@ async function PUT__raw(request: Request) {
     return NextResponse.json(updated);
   } catch (error) {
     console.error("PUT /api/hr/settings error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to update settings") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر حفظ الإعدادات. أعد المحاولة.") }, { status: 400 });
   }
 }
 
