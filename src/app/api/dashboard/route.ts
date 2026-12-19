@@ -171,7 +171,7 @@ async function loadSales(companyId: string | null, from: Date, to: Date) {
            ), 0)::float8 AS "vat",
            COALESCE(SUM(o."tradeInTotal"), 0)::float8 AS "tradeInTotal",
            COUNT(*)::int AS "orders"
-    FROM "SalesOrder" o
+    FROM public."SalesOrder" o
     WHERE o.status NOT IN ('DRAFT', 'CANCELLED')
       AND o."orderDate" >= ${from}
       AND o."orderDate" < ${to}
@@ -182,9 +182,9 @@ async function loadSales(companyId: string | null, from: Date, to: Date) {
   const costs = await prisma.$queryRaw<CompanyCostRow[]>`
     SELECT o."companyId" AS "companyId",
            COALESCE(SUM(i.quantity * COALESCE(p."purchasePrice", 0)), 0)::float8 AS "cost"
-    FROM "SalesOrderItem" i
-    JOIN "SalesOrder" o ON o.id = i."salesOrderId"
-    JOIN "Product" p ON p.id = i."productId"
+    FROM public."SalesOrderItem" i
+    JOIN public."SalesOrder" o ON o.id = i."salesOrderId"
+    JOIN public."Product" p ON p.id = i."productId"
     WHERE o.status NOT IN ('DRAFT', 'CANCELLED')
       AND o."orderDate" >= ${from}
       AND o."orderDate" < ${to}
@@ -261,9 +261,9 @@ async function loadStock(companyId: string | null, now: Date) {
     SELECT w."companyId" AS "companyId",
            COALESCE(SUM(wi.quantity * COALESCE(p."purchasePrice", 0)), 0)::float8 AS "value",
            COUNT(*)::int AS "items"
-    FROM "WarehouseInventory" wi
-    JOIN "Warehouse" w ON w.id = wi."warehouseId"
-    JOIN "Product" p ON p.id = wi."productId"
+    FROM public."WarehouseInventory" wi
+    JOIN public."Warehouse" w ON w.id = wi."warehouseId"
+    JOIN public."Product" p ON p.id = wi."productId"
     WHERE (${companyId}::text IS NULL OR w."companyId" = ${companyId}::text)
     GROUP BY 1
   `;
@@ -272,15 +272,15 @@ async function loadStock(companyId: string | null, now: Date) {
     SELECT w."companyId" AS "companyId",
            COALESCE(SUM(wi.quantity * COALESCE(p."purchasePrice", 0)), 0)::float8 AS "value",
            COUNT(*)::int AS "items"
-    FROM "WarehouseInventory" wi
-    JOIN "Warehouse" w ON w.id = wi."warehouseId"
-    JOIN "Product" p ON p.id = wi."productId"
+    FROM public."WarehouseInventory" wi
+    JOIN public."Warehouse" w ON w.id = wi."warehouseId"
+    JOIN public."Product" p ON p.id = wi."productId"
     WHERE wi.quantity > 0
       AND (${companyId}::text IS NULL OR w."companyId" = ${companyId}::text)
       AND NOT EXISTS (
         SELECT 1
-        FROM "SalesOrderItem" i
-        JOIN "SalesOrder" o ON o.id = i."salesOrderId"
+        FROM public."SalesOrderItem" i
+        JOIN public."SalesOrder" o ON o.id = i."salesOrderId"
         WHERE i."productId" = p.id
           AND o.status NOT IN ('DRAFT', 'CANCELLED')
           AND o."orderDate" >= ${deadCutoff}
@@ -297,9 +297,9 @@ async function loadStock(companyId: string | null, now: Date) {
       COALESCE(SUM(
         CASE WHEN wi.quantity < 0 THEN wi.quantity * COALESCE(p."purchasePrice", 0) ELSE 0 END
       ), 0)::float8 AS "negativeValue"
-    FROM "WarehouseInventory" wi
-    JOIN "Product" p ON p.id = wi."productId"
-    JOIN "Warehouse" w ON w.id = wi."warehouseId"
+    FROM public."WarehouseInventory" wi
+    JOIN public."Product" p ON p.id = wi."productId"
+    JOIN public."Warehouse" w ON w.id = wi."warehouseId"
     WHERE (${companyId}::text IS NULL OR w."companyId" = ${companyId}::text)
   `;
 
@@ -353,7 +353,7 @@ async function loadReceivables(companyId: string | null, now: Date) {
              o."customerId" AS "customerId",
              o."orderDate" AS "orderDate",
              (o.total - o."paidAmount" - o."creditUsed")::float8 AS "remaining"
-      FROM "SalesOrder" o
+      FROM public."SalesOrder" o
       WHERE o.status NOT IN ('DRAFT', 'CANCELLED')
         AND (o.total - o."paidAmount" - o."creditUsed") > 0.01
         AND (${companyId}::text IS NULL OR o."companyId" = ${companyId}::text)
@@ -611,9 +611,9 @@ async function GET__raw(request: Request) {
         show.stock
           ? prisma.$queryRaw<{ value: number }[]>`
               SELECT COALESCE(SUM(wi.quantity * COALESCE(p."purchasePrice", 0)), 0)::float8 AS "value"
-              FROM "WarehouseInventory" wi
-              JOIN "Product" p ON p.id = wi."productId"
-              JOIN "Warehouse" w ON w.id = wi."warehouseId"
+              FROM public."WarehouseInventory" wi
+              JOIN public."Product" p ON p.id = wi."productId"
+              JOIN public."Warehouse" w ON w.id = wi."warehouseId"
               WHERE wi.quantity < 0
                 AND (${companyId}::text IS NULL OR w."companyId" = ${companyId}::text)
             `
@@ -691,7 +691,7 @@ async function GET__raw(request: Request) {
                           THEN o.total / (1 + o."taxRate" / 100)
                           ELSE o.total END
                    ), 0)::float8 AS "revenue"
-            FROM "SalesOrder" o
+            FROM public."SalesOrder" o
             WHERE o.status NOT IN ('DRAFT', 'CANCELLED')
               AND o."orderDate" >= ${trendFrom}
               AND o."orderDate" < ${period.to}
@@ -704,9 +704,9 @@ async function GET__raw(request: Request) {
         ? prisma.$queryRaw<{ month: string; cost: number }[]>`
             SELECT to_char(date_trunc('month', o."orderDate"), 'YYYY-MM') AS "month",
                    COALESCE(SUM(i.quantity * COALESCE(p."purchasePrice", 0)), 0)::float8 AS "cost"
-            FROM "SalesOrderItem" i
-            JOIN "SalesOrder" o ON o.id = i."salesOrderId"
-            JOIN "Product" p ON p.id = i."productId"
+            FROM public."SalesOrderItem" i
+            JOIN public."SalesOrder" o ON o.id = i."salesOrderId"
+            JOIN public."Product" p ON p.id = i."productId"
             WHERE o.status NOT IN ('DRAFT', 'CANCELLED')
               AND o."orderDate" >= ${trendFrom}
               AND o."orderDate" < ${period.to}
@@ -718,9 +718,9 @@ async function GET__raw(request: Request) {
       show.purchases
         ? prisma.$queryRaw<{ payable: number }[]>`
             SELECT COALESCE(SUM(i.credit - i.debit), 0)::float8 AS "payable"
-            FROM "JournalEntryItem" i
-            JOIN "JournalEntry" j ON j.id = i."journalEntryId"
-            JOIN "Account" a ON a.id = i."accountId"
+            FROM public."JournalEntryItem" i
+            JOIN public."JournalEntry" j ON j.id = i."journalEntryId"
+            JOIN public."Account" a ON a.id = i."accountId"
             WHERE a.code = '2001'
               AND (${companyId}::text IS NULL OR j."companyId" = ${companyId}::text)
           `

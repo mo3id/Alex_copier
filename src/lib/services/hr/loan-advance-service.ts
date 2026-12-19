@@ -188,7 +188,7 @@ export async function requestAdvance(input: RequestAdvanceInput) {
     async (tx) => {
       try {
         if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === "function") {
-          await (tx as unknown as { $queryRaw: (strings: TemplateStringsArray, ...vals: unknown[]) => Promise<unknown> }).$queryRaw`SELECT "id" FROM "Employee" WHERE "id" = ${input.employeeId} FOR UPDATE`;
+          await (tx as unknown as { $queryRaw: (strings: TemplateStringsArray, ...vals: unknown[]) => Promise<unknown> }).$queryRaw`SELECT "id" FROM public."Employee" WHERE "id" = ${input.employeeId} FOR UPDATE`;
         }
       } catch {
         // Ignore on mocked/legacy clients without $queryRaw
