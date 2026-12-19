@@ -84,7 +84,15 @@ async function GET__raw(request: Request) {
       orderBy: [{ Period: { year: "desc" } }, { Period: { month: "desc" } }, { createdAt: "desc" }],
       include: {
         Period: true,
-        Company: { select: { id: true, name: true, nameAr: true } },
+        // The printed sheet carries the company's own identity, so the
+        // record travels with the run instead of a second lookup that a
+        // payroll-only user may not be allowed to make.
+        Company: {
+          select: {
+            id: true, name: true, nameAr: true,
+            address: true, phone: true, email: true, taxNumber: true, tradeRegister: true,
+          },
+        },
         _count: { select: { Items: true } },
       },
     });

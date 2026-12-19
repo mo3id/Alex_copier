@@ -18,6 +18,19 @@ import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-over
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import ExportButton from "@/components/ExportButton";
 import { printHtmlDocument } from "@/lib/print-document";
+import {
+  printDate,
+  printLabels,
+  printInteger,
+  printNumber,
+  printPeriod,
+  printText,
+  renderPrintDocuments,
+  type PrintCell,
+  type PrintColumn,
+  type PrintDocumentInput,
+  type PrintLang,
+} from "@/lib/print-layout";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import {
@@ -285,222 +298,102 @@ interface MappingValidation {
   isValid: boolean;
   missingAccounts: string[];
 }
-function escHtml(value: unknown): string {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 /**
- * Figures follow the sheet's language: Arabic-Indic digits in Arabic, western
- * in English. A month, a year and a head count are not quantities, so they are
- * printed without a thousands separator.
- */
-function fmtNum(value: unknown, lang: "ar" | "en" = "ar", grouping = true): string {
-  const n = Number(value ?? 0);
-  if (!Number.isFinite(n)) return "0";
-  return n.toLocaleString(lang === "en" ? "en-US" : "ar-EG", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-    useGrouping: grouping,
-  });
-}
-
-/** The labels a payroll sheet prints with, in the language the user reads. */
-function payrollPrintLabels(t: (key: string) => string) {
-  return {
-    title: t("print.payrollTitle"),
-    company: t("print.companyLabel"),
-    month: t("print.monthLabel"),
-    runStatus: t("print.runStatusLabel"),
-    employees: t("print.employeeCountLabel"),
-    printed: t("print.printedOnLabel"),
-    noEmployees: t("print.noEmployees"),
-    prepared: t("print.preparedBy"),
-    reviewed: t("print.reviewedBy"),
-    approved: t("print.approvedBy"),
-    total: t("print.total"),
-    companyFallback: t("print.companyFallback"),
-    columns: [
-      t("print.colEmployee"),
-      t("print.colBasic"),
-      t("print.colAllowances"),
-      t("print.colOvertime"),
-      t("print.colBonuses"),
-      t("print.colAbsenceLate"),
-      t("print.colPenalties"),
-      t("print.colAdvances"),
-      t("print.colScheduledNextMonth"),
-      t("print.colInsurance"),
-      t("print.colTax"),
-      t("print.colNet"),
-      t("print.colRemainingAdvances"),
-    ],
-  };
-}
-
-/**
- * The payroll sheet as a standalone document.
+ * The payroll sheet, on the shared print layout.
  *
- * It is printed on its own page, so it cannot read the interface dictionary
- * from context: the language and the labels are passed in, and the document
- * follows them for direction, font, alignment and figures. An English sheet is
- * an English document, not an Arabic one with English words in it.
+ * One document per run, all of them in one file: a company's sheet is a
+ * document a manager signs, so two companies never share a page or a header.
+ * The company block comes from the run's own company record.
  */
-function buildPayrollPrintHtml(
-  runs: PayrollRunDetail[],
-  locale: string,
-  t: (key: string) => string,
-): string {
-  const lang = locale === "en" ? "en" : "ar";
-  const dir = lang === "en" ? "ltr" : "rtl";
-  const font = lang === "en" ? '"Segoe UI", Arial, Tahoma, sans-serif' : "Arial, Tahoma, sans-serif";
-  const nameAlign = lang === "en" ? "left" : "right";
-  const metaAlign = lang === "en" ? "right" : "left";
-  const L = payrollPrintLabels(t);
+function buildPayrollPrintHtml(runs: PayrollRunDetail[], locale: string): string {
+  const lang: PrintLang = locale === "en" ? "en" : "ar";
+  const labels = printLabels(lang);
+  const label = (key: string) => printText(lang, key);
 
-  const sections = runs
-    .map((run, idx) => {
-      const companyName = lang === "en"
-        ? run.Company?.name || run.Company?.nameAr || L.companyFallback
-        : run.Company?.nameAr || run.Company?.name || L.companyFallback;
-      const month = run.Period?.month ?? "-";
-      const year = run.Period?.year ?? "-";
-      const status = payrollStatusLabel(t, run.status);
-      const items = Array.isArray(run.Items) ? run.Items : [];
+  const columns: PrintColumn[] = [
+    { label: label("print.colIndex"), align: "center", width: "12mm", nowrap: true },
+    { label: label("print.colEmployee"), align: "start", width: "52mm" },
+    { label: label("print.colBasic"), align: "end" },
+    { label: label("print.colAllowances"), align: "end" },
+    { label: label("print.colOvertime"), align: "end" },
+    { label: label("print.colBonuses"), align: "end" },
+    { label: label("print.colAbsenceLate"), align: "end" },
+    { label: label("print.colPenalties"), align: "end" },
+    { label: label("print.colAdvances"), align: "end" },
+    { label: label("print.colScheduledNextMonth"), align: "end" },
+    { label: label("print.colInsurance"), align: "end" },
+    { label: label("print.colTax"), align: "end" },
+    { label: label("print.colNet"), align: "end" },
+    { label: label("print.colRemainingAdvances"), align: "end" },
+  ];
 
-      const totals = items.reduce(
-        (acc, item) => {
-          acc.basic += Number(item.basicSalary || 0);
-          acc.allowances += Number(item.allowancesAmount || 0);
-          acc.overtime += Number(item.overtimeAmount || 0);
-          acc.bonuses += Number(item.bonusesAmount || 0);
-          acc.absenceLate += Number(item.absenceAmount || 0) + Number(item.lateAmount || 0);
-          acc.penalties += Number(item.penaltiesAmount || 0);
-          acc.advLoans += Number(item.advancesAmount || 0) + Number(item.loansAmount || 0);
-          acc.nextMonth += Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0);
-          acc.insurance += Number(item.employeeInsuranceAmount || 0);
-          acc.tax += Number(item.taxAmount || 0);
-          acc.net += Number(item.netSalary || 0);
-          acc.remaining += Number(item.remainingAdvanceLoanBalance || 0);
-          return acc;
-        },
-        { basic: 0, allowances: 0, overtime: 0, bonuses: 0, absenceLate: 0, penalties: 0, advLoans: 0, nextMonth: 0, insurance: 0, tax: 0, net: 0, remaining: 0 }
-      );
+  const documents: PrintDocumentInput[] = runs.map((run) => {
+    const items = Array.isArray(run.Items) ? run.Items : [];
+    const sum = (pick: (item: PayrollItem) => number) => items.reduce((total, item) => total + (Number(pick(item)) || 0), 0);
+    const absenceLate = (item: PayrollItem) => Number(item.absenceAmount || 0) + Number(item.lateAmount || 0);
+    const advLoans = (item: PayrollItem) => Number(item.advancesAmount || 0) + Number(item.loansAmount || 0);
+    const nextMonth = (item: PayrollItem) =>
+      Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0);
 
-      const rows = items
-        .map((item, i) => {
-          const name = lang === "en"
-            ? item.Employee?.fullName || item.Employee?.fullNameAr || "-"
-            : item.Employee?.fullNameAr || item.Employee?.fullName || "-";
-          const code = item.Employee?.code ? ` <span class="muted">(${escHtml(item.Employee.code)})</span>` : "";
-          const absenceLate = Number(item.absenceAmount || 0) + Number(item.lateAmount || 0);
-          const advLoans = Number(item.advancesAmount || 0) + Number(item.loansAmount || 0);
-          const nextMonth = Number(item.advanceScheduledNextMonth ?? item.deferredAdvanceAmount ?? item.scheduledAdvancesAmount ?? 0);
-          const remaining = Number(item.remainingAdvanceLoanBalance || 0);
-          return `<tr>
-            <td class="c">${i + 1}</td>
-            <td class="name">${escHtml(name)}${code}</td>
-            <td>${fmtNum(item.basicSalary, lang)}</td>
-            <td>${fmtNum(item.allowancesAmount, lang)}</td>
-            <td>${fmtNum(item.overtimeAmount, lang)}</td>
-            <td>${fmtNum(item.bonusesAmount, lang)}</td>
-            <td>${fmtNum(absenceLate, lang)}</td>
-            <td>${fmtNum(item.penaltiesAmount, lang)}</td>
-            <td>${fmtNum(advLoans, lang)}</td>
-            <td>${fmtNum(nextMonth, lang)}</td>
-            <td>${fmtNum(item.employeeInsuranceAmount, lang)}</td>
-            <td>${fmtNum(item.taxAmount, lang)}</td>
-            <td class="net">${fmtNum(item.netSalary, lang)}</td>
-            <td>${fmtNum(remaining, lang)}</td>
-          </tr>`;
-        })
-        .join("");
+    const rows: PrintCell[][] = items.map((item, index) => [
+      { text: printInteger(index + 1, lang), align: "center", muted: true },
+      {
+        text: `${item.Employee?.fullNameAr || item.Employee?.fullName || "-"}${item.Employee?.code ? ` (${item.Employee.code})` : ""}`,
+        align: "start",
+        strong: true,
+      },
+      { text: printNumber(item.basicSalary, lang), align: "end" },
+      { text: printNumber(item.allowancesAmount, lang), align: "end" },
+      { text: printNumber(item.overtimeAmount, lang), align: "end" },
+      { text: printNumber(item.bonusesAmount, lang), align: "end" },
+      { text: printNumber(absenceLate(item), lang), align: "end" },
+      { text: printNumber(item.penaltiesAmount, lang), align: "end" },
+      { text: printNumber(advLoans(item), lang), align: "end" },
+      { text: printNumber(nextMonth(item), lang), align: "end" },
+      { text: printNumber(item.employeeInsuranceAmount, lang), align: "end" },
+      { text: printNumber(item.taxAmount, lang), align: "end" },
+      { text: printNumber(item.netSalary, lang), align: "end", strong: true },
+      { text: printNumber(item.remainingAdvanceLoanBalance, lang), align: "end" },
+    ]);
 
-      const emptyRow = `<tr><td colspan="14" class="c muted">${escHtml(L.noEmployees)}</td></tr>`;
+    const totals: PrintCell[] = [
+      { text: labels.total, align: "start", strong: true, span: 2 },
+      { text: printNumber(sum((i) => i.basicSalary), lang), align: "end" },
+      { text: printNumber(sum((i) => i.allowancesAmount), lang), align: "end" },
+      { text: printNumber(sum((i) => i.overtimeAmount), lang), align: "end" },
+      { text: printNumber(sum((i) => i.bonusesAmount), lang), align: "end" },
+      { text: printNumber(sum(absenceLate), lang), align: "end" },
+      { text: printNumber(sum((i) => i.penaltiesAmount), lang), align: "end" },
+      { text: printNumber(sum(advLoans), lang), align: "end" },
+      { text: printNumber(sum(nextMonth), lang), align: "end" },
+      { text: printNumber(sum((i) => i.employeeInsuranceAmount), lang), align: "end" },
+      { text: printNumber(sum((i) => i.taxAmount), lang), align: "end" },
+      { text: printNumber(sum((i) => i.netSalary), lang), align: "end" },
+      { text: printNumber(sum((i) => Number(i.remainingAdvanceLoanBalance || 0)), lang), align: "end" },
+    ];
 
-      return `<section class="sheet ${idx < runs.length - 1 ? "page-break" : ""}">
-        <header class="head">
-          <div>
-            <h1>${escHtml(L.title)}</h1>
-            <div class="meta"><strong>${escHtml(L.company)}</strong> ${escHtml(companyName)}</div>
-            <div class="meta"><strong>${escHtml(L.month)}</strong> ${escHtml(fmtNum(month, lang, false))} / ${escHtml(fmtNum(year, lang, false))}</div>
-            <div class="meta"><strong>${escHtml(L.runStatus)}</strong> ${escHtml(status)}</div>
-          </div>
-          <div class="meta left">
-            <div><strong>${escHtml(L.employees)}</strong> ${fmtNum(items.length, lang, false)}</div>
-            <div><strong>${escHtml(L.printed)}</strong> ${escHtml(new Date().toLocaleDateString(lang === "en" ? "en-GB" : "ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" }))}</div>
-          </div>
-        </header>
-        <table>
-          <thead>
-            <tr>
-              <th class="c">#</th>
-              ${L.columns.map((label) => `<th>${escHtml(label)}</th>`).join("\n              ")}
-            </tr>
-          </thead>
-          <tbody>${rows || emptyRow}</tbody>
-          <tfoot>
-            <tr class="totals">
-              <td colspan="2">${escHtml(L.total)}</td>
-              <td>${fmtNum(totals.basic, lang)}</td>
-              <td>${fmtNum(totals.allowances, lang)}</td>
-              <td>${fmtNum(totals.overtime, lang)}</td>
-              <td>${fmtNum(totals.bonuses, lang)}</td>
-              <td>${fmtNum(totals.absenceLate, lang)}</td>
-              <td>${fmtNum(totals.penalties, lang)}</td>
-              <td>${fmtNum(totals.advLoans, lang)}</td>
-              <td>${fmtNum(totals.nextMonth, lang)}</td>
-              <td>${fmtNum(totals.insurance, lang)}</td>
-              <td>${fmtNum(totals.tax, lang)}</td>
-              <td class="net">${fmtNum(totals.net, lang)}</td>
-              <td>${fmtNum(totals.remaining, lang)}</td>
-            </tr>
-          </tfoot>
-        </table>
-        <div class="signs">
-          <div class="sign">${escHtml(L.prepared)} ____________________</div>
-          <div class="sign">${escHtml(L.reviewed)} ____________________</div>
-          <div class="sign">${escHtml(L.approved)} ____________________</div>
-        </div>
-      </section>`;
-    })
-    .join("");
+    return {
+      lang,
+      landscape: true,
+      rowsPerPage: 14,
+      company: run.Company ?? null,
+      title: label("print.payrollStatement"),
+      meta: [
+        { label: label("print.period"), value: printPeriod(run.Period?.month, run.Period?.year, lang) },
+        { label: label("print.runStatusLabel"), value: payrollStatusLabel((key) => printText(lang, key), run.status) },
+        { label: label("print.employeeCountLabel"), value: printInteger(items.length, lang) },
+        { label: label("print.issuedOn"), value: printDate(new Date(), lang) },
+      ],
+      columns,
+      rows,
+      totals,
+      emptyText: label("print.noEmployees"),
+      signatures: [labels.preparedBy, labels.reviewedBy, labels.approvedBy],
+      footerNote: label("print.issuedFrom"),
+    };
+  });
 
-  return `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"/>
-  <title>${escHtml(L.title)}</title>
-  <style>
-    @page { size: A4 landscape; margin: 10mm; }
-    * { box-sizing: border-box; }
-    body { margin: 0; font-family: ${font}; color: #000; background: #fff; font-size: 11px; direction: ${dir}; }
-    .sheet { width: 100%; }
-    .page-break { page-break-after: always; break-after: page; }
-    .head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 10px; }
-    h1 { margin: 0 0 4px; font-size: 20px; }
-    .meta { margin: 2px 0; font-size: 12px; }
-    .meta.left { text-align: ${metaAlign}; }
-    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    th, td { border: 1px solid #000; padding: 4px 3px; vertical-align: middle; text-align: center; word-wrap: break-word; }
-    th { background: #f2f2f2; font-weight: 700; }
-    thead { display: table-header-group; }
-    tfoot { display: table-footer-group; }
-    tr { page-break-inside: avoid; break-inside: avoid; }
-    td.name, th:nth-child(2) { text-align: ${nameAlign}; }
-    td.name { font-weight: 600; white-space: ${lang === "en" ? "normal" : "nowrap"}; }
-    /* The employee column is the one a reader scans; give it room instead of
-       wrapping a name over three lines inside a narrow cell. */
-    th:nth-child(2), td.name { min-width: 42mm; }
-    .c { text-align: center; width: 28px; }
-    .net { font-weight: 700; }
-    .totals td { font-weight: 700; background: #f2f2f2; }
-    .muted { color: #444; font-weight: 400; }
-    .signs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; }
-    .sign { border-top: 1px solid #000; padding-top: 6px; font-size: 12px; }
-    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
-  </style></head><body>${sections}</body></html>`;
+  return renderPrintDocuments(documents);
 }
 
 export default function ComprehensivePayrollPage() {
@@ -1205,7 +1098,7 @@ export default function ComprehensivePayrollPage() {
       } else if (companyScope === "__current__" || companyScope === base.companyId) {
         targetRuns = samePeriodRuns.filter((r) => r.companyId === base.companyId);
         if (targetRuns.length === 0) {
-          await printHtmlDocument(buildPayrollPrintHtml([base], locale, t), t("common.print"));
+          await printHtmlDocument(buildPayrollPrintHtml([base], locale), t("common.print"));
           return;
         }
       } else {
@@ -1213,7 +1106,7 @@ export default function ComprehensivePayrollPage() {
       }
 
       if (targetRuns.length === 0) {
-        await printHtmlDocument(buildPayrollPrintHtml([base], locale, t), t("common.print"));
+        await printHtmlDocument(buildPayrollPrintHtml([base], locale), t("common.print"));
         return;
       }
 
@@ -1231,7 +1124,7 @@ export default function ComprehensivePayrollPage() {
         return an.localeCompare(bn, "ar");
       });
 
-      await printHtmlDocument(buildPayrollPrintHtml(okDetails, locale, t), t("common.print"));
+      await printHtmlDocument(buildPayrollPrintHtml(okDetails, locale), t("common.print"));
     } catch (err) {
       toastError(errorMessage(err, t("ui.anErrorOccurredWhilePreparing")));
     } finally {
