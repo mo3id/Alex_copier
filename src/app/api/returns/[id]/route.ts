@@ -612,10 +612,6 @@ async function PUT__raw(
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
-    // TEMP-DIAG
-    try {
-      await prisma.auditLog.create({ data: { entity: "RouteError", action: "ERROR", screen: "PUT /api/returns/[id]", after: { message: error instanceof Error ? error.message : String(error), stack: error instanceof Error ? String(error.stack ?? "").slice(0, 1500) : "" } } });
-    } catch {}
     console.error("Failed to update return:", error);
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });
   }
@@ -751,10 +747,6 @@ async function DELETE__raw(
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
-    // TEMP-DIAG
-    try {
-      await prisma.auditLog.create({ data: { entity: "RouteError", action: "ERROR", screen: "DELETE /api/returns/[id]", after: { message: error instanceof Error ? error.message : String(error), stack: error instanceof Error ? String(error.stack ?? "").slice(0, 1500) : "" } } });
-    } catch {}
     console.error("Failed to delete return:", error);
     return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
   }
