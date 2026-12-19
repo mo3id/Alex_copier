@@ -86,6 +86,10 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(warehouse, { status: 201 });
   } catch (error) {
+    // TEMP-DIAG
+    try {
+      await prisma.errorReport.create({ data: { code: "WRITE_DIAG", path: "src/app/api/warehouses/route.ts", messageAr: "diag", messageEn: "diag", details: (error instanceof Error ? error.message + "\n" + String(error.stack ?? "").slice(0, 1200) : String(error)) } });
+    } catch {}
     console.error("[warehouses] POST failed:", error);
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }
