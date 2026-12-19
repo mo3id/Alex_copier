@@ -31,8 +31,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة.", code: "FORBIDDEN" }, { status: 403 });
   }
 
-  const [customers, suppliers, stock, treasuries, posted, products, warehouses, existingEntries] = await Promise.all([
+  const [customers, customerRows, suppliers, stock, treasuries, posted, products, warehouses, existingEntries] = await Promise.all([
     prisma.customerLedger.findMany({ where: { companyId }, select: { balance: true } }),
+    // Opening balances are entered per customer, not as one total: a total
+    // leaves every customer card at zero, so the customer ledger can never
+    // equal account 1100 — which is the whole point of the screen.
+    prisma.customer.findMany({
+      where: { companyId, isActive: true, remainingDebt: { gt: 0 } },
+      select: { id: true, name: true, remainingDebt: true },
+      orderBy: { remainingDebt: "desc" },
+      take: 300,
+    }),
     prisma.supplier.findMany({ where: { companyId }, select: { id: true, name: true } }),
     prisma.warehouseInventory.findMany({
       where: { warehouse: { companyId } },
@@ -69,6 +78,11 @@ export async function GET(request: Request) {
       suppliersCount: suppliers.length,
       stockValue: Math.round(stockValue * 100) / 100,
       treasuries: treasuries.map((t) => ({ id: t.id, name: t.name, balance: t.currentBalance })),
+      customers: customerRows.map((customer) => ({
+        id: customer.id,
+        name: customer.name,
+        balance: Math.round(Number(customer.remainingDebt ?? 0) * 100) / 100,
+      })),
     },
     // The shelves the books open with: a company that starts mid-life has stock
     // before it has a single purchase invoice, so the screen lets the accountant
@@ -99,7 +113,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "تاريخ الأرصدة الافتتاحية غير صالح.", code: "INVALID_DATE" }, { status: 400 });
     }
 
-    const customersTotal = Math.round(Number(body?.customersTotal ?? 0) * 100) / 100;
+    const rawCustomerLines: Array<{ customerId: string; amount: number }> = [];
+    if (Array.isArray(body?.customerLines)) {
+      for (const line of body.customerLines) {
+        const customerId = typeof line?.customerId === "string" ? line.customerId : "";
+        const amount = Math.round(Number(line?.amount ?? 0) * 100) / 100;
+        if (!customerId || !Number.isFinite(amount)) {
+          return NextResponse.json(
+            { error: "سطر عميل غير صالح: اختر العميل واكتب مبلغًا صحيحًا.", code: "INVALID_CUSTOMER_LINE" },
+            { status: 400 },
+          );
+        }
+        if (amount === 0) continue;
+        if (rawCustomerLines.some((existing) => existing.customerId === customerId)) {
+          return NextResponse.json(
+            { error: "العميل مكرر في الأرصدة الافتتاحية. سطر واحد لكل عميل.", code: "DUPLICATE_CUSTOMER_LINE" },
+            { status: 400 },
+          );
+        }
+        rawCustomerLines.push({ customerId, amount });
+      }
+    }
+    const customersTotal = rawCustomerLines.length
+      ? Math.round(rawCustomerLines.reduce((sum, line) => sum + line.amount, 0) * 100) / 100
+      : Math.round(Number(body?.customersTotal ?? 0) * 100) / 100;
     const suppliersTotal = Math.round(Number(body?.suppliersTotal ?? 0) * 100) / 100;
     // Cash is entered per treasury. The entry posts one line per till against
     // the same cash account, so an overdrawn treasury stays visible instead of
@@ -185,6 +222,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "مفيش أرصدة افتتاحية تتسجل — كل الأرقام صفر.", code: "EMPTY_OPENING" }, { status: 400 });
     }
 
+    if (rawCustomerLines.length) {
+      const ownedCustomers = await prisma.customer.findMany({
+        where: { id: { in: rawCustomerLines.map((line) => line.customerId) }, companyId },
+        select: { id: true },
+      });
+      if (ownedCustomers.length !== rawCustomerLines.length) {
+        return NextResponse.json(
+          { error: "في عميل مش تابع للشركة دي.", code: "CUSTOMER_NOT_IN_COMPANY" },
+          { status: 400 },
+        );
+      }
+    }
+
     if (rawCashLines.length) {
       const owned = await prisma.treasury.findMany({
         where: { id: { in: rawCashLines.map((line) => line.treasuryId) }, companyId },
@@ -258,6 +308,24 @@ export async function POST(request: Request) {
         referenceId: companyId,
         lines,
       });
+
+      // Each customer's opening balance lands on his own card and his ledger
+      // row, so the customer screen, the statement and the dashboard all read
+      // the same debt the entry put on 1100.
+      for (const line of rawCustomerLines) {
+        await tx.customer.update({
+          where: { id: line.customerId },
+          data: {
+            totalDebt: { increment: line.amount },
+            remainingDebt: { increment: line.amount },
+          },
+        });
+        await tx.customerLedger.upsert({
+          where: { customerId_companyId: { customerId: line.customerId, companyId } },
+          create: { customerId: line.customerId, companyId, balance: line.amount },
+          update: { balance: { increment: line.amount } },
+        });
+      }
 
       // The cash the books open with becomes the treasury itself. Without this
       // the entry debits 1001 while every treasury still reads zero, so
