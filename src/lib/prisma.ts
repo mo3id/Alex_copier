@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { currentAuditActor, isExplicitlyAudited } from "@/lib/audit-context";
+import { bufferAuditRow, currentAuditActor, isExplicitlyAudited, runWithAuditBuffer } from "@/lib/audit-context";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
@@ -48,6 +48,22 @@ function baseClient() {
 }
 
 const audited = baseClient().$extends({
+  client: {
+    // A transaction writes the queued log rows itself, as its last step. They
+    // commit with the change or vanish with the rollback.
+    $transaction(this: unknown, arg: unknown, options?: unknown) {
+      const client = Prisma.getExtensionContext(this) as unknown as {
+        $transaction: (a: unknown, o?: unknown) => Promise<unknown>;
+      };
+      if (typeof arg !== "function") return client.$transaction(arg, options);
+      return client.$transaction(async (tx: unknown) => {
+        const { result, rows } = await runWithAuditBuffer(() => (arg as (t: unknown) => Promise<unknown>)(tx));
+        const writer = tx as { auditLog: { create: (a: unknown) => Promise<unknown> } };
+        for (const row of rows) await writer.auditLog.create(row);
+        return result;
+      }, options);
+    },
+  },
   query: {
     $allModels: {
       async $allOperations(this: unknown, { model, operation, args, query }) {
@@ -84,18 +100,7 @@ const audited = baseClient().$extends({
           : operation === "delete" || operation === "deleteMany" ? "DELETE"
           : "UPDATE";
 
-        try {
-          // Written through the extension's own context. Measured, not assumed:
-          // this row does NOT join the caller's transaction — a write that rolls
-          // back still leaves its log row. Money paths therefore log explicitly
-          // with recordAudit(tx, …) inside their own transaction, and mark those
-          // entities in the audit store so this hook does not log them twice.
-          const context = Prisma.getExtensionContext(this) as unknown as {
-            auditLog?: { create: (a: unknown) => Promise<unknown> };
-          };
-          const writer = context?.auditLog
-            ?? (baseClient() as unknown as { auditLog: { create: (a: unknown) => Promise<unknown> } }).auditLog;
-          await writer.create({
+        const row = {
             data: {
               actorId: actor?.id ?? null,
               actorName: actor?.name ?? null,
@@ -109,7 +114,15 @@ const audited = baseClient().$extends({
               after: after ? (redact(after) as object) : undefined,
               changedFields: changedFields(before, after) ?? undefined,
             },
-          });
+        };
+
+        // Inside a transaction the row is queued and written by that transaction
+        // just before it commits (see $transaction below), so a rollback leaves
+        // no log row. Outside one there is nothing to be atomic with, so it is
+        // written immediately.
+        if (bufferAuditRow(row)) return result;
+        try {
+          await (baseClient() as unknown as { auditLog: { create: (a: unknown) => Promise<unknown> } }).auditLog.create(row);
         } catch (error) {
           // A logging failure must never lose the business change the user made.
           // It is loud in the server log so it cannot go unnoticed.

@@ -18,6 +18,8 @@ export interface AuditActor {
   screen?: string | null;
   /** Entities a money route logs itself inside its transaction. */
   explicit?: string[];
+  /** Rows waiting to be written by the transaction that is running. */
+  buffer?: Array<Record<string, unknown>>;
 }
 
 const storage = new AsyncLocalStorage<AuditActor>();
@@ -45,6 +47,36 @@ export function setAuditActor(actor: AuditActor): void {
 
 export function currentAuditActor(): AuditActor | null {
   return storage.getStore() ?? null;
+}
+
+/**
+ * Runs the body of a transaction with an audit buffer attached: every write the
+ * body makes queues its log row here, and the transaction writes them all before
+ * it commits, so a rollback leaves no log row and a commit always has one.
+ */
+export async function runWithAuditBuffer<T>(fn: () => Promise<T>): Promise<{ result: T; rows: Array<Record<string, unknown>> }> {
+  const store = storage.getStore();
+  const buffer: Array<Record<string, unknown>> = [];
+  if (!store) {
+    const result = await fn();
+    return { result, rows: buffer };
+  }
+  const previous = store.buffer;
+  store.buffer = buffer;
+  try {
+    const result = await fn();
+    return { result, rows: buffer };
+  } finally {
+    store.buffer = previous;
+  }
+}
+
+/** Queues a log row for the running transaction, or reports that there is none. */
+export function bufferAuditRow(row: Record<string, unknown>): boolean {
+  const store = storage.getStore();
+  if (!store?.buffer) return false;
+  store.buffer.push(row);
+  return true;
 }
 
 /** Stop the generic hook from logging these entities again in this request. */

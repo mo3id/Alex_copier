@@ -4,6 +4,7 @@ import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere } from "@/lib/customer-credit";
@@ -234,6 +235,8 @@ async function PUT__raw(
     // Hoisted out of the transaction so the response can tell the client which
     // items this edit left below zero.
     let acceptedShortfalls: StockShortfall[] = [];
+
+    claimAudit("SalesOrder");
 
     const updated = await prisma.$transaction(async (tx) => {
       // 1) Reverse stock from the ORIGINAL order using recorded movements
@@ -467,7 +470,7 @@ async function PUT__raw(
         });
       }
 
-      return tx.salesOrder.findUnique({
+      const after = await tx.salesOrder.findUnique({
         where: { id },
         include: {
           customer: true,
@@ -478,6 +481,11 @@ async function PUT__raw(
           installments: true,
         },
       });
+
+      // Logged inside the same transaction as the edit, with both sides.
+      await recordAudit(tx, { entity: "SalesOrder", entityId: id, action: "UPDATE", before: existing, after });
+
+      return after;
     }, { timeout: 120000 });
 
     // The order plus the deficits this edit was allowed to leave, so the UI can
@@ -600,6 +608,8 @@ async function DELETE__raw(
       }
     }
 
+    claimAudit("SalesOrder");
+
     await prisma.$transaction(async (tx) => {
       // Reverse the customer debt this invoice created (unpaid + consumed
       // under-account credit). The trade-in value covered part of the invoice
@@ -704,6 +714,10 @@ async function DELETE__raw(
       // reverse the treasury and the stock but leave the revenue entry posted,
       // so every deleted invoice kept inflating sales in the trial balance.
       await tx.journalEntry.deleteMany({ where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: id } });
+
+      // The delete is logged inside the transaction, before the row goes, with
+      // the whole order as it was.
+      await recordAudit(tx, { entity: "SalesOrder", entityId: id, action: "DELETE", before: existing });
 
       // Delete the order (cascades to items, installments via Prisma)
       await tx.salesOrder.delete({ where: { id } });
