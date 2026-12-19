@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
+import { canViewCompanyReport } from "@/lib/company-scope";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 
 async function PUT__raw(
@@ -20,6 +21,11 @@ async function PUT__raw(
     const existing = await prisma.warehouse.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "المستودع غير موجود", code: "WAREHOUSE_NOT_FOUND" }, { status: 404 });
+    }
+    // A warehouse belongs to one company: reading, editing or deleting another
+    // company's warehouse by id must be refused, not just hidden from the list.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "هذا المستودع يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     const data: Record<string, unknown> = {};
@@ -79,6 +85,11 @@ async function DELETE__raw(
     if (!existing) {
       return NextResponse.json({ error: "المستودع غير موجود", code: "WAREHOUSE_NOT_FOUND" }, { status: 404 });
     }
+    // A warehouse belongs to one company: reading, editing or deleting another
+    // company's warehouse by id must be refused, not just hidden from the list.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "هذا المستودع يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
 
     const [inventoryCount, movementCount] = await Promise.all([
       prisma.warehouseInventory.count({ where: { warehouseId: id } }),
@@ -120,6 +131,11 @@ async function PATCH__raw(
     const existing = await prisma.warehouse.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "المستودع غير موجود", code: "WAREHOUSE_NOT_FOUND" }, { status: 404 });
+    }
+    // A warehouse belongs to one company: reading, editing or deleting another
+    // company's warehouse by id must be refused, not just hidden from the list.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "هذا المستودع يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
