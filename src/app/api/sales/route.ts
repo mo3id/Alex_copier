@@ -534,14 +534,27 @@ async function POST__raw(request: Request) {
           lines.push({ accountId: await resolveAccountId(tx, companyId, "COGS"), debit: cogsTotal });
           lines.push({ accountId: await resolveAccountId(tx, companyId, "INVENTORY"), credit: cogsTotal });
         }
-        await postJournalEntry(tx, {
-          companyId,
-          date: new Date(raw.orderDate),
-          description: `فاتورة بيع ${displayOrderReference(order.id, "SO")}`,
-          referenceType: "SALES_ORDER",
-          referenceId: order.id,
-          lines,
+        // One order, one entry. A retried save or a second confirmation used to
+        // post a second entry for the same order, which doubled the receivable;
+        // older rows carry the reference under two spellings, so both are
+        // checked before posting.
+        const alreadyPosted = await tx.journalEntry.count({
+          where: {
+            companyId,
+            referenceId: order.id,
+            referenceType: { in: ["SALES_ORDER", "SalesOrder"] },
+          },
         });
+        if (!alreadyPosted) {
+          await postJournalEntry(tx, {
+            companyId,
+            date: new Date(raw.orderDate),
+            description: `فاتورة بيع ${displayOrderReference(order.id, "SO")}`,
+            referenceType: "SALES_ORDER",
+            referenceId: order.id,
+            lines,
+          });
+        }
       }
 
       // Recalculate payment status after all mutations

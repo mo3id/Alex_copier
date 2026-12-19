@@ -44,6 +44,7 @@ interface StockMovementForm {
 }
 
 const MOVEMENT_LABELS: Record<string, string> = {
+  OPENING_IN: "رصيد افتتاحي",
   PURCHASE_IN: "وارد شراء",
   INTER_COMPANY_IN: "وارد بين الشركات",
   INTER_COMPANY_OUT: "صادر بين الشركات",

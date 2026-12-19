@@ -59,6 +59,7 @@ interface StockMovement {
 }
 
 const MOVEMENT_LABELS: Record<string, { ar: string; en: string }> = {
+  OPENING_IN: { ar: "رصيد افتتاحي", en: "Opening stock" },
   PURCHASE_IN: { ar: "وارد شراء", en: "Purchase In" },
   INTER_COMPANY_IN: { ar: "وارد بين الشركات", en: "Inter-Company In" },
   INTER_COMPANY_OUT: { ar: "صادر بين الشركات", en: "Inter-Company Out" },
@@ -76,7 +77,7 @@ function movementLabel(type: string, lang: string) {
 }
 
 function isIncoming(type: string) {
-  return ["PURCHASE_IN", "INTER_COMPANY_IN", "ENGINEER_RETURN"].includes(type);
+  return ["OPENING_IN", "PURCHASE_IN", "INTER_COMPANY_IN", "ENGINEER_RETURN", "SALE_RETURN_IN"].includes(type);
 }
 
 const emptyForm = { name: "", companyId: "", isMain: false };
