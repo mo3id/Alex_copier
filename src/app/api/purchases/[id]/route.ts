@@ -13,6 +13,7 @@ import { reversePurchasePayment, syncPurchasePayment } from "@/lib/purchase-paym
 import { deletePurchaseJournal, syncPurchaseJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
+import { canViewCompanyReport } from "@/lib/company-scope";
 
 function stockReversalRefusal(error: PurchaseStockReversalError) {
   const product = error.productName ? `الصنف «${error.productName}»` : "أحد الأصناف";
@@ -96,6 +97,10 @@ async function PUT__raw(
       select: { id: true, companyId: true, supplierId: true, invoiceNumber: true, status: true, total: true, discountType: true, discountValue: true, shippingCost: true, shippingTreasuryId: true, paymentTreasuryId: true, discountAmount: true, orderDate: true, paymentMethod: true, paymentStatus: true, paidAmount: true, items: { select: { productId: true, quantity: true, unitPrice: true } } },
     });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    // The list is scoped to the reader's company; the single record must be too.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "أمر الشراء هذا يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
 
     const body = await request.json();
     const { items, paymentMethod: rawPaymentMethod, paidAmount: rawPaidAmount, ...data } = body;
@@ -392,8 +397,12 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const existing = await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, status: true } });
+    const existing = await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, status: true, companyId: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    // The list is scoped to the reader's company; the single record must be too.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "أمر الشراء هذا يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
     claimAudit("PurchaseOrder");
 
     await auditTransaction(async (tx) => {

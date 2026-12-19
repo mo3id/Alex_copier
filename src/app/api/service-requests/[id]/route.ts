@@ -7,8 +7,9 @@ import { notifyServiceRequestAssigned, notifyServiceRequestStatusChanged } from 
 import { traceError } from "@/lib/prisma-errors";
 import { isFullAccessRole } from "@/lib/permissions";
 import { ownEngineerId } from "@/lib/engineer-scope";
+import { canViewCompanyReport } from "@/lib/company-scope";
 
-async function getScopedRequest(id: string, user: { id: string; role?: string }) {
+async function getScopedRequest(id: string, user: { id: string; role?: string; companyId?: string | null; companyAccessIds?: string[] | null }) {
   const serviceRequest = await prisma.serviceRequest.findUnique({
     where: { id },
     include: {
@@ -25,6 +26,9 @@ async function getScopedRequest(id: string, user: { id: string; role?: string })
   });
 
   if (!serviceRequest) return { notFound: true as const };
+  // A service request belongs to one company: an id from another company is a
+  // miss, not a record to read.
+  if (!canViewCompanyReport(user, serviceRequest.companyId)) return { notFound: true as const };
   // Engineers may only access requests assigned to them.
   if (user.role === "ENGINEER") {
     const engineer = await ownEngineerId(user.id);
@@ -44,7 +48,7 @@ async function GET__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const result = await getScopedRequest(id, user as { id: string; role?: string });
+    const result = await getScopedRequest(id, user as { id: string; role?: string; companyId?: string | null; companyAccessIds?: string[] | null });
     if ("notFound" in result) {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
@@ -77,6 +81,9 @@ async function PUT__raw(
     const existing = await prisma.serviceRequest.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "طلب الصيانة غير موجود" }, { status: 404 });
+    }
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "طلب الخدمة هذا يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     // Engineers can only progress their own assigned requests through visit statuses.
@@ -214,9 +221,12 @@ async function DELETE__raw(
       );
     }
     const { id } = await params;
-    const existing = await prisma.serviceRequest.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.serviceRequest.findUnique({ where: { id }, select: { id: true, companyId: true } });
     if (!existing) {
       return NextResponse.json({ error: "طلب الصيانة غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (!canViewCompanyReport(admin, existing.companyId)) {
+      return NextResponse.json({ error: "طلب الخدمة هذا يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
     await auditTransaction(async (tx) => {
       await tx.problemDetail.deleteMany({ where: { serviceRequestId: id } });
