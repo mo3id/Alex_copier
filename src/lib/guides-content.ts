@@ -35,6 +35,116 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     empty: "لا توجد نتيجة مطابقة. جرّب كلمة أخرى.",
     sections: [
       {
+        id: "employees",
+        category: "الموارد البشرية",
+        title: "الموظفون — الأساسي والبصمة والحالة",
+        summary:
+          "شاشة الموظفين هي أصل كل حساب رواتب: الأساسي والبدلات ورقم البصمة وحالة التعيين. أي خطأ هنا بيظهر في كل كشف راتب بعد كده، والحساب مربوط بمستخدم حتى يدخل النظام.",
+        screens: ["الموظفون", "كشوف الرواتب", "التحضير والبصمة"],
+        steps: [
+          "افتح «الموظفون» واضغط «إضافة موظف».",
+          "اكتب الكود بالشكل EMP-001 والاسم وتاريخ التعيين والأساسي.",
+          "اربط الموظف بحساب مستخدم من شاشة المستخدمين.",
+          "راجع الأساسي قبل كل كشف — التعديل بعده يحتاج إعادة احتساب.",
+        ],
+        effects: [
+          "الأساسي بيدخل كشف الرواتب تلقائياً كل شهر.",
+          "الموظف غير النشط لا يدخل الكشوف الجديدة.",
+        ],
+        note: "كود الموظف له شكل واحد EMP-001؛ الأكواد بأشكال مختلفة بتعمل سجلات مكرّرة.",
+      },
+      {
+        id: "attendance",
+        category: "الموارد البشرية",
+        title: "التحضير والبصمة — الحضور والانصراف",
+        summary:
+          "سجلات الحضور هي مصدر خصم الغياب والتأخير في كشف الرواتب. اليوم بلا بصمة يعني غياب، والتأخير بيتحسب على أساس مواعيد الشيفت.",
+        screens: ["التحضير والبصمة", "كشوف الرواتب"],
+        steps: [
+          "افتح «التحضير والبصمة» واختار الشهر والشركة.",
+          "راجع الأيام بلا بصمة قبل إغلاق الشهر.",
+          "صحّح السجل بقيد يدوي بسبب مكتوب لو الموظف كان حاضراً.",
+          "أعد احتساب الكشف بعد التصحيح.",
+        ],
+        effects: [
+          "الغياب والتأخير بيظهروا في عمودهم في كشف الرواتب وبيخصموا من الصافي.",
+          "التصحيح بعد الاحتساب يحتاج إعادة احتساب حتى يظهر أثره.",
+        ],
+      },
+      {
+        id: "leaves",
+        category: "الموارد البشرية",
+        title: "الإجازات والاستئذانات — الرصيد والموافقة",
+        summary:
+          "كل إجازة بتتسجل على رصيد الموظف: سنوية أو مرضية أو اضطرارية. الموافقة بتخصم من الرصيد، والرفض ما بيغيّرش حاجة، والإجازة غير المعتمدة مش إجازة.",
+        screens: ["الإجازات والاستئذانات", "الموظفون"],
+        steps: [
+          "افتح «الإجازات والاستئذانات» واضغط «إضافة».",
+          "اختار الموظف ونوع الإجازة ومن تاريخ إلى تاريخ.",
+          "اعتمد الطلب بعد المراجعة.",
+          "راجع رصيد الموظف بعد الاعتماد.",
+        ],
+        effects: [
+          "الاعتماد بيخصم الأيام من رصيد الإجازات.",
+          "الإجازة المعتمدة بتظهر في سجل الموظف.",
+        ],
+      },
+      {
+        id: "expenses",
+        category: "المالية والخزينة",
+        title: "المصروفات — من الطلب لحد الصرف",
+        summary:
+          "المصروف بيتسجل بتصنيفه ومبلغه، ولما بيتصرف بيتسجل صرف من الخزينة بقيده. التصنيف هو اللي بيخلّي تقرير المصروفات مفيداً، فمصروف بلا تصنيف بيضيع في الإجمالي.",
+        screens: ["المصروفات", "الخزينة ← صرف نقدية"],
+        steps: [
+          "افتح «المصروفات» واضغط «إضافة مصروف».",
+          "اختار التصنيف واكتب المبلغ والتاريخ والبيان.",
+          "سجّل الصرف من الخزينة لو المبلغ خرج فعلاً.",
+          "راجع تقرير المصروفات حسب التصنيف آخر الشهر.",
+        ],
+        effects: [
+          "المصروف بيدخل على حسابه في الدليل وبيقلل الربح.",
+          "الصرف من الخزينة بيقلل رصيدها وبيترحّل قيده.",
+        ],
+      },
+      {
+        id: "settlements",
+        category: "المالية والخزينة",
+        title: "التسويات — مطابقة الخزينة مع الدفتر",
+        summary:
+          "التسوية بتطابق رصيد الخزينة الفعلي مع اللي في الدفتر. لما يختلفوا، التسوية بتسجل الفرق بقيده بسبب مكتوب، والتحقق منها بيمنع تعديلها بعد كده.",
+        screens: ["التسويات", "الخزينة"],
+        steps: [
+          "افتح «التسويات» واضغط «إضافة تسوية».",
+          "اختار الخزينة واكتب الرصيد الفعلي والتاريخ والسبب.",
+          "راجع الفرق اللي النظام بيحسبه قبل الحفظ.",
+          "اضغط «تحقق» بعد المراجعة — التحقق يقفل التسوية.",
+        ],
+        effects: [
+          "الفرق بيتسجل قيداً على حساب التسويات، فرصيد الخزينة يتطابق مع الفعلي.",
+          "التسوية المتحققة لا تُعدّل؛ لإلغائها يُلغى التحقق أولاً.",
+        ],
+      },
+      {
+        id: "users",
+        category: "الإدارة",
+        title: "المستخدمون — الحساب والدور والصلاحيات",
+        summary:
+          "المستخدم هو من يدخل النظام، ودوره هو ما يحدد صفحاته وأزراره. كل مستخدم لازم يكون له دور واضح، والحساب الموقوف لا يدخل. وعلى نفس الشاشة مفاتيح النظام العامة (الإشعارات، المهام الخلفية، ونسبة الضريبة الافتراضية).",
+        screens: ["المستخدمون", "الأدوار والصلاحيات"],
+        steps: [
+          "افتح «المستخدمون» واضغط «إضافة مستخدم».",
+          "اكتب الاسم والتليفون وكلمة المرور واختار الدور والشركة.",
+          "لتغيير صلاحيات دور كامل: «الأدوار والصلاحيات» ثم احفظ.",
+          "لإيقاف حساب: زر التعطيل بدل الحذف — الحذف بيمسح أثره في السجل.",
+        ],
+        effects: [
+          "الدور بيحدد الصفحات والأزرار المتاحة للمستخدم فوراً بعد الحفظ.",
+          "المستخدم الموقوف لا يستطيع الدخول ولا يفقد سجله.",
+        ],
+        note: "نسبة الضريبة الافتراضية هنا واحدة لكل الشركات، بخلاف إعدادات الرواتب التي لكل شركة على حدة.",
+      },
+      {
         id: "machines",
         category: "المبيعات والعملاء",
         title: "الماكينات — العدادات والملكية",
@@ -1259,6 +1369,116 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     noteLabel: "Important note",
     empty: "No match found. Try another word.",
     sections: [
+      {
+        id: "employees",
+        category: "HR",
+        title: "Employees — salary, fingerprint and status",
+        summary:
+          "The employees screen is the base of every payroll figure: basic salary, allowances, fingerprint number and employment status. A mistake here shows in every payroll sheet after it, and the record is linked to a user so the employee can sign in.",
+        screens: ["Employees", "Payroll", "Attendance"],
+        steps: [
+          "Open Employees and press Add employee.",
+          "Enter the code as EMP-001, the name, the hire date and the basic salary.",
+          "Link the employee to a user account from the users screen.",
+          "Check the basic salary before each sheet: changing it afterwards needs a recalculation.",
+        ],
+        effects: [
+          "The basic salary enters the payroll sheet automatically every month.",
+          "An inactive employee is left out of new sheets.",
+        ],
+        note: "An employee code has one shape, EMP-001; mixed shapes create duplicate records.",
+      },
+      {
+        id: "attendance",
+        category: "HR",
+        title: "Attendance — in and out",
+        summary:
+          "Attendance records are where absence and lateness deductions come from. A day with no punch is an absence, and lateness is measured against the shift.",
+        screens: ["Attendance", "Payroll"],
+        steps: [
+          "Open Attendance and pick the month and company.",
+          "Review days with no punch before closing the month.",
+          "Correct the record with a manual entry and a written reason when the employee was present.",
+          "Recalculate the sheet after the correction.",
+        ],
+        effects: [
+          "Absence and lateness appear in their own column and reduce the net.",
+          "A correction after calculation needs a recalculation to take effect.",
+        ],
+      },
+      {
+        id: "leaves",
+        category: "HR",
+        title: "Leaves — balance and approval",
+        summary:
+          "Every leave is recorded against the employee's balance: annual, sick or emergency. Approval deducts from the balance, rejection changes nothing, and an unapproved leave is not a leave.",
+        screens: ["Leaves", "Employees"],
+        steps: [
+          "Open Leaves and press Add.",
+          "Pick the employee, the leave type and the dates.",
+          "Approve the request after review.",
+          "Check the employee balance after approval.",
+        ],
+        effects: [
+          "Approval deducts the days from the leave balance.",
+          "An approved leave appears in the employee's record.",
+        ],
+      },
+      {
+        id: "expenses",
+        category: "Finance & treasury",
+        title: "Expenses — from the request to the payment",
+        summary:
+          "An expense is recorded with its category and amount, and when it is paid it is recorded as a treasury payment with its entry. The category is what makes the expense report useful, so an uncategorised expense disappears into the total.",
+        screens: ["Expenses", "Treasury → cash payment"],
+        steps: [
+          "Open Expenses and press Add expense.",
+          "Pick the category and enter the amount, the date and the description.",
+          "Record the payment from the treasury when the money actually left.",
+          "Review the expense report by category at month end.",
+        ],
+        effects: [
+          "The expense hits its account in the chart and reduces profit.",
+          "Paying from the treasury reduces its balance and posts its entry.",
+        ],
+      },
+      {
+        id: "settlements",
+        category: "Finance & treasury",
+        title: "Settlements — matching the treasury to the books",
+        summary:
+          "A settlement matches the actual treasury balance with the one in the books. When they differ it records the difference with its entry and a written reason, and verifying it locks it from further edits.",
+        screens: ["Settlements", "Treasury"],
+        steps: [
+          "Open Settlements and press Add settlement.",
+          "Pick the treasury, enter the actual balance, the date and the reason.",
+          "Review the difference the system computes before saving.",
+          "Press Verify after review: verification locks the settlement.",
+        ],
+        effects: [
+          "The difference is posted to the settlements account, so the treasury matches reality.",
+          "A verified settlement cannot be edited; unverify it first.",
+        ],
+      },
+      {
+        id: "users",
+        category: "Administration",
+        title: "Users — account, role and permissions",
+        summary:
+          "A user is who signs in, and their role is what decides their pages and buttons. Every user needs a clear role, and a disabled account cannot sign in. The same screen carries the system-wide switches: notifications, background jobs and the default VAT rate.",
+        screens: ["Users", "Roles and permissions"],
+        steps: [
+          "Open Users and press Add user.",
+          "Enter the name, phone, password, then pick the role and the company.",
+          "To change a whole role: Roles and permissions, then save.",
+          "To stop an account: disable it instead of deleting it; deleting erases its trace in the log.",
+        ],
+        effects: [
+          "The role decides the pages and buttons available right after saving.",
+          "A disabled user cannot sign in and keeps their history.",
+        ],
+        note: "The default VAT rate here is one rate for all companies, unlike payroll settings, which are per company.",
+      },
       {
         id: "machines",
         category: "Sales & customers",
