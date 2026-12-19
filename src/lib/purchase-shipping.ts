@@ -70,6 +70,7 @@ export async function syncPurchaseShipping(
   if (wanted <= 0 || !treasuryId) return { treasuryId, warnings };
 
   const posted = await postTreasuryTransaction(tx, {
+    accounting: "skip",
     companyId: po.companyId,
     treasuryId,
     direction: "OUT",

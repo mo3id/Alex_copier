@@ -235,6 +235,7 @@ async function PUT__raw(
 
       if (newCompanyId && nextTreasuryId) {
         await postTreasuryTransaction(tx, {
+          accounting: "skip",
           companyId: newCompanyId,
           treasuryId: nextTreasuryId,
           direction: "OUT",

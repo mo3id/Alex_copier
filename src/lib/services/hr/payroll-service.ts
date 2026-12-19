@@ -1313,6 +1313,7 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
       // movement does, so the box, the voucher list and the ledger agree.
       const payrollTreasury = await requireCompanyTreasury(tx, run.companyId);
       await postTreasuryTransaction(tx, {
+        accounting: "skip",
         companyId: run.companyId,
         treasuryId: payrollTreasury.id,
         direction: "OUT",
@@ -1320,7 +1321,9 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
         amount,
         transactionDate: new Date(),
         description: `صرف رواتب وأجور شهر ${run.Period.month}/${run.Period.year}`,
-        partyType: "EMPLOYEE",
+        // One payout covers the whole sheet, so there is no single employee to
+        // name; the accrual it settles is already in the ledger.
+        partyType: "OTHER",
         createdBy: actorId || "system",
       });
 

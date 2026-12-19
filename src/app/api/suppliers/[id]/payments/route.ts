@@ -173,6 +173,7 @@ async function POST__raw(
 
       if (resolvedCompanyId && resolvedTreasuryId) {
         await postTreasuryTransaction(tx, {
+          accounting: "skip",
           companyId: resolvedCompanyId,
           treasuryId: resolvedTreasuryId,
           direction: "OUT",
