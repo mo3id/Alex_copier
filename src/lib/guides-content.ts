@@ -35,6 +35,29 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     empty: "لا توجد نتيجة مطابقة. جرّب كلمة أخرى.",
     sections: [
       {
+        id: "stock-adjustments",
+        category: "المشتريات والمخزون",
+        title: "تسوية المخزون — تصحيح الكمية لأعلى أو لأسفل",
+        summary:
+          "لما الجرد يطلع كمية مختلفة عن اللي على النظام، التصحيح بيتم بتسوية: زيادة أو نقص، بسبب مكتوب إجباريًا، وحركة واضحة على كارت الصنف. التسوية بترحّل قيدها: الزيادة مدين 1200 مخزون / دائن 5901 تسويات مخزون، والنقص العكس — فحساب المخزون يفضل مطابق للرفوف.",
+        screens: ["المخزون ← تسجيل حركة", "كارت الصنف ← الحركات"],
+        steps: [
+          "افتح شاشة المخزون واختار «تسجيل حركة».",
+          "اختار المخزن والصنف.",
+          "اختار نوع الحركة: «تسوية وارد (زيادة)» لو الكمية الحقيقية أكتر، أو «تسوية صادر (نقص)» لو أقل.",
+          "اكتب الكمية والسبب — السبب إلزامي، وبدونه الطلب بيترفض برسالة واضحة.",
+          "احفظ. الحركة تظهر على كارت الصنف باسمها وسببها، وتترحّل على 1200 و5901 بسعر شراء الصنف.",
+        ],
+        effects: [
+          "الكمية على المخزن بتتغير، والحركة بتتسجل في تاريخ الصنف.",
+          "الزيادة: مدين 1200 / دائن 5901. النقص: مدين 5901 / دائن 1200 — بالقيمة = الكمية × سعر الشراء.",
+          "حساب 5901 «تسويات المخزون» بيتعمل تلقائيًا لو مش موجود في دليل الشركة.",
+          "كل تسوية بتتسجل في سجل التغييرات كحركة مخزون واحدة بمن عملها وامتى.",
+        ],
+        note:
+          "التسوية مش بديل عن فاتورة شراء أو مرتجع: استخدمها بس لما الكمية الحقيقية مختلفة ومفيش مستند يفسّر الفرق. أي تسوية بتغيّر قيمة المخزون في الدفاتر، فسجّل السبب بشكل يفهمه اللي هيراجع بعدك.",
+      },
+      {
         id: "opening-balances",
         category: "المحاسبة",
         title: "الأرصدة الافتتاحية — شركة بتبدأ في نص الطريق",
@@ -1162,6 +1185,29 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     noteLabel: "Important note",
     empty: "No match found. Try another word.",
     sections: [
+      {
+        id: "stock-adjustments",
+        category: "Purchases & inventory",
+        title: "Stock adjustment — correcting a quantity up or down",
+        summary:
+          "When a count differs from what the system says, the correction is an adjustment: an increase or a decrease, with a mandatory written reason and a clear movement on the product card. It posts its own entry — increase Dr 1200 Inventory / Cr 5901 Stock adjustments, decrease the other way round — so the inventory account keeps matching the shelves.",
+        screens: ["Inventory → record a movement", "Product card → movements"],
+        steps: [
+          "Open the inventory screen and choose Record a movement.",
+          "Pick the warehouse and the product.",
+          "Choose the movement type: stock adjustment in (increase) when the real quantity is higher, or stock adjustment out (decrease) when it is lower.",
+          "Enter the quantity and the reason — the reason is mandatory and the request is refused without it.",
+          "Save. The movement shows on the product card with its name and reason, and posts to 1200 and 5901 at the product's purchase price.",
+        ],
+        effects: [
+          "The warehouse quantity changes and the movement is recorded in the product history.",
+          "Increase: debit 1200 / credit 5901. Decrease: debit 5901 / credit 1200 — valued at quantity × purchase price.",
+          "Account 5901 Stock adjustments is created automatically when the company's chart does not have it.",
+          "Every adjustment is one row in the change log, with who did it and when.",
+        ],
+        note:
+          "An adjustment is not a substitute for a purchase invoice or a return: use it only when the real quantity differs and no document explains the gap. It changes the book value of inventory, so write a reason the next reviewer will understand.",
+      },
       {
         id: "opening-balances",
         category: "Accounting",

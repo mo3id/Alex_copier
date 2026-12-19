@@ -53,7 +53,8 @@ const MOVEMENT_LABELS: Record<string, string> = {
   ENGINEER_RETURN: "مرتجع مهندس",
   CONSUMED: "مستهلك",
   SCRAP: "مهمل",
-  ADJUSTMENT: "تسوية",
+  ADJUSTMENT: "تسوية صادر (نقص)",
+  ADJUSTMENT_IN: "تسوية وارد (زيادة)",
 };
 
 export default function InventoryPage() {

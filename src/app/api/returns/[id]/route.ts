@@ -3,6 +3,7 @@ import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
@@ -603,7 +604,11 @@ async function DELETE__raw(
     }
 
     if (existing.status === "APPROVED" || existing.status === "COMPLETED") {
+      claimAudit("ReturnTransaction");
       await prisma.$transaction(async (tx) => {
+        // Logged first, inside the transaction: the row carries the whole return
+        // as it was, and a rollback takes the row with it.
+        await recordAudit(tx, { entity: "ReturnTransaction", entityId: id, action: "DELETE", before: existing });
         await claimStatusTransition(tx, id, existing.status, "REJECTED");
         if (isSimpleReturn(existing)) {
           await reverseSimpleReturnEffects(tx, existing, actor.id);

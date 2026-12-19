@@ -59,6 +59,9 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   // company seeded from this list could never open its books. It is the equity
   // side of the one opening entry, and nothing else writes to it.
   { code: "3900", name: "أرصدة افتتاحية", accountType: "EQUITY" },
+  // Stock corrections: a manual increase credits this account, a manual decrease
+  // debits it, so the inventory account always matches the shelves.
+  { code: "5901", name: "تسويات المخزون", accountType: "EXPENSE" },
 ];
 
 export interface SeedResult {
