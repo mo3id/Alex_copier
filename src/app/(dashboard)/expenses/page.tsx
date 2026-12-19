@@ -345,7 +345,7 @@ export default function FinancePage() {
       const row = prepared[invalidIndex];
       setFormError(
         !row.categoryId && !row.category
-          ? `الفئة مطلوبة (صف ${invalidIndex + 1})`
+          ? t("ui.theCategoryIsRequiredLine", { p1: invalidIndex + 1 })
           : `${t("finance.invalidRow")} ${invalidIndex + 1}`
       );
       return;
@@ -399,9 +399,9 @@ export default function FinancePage() {
       }
       if (response.status === 409 && data && "code" in data && data.code === "EXPENSE_NO_TREASURY_VOUCHER") {
         const confirmed = await confirmAction({
-          title: "المصروف بدون سند خزينة",
-          message: "هذا المصروف غير مرتبط بسند خزينة (—). لربطه بالمستثمر يلزم إنشاء سند صرف من الخزينة المختارة.\n\nهل تريد إنشاء السند والربط الآن؟",
-          confirmLabel: "إنشاء السند والربط",
+          title: t("ui.anExpenseWithNoTreasury"),
+          message: t("ui.thisExpenseIsNotLinked"),
+          confirmLabel: t("ui.createTheVoucherAndLink"),
         });
         if (!confirmed) {
           // The dialog closes on a cancel; say out loud that nothing was sent so
@@ -451,13 +451,13 @@ export default function FinancePage() {
     // Name the record: the dialog has to say which expense is going.
     const record = expenses.find((row) => row.id === id);
     const recordLabel = record
-      ? ` «${record.description || (typeof record.category === "string" ? record.category : "")}» بمبلغ ${formatNumberAr(record.amount)}`
+      ? t("ui.p1ForP2", { p1: record.description || (typeof record.category === "string" ? record.category : ""), p2: formatNumberAr(record.amount) })
       : "";
     const confirmed = await confirmAction({
-      title: dir === "rtl" ? `تأكيد حذف المصروف${recordLabel}` : `Confirm expense deletion${recordLabel}`,
+      title: dir === "rtl" ? t("ui.confirmDeletingTheExpenseP1", { p1: recordLabel }) : `Confirm expense deletion${recordLabel}`,
       message:
         dir === "rtl"
-          ? `سيتم حذف المصروف${recordLabel} نهائياً، وعكس سند الخزينة المرتبط به تلقائياً، وتحديث رصيد الخزينة.`
+          ? t("ui.expenseP1WillBeDeleted", { p1: recordLabel })
           : `Expense${recordLabel} will be deleted; its linked treasury voucher will be reversed and the treasury balance updated.`,
       confirmLabel: t("common.delete"),
     });
@@ -507,9 +507,9 @@ export default function FinancePage() {
           columns={4}
           stats={[
             { label: t("finance.stats.count"), value: formatNumberByLocale(stats.count, locale), icon: <Receipt size={18} />, tone: "sky" },
-            { label: t("finance.stats.total"), value: `${formatNumberByLocale(stats.total, locale)} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
-            { label: t("finance.stats.today"), value: `${formatNumberByLocale(stats.today, locale)} ج.م`, icon: <CalendarDays size={18} />, tone: "amber" },
-            { label: t("finance.stats.thisMonth"), value: `${formatNumberByLocale(stats.month, locale)} ج.م`, icon: <CalendarDays size={18} />, tone: "green" },
+            { label: t("finance.stats.total"), value: t("ui.p1Egp", { p1: formatNumberByLocale(stats.total, locale) }), icon: <Wallet size={18} />, tone: "purple" },
+            { label: t("finance.stats.today"), value: t("ui.p1Egp", { p1: formatNumberByLocale(stats.today, locale) }), icon: <CalendarDays size={18} />, tone: "amber" },
+            { label: t("finance.stats.thisMonth"), value: t("ui.p1Egp", { p1: formatNumberByLocale(stats.month, locale) }), icon: <CalendarDays size={18} />, tone: "green" },
           ]}
         />
 
@@ -529,7 +529,7 @@ export default function FinancePage() {
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="flex items-start gap-2.5 rounded-xl border border-sky-100 bg-sky-50/70 px-3.5 py-3 text-xs leading-relaxed text-sky-800">
               <Receipt size={16} className="mt-0.5 shrink-0" />
-              <span>{editingId ? "تعديل بيانات المصروف المسجل" : t("finance.batchHint")}</span>
+              <span>{editingId ? t("ui.editTheRecordedExpense") : t("finance.batchHint")}</span>
             </div>
 
             <div className="space-y-1.5">
@@ -562,26 +562,26 @@ export default function FinancePage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-slate-700">الخزينة (يتم الصرف منها)</label>
+                    <label className="block text-sm font-medium text-slate-700">{t("ui.theTreasuryPaid")}</label>
                     <select
                       value={treasuryId}
                       onChange={(e) => setTreasuryId(e.target.value)}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">الخزينة الحالية / الافتراضية</option>
+                      <option value="">{t("ui.theCurrentDefaultTreasury")}</option>
                       {treasuries.filter((x) => x.companyId === companyId || x.companyId === null).map((x) => (
                         <option key={x.id} value={x.id}>{treasuryOptionLabel(x)}</option>
                       ))}
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-slate-700">المستثمر (اختياري)</label>
+                    <label className="block text-sm font-medium text-slate-700">{t("ui.investorOptional")}</label>
                     <select
                       value={investorId}
                       onChange={(e) => setInvestorId(e.target.value)}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">بدون ربط بمستثمر</option>
+                      <option value="">{t("ui.noInvestorLink")}</option>
                       {investors.filter((x) => x.companyId === companyId).map((x) => (
                         <option key={x.id} value={x.id}>{x.name}</option>
                       ))}
@@ -590,11 +590,11 @@ export default function FinancePage() {
                 </div>
                 {!editingHasVoucher && (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    هذا المصروف بدون سند خزينة (—). تعديله وحده لا ينشئ سنداً تلقائياً؛ وعند ربطه بمستثمر سيُطلب تأكيدك الصريح لإنشاء سند صرف من الخزينة المختارة.
+                    {t("ui.thisExpenseHasNoTreasury")}
                   </p>
                 )}
                 <p className="text-xs text-amber-700">
-                  تعديل الوصف أو التاريخ أو الفئة أو ربط المستثمر يتم مباشرة. تغيير المبلغ أو الخزينة يعكس سند الخزينة القديم وينشئ سنداً جديداً.
+                  {t("ui.editingTheDescriptionDateCategory")}
                 </p>
               </div>
             )}
@@ -602,19 +602,19 @@ export default function FinancePage() {
             {!editingId && companyId && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">الخزينة (يتم الصرف منها)</label>
+                  <label className="block text-sm font-medium text-slate-700">{t("ui.theTreasuryPaid")}</label>
                   <select value={treasuryId} onChange={(e) => setTreasuryId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="">الخزينة الافتراضية للشركة</option>
+                    <option value="">{t("ui.theCompanySDefaultTreasury")}</option>
                     {treasuries.filter((x) => x.companyId === companyId || x.companyId === null).map((x) => (<option key={x.id} value={x.id}>{treasuryOptionLabel(x)}</option>))}
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">المستثمر (اختياري)</label>
+                  <label className="block text-sm font-medium text-slate-700">{t("ui.investorOptional")}</label>
                   <select value={investorId} onChange={(e) => setInvestorId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    <option value="">بدون ربط بمستثمر</option>
+                    <option value="">{t("ui.noInvestorLink")}</option>
                     {investors.filter((x) => x.companyId === companyId).map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
                   </select>
-                  {investorId && <p className="text-xs text-slate-500">سيظهر المصروف في «المسدد» بكشف حساب المستثمر.</p>}
+                  {investorId && <p className="text-xs text-slate-500">{t("ui.theExpenseWillAppearUnder")}</p>}
                 </div>
               </div>
             )}
@@ -723,7 +723,7 @@ export default function FinancePage() {
             <div className="sticky bottom-0 -mx-5 -mb-5 mt-2 flex flex-col gap-3 border-t border-slate-100 bg-white/95 px-5 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
                 <span className="text-slate-500">{t("finance.batchCount")}: <strong className="text-slate-800">{rows.length}</strong></span>
-                <span className="text-slate-500">{t("finance.batchTotal")}: <strong className="text-slate-900">{formatNumberByLocale(batchTotal, locale)} ج.م</strong></span>
+                <span className="text-slate-500">{t("finance.batchTotal")}: <strong className="text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberByLocale(batchTotal, locale) })}</strong></span>
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <button type="button" onClick={() => { setShowForm(false); setEditingId(null); }} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"><X size={16} className="ms-1 inline-block" />{t("common.cancel")}</button>
@@ -808,7 +808,7 @@ export default function FinancePage() {
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.description")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.company")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.amount")}</th>
-                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الخزينة</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.treasury")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("finance.paidBy")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                   </tr>
@@ -822,9 +822,9 @@ export default function FinancePage() {
                       <td className="px-4 py-3 text-sm">{expense.company?.name || "—"}</td>
                       <td className="px-4 py-3 text-sm">{formatNumberAr(expense.amount)}</td>
                       <td className="px-4 py-3 text-sm">
-                        {expense.treasury?.name || expense.treasuryTransaction?.treasury?.name || "بدون سند"}
+                        {expense.treasury?.name || expense.treasuryTransaction?.treasury?.name || t("ui.noVoucher")}
                         {expense.treasuryTransaction?.partyType === "INVESTOR" && (
-                          <span className="ms-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-700">مستثمر</span>
+                          <span className="ms-1 rounded bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-700">{t("ui.investor_2")}</span>
                         )}
                       </td>
                       <td className="px-4 py-3 text-sm">{payerName(expense)}</td>
@@ -837,8 +837,8 @@ export default function FinancePage() {
                             <Pencil size={14} />{t("common.edit")}
                           </button>
                           {isGM && expense.treasuryTransaction?.partyType !== "INVESTOR" && (
-                            <button onClick={() => { setLinkingExpense(expense); setLinkInvestorId(""); setLinkTreasuryId(expense.treasury?.id || ""); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title="ربط بمستثمر">
-                              ربط بمستثمر
+                            <button onClick={() => { setLinkingExpense(expense); setLinkInvestorId(""); setLinkTreasuryId(expense.treasury?.id || ""); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title={t("ui.linkToAnInvestor")}>
+                              {t("ui.linkToAnInvestor")}
                             </button>
                           )}
                           <button onClick={() => handleDelete(expense.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
@@ -855,21 +855,21 @@ export default function FinancePage() {
           <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
         </div>
       </div>
-      <FormModal open={Boolean(linkingExpense)} onClose={() => setLinkingExpense(null)} title="ربط المصروف بمستثمر">
+      <FormModal open={Boolean(linkingExpense)} onClose={() => setLinkingExpense(null)} title={t("ui.linkTheExpenseToAn")}>
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">اختر المستثمر صاحب هذا الصرف. سيظهر المبلغ في «المسدد» بكشف حسابه.</p>
+          <p className="text-sm text-slate-600">{t("ui.chooseTheInvestorThisPayment")}</p>
           {(!linkingExpense?.treasuryTransaction || linkingExpense.treasuryTransaction.isDeleted) && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              هذا المصروف بدون سند خزينة. سيتم إنشاء سند صرف من الخزينة المختارة حتى يظهر في كشف المستثمر.
+              {t("ui.thisExpenseHasNoTreasury_2")}
             </div>
           )}
           <select value={linkInvestorId} onChange={(e) => setLinkInvestorId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
-            <option value="">اختر المستثمر</option>
+            <option value="">{t("ui.chooseTheInvestor_2")}</option>
             {investors.filter((x) => x.companyId === linkingExpense?.companyId).map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
           </select>
           {(!linkingExpense?.treasuryTransaction || linkingExpense.treasuryTransaction.isDeleted) && (
             <select value={linkTreasuryId} onChange={(e) => setLinkTreasuryId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
-              <option value="">اختر الخزينة</option>
+              <option value="">{t("ui.chooseTheTreasury_2")}</option>
               {treasuries.filter((x) => x.companyId === linkingExpense?.companyId || x.companyId === null).map((x) => (
                 <option key={x.id} value={x.id}>{x.name}</option>
               ))}
@@ -892,15 +892,15 @@ export default function FinancePage() {
                   body: JSON.stringify({ investorId: linkInvestorId, treasuryId: needsVoucher ? linkTreasuryId : undefined }),
                   action: "link expense to investor",
                 });
-                if (!response.ok) { toastError(data?.error || "تعذر الربط"); return; }
-                toastSuccess("تم ربط المصروف بالمستثمر");
+                if (!response.ok) { toastError(data?.error || t("ui.couldNotLink")); return; }
+                toastSuccess(t("ui.theExpenseWasLinkedTo"));
                 setLinkingExpense(null);
                 notifyDataChanged(["expenses", "investors"]);
                 await fetchData();
               }}
               className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
             >
-              ربط
+              {t("ui.link")}
             </button>
           </div>
         </div>

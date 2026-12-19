@@ -5,7 +5,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 import { useEffect, useState } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useSessionUser } from "@/components/SessionUserProvider";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -42,14 +42,14 @@ interface Settlement {
   treasuryTransaction?: { id: string; isDeleted?: boolean } | null;
 }
 
-const PAYMENT_METHOD_LABELS: Record<string, string> = { CASH: "كاش", CREDIT: "أجل", INSTALLMENT: "أجل", MIXED: "أجل" };
-const STATUS_LABELS: Record<string, string> = { INITIAL: "أولي", VERIFIED: "تم التحقق" };
+const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({ CASH: t("ui.cash_4"), CREDIT: t("ui.credit_2"), INSTALLMENT: t("ui.credit_2"), MIXED: t("ui.credit_2") });
+const STATUS_LABELS = (t: TFn): Record<string, string> => ({ INITIAL: t("ui.initial"), VERIFIED: t("ui.verified") });
 
 const CAN_VERIFY_ROLES = ["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"];
 
-function formatSettlementRef(ref: string): string {
+function formatSettlementRef(ref: string, t: TFn): string {
   if (/^(RET|STL)-c[a-z0-9]{15,}$/i.test(ref)) {
-    return "تسوية مرتجع";
+    return t("ui.returnSettlement");
   }
   return ref;
 }
@@ -138,7 +138,7 @@ export default function SettlementsPage() {
       const savedNumber = data?.settlementNumber || "";
       toastSuccess(
         savedNumber
-          ? `اتحفظت التسوية ${formatSettlementRef(savedNumber)} — ظاهرة دلوقتي في القائمة`
+          ? t("ui.settlementP1WasSavedIt", { p1: formatSettlementRef(savedNumber, t) })
           : t("common.savedSuccessfully"),
       );
     } catch {
@@ -175,11 +175,11 @@ export default function SettlementsPage() {
     if (!editTarget || editBusy) return;
     const amount = Number(editAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
-      setEditError("المبلغ يجب أن يكون رقمًا أكبر من صفر");
+      setEditError(t("ui.theAmountMustBeA_2"));
       return;
     }
     if (!editReason.trim()) {
-      setEditError("السبب مطلوب");
+      setEditError(t("ui.theReasonIsRequired"));
       return;
     }
     setEditBusy(true);
@@ -192,17 +192,17 @@ export default function SettlementsPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        const message = (data && typeof data.error === "string" && data.error) || "تعذر تعديل التسوية";
+        const message = (data && typeof data.error === "string" && data.error) || t("ui.couldNotEditTheSettlement");
         setEditError(message);
         toastError(message);
         return;
       }
-      toastSuccess("تم تعديل التسوية");
+      toastSuccess(t("ui.theSettlementWasEdited"));
       setEditTarget(null);
       await fetchData();
       notifyDataChanged(["settlements", "customers"]);
     } catch {
-      const message = "تعذر الاتصال بالخادم أثناء تعديل التسوية";
+      const message = t("ui.couldNotReachTheServer_2");
       setEditError(message);
       toastError(message);
     } finally {
@@ -216,17 +216,17 @@ export default function SettlementsPage() {
     // verifying on a single click.
     const cashEffect = settlement.paymentMethod === "CASH";
     const ok = await confirmAction({
-      title: "تحقق من التسوية",
-      message: `اللي هيحصل لما تدوس «تحقق» على التسوية ${formatSettlementRef(settlement.settlementNumber)} بمبلغ ${formatNumberByLocale(settlement.amount, locale)} ج.م:`
-        + "\n• التسوية هتتحول من «أولي» لـ«تم التحقق»."
+      title: t("ui.verifyTheSettlement"),
+      message: t("ui.whatHappensWhenYouPress", { p1: formatSettlementRef(settlement.settlementNumber, t), p2: formatNumberByLocale(settlement.amount, locale) })
+        + t("ui.theSettlementMovesFromInitial")
         + (settlement.customer
-          ? `\n• رصيد العميل «${settlement.customer.name}» هيتحرك: ${settlement.direction === "SUBTRACTION" ? "مديونيته هتزيد" : "مديونيته هتقل"} بمقدار ${formatNumberByLocale(settlement.amount, locale)} ج.م، وبيتكتب قيد في دفتر العميل.`
+          ? t("ui.theBalanceOfCustomerP1", { p1: settlement.customer.name, p2: settlement.direction === "SUBTRACTION" ? t("ui.theirDebtWillRise") : t("ui.theirDebtWillFall"), p3: formatNumberByLocale(settlement.amount, locale) })
           : "")
         + (cashEffect
-          ? `\n• هيتعمل سند ${settlement.direction === "SUBTRACTION" ? "صرف" : "قبض"} في الخزينة بنفس المبلغ، ورقمه هيظهر في سجل الخزينة.`
-          : "\n• التسوية مش كاش، فمفيش سند خزينة هيتعمل.")
-        + "\nولو غلطت بعد كده، «إلغاء التحقق» بيرجّع كل ده زي ما كان.",
-      confirmLabel: "تحقق",
+          ? t("ui.aP1VoucherIsCreated", { p1: settlement.direction === "SUBTRACTION" ? t("ui.payment") : t("ui.receipt_2") })
+          : t("ui.theSettlementIsNotCash"))
+        + t("ui.andIfYouMakeA"),
+      confirmLabel: t("ui.verify"),
     });
     if (!ok) return;
     const send = (extra: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {}) =>
@@ -245,7 +245,7 @@ export default function SettlementsPage() {
     if (!res.ok) {
       toastError(apiErrorMessage(data, t));
     } else {
-      toastSuccess(`اتعتمدت التسوية ${formatSettlementRef(settlement.settlementNumber)} — ظاهرة دلوقتي في القائمة`);
+      toastSuccess(t("ui.settlementP1WasApprovedIt", { p1: formatSettlementRef(settlement.settlementNumber, t) }));
     }
     await refresh({ force: true });
     notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
@@ -253,9 +253,9 @@ export default function SettlementsPage() {
 
   const handlePostToTreasury = async (s: Settlement) => {
     const ok = await confirmAction({
-      title: "ترحيل التسوية للخزينة",
-      message: `هذه التسوية (${s.settlementNumber}) مُعتمدة لكن بلا أثر في الخزينة. سيتم تسجيل ${s.direction === "SUBTRACTION" ? "صرف" : "قبض"} بمبلغ ${formatNumberByLocale(s.amount, locale)} ج.م في الخزينة الافتراضية للشركة. لن يتغير رصيد العميل. هل تريد المتابعة؟`,
-      confirmLabel: "ترحيل",
+      title: t("ui.postTheSettlementToThe"),
+      message: t("ui.thisSettlementP1IsApproved", { p1: s.settlementNumber, p2: s.direction === "SUBTRACTION" ? t("ui.payment") : t("ui.receipt_2"), p3: formatNumberByLocale(s.amount, locale) }),
+      confirmLabel: t("ui.post"),
     });
     if (!ok) return;
     const send = (extra: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {}) =>
@@ -280,7 +280,7 @@ export default function SettlementsPage() {
   const handleUnverify = async () => {
     if (!unverifyTarget) return;
     if (unverifyReason.trim().length < 3) {
-      toastError("اكتب سبب إلغاء التحقق الأول");
+      toastError(t("ui.enterTheReasonForUnverifying"));
       return;
     }
     setUnverifyBusy(true);
@@ -295,7 +295,7 @@ export default function SettlementsPage() {
         toastError(apiErrorMessage(data, t));
         return;
       }
-      toastSuccess("اتلغى التحقق ورجع أثر التسوية زي ما كان");
+      toastSuccess(t("ui.theVerificationWasUndoneAnd"));
       setUnverifyTarget(null);
       setUnverifyReason("");
       await refresh({ force: true });
@@ -359,13 +359,13 @@ export default function SettlementsPage() {
     rows: filtered.map((s) => [
       // The table already hides the raw cuid behind a readable label; the
       // workbook has to say the same thing instead of exporting the id.
-      formatSettlementRef(s.settlementNumber),
+      formatSettlementRef(s.settlementNumber, t),
       s.company.name,
-      s.direction === "SUBTRACTION" ? "طرح" : "إضافة",
+      s.direction === "SUBTRACTION" ? t("ui.subtraction") : t("ui.addition"),
       String(s.amount),
-      PAYMENT_METHOD_LABELS[s.paymentMethod] || s.paymentMethod,
+      PAYMENT_METHOD_LABELS(t)[s.paymentMethod] || s.paymentMethod,
       s.reason,
-      STATUS_LABELS[s.status] || s.status,
+      STATUS_LABELS(t)[s.status] || s.status,
       s.collector?.name || "",
       formatEgyptDateISO(s.createdAt),
     ]),
@@ -388,17 +388,15 @@ export default function SettlementsPage() {
         columns={4}
         stats={[
           { label: t("settlements.stats.total"), value: loading ? "…" : stats.total.toLocaleString("ar-EG"), icon: <CheckCircle2 size={18} />, tone: "sky" },
-          { label: t("settlements.stats.netAmount"), value: loading ? "…" : `${stats.netAmount.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: stats.netAmount >= 0 ? "emerald" : "rose" },
+          { label: t("settlements.stats.netAmount"), value: loading ? "…" : t("ui.p1Egp", { p1: stats.netAmount.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: stats.netAmount >= 0 ? "emerald" : "rose" },
           { label: t("settlements.stats.pending"), value: loading ? "…" : stats.pending.toLocaleString("ar-EG"), icon: <Clock3 size={18} />, tone: "amber" },
-          { label: t("settlements.stats.collected"), value: loading ? "…" : `${stats.collected.toLocaleString("ar-EG")} ج.م`, icon: <BadgeCheck size={18} />, tone: "green" },
+          { label: t("settlements.stats.collected"), value: loading ? "…" : t("ui.p1Egp", { p1: stats.collected.toLocaleString("ar-EG") }), icon: <BadgeCheck size={18} />, tone: "green" },
         ]}
       />
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-700">
-        <span className="font-semibold text-slate-900">المصطلحات: </span>
-        «التحقق» = شخص تاني (غير اللي حصّل) يعتمد التسوية، وساعتها بتأثر على حساب العميل والخزينة ·
-        «بلا أثر في الخزينة · ترحيل» = التسوية معتمدة بس مافيش عليها حركة خزينة، والزرار بيسجّل الحركة ·
-        «إلغاء التحقق» = بيرجّع التسوية غير معتمدة ويرجّع رصيد العميل وحركة الخزينة زي ما كانوا.
+        <span className="font-semibold text-slate-900">{t("ui.theTerms")} </span>
+        {t("ui.verifySomeoneOtherThanThe")}
       </div>
 
       <FormModal open={showForm} onClose={() => setShowForm(false)} title={t("settlements.newSettlement")} wide>
@@ -426,14 +424,14 @@ export default function SettlementsPage() {
             onChange={(v) => setForm({ ...form, customerId: v })}
             options={customersForCompany(customers, form.companyId).map((c) => ({ value: c.id, label: c.name }))}
             placeholder={t("settlements.selectCustomer")}
-            quickAddTitle="إضافة عميل جديد"
+            quickAddTitle={t("ui.addANewCustomer")}
             quickAddFields={[
-              { key: "name", label: "اسم العميل", required: true },
-              { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx" },
-              { key: "email", label: "البريد الإلكتروني", type: "email" },
-              { key: "address", label: "العنوان" },
-              { key: "city", label: "المدينة" },
-              { key: "customerType", label: "نوع العميل", type: "select", options: [{ value: "INDIVIDUAL", label: "فرد" }, { value: "COMPANY", label: "شركة" }] },
+              { key: "name", label: t("ui.customerName"), required: true },
+              { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx" },
+              { key: "email", label: t("ui.email"), type: "email" },
+              { key: "address", label: t("ui.address") },
+              { key: "city", label: t("ui.city") },
+              { key: "customerType", label: t("ui.customerType"), type: "select", options: [{ value: "INDIVIDUAL", label: t("ui.individual") }, { value: "COMPANY", label: t("ui.company") }] },
             ]}
             quickAddEndpoint="/api/customers"
             onQuickAddSuccess={(item) => {
@@ -449,8 +447,8 @@ export default function SettlementsPage() {
               return (
                 <div className={`rounded-lg border px-3 py-2 text-xs font-semibold md:col-span-2 ${debt > 0 ? "border-amber-200 bg-amber-50 text-amber-700" : "border-green-200 bg-green-50 text-green-700"}`}>
                   {debt > 0
-                    ? `${t("settlements.debtPreview")}: ${debt.toLocaleString("ar-EG")} ج.م`
-                    : `${t("customers.underAccount")}: ${Math.abs(debt).toLocaleString("ar-EG")} ج.م`}
+                    ? t("ui.p1P2Egp_6", { p1: t("settlements.debtPreview"), p2: debt.toLocaleString("ar-EG") })
+                    : t("ui.p1P2Egp_6", { p1: t("customers.underAccount"), p2: Math.abs(debt).toLocaleString("ar-EG") })}
                   {isAddition && (
                     <span className="mt-0.5 block text-xs font-normal text-gray-500">{t("settlements.creditHint")}</span>
                   )}
@@ -470,8 +468,8 @@ export default function SettlementsPage() {
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.paymentMethod")}</label>
             <select value={form.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className={INPUT}>
-              <option value="CASH">{PAYMENT_METHOD_LABELS.CASH}</option>
-              <option value="CREDIT">{PAYMENT_METHOD_LABELS.CREDIT}</option>
+              <option value="CASH">{PAYMENT_METHOD_LABELS(t).CASH}</option>
+              <option value="CREDIT">{PAYMENT_METHOD_LABELS(t).CREDIT}</option>
             </select>
           </div>
           <div>
@@ -550,7 +548,7 @@ export default function SettlementsPage() {
                 <tbody className="divide-y divide-gray-200">
                   {paged.map((s) => (
                     <tr key={s.id} className="hover:bg-gray-50">
-                      <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{formatSettlementRef(s.settlementNumber)}</span></td>
+                      <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{formatSettlementRef(s.settlementNumber, t)}</span></td>
                       <td className="px-4 py-3 text-sm">{s.company.name}</td>
                       <td className="px-4 py-3 text-sm">
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${s.direction === "SUBTRACTION" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>
@@ -560,11 +558,11 @@ export default function SettlementsPage() {
                       <td className={`whitespace-nowrap px-4 py-3 text-sm font-medium ${s.direction === "SUBTRACTION" ? "text-red-600" : "text-slate-900"}`}>
                         {s.direction === "SUBTRACTION" ? "−" : "+"}{formatNumberAr(s.amount)}
                       </td>
-                      <td className="px-4 py-3 text-sm">{PAYMENT_METHOD_LABELS[s.paymentMethod] || s.paymentMethod}</td>
+                      <td className="px-4 py-3 text-sm">{PAYMENT_METHOD_LABELS(t)[s.paymentMethod] || s.paymentMethod}</td>
                       <td className="px-4 py-3 text-sm">{formatSettlementReason(s.reason)}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ${s.status === "VERIFIED" ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"}`}>
-                          {s.status === "VERIFIED" && "✓ "}{STATUS_LABELS[s.status] || s.status}
+                          {s.status === "VERIFIED" && "✓ "}{STATUS_LABELS(t)[s.status] || s.status}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-sm">{s.collector.name}</td>
@@ -574,33 +572,33 @@ export default function SettlementsPage() {
                           <button onClick={() => void openSettlement(s)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
                             {t("common.view")}
                           </button>
-                          {s.status === "INITIAL" && canVerify && s.collectedBy === session?.user?.id && (<span className="text-xs text-amber-700" title="يجب أن يتحقق شخص آخر من تسوية قمت بتحصيلها">يتحقق منها شخص آخر</span>)}
+                          {s.status === "INITIAL" && canVerify && s.collectedBy === session?.user?.id && (<span className="text-xs text-amber-700" title={t("ui.someoneElseMustVerifyA")}>{t("ui.someoneElseVerifies")}</span>)}
                           {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => void handleVerify(s)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
                           {s.status === "INITIAL" && (
                             <button
                               onClick={() => openSettlementEdit(s)}
                               className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 transition hover:bg-sky-100"
-                              title="تعديل المبلغ أو السبب — متاح قبل التحقق فقط"
+                              title={t("ui.editTheAmountOrThe")}
                             >
                               {t("common.edit")}
                             </button>
                           )}
                           {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={12} /></button>)}
                           {s.status === "VERIFIED" && s.verifier && (<span className="text-green-600 text-xs">{t("settlements.by")} {s.verifier.name}</span>)}
-                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && !s.treasuryTransaction.isDeleted && (<span className="text-xs text-slate-500" title="اتسجلت حركة في الخزينة بنفس المبلغ">في الخزينة</span>)}
+                          {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && !s.treasuryTransaction.isDeleted && (<span className="text-xs text-slate-500" title={t("ui.aMovementWasRecordedIn")}>{t("ui.inTheTreasury")}</span>)}
                           {s.status === "VERIFIED" && canVerify && (
                             <button
                               onClick={() => { setUnverifyTarget(s); setUnverifyReason(""); }}
                               className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
-                              title="يرجّع التسوية غير متحقق منها، ويرجّع رصيد العميل وحركة الخزينة زي ما كانوا"
+                              title={t("ui.returnsTheSettlementToUnverified")}
                             >
-                              <Undo2 size={12} />إلغاء التحقق
+                              <Undo2 size={12} />{t("ui.unverify")}
                             </button>
                           )}
                           {s.status === "VERIFIED" && s.paymentMethod === "CASH" && (!s.treasuryTransaction || s.treasuryTransaction.isDeleted) && (
                             canVerify
-                              ? (<button onClick={() => void handlePostToTreasury(s)} className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100" title="التسوية معتمدة بلا أثر في الخزينة">بلا أثر في الخزينة · ترحيل</button>)
-                              : (<span className="text-xs text-amber-700">بلا أثر في الخزينة</span>)
+                              ? (<button onClick={() => void handlePostToTreasury(s)} className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100" title={t("ui.theSettlementIsApprovedWith")}>{t("ui.noTreasuryEffectPost")}</button>)
+                              : (<span className="text-xs text-amber-700">{t("ui.noTreasuryEffect")}</span>)
                           )}
                         </div>
                       </td>
@@ -614,19 +612,19 @@ export default function SettlementsPage() {
         )}
       </div>
 
-      <FormModal open={Boolean(viewSettlement)} onClose={() => setViewSettlement(null)} title={`${t("settlements.title")} — ${viewSettlement ? formatSettlementRef(viewSettlement.settlementNumber) : ""}`}>
+      <FormModal open={Boolean(viewSettlement)} onClose={() => setViewSettlement(null)} title={`${t("settlements.title")} — ${viewSettlement ? formatSettlementRef(viewSettlement.settlementNumber, t) : ""}`}>
         {viewSettlement && (
           <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-            <div><dt className="text-xs text-gray-500">الشركة</dt><dd className="font-medium">{viewSettlement.company?.name || "—"}</dd></div>
-            <div><dt className="text-xs text-gray-500">الاتجاه</dt><dd className="font-medium">{t(viewSettlement.direction === "SUBTRACTION" ? "settlements.directionSubtraction" : "settlements.directionAddition")}</dd></div>
-            <div><dt className="text-xs text-gray-500">المبلغ</dt><dd className="font-bold">{formatNumberAr(viewSettlement.amount)}</dd></div>
-            <div><dt className="text-xs text-gray-500">طريقة الدفع</dt><dd className="font-medium">{PAYMENT_METHOD_LABELS[viewSettlement.paymentMethod] || viewSettlement.paymentMethod}</dd></div>
-            <div><dt className="text-xs text-gray-500">السبب</dt><dd className="font-medium">{formatSettlementReason(viewSettlement.reason)}</dd></div>
-            <div><dt className="text-xs text-gray-500">الحالة</dt><dd className="font-medium">{STATUS_LABELS[viewSettlement.status] || viewSettlement.status}</dd></div>
-            <div><dt className="text-xs text-gray-500">المحصّل</dt><dd className="font-medium">{viewSettlement.collector?.name || "—"}</dd></div>
-            <div><dt className="text-xs text-gray-500">المحقّق</dt><dd className="font-medium">{viewSettlement.verifier?.name || "—"}</dd></div>
-            <div><dt className="text-xs text-gray-500">التاريخ</dt><dd className="font-medium"><DateTimeCell value={viewSettlement.createdAt} /></dd></div>
-            {viewLoading && <div className="text-xs text-gray-400">جارٍ تحميل التفاصيل…</div>}
+            <div><dt className="text-xs text-gray-500">{t("ui.company_3")}</dt><dd className="font-medium">{viewSettlement.company?.name || "—"}</dd></div>
+            <div><dt className="text-xs text-gray-500">{t("ui.direction")}</dt><dd className="font-medium">{t(viewSettlement.direction === "SUBTRACTION" ? "settlements.directionSubtraction" : "settlements.directionAddition")}</dd></div>
+            <div><dt className="text-xs text-gray-500">{t("ui.amount")}</dt><dd className="font-bold">{formatNumberAr(viewSettlement.amount)}</dd></div>
+            <div><dt className="text-xs text-gray-500">{t("ui.paymentMethod")}</dt><dd className="font-medium">{PAYMENT_METHOD_LABELS(t)[viewSettlement.paymentMethod] || viewSettlement.paymentMethod}</dd></div>
+            <div><dt className="text-xs text-gray-500">{t("ui.reason_2")}</dt><dd className="font-medium">{formatSettlementReason(viewSettlement.reason)}</dd></div>
+            <div><dt className="text-xs text-gray-500">{t("ui.status")}</dt><dd className="font-medium">{STATUS_LABELS(t)[viewSettlement.status] || viewSettlement.status}</dd></div>
+            <div><dt className="text-xs text-gray-500">{t("ui.collectedBy")}</dt><dd className="font-medium">{viewSettlement.collector?.name || "—"}</dd></div>
+            <div><dt className="text-xs text-gray-500">{t("ui.verifiedBy")}</dt><dd className="font-medium">{viewSettlement.verifier?.name || "—"}</dd></div>
+            <div><dt className="text-xs text-gray-500">{t("ui.date")}</dt><dd className="font-medium"><DateTimeCell value={viewSettlement.createdAt} /></dd></div>
+            {viewLoading && <div className="text-xs text-gray-400">{t("ui.loadingTheDetails")}</div>}
           </dl>
         )}
       </FormModal>
@@ -634,15 +632,15 @@ export default function SettlementsPage() {
       <FormModal
         open={Boolean(editTarget)}
         onClose={() => { if (!editBusy) setEditTarget(null); }}
-        title={`تعديل التسوية — ${editTarget ? formatSettlementRef(editTarget.settlementNumber) : ""}`}
+        title={t("ui.editTheSettlementP1", { p1: editTarget ? formatSettlementRef(editTarget.settlementNumber, t) : "" })}
       >
         {editTarget && (
           <div className="space-y-4 text-sm">
             <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sky-900">
-              التعديل متاح والتسوية «أولي» بس. بعد التحقق، المبلغ بيمسك فلوس ومش بيتعدّل — بتتسجل تسوية جديدة بالفرق.
+              {t("ui.editingIsAvailableWhileThe")}
             </div>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-gray-600">المبلغ</span>
+              <span className="mb-1 block text-xs font-medium text-gray-600">{t("ui.amount")}</span>
               <input
                 type="number"
                 min="0"
@@ -654,7 +652,7 @@ export default function SettlementsPage() {
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-medium text-gray-600">السبب</span>
+              <span className="mb-1 block text-xs font-medium text-gray-600">{t("ui.reason_2")}</span>
               <textarea
                 value={editReason}
                 onChange={(e) => setEditReason(e.target.value)}
@@ -680,7 +678,7 @@ export default function SettlementsPage() {
                 disabled={editBusy}
                 className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
               >
-                {editBusy ? "جارٍ الحفظ..." : t("common.save")}
+                {editBusy ? t("ui.saving_2") : t("common.save")}
               </button>
             </div>
           </div>
@@ -690,41 +688,41 @@ export default function SettlementsPage() {
       <FormModal
         open={Boolean(unverifyTarget)}
         onClose={() => { if (!unverifyBusy) { setUnverifyTarget(null); setUnverifyReason(""); } }}
-        title={`إلغاء التحقق — ${unverifyTarget ? formatSettlementRef(unverifyTarget.settlementNumber) : ""}`}
+        title={t("ui.unverifyP1", { p1: unverifyTarget ? formatSettlementRef(unverifyTarget.settlementNumber, t) : "" })}
       >
         {unverifyTarget && (
           <div className="space-y-4 text-sm">
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-              <p className="font-semibold">اللي هيحصل بالظبط:</p>
+              <p className="font-semibold">{t("ui.whatWillHappenExactly")}</p>
               <ul className="mt-1 list-disc space-y-1 pe-5">
                 {unverifyTarget.customer && (
                   <li>
-                    رصيد العميل «{unverifyTarget.customer.name}» هيرجع زي ما كان قبل التحقق، وقيد دفتر العميل هيتعكس.
+                    {t("ui.theBalanceOfCustomerP1_2", { p1: unverifyTarget.customer.name })}
                   </li>
                 )}
                 {unverifyTarget.treasuryTransaction && !unverifyTarget.treasuryTransaction.isDeleted ? (
                   <li>
-                    سند الخزينة اللي اتعمل وقت التحقق هيتلغي، والمبلغ هيرجع لرصيد الخزينة. السند هيفضل ظاهر في سجل الخزينة كسند ملغي — مش بيتمسح.
+                    {t("ui.theTreasuryVoucherCreatedAt")}
                   </li>
                 ) : (
-                  <li>مفيش سند خزينة على التسوية دي، فمش هيتغير أي رصيد في الخزينة.</li>
+                  <li>{t("ui.thisSettlementHasNoTreasury")}</li>
                 )}
-                <li>التسوية هترجع «أولي» (غير متحققة)، وبعدها تقدر تعدّلها أو تحذفها.</li>
+                <li>{t("ui.theSettlementReturnsToInitial")}</li>
               </ul>
             </div>
             <ul className="space-y-1 text-slate-700">
-              <li>المبلغ: <span className="font-bold">{formatNumberAr(unverifyTarget.amount)}</span></li>
-              <li>العميل: <span className="font-medium">{unverifyTarget.customer?.name || "—"}</span></li>
-              <li>الاتجاه: <span className="font-medium">{t(unverifyTarget.direction === "SUBTRACTION" ? "settlements.directionSubtraction" : "settlements.directionAddition")}</span></li>
+              <li>{t("ui.amount_4")} <span className="font-bold">{formatNumberAr(unverifyTarget.amount)}</span></li>
+              <li>{t("ui.customer_4")} <span className="font-medium">{unverifyTarget.customer?.name || "—"}</span></li>
+              <li>{t("ui.direction_2")} <span className="font-medium">{t(unverifyTarget.direction === "SUBTRACTION" ? "settlements.directionSubtraction" : "settlements.directionAddition")}</span></li>
             </ul>
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">سبب إلغاء التحقق</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.reasonForUnverifying")}</label>
               <textarea
                 value={unverifyReason}
                 onChange={(e) => setUnverifyReason(e.target.value)}
                 rows={3}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                placeholder="مثال: اتحسبت على العميل الغلط"
+                placeholder={t("ui.exampleItWasCalculatedOn")}
               />
             </div>
             <div className="flex justify-end gap-2">
@@ -732,7 +730,7 @@ export default function SettlementsPage() {
                 {t("common.cancel")}
               </button>
               <button type="button" onClick={() => void handleUnverify()} disabled={unverifyBusy} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
-                {unverifyBusy ? "جارٍ الإلغاء…" : "إلغاء التحقق"}
+                {unverifyBusy ? t("ui.cancelling") : t("ui.unverify")}
               </button>
             </div>
           </div>

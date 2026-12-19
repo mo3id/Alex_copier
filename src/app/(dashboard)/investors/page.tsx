@@ -261,7 +261,7 @@ export default function InvestorsPage() {
     try {
       fallback = buildFallbackStatement(investor);
     } catch {
-      toastError("تعذّر تجهيز كشف الحساب للمستثمر ده. حدّث الصفحة وحاول تاني.");
+      toastError(t("ui.couldNotPrepareTheStatement"));
       return;
     }
     setStatementInvestorId(investor.id);
@@ -341,8 +341,8 @@ export default function InvestorsPage() {
   const handleDeletePaymentFromStatement = async (entry: InvestorStatementEntry) => {
     if (!statementInvestorId) return;
     const confirmed = await confirmAction({
-      title: "حذف وعكس دفعة المستثمر",
-      message: `هل أنت متأكد من حذف الدفعة (${entry.docNumber || ""}) بقيمة ${entry.debit.toLocaleString("ar-EG")} ج.م؟\n\nسيتم عكس أثر السند في الخزينة تلقائياً.`,
+      title: t("ui.deleteAndReverseTheInvestor"),
+      message: t("ui.areYouSureYouWant_12", { p1: entry.docNumber || "", p2: entry.debit.toLocaleString("ar-EG") }),
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
@@ -356,7 +356,7 @@ export default function InvestorsPage() {
         toastError(data?.error || t("common.error"));
         return;
       }
-      toastSuccess("تم حذف الدفعة وعكس أثرها من الخزينة بنجاح");
+      toastSuccess(t("ui.thePaymentWasDeletedAnd"));
       notifyDataChanged(["investors", "treasury"]);
       await fetchAll();
       await refreshStatementIfOpen(statementInvestorId);
@@ -436,9 +436,9 @@ export default function InvestorsPage() {
       t("investors.investedAmount"),
       `${t("investors.ownershipPct")} %`,
       t("investors.monthlyProfit"),
-      "إجمالي الأرباح",
-      "إجمالي المسدد",
-      "المتبقي المستحق",
+      t("ui.totalProfits"),
+      t("ui.totalPaid"),
+      t("ui.remainingDue"),
     ],
     rows: filtered.map((i) => [
       i.name,
@@ -468,7 +468,7 @@ export default function InvestorsPage() {
     // silently blocked the save when its provider was not on the page.
     if (capitalReduction) {
       const message =
-        "مش هينفع تقلّل رأس المال من هنا — التقليل محتاج سند صرف من الخزينة. سجّل السند الأول، أو سيب الرقم زي ما هو.";
+        t("ui.theCapitalCannotBeReduced");
       toastError(message);
       return;
     }
@@ -608,9 +608,9 @@ export default function InvestorsPage() {
             { label: t("investors.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "sky" },
             { label: t("investors.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <UserCheck size={18} />, tone: "green" },
             { label: t("investors.stats.ownership"), value: `${stats.ownership.toLocaleString("ar-EG")}%`, icon: <Percent size={18} />, tone: "purple" },
-            { label: t("investors.totalInvested"), value: `${money(stats.totalInvested)} ج.م`, icon: <Wallet size={18} />, tone: "amber" },
-            { label: t("investors.totalMonthlyProfit"), value: `${money(stats.totalMonthlyProfit)} ج.م`, icon: <TrendingUp size={18} />, tone: "green" },
-            { label: "صافي الأرباح المستحقة للمستثمرين", value: `${money(stats.totalProfitDue)} ج.م`, icon: <Receipt size={18} />, tone: "amber" },
+            { label: t("investors.totalInvested"), value: t("ui.p1Egp", { p1: money(stats.totalInvested) }), icon: <Wallet size={18} />, tone: "amber" },
+            { label: t("investors.totalMonthlyProfit"), value: t("ui.p1Egp", { p1: money(stats.totalMonthlyProfit) }), icon: <TrendingUp size={18} />, tone: "green" },
+            { label: t("ui.netProfitsDueToThe"), value: t("ui.p1Egp", { p1: money(stats.totalProfitDue) }), icon: <Receipt size={18} />, tone: "amber" },
           ]}
         />
 
@@ -672,8 +672,7 @@ export default function InvestorsPage() {
                   so before the request instead of answering with a success. */}
               {capitalReduction && (
                 <p id="capital-reduction-hint" className="text-xs font-medium text-rose-600">
-                  رأس المال المسجّل {money(editingInvestor?.investedAmount ?? 0)} ج.م — تقليله محتاج سند صرف من الخزينة، مش تعديل من هنا.
-                  سجّل السند من الخزينة الأول، أو سيبه زي ما هو.
+                  {t("ui.recordedCapitalP1EgpReducing", { p1: money(editingInvestor?.investedAmount ?? 0) })}
                 </p>
               )}
               <label className="flex items-start gap-2 pt-1 text-xs leading-5 text-slate-600">
@@ -683,7 +682,7 @@ export default function InvestorsPage() {
                   checked={form.postCapitalReceipt}
                   onChange={(e) => setField("postCapitalReceipt", e.target.checked)}
                 />
-                <span>تسجيل سند قبض لرأس المال في الخزينة — يشيل العلامة لو المبلغ قديم ومش داخل الخزينة</span>
+                <span>{t("ui.recordAReceiptVoucherFor")}</span>
               </label>
             </div>
             <div className="space-y-1.5">
@@ -705,8 +704,7 @@ export default function InvestorsPage() {
                   the accountant presses save, not only in a confirm afterwards. */}
               {form.ownershipPct.trim() !== "" && Number(form.ownershipPct) === 0 && (
                 <p id="investor-zero-warning" role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs leading-5 text-amber-900">
-                  نسبة 0% معناها إن المستثمر ده مش بياخد أي حصة من الأرباح الشهرية، ورصيد أرباحه هيفضل صفر في كل دورة توزيع.
-                  مساهمته في رأس المال والتوريد للخزينة بتتسجل عادي.
+                  {t("ui.a0ShareMeansThis")}
                 </p>
               )}
             </div>
@@ -807,7 +805,7 @@ export default function InvestorsPage() {
                 </div>
                 <div>
                   <span className="text-xs text-slate-500">{t("investors.investedAmount")}</span>
-                  <div className="font-bold text-slate-900">{money(viewingInvestor.investedAmount)} ج.م</div>
+                  <div className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: money(viewingInvestor.investedAmount) })}</div>
                 </div>
                 <div>
                   <span className="text-xs text-slate-500">{t("investors.ownershipPct")}</span>
@@ -817,7 +815,7 @@ export default function InvestorsPage() {
                 </div>
                 <div>
                   <span className="text-xs text-slate-500">{t("investors.monthlyProfit")}</span>
-                  <div className="font-bold text-emerald-700">{money(viewingInvestor.monthlyProfit)} ج.م</div>
+                  <div className="font-bold text-emerald-700">{t("ui.p1Egp_2", { p1: money(viewingInvestor.monthlyProfit) })}</div>
                 </div>
                 <div>
                   <span className="text-xs text-slate-500">{t("common.date")}</span>
@@ -832,7 +830,7 @@ export default function InvestorsPage() {
               ) : viewingInvestor.distributions && viewingInvestor.distributions.length > 0 ? (
                 <div className="rounded-xl border border-slate-200">
                   <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
-                    توزيعات الأرباح ({formatNumberAr(viewingInvestor.distributions.length)})
+                    {t("ui.profitDistributionsP1", { p1: formatNumberAr(viewingInvestor.distributions.length) })}
                   </div>
                   <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
                     {viewingInvestor.distributions.map((d) => (
@@ -842,17 +840,17 @@ export default function InvestorsPage() {
                           {d.cycle?.notes ? ` — ${d.cycle.notes}` : ""}
                         </span>
                         <span className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900">{money(d.amount)} ج.م</span>
+                          <span className="font-semibold text-slate-900">{t("ui.p1Egp_2", { p1: money(d.amount) })}</span>
                           {canDelete && (
                             <button
                               type="button"
-                              title="حذف التوزيع"
-                              aria-label="حذف التوزيع"
+                              title={t("ui.deleteTheDistribution")}
+                              aria-label={t("ui.deleteTheDistribution")}
                               onClick={async () => {
                                 if (!viewingInvestor) return;
                                 const ok = await confirmAction({
-                                  title: "حذف توزيع الربح",
-                                  message: `هل أنت متأكد من حذف التوزيع بقيمة ${money(d.amount)} ج.م؟`,
+                                  title: t("ui.deleteTheProfitDistribution"),
+                                  message: t("ui.areYouSureYouWant_13", { p1: money(d.amount) }),
                                   confirmLabel: t("common.delete"),
                                 });
                                 if (!ok) return;
@@ -862,7 +860,7 @@ export default function InvestorsPage() {
                                   toastError(data?.error || t("common.error"));
                                   return;
                                 }
-                                toastSuccess("تم حذف التوزيع");
+                                toastSuccess(t("ui.theDistributionWasDeleted"));
                                 notifyDataChanged(["investors"]);
                                 await fetchAll();
                                 await openViewModal(viewingInvestor);
@@ -871,7 +869,7 @@ export default function InvestorsPage() {
                               className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100"
                             >
                               <Trash2 size={12} />
-                              <span>حذف التوزيع</span>
+                              <span>{t("ui.deleteTheDistribution")}</span>
                             </button>
                           )}
                         </span>
@@ -894,7 +892,7 @@ export default function InvestorsPage() {
                 return (
                   <div className="rounded-xl border border-slate-200">
                     <div className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
-                      حركات الخزينة للمستثمر ({formatNumberAr(activeTxs.length)})
+                      {t("ui.theInvestorSTreasuryMovements", { p1: formatNumberAr(activeTxs.length) })}
                     </div>
                     <div className="max-h-48 overflow-y-auto divide-y divide-slate-100">
                       {activeTxs.map((tx) => (
@@ -907,8 +905,7 @@ export default function InvestorsPage() {
                             </div>
                           </div>
                           <span className={`shrink-0 font-bold ${tx.direction === "OUT" ? "text-rose-700" : "text-emerald-700"}`}>
-                            {tx.direction === "OUT" ? "صرف " : "استلام "}
-                            {money(tx.amount)} ج.م
+                            {t("ui.p1P2Egp_2", { p1: tx.direction === "OUT" ? t("ui.payment") : t("ui.receipt"), p2: money(tx.amount) })}
                           </span>
                         </div>
                       ))}
@@ -928,7 +925,7 @@ export default function InvestorsPage() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
                 >
                   <FileText size={14} />
-                  كشف الحساب
+                  {t("ui.statement_2")}
                 </button>
                 {canAdd && viewingInvestor.isActive && (
                   <button
@@ -941,7 +938,7 @@ export default function InvestorsPage() {
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
                   >
                     <Wallet size={14} />
-                    صرف دفعة أرباح
+                    {t("ui.payAProfitShare")}
                   </button>
                 )}
                 {canEdit && (
@@ -987,17 +984,17 @@ export default function InvestorsPage() {
           button looked dead. */}
           <GuardedDeleteDialog
         open={Boolean(deleteTarget)}
-        title={`حذف المستثمر: ${deleteTarget?.name || ""}`}
-        subject={deleteTarget ? `حركات خزينة مرحّلة: ${deleteTarget.postedCount.toLocaleString("ar-EG")} بإجمالي ${deleteTarget.postedTotal.toLocaleString("ar-EG")} ج.م` : undefined}
+        title={t("ui.deleteTheInvestorP1", { p1: deleteTarget?.name || "" })}
+        subject={deleteTarget ? t("ui.postedTreasuryMovementsP1Totalling", { p1: deleteTarget.postedCount.toLocaleString("ar-EG"), p2: deleteTarget.postedTotal.toLocaleString("ar-EG") }) : undefined}
         consequences={[
-          "المستثمر هيتشال من قائمة المستثمرين ومن كشوف حسابه.",
-          "كل حركة خزينة مرحّلة باسمه هيتعمل لها سند عكسي بنفس المبلغ، فترجع الخزينة زي ما كانت قبل الحركة.",
-          "سبب الحذف هيتكتب على كل سند عكسي وفي سجل التعديلات، والسندات الأصلية تفضل في السجل جنب العكسي بتاعها.",
-          "لو فيه توزيعات أرباح مسجلة، الحذف هيترفض — اشيل التوزيعات الأول.",
+          t("ui.theInvestorWillBeRemoved"),
+          t("ui.everyPostedTreasuryMovementIn"),
+          t("ui.theDeletionReasonIsWritten"),
+          t("ui.ifThereAreRecordedProfit"),
         ]}
-        confirmLabel="تأكيد حذف المستثمر"
-        busyLabel="جارٍ الحذف…"
-        placeholder="اكتب سبب حذف المستثمر…"
+        confirmLabel={t("ui.confirmDeletingTheInvestor")}
+        busyLabel={t("ui.deleting")}
+        placeholder={t("ui.writeTheReasonForDeleting_3")}
         busy={deleteBusy}
         error={deleteError}
         onCancel={() => {
@@ -1088,9 +1085,9 @@ export default function InvestorsPage() {
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.investedAmount")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.ownershipPct")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.monthlyProfit")}</th>
-                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">إجمالي الأرباح</th>
-                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المسدد</th>
-                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي المستحق</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.totalProfits")}</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.paid_8")}</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.remainingDue")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                   </tr>
                 </thead>
@@ -1109,13 +1106,13 @@ export default function InvestorsPage() {
                       <td className="px-4 py-3 text-sm">
                         {companyName(investor.companyId) || investor.company?.nameAr || investor.company?.name || "—"}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium">{money(investor.investedAmount)} ج.م</td>
+                      <td className="px-4 py-3 text-sm font-medium">{t("ui.p1Egp_2", { p1: money(investor.investedAmount) })}</td>
                       <td className="px-4 py-3 text-sm">
                         {investor.ownershipPct == null ? "—" : `${investor.ownershipPct}%`}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-slate-700">{money(investor.monthlyProfit)} ج.م</td>
-                      <td className="px-4 py-3 text-sm font-semibold text-blue-700">{money(totalProfits)} ج.م</td>
-                      <td className="px-4 py-3 text-sm font-semibold text-emerald-700">{money(totalPaid)} ج.م</td>
+                      <td className="px-4 py-3 text-sm font-medium text-slate-700">{t("ui.p1Egp_2", { p1: money(investor.monthlyProfit) })}</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-blue-700">{t("ui.p1Egp_2", { p1: money(totalProfits) })}</td>
+                      <td className="px-4 py-3 text-sm font-semibold text-emerald-700">{t("ui.p1Egp_2", { p1: money(totalPaid) })}</td>
                       <td className="px-4 py-3 text-sm">
                         <span
                           className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${
@@ -1127,8 +1124,8 @@ export default function InvestorsPage() {
                           }`}
                         >
                           {profitBalance < 0
-                            ? `دفعة مقدمة: ${money(Math.abs(profitBalance))} ج.م`
-                            : `${money(profitBalance)} ج.م`}
+                            ? t("ui.downPaymentP1Egp", { p1: money(Math.abs(profitBalance)) })
+                            : t("ui.p1Egp", { p1: money(profitBalance) })}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -1137,20 +1134,20 @@ export default function InvestorsPage() {
                             type="button"
                             onClick={() => openStatementModal(investor)}
                             className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
-                            title="عرض وطباعة كشف حساب المستثمر"
+                            title={t("ui.viewAndPrintTheInvestor")}
                           >
                             <FileText size={13} />
-                            كشف حساب
+                            {t("ui.statement")}
                           </button>
                           {canAdd && investor.isActive && (
                             <button
                               type="button"
                               onClick={() => openPaymentModal(investor)}
                               className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700 shadow-2xs"
-                              title="صرف دفعة من أرباح المستثمر"
+                              title={t("ui.payAShareOfThe")}
                             >
                               <Wallet size={13} />
-                              سداد دفعة
+                              {t("ui.payAnInstalment")}
                             </button>
                           )}
                           <button

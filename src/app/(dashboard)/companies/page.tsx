@@ -224,11 +224,11 @@ export default function CompaniesPage() {
   const handleArchive = async (id: string, archived: boolean) => {
     const company = companies.find((c) => c.id === id);
     const ok = await confirmAction({
-      title: archived ? `أرشفة: ${company?.name || id}` : `إلغاء أرشفة: ${company?.name || id}`,
+      title: archived ? t("ui.archiveP1", { p1: company?.name || id }) : t("ui.unarchiveP1", { p1: company?.name || id }),
       message: archived
-        ? "الشركة هتختفي من قوائم الشاشات ومن الشغل اليومي، وكل قيودها وفواتيرها وأرصدتها هتفضل زي ما هي. تقدر ترجّعها في أي وقت."
-        : "الشركة هترجع تظهر في القوائم والشاشات تاني.",
-      confirmLabel: archived ? "أرشفة" : "إلغاء الأرشفة",
+        ? t("ui.theCompanyWillDisappearFrom")
+        : t("ui.theCompanyWillAppearIn"),
+      confirmLabel: archived ? t("ui.archive_2") : t("ui.unarchive"),
     });
     if (!ok) return;
     const res = await fetch(`/api/companies/${id}`, {
@@ -249,7 +249,7 @@ export default function CompaniesPage() {
       if (Boolean(now?.archivedAt) === archived) {
         refresh();
         notifyDataChanged(["companies"]);
-        toastSuccess(archived ? "تمت الأرشفة — الشركة خرجت من القوائم وبياناتها كما هي." : "تم إلغاء الأرشفة.");
+        toastSuccess(archived ? t("ui.archivedTheCompanyLeftThe") : t("ui.theCompanyWasUnarchived"));
         return;
       }
       toastError(apiErrorMessage(data, t));
@@ -257,7 +257,7 @@ export default function CompaniesPage() {
     }
     refresh();
     notifyDataChanged(["companies"]);
-    toastSuccess(archived ? "تمت الأرشفة — الشركة خرجت من القوائم وبياناتها كما هي." : "تم إلغاء الأرشفة.");
+    toastSuccess(archived ? t("ui.archivedTheCompanyLeftThe") : t("ui.theCompanyWasUnarchived"));
   };
 
   useEffect(() => {
@@ -356,25 +356,25 @@ export default function CompaniesPage() {
           },
           {
             label: t("companies.revenue"),
-            value: `${totalSales.toLocaleString("ar-EG")} ج.م`,
+            value: t("ui.p1Egp", { p1: totalSales.toLocaleString("ar-EG") }),
             icon: <TrendingUp size={18} />,
             tone: "green",
           },
           {
-            label: "تكلفة المشتريات",
-            value: `${totalPurchases.toLocaleString("ar-EG")} ج.م`,
+            label: t("ui.costOfPurchases"),
+            value: t("ui.p1Egp", { p1: totalPurchases.toLocaleString("ar-EG") }),
             icon: <TrendingDown size={18} />,
             tone: "amber",
           },
           {
-            label: "المصروفات التشغيلية",
-            value: `${totalExpenses.toLocaleString("ar-EG")} ج.م`,
+            label: t("ui.operatingExpenses"),
+            value: t("ui.p1Egp", { p1: totalExpenses.toLocaleString("ar-EG") }),
             icon: <TrendingDown size={18} />,
             tone: "red",
           },
           {
             label: t("companies.netProfit"),
-            value: `${totalNetProfit.toLocaleString("ar-EG")} ج.م`,
+            value: t("ui.p1Egp", { p1: totalNetProfit.toLocaleString("ar-EG") }),
             icon: <Wallet size={18} />,
             tone: totalNetProfit >= 0 ? "emerald" : "rose",
           },
@@ -582,7 +582,7 @@ export default function CompaniesPage() {
                           {company.name}
                           {company.archivedAt && (
                             <span className="mr-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 align-middle">
-                              مؤرشفة
+                              {t("ui.archived")}
                             </span>
                           )}
                         </h2>
@@ -592,7 +592,7 @@ export default function CompaniesPage() {
                     <div className="flex flex-none items-center gap-1">
                       <RowAction label={t("common.edit")} icon={<Pencil size={18} />} onClick={() => openEdit(company)} tone="primary" />
                       <RowAction
-                        label={company.archivedAt ? "إلغاء الأرشفة" : "أرشفة"}
+                        label={company.archivedAt ? t("ui.unarchive") : t("ui.archive_2")}
                         icon={<Archive size={18} />}
                         onClick={() => handleArchive(company.id, !company.archivedAt)}
                         tone={company.archivedAt ? "neutral" : "warning"}
@@ -612,11 +612,11 @@ export default function CompaniesPage() {
                       <span className="whitespace-nowrap text-base font-bold tabular-nums text-green-600">+{company.totalSales.toLocaleString("ar-EG")}</span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-sm">
-                      <span className="min-w-0 leading-tight text-gray-500">تكلفة المشتريات</span>
+                      <span className="min-w-0 leading-tight text-gray-500">{t("ui.costOfPurchases")}</span>
                       <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{company.totalPurchases.toLocaleString("ar-EG")}</span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-sm">
-                      <span className="min-w-0 leading-tight text-gray-500">المصروفات التشغيلية</span>
+                      <span className="min-w-0 leading-tight text-gray-500">{t("ui.operatingExpenses")}</span>
                       <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{(company.totalExpenses || 0).toLocaleString("ar-EG")}</span>
                     </div>
                     {returnsNet !== 0 && (
@@ -630,10 +630,10 @@ export default function CompaniesPage() {
                   </div>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <span className="min-w-0 text-sm font-medium leading-tight text-gray-600">
-                      صافي الربح (بعد المشتريات والمصروفات وباقي البنود)
+                      {t("ui.netProfitAfterPurchasesExpenses")}
                     </span>
                     <span className={`shrink-0 whitespace-nowrap text-xl font-bold tabular-nums ${company.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-                      {company.netProfit.toLocaleString("ar-EG")} ج.م
+                      {t("ui.p1Egp_2", { p1: company.netProfit.toLocaleString("ar-EG") })}
                     </span>
                   </div>
                 </div>
