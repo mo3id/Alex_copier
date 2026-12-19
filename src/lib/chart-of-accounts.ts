@@ -55,6 +55,10 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   { code: "2101", name: "ضريبة المبيعات المستحقة", accountType: "LIABILITY", accountingRole: "VAT_OUTPUT" },
   { code: "5002", name: "مصاريف إدارية", accountType: "EXPENSE" },
   { code: "5101", name: "مصروف الرواتب والأجور والبدلات", accountType: "EXPENSE", hrField: "payrollExpenseAccountId" },
+  // Opening balances look for 3900 by code and refuse to post without it, so a
+  // company seeded from this list could never open its books. It is the equity
+  // side of the one opening entry, and nothing else writes to it.
+  { code: "3900", name: "أرصدة افتتاحية", accountType: "EQUITY" },
 ];
 
 export interface SeedResult {
