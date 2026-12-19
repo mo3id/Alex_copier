@@ -72,7 +72,10 @@ export default function OpeningBalancesPage() {
   const [customersTotal, setCustomersTotal] = useState("0");
   const [suppliersTotal, setSuppliersTotal] = useState("0");
   const [stockRows, setStockRows] = useState<StockItem[]>([]);
-  const [cashTotal, setCashTotal] = useState("0");
+  // One cash figure per treasury, not one total: the entry posts a line per
+  // treasury against the same cash account, and the accountant has to see which
+  // till the books open with — a single typed total hid an overdrawn till.
+  const [cashLines, setCashLines] = useState<Record<string, string>>({});
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   useEffect(() => {
@@ -114,8 +117,14 @@ export default function OpeningBalancesPage() {
           quantity: String(row.quantity ?? ""),
         })),
       );
-      const cash = (suggested.treasuries ?? []).reduce((sum, item) => sum + Number(item.balance ?? 0), 0);
-      setCashTotal(String(Math.round(cash * 100) / 100));
+      setCashLines(
+        Object.fromEntries(
+          (suggested.treasuries ?? []).map((item) => [
+            item.id,
+            String(Math.round(Number(item.balance ?? 0) * 100) / 100),
+          ]),
+        ),
+      );
       setSuppliersTotal("0");
     } catch {
       setState({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
@@ -154,14 +163,25 @@ export default function OpeningBalancesPage() {
       customers: Number(customersTotal) || 0,
       suppliers: Number(suppliersTotal) || 0,
       stock: stockValue,
-      cash: Number(cashTotal) || 0,
+      cash:
+        Math.round(
+          Object.values(cashLines).reduce((sum, value) => sum + (Number(value) || 0), 0) * 100,
+        ) / 100,
     }),
-    [customersTotal, suppliersTotal, stockValue, cashTotal],
+    [customersTotal, suppliersTotal, stockValue, cashLines],
   );
 
   const debit = numbers.customers + numbers.stock + numbers.cash;
   const difference = Math.round((debit - numbers.suppliers) * 100) / 100;
   const money = (value: number) => formatNumberByLocale(Math.round(value * 100) / 100, locale);
+  const cashTitle = locale === "en" ? "Cash — one line per treasury" : "النقدية — خزينة لكل سطر";
+  const cashIntro =
+    locale === "en"
+      ? "Each treasury posts its own line to account 1001. An overdrawn till opens the books overdrawn instead of being rounded away."
+      : "كل خزينة بتترحّل بسطر لوحدها على حساب 1001. الخزينة السالبة بتتسجل سالبة مش بتتشال.";
+  const cashEmpty = locale === "en" ? "No treasuries for this company." : "مفيش خزائن للشركة دي.";
+  const cashHint = locale === "en" ? "Sum of the treasuries below" : "مجموع الخزائن اللي تحت";
+  const accountLabel = (code: string) => (locale === "en" ? `account ${code}` : `حساب ${code}`);
 
   const submit = async () => {
     if (!companyId) return;
@@ -174,11 +194,16 @@ export default function OpeningBalancesPage() {
       title: t("openingBalances.confirmTitle"),
       message:
         `${t("openingBalances.confirmIntro")}\n`
-        + `• ${t("openingBalances.customers")}: ${money(numbers.customers)}\n`
-        + `• ${t("openingBalances.stock")}: ${money(numbers.stock)}\n`
-        + `• ${t("openingBalances.cash")}: ${money(numbers.cash)}\n`
-        + `• ${t("openingBalances.suppliers")}: ${money(numbers.suppliers)}\n`
-        + `• ${t("openingBalances.equity")}: ${money(Math.abs(difference))} ${equitySide}\n`
+        + `• ${t("openingBalances.customers")} — ${accountLabel("1100")}: ${money(numbers.customers)}\n`
+        + `• ${t("openingBalances.stock")} — ${accountLabel("1200")}: ${money(numbers.stock)}\n`
+        + (state.suggested?.treasuries ?? [])
+            .map(
+              (treasury) =>
+                `• ${treasury.name} — ${accountLabel("1001")}: ${money(Number(cashLines[treasury.id]) || 0)}\n`,
+            )
+            .join("")
+        + `• ${t("openingBalances.suppliers")} — ${accountLabel("2001")}: ${money(numbers.suppliers)}\n`
+        + `• ${t("openingBalances.equity")} — ${accountLabel("3900")}: ${money(Math.abs(difference))} ${equitySide}\n`
         + `• ${t("openingBalances.affectedAccounts")}: ${t("openingBalances.affectedAccountsValue")}\n`
         + `${t("openingBalances.confirmDate")}: ${date}`
         + (state.existingEntries > 0
@@ -200,6 +225,10 @@ export default function OpeningBalancesPage() {
           suppliersTotal: numbers.suppliers,
           stockValue: numbers.stock,
           cashTotal: numbers.cash,
+          cashLines: (state.suggested?.treasuries ?? []).map((treasury) => ({
+            treasuryId: treasury.id,
+            amount: Number(cashLines[treasury.id]) || 0,
+          })),
           stockItems,
         }),
       });
@@ -269,7 +298,13 @@ export default function OpeningBalancesPage() {
               </div>
               <span className="mt-1 block text-xs text-slate-500">{t("openingBalances.stockDerived")}</span>
             </div>
-            {field(t("openingBalances.cash"), cashTotal, setCashTotal, t("openingBalances.cashHint"))}
+            <div className="block">
+              <span className="mb-1 block text-sm font-medium text-slate-700">{t("openingBalances.cash")}</span>
+              <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
+                {money(numbers.cash)}
+              </div>
+              <span className="mt-1 block text-xs text-slate-500">{cashHint}</span>
+            </div>
             {field(t("openingBalances.suppliers"), suppliersTotal, setSuppliersTotal, t("openingBalances.suppliersHint"))}
             <label className="block sm:col-span-2 xl:col-span-1">
               <span className="mb-1 block text-sm font-medium text-slate-700">{t("openingBalances.date")}</span>
@@ -280,6 +315,35 @@ export default function OpeningBalancesPage() {
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
               />
             </label>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-1 text-sm font-semibold text-slate-700">{cashTitle}</div>
+            <p className="mb-3 text-xs text-slate-500">{cashIntro}</p>
+            {(state.suggested?.treasuries ?? []).length === 0 ? (
+              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{cashEmpty}</div>
+            ) : (
+              <div className="space-y-2">
+                {(state.suggested?.treasuries ?? []).map((treasury) => (
+                  <div key={treasury.id} className="flex flex-wrap items-center gap-3 border-b border-slate-100 pb-2 last:border-0">
+                    <span className="flex-1 text-sm font-medium text-slate-700">{treasury.name}</span>
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-500" dir="ltr">
+                      1001
+                    </span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={cashLines[treasury.id] ?? "0"}
+                      onChange={(event) =>
+                        setCashLines((current) => ({ ...current, [treasury.id]: event.target.value }))
+                      }
+                      className="w-32 rounded-xl border border-slate-300 px-3 py-1.5 text-sm tabular-nums focus:border-sky-500 focus:outline-none"
+                      aria-label={`${treasury.name} — 1001`}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

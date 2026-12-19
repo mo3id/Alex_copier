@@ -3,6 +3,7 @@ import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import {
   icTreasuryMatch,
@@ -279,7 +280,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       // حذف القيود المحاسبية للشركتين
       await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
       await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
-      await tx.journalEntry.deleteMany({ where: { referenceType: "SalesOrder", referenceId: orderId } });
+      await tx.journalEntry.deleteMany({
+        where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: orderId },
+      });
 
       // عكس حركات المخزون المرتبطة بالأمر
       const movements = await tx.stockMovement.findMany({ where: { referenceId: orderId } });
@@ -539,13 +542,29 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       const tgtEntryNumber = `JE-IC-${suffix}-2`;
       const tgtCash = split.paidAmount;
       const tgtReceivable = total - tgtCash;
+      // One order, one entry: the sales path posts the same order, so whichever
+      // runs second must not add a second receivable and a second revenue line.
+      const alreadyPostedForOrder = await tx.journalEntry.count({
+        where: {
+          companyId: toCompanyId,
+          referenceId: orderId,
+          referenceType: { in: ["SALES_ORDER", "SalesOrder"] },
+        },
+      });
+      if (alreadyPostedForOrder > 0) {
+        throw new AccountingError(
+          "فاتورة البيع دي اترحّلت قبل كده لنفس الشركة — مفيش ترحيل تاني.",
+          "ALREADY_POSTED",
+          409,
+        );
+      }
       await tx.journalEntry.create({
         data: {
           companyId: toCompanyId,
           entryNumber: tgtEntryNumber,
           date: new Date(),
           description: `بيع للعميل + شراء داخلي من ${fromCompanyId} — ${orderId.slice(0, 8)}`,
-          referenceType: "SalesOrder",
+          referenceType: "SALES_ORDER",
           referenceId: orderId,
           isVerified: true,
           items: {
@@ -587,6 +606,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
     // warehouse, so the UI can state the resulting balance.
     return NextResponse.json({ ...result, negativeStockShortfalls: acceptedShortfalls });
   } catch (error) {
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     if (error instanceof Error && error.message === "ACCOUNT_CHART_MISSING") {
       return NextResponse.json({ error: "شجرة الحسابات غير مكتملة لإحدى الشركتين", code: "ACCOUNT_CHART_MISSING" }, { status: 400 });
     }
@@ -689,7 +711,9 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
 
       await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
       await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
-      await tx.journalEntry.deleteMany({ where: { referenceType: "SalesOrder", referenceId: orderId } });
+      await tx.journalEntry.deleteMany({
+        where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: orderId },
+      });
 
       // Give back first (source OUT, destination SALE_OUT), then take away the
       // destination IN, so the destination never dips below zero mid-way.

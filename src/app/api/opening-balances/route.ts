@@ -101,7 +101,32 @@ export async function POST(request: Request) {
 
     const customersTotal = Math.round(Number(body?.customersTotal ?? 0) * 100) / 100;
     const suppliersTotal = Math.round(Number(body?.suppliersTotal ?? 0) * 100) / 100;
-    const cashTotal = Math.round(Number(body?.cashTotal ?? 0) * 100) / 100;
+    // Cash is entered per treasury. The entry posts one line per till against
+    // the same cash account, so an overdrawn treasury stays visible instead of
+    // being netted into a single total the accountant never sees.
+    const rawCashLines: Array<{ treasuryId: string; amount: number }> = [];
+    if (Array.isArray(body?.cashLines)) {
+      for (const line of body.cashLines) {
+        const treasuryId = typeof line?.treasuryId === "string" ? line.treasuryId : "";
+        const amount = Number(line?.amount ?? 0);
+        if (!treasuryId || !Number.isFinite(amount)) {
+          return NextResponse.json(
+            { error: "سطر نقدية غير صالح: اختر الخزينة واكتب مبلغًا صحيحًا.", code: "INVALID_CASH_LINE" },
+            { status: 400 },
+          );
+        }
+        if (rawCashLines.some((existing) => existing.treasuryId === treasuryId)) {
+          return NextResponse.json(
+            { error: "الخزينة مكررة في أرصدة النقدية. سطر واحد لكل خزينة.", code: "DUPLICATE_CASH_LINE" },
+            { status: 400 },
+          );
+        }
+        rawCashLines.push({ treasuryId, amount: Math.round(amount * 100) / 100 });
+      }
+    }
+    const cashTotal = rawCashLines.length
+      ? Math.round(rawCashLines.reduce((sum, line) => sum + line.amount, 0) * 100) / 100
+      : Math.round(Number(body?.cashTotal ?? 0) * 100) / 100;
 
     // The opening stock is entered as quantities, not as a value: the entry then
     // carries the same number the shelves will show (quantity × purchase price),
@@ -160,6 +185,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "مفيش أرصدة افتتاحية تتسجل — كل الأرقام صفر.", code: "EMPTY_OPENING" }, { status: 400 });
     }
 
+    if (rawCashLines.length) {
+      const owned = await prisma.treasury.findMany({
+        where: { id: { in: rawCashLines.map((line) => line.treasuryId) }, companyId },
+        select: { id: true },
+      });
+      if (owned.length !== rawCashLines.length) {
+        return NextResponse.json(
+          { error: "في خزينة مش تابعة للشركة دي.", code: "CASH_TREASURY_NOT_IN_COMPANY" },
+          { status: 400 },
+        );
+      }
+    }
+
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.journalEntry.count({ where: { companyId, referenceType: OPENING_REF } });
       if (existing > 0) {
@@ -196,7 +234,9 @@ export async function POST(request: Request) {
       const lines = [
         ...side(receivable, customersTotal, true),
         ...side(inventory, stockValue, true),
-        ...side(cash, cashTotal, true),
+        ...(rawCashLines.length
+          ? rawCashLines.flatMap((line) => side(cash, line.amount, true))
+          : side(cash, cashTotal, true)),
         ...side(payable, suppliersTotal, false),
       ];
       const debit = lines.reduce((s, l) => s + (l.debit ?? 0), 0);
