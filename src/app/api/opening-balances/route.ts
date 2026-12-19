@@ -32,15 +32,18 @@ export async function GET(request: Request) {
   }
 
   const [customers, customerRows, suppliers, stock, treasuries, posted, products, warehouses, existingEntries] = await Promise.all([
-    prisma.customerLedger.findMany({ where: { companyId }, select: { balance: true } }),
+    prisma.customerLedger.findMany({ where: { companyId }, select: { customerId: true, balance: true } }),
     // Opening balances are entered per customer, not as one total: a total
     // leaves every customer card at zero, so the customer ledger can never
     // equal account 1100 — which is the whole point of the screen.
+    // Every customer of the company, with what his card says and what his
+    // ledger row says. A go-live company types his balance here even though
+    // both are still zero, so filtering on a debt would leave him no rows.
     prisma.customer.findMany({
-      where: { companyId, isActive: true, remainingDebt: { gt: 0 } },
+      where: { companyId, isActive: true },
       select: { id: true, name: true, remainingDebt: true },
-      orderBy: { remainingDebt: "desc" },
-      take: 300,
+      orderBy: [{ remainingDebt: "desc" }, { name: "asc" }],
+      take: 500,
     }),
     prisma.supplier.findMany({ where: { companyId }, select: { id: true, name: true } }),
     prisma.warehouseInventory.findMany({
@@ -65,6 +68,9 @@ export async function GET(request: Request) {
     prisma.journalEntry.count({ where: { companyId } }),
   ]);
 
+  const ledgerByCustomer = new Map<string, number>();
+  for (const row of customers) ledgerByCustomer.set(row.customerId, Number(row.balance ?? 0));
+
   const stockValue = stock.reduce(
     (sum, row) => sum + Number(row.product?.purchasePrice ?? 0) * Number(row.quantity ?? 0),
     0,
@@ -82,7 +88,9 @@ export async function GET(request: Request) {
         id: customer.id,
         name: customer.name,
         balance: Math.round(Number(customer.remainingDebt ?? 0) * 100) / 100,
+        ledger: Math.round(Number(ledgerByCustomer.get(customer.id) ?? 0) * 100) / 100,
       })),
+      customersShown: customerRows.length,
     },
     // The shelves the books open with: a company that starts mid-life has stock
     // before it has a single purchase invoice, so the screen lets the accountant
