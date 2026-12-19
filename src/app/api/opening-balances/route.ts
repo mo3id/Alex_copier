@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة.", code: "FORBIDDEN" }, { status: 403 });
   }
 
-  const [customers, suppliers, stock, treasuries, posted, products, warehouses] = await Promise.all([
+  const [customers, suppliers, stock, treasuries, posted, products, warehouses, existingEntries] = await Promise.all([
     prisma.customerLedger.findMany({ where: { companyId }, select: { balance: true } }),
     prisma.supplier.findMany({ where: { companyId }, select: { id: true, name: true } }),
     prisma.warehouseInventory.findMany({
@@ -50,6 +50,10 @@ export async function GET(request: Request) {
       select: { id: true, name: true },
       orderBy: { createdAt: "asc" },
     }),
+    // A company that already trades is not opening its books for the first
+    // time, so the screen has to say out loud that posting here adds to figures
+    // that are already on the books.
+    prisma.journalEntry.count({ where: { companyId } }),
   ]);
 
   const stockValue = stock.reduce(
@@ -74,6 +78,7 @@ export async function GET(request: Request) {
     stockItems: stock
       .filter((row) => Number(row.quantity) > 0)
       .map((row) => ({ warehouseId: row.warehouseId, productId: row.productId, quantity: Number(row.quantity) })),
+    existingEntries,
   });
 }
 

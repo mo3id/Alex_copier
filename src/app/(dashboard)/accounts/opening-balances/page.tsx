@@ -35,6 +35,7 @@ interface OpeningWarehouse {
 
 interface OpeningState {
   alreadyPosted: boolean;
+  existingEntries: number;
   suggested: Suggestion | null;
   products: OpeningProduct[];
   warehouses: OpeningWarehouse[];
@@ -63,7 +64,7 @@ export default function OpeningBalancesPage() {
 
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
   const [companyId, setCompanyId] = useState("");
-  const [state, setState] = useState<OpeningState>({ alreadyPosted: false, suggested: null, products: [], warehouses: [] });
+  const [state, setState] = useState<OpeningState>({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -91,13 +92,14 @@ export default function OpeningBalancesPage() {
       const res = await fetch(`/api/opening-balances?companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setState({ alreadyPosted: false, suggested: null, products: [], warehouses: [] });
+        setState({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
         toast.error(data?.error || t("openingBalances.loadFailed"));
         return;
       }
       const suggested: Suggestion = { ...EMPTY_SUGGESTION, ...(data?.suggested ?? {}) };
       setState({
         alreadyPosted: Boolean(data?.alreadyPosted),
+        existingEntries: Number(data?.existingEntries ?? 0),
         suggested,
         products: Array.isArray(data?.products) ? data.products : [],
         warehouses: Array.isArray(data?.warehouses) ? data.warehouses : [],
@@ -116,7 +118,7 @@ export default function OpeningBalancesPage() {
       setCashTotal(String(Math.round(cash * 100) / 100));
       setSuppliersTotal("0");
     } catch {
-      setState({ alreadyPosted: false, suggested: null, products: [], warehouses: [] });
+      setState({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
       toast.error(t("openingBalances.loadFailed"));
     } finally {
       setLoading(false);
@@ -177,7 +179,11 @@ export default function OpeningBalancesPage() {
         + `• ${t("openingBalances.cash")}: ${money(numbers.cash)}\n`
         + `• ${t("openingBalances.suppliers")}: ${money(numbers.suppliers)}\n`
         + `• ${t("openingBalances.equity")}: ${money(Math.abs(difference))} ${equitySide}\n`
-        + `${t("openingBalances.confirmDate")}: ${date}`,
+        + `• ${t("openingBalances.affectedAccounts")}: ${t("openingBalances.affectedAccountsValue")}\n`
+        + `${t("openingBalances.confirmDate")}: ${date}`
+        + (state.existingEntries > 0
+          ? `\n\n⚠️ ${t("openingBalances.existingEntriesWarning").replace("{count}", String(state.existingEntries)).replace("{amount}", money(Math.abs(debit - numbers.suppliers)))}`
+          : ""),
       confirmLabel: t("openingBalances.post"),
     });
     if (!confirmed) return;

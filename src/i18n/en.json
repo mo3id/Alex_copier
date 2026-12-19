@@ -2401,6 +2401,9 @@
     "pickProduct": "Pick a product",
     "pickWarehouse": "Pick a warehouse",
     "addRow": "Add product",
-    "removeRow": "Remove row"
+    "removeRow": "Remove row",
+    "affectedAccounts": "Accounts affected",
+    "affectedAccountsValue": "1200 Inventory and 3900 Opening balances",
+    "existingEntriesWarning": "This company already has {count} entries on its books. It is not opening them for the first time — posting this adds the net {amount} on top of what is already recorded; it does not replace it."
   }
 }
