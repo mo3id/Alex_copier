@@ -4,6 +4,7 @@ import { getEffectiveTotal, recalculatePaymentStatus } from "@/lib/payment-statu
 import { calculateInstallments } from "@/lib/hr/installments";
 import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage, readOverdraftConfirmation } from "./treasury-funds";
 import { writeDeleteAudit } from "./guarded-delete";
+import { auditEntryDeletion } from "@/lib/audit";
 import { syncExpenseJournal, deleteExpenseJournal } from "./expense-journal";
 import type {
   TreasuryEmployeePaymentKind,
@@ -1737,6 +1738,7 @@ export async function softDeleteTreasuryTransaction(
   // debit to cash and the credit to the receivable must go with it.
   const deletedCollectionId = (original as { customerPaymentId?: string | null }).customerPaymentId;
   if (deletedCollectionId) {
+    await auditEntryDeletion(tx, { referenceType: "CUSTOMER_PAYMENT", referenceId: deletedCollectionId }, "حذف قيد تحصيل مع سند الخزينة");
     await tx.journalEntry.deleteMany({
       where: { referenceType: "CUSTOMER_PAYMENT", referenceId: deletedCollectionId },
     });

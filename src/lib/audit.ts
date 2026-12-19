@@ -70,3 +70,39 @@ export async function recordAudit(tx: AuditTx, entry: AuditEntry): Promise<void>
     },
   });
 }
+
+/**
+ * Records journal entries that are about to be deleted, with their number and
+ * every line, so the log keeps what the ledger lost. Call it before the delete.
+ */
+export async function auditEntryDeletion(
+  tx: Prisma.TransactionClient,
+  where: Record<string, unknown>,
+  label: string,
+): Promise<void> {
+  const entries = await tx.journalEntry.findMany({
+    where: where as never,
+    include: { items: { include: { account: { select: { code: true, name: true } } } } },
+  });
+  if (!entries.length) return;
+  claimAudit("JournalEntry");
+  await recordAudit(tx, {
+    entity: "JournalEntry",
+    action: "DELETE",
+    before: {
+      reason: label,
+      entries: entries.map((entry) => ({
+        entryNumber: entry.entryNumber,
+        date: entry.date,
+        description: entry.description,
+        referenceType: entry.referenceType,
+        referenceId: entry.referenceId,
+        lines: entry.items.map((item) => ({
+          account: `${item.account.code} ${item.account.name}`,
+          debit: item.debit,
+          credit: item.credit,
+        })),
+      })),
+    },
+  });
+}

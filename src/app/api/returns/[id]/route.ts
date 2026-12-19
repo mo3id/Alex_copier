@@ -3,7 +3,7 @@ import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
-import { claimAudit, recordAudit } from "@/lib/audit";
+import { auditEntryDeletion, claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
@@ -227,6 +227,7 @@ async function PUT__raw(
           const { cashRefunded } = await reverseLegacyReturnTreasury(tx, existing, actor.id);
           // The credit note's ledger entry goes with it: an undone return used
           // to leave its entry posted after the goods and the cash came back.
+          await auditEntryDeletion(tx, { referenceType: "RETURN", referenceId: id }, "حذف قيد مرتجع");
           await tx.journalEntry.deleteMany({ where: { referenceType: "RETURN", referenceId: id } });
           const debtRestore = existing.type === "SALE_RETURN" ? Math.max(0, existing.total - cashRefunded) : existing.total;
 
@@ -618,6 +619,7 @@ async function DELETE__raw(
         const { cashRefunded } = await reverseLegacyReturnTreasury(tx, existing, actor.id);
           // The credit note's ledger entry goes with it: an undone return used
           // to leave its entry posted after the goods and the cash came back.
+          await auditEntryDeletion(tx, { referenceType: "RETURN", referenceId: id }, "حذف قيد مرتجع");
           await tx.journalEntry.deleteMany({ where: { referenceType: "RETURN", referenceId: id } });
         const debtRestore = existing.type === "SALE_RETURN" ? Math.max(0, existing.total - cashRefunded) : existing.total;
 
