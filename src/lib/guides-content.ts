@@ -145,6 +145,114 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         note: "نسبة الضريبة الافتراضية هنا واحدة لكل الشركات، بخلاف إعدادات الرواتب التي لكل شركة على حدة.",
       },
       {
+        id: "warehouses",
+        category: "المشتريات والمخزون",
+        title: "المستودعات — أين توجد الكمية",
+        summary:
+          "المستودع هو المكان اللي الكمية بتتحفظ فيه. الرصيد بيتحسب لكل منتج في كل مستودع، فصنف موجود في مستودعين بيظهر كسطرين — والتحويل بينهم حركة لا بيع.",
+        screens: ["المستودعات", "المخزون"],
+        steps: [
+          "افتح «المستودعات» واضغط «إضافة مستودع».",
+          "اكتب الاسم والفرع، وحدّد المستودع الرئيسي لو واحد فقط.",
+          "سجّل تحويل الكميات بين المستودعات من شاشة المخزون.",
+          "راجع أرصدة المخزون لكل مستودع آخر الشهر.",
+        ],
+        effects: [
+          "التحويل بين المستودعات بينقل الكمية ولا يغيّر إجمالي المخزون.",
+          "البيع من مستودع بيقلل كميته هو، لا كميات باقي المستودعات.",
+        ],
+      },
+      {
+        id: "products",
+        category: "المشتريات والمخزون",
+        title: "المنتجات وقطع الغيار — الصنف وسعره",
+        summary:
+          "الصنف هو ما يُباع ويُشترى: كود واسم وسعر شراء وسعر بيع وحد أدنى للكمية. الأسعار هنا هي الافتراضية، وأي سعر مختلف على فاتورة بيتسجل على الفاتورة نفسها.",
+        screens: ["المنتجات وقطع الغيار", "المخزون", "المبيعات"],
+        steps: [
+          "افتح «المنتجات وقطع الغيار» واضغط «إضافة منتج».",
+          "اكتب الكود والاسم والوحدة وسعري الشراء والبيع.",
+          "حدّد حد الطلب الأدنى لو الصنف بيتحرك بسرعة.",
+          "راجع قائمة الأصناف تحت الحد الأدنى قبل الشراء.",
+        ],
+        effects: [
+          "سعر البيع الافتراضي بيتحط في الفاتورة الجديدة، ويمكن تعديله لكل فاتورة.",
+          "حركة الصنف بتظهر في كارت الصنف: شراء، بيع، مرتجع، تسوية.",
+        ],
+      },
+      {
+        id: "trade-ins",
+        category: "المبيعات والعملاء",
+        title: "منتجات الاستبدال — ماكينات تدخل بدل الفلوس",
+        summary:
+          "الاستبدال معناه عميل بيسلّم ماكينة قديمة وبيخصم ثمنها من فاتورة جديدة. الماكينة الداخلة بتتسجل كمنتج استبدال بقيمتها، والفرق هو اللي بيتحصّل.",
+        screens: ["منتجات الاستبدال", "المبيعات ← فاتورة استبدال"],
+        steps: [
+          "افتح «منتجات الاستبدال» واضغط «إضافة».",
+          "سجّل الماكينة الداخلة والعميل وقيمة التقييم.",
+          "اعمل فاتورة استبدال من «المبيعات» واختار الماكينة.",
+          "راجع أن الفاتورة بتظهر بقيمة الاستبدال والفرق المطلوب.",
+        ],
+        effects: [
+          "قيمة الاستبدال بتخصم من إجمالي الفاتورة، والتحصيل بيكون على الفرق.",
+          "الماكينة الداخلة بتدخل المخزون كمنتج استبدال بقيمتها.",
+        ],
+      },
+      {
+        id: "workshop",
+        category: "الصيانة",
+        title: "الورشة — قطع الغيار الخارجة والداخلة",
+        summary:
+          "الورشة بتسجل حركة قطع الغيار: خروج قطعة لجهاز، وبيع قطعة، ومرتجع. كل حركة بتخصم من المخزون أو تضيف له، والبيان بيقول القطعة رايحة فين.",
+        screens: ["الورشة", "المخزون"],
+        steps: [
+          "افتح «الورشة» واضغط «إضافة حركة».",
+          "اختار القطعة والكمية والجهاز أو العميل.",
+          "اكتب البيان: إصلاح، بيع، أو مرتجع.",
+          "راجع رصيد القطعة بعد الحركة.",
+        ],
+        effects: [
+          "خروج القطعة بيقلل رصيد المخزون فوراً.",
+          "الحركة بتظهر في بيان حركة قطع غيار الورشة.",
+        ],
+      },
+      {
+        id: "treasury-receipt",
+        category: "المالية والخزينة",
+        title: "استلام نقدية — الفلوس الداخلة",
+        summary:
+          "سند الاستلام هو إثبات دخول فلوس الخزينة. لازم يتحدد مصدره: تحصيل من عميل، أو إيداع من المالك، أو غير ذلك — لأن المصدر هو اللي بيحدد القيد والحساب.",
+        screens: ["الخزينة ← استلام نقدية", "الخزينة"],
+        steps: [
+          "افتح «الخزينة» واضغط «استلام نقدية».",
+          "اختار الخزينة والمبلغ والتاريخ ومصدر التحصيل.",
+          "لو التحصيل من عميل، اختار العميل والفاتورة.",
+          "احفظ وراجع رصيد الخزينة وكشف العميل.",
+        ],
+        effects: [
+          "رصيد الخزينة بيزيد بالمبلغ فوراً.",
+          "تحصيل العميل بيقلل مديونيته، والإيداع من المالك بيترحّل على حساب رأس المال.",
+        ],
+      },
+      {
+        id: "error-reports",
+        category: "الإدارة",
+        title: "بلاغات الأخطاء — ما أرسله المستخدمون",
+        summary:
+          "لما عملية تفشل، المستخدم يقدر يبعت بلاغ من نافذة تفاصيل الخطأ. البلاغ بيوصل هنا بالكود والصفحة ووقت الحدوث وتفاصيل تقنية، ومن هنا بيتحوّل لشغل إصلاح.",
+        screens: ["بلاغات الأخطاء"],
+        steps: [
+          "افتح «بلاغات الأخطاء» واختار «جديدة».",
+          "افتح البلاغ لتشوف الكود والصفحة ورقم الطلب والتفاصيل.",
+          "بعد الإصلاح اضغط «تم الحل».",
+          "راجع تبويب «تم حلها» للتأكد أن لا شيء قديم عالق.",
+        ],
+        effects: [
+          "البلاغ المحلول بيخرج من «جديدة» ويفضل في السجل.",
+          "إعادة الفتح ترجّعه للقائمة لو المشكلة رجعت.",
+        ],
+      },
+      {
         id: "machines",
         category: "المبيعات والعملاء",
         title: "الماكينات — العدادات والملكية",
@@ -1478,6 +1586,114 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "A disabled user cannot sign in and keeps their history.",
         ],
         note: "The default VAT rate here is one rate for all companies, unlike payroll settings, which are per company.",
+      },
+      {
+        id: "warehouses",
+        category: "Purchases & inventory",
+        title: "Warehouses — where the quantity sits",
+        summary:
+          "A warehouse is where quantity is held. Stock is counted per product per warehouse, so one item in two warehouses shows as two lines, and a transfer between them is a movement, not a sale.",
+        screens: ["Warehouses", "Inventory"],
+        steps: [
+          "Open Warehouses and press Add warehouse.",
+          "Enter the name and branch, and mark the main one if there is only one.",
+          "Record transfers between warehouses from the inventory screen.",
+          "Review stock balances per warehouse at month end.",
+        ],
+        effects: [
+          "A transfer moves the quantity without changing total stock.",
+          "A sale from one warehouse reduces that warehouse only.",
+        ],
+      },
+      {
+        id: "products",
+        category: "Purchases & inventory",
+        title: "Products and spare parts — the item and its price",
+        summary:
+          "An item is what you buy and sell: code, name, purchase price, sale price and a minimum quantity. These prices are the defaults; a different price on an invoice is stored on that invoice.",
+        screens: ["Products and spare parts", "Inventory", "Sales"],
+        steps: [
+          "Open Products and spare parts and press Add product.",
+          "Enter the code, name, unit and both prices.",
+          "Set the reorder minimum for fast-moving items.",
+          "Review the below-minimum list before buying.",
+        ],
+        effects: [
+          "The default sale price fills a new invoice and can be changed per invoice.",
+          "Every movement shows on the item card: purchase, sale, return, adjustment.",
+        ],
+      },
+      {
+        id: "trade-ins",
+        category: "Sales & customers",
+        title: "Trade-ins — a machine instead of money",
+        summary:
+          "A trade-in means the customer hands over an old machine and its value is deducted from a new invoice. The incoming machine is recorded as a trade-in product at its value, and the difference is what gets collected.",
+        screens: ["Trade-ins", "Sales → trade-in invoice"],
+        steps: [
+          "Open Trade-ins and press Add.",
+          "Record the incoming machine, the customer and the valuation.",
+          "Raise a trade-in invoice from Sales and pick the machine.",
+          "Check that the invoice shows the trade-in value and the difference due.",
+        ],
+        effects: [
+          "The trade-in value reduces the invoice total, so collection is on the difference.",
+          "The incoming machine enters stock as a trade-in product at its value.",
+        ],
+      },
+      {
+        id: "workshop",
+        category: "Maintenance",
+        title: "Workshop — parts out and in",
+        summary:
+          "The workshop records spare-part movement: a part going into a machine, a part sold, a part returned. Every movement takes from stock or adds to it, and the description says where the part went.",
+        screens: ["Workshop", "Inventory"],
+        steps: [
+          "Open Workshop and press Add movement.",
+          "Pick the part, the quantity and the machine or customer.",
+          "Write the description: repair, sale or return.",
+          "Check the part balance after the movement.",
+        ],
+        effects: [
+          "A part going out reduces stock immediately.",
+          "The movement appears in the workshop parts statement.",
+        ],
+      },
+      {
+        id: "treasury-receipt",
+        category: "Finance & treasury",
+        title: "Cash receipt — money coming in",
+        summary:
+          "A receipt voucher proves money entered the treasury. Its source must be set: collection from a customer, a deposit from the owner, or something else, because the source decides the entry and the account.",
+        screens: ["Treasury → cash receipt", "Treasury"],
+        steps: [
+          "Open Treasury and press Cash receipt.",
+          "Pick the treasury, the amount, the date and the collection source.",
+          "For a customer collection, pick the customer and the invoice.",
+          "Save, then check the treasury balance and the customer statement.",
+        ],
+        effects: [
+          "The treasury balance rises by the amount immediately.",
+          "A customer collection reduces their debt; an owner deposit posts to capital.",
+        ],
+      },
+      {
+        id: "error-reports",
+        category: "Administration",
+        title: "Error reports — what users sent",
+        summary:
+          "When an action fails, the user can send a report from the error details window. It arrives here with the code, the page, the time and technical details, and it is where a fix starts.",
+        screens: ["Error reports"],
+        steps: [
+          "Open Error reports and choose New.",
+          "Open a report to see the code, page, request id and details.",
+          "After fixing, press Resolved.",
+          "Check the Resolved tab so nothing old is stuck.",
+        ],
+        effects: [
+          "A resolved report leaves New and stays in the record.",
+          "Reopening returns it to the list when the problem comes back.",
+        ],
       },
       {
         id: "machines",

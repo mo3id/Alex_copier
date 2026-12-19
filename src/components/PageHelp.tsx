@@ -39,6 +39,12 @@ const PAGE_GUIDES: Record<string, string> = {
   "/expenses": "expenses",
   "/settlements": "settlements",
   "/users": "users",
+  "/warehouses": "warehouses",
+  "/products": "products",
+  "/trade-ins": "trade-ins",
+  "/workshop": "workshop",
+  "/treasury/receipt": "treasury-receipt",
+  "/error-reports": "error-reports",
 };
 
 export default function PageHelp() {
