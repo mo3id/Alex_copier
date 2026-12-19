@@ -136,7 +136,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
           `<tr><td>${escapeHtml(dateText(r.date))}</td><td>${escapeHtml(TYPE_AR[r.type] ?? r.type)}</td><td>${escapeHtml(r.ref ?? "")}</td><td>${escapeHtml(r.description ?? "")}</td><td>${r.debit > 0 ? money(r.debit) : "—"}</td><td>${r.credit > 0 ? money(r.credit) : "—"}</td><td>${money(r.balance)}</td></tr>`,
       )
       .join("");
-    const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف حساب ${escapeHtml(customerName)}</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccc;padding:6px;text-align:right}th{background:#f3f4f6}h1{font-size:20px}</style></head><body><h1>كشف حساب: ${escapeHtml(customerName)}${escapeHtml(scope)}</h1><p>إجمالي الفواتير: ${money(data.totalBilled)} | المسدد: ${money(data.totalPaid)} | الصافي: ${money(data.closingBalance)}</p><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الرقم</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
+    const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف حساب ${escapeHtml(customerName)}</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccc;padding:6px;text-align:right}th{background:#f3f4f6}h1{font-size:20px}</style></head><body><h1>كشف حساب: ${escapeHtml(customerName)}${escapeHtml(scope)}</h1><p>إجمالي الفواتير: ${money(data.totalBilled)} | المسدد: ${money(data.totalPaid)} | الصافي: ${money(data.closingBalance)}</p>${data.cardDifference !== 0 ? `<p style="color:#92400e">فرق بين الكشف ورصيد بطاقة العميل: ${money(Math.abs(data.cardDifference))}</p>` : ""}<table><thead><tr><th>التاريخ</th><th>النوع</th><th>الرقم</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
     // One print path for every statement and invoice: a hidden frame that is
     // removed after printing, so no empty tab is left behind.
     void printHtmlDocument(html, `كشف حساب ${customerName}`).catch(() => toastError("تعذر فتح الطباعة"));
@@ -227,6 +227,14 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                 <Stat label="إجمالي الفواتير" value={money(data.totalBilled)} tone="text-blue-700" />
                 <Stat label="المسدد" value={money(data.totalPaid)} tone="text-green-700" />
                 <Stat label={data.closingBalance < 0 ? "رصيد دائن" : "الصافي (المديونية)"} value={money(data.closingBalance < 0 ? data.creditBalance : data.closingBalance)} tone={data.closingBalance > 0 ? "text-red-600" : "text-green-700"} />
+                {data.cardDifference !== 0 && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    فرق بين الكشف ورصيد بطاقة العميل: <span className="font-semibold">{money(Math.abs(data.cardDifference))}</span>
+                    {data.cardDifference > 0
+                      ? " — الحركات بتقول إن عليه أكتر من اللي البطاقة بتقوله."
+                      : " — البطاقة بتقول إن عليه أكتر من اللي الحركات بتثبته."}
+                  </div>
+                )}
                 <Stat label="عدد الحركات" value={formatNumberAr(data.rows.length)} tone="text-slate-700" />
               </div>
               {companyParts.length > 1 && (

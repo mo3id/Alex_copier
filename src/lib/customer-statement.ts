@@ -328,8 +328,11 @@ export async function buildCustomerStatement(
   //   openingBalance + Σ finalized movements = remainingDebt
   // That opening belongs to the account, not to any company, so a company view
   // starts from zero and shows only its own movements.
-  const allFinalized = round2(moves.filter((move) => move.finalized).reduce((sum, move) => sum + move.amount, 0));
-  const openingBalance = filtered ? 0 : round2(customer.remainingDebt - allFinalized);
+  // The statement is built from its own movements. An opening balance invented
+  // to make the closing match the customer card would hide a real difference
+  // behind a number nobody can trace; the difference is shown on its own line
+  // instead, so a clean customer reads clean and a dirty one says so.
+  const openingBalance = 0;
 
   const rows: StatementRow[] = [];
   let balance = openingBalance;
@@ -351,25 +354,10 @@ export async function buildCustomerStatement(
   }
 
   const closingBalance = round2(balance);
-  // The unallocated opening is what the parts cannot explain. It is derived from
-  // the closing balance so the parts always add up to the consolidated statement
-  // to the piastre, even when the stored debt drifted from the recorded rows.
-  const unallocatedOpening = filtered
-    ? round2(customer.remainingDebt - allFinalized)
-    : round2(closingBalance - round2(visibleParts.reduce((sum, part) => sum + part.closingBalance, 0)));
-  if (!filtered && unallocatedOpening !== 0) {
-    parts.push({
-      key: OPENING_PART_KEY,
-      kind: "OPENING",
-      companyId: null,
-      companyName: null,
-      rowCount: 0,
-      totalBilled: 0,
-      totalPaid: 0,
-      closingBalance: unallocatedOpening,
-      creditBalance: round2(Math.max(0, -unallocatedOpening)),
-    });
-  }
+  // What the card says minus what the movements prove. Shown as one named line
+  // when it is not zero; never folded into the rows.
+  const cardDifference = round2(closingBalance - customer.remainingDebt);
+  const unallocatedOpening = 0;
 
   return {
     customerId: customer.id,
@@ -385,6 +373,8 @@ export async function buildCustomerStatement(
     // Money under the customer's account: what they paid beyond what they owe.
     creditBalance: round2(Math.max(0, -closingBalance)),
     closingBalance,
+    cardBalance: round2(customer.remainingDebt),
+    cardDifference,
     parts,
     selectedPartKeys: visibleParts.map((part) => part.key),
     filtered,
