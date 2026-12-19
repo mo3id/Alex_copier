@@ -5,7 +5,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Printer, FileText } from "lucide-react";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -45,7 +45,7 @@ interface Customer {
   unallocatedBalance?: number;
 }
 
-const TYPE_LABELS: Record<string, string> = { INDIVIDUAL: "فرد", COMPANY: "شركة" };
+const TYPE_LABELS = (t: TFn): Record<string, string> => ({ INDIVIDUAL: t("ui.individual"), COMPANY: t("ui.company") });
 
 const matchesCustomer = (
   customer: Customer,
@@ -166,7 +166,7 @@ export default function CustomerBalancesPage() {
     : companyTab === NO_COMPANY_TAB
       ? t("customers.noCompany")
       : companyTab === UNALLOCATED_TAB
-        ? "رصيد غير موزّع"
+        ? t("ui.unallocatedBalance")
         : companyNames.get(companyTab) || companyTab;
 
   // The balance column shows the selected tab's balance, not the customer's
@@ -174,12 +174,12 @@ export default function CustomerBalancesPage() {
   const balanceColumnLabel = !companyTab
     ? t("customers.remaining")
     : companyTab === UNALLOCATED_TAB
-      ? "رصيد غير موزّع"
+      ? t("ui.unallocatedBalance")
       : companyTab === NO_COMPANY_TAB
         ? t("customers.remaining")
-        : "المتبقي على الشركة";
+        : t("ui.remainingOnTheCompany");
 
-  const statsTotalLabel = !companyTab ? t("customers.statsTotalRemaining") : `إجمالي ${balanceColumnLabel}`;
+  const statsTotalLabel = !companyTab ? t("customers.statsTotalRemaining") : t("ui.totalP1_2", { p1: balanceColumnLabel });
 
   const hasActiveFilters = search !== "" || typeFilter !== "" || balanceFilter !== "" || companyTab !== "";
 
@@ -228,12 +228,12 @@ export default function CustomerBalancesPage() {
       t("customers.totalDebt"),
       balanceColumnLabel,
       t("customers.lastPayment"),
-      "قيمة آخر دفعة",
+      t("ui.lastPaymentValue"),
     ],
     rows: filtered.map((c) => [
       c.name,
       c.phone || "",
-      TYPE_LABELS[c.customerType] || c.customerType,
+      TYPE_LABELS(t)[c.customerType] || c.customerType,
       c.totalDebt == null ? "" : String(c.totalDebt),
       String(rowBalance(c)),
       c.lastPaymentDate ? formatEgyptDateISO(c.lastPaymentDate) : "",
@@ -299,18 +299,18 @@ export default function CustomerBalancesPage() {
           <div className="rounded-xl border border-red-200 bg-red-50 p-3">
             <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
             <p className="mt-1 text-lg font-bold text-red-600">
-              {stats.debtorsCount} — {stats.totalDebt.toLocaleString("ar-EG")} ج.م
+              {t("ui.p1P2Egp_5", { p1: stats.debtorsCount, p2: stats.totalDebt.toLocaleString("ar-EG") })}
             </p>
           </div>
           <div className="rounded-xl border border-green-200 bg-green-50 p-3">
             <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
             <p className="mt-1 text-lg font-bold text-green-700">
-              {stats.creditCount > 0 ? `${stats.totalCredit.toLocaleString("ar-EG")} ج.م (${formatNumberAr(stats.creditCount)})` : "—"}
+              {stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: stats.totalCredit.toLocaleString("ar-EG"), p2: formatNumberAr(stats.creditCount) }) : "—"}
             </p>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
             <p className="text-xs font-medium text-amber-600">{statsTotalLabel}</p>
-            <p className="mt-1 text-lg font-bold text-amber-700">{stats.net.toLocaleString("ar-EG")} ج.م</p>
+            <p className="mt-1 text-lg font-bold text-amber-700">{t("ui.p1Egp_2", { p1: stats.net.toLocaleString("ar-EG") })}</p>
           </div>
         </div>
 
@@ -350,10 +350,10 @@ export default function CustomerBalancesPage() {
                 role="tab"
                 aria-selected={companyTab === UNALLOCATED_TAB}
                 onClick={() => selectCompanyTab(UNALLOCATED_TAB)}
-                title="مديونية مسجّلة على العميل ولم تُنسب إلى شركة"
+                title={t("ui.aDebtRecordedOnThe")}
                 className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === UNALLOCATED_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
               >
-                رصيد غير موزّع <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[UNALLOCATED_TAB] ?? 0)})</span>
+                {t("ui.unallocatedBalance")} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[UNALLOCATED_TAB] ?? 0)})</span>
               </button>
             ) : null}
             {(tabCounts[NO_COMPANY_TAB] ?? 0) > 0 || companyTab === NO_COMPANY_TAB ? (
@@ -377,8 +377,8 @@ export default function CustomerBalancesPage() {
               value={typeFilter}
               onChange={(v) => { setTypeFilter(v); setPage(1); }}
               options={[
-                { value: "INDIVIDUAL", label: TYPE_LABELS.INDIVIDUAL },
-                { value: "COMPANY", label: TYPE_LABELS.COMPANY },
+                { value: "INDIVIDUAL", label: TYPE_LABELS(t).INDIVIDUAL },
+                { value: "COMPANY", label: TYPE_LABELS(t).COMPANY },
               ]}
               allLabel={`${t("customers.typeFilter")} — ${t("common.all")}`}
               className="md:w-44"
@@ -432,17 +432,17 @@ export default function CustomerBalancesPage() {
                         <td className="px-4 py-3 text-sm font-medium">{c.name}</td>
                         <td className="px-4 py-3 text-sm"><span dir="ltr">{c.phone || "—"}</span></td>
                         <td className="px-4 py-3 text-sm font-medium">
-                          {c.totalDebt > 0 ? `${c.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}
+                          {c.totalDebt > 0 ? t("ui.p1Egp", { p1: c.totalDebt.toLocaleString("ar-EG") }) : "—"}
                         </td>
                         <td className="px-4 py-3 text-sm">
                           {balance > 0 ? (
-                            <span className="font-semibold text-red-600">{balance.toLocaleString("ar-EG")} ج.م</span>
+                            <span className="font-semibold text-red-600">{t("ui.p1Egp_2", { p1: balance.toLocaleString("ar-EG") })}</span>
                           ) : (
                             <span className="font-semibold text-green-600">
                               <span className="me-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">
                                 {t("customers.underAccount")}
                               </span>
-                              {Math.abs(balance).toLocaleString("ar-EG")} ج.م
+                              {t("ui.p1Egp_2", { p1: Math.abs(balance).toLocaleString("ar-EG") })}
                             </span>
                           )}
                         </td>
@@ -451,7 +451,7 @@ export default function CustomerBalancesPage() {
                             <div className="flex flex-col items-start gap-0.5">
                               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200/60 shadow-xs">
                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                                <span>{c.payments[0].amount.toLocaleString("ar-EG")} ج.م</span>
+                                <span>{t("ui.p1Egp_2", { p1: c.payments[0].amount.toLocaleString("ar-EG") })}</span>
                               </span>
                               <span className="text-[11px] font-medium text-slate-500 tracking-tight ps-1" dir="ltr">
                                 {dateFmt(c.payments[0].paymentDate)}
@@ -497,27 +497,27 @@ export default function CustomerBalancesPage() {
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Alex Copier ERP</p>
                 <h1 className="text-2xl font-black text-slate-900 mt-0.5">{t("customers.balancesTitle")}</h1>
-                <p className="text-xs text-slate-600 mt-1">تقرير شامل بأرصدة ومديونيات العملاء</p>
+                <p className="text-xs text-slate-600 mt-1">{t("ui.aFullReportOfCustomer")}</p>
               </div>
               <div className="text-end text-xs text-slate-700 space-y-0.5">
                 <p><span className="font-bold">{t("customers.reportDate")}:</span> <span dir="ltr">{today}</span></p>
                 <p><span className="font-bold">{t("customers.reportScope")}:</span> {printScopeLabel}</p>
-                <p><span className="font-bold">إجمالي العملاء:</span> {filtered.length} عميل</p>
+                <p><span className="font-bold">{t("ui.totalCustomers")}</span> {t("ui.p1Customers", { p1: filtered.length })}</p>
               </div>
             </div>
 
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-300 pt-2 text-xs font-medium text-slate-800">
               <div className="rounded border border-red-200 bg-red-50/50 p-2">
                 <span className="block text-[10px] text-red-600 font-bold">{t("customers.statsDebtors")}</span>
-                <span className="text-sm font-bold text-red-700">{formatNumberAr(stats.debtorsCount)} عميل ({stats.totalDebt.toLocaleString("ar-EG")} ج.م)</span>
+                <span className="text-sm font-bold text-red-700">{t("ui.p1CustomersP2Egp", { p1: formatNumberAr(stats.debtorsCount), p2: stats.totalDebt.toLocaleString("ar-EG") })}</span>
               </div>
               <div className="rounded border border-green-200 bg-green-50/50 p-2">
                 <span className="block text-[10px] text-green-700 font-bold">{t("customers.statsTotalCredit")}</span>
-                <span className="text-sm font-bold text-green-800">{formatNumberAr(stats.creditCount)} عميل ({stats.totalCredit.toLocaleString("ar-EG")} ج.م)</span>
+                <span className="text-sm font-bold text-green-800">{t("ui.p1CustomersP2Egp", { p1: formatNumberAr(stats.creditCount), p2: stats.totalCredit.toLocaleString("ar-EG") })}</span>
               </div>
               <div className="rounded border border-slate-300 bg-slate-50 p-2">
-                <span className="block text-[10px] text-slate-600 font-bold">{statsTotalLabel} (الصافي)</span>
-                <span className="text-sm font-black text-slate-900">{stats.net.toLocaleString("ar-EG")} ج.م</span>
+                <span className="block text-[10px] text-slate-600 font-bold">{t("ui.p1Net", { p1: statsTotalLabel })}</span>
+                <span className="text-sm font-black text-slate-900">{t("ui.p1Egp_2", { p1: stats.net.toLocaleString("ar-EG") })}</span>
               </div>
             </div>
           </div>
@@ -547,23 +547,23 @@ export default function CustomerBalancesPage() {
                       <td className="py-2 px-2 text-slate-400 font-mono text-[10px]">{idx + 1}</td>
                       <td className="py-2 px-2 font-bold text-slate-900">{c.name}</td>
                       <td className="py-2 px-2 font-mono text-slate-600" dir="ltr">{c.phone || "—"}</td>
-                      <td className="py-2 px-2 text-slate-600">{TYPE_LABELS[c.customerType] || c.customerType}</td>
+                      <td className="py-2 px-2 text-slate-600">{TYPE_LABELS(t)[c.customerType] || c.customerType}</td>
                       <td className="py-2 px-2 text-end font-medium text-slate-700">
-                        {c.totalDebt > 0 ? `${c.totalDebt.toLocaleString("ar-EG")} ج.م` : "—"}
+                        {c.totalDebt > 0 ? t("ui.p1Egp", { p1: c.totalDebt.toLocaleString("ar-EG") }) : "—"}
                       </td>
                       <td className="py-2 px-2 text-end font-bold">
                         {balance > 0 ? (
-                          <span className="text-red-700">{balance.toLocaleString("ar-EG")} ج.م</span>
+                          <span className="text-red-700">{t("ui.p1Egp_2", { p1: balance.toLocaleString("ar-EG") })}</span>
                         ) : (
                           <span className="text-green-700 font-bold">
-                            ({Math.abs(balance).toLocaleString("ar-EG")} ج.م)
+                            {t("ui.p1Egp_10", { p1: Math.abs(balance).toLocaleString("ar-EG") })}
                           </span>
                         )}
                       </td>
                       <td className="py-2 px-2 text-slate-700">
                         {c.payments?.[0] ? (
                           <div>
-                            <span className="font-bold text-emerald-800">{c.payments[0].amount.toLocaleString("ar-EG")} ج.م</span>
+                            <span className="font-bold text-emerald-800">{t("ui.p1Egp_2", { p1: c.payments[0].amount.toLocaleString("ar-EG") })}</span>
                             <span className="text-[10px] text-slate-500 ms-1" dir="ltr">({dateFmt(c.payments[0].paymentDate)})</span>
                           </div>
                         ) : c.lastPaymentDate ? (
@@ -576,9 +576,9 @@ export default function CustomerBalancesPage() {
               </tbody>
               <tfoot>
                 <tr className="border-t-2 border-slate-900 bg-slate-100 font-bold text-slate-900">
-                  <td colSpan={4} className="py-2.5 px-2 text-start">الإجمالي العام ({formatNumberAr(filtered.length)} عميل)</td>
-                  <td className="py-2.5 px-2 text-end">{filtered.reduce((s, c) => s + (c.totalDebt || 0), 0).toLocaleString("ar-EG")} ج.م</td>
-                  <td className="py-2.5 px-2 text-end text-red-700 font-black">{stats.net.toLocaleString("ar-EG")} ج.م</td>
+                  <td colSpan={4} className="py-2.5 px-2 text-start">{t("ui.grandTotalP1Customers", { p1: formatNumberAr(filtered.length) })}</td>
+                  <td className="py-2.5 px-2 text-end">{t("ui.p1Egp_2", { p1: filtered.reduce((s, c) => s + (c.totalDebt || 0), 0).toLocaleString("ar-EG") })}</td>
+                  <td className="py-2.5 px-2 text-end text-red-700 font-black">{t("ui.p1Egp_2", { p1: stats.net.toLocaleString("ar-EG") })}</td>
                   <td className="py-2.5 px-2"></td>
                 </tr>
               </tfoot>

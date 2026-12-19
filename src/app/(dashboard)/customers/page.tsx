@@ -5,7 +5,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 import { useEffect, useRef, useState, useMemo } from "react";
 import IntentLink from "@/components/IntentLink";
 import { useRouter } from "next/navigation";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -124,10 +124,10 @@ const TYPE_BADGES: Record<string, string> = {
   COMPANY: "bg-purple-100 text-purple-800",
 };
 
-const TYPE_LABELS: Record<string, string> = {
-  INDIVIDUAL: "فرد",
-  COMPANY: "شركة",
-};
+const TYPE_LABELS = (t: TFn): Record<string, string> => ({
+  INDIVIDUAL: t("ui.individual"),
+  COMPANY: t("ui.company"),
+});
 
 export default function CustomersPage() {
   const { t, dir, locale } = useI18n();
@@ -448,7 +448,7 @@ export default function CustomersPage() {
       const savedName = data?.name || form.name || "";
       toastSuccess(
         savedName
-          ? `اتحفظ ${editingId ? "تعديل " : ""}العميل «${savedName}» — ظاهر دلوقتي في القائمة`
+          ? t("ui.savedP1TheCustomerP2", { p1: editingId ? t("ui.edit") : "", p2: savedName })
           : t("common.savedSuccessfully"),
       );
     } finally {
@@ -464,13 +464,13 @@ export default function CustomersPage() {
       const links = await chk.json().catch(() => null);
       if (chk.ok && links) {
         const parts: string[] = [];
-        if (links.machines) parts.push(`${links.machines} ماكينة`);
-        if (links.contracts) parts.push(`${links.contracts} عقد`);
-        if (links.serviceRequests) parts.push(`${links.serviceRequests} طلب صيانة`);
-        if (links.salesOrders) parts.push(`${links.salesOrders} فاتورة بيع`);
-        if (links.settlements) parts.push(`${links.settlements} تسوية`);
-        if (parts.length) detail += `\nالعميل مرتبط بـ: ${parts.join("، ")}. سيتم أرشفته بدل حذفه، ولن يظهر في القوائم.`;
-        if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += `\nرصيد العميل الحالي: ${Number(links.remainingDebt).toLocaleString("ar-EG")} ج.م.`;
+        if (links.machines) parts.push(t("ui.p1Machines", { p1: links.machines }));
+        if (links.contracts) parts.push(t("ui.p1Contracts", { p1: links.contracts }));
+        if (links.serviceRequests) parts.push(t("ui.p1ServiceRequests", { p1: links.serviceRequests }));
+        if (links.salesOrders) parts.push(t("ui.p1SalesInvoices", { p1: links.salesOrders }));
+        if (links.settlements) parts.push(t("ui.p1Settlements", { p1: links.settlements }));
+        if (parts.length) detail += t("ui.theCustomerIsLinkedTo", { p1: parts.join("، ") });
+        if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += t("ui.theCustomerSCurrentBalance", { p1: Number(links.remainingDebt).toLocaleString("ar-EG") });
       }
     } catch {
       // The delete itself still reports the real reason if the check fails.
@@ -688,10 +688,10 @@ export default function CustomersPage() {
     e.preventDefault();
     if (!paymentCustomer) return;
     const amt = parseFloat(paymentAmount);
-    if (!Number.isFinite(amt) || amt <= 0) { setPaymentError("يجب أن يكون المبلغ أكبر من صفر"); return; }
-    if (!paymentCompanyId) { setPaymentError("اختر الشركة قبل تسجيل الدفعة"); return; }
-    if (!paymentTreasuryId) { setPaymentError("اختر الخزينة اللي هتستلم المبلغ"); return; }
-    if (!paymentMethod) { setPaymentError("اختر طريقة الدفع"); return; }
+    if (!Number.isFinite(amt) || amt <= 0) { setPaymentError(t("ui.theAmountMustBeGreater")); return; }
+    if (!paymentCompanyId) { setPaymentError(t("ui.chooseTheCompanyBeforeRecording")); return; }
+    if (!paymentTreasuryId) { setPaymentError(t("ui.chooseTheTreasuryThatWill")); return; }
+    if (!paymentMethod) { setPaymentError(t("ui.chooseThePaymentMethod")); return; }
     setSavingPayment(true);
     try {
       const url = editingPayment
@@ -777,7 +777,7 @@ export default function CustomersPage() {
                 table under it. */}
             <span
               className="mt-1 block text-sm font-medium whitespace-nowrap text-gray-400 sm:mt-0 sm:ms-1 sm:inline"
-              title={companyTab ? "عدد العملاء في الشركة المختارة" : companyTabsTotal !== tabsAll ? "بعض العملاء مسجلون في أكثر من شركة، لذلك مجموع تبويبات الشركات أكبر من عدد العملاء" : undefined}
+              title={companyTab ? t("ui.numberOfCustomersInThe") : companyTabsTotal !== tabsAll ? t("ui.someCustomersAreRecordedIn") : undefined}
             >
               ({formatNumberAr(companyTab ? total : tabsAll)})
             </span>
@@ -805,7 +805,7 @@ export default function CustomersPage() {
           <p className="text-xs font-medium text-amber-600">{t("customers.statsTotalRemaining")}</p>
           {/* A failed load must not leave yesterday's totals standing over a
               table that says it could not load. */}
-          <p className="mt-1 text-lg font-bold text-amber-700">{loadError ? "—" : `${stats.totalRemaining.toLocaleString("ar-EG")} ج.م`}</p>
+          <p className="mt-1 text-lg font-bold text-amber-700">{loadError ? "—" : t("ui.p1Egp", { p1: stats.totalRemaining.toLocaleString("ar-EG") })}</p>
         </div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-3">
           <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
@@ -814,7 +814,7 @@ export default function CustomersPage() {
         <div className="rounded-xl border border-green-200 bg-green-50 p-3">
           <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
           <p className="mt-1 text-lg font-bold text-green-700">
-            {loadError ? "—" : stats.creditCount > 0 ? `${stats.totalCredit.toLocaleString("ar-EG")} ج.م (${formatNumberAr(stats.creditCount)})` : "—"}
+            {loadError ? "—" : stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: stats.totalCredit.toLocaleString("ar-EG"), p2: formatNumberAr(stats.creditCount) }) : "—"}
           </p>
         </div>
       </div>
@@ -860,7 +860,7 @@ export default function CustomersPage() {
                       <input type="checkbox" checked={checked} onChange={() => toggleCompany(company.id)} className="mt-0.5" />
                       <span>
                         <span className="block font-medium text-slate-800">{company.nameAr || company.name}</span>
-                        <span className="block text-xs text-slate-500">{t("customers.balancePerCompany")}: {bal.toLocaleString("ar-EG")} ج.م</span>
+                        <span className="block text-xs text-slate-500">{t("ui.p1P2Egp_4", { p1: t("customers.balancePerCompany"), p2: bal.toLocaleString("ar-EG") })}</span>
                       </span>
                     </label>
                   );
@@ -909,8 +909,8 @@ export default function CustomersPage() {
           <div className="space-y-1.5">
             <label htmlFor="customer-type" className="block text-sm font-medium text-slate-700">{t("customers.type")}</label>
             <select id="customer-type" name="customerType" value={form.customerType} onChange={(e) => setField("customerType", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="INDIVIDUAL">{TYPE_LABELS.INDIVIDUAL}</option>
-              <option value="COMPANY">{TYPE_LABELS.COMPANY}</option>
+              <option value="INDIVIDUAL">{TYPE_LABELS(t).INDIVIDUAL}</option>
+              <option value="COMPANY">{TYPE_LABELS(t).COMPANY}</option>
             </select>
           </div>
           <div className="space-y-1.5">
@@ -928,14 +928,14 @@ export default function CustomersPage() {
           </div>
           {editingId && (
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">الدين الكلي (ج.م)</label>
+              <label className="block text-sm font-medium text-slate-700">{t("ui.totalDebtEgp")}</label>
               <input type="number" min="0" step="0.01" value={form.totalDebt} onChange={(e) => setField("totalDebt", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" />
-              <p className="text-[11px] text-slate-500">يُعدّل من هنا فقط لتصحيح رصيد قديم. الرصيد يتغيّر وحده مع الفواتير والتحصيل.</p>
+              <p className="text-[11px] text-slate-500">{t("ui.editedFromHereOnlyTo")}</p>
             </div>
           )}
           {editingId && (
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">المتبقي من الدين (ج.م)</label>
+              <label className="block text-sm font-medium text-slate-700">{t("ui.remainingDebtEgp")}</label>
               <input type="number" min="0" step="0.01" value={form.remainingDebt} onChange={(e) => setField("remainingDebt", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0" />
             </div>
           )}
@@ -963,19 +963,19 @@ export default function CustomersPage() {
                 <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.creditLimit)}</span></div>
               )}
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.paymentTerms")}</span><span className="mt-1 block font-medium text-slate-800">{selected.paymentTerms || "—"}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.type")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${TYPE_BADGES[selected.customerType] || ""}`}>{TYPE_LABELS[selected.customerType] || selected.customerType}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.type")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${TYPE_BADGES[selected.customerType] || ""}`}>{TYPE_LABELS(t)[selected.customerType] || selected.customerType}</span></div>
             </div>
 
             {/* Each of these lands on that customer's own rows, not the whole list. */}
             <div className="mb-4 flex flex-wrap gap-2">
               <IntentLink href={`/sales?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
-                فواتيره
+                {t("ui.theirInvoices")}
               </IntentLink>
               <IntentLink href={`/returns?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
-                مرتجعاته
+                {t("ui.theirReturns")}
               </IntentLink>
               <IntentLink href={`/treasury?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
-                حركاته في الخزينة
+                {t("ui.theirTreasuryMovements")}
               </IntentLink>
             </div>
 
@@ -990,7 +990,7 @@ export default function CustomersPage() {
             {/* Debt & Payment Section */}
             <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-bold text-amber-800">حساب العميل</h3>
+                <h3 className="text-sm font-bold text-amber-800">{t("ui.customerAccount")}</h3>
                 <div className="flex gap-2">
                   {canRecordPayment && (
                     <button onClick={() => openPaymentModal(selected)} className="inline-flex items-center gap-1 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-green-700">
@@ -1012,21 +1012,21 @@ export default function CustomersPage() {
               {canViewDebts && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-3">
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
-                  <span className="block text-xs text-gray-500">الدين الكلي</span>
-                  <span className="mt-1 block text-lg font-bold text-slate-800">{safeNum(selected.totalDebt).toLocaleString("ar-EG")} ج.م</span>
+                  <span className="block text-xs text-gray-500">{t("ui.totalDebt")}</span>
+                  <span className="mt-1 block text-lg font-bold text-slate-800">{t("ui.p1Egp_2", { p1: safeNum(selected.totalDebt).toLocaleString("ar-EG") })}</span>
                 </div>
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
                   <span className="block text-xs text-gray-500">{safeNum(selected.remainingDebt) < 0 ? t("customers.underAccount") : "المتبقي"}</span>
                   <span className={`mt-1 block text-lg font-bold ${safeNum(selected.remainingDebt) > 0 ? "text-red-600" : "text-green-600"}`}>
-                    {(safeNum(selected.remainingDebt) < 0 ? Math.abs(safeNum(selected.remainingDebt)) : safeNum(selected.remainingDebt)).toLocaleString("ar-EG")} ج.م
+                    {(safeNum(selected.remainingDebt) < 0 ? Math.abs(safeNum(selected.remainingDebt)) : safeNum(selected.remainingDebt)).toLocaleString("ar-EG")} {t("ui.egp")}
                   </span>
                 </div>
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
-                  <span className="block text-xs text-gray-500">آخر دفعة</span>
+                  <span className="block text-xs text-gray-500">{t("ui.lastPayment")}</span>
                   {selected.payments?.[0] ? (
                     <div className="mt-1">
                       <span className="block text-lg font-bold text-emerald-700">
-                        {selected.payments[0].amount.toLocaleString("ar-EG")} ج.م
+                        {t("ui.p1Egp_2", { p1: selected.payments[0].amount.toLocaleString("ar-EG") })}
                       </span>
                       <span className="text-xs text-gray-500 font-medium" dir="ltr">
                         {dateOnly(selected.payments[0].paymentDate)}
@@ -1043,7 +1043,7 @@ export default function CustomersPage() {
               {selected.remainingDebt > 0 && selected.totalDebt > 0 && (
                 <div className="mb-3">
                   <div className="flex justify-between text-xs text-gray-500 mb-1">
-                    <span>تم السداد</span>
+                    <span>{t("ui.settled_2")}</span>
                     <span>{Math.round(((selected.totalDebt - selected.remainingDebt) / selected.totalDebt) * 100)}%</span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-gray-200">
@@ -1060,7 +1060,7 @@ export default function CustomersPage() {
                       return (
                         <div key={p.id} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs border border-amber-100">
                           <span className="shrink-0 whitespace-nowrap text-gray-600">{date(p.paymentDate)}</span>
-                          <span className="shrink-0 whitespace-nowrap font-bold text-green-700">+{p.amount.toLocaleString("ar-EG")} ج.م</span>
+                          <span className="shrink-0 whitespace-nowrap font-bold text-green-700">{t("ui.p1Egp_3", { p1: p.amount.toLocaleString("ar-EG") })}</span>
                           {p.company && <span className="hidden max-w-[100px] truncate text-blue-600 sm:inline">{p.company.nameAr || p.company.name}</span>}
                           {p.notes && <span className="min-w-0 flex-1 truncate text-gray-400" title={p.notes}>{p.notes}</span>}
                           {locked && (
@@ -1096,12 +1096,12 @@ export default function CustomersPage() {
               )}
               {selected.remainingDebt === 0 && selected.totalDebt > 0 && (
                 <div className="rounded-lg bg-green-100 p-2 text-center text-sm font-semibold text-green-700">
-                  تم السداد بالكامل
+                  {t("ui.paidInFull_3")}
                 </div>
               )}
               {selected.remainingDebt < 0 && (
                 <div className="rounded-lg bg-emerald-100 p-2 text-center text-sm font-semibold text-emerald-700">
-                  {t("customers.creditAvailable")}: {Math.abs(selected.remainingDebt).toLocaleString("ar-EG")} ج.م — {t("customers.creditHint")}
+                  {t("ui.p1P2EgpP3", { p1: t("customers.creditAvailable"), p2: Math.abs(selected.remainingDebt).toLocaleString("ar-EG"), p3: t("customers.creditHint") })}
                 </div>
               )}
             </div>
@@ -1272,8 +1272,8 @@ export default function CustomersPage() {
             value={typeFilter}
             onChange={(v) => { setTypeFilter(v); setPage(1); }}
             options={[
-              { value: "INDIVIDUAL", label: TYPE_LABELS.INDIVIDUAL },
-              { value: "COMPANY", label: TYPE_LABELS.COMPANY },
+              { value: "INDIVIDUAL", label: TYPE_LABELS(t).INDIVIDUAL },
+              { value: "COMPANY", label: TYPE_LABELS(t).COMPANY },
             ]}
             allLabel={`${t("customers.typeFilter")} — ${t("common.all")}`}
             className="md:w-44"
@@ -1317,11 +1317,11 @@ export default function CustomersPage() {
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.engineer")}</th>
                   {canViewDebts && (
                     <>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الدين الكلي</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.totalDebt")}</th>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي</th>
                     </>
                   )}
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">آخر دفعة</th>
+                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.lastPayment")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                 </tr>
               </thead>
@@ -1349,7 +1349,7 @@ export default function CustomersPage() {
                     </td>
                     <td className="px-4 py-3 text-sm">{customer.engineer?.name ? (<span className="inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">{customer.engineer.name}</span>) : (<span className="text-gray-400">—</span>)}</td>
                     {canViewDebts && (
-                    <td className="px-4 py-3 text-sm font-medium">{safeNum(customer.totalDebt) > 0 ? `${safeNum(customer.totalDebt).toLocaleString("ar-EG")} ج.م` : "—"}</td>
+                    <td className="px-4 py-3 text-sm font-medium">{safeNum(customer.totalDebt) > 0 ? t("ui.p1Egp", { p1: safeNum(customer.totalDebt).toLocaleString("ar-EG") }) : "—"}</td>
                     )}
                     {canViewDebts && (
                     <td className="px-4 py-3 text-sm">
@@ -1362,14 +1362,14 @@ export default function CustomersPage() {
                         return (
                           <span
                             className={`inline-flex items-center gap-1.5 ${balance > 0 ? "font-semibold text-red-600" : "font-semibold text-green-600"}`}
-                            title={scoped ? `رصيد العميل في شركة «${companyName(companyTab)}»` : "إجمالي رصيد العميل في كل الشركات"}
+                            title={scoped ? t("ui.theCustomerSBalanceIn", { p1: companyName(companyTab) }) : t("ui.theCustomerSTotalBalance")}
                           >
                             {balance > 0 ? (
-                              <>{balance.toLocaleString("ar-EG")} ج.م</>
+                              <>{t("ui.p1Egp_2", { p1: balance.toLocaleString("ar-EG") })}</>
                             ) : (
                               <>
                                 <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">{t("customers.underAccount")}</span>
-                                {Math.abs(balance).toLocaleString("ar-EG")} ج.م
+                                {t("ui.p1Egp_2", { p1: Math.abs(balance).toLocaleString("ar-EG") })}
                               </>
                             )}
                           </span>
@@ -1398,7 +1398,7 @@ export default function CustomersPage() {
                         </button>
                         {canShareStatement && (
                           <button onClick={() => openStatement(customer)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.openStatement")}>
-                            كشف حساب
+                            {t("ui.statement")}
                           </button>
                         )}
                         <button onClick={() => openDetails(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100">
@@ -1461,28 +1461,28 @@ export default function CustomersPage() {
           )}
           {paymentCustomer && safeNum(paymentCustomer.totalDebt) > 0 && (
             <div className="rounded-lg bg-gray-50 p-3 text-sm">
-              <div className="flex justify-between"><span className="text-gray-500">الدين الكلي:</span><span className="font-medium">{safeNum(paymentCustomer.totalDebt).toLocaleString("ar-EG")} ج.م</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">{t("ui.totalDebt_2")}</span><span className="font-medium">{t("ui.p1Egp_2", { p1: safeNum(paymentCustomer.totalDebt).toLocaleString("ar-EG") })}</span></div>
               <div className="flex justify-between">
-                <span className="text-gray-500">{safeNum(paymentCustomer.remainingDebt) < 0 ? t("customers.underAccount") : "المتبقي:"}</span>
+                <span className="text-gray-500">{safeNum(paymentCustomer.remainingDebt) < 0 ? t("customers.underAccount") : t("ui.remaining")}</span>
                 <span className={`font-bold ${safeNum(paymentCustomer.remainingDebt) > 0 ? "text-red-600" : "text-green-600"}`}>
-                  {(safeNum(paymentCustomer.remainingDebt) < 0 ? Math.abs(safeNum(paymentCustomer.remainingDebt)) : safeNum(paymentCustomer.remainingDebt)).toLocaleString("ar-EG")} ج.م
+                  {(safeNum(paymentCustomer.remainingDebt) < 0 ? Math.abs(safeNum(paymentCustomer.remainingDebt)) : safeNum(paymentCustomer.remainingDebt)).toLocaleString("ar-EG")} {t("ui.egp")}
                 </span>
               </div>
             </div>
           )}
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">الشركة</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.company_3")}</label>
             <select value={paymentCompanyId} onChange={(e) => setPaymentCompanyId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">اختر الشركة</option>
+              <option value="">{t("ui.chooseTheCompany_3")}</option>
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">الخزينة اللي هتستلم المبلغ *</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.theTreasuryThatWillReceive")}</label>
             <select value={paymentTreasuryId} onChange={(e) => { setPaymentTreasuryId(e.target.value); setPaymentError(""); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">اختر الخزينة</option>
+              <option value="">{t("ui.chooseTheTreasury_2")}</option>
               {treasuryOptions
                 .filter((tr) => !paymentCompanyId || tr.companyId === paymentCompanyId || tr.companyId === null)
                 .map((tr) => (
@@ -1491,16 +1491,16 @@ export default function CustomersPage() {
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">طريقة الدفع *</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.paymentMethod_2")}</label>
             <select value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value); setPaymentError(""); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="">اختر طريقة الدفع</option>
-              <option value="كاش">كاش</option>
-              <option value="تحويل بنكي">تحويل بنكي</option>
-              <option value="شيك">شيك</option>
+              <option value="">{t("ui.chooseThePaymentMethod")}</option>
+              <option value="كاش">{t("ui.cash_4")}</option>
+              <option value="تحويل بنكي">{t("ui.bankTransfer")}</option>
+              <option value="شيك">{t("ui.cheque")}</option>
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">المبلغ *</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.amount_3")}</label>
             <input type="number" min="0.01" step="0.01" value={paymentAmount} onChange={(e) => { setPaymentAmount(e.target.value); setPaymentError(""); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="0.00" required aria-invalid={Boolean(paymentError)} />
             {paymentError && <p className="text-xs text-red-600" role="alert">{paymentError}</p>}
             {paymentCustomer && paymentAmount && (
@@ -1508,27 +1508,27 @@ export default function CustomersPage() {
                 const remainingBefore = paymentCustomer.remainingDebt + (editingPayment ? Number(editingPayment.amount) || 0 : 0);
                 const after = remainingBefore - parseFloat(paymentAmount || "0");
                 if (after > 0) {
-                  return <p className="text-xs text-gray-500">المتبقي بعد الدفع: {after.toLocaleString("ar-EG")} ج.م</p>;
+                  return <p className="text-xs text-gray-500">{t("ui.remainingAfterThePaymentP1", { p1: after.toLocaleString("ar-EG") })}</p>;
                 }
                 if (after < 0) {
                   return (
                     <p className="rounded-lg bg-emerald-50 px-2 py-1.5 text-xs font-semibold text-emerald-700">
-                      {t("customers.creditHint")}: {Math.abs(after).toLocaleString("ar-EG")} ج.م
+                      {t("ui.p1P2Egp_4", { p1: t("customers.creditHint"), p2: Math.abs(after).toLocaleString("ar-EG") })}
                     </p>
                   );
                 }
-                return <p className="text-xs text-green-600">تم تسديد كامل المديونية</p>;
+                return <p className="text-xs text-green-600">{t("ui.theWholeDebtWasSettled")}</p>;
               })()
             )}
             {paymentCustomer && <p className="text-xs text-gray-400">{t("customers.paymentExcessHint")}</p>}
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">تاريخ الدفع</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.paymentDate_2")}</label>
             <input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">ملاحظات</label>
-            <input type="text" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="اختياري" />
+            <label className="block text-sm font-medium text-slate-700">{t("ui.notes")}</label>
+            <input type="text" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder={t("ui.optional")} />
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -1556,17 +1556,17 @@ export default function CustomersPage() {
 
       <GuardedDeleteDialog
         open={Boolean(deletePaymentTarget)}
-        title={`حذف دفعة ${deletePaymentTarget ? `بمبلغ ${formatNumberAr(deletePaymentTarget.payment.amount)} ج.م` : ""}`}
+        title={t("ui.deletePaymentP1", { p1: deletePaymentTarget ? t("ui.forP1Egp", { p1: formatNumberAr(deletePaymentTarget.payment.amount) }) : "" })}
         subject={deletePaymentTarget ? `${deletePaymentTarget.customer.name} — ${new Date(deletePaymentTarget.payment.paymentDate).toLocaleDateString("en-GB")}` : undefined}
         consequences={[
-          "الدفعة هتتشال من سجل دفعات العميل.",
-          "المبلغ هيرجع على رصيد العميل، يعني الدين هيزيد بنفس القيمة من تاني.",
-          "لو الدفعة كانت متسجلة في الخزينة، هيتعمل سند عكسي بنفس المبلغ ويرجع رصيد الخزينة زي ما كان، وسبب الحذف هيتكتب على السند العكسي.",
-          "توزيع الدفعة على الفواتير المرتبطة بيها هيتراجع تلقائيًا.",
+          t("ui.thePaymentWillBeRemoved"),
+          t("ui.theAmountGoesBackOnto"),
+          t("ui.ifThePaymentWasRecorded"),
+          t("ui.theAllocationOfThePayment"),
         ]}
-        confirmLabel="تأكيد حذف الدفعة"
-        busyLabel="جارٍ الحذف…"
-        placeholder="اكتب سبب حذف الدفعة…"
+        confirmLabel={t("ui.confirmDeletingThePayment")}
+        busyLabel={t("ui.deleting")}
+        placeholder={t("ui.writeTheReasonForDeleting_2")}
         busy={deletePaymentBusy}
         error={deletePaymentError}
         onCancel={() => {
