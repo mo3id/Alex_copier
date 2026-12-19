@@ -253,6 +253,152 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         ],
       },
       {
+        id: "inventory-settings",
+        category: "المشتريات والمخزون",
+        title: "إعدادات المخزون — طريقة التقييم والتنبيهات",
+        summary:
+          "هنا تُضبط قواعد المخزون: طريقة التقييم، وسماح البيع بالسالب، وحدود التنبيه. تغيير هذه القواعد يغيّر أرقام المخزون في التقارير، فتُضبط مرة وتُراجع عند الحاجة فقط.",
+        screens: ["إعدادات المخزون", "المخزون"],
+        steps: [
+          "افتح «إعدادات المخزون» واختار الشركة.",
+          "اضبط سماح البيع بدون رصيد حسب سياستك.",
+          "حدّد طريقة التقييم المعتمدة.",
+          "احفظ ثم راجع تقرير المخزون للتأكد من الأثر.",
+        ],
+        effects: [
+          "السماح بالبيع بالسالب يجعل رصيد الصنف يظهر سالباً بدل رفض البيع.",
+          "تغيير طريقة التقييم يغيّر قيمة المخزون في التقارير اللاحقة.",
+        ],
+        note: "لا تُغيّر الإعدادات في منتصف الشهر: قارن التقارير قبل وبعد.",
+      },
+      {
+        id: "workshop-daily",
+        category: "الصيانة",
+        title: "يومية الورشة — عمل اليوم",
+        summary:
+          "يومية الورشة بتسجل شغل كل يوم: مين اشتغل على إيه وكم استغرق. هي سجل تشغيلي للورشة، وتقريرها بيوريك أين الوقت بيضيع.",
+        screens: ["يومية الورشة"],
+        steps: [
+          "افتح «يومية الورشة» واضغط «إضافة يومية».",
+          "اختار التاريخ والفني والجهاز أو الطلب.",
+          "اكتب العمل اللي تم والملاحظات.",
+          "راجع اليومية آخر اليوم قبل إغلاقه.",
+        ],
+        effects: [
+          "اليومية بتظهر في تقرير الورشة وتُستخدم في متابعة الإنتاجية.",
+          "ربط اليومية بطلب خدمة بيفضل ظاهر في الطلب.",
+        ],
+      },
+      {
+        id: "hr-dashboard",
+        category: "الموارد البشرية",
+        title: "لوحة الموارد البشرية — نظرة الشهر",
+        summary:
+          "اللوحة بتجمع أرقام الشهر في مكان واحد: الموظفون النشطون، الحضور، الإجازات، وآخر كشف رواتب. هي نقطة البداية قبل فتح الكشوف، لأنها بتوريك إن كان في شيء ناقص.",
+        screens: ["لوحة الموارد البشرية"],
+        steps: [
+          "افتح «لوحة الموارد البشرية» واختار الشهر.",
+          "راجع عدد الموظفين النشطين والحضور.",
+          "لو في كشف غير محسوب، افتح «كشوف الرواتب» وابدأ الاحتساب.",
+          "راجع الإجازات المعلقة قبل إغلاق الشهر.",
+        ],
+        effects: [
+          "الأرقام هنا مجمّعة من نفس مصادر الشاشات التفصيلية.",
+          "أي نقص هنا معناه نقص في الشاشة التفصيلية المقابلة.",
+        ],
+      },
+      {
+        id: "hr-departments",
+        category: "الموارد البشرية",
+        title: "الأقسام والمسميات — الهيكل التنظيمي",
+        summary:
+          "الأقسام والمسميات هي هيكل الشركة: كل موظف له قسم ومسمى. الهيكل بيفيد في كشف خاص بقسم معيّن وفي تقارير الموارد البشرية.",
+        screens: ["الأقسام والمسميات", "الموظفون"],
+        steps: [
+          "افتح «الأقسام والمسميات» واضغط «إضافة قسم» أو «إضافة مسمى».",
+          "اكتب الكود والاسم بالعربي والإنجليزي.",
+          "اربط الموظفين بالأقسام من شاشة الموظفين.",
+          "راجع عدد الموظفين في كل قسم.",
+        ],
+        effects: [
+          "كشف الرواتب يقدر يتحسب لقسم كامل بدل موظف واحد.",
+          "حذف قسم مرتبط بموظفين مرفوض حتى يُنقلوا.",
+        ],
+      },
+      {
+        id: "treasury-payment",
+        category: "المالية والخزينة",
+        title: "صرف نقدية — الفلوس الخارجة",
+        summary:
+          "سند الصرف هو إثبات خروج فلوس من الخزينة. لازم يتحدد نوع الصرف: لمورد، لمصروف، لموظف، أو للمالك — لأن النوع هو اللي بيحدد الحساب والقيد.",
+        screens: ["الخزينة ← صرف نقدية", "الخزينة"],
+        steps: [
+          "افتح «الخزينة» واضغط «صرف نقدية».",
+          "اختار الخزينة والمبلغ والتاريخ ونوع الصرف.",
+          "اختار الطرف: المورد أو الموظف أو المصروف.",
+          "احفظ وراجع رصيد الخزينة.",
+        ],
+        effects: [
+          "رصيد الخزينة بيقل بالمبلغ فوراً.",
+          "لو الرصيد لا يكفي، النظام يحذّرك أن الرصيد هيبقى سالباً ويطلب سبباً — وده تحذير مش رفض.",
+        ],
+      },
+      {
+        id: "customer-tests",
+        category: "الصيانة",
+        title: "اختبارات العملاء — العدادات والنتيجة",
+        summary:
+          "الاختبار هو تسجيل حالة الماكينة عند العميل: العدادات، والإصلاح، وقطع الغيار المستخدمة. من الاختبار بتتحدّث عدادات الماكينة وبيتحدد شغل الصيانة اللي تم.",
+        screens: ["اختبارات العملاء", "الماكينات"],
+        steps: [
+          "افتح «اختبارات العملاء» واضغط «إضافة اختبار».",
+          "اختار العميل والماكينة واكتب العدادات.",
+          "سجّل الإصلاح وقطع الغيار المستخدمة.",
+          "احفظ وراجع عداد الماكينة في كارت الماكينة.",
+        ],
+        effects: [
+          "قراءة العداد في الاختبار بتحدّث عداد الماكينة.",
+          "قطعة الغيار المستخدمة بتخصم من المخزون.",
+        ],
+      },
+      {
+        id: "roles",
+        category: "الإدارة",
+        title: "الأدوار والصلاحيات — من يرى ماذا",
+        summary:
+          "كل دور بيحدد الصفحات والأزرار اللي صاحبه يقدر يستخدمها. الشاشة بتعرض المصفوفة كاملة، والتعديل بيسري فوراً على كل مستخدمي الدور — فالتغيير هنا خطير ويحتاج مراجعة.",
+        screens: ["الأدوار والصلاحيات", "المستخدمون"],
+        steps: [
+          "افتح «الأدوار والصلاحيات» واختار الدور.",
+          "فعّل أو عطّل الصفحات المطلوبة.",
+          "حدّد الأزرار داخل كل صفحة (عرض، إضافة، تعديل، حذف).",
+          "احفظ ثم اختبر بحساب من نفس الدور.",
+        ],
+        effects: [
+          "الحفظ بيسري على كل مستخدمي الدور فوراً.",
+          "الدور المحمي «المدير العام» لا يمكن تقييده.",
+        ],
+        note: "قبل أي تعديل: اعرف مين في هذا الدور — التغيير بيأثر عليهم كلهم مرة واحدة.",
+      },
+      {
+        id: "guides-page",
+        category: "الإدارة",
+        title: "الشروحات — كيف تستخدم النظام",
+        summary:
+          "هذه الصفحة نفسها: دليل عملي لكل عملية، من أين تبدأ وأين تظهر وما الذي تتأثر به. زر «شرح الصفحة» في أي شاشة يفتح شرحها من هنا، فالمصدر واحد ولا يتعارض.",
+        screens: ["الشروحات", "كل صفحة ← شرح الصفحة"],
+        steps: [
+          "افتح «الشروحات» وابحث باسم العملية أو بالكلمة المفتاحية.",
+          "اختار التصنيف (مبيعات، خزينة، موارد بشرية...).",
+          "اقرأ «كيف تتعمل» ثم «أين تُسجَّل وما الذي تتأثر به».",
+          "ارجع للشاشة نفسها واضغط «شرح الصفحة» للوصول السريع.",
+        ],
+        effects: [
+          "أي تحديث للشرح هنا بيظهر فوراً في زر «شرح الصفحة».",
+          "لا يوجد شرح مكرر في مكانين.",
+        ],
+      },
+      {
         id: "machines",
         category: "المبيعات والعملاء",
         title: "الماكينات — العدادات والملكية",
@@ -1693,6 +1839,152 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "A resolved report leaves New and stays in the record.",
           "Reopening returns it to the list when the problem comes back.",
+        ],
+      },
+      {
+        id: "inventory-settings",
+        category: "Purchases & inventory",
+        title: "Inventory settings — valuation and alerts",
+        summary:
+          "This is where stock rules live: the valuation method, whether selling below zero is allowed, and the alert thresholds. Changing them changes stock numbers in reports, so set them once and revisit only when needed.",
+        screens: ["Inventory settings", "Inventory"],
+        steps: [
+          "Open Inventory settings and pick the company.",
+          "Set whether selling without stock is allowed, per your policy.",
+          "Choose the valuation method.",
+          "Save, then check the inventory report for the effect.",
+        ],
+        effects: [
+          "Allowing negative sales makes the item balance go negative instead of refusing the sale.",
+          "Changing the valuation method changes stock value in later reports.",
+        ],
+        note: "Do not change settings mid-month: compare the reports before and after.",
+      },
+      {
+        id: "workshop-daily",
+        category: "Maintenance",
+        title: "Workshop daily — the day's work",
+        summary:
+          "The workshop daily records each day's work: who worked on what and for how long. It is an operations record, and its report shows where the time goes.",
+        screens: ["Workshop daily"],
+        steps: [
+          "Open Workshop daily and press Add.",
+          "Pick the date, the technician and the machine or request.",
+          "Write the work done and any notes.",
+          "Review the day before closing it.",
+        ],
+        effects: [
+          "The entry appears in the workshop report and feeds productivity tracking.",
+          "Linking it to a service request keeps it visible on that request.",
+        ],
+      },
+      {
+        id: "hr-dashboard",
+        category: "HR",
+        title: "HR dashboard — the month at a glance",
+        summary:
+          "The dashboard gathers the month's numbers: active employees, attendance, leaves and the latest payroll sheet. It is where you start before opening the sheets, because it shows what is missing.",
+        screens: ["HR dashboard"],
+        steps: [
+          "Open the HR dashboard and pick the month.",
+          "Check active employees and attendance.",
+          "If a sheet is not calculated, open Payroll and start it.",
+          "Review pending leaves before closing the month.",
+        ],
+        effects: [
+          "These numbers are gathered from the same sources as the detail screens.",
+          "A gap here means a gap in the matching detail screen.",
+        ],
+      },
+      {
+        id: "hr-departments",
+        category: "HR",
+        title: "Departments and titles — the structure",
+        summary:
+          "Departments and job titles are the company structure: every employee belongs to a department with a title. The structure is what allows a payroll sheet for a whole department and makes HR reports readable.",
+        screens: ["Departments and titles", "Employees"],
+        steps: [
+          "Open Departments and titles and press Add department or Add title.",
+          "Enter the code and the Arabic and English names.",
+          "Assign employees to departments from the employees screen.",
+          "Check the headcount per department.",
+        ],
+        effects: [
+          "A payroll sheet can be calculated for a department instead of one employee.",
+          "Deleting a department that still has employees is refused until they move.",
+        ],
+      },
+      {
+        id: "treasury-payment",
+        category: "Finance & treasury",
+        title: "Cash payment — money going out",
+        summary:
+          "A payment voucher proves money left the treasury. Its type must be set: supplier, expense, employee or owner, because the type decides the account and the entry.",
+        screens: ["Treasury → cash payment", "Treasury"],
+        steps: [
+          "Open Treasury and press Cash payment.",
+          "Pick the treasury, the amount, the date and the payment type.",
+          "Pick the party: supplier, employee or expense.",
+          "Save, then check the treasury balance.",
+        ],
+        effects: [
+          "The treasury balance drops by the amount immediately.",
+          "If the balance is short, the system warns that it will go negative and asks for a reason; that is a warning, not a refusal.",
+        ],
+      },
+      {
+        id: "customer-tests",
+        category: "Maintenance",
+        title: "Customer tests — counters and outcome",
+        summary:
+          "A test records the machine's state at the customer: counters, the repair and the parts used. It is where the machine counters are updated and where the maintenance work is captured.",
+        screens: ["Customer tests", "Machines"],
+        steps: [
+          "Open Customer tests and press Add test.",
+          "Pick the customer and machine and enter the counters.",
+          "Record the repair and the parts used.",
+          "Save, then check the machine counter on the machine card.",
+        ],
+        effects: [
+          "The counter in the test updates the machine counter.",
+          "A part used is deducted from stock.",
+        ],
+      },
+      {
+        id: "roles",
+        category: "Administration",
+        title: "Roles and permissions — who sees what",
+        summary:
+          "A role decides the pages and buttons its holder can use. The screen shows the whole matrix, and a change applies to every user of that role at once, which makes it a serious screen that needs review.",
+        screens: ["Roles and permissions", "Users"],
+        steps: [
+          "Open Roles and permissions and pick the role.",
+          "Turn the pages on or off.",
+          "Set the buttons inside each page: view, add, edit, delete.",
+          "Save, then test with an account that holds the role.",
+        ],
+        effects: [
+          "Saving applies to every user of the role immediately.",
+          "The protected general-manager role cannot be restricted.",
+        ],
+        note: "Before editing, know who holds the role: the change hits all of them at once.",
+      },
+      {
+        id: "guides-page",
+        category: "Administration",
+        title: "Guides — how to use the system",
+        summary:
+          "This page is the manual: every operation, where it starts, where it shows and what it affects. The «شرح الصفحة» button on any screen opens that screen's explanation from here, so there is one source and no drift.",
+        screens: ["Guides", "Any page → page help"],
+        steps: [
+          "Open Guides and search by operation or keyword.",
+          "Pick a category (sales, treasury, HR...).",
+          "Read the steps, then what it records and affects.",
+          "Back on the screen, press «شرح الصفحة» for the same text.",
+        ],
+        effects: [
+          "An edit here shows in the page-help popup immediately.",
+          "No explanation exists twice.",
         ],
       },
       {

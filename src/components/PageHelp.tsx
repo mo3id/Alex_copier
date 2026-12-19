@@ -45,6 +45,14 @@ const PAGE_GUIDES: Record<string, string> = {
   "/workshop": "workshop",
   "/treasury/receipt": "treasury-receipt",
   "/error-reports": "error-reports",
+  "/inventory/settings": "inventory-settings",
+  "/workshop-daily": "workshop-daily",
+  "/hr": "hr-dashboard",
+  "/hr/departments": "hr-departments",
+  "/treasury/payment": "treasury-payment",
+  "/tests": "customer-tests",
+  "/settings/roles": "roles",
+  "/guides": "guides-page",
 };
 
 export default function PageHelp() {
