@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, Fragment } from "react";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import { useToast } from "@/components/UIProvider";
 import PrinterLoader from "@/components/PrinterLoader";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -310,34 +310,34 @@ const STATUS_BADGE: Record<string, string> = {
   POSTPONED: "bg-amber-100 text-amber-700",
 };
 
-const statusBadge = (status: string) => {
+const statusBadge = (status: string, t: TFn) => {
   const s = (status || "").toUpperCase();
   const cls = STATUS_BADGE[s] ?? "bg-gray-100 text-gray-600";
   const labels: Record<string, string> = {
-    INITIAL: "أولي",
-    VERIFIED: "تم التحقق",
-    PAID: "مدفوع",
-    PENDING: "معلق",
-    OVERDUE: "متأخر",
-    DRAFT: "مسودة",
-    CONFIRMED: "مؤكد",
-    RECEIVED: "تم الاستلام",
-    CANCELLED: "ملغي",
-    PARTIAL: "جزئي",
-    CREDIT: "أجل",
-    INSTALLMENT: "أجل",
-    CASH: "كاش",
-    MIXED: "أجل",
-    APPROVED: "معتمد",
-    DEDUCTING: "جارٍ الخصم",
-    COMPLETED: "مكتمل",
-    REJECTED: "مرفوض",
-    LOCKED: "مقفل",
-    CALCULATED: "محسوب",
-    DISBURSED: "تم الصرف",
-    ACTIVE: "نشط",
-    PAUSED: "موقوف",
-    POSTPONED: "مؤجل",
+    INITIAL: t("ui.initial"),
+    VERIFIED: t("ui.verified"),
+    PAID: t("ui.paid_2"),
+    PENDING: t("ui.pending_2"),
+    OVERDUE: t("ui.overdue"),
+    DRAFT: t("ui.draft"),
+    CONFIRMED: t("ui.confirmed"),
+    RECEIVED: t("ui.received"),
+    CANCELLED: t("ui.cancelled_3"),
+    PARTIAL: t("ui.partial"),
+    CREDIT: t("ui.credit_2"),
+    INSTALLMENT: t("ui.credit_2"),
+    CASH: t("ui.cash_4"),
+    MIXED: t("ui.credit_2"),
+    APPROVED: t("ui.approved_2"),
+    DEDUCTING: t("ui.beingDeducted_2"),
+    COMPLETED: t("ui.completed"),
+    REJECTED: t("ui.rejected"),
+    LOCKED: t("ui.locked"),
+    CALCULATED: t("ui.calculated"),
+    DISBURSED: t("ui.disbursed"),
+    ACTIVE: t("ui.active"),
+    PAUSED: t("ui.paused"),
+    POSTPONED: t("ui.postponed"),
   };
   return (
     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
@@ -397,7 +397,7 @@ export default function CompanyReportPage() {
       })
       .then((data) => setReport(data))
       .catch(() => {
-        toastError("حدث خطأ أثناء تحميل التقرير");
+        toastError(t("ui.anErrorOccurredWhileLoading_2"));
         setReport(null);
       })
       .finally(() => setLoading(false));
@@ -511,13 +511,13 @@ export default function CompanyReportPage() {
         tx.employee?.fullNameAr ||
         tx.employee?.fullName ||
         tx.investor?.name ||
-        (tx.contract ? `عقد ${tx.contract.contractNumber}` : "");
+        (tx.contract ? t("ui.contractP1", { p1: tx.contract.contractNumber }) : "");
       rows.push({
         id: `treasury-${tx.id}`,
         kind: "TREASURY",
         direction: tx.direction,
         date: tx.transactionDate,
-        label: tx.direction === "IN" ? "إذن استلام خزينة" : "إذن صرف خزينة",
+        label: tx.direction === "IN" ? t("ui.treasuryReceiptVoucher") : t("ui.treasuryPaymentVoucher"),
         detail: [tx.voucherNumber, party, tx.description].filter(Boolean).join(" — "),
         amount: tx.amount || 0,
       });
@@ -557,9 +557,9 @@ export default function CompanyReportPage() {
             <div>
               <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
               <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
-                {report?.company?.nameAr || report?.company?.name || "التقرير المالي"}
+                {report?.company?.nameAr || report?.company?.name || t("ui.financialReport")}
               </h1>
-              <p className="text-sm text-gray-500">التقرير المالي — {from} إلى {to}</p>
+              <p className="text-sm text-gray-500">{t("ui.financialReportP1ToP2", { p1: from, p2: to })}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -569,14 +569,14 @@ export default function CompanyReportPage() {
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
             >
               <Printer size={16} />
-              طباعة
+              {t("ui.print")}
             </button>
           </div>
         </div>
 
         <div className="no-print flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">من تاريخ</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.fromDate")}</label>
             <input
               type="date"
               value={from}
@@ -585,7 +585,7 @@ export default function CompanyReportPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">إلى تاريخ</label>
+            <label className="block text-sm font-medium text-slate-700">{t("ui.toDate")}</label>
             <input
               type="date"
               value={to}
@@ -598,14 +598,14 @@ export default function CompanyReportPage() {
             disabled={loading}
             className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {loading ? "جاري التحميل..." : "عرض التقرير"}
+            {loading ? t("ui.loading") : t("ui.showTheReport")}
           </button>
         </div>
 
         {loading ? (
           <div role="tablist" aria-busy="true" className="no-print flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
             {[0, 1, 2].map((i) => <span key={i} className="h-10 flex-1 animate-pulse rounded-xl bg-slate-100" />)}
-            <span className="sr-only">جاري التحميل...</span>
+            <span className="sr-only">{t("ui.loading")}</span>
           </div>
         ) : (
           <div className="no-print flex gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist">
@@ -629,7 +629,7 @@ export default function CompanyReportPage() {
 
         {loading ? (
           <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <PrinterLoader size="md" label="جاري تحميل التقرير..." />
+            <PrinterLoader size="md" label={t("ui.loadingTheReport")} />
           </div>
         ) : report ? (
           activeTab === "ledger" ? (
@@ -642,21 +642,21 @@ export default function CompanyReportPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-r-4 border-green-500">
                 <div className="flex items-center gap-2">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-100 text-green-600">💰</div>
-                  <p className="text-sm text-gray-500">اجمالي المبيعات</p>
+                  <p className="text-sm text-gray-500">{t("ui.totalSales")}</p>
                 </div>
                 <p className="mt-2 text-2xl font-bold text-green-600">{moneyFormatter.format(salesTotal)}</p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-r-4 border-blue-500">
                 <div className="flex items-center gap-2">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600">📦</div>
-                  <p className="text-sm text-gray-500">اجمالي المشتريات</p>
+                  <p className="text-sm text-gray-500">{t("ui.totalPurchases")}</p>
                 </div>
                 <p className="mt-2 text-2xl font-bold text-blue-600">{moneyFormatter.format(purchasesTotal)}</p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-r-4 border-orange-500">
                 <div className="flex items-center gap-2">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-100 text-orange-600">📋</div>
-                  <p className="text-sm text-gray-500">المصروفات</p>
+                  <p className="text-sm text-gray-500">{t("ui.expenses_2")}</p>
                 </div>
                 <p className="mt-2 text-2xl font-bold text-orange-600">{moneyFormatter.format(expensesTotal)}</p>
               </div>
@@ -665,7 +665,7 @@ export default function CompanyReportPage() {
                   <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${report.netProfit >= 0 ? "bg-green-100 text-green-600" : "bg-red-100 text-red-600"}`}>
                     {report.netProfit >= 0 ? "📈" : "📉"}
                   </div>
-                  <p className="text-sm text-gray-500">صافي الربح / الخسارة</p>
+                  <p className="text-sm text-gray-500">{t("ui.netProfitLoss")}</p>
                 </div>
                 <p className={`mt-2 text-2xl font-bold ${report.netProfit >= 0 ? "text-green-600" : "text-red-600"}`}>
                   {moneyFormatter.format(report.netProfit)}
@@ -676,38 +676,38 @@ export default function CompanyReportPage() {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 print-break">
               <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="border-b border-slate-200 bg-slate-50 px-5 py-3">
-                  <h2 className="text-lg font-bold text-slate-900">قائمة الدخل</h2>
+                  <h2 className="text-lg font-bold text-slate-900">{t("ui.incomeStatement")}</h2>
                 </div>
                 <table className="w-full">
                   <tbody>
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-3 text-sm text-gray-600">إيرادات المبيعات</td>
+                      <td className="px-5 py-3 text-sm text-gray-600">{t("ui.salesRevenue")}</td>
                       <td className="px-5 py-3 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.incomeStatement.salesRevenue)}</td>
                     </tr>
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-3 text-sm text-gray-600">تكلفة المشتريات</td>
+                      <td className="px-5 py-3 text-sm text-gray-600">{t("ui.costOfPurchases")}</td>
                       <td className="px-5 py-3 text-sm font-bold text-blue-700 text-end">{moneyFormatter.format(-report.incomeStatement.purchasesCost)}</td>
                     </tr>
                     {report.incomeStatement.purchaseShippingCost > 0 && (
                       <tr className="border-b border-gray-100">
-                        <td className="px-5 py-3 text-sm text-gray-600">شحن المشتريات (ضمن تكلفة البضاعة)</td>
+                        <td className="px-5 py-3 text-sm text-gray-600">{t("ui.purchaseShippingInsideTheCost")}</td>
                         <td className="px-5 py-3 text-sm font-bold text-blue-700 text-end">{moneyFormatter.format(-report.incomeStatement.purchaseShippingCost)}</td>
                       </tr>
                     )}
                     {report.incomeStatement.salesReturns > 0 && (
                       <tr className="border-b border-gray-100">
-                        <td className="px-5 py-3 text-sm text-gray-600">مرتجعات المبيعات</td>
+                        <td className="px-5 py-3 text-sm text-gray-600">{t("ui.salesReturns")}</td>
                         <td className="px-5 py-3 text-sm font-bold text-red-700 text-end">{moneyFormatter.format(-report.incomeStatement.salesReturns)}</td>
                       </tr>
                     )}
                     {report.incomeStatement.settlementsCollected !== 0 && (
                       <tr className="border-b border-gray-100">
-                        <td className="px-5 py-3 text-sm text-gray-600">التسويات (صافي)</td>
+                        <td className="px-5 py-3 text-sm text-gray-600">{t("ui.settlementsNet")}</td>
                         <td className={`px-5 py-3 text-sm font-bold text-end ${report.incomeStatement.settlementsCollected >= 0 ? "text-green-700" : "text-red-600"}`}>{moneyFormatter.format(report.incomeStatement.settlementsCollected)}</td>
                       </tr>
                     )}
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-3 text-sm text-gray-600">المصروفات</td>
+                      <td className="px-5 py-3 text-sm text-gray-600">{t("ui.expenses_2")}</td>
                       <td className="px-5 py-3 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-report.incomeStatement.expenses)}</td>
                     </tr>
                     {report.incomeStatement.payrollCost > 0 && (
@@ -717,7 +717,7 @@ export default function CompanyReportPage() {
                       </tr>
                     )}
                     <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold">
-                      <td className="px-5 py-3 text-sm">صافي الربح / الخسارة</td>
+                      <td className="px-5 py-3 text-sm">{t("ui.netProfitLoss")}</td>
                       <td className={`px-5 py-3 text-sm text-end ${report.incomeStatement.netProfit >= 0 ? "text-green-700" : "text-red-600"}`}>
                         {moneyFormatter.format(report.incomeStatement.netProfit)}
                       </td>
@@ -728,40 +728,40 @@ export default function CompanyReportPage() {
 
               <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="border-b border-slate-200 bg-slate-50 px-5 py-3">
-                  <h2 className="text-lg font-bold text-slate-900">الموقف النقدي</h2>
+                  <h2 className="text-lg font-bold text-slate-900">{t("ui.cashPosition")}</h2>
                 </div>
-                <p className="px-5 pt-3 text-xs font-semibold tracking-wide text-gray-400">التدفقات النقدية الداخلة</p>
+                <p className="px-5 pt-3 text-xs font-semibold tracking-wide text-gray-400">{t("ui.cashInflows")}</p>
                 <table className="w-full">
                   <tbody>
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-2 text-sm text-gray-600">مدفوعات العملاء (تحصيلات معتمدة)</td>
+                      <td className="px-5 py-2 text-sm text-gray-600">{t("ui.customerPaymentsApprovedCollections")}</td>
                       <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.settlementsVerified)}</td>
                     </tr>
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-2 text-sm text-gray-600">نقد من المبيعات</td>
+                      <td className="px-5 py-2 text-sm text-gray-600">{t("ui.cashFromSales")}</td>
                       <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.cashFromSales)}</td>
                     </tr>
                     {(report.cashPosition.treasuryReceipts ?? 0) > 0 && (
                       <tr className="border-b border-gray-100">
-                        <td className="px-5 py-2 text-sm text-gray-600">متحصلات خزينة أخرى (عقود/عملاء/أخرى)</td>
+                        <td className="px-5 py-2 text-sm text-gray-600">{t("ui.otherTreasuryReceiptsContractsCustomers")}</td>
                         <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.treasuryReceipts ?? 0)}</td>
                       </tr>
                     )}
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-2 text-sm font-semibold text-gray-700">اجمالي الداخل</td>
+                      <td className="px-5 py-2 text-sm font-semibold text-gray-700">{t("ui.total_4")}</td>
                       <td className="px-5 py-2 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.cashPosition.cashIn)}</td>
                     </tr>
                   </tbody>
                 </table>
-                <p className="px-5 pt-4 text-xs font-semibold tracking-wide text-gray-400">التدفقات النقدية الخارجة</p>
+                <p className="px-5 pt-4 text-xs font-semibold tracking-wide text-gray-400">{t("ui.cashOutflows")}</p>
                 <table className="w-full">
                   <tbody>
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-2 text-sm text-gray-600">المصروفات النقدية</td>
+                      <td className="px-5 py-2 text-sm text-gray-600">{t("ui.cashExpenses")}</td>
                       <td className="px-5 py-2 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-report.cashPosition.expenses)}</td>
                     </tr>
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-2 text-sm text-gray-600">المشتريات النقدية (مستلمة)</td>
+                      <td className="px-5 py-2 text-sm text-gray-600">{t("ui.cashPurchasesReceived")}</td>
                       <td className="px-5 py-2 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-report.cashPosition.cashForPurchases)}</td>
                     </tr>
                     {report.cashPosition.salariesPaid > 0 && (
@@ -784,18 +784,18 @@ export default function CompanyReportPage() {
                     )}
                     {(report.cashPosition.treasuryPayments ?? 0) > 0 && (
                       <tr className="border-b border-gray-100">
-                        <td className="px-5 py-2 text-sm text-gray-600">صرف خزينة (موردون / عملاء / مستثمرون / رواتب)</td>
+                        <td className="px-5 py-2 text-sm text-gray-600">{t("ui.treasuryPaymentsSuppliersCustomersInvestors")}</td>
                         <td className="px-5 py-2 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-(report.cashPosition.treasuryPayments ?? 0))}</td>
                       </tr>
                     )}
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-2 text-sm font-semibold text-gray-700">اجمالي الخارج</td>
+                      <td className="px-5 py-2 text-sm font-semibold text-gray-700">{t("ui.totalOut")}</td>
                       <td className="px-5 py-2 text-sm font-bold text-orange-700 text-end">{moneyFormatter.format(-report.cashPosition.cashOut)}</td>
                     </tr>
                   </tbody>
                 </table>
                 <div className="flex items-center justify-between border-t-2 border-slate-300 bg-slate-50 px-5 py-3">
-                  <span className="text-sm font-bold">صافي التدفق النقدي</span>
+                  <span className="text-sm font-bold">{t("ui.netCashFlow")}</span>
                   <span className={`text-sm font-bold ${report.cashPosition.netCash >= 0 ? "text-green-700" : "text-red-600"}`}>
                     {moneyFormatter.format(report.cashPosition.netCash)}
                   </span>
@@ -806,16 +806,16 @@ export default function CompanyReportPage() {
             {report.customerDebt && report.customerDebt.total > 0 && (
               <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="border-b border-slate-200 bg-slate-50 px-5 py-3 flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-slate-900">المبالغ المستحقة من العملاء</h2>
+                  <h2 className="text-lg font-bold text-slate-900">{t("ui.amountsDueFromCustomers")}</h2>
                   <span className="text-sm font-bold text-amber-600">{moneyFormatter.format(report.customerDebt.total)}</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[500px]">
                     <thead>
                       <tr className="bg-slate-50">
-                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">العميل</th>
-                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الهاتف</th>
-                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المبلغ المستحق</th>
+                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.customer_2")}</th>
+                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.phone")}</th>
+                        <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.amountDue")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -828,7 +828,7 @@ export default function CompanyReportPage() {
                       ))}
                     </tbody>
                     <tfoot>
-                      <SubtotalRow label="اجمالي المستحق من العملاء" value={report.customerDebt.total} colSpan={2} color="text-amber-600" />
+                      <SubtotalRow label={t("ui.totalDueFromCustomers")} value={report.customerDebt.total} colSpan={2} color="text-amber-600" />
                     </tfoot>
                   </table>
                 </div>
@@ -837,18 +837,18 @@ export default function CompanyReportPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-200 px-5 py-3">
-                <h2 className="text-lg font-bold text-slate-900">المبيعات</h2>
+                <h2 className="text-lg font-bold text-slate-900">{t("ui.sales")}</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px]">
                   <thead>
                     <tr className="bg-slate-50">
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">التاريخ</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">رقم الطلب</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">العميل</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">طريقة الدفع</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الاجمالي</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">حالة الدفع</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.date")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.orderNumber")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.customer_2")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.paymentMethod")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.total_5")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.paymentStatus_2")}</th>
                       <th className="px-4 py-3"></th>
                     </tr>
                   </thead>
@@ -865,9 +865,9 @@ export default function CompanyReportPage() {
                             <td className="px-4 py-3 text-sm"><DateTimeCell value={row.orderDate || row.createdAt} /></td>
                             <td className="px-4 py-3 text-sm font-medium">{row.id.slice(0, 8)}</td>
                             <td className="px-4 py-3 text-sm">{row.customer?.name || "—"}</td>
-                            <td className="px-4 py-3 text-sm">{statusBadge(row.paymentMethod)}</td>
+                            <td className="px-4 py-3 text-sm">{statusBadge(row.paymentMethod, t)}</td>
                             <td className="px-4 py-3 text-sm font-bold text-green-700">{moneyFormatter.format(row.total)}</td>
-                            <td className="px-4 py-3 text-sm">{statusBadge(row.paymentStatus)}</td>
+                            <td className="px-4 py-3 text-sm">{statusBadge(row.paymentStatus, t)}</td>
                             <td className="px-4 py-3 text-sm">
                               {items.length > 0 && (
                                 <span className="text-slate-400">{expanded ? "▲" : "▼"}</span>
@@ -880,10 +880,10 @@ export default function CompanyReportPage() {
                                 <table className="w-full min-w-[500px]">
                                   <thead>
                                     <tr>
-                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">المنتج</th>
-                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">الكمية</th>
-                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">سعر الوحدة</th>
-                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">الاجمالي</th>
+                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">{t("ui.product")}</th>
+                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">{t("ui.quantity")}</th>
+                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">{t("ui.unitPrice")}</th>
+                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">{t("ui.total_5")}</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -905,13 +905,13 @@ export default function CompanyReportPage() {
                     })}
                     {salesOrders.length === 0 && (
                       <tr>
-                        <td colSpan={7} className="px-4 py-8 text-center text-gray-400">لا توجد بيانات</td>
+                        <td colSpan={7} className="px-4 py-8 text-center text-gray-400">{t("ui.noData")}</td>
                       </tr>
                     )}
                   </tbody>
                   {salesOrders.length > 0 && (
                     <tfoot>
-                      <SubtotalRow label="اجمالي المبيعات" value={salesTotal} colSpan={6} color="text-green-700" />
+                      <SubtotalRow label={t("ui.totalSales")} value={salesTotal} colSpan={6} color="text-green-700" />
                     </tfoot>
                   )}
                 </table>
@@ -920,16 +920,16 @@ export default function CompanyReportPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-200 px-5 py-3">
-                <h2 className="text-lg font-bold text-slate-900">المشتريات</h2>
+                <h2 className="text-lg font-bold text-slate-900">{t("ui.purchases")}</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[600px]">
                   <thead>
                     <tr className="bg-slate-50">
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">التاريخ</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">رقم الطلب</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المورد</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الاجمالي</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.date")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.orderNumber")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.supplier_2")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.total_5")}</th>
                       <th className="px-4 py-3"></th>
                     </tr>
                   </thead>
@@ -959,10 +959,10 @@ export default function CompanyReportPage() {
                                 <table className="w-full min-w-[500px]">
                                   <thead>
                                     <tr>
-                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">المنتج</th>
-                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">الكمية</th>
-                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">سعر الوحدة</th>
-                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">الاجمالي</th>
+                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">{t("ui.product")}</th>
+                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">{t("ui.quantity")}</th>
+                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">{t("ui.unitPrice")}</th>
+                                      <th className="px-3 py-1.5 text-start text-xs font-medium text-gray-400">{t("ui.total_5")}</th>
                                     </tr>
                                   </thead>
                                   <tbody>
@@ -984,13 +984,13 @@ export default function CompanyReportPage() {
                     })}
                     {purchaseOrders.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">لا توجد بيانات</td>
+                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">{t("ui.noData")}</td>
                       </tr>
                     )}
                   </tbody>
                   {purchaseOrders.length > 0 && (
                     <tfoot>
-                       <SubtotalRow label="اجمالي المشتريات" value={purchasesTotal} colSpan={4} color="text-blue-700" />
+                       <SubtotalRow label={t("ui.totalPurchases")} value={purchasesTotal} colSpan={4} color="text-blue-700" />
                     </tfoot>
                   )}
                 </table>
@@ -999,16 +999,16 @@ export default function CompanyReportPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-200 px-5 py-3">
-                <h2 className="text-lg font-bold text-slate-900">المصروفات</h2>
+                <h2 className="text-lg font-bold text-slate-900">{t("ui.expenses_2")}</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[500px]">
                   <thead>
                     <tr className="bg-slate-50">
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">التاريخ</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الفئة</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الوصف</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المبلغ</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.date")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.category")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.description_3")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.amount")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1022,13 +1022,13 @@ export default function CompanyReportPage() {
                     ))}
                     {expenseItems.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="px-4 py-8 text-center text-gray-400">لا توجد بيانات</td>
+                        <td colSpan={4} className="px-4 py-8 text-center text-gray-400">{t("ui.noData")}</td>
                       </tr>
                     )}
                   </tbody>
                    {expenseItems.length > 0 && (
                     <tfoot>
-                      <SubtotalRow label="اجمالي المصروفات" value={expensesTotal} colSpan={3} color="text-orange-700" />
+                      <SubtotalRow label={t("ui.totalExpenses")} value={expensesTotal} colSpan={3} color="text-orange-700" />
                     </tfoot>
                   )}
                 </table>
@@ -1037,17 +1037,17 @@ export default function CompanyReportPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-200 px-5 py-3">
-                <h2 className="text-lg font-bold text-slate-900">التسويات</h2>
+                <h2 className="text-lg font-bold text-slate-900">{t("ui.settlements")}</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[550px]">
                   <thead>
                     <tr className="bg-slate-50">
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">التاريخ</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">رقم التسوية</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المبلغ</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">محصلها</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الحالة</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.date")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.settlementNumber")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.amount")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.collected")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.status")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1057,18 +1057,18 @@ export default function CompanyReportPage() {
                         <td className="px-4 py-3 text-sm font-medium">{row.id.slice(0, 8)}</td>
                         <td className={`px-4 py-3 text-sm font-bold ${row.direction === "SUBTRACTION" ? "text-red-600" : "text-purple-700"}`}>{row.direction === "SUBTRACTION" ? "−" : "+"}{moneyFormatter.format(row.amount)}</td>
                         <td className="px-4 py-3 text-sm">{row.collector?.name || "—"}</td>
-                        <td className="px-4 py-3 text-sm">{statusBadge(row.status)}</td>
+                        <td className="px-4 py-3 text-sm">{statusBadge(row.status, t)}</td>
                       </tr>
                     ))}
                     {settlementItems.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">لا توجد بيانات</td>
+                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">{t("ui.noData")}</td>
                       </tr>
                     )}
                   </tbody>
                   {settlementItems.length > 0 && (
                     <tfoot>
-                      <SubtotalRow label="اجمالي التسويات" value={settlementsTotal} colSpan={3} color="text-purple-700" />
+                      <SubtotalRow label={t("ui.totalSettlements")} value={settlementsTotal} colSpan={3} color="text-purple-700" />
                     </tfoot>
                   )}
                 </table>
@@ -1077,17 +1077,17 @@ export default function CompanyReportPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="border-b border-slate-200 px-5 py-3">
-                <h2 className="text-lg font-bold text-slate-900">المرتجعات</h2>
+                <h2 className="text-lg font-bold text-slate-900">{t("ui.returns")}</h2>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[600px]">
                   <thead>
                     <tr className="bg-slate-50">
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">التاريخ</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">النوع</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الطرف الآخر</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الاجمالي</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">السبب</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.date")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.type")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.counterparty")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.total_5")}</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.reason_2")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1096,9 +1096,9 @@ export default function CompanyReportPage() {
                         <td className="px-4 py-3 text-sm"><DateTimeCell value={row.createdAt} /></td>
                         <td className="px-4 py-3 text-sm">
                           {row.type === "PURCHASE_RETURN" ? (
-                            <span className="inline-flex rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">مرتجع مشتريات</span>
+                            <span className="inline-flex rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">{t("ui.purchaseReturn")}</span>
                           ) : (
-                            <span className="inline-flex rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">مرتجع مبيعات</span>
+                            <span className="inline-flex rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-700">{t("ui.salesReturn")}</span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-sm">{row.customer?.name || row.supplier?.name || "—"}</td>
@@ -1108,13 +1108,13 @@ export default function CompanyReportPage() {
                     ))}
                     {returnItems.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">لا توجد بيانات</td>
+                        <td colSpan={5} className="px-4 py-8 text-center text-gray-400">{t("ui.noData")}</td>
                       </tr>
                     )}
                   </tbody>
                   {returnItems.length > 0 && (
                     <tfoot>
-                      <SubtotalRow label="اجمالي المرتجعات" value={returnsTotal} colSpan={4} color="text-red-700" />
+                      <SubtotalRow label={t("ui.totalReturns")} value={returnsTotal} colSpan={4} color="text-red-700" />
                     </tfoot>
                   )}
                 </table>
@@ -1124,7 +1124,7 @@ export default function CompanyReportPage() {
           )
         ) : (
           <div className="flex min-h-[200px] items-center justify-center rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <p className="text-gray-400">لا توجد بيانات</p>
+            <p className="text-gray-400">{t("ui.noData")}</p>
           </div>
         )}
       </div>
@@ -1215,14 +1215,14 @@ function LedgerTable({ ledger, t }: { ledger: LedgerEntry[]; t: (key: string) =>
               })}
               {ledger.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-gray-400">لا توجد بيانات</td>
+                  <td colSpan={5} className="px-4 py-8 text-center text-gray-400">{t("ui.noData")}</td>
                 </tr>
               )}
             </tbody>
             {ledger.length > 0 && (
               <tfoot>
                 <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold">
-                  <td colSpan={3} className="px-4 py-3 text-sm text-start">الإجمالي</td>
+                  <td colSpan={3} className="px-4 py-3 text-sm text-start">{t("ui.total_3")}</td>
                   <td className="px-4 py-3 text-sm text-end text-green-700">{moneyFormatter.format(totalIn)}</td>
                   <td className="px-4 py-3 text-sm text-end text-red-700">{moneyFormatter.format(totalOut)}</td>
                 </tr>
@@ -1419,7 +1419,7 @@ function HrSection({ report, t }: { report: ReportData; t: (key: string) => stri
                 {hr.advances.items.map((row) => (
                   <tr key={row.id} className="border-t border-gray-100 hover:bg-slate-50/60">
                     <td className="px-4 py-3 text-sm font-medium">{row.employeeName}</td>
-                    <td className="px-4 py-3 text-sm">{statusBadge(row.status)}</td>
+                    <td className="px-4 py-3 text-sm">{statusBadge(row.status, t)}</td>
                     <td className="px-4 py-3 text-sm">
                       {row.disbursedAt ? (
                         <DateTimeCell value={row.disbursedAt} />
@@ -1468,7 +1468,7 @@ function HrSection({ report, t }: { report: ReportData; t: (key: string) => stri
                 {hr.loans.items.map((row) => (
                   <tr key={row.id} className="border-t border-gray-100 hover:bg-slate-50/60">
                     <td className="px-4 py-3 text-sm font-medium">{row.employeeName}</td>
-                    <td className="px-4 py-3 text-sm">{statusBadge(row.status)}</td>
+                    <td className="px-4 py-3 text-sm">{statusBadge(row.status, t)}</td>
                     <td className="px-4 py-3 text-sm">
                       {row.disbursedAt ? (
                         <DateTimeCell value={row.disbursedAt} />

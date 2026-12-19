@@ -196,7 +196,7 @@ export default function CashPositionPage() {
                       <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700">{tr.code}</span>
                     </div>
                     <div className="mt-1 text-xs text-slate-500">
-                      {tr.company?.nameAr || tr.company?.name || "لكل الشركات"}
+                      {tr.company?.nameAr || tr.company?.name || t("ui.forAllCompanies_2")}
                     </div>
                     <div className={`mt-2 text-lg font-bold ${tr.currentBalance >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
                       {moneyFormatter(tr.currentBalance, locale)}

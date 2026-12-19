@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatNumberAr } from "@/lib/format-number";
+import { useI18n } from "@/i18n/context";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
 interface JournalLine { debit: number; credit: number; account: { code: string; name: string } }
@@ -21,6 +22,7 @@ interface TrialRow {
 }
 
 export default function JournalPage() {
+  const { t } = useI18n();
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [tab, setTab] = useState<"journal" | "trial">("journal");
@@ -43,7 +45,7 @@ export default function JournalPage() {
         setCompanies(list);
         if (list.length > 0) setCompanyId(list[0].id);
       })
-      .catch(() => setError("تعذر تحميل الشركات."));
+      .catch(() => setError(t("ui.couldNotLoadTheCompanies")));
   }, []);
 
   const load = useCallback(async () => {
@@ -54,14 +56,14 @@ export default function JournalPage() {
       if (tab === "journal") {
         const res = await fetch(`/api/accounting/journal?companyId=${companyId}&page=${page}`, { cache: "no-store" });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "تعذر تحميل القيود.");
+        if (!res.ok) throw new Error(data.error || t("ui.couldNotLoadTheEntries"));
         setEntries(data.entries || []);
         setPages(data.pages || 1);
         setTotal(data.total || 0);
       } else {
         const res = await fetch(`/api/accounting/trial-balance?companyId=${companyId}`, { cache: "no-store" });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "تعذر تحميل ميزان المراجعة.");
+        if (!res.ok) throw new Error(data.error || t("ui.couldNotLoadTheTrial"));
         setRows(data.rows || []);
         setTotals({
           debit: data.totalDebit || 0,
@@ -71,7 +73,7 @@ export default function JournalPage() {
         });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "حدث خطأ.");
+      setError(e instanceof Error ? e.message : t("ui.anErrorOccurred"));
     } finally {
       setLoading(false);
     }
@@ -82,7 +84,7 @@ export default function JournalPage() {
   return (
     <div className="p-6 space-y-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800">دفتر اليومية وميزان المراجعة</h1>
+        <h1 className="text-xl font-bold text-slate-800">{t("ui.journalAndTrialBalance")}</h1>
         <div className="flex items-center gap-2">
           <select
             value={companyId}
@@ -97,11 +99,11 @@ export default function JournalPage() {
             <button
               onClick={() => { setTab("journal"); setPage(1); }}
               className={`px-3 py-2 ${tab === "journal" ? "bg-slate-800 text-white" : "bg-white text-slate-700"}`}
-            >القيود</button>
+            >{t("ui.entries")}</button>
             <button
               onClick={() => setTab("trial")}
               className={`px-3 py-2 ${tab === "trial" ? "bg-slate-800 text-white" : "bg-white text-slate-700"}`}
-            >ميزان المراجعة</button>
+            >{t("ui.trialBalance")}</button>
           </div>
         </div>
       </div>
@@ -110,8 +112,8 @@ export default function JournalPage() {
 
       {tab === "journal" && (
         <div className="space-y-3">
-          <p className="text-xs text-slate-500">{total} قيد — صفحة {page} من {pages}</p>
-          {loading && <p className="text-sm text-slate-500">جارٍ التحميل…</p>}
+          <p className="text-xs text-slate-500">{t("ui.p1EntriesPageP2Of", { p1: total, p2: page, p3: pages })}</p>
+          {loading && <p className="text-sm text-slate-500">{t("ui.loading_2")}</p>}
           {entries.map((entry) => (
             <div key={entry.id} className="rounded-xl border bg-white p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
@@ -125,9 +127,9 @@ export default function JournalPage() {
               <table className="w-full mt-2 text-sm">
                 <thead>
                   <tr className="text-slate-500 text-xs">
-                    <th className="text-right font-medium">الحساب</th>
-                    <th className="text-left font-medium">مدين</th>
-                    <th className="text-left font-medium">دائن</th>
+                    <th className="text-right font-medium">{t("ui.account")}</th>
+                    <th className="text-left font-medium">{t("ui.debit")}</th>
+                    <th className="text-left font-medium">{t("ui.credit_3")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,7 +141,7 @@ export default function JournalPage() {
                     </tr>
                   ))}
                   <tr className="border-t font-semibold">
-                    <td className="py-1 text-right">الإجمالي</td>
+                    <td className="py-1 text-right">{t("ui.total_3")}</td>
                     <td className="py-1 text-left tabular-nums">{formatNumberAr(entry.totalDebit)}</td>
                     <td className="py-1 text-left tabular-nums">{formatNumberAr(entry.totalCredit)}</td>
                   </tr>
@@ -152,12 +154,12 @@ export default function JournalPage() {
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
-            >السابق</button>
+            >{t("ui.previous")}</button>
             <button
               disabled={page >= pages}
               onClick={() => setPage((p) => Math.min(pages, p + 1))}
               className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
-            >التالي</button>
+            >{t("ui.next")}</button>
           </div>
         </div>
       )}
@@ -166,18 +168,18 @@ export default function JournalPage() {
         <div className="space-y-3">
           <div className={`rounded-lg border p-3 text-sm ${totals.balanced ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>
             {totals.balanced
-              ? `الميزان متوازن: مدين ${formatNumberAr(totals.debit)} = دائن ${formatNumberAr(totals.credit)}`
-              : `الميزان غير متوازن بفرق ${formatNumberAr(totals.difference)}`}
+              ? t("ui.theBalanceIsEvenDebit", { p1: formatNumberAr(totals.debit), p2: formatNumberAr(totals.credit) })
+              : t("ui.theBalanceIsNotEven", { p1: formatNumberAr(totals.difference) })}
           </div>
           <div className="overflow-x-auto rounded-xl border bg-white">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-slate-600 text-xs">
                 <tr>
-                  <th className="p-2 text-right font-medium">الكود</th>
-                  <th className="p-2 text-right font-medium">الحساب</th>
-                  <th className="p-2 text-left font-medium">مدين</th>
-                  <th className="p-2 text-left font-medium">دائن</th>
-                  <th className="p-2 text-left font-medium">الرصيد</th>
+                  <th className="p-2 text-right font-medium">{t("ui.code")}</th>
+                  <th className="p-2 text-right font-medium">{t("ui.account")}</th>
+                  <th className="p-2 text-left font-medium">{t("ui.debit")}</th>
+                  <th className="p-2 text-left font-medium">{t("ui.credit_3")}</th>
+                  <th className="p-2 text-left font-medium">{t("ui.balance")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -191,7 +193,7 @@ export default function JournalPage() {
                   </tr>
                 ))}
                 <tr className="border-t font-semibold bg-slate-50">
-                  <td className="p-2" colSpan={2}>الإجمالي</td>
+                  <td className="p-2" colSpan={2}>{t("ui.total_3")}</td>
                   <td className="p-2 text-left tabular-nums">{formatNumberAr(totals.debit)}</td>
                   <td className="p-2 text-left tabular-nums">{formatNumberAr(totals.credit)}</td>
                   <td className="p-2" />

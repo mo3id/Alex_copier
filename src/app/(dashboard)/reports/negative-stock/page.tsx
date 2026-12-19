@@ -67,9 +67,9 @@ export default function NegativeStockReportPage() {
         align: "end",
         render: (r) =>
           r.shortageValue > 0 ? (
-            `${numberFormatter(r.shortageValue, locale)} ج.م`
+            t("ui.p1Egp", { p1: numberFormatter(r.shortageValue, locale) })
           ) : (
-            <span className="text-amber-700" title="لا يوجد سعر شراء مسجل لهذا الصنف">0 ج.م ⚠ بدون سعر شراء</span>
+            <span className="text-amber-700" title={t("ui.noPurchasePriceIsRecorded")}>{t("ui.0EgpNoPurchasePrice")}</span>
           ),
         exportValue: (r) => r.shortageValue,
       },
@@ -82,7 +82,7 @@ export default function NegativeStockReportPage() {
       { label: t("reports.negativeStockShortage"), value: numberFormatter(rows.length, locale), accent: "bg-rose-50 text-rose-700" },
       {
         label: t("reports.negativeStockValue"),
-        value: `${numberFormatter(rows.reduce((sum, r) => sum + r.shortageValue, 0), locale)} ج.م`,
+        value: t("ui.p1Egp", { p1: numberFormatter(rows.reduce((sum, r) => sum + r.shortageValue, 0), locale) }),
         accent: "bg-amber-50 text-amber-700",
       },
     ],
