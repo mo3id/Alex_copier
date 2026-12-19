@@ -2100,6 +2100,7 @@ model Department {
   updatedAt DateTime   @updatedAt
   Company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   Employees Employee[]
+  JobTitles JobTitle[]
 
   @@unique([companyId, code])
 }
@@ -2113,6 +2114,10 @@ model JobTitle {
   title     String
   titleAr   String?
   companyId String
+  /// The department this title belongs to. The dialog asked for it and the
+  /// answer had nowhere to go, so every title read as "general".
+  departmentId String?
+  Department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   Company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)

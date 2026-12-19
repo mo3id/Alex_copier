@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { canViewCompanyReport } from "@/lib/company-scope";
 
 async function PUT__raw(
   request: Request,
@@ -15,7 +16,7 @@ async function PUT__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const existing = await prisma.salesCategory.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.salesCategory.findUnique({ where: { id }, select: { id: true, companyId: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
 
     const body = await request.json();
@@ -24,9 +25,38 @@ async function PUT__raw(
       return NextResponse.json({ error: "اسم الفئة مطلوب" }, { status: 400 });
     }
 
+    // The edit dialog lets the company change, but this route only ever wrote
+    // the name: the company was dropped in silence and the edit looked like it
+    // did nothing at all. The company is now written too, after the same checks
+    // the create path makes.
+    let companyId = existing.companyId;
+    if (body.companyId !== undefined && String(body.companyId) !== existing.companyId) {
+      const targetCompanyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
+      if (!targetCompanyId) {
+        return NextResponse.json({ error: "الشركة مطلوبة", code: "VALIDATION_FAILED", field: "companyId" }, { status: 400 });
+      }
+      if (!canViewCompanyReport(actor, targetCompanyId)) {
+        return NextResponse.json({ error: "مش ممكن تنقل الفئة لشركة مش تابعة لك", code: "CROSS_COMPANY" }, { status: 403 });
+      }
+      const company = await prisma.company.findUnique({ where: { id: targetCompanyId }, select: { id: true } });
+      if (!company) {
+        return NextResponse.json({ error: "الشركة غير موجودة — اختر شركة من القائمة.", code: "COMPANY_NOT_FOUND", field: "companyId" }, { status: 400 });
+      }
+      companyId = targetCompanyId;
+    }
+
+    // Two categories with the same name in one company are the same category.
+    const duplicate = await prisma.salesCategory.findFirst({
+      where: { companyId, name, NOT: { id } },
+      select: { id: true },
+    });
+    if (duplicate) {
+      return NextResponse.json({ error: "فيه فئة بنفس الاسم في نفس الشركة", code: "DUPLICATE_CATEGORY" }, { status: 409 });
+    }
+
     const category = await prisma.salesCategory.update({
       where: { id },
-      data: { name },
+      data: { name, companyId },
       include: { company: { select: { id: true, name: true } } },
     });
     return NextResponse.json(category);
