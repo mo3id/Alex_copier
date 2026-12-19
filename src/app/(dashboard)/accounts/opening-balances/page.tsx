@@ -366,7 +366,7 @@ export default function OpeningBalancesPage() {
                   className="mb-2 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-sky-500 focus:outline-none sm:w-64"
                 />
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[480px] text-sm">
+                  <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 text-xs text-slate-500">
                         <th className="py-2 text-start font-medium">{customerNameHead}</th>
@@ -380,8 +380,10 @@ export default function OpeningBalancesPage() {
                         .filter((customer) => customer.name.toLowerCase().includes(customerQuery.trim().toLowerCase()))
                         .map((customer) => (
                           <tr key={customer.id} className="border-b border-slate-100">
-                            <td className="py-2 pe-2 text-slate-700">{customer.name}</td>
-                            <td className="py-2 pe-2 tabular-nums text-slate-500" dir="ltr">
+                            <td className="max-w-[16rem] truncate py-2 pe-2 text-slate-700" title={customer.name}>
+                              {customer.name}
+                            </td>
+                            <td className="whitespace-nowrap py-2 pe-2 tabular-nums text-slate-500" dir="ltr">
                               {money(Number(customer.ledger ?? 0))}
                             </td>
                             <td className="py-2 pe-2">
