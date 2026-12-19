@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { archivedBecauseUsedMessage, supplierUsage } from "@/lib/record-usage";
 import { requireAuth, requireAction, requirePageAccess } from "@/lib/auth-helpers";
+import { canViewCompanyReport } from "@/lib/company-scope";
 import { traceError } from "@/lib/prisma-errors";
 
 async function GET__raw(
@@ -59,6 +60,13 @@ async function GET__raw(
 
     if (!supplier) {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    }
+
+    // A supplier belongs to one company. The list was scoped but this detail was
+    // not, so a company manager holding another company's supplier id could read
+    // its purchases, payments and vouchers.
+    if (!canViewCompanyReport(user, supplier.companyId)) {
+      return NextResponse.json({ error: "هذا المورد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     const reversedIds = new Set(
@@ -125,6 +133,14 @@ async function PUT__raw(
     const { id } = await params;
     const body = await request.json();
 
+    const before = await prisma.supplier.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!before) {
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (!canViewCompanyReport(actor, before.companyId)) {
+      return NextResponse.json({ error: "هذا المورد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
+
     const supplier = await prisma.supplier.update({
       where: { id },
       data: body,
@@ -157,11 +173,17 @@ async function DELETE__raw(
 
     const existing = await prisma.supplier.findUnique({
       where: { id },
-      select: { id: true, name: true },
+      select: { id: true, name: true, companyId: true },
     });
 
     if (!existing) {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    }
+
+    // Deleting crosses companies too: a company manager could delete another
+    // company's supplier by id, along with its purchase history.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "هذا المورد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     // Only references that still carry an effect block a hard delete. A fully
