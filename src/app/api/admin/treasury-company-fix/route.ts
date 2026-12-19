@@ -15,7 +15,7 @@ async function GET__raw() {
   if (!actor) return authFailure(actor);
 
   const rows = await prisma.treasuryTransaction.findMany({
-    where: { isDeleted: false, NOT: { companyId: null } },
+    where: { isDeleted: false },
     select: {
       id: true,
       companyId: true,
@@ -31,6 +31,7 @@ async function GET__raw() {
   const byId = new Map(treasuries.map((treasury) => [treasury.id, treasury]));
 
   const mismatched = rows
+    .filter((row) => Boolean(row.companyId))
     .map((row) => ({ ...row, treasury: byId.get(row.treasuryId) }))
     .filter((row) => row.treasury && row.treasury.companyId && row.treasury.companyId !== row.companyId);
 
