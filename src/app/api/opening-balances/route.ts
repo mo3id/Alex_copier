@@ -143,7 +143,30 @@ export async function POST(request: Request) {
         referenceId: companyId,
         lines,
       });
-      return { entryId, difference };
+
+      // The stock the books open with is also recorded as movements, one per
+      // product and warehouse, so a product's card and its movement history start
+      // from the same quantity. The inventory rows are the source: this writes
+      // the movement that was missing, it does not touch the quantity.
+      const stockRows = await tx.warehouseInventory.findMany({
+        where: { warehouse: { companyId } },
+        select: { warehouseId: true, productId: true, quantity: true },
+      });
+      const openingMovements = stockRows.filter((row) => Number(row.quantity) > 0);
+      if (openingMovements.length) {
+        await tx.stockMovement.createMany({
+          data: openingMovements.map((row) => ({
+            warehouseId: row.warehouseId,
+            productId: row.productId,
+            quantity: Number(row.quantity),
+            movementType: "OPENING_IN" as const,
+            referenceId: companyId,
+            notes: "رصيد افتتاحي",
+          })),
+        });
+      }
+
+      return { entryId, difference, openingMovements: openingMovements.length };
     }, { timeout: 30_000, maxWait: 15_000 });
 
     return NextResponse.json({ ok: true, ...result }, { status: 201 });

@@ -685,6 +685,10 @@ enum ReadingSource {
 }
 
 enum StockMovementType {
+  /// Opening stock recorded when a company's opening balances are posted, so a
+  /// product's movement history starts where its card starts instead of leaving
+  /// the opening quantity with no movement behind it.
+  OPENING_IN
   PURCHASE_IN
   INTER_COMPANY_IN
   INTER_COMPANY_OUT
