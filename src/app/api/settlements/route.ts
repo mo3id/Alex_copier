@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifySettlementPendingVerification } from "@/lib/notifications";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
@@ -97,6 +98,8 @@ async function POST__raw(request: Request) {
     // it is created. There is no verification stage to wait for and no second
     // user in the path. The difference between what was collected and what was
     // counted is the settlement difference, and that is what the entry carries.
+    claimAudit("Settlement");
+
     const settlement = await prisma.$transaction(async (tx) => {
       const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
       const created = await tx.settlement.create({
@@ -171,11 +174,15 @@ async function POST__raw(request: Request) {
             ],
       });
 
-      return tx.settlement.update({
+      const after = await tx.settlement.update({
         where: { id: created.id },
         data: { treasuryId },
         include: { company: true, customer: true, engineer: true, collector: true },
       });
+
+      await recordAudit(tx, { entity: "Settlement", entityId: created.id, action: "CREATE", after });
+
+      return after;
     }, { timeout: 30_000, maxWait: 15_000 });
 
     // Business event: finance must review every new field collection.

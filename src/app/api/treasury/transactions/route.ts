@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
   canActInTreasuryCompany,
@@ -515,8 +516,10 @@ async function POST__raw(request: Request) {
     }
 
     const created = await prisma.$transaction(
-      (tx) =>
-        postTreasuryTransaction(tx, {
+      async (tx) => {
+        // The voucher is logged inside the transaction that posts it.
+        claimAudit("TreasuryTransaction");
+        const row = await postTreasuryTransaction(tx, {
           companyId,
           treasuryId: body.treasuryId || null,
           // Which company the movement was for, on the shared treasury only.
@@ -549,7 +552,12 @@ async function POST__raw(request: Request) {
           allowNegativeOverride,
           confirmInsufficientBalance,
           insufficientBalanceReason,
-        }),
+        });
+
+        await recordAudit(tx, { entity: "TreasuryTransaction", entityId: row.id, action: "CREATE", after: row });
+
+        return row;
+      },
       { timeout: 20000 },
     );
 

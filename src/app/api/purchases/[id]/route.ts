@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { findOrCreateMainWarehouse, PurchaseStockReversalError, receivePurchaseIntoStock, reversePurchaseFromStock, syncPurchaseStockAfterEdit } from "@/lib/stock-movement-helper";
 import { normalizePurchaseItems } from "@/lib/purchase-items";
@@ -217,6 +218,8 @@ async function PUT__raw(
     const wasReceived = existing.status === "RECEIVED";
     const becomesReceived = nextStatus === "RECEIVED";
 
+    claimAudit("PurchaseOrder");
+
     const po = await prisma.$transaction(async (tx) => {
       const updated = await tx.purchaseOrder.update({
         where: { id },
@@ -347,10 +350,14 @@ async function PUT__raw(
         })),
       );
 
-      return tx.purchaseOrder.findUnique({
+      const after = await tx.purchaseOrder.findUnique({
         where: { id },
         include: { supplier: true, company: true, items: { include: { product: true } }, invoices: true },
       });
+
+      await recordAudit(tx, { entity: "PurchaseOrder", entityId: id, action: "UPDATE", before: existing, after });
+
+      return after;
     }, { maxWait: 10000, timeout: 60000 });
 
     const uniqueWarnings = [...new Set(warnings)];
@@ -387,6 +394,8 @@ async function DELETE__raw(
     const { id } = await params;
     const existing = await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, status: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    claimAudit("PurchaseOrder");
+
     await prisma.$transaction(async (tx) => {
       if (existing.status === "RECEIVED") {
         await reversePurchaseFromStock(tx, id);
@@ -395,6 +404,14 @@ async function DELETE__raw(
       await tx.supplierPayment.deleteMany({ where: { purchaseOrderId: id } });
       await reversePurchaseShipping(tx, id, actor.id, "حذف فاتورة الشراء");
       await deletePurchaseJournal(tx, id);
+
+      // Logged before the row goes, with the whole invoice as it was.
+      const before = await tx.purchaseOrder.findUnique({
+        where: { id },
+        include: { supplier: true, items: { include: { product: true } } },
+      });
+      await recordAudit(tx, { entity: "PurchaseOrder", entityId: id, action: "DELETE", before });
+
       await tx.purchaseOrder.delete({ where: { id } });
     }, { maxWait: 10000, timeout: 60000 });
     return NextResponse.json({ message: "تم الحذف" });

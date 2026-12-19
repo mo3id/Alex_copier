@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany } from "@/lib/company-scope";
 import {
@@ -209,7 +210,12 @@ async function DELETE__raw(
     // later rows. Give it the same budget as settlement unverify (also calls
     // softDeleteTreasuryTransaction). A timeout still rolls back the whole delete.
     const deleted = await prisma.$transaction(
-      (tx) => softDeleteTreasuryTransaction(tx, id, actor.id, reason),
+      async (tx) => {
+        claimAudit("TreasuryTransaction");
+        const result = await softDeleteTreasuryTransaction(tx, id, actor.id, reason);
+        await recordAudit(tx, { entity: "TreasuryTransaction", entityId: id, action: "DELETE", before: existing });
+        return result;
+      },
       { timeout: 30_000, maxWait: 10_000 },
     );
     return NextResponse.json({ ok: true, transaction: deleted });
