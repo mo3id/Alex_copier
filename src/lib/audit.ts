@@ -122,9 +122,12 @@ export async function auditEntryDeletion(
   });
   if (!entries.length) return;
   claimAudit("JournalEntry");
+  // The entries name their company; without it the log row could not be filtered.
+  const entryCompanyId = (entries.find((entry) => entry.companyId)?.companyId) ?? resolveAuditCompanyId(entries[0]);
   await recordAudit(tx, {
     entity: "JournalEntry",
     action: "DELETE",
+    companyId: entryCompanyId,
     before: {
       reason: label,
       entries: entries.map((entry) => ({
