@@ -182,6 +182,8 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
 
   const [formCompanyId, setFormCompanyId] = useState("");
   const [formTreasuryId, setFormTreasuryId] = useState("");
+  /** Which company the movement is for, on the shared treasury only. */
+  const [formBeneficiaryCompanyId, setFormBeneficiaryCompanyId] = useState("");
   const [formPartyType, setFormPartyType] = useState(isReceipt ? "CUSTOMER" : "SUPPLIER");
   const [formCustomerId, setFormCustomerId] = useState("");
   const [formSupplierId, setFormSupplierId] = useState("");
@@ -575,6 +577,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       const payload = {
         companyId: formCompanyId,
         treasuryId: formTreasuryId || undefined,
+        beneficiaryCompanyId: formBeneficiaryCompanyId || undefined,
         voucherType,
         partyType: formPartyType,
         customerId: formPartyType === "CUSTOMER" ? formCustomerId || undefined : undefined,
@@ -862,7 +865,12 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
               <label className="mb-1 block text-xs font-semibold text-slate-700">الخزينة *</label>
               <SearchableSelect
                 value={formTreasuryId}
-                onChange={setFormTreasuryId}
+                onChange={(value) => {
+                  setFormTreasuryId(value);
+                  // A beneficiary belongs to the shared treasury; carrying a
+                  // stale one onto a company treasury would be refused.
+                  setFormBeneficiaryCompanyId("");
+                }}
                 options={formCompanyTreasuries.map((tr) => ({
                   value: tr.id,
                   label: `${treasuryOptionLabel(tr)} (${moneyFormatter(tr.currentBalance, locale)})`,
@@ -872,6 +880,31 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 required
               />
             </div>
+
+            {/* The beneficiary only means anything on the shared treasury: on a
+                company's own treasury the company is already decided. */}
+            {selectedFormTreasury && selectedFormTreasury.companyId === null && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  الجهة المستفيدة (اختياري)
+                </label>
+                <select
+                  value={formBeneficiaryCompanyId}
+                  onChange={(e) => setFormBeneficiaryCompanyId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                >
+                  <option value="">للمجموعة عمومًا</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nameAr || c.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-slate-500">
+                  بتتسجل في تقرير الشركة دي، والرصيد بيفضل على الخزينة المشتركة.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Live Treasury Balance + Projected Balance */}

@@ -417,6 +417,10 @@ async function POST__raw(request: Request) {
         postTreasuryTransaction(tx, {
           companyId,
           treasuryId: body.treasuryId || null,
+          // Which company the movement was for, on the shared treasury only.
+          beneficiaryCompanyId: typeof body.beneficiaryCompanyId === "string" && body.beneficiaryCompanyId
+            ? body.beneficiaryCompanyId
+            : null,
           direction,
           voucherType,
           amount: Number(body.amount),

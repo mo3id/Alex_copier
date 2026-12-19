@@ -295,6 +295,11 @@ export async function undistributeCustomerPaymentFromOrders(
 export interface PostTreasuryTxInput {
   companyId: string;
   treasuryId?: string | null;
+  /**
+   * Which company a movement on the shared treasury was for. Reporting only:
+   * the cash and the balance stay on the shared treasury.
+   */
+  beneficiaryCompanyId?: string | null;
   direction: TreasuryTxDirection;
   voucherType: TreasuryVoucherType;
   amount: number;
@@ -386,6 +391,20 @@ export async function postTreasuryTransaction(
   // The company of a movement is the company of its treasury. Callers that pass
   // a different one are refused rather than silently corrected, so the screen
   // can tell the accountant which of the two is wrong.
+  // A movement on a company's treasury belongs to that company, so a
+  // beneficiary pointing somewhere else is refused rather than stored: it would
+  // read as spend for a company that never touched this money.
+  if (treasury.companyId !== null && input.beneficiaryCompanyId && input.beneficiaryCompanyId !== treasury.companyId) {
+    const [beneficiary, owner] = await Promise.all([
+      tx.company.findUnique({ where: { id: input.beneficiaryCompanyId }, select: { name: true } }),
+      tx.company.findUnique({ where: { id: treasury.companyId }, select: { name: true } }),
+    ]);
+    throw new TreasuryError(
+      `الخزينة «${treasury.name}» بتاعة «${owner?.name ?? treasury.companyId}»، والجهة المستفيدة «${beneficiary?.name ?? input.beneficiaryCompanyId}». الجهة المستفيدة بتتحدد على الخزينة المشتركة بس، أو تكون نفس شركة الخزينة.`,
+      "BENEFICIARY_MISMATCH",
+      400,
+    );
+  }
   if (treasury.companyId !== null && treasury.companyId !== input.companyId) {
     // Name both sides: "it does not belong to this company" left the accountant
     // guessing which of the two was wrong.
@@ -905,6 +924,7 @@ export async function postTreasuryTransaction(
       voucherNumber,
       companyId: input.companyId,
       treasuryId: treasury.id,
+      beneficiaryCompanyId: input.beneficiaryCompanyId ?? null,
       direction: input.direction,
       voucherType: input.voucherType,
       status,
