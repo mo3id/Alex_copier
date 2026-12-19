@@ -1788,8 +1788,8 @@ export default function ComprehensivePayrollPage() {
               { label: "إجمالي الكشوفات", value: formatNumberByLocale(runs.length, locale), icon: <Banknote size={18} />, tone: "sky" },
               { label: "المشمولون في آخر شهر", value: formatNumberByLocale(latestPeriodEmployeeCount(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale), icon: <Users size={18} />, tone: "green" },
               { label: "الموظفون النشطون", value: formatNumberByLocale(employees.filter((employee) => employee.status === "ACTIVE").length, locale), icon: <Users size={18} />, tone: "green" },
-              { label: "إجمالي الأجور المحتسبة", value: `${formatNumberByLocale(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY").reduce((sum, r) => sum + (r.totalGross || 0), 0), locale)} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
-              { label: "الصافي المحتسب (مصروف: " + formatNumberByLocale(sumDisbursedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale) + ")", value: `${formatNumberByLocale(sumCalculatedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale)} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
+              { label: "إجمالي الأجور المحتسبة (الكشوف الشهرية)", value: `${formatNumberByLocale(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY").reduce((sum, r) => sum + (r.totalGross || 0), 0), locale)} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
+              { label: "الصافي المحتسب للكشوف الشهرية (مصروف: " + formatNumberByLocale(sumDisbursedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale) + ")", value: `${formatNumberByLocale(sumCalculatedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale)} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
             ]}
           />
 
@@ -3233,6 +3233,7 @@ export default function ComprehensivePayrollPage() {
                 <thead className="bg-gray-100 text-gray-700 border-b">
                   <tr>
                     <th className="p-2 text-start">الموظف</th>
+                    <th className="p-2 text-start">الصافي</th>
                     <th className="p-2 text-start">الأساسي</th>
                     <th className="p-2 text-start">البدلات</th>
                     <th className="p-2 text-start">الإضافي</th>
@@ -3243,7 +3244,6 @@ export default function ComprehensivePayrollPage() {
                     <th className="p-2 text-start">مجدول للشهر القادم</th>
                     <th className="p-2 text-start">تأمين</th>
                     <th className="p-2 text-start">ضريبة</th>
-                    <th className="p-2 text-start">الصافي</th>
                     <th className="p-2 text-start">المتبقي سلف بعد الشهر</th>
                   </tr>
                 </thead>
@@ -3257,6 +3257,7 @@ export default function ComprehensivePayrollPage() {
                         {item.Employee?.fullNameAr || item.Employee?.fullName}
                         <span className="block text-[10px] text-gray-400">{item.Employee?.code}</span>
                       </td>
+                      <td className="p-2 font-black text-blue-700 text-sm">{fmt(item.netSalary)} ج.م</td>
                       <td className="p-2 font-medium">{fmt(item.basicSalary)}</td>
                       <td className="p-2 text-emerald-600">+{fmt(item.allowancesAmount)}</td>
                       <td className="p-2 text-emerald-600">+{fmt(item.overtimeAmount)}</td>
@@ -3267,7 +3268,6 @@ export default function ComprehensivePayrollPage() {
                       <td className="p-2 text-indigo-700 font-semibold">{fmt(nextMonth)}</td>
                       <td className="p-2 text-gray-600">-{fmt(item.employeeInsuranceAmount)}</td>
                       <td className="p-2 text-gray-600">-{fmt(item.taxAmount)}</td>
-                      <td className="p-2 font-black text-blue-700 text-sm">{fmt(item.netSalary)} ج.م</td>
                       <td className="p-2 font-semibold text-amber-700">{fmt(remaining)} ج.م</td>
                     </tr>
                     );
@@ -3295,6 +3295,7 @@ export default function ComprehensivePayrollPage() {
                     <tfoot className="bg-gray-100 border-t-2 border-gray-300 font-bold text-gray-800">
                       <tr>
                         <td className="p-2">الإجمالي ({formatNumberAr(selectedRunDetails.Items.length)})</td>
+                        <td className="p-2 text-blue-800">{fmt(sums.net)} ج.م</td>
                         <td className="p-2">{fmt(sums.basic)}</td>
                         <td className="p-2 text-emerald-700">+{fmt(sums.allowances)}</td>
                         <td className="p-2 text-emerald-700">+{fmt(sums.overtime)}</td>
@@ -3305,7 +3306,6 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-2 text-indigo-800">{fmt(sums.nextMonth)}</td>
                         <td className="p-2">-{fmt(sums.insurance)}</td>
                         <td className="p-2">-{fmt(sums.tax)}</td>
-                        <td className="p-2 text-blue-800">{fmt(sums.net)} ج.م</td>
                         <td className="p-2 text-amber-800">{fmt(sums.remaining)} ج.م</td>
                       </tr>
                     </tfoot>

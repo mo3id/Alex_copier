@@ -111,31 +111,43 @@ async function POST__raw(request: Request) {
     const companyId = resolveEmployeeCompanyId(actor, requestedCompanyId);
     const actorId = actor.id;
 
-    if (!companyId) {
-      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
-    }
+    // A group-level user (the general manager) has no company of his own, and
+    // the approve/lock/disburse actions name a run that already belongs to one.
+    // Requiring a company up front rejected those requests with a generic
+    // "بيانات ناقصة" and left the approve button doing nothing at all. Only the
+    // actions that actually work on a company demand one.
+    const requireCompany = () =>
+      companyId
+        ? null
+        : NextResponse.json({ error: "اختر الشركة اللي الكشف بتاعها قبل المتابعة", code: "COMPANY_REQUIRED" }, { status: 400 });
 
     // ─── OFF-CYCLE PREVIEW (read-only) ────────────
     if (action === "preview-off-cycle") {
+      const missingCompany = requireCompany();
+      if (missingCompany) return missingCompany;
       if (!month || !year) {
         return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       }
       return NextResponse.json(
-        await previewOffCycleRun({ companyId, month: Number(month), year: Number(year), scope: body.scope }),
+        await previewOffCycleRun({ companyId: companyId!, month: Number(month), year: Number(year), scope: body.scope }),
       );
     }
     if (action === "scope-departments") {
-      return NextResponse.json(await listPayrollScopeDepartments(companyId));
+      const missingCompany = requireCompany();
+      if (missingCompany) return missingCompany;
+      return NextResponse.json(await listPayrollScopeDepartments(companyId!));
     }
 
     // ─── CALCULATE ────────────────────────────────
     if (action === "calculate") {
+      const missingCompany = requireCompany();
+      if (missingCompany) return missingCompany;
       if (!month || !year) {
         return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
       }
 
       const payrollRun = await calculatePayrollRun({
-        companyId,
+        companyId: companyId!,
         month: Number(month),
         year: Number(year),
         actorId,

@@ -21,6 +21,8 @@ export async function postPayrollRunJournal(
     totalGross: number;
     totalAdvances: number;
     totalLoanInstallments: number;
+    /** What the accountant sees in the journal, e.g. «شهر 12/2026 — شركة ...». */
+    label?: string;
   },
 ): Promise<void> {
   const gross = Math.round(Number(run.totalGross) * 100) / 100;
@@ -74,13 +76,19 @@ export async function postPayrollRunJournal(
     { accountId: liability!.id, credit: payable > 0 ? payable : gross },
     ...(recovered > 0 && advances ? [{ accountId: advances.id, credit: recovered }] : []),
   ];
-  await postJournalEntry(tx, {
+  const entryId = await postJournalEntry(tx, {
     companyId: run.companyId,
     date: run.date,
-    description: `كشف رواتب — ${run.id}`,
+    description: `كشف رواتب — ${run.label ?? run.id}`,
     referenceType: PAYROLL_JE_REF,
     referenceId: run.id,
     lines,
+  });
+  // The run has to know its own entry: deleting or cancelling the run reads this
+  // link, and a null link used to leave the expense in the books.
+  await tx.payrollRun.update({
+    where: { id: run.id },
+    data: { journalEntryId: entryId },
   });
 }
 

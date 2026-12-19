@@ -240,7 +240,12 @@ export default function AuditLogPage() {
                           ) : (
                             row.entity
                           )}
-                          {row.entityId && <span className="ms-1 font-mono text-[10px] text-slate-400">{row.entityId.slice(0, 8)}</span>}
+                          {row.entityId && (
+                            <span className="ms-1 font-mono text-[10px] text-slate-400">
+                              <span className="text-slate-300"> · </span>
+                              {row.entityId.slice(0, 8)}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2 text-xs text-slate-600">
                           {row.screen ? <bdi dir="ltr">{row.screen}</bdi> : "—"}

@@ -33,9 +33,14 @@ export async function askOverdraftAcceptance(
   data: unknown,
 ): Promise<OverdraftAcceptance | null> {
   const message = (data as { error?: string } | null)?.error || "رصيد الخزينة لا يكفي لصرف المبلغ المطلوب.";
+  // A negative balance is allowed by design (cash can leave before it is
+  // recorded, and the dashboard flags it). So this is a warning that asks for a
+  // reason, not a refusal: the title used to read "الرصيد غير كافٍ", which the
+  // accountant read as "the system said no" while the button underneath let him
+  // continue. One behaviour, one message.
   const result = await askReason({
-    title: "الرصيد غير كافٍ",
-    message: `${message}\n\nاكتب سبب الصرف عشان يتسجل في سجل الاعتمادات. لو مش عايز تكمل، اضغط «إلغاء».`,
+    title: "تحذير: الرصيد هيبقى سالب",
+    message: `${message}\n\nده مش رفض — النظام بيسمح بالرصيد السالب، واللوحة بتنبه عليه. اكتب سبب الصرف عشان يتسجل في سجل الاعتمادات، أو اضغط «إلغاء».`,
     confirmLabel: "متابعة مع رصيد سالب",
     reasonLabel: "سبب الصرف مع رصيد غير كافٍ (مطلوب)",
     reasonPlaceholder: "مثال: صرف مرتبات قبل تحصيل إيرادات الشهر",

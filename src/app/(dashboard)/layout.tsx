@@ -32,6 +32,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         name: (user.name as string | null | undefined) ?? null,
         email: (user.email as string | null | undefined) ?? null,
         role: user.role,
+        roleName: user.permissions.roleName,
         companyId: user.companyId ?? null,
       };
       initialPermissions = {

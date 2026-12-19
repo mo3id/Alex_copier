@@ -101,18 +101,26 @@ function seed(s: {
 describe("customer-statement", () => {
   beforeEach(reset);
 
-  it("counts CASH sales as debit = credit (no effect on the balance)", async () => {
+  it("shows a CASH sale as a debit invoice plus its own cash receipt", async () => {
+    // An invoice is a debit and nothing else. The money that paid it is a
+    // separate credit row, so no row ever carries the same amount on both
+    // sides and the balance still ends where the customer card says.
     seed({
       findUnique: customer(),
       sales: [sale("so-1", 5000, { paymentMethod: "CASH" })],
     });
 
     const s = await buildCustomerStatement("cust-1");
-    expect(s?.rows).toHaveLength(1);
-    expect(s?.rows[0].debit).toBe(5000);
-    expect(s?.rows[0].credit).toBe(5000);
-    expect(s?.rows[0].amount).toBe(0);
-    expect(s?.rows[0].balance).toBe(0);
+    expect(s?.rows).toHaveLength(2);
+    const [invoice, receipt] = s!.rows;
+    expect(invoice.type).toBe("SALE");
+    expect(invoice.debit).toBe(5000);
+    expect(invoice.credit).toBe(0);
+    expect(invoice.balance).toBe(5000);
+    expect(receipt.type).toBe("CASH_RECEIPT");
+    expect(receipt.debit).toBe(0);
+    expect(receipt.credit).toBe(5000);
+    expect(receipt.balance).toBe(0);
     expect(s?.openingBalance).toBe(0);
     expect(s?.closingBalance).toBe(0);
   });
@@ -176,7 +184,10 @@ describe("customer-statement", () => {
     expect(tradeRow?.finalized).toBe(false);
     // The cancelled trade-in row stays on screen but keeps the balance frozen.
     expect(tradeRow?.credit).toBe(2000);
-    expect(s?.closingBalance).toBe(9000);
+    // The cancelled sale is not a movement, so the statement closes at zero and
+    // names the 9000 the card still claims.
+    expect(s?.closingBalance).toBe(0);
+    expect(s?.cardDifference).toBe(-9000);
   });
 
   it("pushes payments, approved returns, and collected settlements to credit", async () => {
@@ -227,13 +238,16 @@ describe("customer-statement", () => {
     });
 
     const s = await buildCustomerStatement("cust-1");
-    expect(s?.openingBalance).toBe(1000);
+    expect(s?.openingBalance).toBe(0);
     const saleRow = s?.rows.find((r) => r.type === "SALE");
+    const cashRow = s?.rows.find((r) => r.type === "CASH_RECEIPT");
     const paymentRow = s?.rows.find((r) => r.type === "PAYMENT");
     expect(saleRow?.debit).toBe(1500);
-    expect(saleRow?.credit).toBe(1500);
+    expect(saleRow?.credit).toBe(0);
+    expect(cashRow?.credit).toBe(1500);
     expect(paymentRow?.credit).toBe(1000);
-    expect(s?.closingBalance).toBe(0);
+    expect(s?.closingBalance).toBe(-1000);
+    expect(s?.cardDifference).toBe(-1000);
   });
 
   it("counts confirmed invoices as real movements with no مسودة note", async () => {
@@ -261,9 +275,10 @@ describe("customer-statement", () => {
     const s = await buildCustomerStatement("cust-1");
     expect(s?.rows[0].amount).toBe(8000);
     // The cancelled row is only shown for visibility; it does not move the balance.
-    expect(s?.rows[0].balance).toBe(8000);
-    expect(s?.openingBalance).toBe(8000);
-    expect(s?.closingBalance).toBe(8000);
+    expect(s?.rows[0].balance).toBe(0);
+    expect(s?.openingBalance).toBe(0);
+    expect(s?.closingBalance).toBe(0);
+    expect(s?.cardDifference).toBe(-8000);
   });
 
   it("exposes under-account money via creditBalance when closing is negative", async () => {
@@ -382,17 +397,19 @@ describe("customer-statement", () => {
       });
 
       const all = await buildCustomerStatement("cust-1");
-      expect(all?.closingBalance).toBe(5000);
-      const opening = all?.parts.find((part) => part.kind === "OPENING");
-      expect(opening?.closingBalance).toBe(2000);
-      expect(all?.unallocatedOpening).toBe(2000);
-      expect(sumParts(all?.parts)).toBe(5000);
+      // The rows are the statement: 3000 of movements, and the 2000 the card
+      // claims but cannot prove is named on its own line, not plugged in.
+      expect(all?.closingBalance).toBe(3000);
+      expect(all?.cardDifference).toBe(-2000);
+      expect(all?.parts.find((part) => part.kind === "OPENING")).toBeUndefined();
+      expect(sumParts(all?.parts)).toBe(3000);
 
       // A company view starts from zero: it is that company's own movements.
       const onlyA = await buildCustomerStatement("cust-1", { companyIds: ["co-a"] });
       expect(onlyA?.openingBalance).toBe(0);
       expect(onlyA?.closingBalance).toBe(3000);
-      expect(onlyA?.unallocatedOpening).toBe(2000);
+      expect(onlyA?.unallocatedOpening).toBe(0);
+      expect(onlyA?.cardDifference).toBe(-2000);
     });
 
     it("stamps each row with the company it was posted to", async () => {

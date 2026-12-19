@@ -439,7 +439,7 @@ export default function CustomersPage() {
       // first page so the row the toast just named is actually in view. An edit
       // keeps the page the user was reading.
       if (wasCreate) setPage(1);
-      refresh();
+      refresh({ force: true });
       // The drawer shows the record it was opened with, so an edit made while
       // it is open has to re-read it or the panel keeps the old values.
       if (!wasCreate && savedId && selected?.id === savedId) void openDetails(savedId);

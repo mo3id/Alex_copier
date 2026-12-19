@@ -2,7 +2,7 @@
 // so a client component can import the types and the part keys without pulling
 // the Prisma client into the browser bundle.
 
-export type StatementRowType = "SALE" | "PAYMENT" | "RETURN" | "SETTLEMENT" | "TRADE_IN";
+export type StatementRowType = "SALE" | "CASH_RECEIPT" | "PAYMENT" | "RETURN" | "SETTLEMENT" | "TRADE_IN";
 
 export interface StatementRow {
   id: string;
@@ -54,6 +54,10 @@ export interface CustomerStatement {
   totalPaid: number; // total credited inside the selected parts
   creditBalance: number; // money under the customer's account when closingBalance is negative
   closingBalance: number;
+  /** What the customer card says is still owed. */
+  cardBalance: number;
+  /** closingBalance - cardBalance. Zero on a clean account; named when it is not. */
+  cardDifference: number;
   /** Every part of the account, whatever the current selection is. */
   parts: StatementPart[];
   /** The part keys this response covers. Empty means the whole account. */

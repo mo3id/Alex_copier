@@ -24,6 +24,11 @@ export function redactAuditValue(value: unknown, depth = 0): unknown {
 }
 
 export function auditChangedFields(before: unknown, after: unknown): string[] | null {
+  // A create has no before: the fields it changed are the fields it set. Without
+  // this, every CREATE row carried «—» and the log could not say what was added.
+  if (!before && after && typeof after === "object") {
+    return Object.keys(after as Record<string, unknown>);
+  }
   if (!before || !after || typeof before !== "object" || typeof after !== "object") return null;
   const b = before as Record<string, unknown>;
   const a = after as Record<string, unknown>;

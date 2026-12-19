@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import { useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
@@ -62,6 +62,9 @@ interface ErrorReport {
   path?: string | null;
   action?: string | null;
   userPhone?: string | null;
+  details?: string | null;
+  hintEn?: string | null;
+  resolvedAt?: string | null;
   createdAt: string;
 }
 
@@ -73,6 +76,9 @@ export default function ErrorReportsPage() {
   const [reports, setReports] = useState<ErrorReport[]>([]);
   const [filter, setFilter] = useState("NEW");
   const [loading, setLoading] = useState(true);
+  // One report opens at a time, in place: the payload and the request id are the
+  // only things that let someone act on a report, and they were never shown.
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -167,12 +173,26 @@ export default function ErrorReportsPage() {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {reports.map((report) => (
-              <tr key={report.id} className="align-top hover:bg-slate-50/60">
+              <Fragment key={report.id}>
+              <tr
+                className="cursor-pointer align-top hover:bg-slate-50/60"
+                onClick={() => setOpenId((current) => (current === report.id ? null : report.id))}
+              >
                 <td className="p-3 text-xs font-medium text-slate-700" title={report.code}>
-                  {errorCodeLabel(report.code, locale)}
+                  {/* The code is what tells one failure from another — DASHBOARD_DIAG
+                      and P2028 are different problems. The label alone printed the
+                      same sentence on every row, so the code leads and the label
+                      explains it underneath. */}
+                  <span dir="ltr" className="font-mono text-[11px] text-slate-600">{report.code}</span>
+                  <span className="mt-0.5 block text-[11px] font-normal text-slate-500">{errorCodeLabel(report.code, locale)}</span>
                 </td>
                 <td className="p-3">
-                  <p dir="rtl" className="font-medium text-slate-900">{getErrorDefinition(report.code)?.[locale === "ar" ? "ar" : "en"] ?? report.messageAr}</p>
+                  {/* The stored message is what was actually sent. The catalogue
+                      label is a nicer wording of the same thing, so it is used
+                      only when it exists for this exact code — an unknown code
+                      used to fall back to the generic «حدث خطأ غير متوقع» and
+                      hide the message the reporter wrote. */}
+                  <p dir="rtl" className="font-medium text-slate-900">{report.messageAr}</p>
 
                   {report.requestId && <p dir="ltr" className="mt-1 text-start font-mono text-[11px] text-slate-400">#{report.requestId}</p>}
                 </td>
@@ -185,7 +205,7 @@ export default function ErrorReportsPage() {
                     report.status === "NEW" ? (
                       <button
                         type="button"
-                        onClick={() => setStatus(report.id, "RESOLVED")}
+                        onClick={(event) => { event.stopPropagation(); void setStatus(report.id, "RESOLVED"); }}
                         className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
                       >
                         <CheckCircle2 size={14} /> {t("common.errorInbox.Resolve")}
@@ -193,7 +213,7 @@ export default function ErrorReportsPage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setStatus(report.id, "NEW")}
+                        onClick={(event) => { event.stopPropagation(); void setStatus(report.id, "NEW"); }}
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
                       >
                         <RotateCcw size={14} /> {t("common.errorInbox.Reopen")}
@@ -204,6 +224,52 @@ export default function ErrorReportsPage() {
                   )}
                 </td>
               </tr>
+              {openId === report.id && (
+                <tr className="bg-slate-50">
+                  <td colSpan={5} className="p-3">
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-1 text-xs text-slate-700">
+                        <div><span className="font-semibold">الكود: </span><bdi dir="ltr" className="font-mono">{report.code}</bdi></div>
+                        <div><span className="font-semibold">الرسالة: </span>{report.messageAr}</div>
+                        {report.hintAr && <div><span className="font-semibold">ما العمل: </span>{report.hintAr}</div>}
+                        <div><span className="font-semibold">الصفحة: </span><bdi dir="ltr">{report.path || "—"}</bdi></div>
+                        {report.action && <div><span className="font-semibold">الإجراء: </span>{report.action}</div>}
+                        <div><span className="font-semibold">رقم الطلب: </span><bdi dir="ltr" className="font-mono">{report.requestId || "—"}</bdi></div>
+                        <div><span className="font-semibold">وقت البلاغ: </span><DateTimeCell value={report.createdAt} /></div>
+                        {report.resolvedAt && <div><span className="font-semibold">تم حله: </span><DateTimeCell value={report.resolvedAt} /></div>}
+                        {canEditReports && (
+                          <div className="pt-2">
+                            {report.status === "NEW" ? (
+                              <button
+                                type="button"
+                                onClick={() => void setStatus(report.id, "RESOLVED")}
+                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                <CheckCircle2 size={14} /> {t("common.errorInbox.Resolve")}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void setStatus(report.id, "NEW")}
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-white"
+                              >
+                                <RotateCcw size={14} /> {t("common.errorInbox.Reopen")}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <div className="mb-1 text-xs font-semibold text-slate-700">تفاصيل الخطأ كما وصلت</div>
+                        <pre dir="ltr" className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-left text-[11px] leading-relaxed">
+                          {report.details ? report.details : "لا توجد تفاصيل محفوظة لهذا البلاغ"}
+                        </pre>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>

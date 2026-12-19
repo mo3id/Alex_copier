@@ -23,6 +23,7 @@
  */
 
 import { esc } from "@/lib/html-escape";
+import { displayOrderReference } from "@/lib/order-reference";
 import { getJumlaSupplierLedger } from "@/lib/jumla-suppliers-ledger";
 
 export interface PurchaseOrderLite {
@@ -258,9 +259,10 @@ export function buildSupplierStatement(
         kind: "PURCHASE" as const,
         id: o.id,
         date: o.orderDate || o.createdAt,
-        docNumber: o.orderNumber || o.id.slice(0, 8),
+        // A document is named by its number, never by a database id.
+        docNumber: o.orderNumber || displayOrderReference(o.id, "PO"),
         docType: "فاتورة مشتريات",
-        label: `${o.notes || `فاتورة شراء ${o.orderNumber || `#${o.id.slice(0, 8)}`}`} (${payTag})${(o.discountAmount || 0) > 0 ? ` — بعد خصم ${o.discountAmount}` : ""}`,
+        label: `${o.notes || `فاتورة شراء ${o.orderNumber || displayOrderReference(o.id, "PO")}`} (${payTag})${(o.discountAmount || 0) > 0 ? ` — بعد خصم ${o.discountAmount}` : ""}`,
         debit: 0,
         credit: o.total || 0,
         status: o.status,
@@ -270,7 +272,7 @@ export function buildSupplierStatement(
       kind: "RETURN" as const,
       id: r.id,
       date: r.createdAt,
-      docNumber: r.id.slice(0, 8),
+      docNumber: displayOrderReference(r.id, "PO"),
       docType: "مرتجع مشتريات",
       label: `مرتجع مشتريات${r.product?.name ? ` — ${r.product.name}` : ""} (معلوماتي)`,
       debit: 0,
