@@ -169,7 +169,12 @@ export default function ErrorReportsPage() {
             {reports.map((report) => (
               <tr key={report.id} className="align-top hover:bg-slate-50/60">
                 <td className="p-3 text-xs font-medium text-slate-700" title={report.code}>
-                  {errorCodeLabel(report.code, locale)}
+                  {/* The code is what tells one failure from another — DASHBOARD_DIAG
+                      and P2028 are different problems. The label alone printed the
+                      same sentence on every row, so the code leads and the label
+                      explains it underneath. */}
+                  <span dir="ltr" className="font-mono text-[11px] text-slate-600">{report.code}</span>
+                  <span className="mt-0.5 block text-[11px] font-normal text-slate-500">{errorCodeLabel(report.code, locale)}</span>
                 </td>
                 <td className="p-3">
                   <p dir="rtl" className="font-medium text-slate-900">{getErrorDefinition(report.code)?.[locale === "ar" ? "ar" : "en"] ?? report.messageAr}</p>
