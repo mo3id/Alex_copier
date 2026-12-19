@@ -575,7 +575,7 @@ export default function ComprehensivePayrollPage() {
         .filter((emp) => !emp.status || emp.status === "ACTIVE")
         .map((emp) => ({
           value: emp.id,
-          label: `\u2066${emp.code}\u2069 - ${emp.fullNameAr || emp.fullName} (الأساسي: ${formatNumberAr(emp.baseSalary || 0)} ج.م)`,
+          label: t("ui.p1P2BasicP3Egp", { p1: emp.code, p2: emp.fullNameAr || emp.fullName, p3: formatNumberAr(emp.baseSalary || 0) }),
         })),
     [employees],
   );
@@ -628,7 +628,7 @@ export default function ComprehensivePayrollPage() {
       const res = await fetch("/api/hr/payroll");
       if (res.ok) setRuns(await res.json());
     } catch {
-      toastError("فشل تحميل كشوف الرواتب");
+      toastError(t("ui.failedToLoadThePayroll"));
     } finally {
       setLoadingRuns(false);
     }
@@ -650,7 +650,7 @@ export default function ComprehensivePayrollPage() {
         if (Array.isArray(trData)) setTreasuries(trData);
       }
     } catch {
-      toastError("فشل تحميل بيانات السلف");
+      toastError(t("ui.failedToLoadTheAdvance"));
     } finally {
       setLoadingAdvances(false);
     }
@@ -666,7 +666,7 @@ export default function ComprehensivePayrollPage() {
       if (bonRes.ok) setBonuses(await bonRes.json());
       if (penRes.ok) setPenalties(await penRes.json());
     } catch {
-      toastError("فشل تحميل بيانات الحوافز والجزاءات");
+      toastError(t("ui.failedToLoadTheBonuses"));
     } finally {
       setLoadingBonuses(false);
     }
@@ -683,7 +683,7 @@ export default function ComprehensivePayrollPage() {
         setMappingValidation(data.mappingValidation);
       }
     } catch {
-      toastError("فشل تحميل سياسات وإعدادات الـ HR");
+      toastError(t("ui.failedToLoadTheHr"));
     } finally {
       setLoadingSettings(false);
     }
@@ -760,7 +760,7 @@ export default function ComprehensivePayrollPage() {
         }
       })
       .catch(() => {
-        toastError("فشل تحميل بيانات الرواتب");
+        toastError(t("ui.failedToLoadThePayroll_2"));
       })
       .finally(() => {
         setLoadingRuns(false);
@@ -800,11 +800,11 @@ export default function ComprehensivePayrollPage() {
     // server, so a run could land on a real company while the screen said
     // "all available companies". When the user can pick, they must pick.
     if (companyOptions.length > 1 && !calcCompanyId) {
-      toastError("اختر الشركة المطلوب احتساب كشفها");
+      toastError(t("ui.chooseTheCompanyWhosePayroll"));
       return;
     }
     if (calcScopeType !== "MONTHLY" && !calcScopeId) {
-      toastError(calcScopeType === "DEPT" ? "اختر القسم المطلوب" : "اختر الموظف المطلوب");
+      toastError(calcScopeType === "DEPT" ? t("ui.chooseTheDepartment") : t("ui.chooseTheEmployee"));
       return;
     }
     const scope = calcScopeType === "MONTHLY" ? undefined : `${calcScopeType}:${calcScopeId}`;
@@ -814,22 +814,22 @@ export default function ComprehensivePayrollPage() {
     });
     const scopeText =
       calcScopeType === "DEPT"
-        ? "لموظفي القسم المحدد (باستثناء من تم احتسابهم في الكشف الشهري)"
+        ? t("ui.forTheEmployeesOfThe")
         : calcScopeType === "EMP"
-          ? "للموظف المحدد (باستثناء من تم احتسابه في الكشف الشهري)"
-          : "لجميع الموظفين النشطين";
+          ? t("ui.forTheSelectedEmployeeExcluding")
+          : t("ui.forAllActiveEmployees");
     // The sentence said "all active employees" even when the dialog was set to
     // one company, so it promised a scope it was not going to run.
     const chosenCompany = companyOptions.find((c) => c.id === calcCompanyId);
     const companyText = chosenCompany
-      ? ` في شركة «${chosenCompany.nameAr || chosenCompany.name}»`
+      ? t("ui.inP1", { p1: chosenCompany.nameAr || chosenCompany.name })
       : "";
     const ok = await confirmAction({
-      title: unfinished ? "تحذير: الشهر لم ينته بعد" : "تأكيد احتساب كشف الرواتب",
+      title: unfinished ? t("ui.warningTheMonthIsNot") : t("ui.confirmThePayrollCalculation"),
       message: unfinished
-        ? `شهر ${calcMonth}/${calcYear} لم ينته بعد، فالحضور والجزاءات والسلف فيه غير مكتملة وقد يخرج الكشف بأرقام غير نهائية. يمكنك المتابعة وإعادة الاحتساب لاحقاً قبل القفل. هل تريد المتابعة؟`
-        : `سيتم احتساب كشف رواتب شهر ${calcMonth}/${calcYear} ${scopeText}${companyText}. الاحتساب لا يقفل الكشف ولا يصرف شيئاً. هل تريد المتابعة؟`,
-      confirmLabel: "بدء الاحتساب",
+        ? t("ui.monthP1P2IsNot", { p1: calcMonth, p2: calcYear })
+        : t("ui.payrollForMonthP1P2", { p1: calcMonth, p2: calcYear, p3: scopeText, p4: companyText }),
+      confirmLabel: t("ui.startTheCalculation"),
     });
     if (!ok) return;
     startTransition(async () => {
@@ -847,14 +847,14 @@ export default function ComprehensivePayrollPage() {
         });
 
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || "فشل احتساب كشف الرواتب");
+        if (!res.ok) throw new Error(data.error || t("ui.failedToCalculateThePayroll"));
 
-        toastSuccess("تم احتساب كشف الرواتب بنجاح");
+        toastSuccess(t("ui.thePayrollRunWasCalculated"));
         setShowCalcModal(false);
         notifyDataChanged(["hr", "treasury"]);
         fetchRuns();
       } catch (err) {
-        toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+        toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
       }
     });
   };
@@ -866,7 +866,7 @@ export default function ComprehensivePayrollPage() {
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || "حدث خطأ غير متوقع");
+    if (!res.ok) throw new Error(data.error || t("ui.anUnexpectedErrorOccurred"));
     return data;
   };
 
@@ -896,7 +896,7 @@ export default function ComprehensivePayrollPage() {
 
   const handleOffCyclePreview = async () => {
     if (!ocTargetId) {
-      toastError(ocType === "EMP" ? "اختار الموظف الأول" : "اختار القسم الأول");
+      toastError(ocType === "EMP" ? t("ui.chooseTheEmployeeFirst") : t("ui.chooseTheDepartmentFirst"));
       return;
     }
     setOcBusy(true);
@@ -912,7 +912,7 @@ export default function ComprehensivePayrollPage() {
         }),
       );
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     } finally {
       setOcBusy(false);
     }
@@ -930,12 +930,12 @@ export default function ComprehensivePayrollPage() {
         scope: { type: ocType, id: ocTargetId },
         ...(companyId ? { companyId } : {}),
       });
-      toastSuccess("تم احتساب الكشف الاستثنائي بنجاح");
+      toastSuccess(t("ui.theExceptionalRunWasCalculated"));
       setShowOffCycle(false);
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     } finally {
       setOcBusy(false);
     }
@@ -944,10 +944,10 @@ export default function ComprehensivePayrollPage() {
   /** Approve a calculated run: the step that makes it lockable. */
   const handleApproveRun = async (runId: string) => {
     const ok = await confirmAction({
-      title: "اعتماد كشف الرواتب",
+      title: t("ui.approveThePayrollRun"),
       message:
-        "سيتم اعتماد الكشف المحسوب. الاعتماد لا يقفل الكشف ولا يصرف شيئاً، لكنه الخطوة التي تسمح بقفله وترحيله بعد المراجعة. هل تريد المتابعة؟",
-      confirmLabel: "اعتماد",
+        t("ui.theCalculatedRunWillBe"),
+      confirmLabel: t("ui.approve"),
     });
     if (!ok) return;
     try {
@@ -957,20 +957,20 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ action: "approve", runId }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل اعتماد الكشف");
-      toastSuccess("تم اعتماد كشف الرواتب — تقدر تقفله وترحّله دلوقتي");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToApproveTheRun"));
+      toastSuccess(t("ui.thePayrollRunWasApproved"));
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     }
   };
 
   const handleLockRun = async (runId: string) => {
     const ok = await confirmAction({
-      title: "قفل كشف الرواتب",
+      title: t("ui.lockThePayrollRun"),
       message:
-        "سيتم قفل الكشف نهائياً (استحقاق)، وتحديث السلف المجدولة كمدفوعة، وتوليد القيد المحاسبي المتوازن في شجرة الحسابات. الصرف النقدي يتم بخطوة منفصلة بعد القفل. هل تريد المتابعة؟",
+        t("ui.theRunWillBeLocked"),
     });
     if (!ok) return;
 
@@ -981,14 +981,14 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ action: "lock", runId }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل قفل الكشف");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToLockTheRun"));
 
       setLockBlockedMessage(null);
-      toastSuccess("تم قفل كشف الرواتب وتوليد القيد المحاسبي بنجاح!");
+      toastSuccess(t("ui.thePayrollRunWasLocked"));
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
-      const message = errorMessage(err, "حدث خطأ غير متوقع");
+      const message = errorMessage(err, t("ui.anUnexpectedErrorOccurred"));
       setLockBlockedMessage(message);
       toastError(message);
     }
@@ -996,9 +996,9 @@ export default function ComprehensivePayrollPage() {
 
   const handleDeleteRun = async (runId: string) => {
     const run = runs.find((r) => r.id === runId);
-    const periodLabel = run?.Period ? `شهر ${run.Period.month}/${run.Period.year}` : "";
+    const periodLabel = run?.Period ? t("ui.monthP1P2", { p1: run.Period.month, p2: run.Period.year }) : "";
     const companyLabel = run?.Company?.nameAr || run?.Company?.name || "";
-    const countLabel = run ? `${run.employeeCount ?? run._count?.Items ?? 0} موظف` : "";
+    const countLabel = run ? t("ui.p1Employees", { p1: run.employeeCount ?? run._count?.Items ?? 0 }) : "";
     const header = [
       periodLabel ? `حذف كشف ${periodLabel}` : "حذف كشف الرواتب",
       companyLabel ? `لشركة «${companyLabel}»` : "",
@@ -1008,19 +1008,19 @@ export default function ComprehensivePayrollPage() {
       .join(" ");
     const ok = await confirmAction({
       title: "حذف كشف الرواتب",
-      message: `${header}\n\nسيتم حذف الكشف وكل بنوده نهائياً. لا يمكن حذف كشف مقفل. هل تريد المتابعة؟`,
-      confirmLabel: "حذف",
+      message: t("ui.p1TheRunAndAll", { p1: header }),
+      confirmLabel: t("ui.delete"),
     });
     if (!ok) return;
     try {
       const res = await fetch(`/api/hr/payroll/${runId}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل حذف الكشف");
-      toastSuccess("تم حذف كشف الرواتب");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToDeleteTheRun"));
+      toastSuccess(t("ui.thePayrollRunWasDeleted"));
       notifyDataChanged(["hr"]);
       fetchRuns();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     }
   };
 
@@ -1043,7 +1043,7 @@ export default function ComprehensivePayrollPage() {
     try {
       const detail = await fetchRunDetailById(printRunTarget.id);
       if (!detail) {
-        toastError("تعذر جلب تفاصيل كشف الرواتب");
+        toastError(t("ui.couldNotLoadThePayroll"));
         return;
       }
       await handlePrintPayroll(detail, printRunScope);
@@ -1062,7 +1062,7 @@ export default function ComprehensivePayrollPage() {
   const handleCancelRun = async () => {
     if (!cancelTarget) return;
     if (cancelReason.trim().length < 3) {
-      toastError("اكتب سبب إلغاء الكشف الأول");
+      toastError(t("ui.enterTheReasonForCancelling"));
       return;
     }
     setCancelBusy(true);
@@ -1074,10 +1074,10 @@ export default function ComprehensivePayrollPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || "فشل إلغاء الكشف");
+        toastError(data.error || t("ui.failedToCancelTheRun"));
         return;
       }
-      toastSuccess("اتلغى الكشف ورجع مسودة — كل أثره اترجع زي ما كان");
+      toastSuccess(t("ui.theRunWasCancelledAnd"));
       setCancelTarget(null);
       setCancelReason("");
       await fetchRuns();
@@ -1089,9 +1089,9 @@ export default function ComprehensivePayrollPage() {
 
   const handleDisburseRun = async (runId: string) => {
     const ok = await confirmAction({
-      title: "صرف رواتب الكشف",
+      title: t("ui.payTheRunSSalaries"),
       message:
-        "سيتم صرف صافي رواتب هذا الكشف من حساب الخزينة/البنك، وتوليد قيد نقدي (مدين مستحقات الرواتب - دائن الخزينة). هل تريد المتابعة؟",
+        t("ui.theNetSalariesOfThis"),
     });
     if (!ok) return;
 
@@ -1102,13 +1102,13 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ action: "disburse", runId }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل صرف الرواتب");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToPayTheSalaries"));
 
-      toastSuccess("تم صرف رواتب الكشف وتوليد القيد النقدي بنجاح");
+      toastSuccess(t("ui.theRunSSalariesWere"));
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     }
   };
 
@@ -1120,10 +1120,10 @@ export default function ComprehensivePayrollPage() {
         setSelectedRunDetails(fullRun);
         setPrintCompanyId(fullRun?.companyId || "__current__");
       } else {
-        toastError("تعذر جلب تفاصيل الكشف");
+        toastError(t("ui.couldNotLoadTheRun"));
       }
     } catch {
-      toastError("حدث خطأ في جلب التفاصيل");
+      toastError(t("ui.anErrorOccurredWhileLoading"));
     }
   };
 
@@ -1167,7 +1167,7 @@ export default function ComprehensivePayrollPage() {
       const details = await Promise.all(targetRuns.map((r) => fetchRunDetailById(r.id)));
       const okDetails = details.filter((d): d is PayrollRunDetail => Boolean(d && Array.isArray(d.Items)));
       if (okDetails.length !== targetRuns.length) {
-        toastError("تعذر تجهيز بيانات الطباعة");
+        toastError(t("ui.couldNotPrepareThePrint"));
         return;
       }
 
@@ -1180,7 +1180,7 @@ export default function ComprehensivePayrollPage() {
 
       await printHtmlDocument(buildPayrollPrintHtml(okDetails), t("common.print"));
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ أثناء تجهيز الطباعة"));
+      toastError(errorMessage(err, t("ui.anErrorOccurredWhilePreparing")));
     } finally {
       setPrintingPayroll(false);
     }
@@ -1206,12 +1206,12 @@ export default function ComprehensivePayrollPage() {
     e?.preventDefault();
     if (ruleBusy) return;
     if (!advEmployeeId) {
-      toastError("يرجى اختيار الموظف أولاً");
+      toastError(t("ui.pleaseChooseTheEmployeeFirst"));
       return;
     }
     const parsedAmount = parseFloat(advAmount);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      toastError("يرجى إدخال مبلغ سلفة صحيح أكبر من صفر");
+      toastError(t("ui.pleaseEnterAValidAdvance"));
       return;
     }
     if (!force) {
@@ -1220,12 +1220,12 @@ export default function ComprehensivePayrollPage() {
       const resolvedTreasuryId = advTreasuryId || pickDefaultTreasuryId(advEmployeeId);
       const resolvedTreasury = treasuries.find((tr) => tr.id === resolvedTreasuryId);
       const treasurySummary = resolvedTreasury
-        ? `${resolvedTreasury.name} (الرصيد: ${formatNumberByLocale(resolvedTreasury.currentBalance, locale)} ج.م)`
-        : "الخزينة الافتراضية للشركة";
+        ? t("ui.p1BalanceP2Egp", { p1: resolvedTreasury.name, p2: formatNumberByLocale(resolvedTreasury.currentBalance, locale) })
+        : t("ui.theCompanySDefaultTreasury");
       const ok = await confirmAction({
-        title: editingAdvanceId ? "تأكيد تعديل السلفة" : "تأكيد صرف السلفة",
-        message: `${empName ? `الموظف: ${empName}\n` : ""}المبلغ: ${formatNumberByLocale(parsedAmount, locale)} ج.م\nسيتم الصرف من: ${treasurySummary}`,
-        confirmLabel: editingAdvanceId ? "تأكيد التعديل" : "تأكيد الصرف",
+        title: editingAdvanceId ? t("ui.confirmTheAdvanceEdit") : t("ui.confirmTheAdvancePayment"),
+        message: t("ui.p1AmountP2EgpPaid", { p1: empName ? t("ui.employeeP1", { p1: empName }) : "", p2: formatNumberByLocale(parsedAmount, locale), p3: treasurySummary }),
+        confirmLabel: editingAdvanceId ? t("ui.confirmTheEdit") : t("ui.confirmThePayment"),
       });
       if (!ok) {
         toastInfo(t("common.cancelledNotice"));
@@ -1286,11 +1286,11 @@ export default function ComprehensivePayrollPage() {
         });
         return;
       }
-      if (!res.ok) throw new Error(data.error || (isEdit ? "فشل تعديل السلفة" : "فشل تسجيل السلفة"));
+      if (!res.ok) throw new Error(data.error || (isEdit ? t("ui.failedToEditTheAdvance") : t("ui.failedToRecordTheAdvance")));
 
       advRequestIdRef.current = null;
       setRuleWarn(null);
-      toastSuccess(isEdit ? "تم تعديل السلفة وتحديث الخزينة بنجاح" : "تم تسجيل السلفة وصرفها من الخزينة بنجاح");
+      toastSuccess(isEdit ? t("ui.theAdvanceWasUpdatedAnd") : t("ui.theAdvanceWasRecordedAnd"));
       setShowAdvanceModal(false);
       setEditingAdvanceId(null);
       setAdvEmployeeId("");
@@ -1300,7 +1300,7 @@ export default function ComprehensivePayrollPage() {
       notifyDataChanged(["hr", "treasury"]);
       fetchAdvances();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     } finally {
       setRuleBusy(false);
     }
@@ -1322,43 +1322,43 @@ export default function ComprehensivePayrollPage() {
   };
 
   const handleDeleteAdvance = async (adv: Advance) => {
-    const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || "الموظف";
+    const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || t("ui.employee");
     const ok = await confirmAction({
-      title: "حذف السلفة",
+      title: t("ui.deleteTheAdvance"),
       message: adv.disbursedAt
-        ? `هل أنت متأكد من حذف السلفة بمبلغ (${formatNumberAr(adv.amount)} ج.م) للموظف (${empName})؟\n\nسيتم عكس أثر الصرف في الخزينة تلقائياً وحذف سجل السلفة نهائياً.`
-        : `هل أنت متأكد من حذف السلفة للموظف (${empName})؟ لا يمكن التراجع عن الحذف.`,
-      confirmLabel: "حذف",
+        ? t("ui.areYouSureYouWant", { p1: formatNumberAr(adv.amount), p2: empName })
+        : t("ui.areYouSureYouWant_2", { p1: empName }),
+      confirmLabel: t("ui.delete"),
     });
     if (!ok) return;
     try {
       const res = await fetch(`/api/hr/advances?id=${encodeURIComponent(adv.id)}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل حذف السلفة");
-      toastSuccess("تم حذف السلفة وعكس أثرها من الخزينة بنجاح");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToDeleteTheAdvance"));
+      toastSuccess(t("ui.theAdvanceWasDeletedAnd"));
       if (selectedAdvanceDetails?.id === adv.id) setSelectedAdvanceDetails(null);
       notifyDataChanged(["hr", "treasury"]);
       fetchAdvances();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ أثناء حذف السلفة"));
+      toastError(errorMessage(err, t("ui.anErrorOccurredWhileDeleting")));
     }
   };
 
   const handleAdvanceAction = async (id: string, action: "disburse" | "cancel" | "repay") => {
     const actionLabel =
       action === "disburse"
-        ? "تفعيل وصرف"
+        ? t("ui.activateAndPay")
         : action === "cancel"
-          ? "إلغاء وعكس"
-          : "سداد نقدي مباشر لـ";
+          ? t("ui.cancelAndReverse")
+          : t("ui.directCashRepayment");
     const ok = await confirmAction({
-      title: `${actionLabel} السلفة`,
+      title: t("ui.p1TheAdvance", { p1: actionLabel }),
       message:
         action === "repay"
-          ? "هل أنت متأكد من تسجيل سداد نقدي مباشر لهذه السلفة؟ سيتم إغلاقها فورياً وتوريد المبلغ للخزينة وتجنب خصمها من الراتب."
+          ? t("ui.areYouSureYouWant_3")
           : action === "cancel"
-            ? "هل أنت متأكد من إلغاء هذه السلفة؟ سيتم عكس أثرها من الخزينة تلقائياً ولن تُخصم من الراتب."
-            : `هل أنت متأكد من رغبتك في ${actionLabel} هذه السلفة؟`,
+            ? t("ui.areYouSureYouWant_4")
+            : t("ui.areYouSureYouWant_5", { p1: actionLabel }),
     });
     if (!ok) return;
 
@@ -1369,21 +1369,21 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ id, action }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || `فشل ${actionLabel} السلفة`);
+      if (!res.ok) throw new Error(data.error || t("ui.failedToP1TheAdvance", { p1: actionLabel }));
 
-      toastSuccess(`تم ${actionLabel} السلفة بنجاح`);
+      toastSuccess(t("ui.theAdvanceWasP1Successfully", { p1: actionLabel }));
       notifyDataChanged(["hr", "treasury"]);
       fetchAdvances();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     }
   };
 
   const handleRepayAdvance = async (adv: Advance) => {
-    const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || "الموظف";
+    const empName = adv.Employee?.fullNameAr || adv.Employee?.fullName || t("ui.employee");
     const ok = await confirmAction({
-      title: "تسجيل سداد نقدي مباشر للسلفة",
-      message: `هل أنت متأكد من تسجيل سداد نقدي مباشر للسلفة بمبلغ (${formatNumberAr(adv.amount)} ج.م) للموظف (${empName})؟\n\nسيتم توريد المبلغ للخزينة وإغلاق السلفة فورياً، ولن يتم خصمها من كشف الراتب الشهري لشهر ${adv.deductMonth}/${adv.deductYear}.`,
+      title: t("ui.recordADirectCashRepayment"),
+      message: t("ui.areYouSureYouWant_6", { p1: formatNumberAr(adv.amount), p2: empName, p3: adv.deductMonth, p4: adv.deductYear }),
     });
     if (!ok) return;
 
@@ -1394,13 +1394,13 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ id: adv.id, action: "repay" }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل تسجيل سداد السلفة");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToRecordTheAdvance_2"));
 
-      toastSuccess(`تم تسجيل سداد السلفة (${formatNumberAr(adv.amount)} ج.م) نقداً وتوريده للخزينة بنجاح`);
+      toastSuccess(t("ui.theAdvanceRepaymentP1Egp", { p1: formatNumberAr(adv.amount) }));
       notifyDataChanged(["hr", "treasury"]);
       fetchAdvances();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ أثناء سداد السلفة"));
+      toastError(errorMessage(err, t("ui.anErrorOccurredWhileRepaying")));
     }
   };
 
@@ -1411,7 +1411,7 @@ export default function ComprehensivePayrollPage() {
     e?.preventDefault();
     if (ruleBusy) return;
     if (!bonusEmployeeId) {
-      toastError("يرجى اختيار الموظف أولاً");
+      toastError(t("ui.pleaseChooseTheEmployeeFirst"));
       return;
     }
     if (!bonusRequestIdRef.current) {
@@ -1441,18 +1441,18 @@ export default function ComprehensivePayrollPage() {
         setRuleWarn({ kind: "bonus", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
         return;
       }
-      if (!res.ok) throw new Error(data.error || "فشل تسجيل المكافأة");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToRecordTheBonus"));
 
       bonusRequestIdRef.current = null;
       setRuleWarn(null);
-      toastSuccess("تم تسجيل وتفعيل المكافأة مباشرة بنجاح");
+      toastSuccess(t("ui.theBonusWasRecordedAnd"));
       setShowBonusModal(false);
       setBonusTitle("");
       setBonusAmount("");
       setBonusPercentage("");
       fetchBonusesAndPenalties();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     } finally {
       setRuleBusy(false);
     }
@@ -1460,8 +1460,8 @@ export default function ComprehensivePayrollPage() {
 
   const handleBonusAction = async (id: string, action: "cancel") => {
     const ok = await confirmAction({
-      title: "إلغاء المكافأة",
-      message: "هل أنت متأكد من إلغاء هذه المكافأة؟ لن تُحتسب في كشف الرواتب.",
+      title: t("ui.cancelTheBonus"),
+      message: t("ui.areYouSureYouWant_7"),
     });
     if (!ok) return;
 
@@ -1472,12 +1472,12 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ id, action }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل إلغاء المكافأة");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToCancelTheBonus"));
 
-      toastSuccess("تم إلغاء المكافأة بنجاح");
+      toastSuccess(t("ui.theBonusWasCancelled"));
       fetchBonusesAndPenalties();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     }
   };
 
@@ -1485,7 +1485,7 @@ export default function ComprehensivePayrollPage() {
     e?.preventDefault();
     if (ruleBusy) return;
     if (!penaltyEmployeeId) {
-      toastError("يرجى اختيار الموظف أولاً");
+      toastError(t("ui.pleaseChooseTheEmployeeFirst"));
       return;
     }
     if (!penaltyRequestIdRef.current) {
@@ -1515,18 +1515,18 @@ export default function ComprehensivePayrollPage() {
         setRuleWarn({ kind: "penalty", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
         return;
       }
-      if (!res.ok) throw new Error(data.error || "فشل تسجيل الجزاء");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToRecordThePenalty"));
 
       penaltyRequestIdRef.current = null;
       setRuleWarn(null);
-      toastSuccess("تم تسجيل وتفعيل الجزاء مباشرة بنجاح");
+      toastSuccess(t("ui.thePenaltyWasRecordedAnd"));
       setShowPenaltyModal(false);
       setPenaltyTitle("");
       setPenaltyAmount("");
       setPenaltyReason("");
       fetchBonusesAndPenalties();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     } finally {
       setRuleBusy(false);
     }
@@ -1534,8 +1534,8 @@ export default function ComprehensivePayrollPage() {
 
   const handlePenaltyAction = async (id: string, action: "cancel") => {
     const ok = await confirmAction({
-      title: "إلغاء الجزاء",
-      message: "هل أنت متأكد من إلغاء هذا الجزاء؟ لن يُخصم في كشف الرواتب.",
+      title: t("ui.cancelThePenalty"),
+      message: t("ui.areYouSureYouWant_8"),
     });
     if (!ok) return;
 
@@ -1546,12 +1546,12 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ id, action }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل إلغاء الجزاء");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToCancelThePenalty"));
 
-      toastSuccess("تم إلغاء الجزاء بنجاح");
+      toastSuccess(t("ui.thePenaltyWasCancelled"));
       fetchBonusesAndPenalties();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     }
   };
 
@@ -1566,7 +1566,7 @@ export default function ComprehensivePayrollPage() {
     if (!rowDelete) return;
     const trimmedReason = (reason ?? rowDeleteReason).trim();
     if (trimmedReason.length < 3) {
-      toastError("اكتب سبب الحذف الأول (٣ حروف على الأقل)");
+      toastError(t("ui.enterTheDeletionReasonFirst"));
       return;
     }
     setRowDeleteBusy(true);
@@ -1577,15 +1577,15 @@ export default function ComprehensivePayrollPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toastError(data.error || "فشل الحذف");
+        toastError(data.error || t("ui.failedToDelete"));
         return;
       }
-      toastSuccess(rowDelete.kind === "bonus" ? "اتحذفت المكافأة نهائياً" : "اتحذف الجزاء نهائياً");
+      toastSuccess(rowDelete.kind === "bonus" ? t("ui.theBonusWasDeletedPermanently") : t("ui.thePenaltyWasDeletedPermanently"));
       setRowDelete(null);
       setRowDeleteReason("");
       await fetchBonusesAndPenalties();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     } finally {
       setRowDeleteBusy(false);
     }
@@ -1606,12 +1606,12 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify(settings),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "فشل حفظ الإعدادات");
+      if (!res.ok) throw new Error(data.error || t("ui.failedToSaveTheSettings"));
 
-      toastSuccess("تم تحديث سياسات وإعدادات الـ HR والربط المحاسبي بنجاح");
+      toastSuccess(t("ui.theHrPoliciesSettingsAnd"));
       fetchSettings();
     } catch (err) {
-      toastError(errorMessage(err, "حدث خطأ غير متوقع"));
+      toastError(errorMessage(err, t("ui.anUnexpectedErrorOccurred")));
     } finally {
       setSavingSettings(false);
     }
@@ -1624,10 +1624,10 @@ export default function ComprehensivePayrollPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
             <Banknote className="text-blue-600 shrink-0" size={28} />
-            إدارة الرواتب والسلف والحوافز
+            {t("ui.payrollAdvancesAndBonuses")}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            منظومة مالية متكاملة لاحتساب الأجور، الخصومات التلقائية، السلف، والقيود المحاسبية.
+            {t("ui.aCompleteFinanceFlowFor")}
           </p>
         </div>
 
@@ -1642,7 +1642,7 @@ export default function ComprehensivePayrollPage() {
             }`}
           >
             <Calculator size={16} />
-            كشوف الرواتب
+            {t("ui.payrollRuns")}
           </button>
           <button
             onClick={() => switchTab("loans")}
@@ -1653,7 +1653,7 @@ export default function ComprehensivePayrollPage() {
             }`}
           >
             <Coins size={16} />
-            السلف
+            {t("ui.advances")}
           </button>
           <button
             onClick={() => switchTab("bonuses")}
@@ -1664,7 +1664,7 @@ export default function ComprehensivePayrollPage() {
             }`}
           >
             <Gift size={16} />
-            الحوافز والجزاءات
+            {t("ui.bonusesAndPenalties")}
           </button>
           <button
             onClick={() => switchTab("settings")}
@@ -1675,7 +1675,7 @@ export default function ComprehensivePayrollPage() {
             }`}
           >
             <Settings size={16} />
-            سياسات HR والحسابات
+            {t("ui.hrPoliciesAndAccounts")}
           </button>
         </div>
       </div>
@@ -1688,7 +1688,7 @@ export default function ComprehensivePayrollPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
               <Calculator size={20} className="text-blue-600" />
-              كشوفات وكشوف الرواتب الشهرية
+              {t("ui.runsAndMonthlyPayrollSheets")}
             </h2>
             <div className="flex items-center gap-2">
               <RefreshButton onRefresh={fetchRuns} refreshing={loadingRuns} />
@@ -1697,14 +1697,14 @@ export default function ComprehensivePayrollPage() {
                 className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
               >
                 <Calculator size={18} className="shrink-0" />
-                احتساب كشف جديد
+                {t("ui.calculateANewRun")}
               </button>
               <button
                 onClick={openOffCycle}
                 className="inline-flex items-center gap-2 bg-white hover:bg-gray-50 text-blue-700 border border-blue-200 font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
               >
                 <Calculator size={18} className="shrink-0" />
-                كشف استثنائي
+                {t("ui.exceptionalRun")}
               </button>
             </div>
           </div>
@@ -1715,12 +1715,12 @@ export default function ComprehensivePayrollPage() {
                 <AlertOctagon className="mt-0.5 shrink-0 text-amber-600" size={20} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-amber-900">
-                    كشوف دي مش هتتقفل قبل ربط حسابات الرواتب في شركتها
+                    {t("ui.theseRunsWillNotLock")}
                   </p>
                   {Object.entries(companyGaps).map(([id, gap]) => (
                     <div key={id} className="mt-1 text-xs text-amber-800">
                       <span className="font-semibold">{gap.name}</span>
-                      {gap.missing.length > 0 && <span> — ناقص: {gap.missing.join("، ")}</span>}
+                      {gap.missing.length > 0 && <span> {t("ui.missingP1", { p1: gap.missing.join("، ") })}</span>}
                     </div>
                   ))}
                   <button
@@ -1728,7 +1728,7 @@ export default function ComprehensivePayrollPage() {
                     onClick={() => switchTab("settings")}
                     className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
                   >
-                    اختار الحسابات من إعدادات الـ HR
+                    {t("ui.chooseTheAccountsFromThe")}
                   </button>
                 </div>
               </div>
@@ -1740,14 +1740,14 @@ export default function ComprehensivePayrollPage() {
               <div className="flex items-start gap-3">
                 <AlertOctagon className="mt-0.5 shrink-0 text-rose-600" size={20} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-rose-900">الكشف لم يتقفل — السبب ظاهر هنا لحد ما يتحل</p>
+                  <p className="text-sm font-bold text-rose-900">{t("ui.theRunIsNotLocked")}</p>
                   <p className="mt-1 whitespace-pre-line text-xs text-rose-800">{lockBlockedMessage}</p>
                   <button
                     type="button"
                     onClick={() => switchTab("settings")}
                     className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-700"
                   >
-                    اختار الحسابات من إعدادات الـ HR
+                    {t("ui.chooseTheAccountsFromThe")}
                   </button>
                 </div>
               </div>
@@ -1763,7 +1763,7 @@ export default function ComprehensivePayrollPage() {
                 <AlertOctagon className="mt-0.5 shrink-0 text-amber-600" size={20} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-amber-900">
-                    كشف الرواتب مش هيتقفل قبل ربط الحسابات المحاسبية ({mappingValidation.missingAccounts.length} ناقصة)
+                    {t("ui.thePayrollRunWillNot", { p1: mappingValidation.missingAccounts.length })}
                   </p>
                   <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-amber-800">
                     {mappingValidation.missingAccounts.map((account: string, index: number) => (
@@ -1775,7 +1775,7 @@ export default function ComprehensivePayrollPage() {
                     onClick={() => switchTab("settings")}
                     className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
                   >
-                    اختار الحسابات من إعدادات الـ HR
+                    {t("ui.chooseTheAccountsFromThe")}
                   </button>
                 </div>
               </div>
@@ -1785,11 +1785,11 @@ export default function ComprehensivePayrollPage() {
           <StatsCards
             columns={5}
             stats={[
-              { label: "إجمالي الكشوفات", value: formatNumberByLocale(runs.length, locale), icon: <Banknote size={18} />, tone: "sky" },
-              { label: "المشمولون في آخر شهر", value: formatNumberByLocale(latestPeriodEmployeeCount(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale), icon: <Users size={18} />, tone: "green" },
-              { label: "الموظفون النشطون", value: formatNumberByLocale(employees.filter((employee) => employee.status === "ACTIVE").length, locale), icon: <Users size={18} />, tone: "green" },
-              { label: "إجمالي الأجور المحتسبة (الكشوف الشهرية)", value: `${formatNumberByLocale(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY").reduce((sum, r) => sum + (r.totalGross || 0), 0), locale)} ج.م`, icon: <TrendingUp size={18} />, tone: "amber" },
-              { label: "الصافي المحتسب للكشوف الشهرية (مصروف: " + formatNumberByLocale(sumDisbursedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale) + ")", value: `${formatNumberByLocale(sumCalculatedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale)} ج.م`, icon: <Wallet size={18} />, tone: "emerald" },
+              { label: t("ui.totalRuns"), value: formatNumberByLocale(runs.length, locale), icon: <Banknote size={18} />, tone: "sky" },
+              { label: t("ui.includedInTheLastMonth"), value: formatNumberByLocale(latestPeriodEmployeeCount(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale), icon: <Users size={18} />, tone: "green" },
+              { label: t("ui.activeEmployees"), value: formatNumberByLocale(employees.filter((employee) => employee.status === "ACTIVE").length, locale), icon: <Users size={18} />, tone: "green" },
+              { label: t("ui.totalWagesCalculatedMonthlyRuns"), value: t("ui.p1Egp", { p1: formatNumberByLocale(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY").reduce((sum, r) => sum + (r.totalGross || 0), 0), locale) }), icon: <TrendingUp size={18} />, tone: "amber" },
+              { label: t("ui.netCalculatedForTheMonthly") + formatNumberByLocale(sumDisbursedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale) + ")", value: t("ui.p1Egp", { p1: formatNumberByLocale(sumCalculatedPayrollNet(runs.filter((r) => !r.scopeKey || r.scopeKey === "MONTHLY")), locale) }), icon: <Wallet size={18} />, tone: "emerald" },
             ]}
           />
 
@@ -1798,37 +1798,37 @@ export default function ComprehensivePayrollPage() {
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="bg-gray-50 text-gray-700 border-b border-gray-200">
                   <tr>
-                    <th className="p-3 font-semibold text-start">الشهر / الفترة</th>
-                    <th className="p-3 font-semibold text-start">عدد الموظفين</th>
-                    <th className="p-3 font-semibold text-start">إجمالي الأجور</th>
-                    <th className="p-3 font-semibold text-start">إجمالي الخصومات</th>
-                    <th className="p-3 font-semibold text-start">الصافي للموظفين</th>
-                    <th className="p-3 font-semibold text-start">الحالة</th>
-                    <th className="p-3 font-semibold text-center">الإجراءات</th>
+                    <th className="p-3 font-semibold text-start">{t("ui.monthPeriod")}</th>
+                    <th className="p-3 font-semibold text-start">{t("ui.employees")}</th>
+                    <th className="p-3 font-semibold text-start">{t("ui.totalWages")}</th>
+                    <th className="p-3 font-semibold text-start">{t("ui.totalDeductions")}</th>
+                    <th className="p-3 font-semibold text-start">{t("ui.netForEmployees")}</th>
+                    <th className="p-3 font-semibold text-start">{t("ui.status")}</th>
+                    <th className="p-3 font-semibold text-center">{t("ui.actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {runs.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="p-8 text-center text-gray-500">
-                        لم يتم احتساب أي كشوف رواتب حتى الآن. اضغط &quot;احتساب كشف جديد&quot; للبدء.
+                        {t("ui.noPayrollRunsHaveBeen")}
                       </td>
                     </tr>
                   ) : (
                     runs.slice((runsPage - 1) * PAGE_SIZE, runsPage * PAGE_SIZE).map((r) => (
                       <tr key={r.id} className="hover:bg-gray-50 transition-colors">
                         <td className="p-3 font-bold text-gray-900">
-                          شهر {r.Period?.month} / {r.Period?.year}
+                          {t("ui.monthP1P2_2", { p1: r.Period?.month, p2: r.Period?.year })}
                           {r.scopeKey && r.scopeKey !== "MONTHLY" && (
                             <span className="ms-2 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              {r.scopeKey.startsWith("EMP:") ? "استثنائي - موظف" : "استثنائي - قسم"}
+                              {r.scopeKey.startsWith("EMP:") ? t("ui.exceptionalEmployee") : t("ui.exceptionalDepartment")}
                             </span>
                           )}
                         </td>
-                        <td className="p-3 font-medium text-gray-700">{r.employeeCount} موظف</td>
-                        <td className="p-3 font-semibold text-emerald-600">{formatNumberByLocale(r.totalGross, locale)} ج.م</td>
-                        <td className="p-3 font-semibold text-rose-600">{formatNumberByLocale(r.totalDeductions, locale)} ج.م</td>
-                        <td className="p-3 font-extrabold text-blue-700">{formatNumberByLocale(r.totalNet, locale)} ج.م</td>
+                        <td className="p-3 font-medium text-gray-700">{t("ui.p1Employees_2", { p1: r.employeeCount })}</td>
+                        <td className="p-3 font-semibold text-emerald-600">{t("ui.p1Egp_2", { p1: formatNumberByLocale(r.totalGross, locale) })}</td>
+                        <td className="p-3 font-semibold text-rose-600">{t("ui.p1Egp_2", { p1: formatNumberByLocale(r.totalDeductions, locale) })}</td>
+                        <td className="p-3 font-extrabold text-blue-700">{t("ui.p1Egp_2", { p1: formatNumberByLocale(r.totalNet, locale) })}</td>
                         <td className="p-3">
                           {/* Every run states its status. The cell used to be
                               blank for anything that was not lockable, next to a
@@ -1845,23 +1845,23 @@ export default function ComprehensivePayrollPage() {
                           )}
                           {r.disbursedAt && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 mt-1 block w-fit">
-                              تم الصرف (Paid)
+                              {t("ui.paid")}
                             </span>
                           )}
                         </td>
                         <td className="p-3 text-center">
                           <div className="flex items-center justify-center gap-2">
-                            <RowAction label={"عرض المفردات"} icon={<Eye size={18} />} onClick={() => handleViewRunDetails(r.id)} tone="primary" />
-                            <RowAction label={"طباعة كشف الرواتب"} icon={<Printer size={18} />} onClick={() => { setPrintRunTarget(r); setPrintRunScope("__current__"); }} disabled={printingPayroll} />
+                            <RowAction label={t("ui.viewTheLines")} icon={<Eye size={18} />} onClick={() => handleViewRunDetails(r.id)} tone="primary" />
+                            <RowAction label={t("ui.printThePayrollRun")} icon={<Printer size={18} />} onClick={() => { setPrintRunTarget(r); setPrintRunScope("__current__"); }} disabled={printingPayroll} />
 
                             {canApprovePayrollRun(r.status) && (
                               <button
                                 onClick={() => handleApproveRun(r.id)}
                                 className="px-3 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"
-                                title="الخطوة اللي بتسمح بقفل الكشف"
+                                title={t("ui.theStepThatAllowsThe")}
                               >
                                 <CheckCircle2 size={13} />
-                                اعتماد
+                                {t("ui.approve")}
                               </button>
                             )}
 
@@ -1871,32 +1871,32 @@ export default function ComprehensivePayrollPage() {
                                 className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"
                               >
                                 <Lock size={13} />
-                                قفل وترحيل
+                                {t("ui.lockAndPost")}
                               </button>
                             )}
 
                             {r.status !== "LOCKED" && !canLockPayrollRun(r.status) && !canApprovePayrollRun(r.status) && (
-                              <span className="text-xs text-gray-400" title="يجب أن يكون الكشف محسوباً ثم معتمداً قبل القفل">
-                                غير مؤهل للقفل
+                              <span className="text-xs text-gray-400" title={t("ui.theRunMustBeCalculated")}>
+                                {t("ui.notEligibleForLocking")}
                               </span>
                             )}
 
                             {canDeleteRun && (r.status === "LOCKED" || r.status === "APPROVED" || Boolean(r.disbursedAt)) && (
                               <button
                                 onClick={() => {
-                                  const period = r.Period ? `شهر ${r.Period.month}/${r.Period.year}` : "";
-                                  setCancelTarget({ id: r.id, label: `كشف ${period}`.trim() });
+                                  const period = r.Period ? t("ui.monthP1P2", { p1: r.Period.month, p2: r.Period.year }) : "";
+                                  setCancelTarget({ id: r.id, label: t("ui.runP1", { p1: period }).trim() });
                                   setCancelReason("");
                                 }}
                                 className="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium hover:bg-amber-100"
-                                title="يرجّع الكشف مسودة ويصفّر كل أثره المحاسبي"
+                                title={t("ui.returnsTheRunToDraft")}
                               >
-                                إلغاء الكشف
+                                {t("ui.cancelTheRun")}
                               </button>
                             )}
 
                             {r.status !== "LOCKED" && canDeleteRun && (
-                              <RowAction label={"حذف الكشف"} icon={<Trash2 size={16} />} onClick={() => handleDeleteRun(r.id)} tone="danger" />
+                              <RowAction label={t("ui.deleteTheRun")} icon={<Trash2 size={16} />} onClick={() => handleDeleteRun(r.id)} tone="danger" />
                             )}
 
                             {r.status === "LOCKED" && !r.disbursedAt && (
@@ -1905,7 +1905,7 @@ export default function ComprehensivePayrollPage() {
                                 className="px-3 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"
                               >
                                 <Wallet size={13} />
-                                صرف الرواتب
+                                {t("ui.payTheSalaries")}
                               </button>
                             )}
                           </div>
@@ -1939,9 +1939,9 @@ export default function ComprehensivePayrollPage() {
             <div>
               <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
                 <Coins size={20} className="text-blue-600" />
-                السلف
+                {t("ui.advances")}
               </h2>
-              <p className="text-xs text-gray-500 mt-1">تسجيل ومتابعة سلف الموظفين وربطها المباشر بالخزينة وكشوف الرواتب.</p>
+              <p className="text-xs text-gray-500 mt-1">{t("ui.recordAndFollowUpEmployee")}</p>
             </div>
             <div className="flex items-center gap-2">
               <RefreshButton onRefresh={fetchAdvances} refreshing={loadingAdvances} />
@@ -1950,7 +1950,7 @@ export default function ComprehensivePayrollPage() {
                 className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded-lg text-sm shadow-sm"
               >
                 <Plus size={16} />
-                تسجيل سلفة جديدة
+                {t("ui.recordANewAdvance")}
               </button>
             </div>
           </div>
@@ -1976,27 +1976,27 @@ export default function ComprehensivePayrollPage() {
                     <div className="space-y-1.5 text-xs text-gray-700 w-full">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <h4 className="font-bold text-sm text-gray-900 flex items-center gap-2">
-                          <span>آلية السلف الموحدة مع الخزينة والرواتب</span>
-                          <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-[11px] font-semibold">تنفيذ فوري بدون موافقات</span>
+                          <span>{t("ui.howAdvancesWorkWithThe")}</span>
+                          <span className="px-2 py-0.5 bg-blue-100 text-blue-800 rounded-full text-[11px] font-semibold">{t("ui.immediateExecutionWithoutApprovals")}</span>
                         </h4>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                         <div className="bg-white/85 p-3 rounded-lg border border-blue-100 shadow-2xs">
                           <p className="font-bold text-blue-900 flex items-center gap-1.5 mb-1 text-xs">
                             <Calendar size={14} className="text-blue-600" />
-                            1. تسجيل وصرف فوري + خصم آلي من الراتب
+                            {t("ui.1RecordAndPayAt")}
                           </p>
                           <p className="text-gray-600 text-[11px] leading-relaxed">
-                            أي سلفة يتم تسجيلها من هنا أو من <b>الخزينة</b> تُصرف مباشرة وتُسجل في نفس اللحظة، ويتم خصمها تلقائياً عند قفل كشف الرواتب الشهري لتتحول حالتها إلى <b>«مسددة بالمرتب»</b>.
+                            {t("ui.anyAdvanceRecordedHere")} <b>{t("ui.treasury")}</b> {t("ui.isPaidAndRecordedAt")} <b>{t("ui.settledByPayroll")}</b>.
                           </p>
                         </div>
                         <div className="bg-white/85 p-3 rounded-lg border border-emerald-100 shadow-2xs">
                           <p className="font-bold text-emerald-900 flex items-center gap-1.5 mb-1 text-xs">
                             <Wallet size={14} className="text-emerald-600" />
-                            2. السداد النقدي المباشر أو التعديل والإلغاء
+                            {t("ui.2DirectCashRepaymentEditing")}
                           </p>
                           <p className="text-gray-600 text-[11px] leading-relaxed">
-                            يمكنك عرض تفاصيل السلفة أو تعديلها أو حذفها مع تحديث رصيد الخزينة آلياً قبل قفل الراتب، أو الضغط على <b>«سداد نقدي مباشر»</b> لتوريدها للخزينة وإغلاقها فورياً.
+                            {t("ui.youCanViewEditOr")} <b>{t("ui.directCashRepayment_2")}</b> {t("ui.toDepositItInThe")}
                           </p>
                         </div>
                       </div>
@@ -2008,38 +2008,38 @@ export default function ComprehensivePayrollPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-gray-500">إجمالي السلف النشطة والمسددة</span>
+                      <span className="text-xs font-semibold text-gray-500">{t("ui.totalActiveAndSettledAdvances")}</span>
                       <div className="p-2 bg-blue-50 text-blue-600 rounded-lg"><Coins size={16} /></div>
                     </div>
-                    <p className="text-xl font-bold text-gray-900 mt-2">{formatNumberAr(totalAdvancesSum)} ج.م</p>
-                    <span className="text-[11px] text-gray-500">{nonRejectedAdvances.length} سلفة فعالة</span>
+                    <p className="text-xl font-bold text-gray-900 mt-2">{t("ui.p1Egp_2", { p1: formatNumberAr(totalAdvancesSum) })}</p>
+                    <span className="text-[11px] text-gray-500">{t("ui.p1ActiveAdvances", { p1: nonRejectedAdvances.length })}</span>
                   </div>
 
                   <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-gray-500">سلف مجدولة للخصم</span>
+                      <span className="text-xs font-semibold text-gray-500">{t("ui.advancesScheduledForDeduction")}</span>
                       <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg"><Calendar size={16} /></div>
                     </div>
-                    <p className="text-xl font-bold text-indigo-700 mt-2">{formatNumberAr(activeAdvancesSum)} ج.م</p>
-                    <span className="text-[11px] text-indigo-600 font-medium">{activeAdvancesCount} نشطة للخصم من الراتب</span>
+                    <p className="text-xl font-bold text-indigo-700 mt-2">{t("ui.p1Egp_2", { p1: formatNumberAr(activeAdvancesSum) })}</p>
+                    <span className="text-[11px] text-indigo-600 font-medium">{t("ui.p1ActiveAndToBe", { p1: activeAdvancesCount })}</span>
                   </div>
 
                   <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-gray-500">سلف مسددة ومغلقة</span>
+                      <span className="text-xs font-semibold text-gray-500">{t("ui.settledAndClosedAdvances")}</span>
                       <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><CheckCircle2 size={16} /></div>
                     </div>
-                    <p className="text-xl font-bold text-emerald-700 mt-2">{formatNumberAr(completedAdvancesSum)} ج.م</p>
-                    <span className="text-[11px] text-emerald-600 font-medium">{completedAdvancesCount} مسددة بالمرتب أو نقداً</span>
+                    <p className="text-xl font-bold text-emerald-700 mt-2">{t("ui.p1Egp_2", { p1: formatNumberAr(completedAdvancesSum) })}</p>
+                    <span className="text-[11px] text-emerald-600 font-medium">{t("ui.p1SettledByPayrollOr", { p1: completedAdvancesCount })}</span>
                   </div>
 
                   <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-gray-500">سلف ملغاة / معكوسة</span>
+                      <span className="text-xs font-semibold text-gray-500">{t("ui.cancelledReversedAdvances")}</span>
                       <div className="p-2 bg-rose-50 text-rose-600 rounded-lg"><Clock size={16} /></div>
                     </div>
-                    <p className="text-xl font-bold text-rose-700 mt-2">{formatNumberAr(cancelledAdvancesSum)} ج.م</p>
-                    <span className="text-[11px] text-rose-600 font-medium">لا تُخصم من الراتب</span>
+                    <p className="text-xl font-bold text-rose-700 mt-2">{t("ui.p1Egp_2", { p1: formatNumberAr(cancelledAdvancesSum) })}</p>
+                    <span className="text-[11px] text-rose-600 font-medium">{t("ui.notDeductedFromTheSalary")}</span>
                   </div>
                 </div>
               </div>
@@ -2057,16 +2057,16 @@ export default function ComprehensivePayrollPage() {
                   setAdvSearch(e.target.value);
                   setAdvPage(1);
                 }}
-                placeholder="ابحث باسم الموظف أو الكود أو سبب السلفة..."
+                placeholder={t("ui.searchByEmployeeNameCode")}
                 className="w-full ps-9 pe-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               {[
-                { key: "ALL", label: "الكل" },
-                { key: "APPROVED", label: "نشطة للخصم" },
-                { key: "COMPLETED", label: "مسددة" },
-                { key: "REJECTED", label: "ملغاة / ملغي" },
+                { key: "ALL", label: t("ui.all") },
+                { key: "APPROVED", label: t("ui.activeForDeduction") },
+                { key: "COMPLETED", label: t("ui.settled") },
+                { key: "REJECTED", label: t("ui.cancelled") },
               ].map((st) => (
                 <button
                   key={st.key}
@@ -2093,13 +2093,13 @@ export default function ComprehensivePayrollPage() {
               <table className="w-full min-w-[920px] text-sm">
                 <thead className="bg-gray-50 text-gray-700 border-b border-gray-200">
                   <tr>
-                    <th className="p-3 text-start">الموظف</th>
-                    <th className="p-3 text-start">مبلغ السلفة</th>
-                    <th className="p-3 text-start">شهر الخصم وتاريخ السلفة</th>
-                    <th className="p-3 text-start">السبب والملاحظات</th>
-                    <th className="p-3 text-start">حالة السلفة والجدولة</th>
-                    <th className="p-3 text-start">حالة الصرف والخزينة</th>
-                    <th className="p-3 text-center">الإجراءات</th>
+                    <th className="p-3 text-start">{t("ui.employee")}</th>
+                    <th className="p-3 text-start">{t("ui.advanceAmount")}</th>
+                    <th className="p-3 text-start">{t("ui.deductionMonthAndAdvanceDate")}</th>
+                    <th className="p-3 text-start">{t("ui.reasonAndNotes")}</th>
+                    <th className="p-3 text-start">{t("ui.advanceStatusAndScheduling")}</th>
+                    <th className="p-3 text-start">{t("ui.paymentAndTreasuryStatus")}</th>
+                    <th className="p-3 text-center">{t("ui.actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -2107,8 +2107,8 @@ export default function ComprehensivePayrollPage() {
                     <tr>
                       <td colSpan={7} className="p-8 text-center text-gray-500">
                         {advances.length === 0
-                          ? "لا توجد سلف مسجلة حالياً."
-                          : "لا توجد سلف مطابقة لمعايير البحث."}
+                          ? t("ui.noAdvancesRecordedYet")
+                          : t("ui.noAdvancesMatchTheSearch")}
                       </td>
                     </tr>
                   ) : (
@@ -2131,32 +2131,30 @@ export default function ComprehensivePayrollPage() {
                               <div>
                                 <span>{adv.Employee?.fullNameAr || adv.Employee?.fullName}</span>
                                 <span className="text-xs text-gray-500 block font-normal">
-                                  كود: {adv.Employee?.code}{" "}
-                                  {adv.Employee?.Department
+                                  {t("ui.codeP1P2", { p1: adv.Employee?.code, p2: adv.Employee?.Department
                                     ? `• ${adv.Employee.Department.nameAr || adv.Employee.Department.name}`
-                                    : ""}
+                                    : "" })}
                                 </span>
                               </div>
                             </td>
-                            <td className="p-3 font-extrabold text-blue-700">{formatNumberAr(adv.amount)} ج.م</td>
+                            <td className="p-3 font-extrabold text-blue-700">{t("ui.p1Egp_2", { p1: formatNumberAr(adv.amount) })}</td>
                             <td className="p-3 font-semibold text-gray-800">
                               <div className="space-y-0.5">
                                 <span className="inline-flex items-center gap-1">
                                   <Calendar size={13} className="text-gray-500" />
-                                  خصم شهر {adv.deductMonth} / {adv.deductYear}
+                                  {t("ui.deductedInP1P2", { p1: adv.deductMonth, p2: adv.deductYear })}
                                 </span>
                                 {Array.isArray((adv as unknown as { Schedules?: Array<{ month: number; year: number; amount: number }> }).Schedules) &&
                                   ((adv as unknown as { Schedules?: Array<{ month: number; year: number; amount: number }> }).Schedules?.length ?? 0) > 1 && (
                                   <span className="block text-[11px] font-medium text-indigo-700">
-                                    توزيع الخصم:{" "}
+                                    {t("ui.deductionSchedule")}
                                     {(adv as unknown as { Schedules: Array<{ month: number; year: number; amount: number }> }).Schedules
-                                      .map((s) => `${s.month}/${s.year}: ${formatNumberByLocale(Number(s.amount), locale)} ج.م`)
+                                      .map((s) => t("ui.p1P2P3Egp", { p1: s.month, p2: s.year, p3: formatNumberByLocale(Number(s.amount), locale) }))
                                       .join(" | ")}
                                   </span>
                                 )}
                                 <span className="block text-[11px] font-normal text-gray-500">
-                                  التاريخ:{" "}
-                                  {new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG")}
+                                  {t("ui.dateP1", { p1: new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG") })}
                                 </span>
                               </div>
                             </td>
@@ -2167,28 +2165,28 @@ export default function ComprehensivePayrollPage() {
                               {adv.status === "PENDING" && (
                                 <span className="px-2.5 py-1 rounded-md text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200 inline-flex items-center gap-1">
                                   <Clock size={12} />
-                                  غير مصروفة
+                                  {t("ui.notPaid")}
                                 </span>
                               )}
                               {(adv.status === "APPROVED" || adv.status === "DEDUCTING") && (
                                 <span className="px-2.5 py-1 rounded-md text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200 inline-flex items-center gap-1">
                                   <Clock size={12} />
-                                  نشطة (مجدولة للخصم بالمرتب)
+                                  {t("ui.activeScheduledForDeductionFrom")}
                                 </span>
                               )}
                               {adv.status === "REJECTED" && (
                                 <span className="px-2.5 py-1 rounded-md text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">
-                                  ملغاة
+                                  {t("ui.cancelled_2")}
                                 </span>
                               )}
                               {adv.status === "COMPLETED" && (
                                 <div className="flex flex-col gap-0.5">
                                   <span className="px-2.5 py-1 rounded-md text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 inline-flex items-center gap-1 w-fit">
                                     <CheckCircle2 size={12} />
-                                    مسددة ومغلقة
+                                    {t("ui.settledAndClosed")}
                                   </span>
                                   <span className="text-[11px] text-gray-500">
-                                    {adv.payrollItemId ? "تم الخصم بكشف الراتب" : "تم السداد نقداً للخزينة"}
+                                    {adv.payrollItemId ? t("ui.deductedInThePayrollRun") : t("ui.repaidInCashToThe")}
                                   </span>
                                 </div>
                               )}
@@ -2198,7 +2196,7 @@ export default function ComprehensivePayrollPage() {
                                 <div className="space-y-0.5">
                                   <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-flex items-center gap-1">
                                     <CheckCircle2 size={11} />
-                                    تم الصرف ({new Date(adv.disbursedAt).toLocaleDateString("ar-EG")})
+                                    {t("ui.paidP1", { p1: new Date(adv.disbursedAt).toLocaleDateString("ar-EG") })}
                                   </span>
                                   {activePayoutTx?.treasury?.name && (
                                     <span className="block text-[11px] text-gray-500">
@@ -2208,23 +2206,23 @@ export default function ComprehensivePayrollPage() {
                                 </div>
                               ) : (
                                 <span className="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded border border-gray-200">
-                                  لم تُصرف بعد
+                                  {t("ui.notPaidYet")}
                                 </span>
                               )}
                             </td>
                             <td className="p-3 text-center">
                               <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                                <RowAction label={"عرض تفاصيل السلفة وسندات الخزينة"} icon={<Eye size={14} />} onClick={() => setSelectedAdvanceDetails(adv)} />
+                                <RowAction label={t("ui.viewTheAdvanceDetailsAnd")} icon={<Eye size={14} />} onClick={() => setSelectedAdvanceDetails(adv)} />
 
                                 {canEditAdv && (
                                   <button
                                     type="button"
                                     onClick={() => handleEditAdvance(adv)}
                                     className="px-2 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded text-xs font-semibold inline-flex items-center gap-1"
-                                    title="تعديل السلفة"
+                                    title={t("ui.editTheAdvance")}
                                   >
                                     <Pencil size={12} />
-                                    تعديل
+                                    {t("ui.edit")}
                                   </button>
                                 )}
 
@@ -2234,7 +2232,7 @@ export default function ComprehensivePayrollPage() {
                                     onClick={() => handleAdvanceAction(adv.id, "disburse")}
                                     className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-2xs"
                                   >
-                                    تفعيل وصرف
+                                    {t("ui.activateAndPay")}
                                   </button>
                                 )}
 
@@ -2246,17 +2244,17 @@ export default function ComprehensivePayrollPage() {
                                         onClick={() => handleAdvanceAction(adv.id, "disburse")}
                                         className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-xs font-semibold shadow-2xs"
                                       >
-                                        صرف من الخزينة
+                                        {t("ui.payFromTheTreasury")}
                                       </button>
                                     )}
                                     <button
                                       type="button"
                                       onClick={() => handleRepayAdvance(adv)}
                                       className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold inline-flex items-center gap-1 shadow-2xs"
-                                      title="تسجيل سداد نقدي كاش وإغلاق السلفة دون خصمها من الراتب"
+                                      title={t("ui.recordACashRepaymentAnd")}
                                     >
                                       <Wallet size={13} />
-                                      سداد نقدي
+                                      {t("ui.cashRepayment")}
                                     </button>
                                   </>
                                 )}
@@ -2269,10 +2267,10 @@ export default function ComprehensivePayrollPage() {
                                       type="button"
                                       onClick={() => handleAdvanceAction(adv.id, "cancel")}
                                       className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-semibold inline-flex items-center gap-1"
-                                      title="إلغاء السلفة وعكس أثرها"
+                                      title={t("ui.cancelTheAdvanceAndReverse")}
                                     >
                                       <XCircle size={12} />
-                                      إلغاء
+                                      {t("ui.cancel")}
                                     </button>
                                   )}
 
@@ -2281,17 +2279,17 @@ export default function ComprehensivePayrollPage() {
                                     type="button"
                                     onClick={() => handleDeleteAdvance(adv)}
                                     className="px-2 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs font-semibold inline-flex items-center gap-1"
-                                    title="حذف السلفة نهائياً"
+                                    title={t("ui.deleteTheAdvancePermanently")}
                                   >
                                     <Trash2 size={12} />
-                                    حذف
+                                    {t("ui.delete")}
                                   </button>
                                 )}
 
                                 {adv.status === "COMPLETED" && (
                                   <span className="text-xs text-emerald-600 font-bold inline-flex items-center gap-1">
                                     <CheckCircle2 size={14} />
-                                    مسددة
+                                    {t("ui.settled")}
                                   </span>
                                 )}
                               </div>
@@ -2330,7 +2328,7 @@ export default function ComprehensivePayrollPage() {
                   bonusesSubTab === "bonuses" ? "bg-white text-blue-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
                 }`}
               >
-                المكافآت والحوافز
+                {t("ui.bonusesAndIncentives")}
               </button>
               <button
                 onClick={() => setBonusesSubTab("penalties")}
@@ -2338,7 +2336,7 @@ export default function ComprehensivePayrollPage() {
                   bonusesSubTab === "penalties" ? "bg-white text-blue-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
                 }`}
               >
-                الخصومات والجزاءات الإدارية
+                {t("ui.deductionsAndAdministrativePenalties")}
               </button>
             </div>
 
@@ -2350,7 +2348,7 @@ export default function ComprehensivePayrollPage() {
                   className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2 rounded-lg text-sm shadow-sm"
                 >
                   <Plus size={16} />
-                  إضافة مكافأة لموظف
+                  {t("ui.addABonusForAn")}
                 </button>
               ) : (
                 <button
@@ -2358,7 +2356,7 @@ export default function ComprehensivePayrollPage() {
                   className="inline-flex items-center gap-2 bg-rose-600 hover:bg-rose-700 text-white font-medium px-4 py-2 rounded-lg text-sm shadow-sm"
                 >
                   <Plus size={16} />
-                  تسجيل جزاء إداري
+                  {t("ui.recordAnAdministrativePenalty")}
                 </button>
               )}
             </div>
@@ -2370,20 +2368,20 @@ export default function ComprehensivePayrollPage() {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 text-gray-700 border-b border-gray-200">
                   <tr>
-                    <th className="p-3 text-start">الموظف</th>
-                    <th className="p-3 text-start">عنوان المكافأة</th>
-                    <th className="p-3 text-start">النوع / الحسبة</th>
-                    <th className="p-3 text-start">المبلغ</th>
-                    <th className="p-3 text-start">شهر التطبيق</th>
-                    <th className="p-3 text-start">الحالة</th>
-                    <th className="p-3 text-center">الإجراءات</th>
+                    <th className="p-3 text-start">{t("ui.employee")}</th>
+                    <th className="p-3 text-start">{t("ui.bonusTitle")}</th>
+                    <th className="p-3 text-start">{t("ui.typeCalculation")}</th>
+                    <th className="p-3 text-start">{t("ui.amount")}</th>
+                    <th className="p-3 text-start">{t("ui.applicationMonth")}</th>
+                    <th className="p-3 text-start">{t("ui.status")}</th>
+                    <th className="p-3 text-center">{t("ui.actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {bonuses.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="p-8 text-center text-gray-500">
-                        لا توجد مكافآت مسجلة حالياً.
+                        {t("ui.noBonusesRecordedYet")}
                       </td>
                     </tr>
                   ) : (
@@ -2394,15 +2392,15 @@ export default function ComprehensivePayrollPage() {
                         </td>
                         <td className="p-3 font-semibold text-gray-800">{b.title}</td>
                         <td className="p-3 text-gray-600">
-                          {b.calcType === "PERCENTAGE_OF_BASIC" ? `نسبة (${b.percentage}%) من الأساسي` : "مبلغ مقطوع"}
+                          {b.calcType === "PERCENTAGE_OF_BASIC" ? t("ui.p1OfTheBasicSalary", { p1: b.percentage }) : t("ui.fixedAmount")}
                         </td>
-                        <td className="p-3 font-bold text-emerald-600">+{formatNumberAr(b.amount)} ج.م</td>
-                        <td className="p-3 font-medium">شهر {b.targetMonth} / {b.targetYear}</td>
+                        <td className="p-3 font-bold text-emerald-600">{t("ui.p1Egp_3", { p1: formatNumberAr(b.amount) })}</td>
+                        <td className="p-3 font-medium">{t("ui.monthP1P2_2", { p1: b.targetMonth, p2: b.targetYear })}</td>
                         <td className="p-3">
-                          {b.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم</span>}
-                          {b.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">نشطة للإدراج بكشف الرواتب</span>}
-                          {b.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">تم الصرف بالمرتب</span>}
-                          {b.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغاة</span>}
+                          {b.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">{t("ui.legacyRecord")}</span>}
+                          {b.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">{t("ui.activeAndIncludedInThe")}</span>}
+                          {b.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">{t("ui.paidWithThePayroll")}</span>}
+                          {b.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">{t("ui.cancelled_2")}</span>}
                         </td>
                         <td className="p-3 text-center">
                           <div className="flex items-center justify-center gap-1.5 flex-wrap">
@@ -2411,20 +2409,20 @@ export default function ComprehensivePayrollPage() {
                                 onClick={() => handleBonusAction(b.id, "cancel")}
                                 className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded text-xs font-semibold"
                               >
-                                إلغاء
+                                {t("ui.cancel")}
                               </button>
                             )}
                             {!b.payrollItemId && (
                               <button
                                 onClick={() => { setRowDelete({ kind: "bonus", id: b.id, label: b.title }); setRowDeleteReason(""); }}
                                 className="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs font-semibold"
-                                title="حذف المكافأة نهائياً"
+                                title={t("ui.deleteTheBonusPermanently")}
                               >
-                                حذف
+                                {t("ui.delete")}
                               </button>
                             )}
                             {b.payrollItemId && (
-                              <span className="text-[11px] text-gray-500">داخل كشف رواتب</span>
+                              <span className="text-[11px] text-gray-500">{t("ui.inAPayrollRun")}</span>
                             )}
                           </div>
                         </td>
@@ -2442,20 +2440,20 @@ export default function ComprehensivePayrollPage() {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 text-gray-700 border-b border-gray-200">
                   <tr>
-                    <th className="p-3 text-start">الموظف</th>
-                    <th className="p-3 text-start">نوع الجزاء / السبب</th>
-                    <th className="p-3 text-start">الحسبة</th>
-                    <th className="p-3 text-start">مبلغ الخصم</th>
-                    <th className="p-3 text-start">شهر الخصم</th>
-                    <th className="p-3 text-start">الحالة</th>
-                    <th className="p-3 text-center">الإجراءات</th>
+                    <th className="p-3 text-start">{t("ui.employee")}</th>
+                    <th className="p-3 text-start">{t("ui.penaltyTypeReason")}</th>
+                    <th className="p-3 text-start">{t("ui.calculation")}</th>
+                    <th className="p-3 text-start">{t("ui.deductionAmount")}</th>
+                    <th className="p-3 text-start">{t("ui.deductionMonth")}</th>
+                    <th className="p-3 text-start">{t("ui.status")}</th>
+                    <th className="p-3 text-center">{t("ui.actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {penalties.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="p-8 text-center text-gray-500">
-                        لا توجد جزاءات أو خصومات إدارية مسجلة حالياً.
+                        {t("ui.noAdministrativePenaltiesOrDeductions")}
                       </td>
                     </tr>
                   ) : (
@@ -2469,15 +2467,15 @@ export default function ComprehensivePayrollPage() {
                           <span className="text-xs text-gray-500">{p.reason}</span>
                         </td>
                         <td className="p-3 text-gray-600">
-                          {p.calcType === "DAILY_RATE" ? `خصم (${p.deductionDays} يوم عمل)` : "مبلغ نقدي مباشر"}
+                          {p.calcType === "DAILY_RATE" ? t("ui.deductionP1WorkingDays", { p1: p.deductionDays }) : t("ui.directCashAmount")}
                         </td>
-                        <td className="p-3 font-bold text-rose-600">-{formatNumberAr(p.amount)} ج.م</td>
-                        <td className="p-3 font-medium">شهر {p.targetMonth} / {p.targetYear}</td>
+                        <td className="p-3 font-bold text-rose-600">{t("ui.p1Egp_4", { p1: formatNumberAr(p.amount) })}</td>
+                        <td className="p-3 font-medium">{t("ui.monthP1P2_2", { p1: p.targetMonth, p2: p.targetYear })}</td>
                         <td className="p-3">
-                          {p.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">سجل قديم</span>}
-                          {p.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">نشط للخصم بكشف الرواتب</span>}
-                          {p.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">تم الخصم بالمرتب</span>}
-                          {p.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">ملغي</span>}
+                          {p.status === "PENDING" && <span className="px-2 py-0.5 rounded text-xs bg-amber-50 text-amber-700 font-bold border border-amber-200">{t("ui.legacyRecord")}</span>}
+                          {p.status === "APPROVED" && <span className="px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700 font-bold border border-blue-200">{t("ui.activeForDeductionInThe")}</span>}
+                          {p.status === "COMPLETED" && <span className="px-2 py-0.5 rounded text-xs bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">{t("ui.deductedFromThePayroll")}</span>}
+                          {p.status === "REJECTED" && <span className="px-2 py-0.5 rounded text-xs bg-rose-50 text-rose-700 font-bold border border-rose-200">{t("ui.cancelled_3")}</span>}
                         </td>
                         <td className="p-3 text-center">
                           <div className="flex items-center justify-center gap-1.5 flex-wrap">
@@ -2486,20 +2484,20 @@ export default function ComprehensivePayrollPage() {
                                 onClick={() => handlePenaltyAction(p.id, "cancel")}
                                 className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-xs font-semibold"
                               >
-                                إلغاء
+                                {t("ui.cancel")}
                               </button>
                             )}
                             {!p.payrollItemId && (
                               <button
                                 onClick={() => { setRowDelete({ kind: "penalty", id: p.id, label: p.title }); setRowDeleteReason(""); }}
                                 className="px-2.5 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded text-xs font-semibold"
-                                title="حذف الجزاء نهائياً"
+                                title={t("ui.deleteThePenaltyPermanently")}
                               >
-                                حذف
+                                {t("ui.delete")}
                               </button>
                             )}
                             {p.payrollItemId && (
-                              <span className="text-[11px] text-gray-500">داخل كشف رواتب</span>
+                              <span className="text-[11px] text-gray-500">{t("ui.inAPayrollRun")}</span>
                             )}
                           </div>
                         </td>
@@ -2522,17 +2520,17 @@ export default function ComprehensivePayrollPage() {
             <div>
               <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
                 <Settings size={20} className="text-blue-600" />
-                سياسات الموارد البشرية والربط مع شجرة الحسابات
+                {t("ui.hrPoliciesAndTheChart")}
               </h2>
               <p className="text-xs text-gray-500 mt-0.5">
-                جميع النسب والقيم ديناميكية ومحفوظة لكل شركة بدون أي هارد كود.
+                {t("ui.everyRateAndValueIs")}
               </p>
             </div>
             <RefreshButton onRefresh={fetchSettings} refreshing={loadingSettings} />
           </div>
 
           {loadingSettings || !settings ? (
-            <PrinterLoader label="جاري تحميل إعدادات وسياسات الشركة..." />
+            <PrinterLoader label={t("ui.loadingTheCompanySettingsAnd")} />
           ) : (
             <form noValidate onSubmit={handleSaveSettings} className="space-y-6">
               {/* Account Mapping Warning Banner if incomplete */}
@@ -2541,10 +2539,10 @@ export default function ComprehensivePayrollPage() {
                   <AlertOctagon className="text-amber-600 shrink-0 mt-0.5" size={20} />
                   <div>
                     <h4 className="font-bold text-amber-900 text-sm">
-                      الرواتب مش هتتقفل قبل ما تختار الحسابات دي — {mappingValidation.missingAccounts.length} حسابات ناقصة:
+                      {t("ui.payrollWillNotLockUntil", { p1: mappingValidation.missingAccounts.length })}
                     </h4>
                     <p className="mt-1 text-xs font-medium text-amber-900">
-                      اختار كل حساب من القائمة اللي تحت، واحفظ. بعد كده زرار القفل هيتشغّل.
+                      {t("ui.chooseEachAccountFromThe")}
                     </p>
                     <ul className="mt-1 list-disc list-inside text-xs text-amber-800 space-y-0.5">
                       {mappingValidation.missingAccounts.map((m: string, i: number) => (
@@ -2559,19 +2557,19 @@ export default function ComprehensivePayrollPage() {
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-4">
                 <h3 className="font-bold text-gray-900 text-base flex items-center gap-2 border-b pb-3">
                   <Building className="text-blue-600" size={18} />
-                  ربط الحسابات المالية للرواتب (Chart of Accounts Mapping)
+                  {t("ui.payrollAccountingAccountsChartOf")}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      حساب مصروف الرواتب والأجور (Debit) *
+                      {t("ui.wagesAndSalariesExpenseAccount")}
                     </label>
                     <select
                       value={settings.payrollExpenseAccountId || ""}
                       onChange={(e) => setSettings({ ...settings, payrollExpenseAccountId: e.target.value || null })}
                       className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">-- اختر الحساب من شجرة الحسابات --</option>
+                      <option value="">{t("ui.chooseTheAccountFromThe")}</option>
                       {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
                           {acc.code} - {acc.name} ({acc.accountType})
@@ -2582,14 +2580,14 @@ export default function ComprehensivePayrollPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      حساب مستحقات الرواتب الدائنة (Credit) *
+                      {t("ui.salariesPayableAccountCredit")}
                     </label>
                     <select
                       value={settings.salariesPayableAccountId || ""}
                       onChange={(e) => setSettings({ ...settings, salariesPayableAccountId: e.target.value || null })}
                       className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">-- اختر الحساب من شجرة الحسابات --</option>
+                      <option value="">{t("ui.chooseTheAccountFromThe")}</option>
                       {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
                           {acc.code} - {acc.name} ({acc.accountType})
@@ -2600,14 +2598,14 @@ export default function ComprehensivePayrollPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      حساب الخزينة / الصندوق الرئيسي (Treasury) *
+                      {t("ui.mainTreasuryCashAccount")}
                     </label>
                     <select
                       value={settings.treasuryAccountId || ""}
                       onChange={(e) => setSettings({ ...settings, treasuryAccountId: e.target.value || null })}
                       className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">-- اختر الحساب من شجرة الحسابات --</option>
+                      <option value="">{t("ui.chooseTheAccountFromThe")}</option>
                       {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
                           {acc.code} - {acc.name} ({acc.accountType})
@@ -2618,14 +2616,14 @@ export default function ComprehensivePayrollPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      حساب سلف الموظفين (Advances Clearing) *
+                      {t("ui.employeeAdvancesClearingAccount")}
                     </label>
                     <select
                       value={settings.advancesAccountId || ""}
                       onChange={(e) => setSettings({ ...settings, advancesAccountId: e.target.value || null })}
                       className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">-- اختر الحساب من شجرة الحسابات --</option>
+                      <option value="">{t("ui.chooseTheAccountFromThe")}</option>
                       {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
                           {acc.code} - {acc.name} ({acc.accountType})
@@ -2636,14 +2634,14 @@ export default function ComprehensivePayrollPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      حساب الهيئة القومية للتأمينات (Social Insurance Authority) *
+                      {t("ui.socialInsuranceAuthorityAccount")}
                     </label>
                     <select
                       value={settings.socialInsuranceAccountId || ""}
                       onChange={(e) => setSettings({ ...settings, socialInsuranceAccountId: e.target.value || null })}
                       className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">-- اختر الحساب من شجرة الحسابات --</option>
+                      <option value="">{t("ui.chooseTheAccountFromThe")}</option>
                       {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
                           {acc.code} - {acc.name} ({acc.accountType})
@@ -2654,14 +2652,14 @@ export default function ComprehensivePayrollPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">
-                      حساب مصلحة الضرائب / كسب العمل (Tax Authority) *
+                      {t("ui.taxAuthorityIncomeTaxAccount")}
                     </label>
                     <select
                       value={settings.taxAuthorityAccountId || ""}
                       onChange={(e) => setSettings({ ...settings, taxAuthorityAccountId: e.target.value || null })}
                       className="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">-- اختر الحساب من شجرة الحسابات --</option>
+                      <option value="">{t("ui.chooseTheAccountFromThe")}</option>
                       {accounts.map((acc) => (
                         <option key={acc.id} value={acc.id}>
                           {acc.code} - {acc.name} ({acc.accountType})
@@ -2676,11 +2674,11 @@ export default function ComprehensivePayrollPage() {
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-4">
                 <h3 className="font-bold text-gray-900 text-base flex items-center gap-2 border-b pb-3">
                   <Clock className="text-emerald-600" size={18} />
-                  قواعد وساعات العمل والغياب والتأخير
+                  {t("ui.workingHoursAbsenceAndLateness")}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">عدد أيام الشهر المعياري</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.standardDaysInAMonth")}</label>
                     <input
                       type="number"
                       value={settings.standardWorkingDays}
@@ -2689,7 +2687,7 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">ساعات العمل اليومية</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.workingHoursPerDay")}</label>
                     <input
                       type="number"
                       step="0.5"
@@ -2699,7 +2697,7 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">مضاعف خصم الغياب بدون إذن</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.unauthorisedAbsenceDeductionMultiplier")}</label>
                     <input
                       type="number"
                       step="0.1"
@@ -2707,10 +2705,10 @@ export default function ComprehensivePayrollPage() {
                       onChange={(e) => setSettings({ ...settings, absenceDeductionMultiplier: parseFloat(e.target.value) || 1 })}
                       className="w-full border rounded-lg p-2 text-sm"
                     />
-                    <span className="text-[11px] text-gray-400">1.0 = يوم بيوم، 2.0 = يوم بيومين</span>
+                    <span className="text-[11px] text-gray-400">{t("ui.10OneDayFor")}</span>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">دقائق سماح التأخير (Grace Min)</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.latenessGraceMinutes")}</label>
                     <input
                       type="number"
                       value={settings.lateGraceMinutes}
@@ -2719,7 +2717,7 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">مضاعف الإضافي النهاري</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.daytimeOvertimeMultiplier")}</label>
                     <input
                       type="number"
                       step="0.1"
@@ -2729,7 +2727,7 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">مضاعف الإضافي للعطلات</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.holidayOvertimeMultiplier")}</label>
                     <input
                       type="number"
                       step="0.1"
@@ -2745,11 +2743,11 @@ export default function ComprehensivePayrollPage() {
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-4">
                 <h3 className="font-bold text-gray-900 text-base flex items-center gap-2 border-b pb-3">
                   <Coins className="text-amber-600" size={18} />
-                  حدود وسقوف السلف
+                  {t("ui.advanceLimitsAndCaps")}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">الحد الأقصى للسلفة (% من الراتب)</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.maximumAdvanceOfSalary")}</label>
                     <input
                       type="number"
                       value={settings.maxAdvancePercentOfSalary}
@@ -2764,11 +2762,11 @@ export default function ComprehensivePayrollPage() {
               <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-4">
                 <h3 className="font-bold text-gray-900 text-base flex items-center gap-2 border-b pb-3">
                   <DollarSign className="text-blue-600" size={18} />
-                  التأمينات الاجتماعية وضريبة كسب العمل
+                  {t("ui.socialInsuranceAndIncomeTax")}
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">نسبة حصة العامل للتأمينات (%)</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.employeeSocialInsuranceShare")}</label>
                     <input
                       type="number"
                       step="0.05"
@@ -2778,7 +2776,7 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">نسبة حصة الشركة للتأمينات (%)</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.companySocialInsuranceShare")}</label>
                     <input
                       type="number"
                       step="0.05"
@@ -2788,7 +2786,7 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">الحد الأدنى للأجر التأميني</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.minimumInsurableWage")}</label>
                     <input
                       type="number"
                       value={settings.insuranceMinSalary}
@@ -2797,7 +2795,7 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">الحد الأقصى للأجر التأميني</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.maximumInsurableWage")}</label>
                     <input
                       type="number"
                       value={settings.insuranceMaxSalary}
@@ -2806,7 +2804,7 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">الإعفاء الشخصي السنوي للضرائب (ج.م)</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.annualPersonalTaxExemptionEgp")}</label>
                     <input
                       type="number"
                       value={settings.taxPersonalExemption}
@@ -2823,7 +2821,7 @@ export default function ComprehensivePayrollPage() {
                   disabled={savingSettings}
                   className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-sm text-sm disabled:opacity-50"
                 >
-                  {savingSettings ? "جاري الحفظ..." : "حفظ السياسات والربط المحاسبي"}
+                  {savingSettings ? t("ui.saving") : t("ui.saveThePoliciesAndThe")}
                 </button>
               </div>
             </form>
@@ -2837,12 +2835,12 @@ export default function ComprehensivePayrollPage() {
       <FormModal
         open={showCalcModal}
         onClose={() => setShowCalcModal(false)}
-        title="احتساب كشف رواتب شهري جديد"
+        title={t("ui.calculateANewMonthlyPayroll")}
       >
         <form noValidate onSubmit={handleCalculatePayroll} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">الشهر *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.month")}</label>
               <select
                 value={calcMonth}
                 onChange={(e) => setCalcMonth(parseInt(e.target.value))}
@@ -2850,13 +2848,13 @@ export default function ComprehensivePayrollPage() {
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>
-                    شهر {m}
+                    {t("ui.monthP1", { p1: m })}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">السنة *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
               <input
                 type="number"
                 value={calcYear}
@@ -2869,13 +2867,13 @@ export default function ComprehensivePayrollPage() {
           <div className="space-y-3">
             {companyOptions.length > 1 && (
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">الشركة *</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.company_2")}</label>
                 <select
                   value={calcCompanyId}
                   onChange={(e) => setCalcCompanyId(e.target.value)}
                   className="w-full border rounded-lg p-2.5 text-sm"
                 >
-                  <option value="">-- اختر الشركة --</option>
+                  <option value="">{t("ui.chooseTheCompany")}</option>
                   {companyOptions.map((c) => (
                     <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
                   ))}
@@ -2883,7 +2881,7 @@ export default function ComprehensivePayrollPage() {
               </div>
             )}
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">نطاق الكشف</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.runScope")}</label>
               <select
                 value={calcScopeType}
                 onChange={(e) => {
@@ -2892,20 +2890,20 @@ export default function ComprehensivePayrollPage() {
                 }}
                 className="w-full border rounded-lg p-2.5 text-sm"
               >
-                <option value="MONTHLY">الشهر كامل (جميع الموظفين النشطين)</option>
-                <option value="DEPT">كشف خاص — قسم محدد</option>
-                <option value="EMP">كشف خاص — موظف محدد</option>
+                <option value="MONTHLY">{t("ui.fullMonthAllActiveEmployees")}</option>
+                <option value="DEPT">{t("ui.customRunASpecificDepartment")}</option>
+                <option value="EMP">{t("ui.customRunASpecificEmployee")}</option>
               </select>
             </div>
             {calcScopeType === "DEPT" && (
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">القسم *</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.department")}</label>
                 <select
                   value={calcScopeId}
                   onChange={(e) => setCalcScopeId(e.target.value)}
                   className="w-full border rounded-lg p-2.5 text-sm"
                 >
-                  <option value="">-- اختر القسم --</option>
+                  <option value="">{t("ui.chooseTheDepartment_2")}</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>{d.nameAr || d.name}</option>
                   ))}
@@ -2914,7 +2912,7 @@ export default function ComprehensivePayrollPage() {
             )}
             {calcScopeType === "EMP" && (
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.employee_2")}</label>
                 <SearchableSelect
                   value={calcScopeId}
                   onChange={(value) => {
@@ -2923,7 +2921,7 @@ export default function ComprehensivePayrollPage() {
                     if (picked?.companyId) setCalcCompanyId(picked.companyId);
                   }}
                   options={employeeSelectOptions}
-                  placeholder="اختر الموظف..."
+                  placeholder={t("ui.chooseTheEmployee_2")}
                 />
               </div>
             )}
@@ -2932,12 +2930,12 @@ export default function ComprehensivePayrollPage() {
           <div className="p-3 bg-blue-50 border border-blue-100 rounded-lg text-xs text-blue-800 space-y-1">
             <p className="font-bold flex items-center gap-1">
               <CheckCircle2 size={14} />
-              سيقوم النظام آلياً بـ:
+              {t("ui.theSystemWillAutomatically")}
             </p>
-            <p>1. قراءة سجلات الحضور والبصمات لحساب ساعات العمل والإضافي والغياب والتأخير.</p>
-            <p>2. إدراج السلف المجدول خصمها في هذا الشهر واستقطاعها من المرتب.</p>
-            <p>3. إضافة الحوافز المعتمدة واستقطاع الجزاءات الإدارية الصادرة.</p>
-            <p>4. احتساب حصص التأمينات الاجتماعية وضريبة كسب العمل.</p>
+            <p>{t("ui.1ReadTheAttendanceAnd")}</p>
+            <p>{t("ui.2IncludeTheAdvancesScheduled")}</p>
+            <p>{t("ui.3AddTheApprovedBonuses")}</p>
+            <p>{t("ui.4CalculateTheSocialInsurance")}</p>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -2946,37 +2944,37 @@ export default function ComprehensivePayrollPage() {
               onClick={() => setShowCalcModal(false)}
               className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50"
             >
-              إلغاء
+              {t("ui.cancel")}
             </button>
             <button
               type="submit"
               disabled={isPending}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm"
             >
-              {isPending ? "جاري الحساب..." : "بدء الاحتساب"}
+              {isPending ? t("ui.calculating") : t("ui.startTheCalculation")}
             </button>
           </div>
         </form>
       </FormModal>
 
       {/* OFF-CYCLE PAYROLL RUN: scope, preview, confirm */}
-      <FormModal open={showOffCycle} onClose={() => setShowOffCycle(false)} title="كشف رواتب استثنائي">
+      <FormModal open={showOffCycle} onClose={() => setShowOffCycle(false)} title={t("ui.exceptionalPayrollRun")}>
         <div className="space-y-4" dir="rtl">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">الشهر *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.month")}</label>
               <select
                 value={ocMonth}
                 onChange={(e) => { setOcMonth(parseInt(e.target.value)); setOcPreview(null); }}
                 className="w-full border rounded-lg p-2.5 text-sm"
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={m}>شهر {m}</option>
+                  <option key={m} value={m}>{t("ui.monthP1", { p1: m })}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">السنة *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
               <input
                 type="number"
                 value={ocYear}
@@ -2987,13 +2985,13 @@ export default function ComprehensivePayrollPage() {
           </div>
           {companyOptions.length > 1 && (
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">الشركة</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.company_3")}</label>
               <select
                 value={ocCompanyId}
                 onChange={(e) => { setOcCompanyId(e.target.value); setOcPreview(null); }}
                 className="w-full border rounded-lg p-2.5 text-sm"
               >
-                <option value="">-- حسب الموظف أو القسم --</option>
+                <option value="">{t("ui.byEmployeeOrDepartment")}</option>
                 {companyOptions.map((c) => (
                   <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
                 ))}
@@ -3001,7 +2999,7 @@ export default function ComprehensivePayrollPage() {
             </div>
           )}
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">النطاق *</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.scope")}</label>
             <div className="flex gap-2">
               {(["EMP", "DEPT"] as const).map((tp) => (
                 <button
@@ -3010,26 +3008,26 @@ export default function ComprehensivePayrollPage() {
                   onClick={() => { setOcType(tp); setOcTargetId(""); setOcPreview(null); }}
                   className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border ${ocType === tp ? "bg-blue-600 text-white border-blue-600" : "bg-white text-gray-700 hover:bg-gray-50"}`}
                 >
-                  {tp === "EMP" ? "موظف واحد" : "قسم"}
+                  {tp === "EMP" ? t("ui.oneEmployee") : t("ui.department_2")}
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">{ocType === "EMP" ? "الموظف *" : "القسم *"}</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{ocType === "EMP" ? t("ui.employee_2") : t("ui.department")}</label>
             {ocType === "EMP" ? (
               <SearchableSelect
                 value={ocTargetId}
                 onChange={(v: string) => { setOcTargetId(v); setOcPreview(null); }}
                 options={employeeSelectOptions}
-                placeholder="اختار الموظف"
+                placeholder={t("ui.chooseTheEmployee_3")}
               />
             ) : (
               <SearchableSelect
                 value={ocTargetId}
                 onChange={(v: string) => { setOcTargetId(v); setOcPreview(null); }}
-                options={ocDepartments.map((d) => ({ value: d.id, label: `${d.name} (${d.employees} موظف)` }))}
-                placeholder="اختار القسم"
+                options={ocDepartments.map((d) => ({ value: d.id, label: t("ui.p1P2Employees", { p1: d.name, p2: d.employees }) }))}
+                placeholder={t("ui.chooseTheDepartment_3")}
               />
             )}
           </div>
@@ -3037,31 +3035,31 @@ export default function ComprehensivePayrollPage() {
           {ocPreview && (
             <div className="space-y-3">
               <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-lg text-xs text-emerald-800">
-                <p className="font-bold mb-1">سيتم احتساب ({formatNumberAr(ocPreview.included.length)})</p>
-                {ocPreview.included.length === 0 && <p>مفيش موظفين هيتحسبوا.</p>}
+                <p className="font-bold mb-1">{t("ui.willBeCalculatedP1", { p1: formatNumberAr(ocPreview.included.length) })}</p>
+                {ocPreview.included.length === 0 && <p>{t("ui.noEmployeesWillBeCalculated")}</p>}
                 {ocPreview.included.map((e) => (
-                  <p key={e.id}>{"\u2066"}{e.code}{"\u2069"} - {e.fullNameAr || e.fullName} ({formatNumberByLocale(e.baseSalary || 0, locale)} ج.م)</p>
+                  <p key={e.id}>{t("ui.p1P2P3Egp_2", { p1: e.code, p2: e.fullNameAr || e.fullName, p3: formatNumberByLocale(e.baseSalary || 0, locale) })}</p>
                 ))}
               </div>
               {ocPreview.excluded.length > 0 && (
                 <div className="p-3 bg-amber-50 border border-amber-100 rounded-lg text-xs text-amber-800">
-                  <p className="font-bold mb-1">مستبعدون لأنهم داخل الكشف الشهري ({ocPreview.excluded.length})</p>
+                  <p className="font-bold mb-1">{t("ui.excludedBecauseTheyAreIn", { p1: ocPreview.excluded.length })}</p>
                   {ocPreview.excluded.map((e) => (
                     <p key={e.id}>{"\u2066"}{e.code}{"\u2069"} - {e.fullNameAr || e.fullName}</p>
                   ))}
                 </div>
               )}
-              <p className="text-xs text-gray-500">الاحتساب لا يقفل الكشف ولا يصرف أي مبلغ.</p>
+              <p className="text-xs text-gray-500">{t("ui.calculatingDoesNotLockThe")}</p>
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setShowOffCycle(false)} className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50">
-              إلغاء
+              {t("ui.cancel")}
             </button>
             {!ocPreview ? (
               <button type="button" disabled={ocBusy} onClick={handleOffCyclePreview} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm">
-                {ocBusy ? "جاري التحميل..." : "معاينة"}
+                {ocBusy ? t("ui.loading") : t("ui.preview")}
               </button>
             ) : (
               <button
@@ -3070,7 +3068,7 @@ export default function ComprehensivePayrollPage() {
                 onClick={handleOffCycleConfirm}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-sm font-semibold shadow-sm"
               >
-                {ocBusy ? "جاري الحساب..." : "تأكيد واحتساب"}
+                {ocBusy ? t("ui.calculating") : t("ui.confirmAndCalculate")}
               </button>
             )}
           </div>
@@ -3095,25 +3093,25 @@ export default function ComprehensivePayrollPage() {
         <FormModal
           open={true}
           onClose={() => setSelectedRunDetails(null)}
-          title={`تفاصيل كشف الرواتب - ${companyName ? companyName + " - " : ""}${selectedRunDetails.Period?.month} / ${selectedRunDetails.Period?.year}`}
+          title={t("ui.payrollRunDetailsP1P2", { p1: companyName ? companyName + " - " : "", p2: selectedRunDetails.Period?.month, p3: selectedRunDetails.Period?.year })}
         >
           <div className="space-y-4 max-h-[75vh] overflow-y-auto p-1">
             <div className="flex flex-col sm:flex-row gap-2 sm:items-end sm:justify-between bg-white border border-gray-200 rounded-xl p-3">
               <div className="flex-1 min-w-[220px]">
-                <label className="block text-xs font-semibold text-gray-600 mb-1">تصفية حسب الشركة للطباعة</label>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">{t("ui.filterByCompanyForPrinting")}</label>
                 <select
                   value={printCompanyId}
                   onChange={(e) => setPrintCompanyId(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
                 >
                   <option value={selectedRunDetails.companyId}>
-                    {companyName || "الشركة الحالية"}
+                    {companyName || t("ui.theCurrentCompany")}
                   </option>
                   {uniqueCompanies.filter((c) => c.id !== selectedRunDetails.companyId).map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                   {uniqueCompanies.length > 1 && (
-                    <option value="__all__">كل الشركات معاً (كشف مستقل لكل شركة)</option>
+                    <option value="__all__">{t("ui.allCompaniesTogetherASeparate")}</option>
                   )}
                 </select>
               </div>
@@ -3205,25 +3203,25 @@ export default function ComprehensivePayrollPage() {
                 className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-semibold disabled:opacity-50"
               >
                 <Printer size={16} />
-                {printingPayroll ? "جاري تجهيز الطباعة..." : "طباعة كشف الرواتب"}
+                {printingPayroll ? t("ui.preparingThePrint") : t("ui.printThePayrollRun")}
               </button>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-gray-50 p-3 rounded-xl border border-gray-200 text-xs">
               <div>
-                <span className="text-gray-500">إجمالي الأجور:</span>
-                <p className="font-extrabold text-emerald-600 text-sm">{fmt(selectedRunDetails.totalGross)} ج.م</p>
+                <span className="text-gray-500">{t("ui.totalWages_2")}</span>
+                <p className="font-extrabold text-emerald-600 text-sm">{t("ui.p1Egp_2", { p1: fmt(selectedRunDetails.totalGross) })}</p>
               </div>
               <div>
-                <span className="text-gray-500">إجمالي الخصومات:</span>
-                <p className="font-extrabold text-rose-600 text-sm">{fmt(selectedRunDetails.totalDeductions)} ج.م</p>
+                <span className="text-gray-500">{t("ui.totalDeductions_2")}</span>
+                <p className="font-extrabold text-rose-600 text-sm">{t("ui.p1Egp_2", { p1: fmt(selectedRunDetails.totalDeductions) })}</p>
               </div>
               <div>
-                <span className="text-gray-500">إجمالي الصافي:</span>
-                <p className="font-extrabold text-blue-700 text-sm">{fmt(selectedRunDetails.totalNet)} ج.م</p>
+                <span className="text-gray-500">{t("ui.totalNet")}</span>
+                <p className="font-extrabold text-blue-700 text-sm">{t("ui.p1Egp_2", { p1: fmt(selectedRunDetails.totalNet) })}</p>
               </div>
               <div>
-                <span className="text-gray-500">الحالة:</span>
+                <span className="text-gray-500">{t("ui.status_2")}</span>
                 <p className="font-bold text-gray-800 text-sm">{payrollStatusLabel(selectedRunDetails.status)}</p>
               </div>
             </div>
@@ -3232,19 +3230,19 @@ export default function ComprehensivePayrollPage() {
               <table className="w-full text-xs min-w-[980px]">
                 <thead className="bg-gray-100 text-gray-700 border-b">
                   <tr>
-                    <th className="p-2 text-start">الموظف</th>
-                    <th className="p-2 text-start">الصافي</th>
-                    <th className="p-2 text-start">الأساسي</th>
-                    <th className="p-2 text-start">البدلات</th>
-                    <th className="p-2 text-start">الإضافي</th>
-                    <th className="p-2 text-start">الحوافز</th>
-                    <th className="p-2 text-start">غياب/تأخير</th>
-                    <th className="p-2 text-start">جزاءات</th>
-                    <th className="p-2 text-start">السلف</th>
-                    <th className="p-2 text-start">مجدول للشهر القادم</th>
-                    <th className="p-2 text-start">تأمين</th>
-                    <th className="p-2 text-start">ضريبة</th>
-                    <th className="p-2 text-start">المتبقي سلف بعد الشهر</th>
+                    <th className="p-2 text-start">{t("ui.employee")}</th>
+                    <th className="p-2 text-start">{t("ui.net")}</th>
+                    <th className="p-2 text-start">{t("ui.basic")}</th>
+                    <th className="p-2 text-start">{t("ui.allowances")}</th>
+                    <th className="p-2 text-start">{t("ui.overtime")}</th>
+                    <th className="p-2 text-start">{t("ui.bonuses")}</th>
+                    <th className="p-2 text-start">{t("ui.absenceLateness")}</th>
+                    <th className="p-2 text-start">{t("ui.penalties")}</th>
+                    <th className="p-2 text-start">{t("ui.advances")}</th>
+                    <th className="p-2 text-start">{t("ui.scheduledForNextMonth")}</th>
+                    <th className="p-2 text-start">{t("ui.insurance")}</th>
+                    <th className="p-2 text-start">{t("ui.tax")}</th>
+                    <th className="p-2 text-start">{t("ui.remainingAdvancesAfterThisMonth")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -3257,7 +3255,7 @@ export default function ComprehensivePayrollPage() {
                         {item.Employee?.fullNameAr || item.Employee?.fullName}
                         <span className="block text-[10px] text-gray-400">{item.Employee?.code}</span>
                       </td>
-                      <td className="p-2 font-black text-blue-700 text-sm">{fmt(item.netSalary)} ج.م</td>
+                      <td className="p-2 font-black text-blue-700 text-sm">{t("ui.p1Egp_2", { p1: fmt(item.netSalary) })}</td>
                       <td className="p-2 font-medium">{fmt(item.basicSalary)}</td>
                       <td className="p-2 text-emerald-600">+{fmt(item.allowancesAmount)}</td>
                       <td className="p-2 text-emerald-600">+{fmt(item.overtimeAmount)}</td>
@@ -3268,7 +3266,7 @@ export default function ComprehensivePayrollPage() {
                       <td className="p-2 text-indigo-700 font-semibold">{fmt(nextMonth)}</td>
                       <td className="p-2 text-gray-600">-{fmt(item.employeeInsuranceAmount)}</td>
                       <td className="p-2 text-gray-600">-{fmt(item.taxAmount)}</td>
-                      <td className="p-2 font-semibold text-amber-700">{fmt(remaining)} ج.م</td>
+                      <td className="p-2 font-semibold text-amber-700">{t("ui.p1Egp_2", { p1: fmt(remaining) })}</td>
                     </tr>
                     );
                   })}
@@ -3294,8 +3292,8 @@ export default function ComprehensivePayrollPage() {
                   return (
                     <tfoot className="bg-gray-100 border-t-2 border-gray-300 font-bold text-gray-800">
                       <tr>
-                        <td className="p-2">الإجمالي ({formatNumberAr(selectedRunDetails.Items.length)})</td>
-                        <td className="p-2 text-blue-800">{fmt(sums.net)} ج.م</td>
+                        <td className="p-2">{t("ui.totalP1", { p1: formatNumberAr(selectedRunDetails.Items.length) })}</td>
+                        <td className="p-2 text-blue-800">{t("ui.p1Egp_2", { p1: fmt(sums.net) })}</td>
                         <td className="p-2">{fmt(sums.basic)}</td>
                         <td className="p-2 text-emerald-700">+{fmt(sums.allowances)}</td>
                         <td className="p-2 text-emerald-700">+{fmt(sums.overtime)}</td>
@@ -3306,7 +3304,7 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-2 text-indigo-800">{fmt(sums.nextMonth)}</td>
                         <td className="p-2">-{fmt(sums.insurance)}</td>
                         <td className="p-2">-{fmt(sums.tax)}</td>
-                        <td className="p-2 text-amber-800">{fmt(sums.remaining)} ج.م</td>
+                        <td className="p-2 text-amber-800">{t("ui.p1Egp_2", { p1: fmt(sums.remaining) })}</td>
                       </tr>
                     </tfoot>
                   );
@@ -3322,14 +3320,14 @@ export default function ComprehensivePayrollPage() {
                 className="inline-flex items-center gap-2 px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
               >
                 <Printer size={14} />
-                طباعة كشف الرواتب
+                {t("ui.printThePayrollRun")}
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedRunDetails(null)}
                 className="px-4 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg text-xs font-semibold"
               >
-                إغلاق
+                {t("ui.close")}
               </button>
             </div>
           </div>
@@ -3347,7 +3345,7 @@ export default function ComprehensivePayrollPage() {
           setRuleWarn(null);
           advRequestIdRef.current = null;
         }}
-        title={editingAdvanceId ? "تعديل السلفة" : "تسجيل وطلب سلفة لموظف مباشرة"}
+        title={editingAdvanceId ? t("ui.editTheAdvance") : t("ui.recordAndRequestAnAdvance")}
       >
         <form noValidate onSubmit={(e) => handleRequestAdvance(e)} className="space-y-4">
           <RuleWarningBanner
@@ -3357,7 +3355,7 @@ export default function ComprehensivePayrollPage() {
             onDismiss={() => setRuleWarn(null)}
           />
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.employee_2")}</label>
             <SearchableSelect
               value={advEmployeeId}
               onChange={(empId) => {
@@ -3365,15 +3363,15 @@ export default function ComprehensivePayrollPage() {
                 setAdvTreasuryId(pickDefaultTreasuryId(empId));
               }}
               options={employeeSelectOptions}
-              placeholder="-- اختر الموظف --"
-              searchPlaceholder="ابحث باسم الموظف أو الكود..."
+              placeholder={t("ui.chooseTheEmployee_4")}
+              searchPlaceholder={t("ui.searchByEmployeeNameOr")}
               required
             />
           </div>
 
           {advTreasuryOptions.length > 0 && (
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">الخزينة المصروف منها *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.treasuryPaid")}</label>
               <select
                 value={advTreasuryId}
                 onChange={(e) => setAdvTreasuryId(e.target.value)}
@@ -3384,25 +3382,25 @@ export default function ComprehensivePayrollPage() {
                     const defId = advEmployeeId ? pickDefaultTreasuryId(advEmployeeId) : "";
                     const defTr = treasuries.find((tr) => tr.id === defId);
                     return defTr
-                      ? `الخزينة الافتراضية (${defTr.name} — ${formatNumberAr(defTr.currentBalance)} ج.م)`
-                      : "الخزينة الافتراضية للشركة";
+                      ? t("ui.theDefaultTreasuryP1P2", { p1: defTr.name, p2: formatNumberAr(defTr.currentBalance) })
+                      : t("ui.theCompanySDefaultTreasury");
                   })()}
                 </option>
                 {advTreasuryOptions.map((tr) => (
                   <option key={tr.id} value={tr.id}>
-                    {treasuryOptionLabel(tr, treasuryOwnerNames)} ({formatNumberAr(tr.currentBalance)} ج.م)
+                    {t("ui.p1P2Egp", { p1: treasuryOptionLabel(tr, treasuryOwnerNames), p2: formatNumberAr(tr.currentBalance) })}
                   </option>
                 ))}
               </select>
               <p className="text-[11px] text-gray-500 mt-1">
-                يُسمح بالصرف حتى لو كان رصيد الخزينة غير كافٍ (يصبح بالسالب).
+                {t("ui.paymentIsAllowedEvenIf")}
               </p>
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">مبلغ السلفة (ج.م) *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.advanceAmountEgp")}</label>
               <input
                 type="number"
                 step="0.01"
@@ -3410,7 +3408,7 @@ export default function ComprehensivePayrollPage() {
                 value={advAmount}
                 onChange={(e) => setAdvAmount(e.target.value)}
                 required
-                placeholder="مثال: 1500"
+                placeholder={t("ui.example1500")}
                 className="w-full border rounded-lg p-2.5 text-sm"
               />
               {(() => {
@@ -3420,13 +3418,13 @@ export default function ComprehensivePayrollPage() {
                 const max = (emp.baseSalary * pct) / 100;
                 return (
                   <p className="text-[11px] text-gray-500 mt-1">
-                    الحد الأقصى المسموح: {formatNumberAr(max)} ج.م ({pct}% من الراتب الأساسي)
+                    {t("ui.maximumAllowedP1EgpP2", { p1: formatNumberAr(max), p2: pct })}
                   </p>
                 );
               })()}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">تاريخ السلفة والصرف *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.advanceAndPaymentDate")}</label>
               <input
                 type="date"
                 value={advRequestDate}
@@ -3439,17 +3437,17 @@ export default function ComprehensivePayrollPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">شهر الخصم من المرتب *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionMonthFromThePayroll")}</label>
               <SearchableSelect
                 value={String(advMonth)}
                 onChange={(v) => setAdvMonth(parseInt(v))}
-                options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `شهر ${i + 1}` }))}
-                placeholder="الشهر"
-                searchPlaceholder="ابحث..."
+                options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: t("ui.monthP1", { p1: i + 1 }) }))}
+                placeholder={t("ui.month_2")}
+                searchPlaceholder={t("ui.search")}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">سنة الخصم *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionYear")}</label>
               <input
                 type="number"
                 value={advYear}
@@ -3460,12 +3458,12 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">سبب طلب السلفة</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.reasonForTheAdvanceRequest")}</label>
             <input
               type="text"
               value={advReason}
               onChange={(e) => setAdvReason(e.target.value)}
-              placeholder="مثال: ظروف شخصية طارئة"
+              placeholder={t("ui.exampleAnUrgentPersonalSituation")}
               className="w-full border rounded-lg p-2.5 text-sm"
             />
           </div>
@@ -3476,14 +3474,14 @@ export default function ComprehensivePayrollPage() {
               onClick={() => setShowAdvanceModal(false)}
               className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50"
             >
-              إلغاء
+              {t("ui.cancel")}
             </button>
             <button
               type="submit"
               disabled={ruleBusy}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold shadow-sm"
             >
-              {ruleBusy ? "جاري الحفظ..." : (editingAdvanceId ? "حفظ التعديل" : "تسجيل وطلب السلفة")}
+              {ruleBusy ? t("ui.saving") : (editingAdvanceId ? t("ui.saveTheEdit") : t("ui.recordAndRequestTheAdvance"))}
             </button>
           </div>
         </form>
@@ -3498,86 +3496,86 @@ export default function ComprehensivePayrollPage() {
         const companyName = adv.Company?.nameAr || adv.Company?.name || "";
         const linkedPeriod = adv.PayrollItem?.PayrollRun?.Period;
         const statusMap: Record<string, string> = {
-          PENDING: "غير مصروفة",
-          APPROVED: "نشطة ومجدولة للخصم",
-          DEDUCTING: "قيد الخصم",
-          COMPLETED: adv.payrollItemId ? "مسددة بكشف الراتب" : "مسددة نقداً",
-          REJECTED: "ملغاة / ملغي",
+          PENDING: t("ui.notPaid"),
+          APPROVED: t("ui.activeAndScheduledForDeduction"),
+          DEDUCTING: t("ui.beingDeducted"),
+          COMPLETED: adv.payrollItemId ? t("ui.settledByThePayrollRun") : t("ui.settledInCash"),
+          REJECTED: t("ui.cancelled"),
         };
         return (
           <FormModal
             open={true}
             onClose={() => setSelectedAdvanceDetails(null)}
-            title={`تفاصيل السلفة: ${empName}`}
+            title={t("ui.advanceDetailsP1", { p1: empName })}
           >
             <div className="space-y-4 text-xs">
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
                 <div>
-                  <span className="text-gray-500 block">الموظف</span>
+                  <span className="text-gray-500 block">{t("ui.employee")}</span>
                   <span className="font-bold text-gray-900">{empName}</span>
-                  <span className="block text-[11px] text-gray-500">كود: {adv.Employee?.code}</span>
+                  <span className="block text-[11px] text-gray-500">{t("ui.codeP1", { p1: adv.Employee?.code })}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">المبلغ</span>
-                  <span className="font-extrabold text-blue-700 text-sm">{formatNumberAr(adv.amount)} ج.م</span>
+                  <span className="text-gray-500 block">{t("ui.amount")}</span>
+                  <span className="font-extrabold text-blue-700 text-sm">{t("ui.p1Egp_2", { p1: formatNumberAr(adv.amount) })}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">الحالة</span>
+                  <span className="text-gray-500 block">{t("ui.status")}</span>
                   <span className="font-bold text-gray-800">{statusMap[adv.status] || adv.status}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">شهر الخصم المستهدف</span>
-                  <span className="font-semibold text-gray-800">شهر {adv.deductMonth} / {adv.deductYear}</span>
+                  <span className="text-gray-500 block">{t("ui.targetDeductionMonth")}</span>
+                  <span className="font-semibold text-gray-800">{t("ui.monthP1P2_2", { p1: adv.deductMonth, p2: adv.deductYear })}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">تاريخ السلفة</span>
+                  <span className="text-gray-500 block">{t("ui.advanceDate")}</span>
                   <span className="font-semibold text-gray-800">
                     {new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG")}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">تاريخ الصرف</span>
+                  <span className="text-gray-500 block">{t("ui.paymentDate")}</span>
                   <span className="font-semibold text-gray-800">
-                    {adv.disbursedAt ? new Date(adv.disbursedAt).toLocaleDateString("ar-EG") : "لم تُصرف بعد"}
+                    {adv.disbursedAt ? new Date(adv.disbursedAt).toLocaleDateString("ar-EG") : t("ui.notPaidYet")}
                   </span>
                 </div>
                 {companyName && (
                   <div>
-                    <span className="text-gray-500 block">الشركة</span>
+                    <span className="text-gray-500 block">{t("ui.company_3")}</span>
                     <span className="font-semibold text-gray-800">{companyName}</span>
                   </div>
                 )}
                 {adv.Employee?.Department && (
                   <div>
-                    <span className="text-gray-500 block">القسم</span>
+                    <span className="text-gray-500 block">{t("ui.department_3")}</span>
                     <span className="font-semibold text-gray-800">{adv.Employee.Department.nameAr || adv.Employee.Department.name}</span>
                   </div>
                 )}
                 {linkedPeriod && (
                   <div>
-                    <span className="text-gray-500 block">كشف الراتب المخصوم به</span>
-                    <span className="font-bold text-emerald-700">شهر {linkedPeriod.month} / {linkedPeriod.year}</span>
+                    <span className="text-gray-500 block">{t("ui.payrollRunItWasDeducted")}</span>
+                    <span className="font-bold text-emerald-700">{t("ui.monthP1P2_2", { p1: linkedPeriod.month, p2: linkedPeriod.year })}</span>
                   </div>
                 )}
               </div>
 
               <div className="bg-white p-3 rounded-xl border border-gray-200">
-                <span className="text-gray-500 block mb-1 font-semibold">السبب والملاحظات</span>
+                <span className="text-gray-500 block mb-1 font-semibold">{t("ui.reasonAndNotes")}</span>
                 <p className="text-gray-800 leading-relaxed">{adv.reason || "—"}</p>
               </div>
 
               <div className="space-y-2">
-                <h5 className="font-bold text-gray-800">سندات وحركات الخزينة المرتبطة</h5>
+                <h5 className="font-bold text-gray-800">{t("ui.relatedTreasuryVouchersAndMovements")}</h5>
                 {adv.treasuryTransactions && adv.treasuryTransactions.length > 0 ? (
                   <div className="border border-gray-200 rounded-lg overflow-hidden">
                     <table className="w-full text-xs">
                       <thead className="bg-gray-100 text-gray-700 border-b">
                         <tr>
-                          <th className="p-2 text-start">رقم السند</th>
-                          <th className="p-2 text-start">النوع</th>
-                          <th className="p-2 text-start">الخزينة</th>
-                          <th className="p-2 text-start">المبلغ</th>
-                          <th className="p-2 text-start">التاريخ</th>
+                          <th className="p-2 text-start">{t("ui.voucherNumber")}</th>
+                          <th className="p-2 text-start">{t("ui.type")}</th>
+                          <th className="p-2 text-start">{t("ui.treasury")}</th>
+                          <th className="p-2 text-start">{t("ui.amount")}</th>
+                          <th className="p-2 text-start">{t("ui.date")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -3586,15 +3584,14 @@ export default function ComprehensivePayrollPage() {
                             <td className="p-2 font-mono font-semibold text-gray-800">{tx.voucherNumber}</td>
                             <td className="p-2">
                               {tx.reversedTransactionId
-                                ? "سند عكس"
+                                ? t("ui.reversalVoucher")
                                 : tx.voucherType === "PAYMENT"
-                                  ? "إذن صرف سلفة"
-                                  : "إذن استلام سداد"}
+                                  ? t("ui.advancePaymentVoucher")
+                                  : t("ui.repaymentReceiptVoucher")}
                             </td>
                             <td className="p-2">{tx.treasury?.name || "—"}</td>
                             <td className={`p-2 font-bold ${tx.direction === "OUT" ? "text-rose-600" : "text-emerald-600"}`}>
-                              {tx.direction === "OUT" ? "-" : "+"}
-                              {formatNumberAr(tx.amount)} ج.م
+                              {t("ui.p1P2Egp_2", { p1: tx.direction === "OUT" ? "-" : "+", p2: formatNumberAr(tx.amount) })}
                             </td>
                             <td className="p-2 text-gray-600">
                               {new Date(tx.transactionDate).toLocaleDateString("ar-EG")}
@@ -3606,7 +3603,7 @@ export default function ComprehensivePayrollPage() {
                   </div>
                 ) : (
                   <p className="text-gray-500 bg-gray-50 p-3 rounded-lg border border-gray-100">
-                    لا توجد حركات خزينة مرتبطة بهذه السلفة.
+                    {t("ui.noTreasuryMovementsAreLinked")}
                   </p>
                 )}
               </div>
@@ -3617,7 +3614,7 @@ export default function ComprehensivePayrollPage() {
                   onClick={() => setSelectedAdvanceDetails(null)}
                   className="px-4 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg text-xs font-semibold"
                 >
-                  إغلاق
+                  {t("ui.close")}
                 </button>
               </div>
             </div>
@@ -3631,7 +3628,7 @@ export default function ComprehensivePayrollPage() {
       <FormModal
         open={showBonusModal}
         onClose={() => { setShowBonusModal(false); setRuleWarn(null); }}
-        title="إضافة مكافأة أو حافز لموظف"
+        title={t("ui.addABonusOrIncentive")}
       >
         <form noValidate onSubmit={(e) => handleCreateBonus(e)} className="space-y-4">
           <RuleWarningBanner
@@ -3641,65 +3638,65 @@ export default function ComprehensivePayrollPage() {
             onDismiss={() => setRuleWarn(null)}
           />
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.employee_2")}</label>
             <SearchableSelect
               value={bonusEmployeeId}
               onChange={setBonusEmployeeId}
               options={employeeSelectOptions}
-              placeholder="-- اختر الموظف --"
-              searchPlaceholder="ابحث باسم الموظف أو الكود..."
+              placeholder={t("ui.chooseTheEmployee_4")}
+              searchPlaceholder={t("ui.searchByEmployeeNameOr")}
               required
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">عنوان المكافأة / البند *</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.bonusTitleItem")}</label>
             <input
               type="text"
               value={bonusTitle}
               onChange={(e) => setBonusTitle(e.target.value)}
               required
-              placeholder="مثال: حافز إنتاج وتميز / مكافأة مبيعات"
+              placeholder={t("ui.exampleProductionAndExcellenceIncentive")}
               className="w-full border rounded-lg p-2.5 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">طريقة الاحتساب *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.calculationMethod")}</label>
               <select
                 value={bonusCalcType}
                 onChange={(e) => setBonusCalcType(e.target.value as BonusCalcType)}
                 className="w-full border rounded-lg p-2.5 text-sm"
               >
-                <option value="FIXED_AMOUNT">مبلغ مالي ثابت (ج.م)</option>
-                <option value="PERCENTAGE_OF_BASIC">نسبة مئوية من الراتب الأساسي (%)</option>
+                <option value="FIXED_AMOUNT">{t("ui.aFixedAmountEgp")}</option>
+                <option value="PERCENTAGE_OF_BASIC">{t("ui.aPercentageOfTheBasic")}</option>
               </select>
             </div>
             <div>
               {bonusCalcType === "FIXED_AMOUNT" ? (
                 <>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">المبلغ (ج.م) *</label>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.amountEgp")}</label>
                   <input
                     type="number"
                     step="0.01"
                     value={bonusAmount}
                     onChange={(e) => setBonusAmount(e.target.value)}
                     required
-                    placeholder="مثال: 500"
+                    placeholder={t("ui.example500")}
                     className="w-full border rounded-lg p-2.5 text-sm"
                   />
                 </>
               ) : (
                 <>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">النسبة المئوية (%) *</label>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.percentage")}</label>
                   <input
                     type="number"
                     step="0.1"
                     value={bonusPercentage}
                     onChange={(e) => setBonusPercentage(e.target.value)}
                     required
-                    placeholder="مثال: 10"
+                    placeholder={t("ui.example10")}
                     className="w-full border rounded-lg p-2.5 text-sm"
                   />
                 </>
@@ -3709,7 +3706,7 @@ export default function ComprehensivePayrollPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">شهر الصرف *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.paymentMonth")}</label>
               <select
                 value={bonusMonth}
                 onChange={(e) => setBonusMonth(parseInt(e.target.value))}
@@ -3717,13 +3714,13 @@ export default function ComprehensivePayrollPage() {
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>
-                    شهر {m}
+                    {t("ui.monthP1", { p1: m })}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">السنة *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
               <input
                 type="number"
                 value={bonusYear}
@@ -3734,12 +3731,12 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">ملاحظات / سبب الصرف</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.notesReasonForThePayment")}</label>
             <input
               type="text"
               value={bonusReason}
               onChange={(e) => setBonusReason(e.target.value)}
-              placeholder="مثال: إنجاز أعمال صيانة استثنائية"
+              placeholder={t("ui.exampleCompletingExceptionalMaintenanceWork")}
               className="w-full border rounded-lg p-2.5 text-sm"
             />
           </div>
@@ -3750,14 +3747,14 @@ export default function ComprehensivePayrollPage() {
               onClick={() => setShowBonusModal(false)}
               className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50"
             >
-              إلغاء
+              {t("ui.cancel")}
             </button>
             <button
               type="submit"
               disabled={ruleBusy}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold shadow-sm"
             >
-              {ruleBusy ? "جاري الحفظ..." : "تسجيل المكافأة"}
+              {ruleBusy ? t("ui.saving") : t("ui.recordTheBonus")}
             </button>
           </div>
         </form>
@@ -3769,7 +3766,7 @@ export default function ComprehensivePayrollPage() {
       <FormModal
         open={showPenaltyModal}
         onClose={() => { setShowPenaltyModal(false); setRuleWarn(null); }}
-        title="تسجيل جزاء أو خصم إداري لموظف"
+        title={t("ui.recordAPenaltyOrAdministrative")}
       >
         <form noValidate onSubmit={(e) => handleCreatePenalty(e)} className="space-y-4">
           <RuleWarningBanner
@@ -3779,45 +3776,45 @@ export default function ComprehensivePayrollPage() {
             onDismiss={() => setRuleWarn(null)}
           />
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">الموظف *</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.employee_2")}</label>
             <SearchableSelect
               value={penaltyEmployeeId}
               onChange={setPenaltyEmployeeId}
               options={employeeSelectOptions}
-              placeholder="-- اختر الموظف --"
-              searchPlaceholder="ابحث باسم الموظف أو الكود..."
+              placeholder={t("ui.chooseTheEmployee_4")}
+              searchPlaceholder={t("ui.searchByEmployeeNameOr")}
               required
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">عنوان الجزاء *</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.penaltyTitle")}</label>
             <input
               type="text"
               value={penaltyTitle}
               onChange={(e) => setPenaltyTitle(e.target.value)}
               required
-              placeholder="مثال: خصم يوم جزاء إداري / إهمال في فحص ماكينة"
+              placeholder={t("ui.exampleAOneDayAdministrative")}
               className="w-full border rounded-lg p-2.5 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">طريقة الخصم *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionMethod")}</label>
               <select
                 value={penaltyCalcType}
                 onChange={(e) => setPenaltyCalcType(e.target.value as PenaltyCalcType)}
                 className="w-full border rounded-lg p-2.5 text-sm"
               >
-                <option value="DAILY_RATE">خصم عدد أيام عمل</option>
-                <option value="FIXED_AMOUNT">مبلغ نقدي مباشر (ج.م)</option>
+                <option value="DAILY_RATE">{t("ui.deductANumberOfWorking")}</option>
+                <option value="FIXED_AMOUNT">{t("ui.aDirectCashAmountEgp")}</option>
               </select>
             </div>
             <div>
               {penaltyCalcType === "DAILY_RATE" ? (
                 <>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">عدد الأيام المخصومة *</label>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.numberOfDaysDeducted")}</label>
                   <input
                     type="number"
                     step="0.25"
@@ -3830,14 +3827,14 @@ export default function ComprehensivePayrollPage() {
                 </>
               ) : (
                 <>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">المبلغ المخصوم (ج.م) *</label>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.amountDeductedEgp")}</label>
                   <input
                     type="number"
                     step="0.01"
                     value={penaltyAmount}
                     onChange={(e) => setPenaltyAmount(e.target.value)}
                     required
-                    placeholder="مثال: 300"
+                    placeholder={t("ui.example300")}
                     className="w-full border rounded-lg p-2.5 text-sm"
                   />
                 </>
@@ -3847,7 +3844,7 @@ export default function ComprehensivePayrollPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">شهر الخصم *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionMonth_2")}</label>
               <select
                 value={penaltyMonth}
                 onChange={(e) => setPenaltyMonth(parseInt(e.target.value))}
@@ -3855,13 +3852,13 @@ export default function ComprehensivePayrollPage() {
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>
-                    شهر {m}
+                    {t("ui.monthP1", { p1: m })}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">السنة *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
               <input
                 type="number"
                 value={penaltyYear}
@@ -3872,13 +3869,13 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">سبب الجزاء الإداري *</label>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.reasonForTheAdministrativePenalty")}</label>
             <textarea
               value={penaltyReason}
               onChange={(e) => setPenaltyReason(e.target.value)}
               required
               rows={2}
-              placeholder="اكتب تفاصيل المخالفة والسبب الإداري للخصم..."
+              placeholder={t("ui.describeTheViolationAndThe")}
               className="w-full border rounded-lg p-2 text-sm"
             />
           </div>
@@ -3889,14 +3886,14 @@ export default function ComprehensivePayrollPage() {
               onClick={() => setShowPenaltyModal(false)}
               className="px-4 py-2 border rounded-lg text-sm text-gray-600 hover:bg-gray-50"
             >
-              إلغاء
+              {t("ui.cancel")}
             </button>
             <button
               type="submit"
               disabled={ruleBusy}
               className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white rounded-lg text-sm font-semibold shadow-sm"
             >
-              {ruleBusy ? "جاري الحفظ..." : "تسجيل الجزاء"}
+              {ruleBusy ? t("ui.saving") : t("ui.recordThePenalty")}
             </button>
           </div>
         </form>
@@ -3905,20 +3902,20 @@ export default function ComprehensivePayrollPage() {
       <FormModal
         open={Boolean(printRunTarget)}
         onClose={() => { if (!printRunBusy) setPrintRunTarget(null); }}
-        title="طباعة كشف الرواتب"
+        title={t("ui.printThePayrollRun")}
       >
         <div className="space-y-4 text-sm">
           <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sky-900">
-            هيتم الطباعة من بيانات الكشف اللي اخترته هو نفسه، مش من الفلتر اللي على الشاشة.
+            {t("ui.printingUsesTheDataOf")}
           </p>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">نطاق الطباعة</label>
+            <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.printScope")}</label>
             <select
               value={printRunScope}
               onChange={(e) => setPrintRunScope(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
             >
-              <option value="__current__">الشركة الحالية بس</option>
+              <option value="__current__">{t("ui.theCurrentCompanyOnly")}</option>
               {Array.from(new Map(
                 runs
                   .filter((r) => r.Period?.month === printRunTarget?.Period?.month && r.Period?.year === printRunTarget?.Period?.year)
@@ -3927,14 +3924,14 @@ export default function ComprehensivePayrollPage() {
               ).entries()).map(([id, name]) => (
                 <option key={id} value={id}>{name}</option>
               ))}
-              <option value="__all__">كل الشركات معاً</option>
+              <option value="__all__">{t("ui.allCompaniesTogether")}</option>
             </select>
-            <p className="mt-1 text-xs text-gray-500">كل شركة بتطلع في كشف منفصل في نفس الصفحة.</p>
+            <p className="mt-1 text-xs text-gray-500">{t("ui.eachCompanyComesOutOn")}</p>
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setPrintRunTarget(null)} disabled={printRunBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">رجوع</button>
+            <button type="button" onClick={() => setPrintRunTarget(null)} disabled={printRunBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("ui.back")}</button>
             <button type="button" onClick={() => void handleRowPrintConfirmed()} disabled={printRunBusy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
-              {printRunBusy ? "جارٍ تجهيز الطباعة…" : "طباعة"}
+              {printRunBusy ? t("ui.preparingThePrint_2") : t("ui.print")}
             </button>
           </div>
         </div>
@@ -3943,49 +3940,49 @@ export default function ComprehensivePayrollPage() {
       <FormModal
         open={Boolean(cancelTarget)}
         onClose={() => { if (!cancelBusy) { setCancelTarget(null); setCancelReason(""); } }}
-        title={`إلغاء ${cancelTarget?.label ?? "كشف الرواتب"}`}
+        title={t("ui.cancelP1", { p1: cancelTarget?.label ?? t("ui.thePayrollRun") })}
       >
         <div className="space-y-4 text-sm">
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
-            <p className="font-semibold">اللي هيحصل بالظبط:</p>
+            <p className="font-semibold">{t("ui.whatWillHappenExactly")}</p>
             <ul className="mt-1 list-disc space-y-1 pe-5">
-              <li>قيد الاستحقاق اللي اتولد وقت القفل هيتشال، وكمان قيد الصرف لو الرواتب اتصرفت.</li>
-              <li>السلف اللي اتخصمت في الكشف هترجع مستحقة زي ما كانت، والقسط اللي اتأجل لشهر جاي هيرجع مكانه.</li>
-              <li>أقساط السلف اللي اتعلّمت مدفوعة هترجع «مستحقة»، والحوافز والجزاءات هتتشال من الكشف.</li>
-              <li>الكشف نفسه هيفضل موجود بحالة «مسودة» ومش هيتمسح، وتقدر تحسبه من جديد.</li>
+              <li>{t("ui.theAccrualEntryCreatedWhen")}</li>
+              <li>{t("ui.theAdvancesDeductedInThe")}</li>
+              <li>{t("ui.advanceInstalmentsMarkedPaidGo")}</li>
+              <li>{t("ui.theRunItselfStaysIn")}</li>
             </ul>
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">سبب الإلغاء <span className="text-rose-600">*</span></label>
+            <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.reasonForCancelling")} <span className="text-rose-600">*</span></label>
             <textarea
               rows={3}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-              placeholder="مثال: اتحسب على موظفين الشركة الغلط"
+              placeholder={t("ui.exampleItWasCalculatedFor")}
             />
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => { setCancelTarget(null); setCancelReason(""); }} disabled={cancelBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
-              رجوع
+              {t("ui.back")}
             </button>
             <button type="button" onClick={() => void handleCancelRun()} disabled={cancelBusy} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
-              {cancelBusy ? "جارٍ الإلغاء…" : "إلغاء الكشف"}
+              {cancelBusy ? t("ui.cancelling") : t("ui.cancelTheRun")}
             </button>
           </div>
         </div>
       </FormModal>
       <GuardedDeleteDialog
         open={Boolean(rowDelete)}
-        title={rowDelete?.kind === "penalty" ? "حذف الجزاء نهائياً" : "حذف المكافأة نهائياً"}
-        subject={rowDelete?.label ? `السجل: ${rowDelete.label}` : undefined}
+        title={rowDelete?.kind === "penalty" ? t("ui.deleteThePenaltyPermanently") : t("ui.deleteTheBonusPermanently")}
+        subject={rowDelete?.label ? t("ui.recordP1", { p1: rowDelete.label }) : undefined}
         consequences={[
-          "السجل هيتشال من القائمة نهائياً، مش هيفضل في السجل كملغي.",
-          "مش هيتحسب في أي كشف رواتب، ولو كان جوه كشف النظام هيرفض الحذف ويطلب إلغاء الكشف الأول.",
+          t("ui.theRecordWillBeRemoved"),
+          t("ui.itWillNotBeCounted"),
         ]}
-        confirmLabel="حذف نهائي"
-        busyLabel="جارٍ الحذف…"
-        placeholder="مثال: اتسجلت مرتين بالغلط على نفس الموظف"
+        confirmLabel={t("ui.deletePermanently")}
+        busyLabel={t("ui.deleting")}
+        placeholder={t("ui.exampleItWasRecordedTwice")}
         busy={rowDeleteBusy}
         onCancel={() => { setRowDelete(null); setRowDeleteReason(""); }}
         onConfirm={(reason) => void handleRowDelete(reason)}

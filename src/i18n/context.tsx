@@ -7,12 +7,15 @@ import { setErrorLocale } from "@/lib/client-errors";
 
 type Locale = "ar" | "en";
 
+/** A dictionary lookup: the key, plus optional values for its {p1}, {p2}… slots. */
+export type TFn = (key: string, params?: Record<string, string | number | null | undefined>) => string;
+
 const translations: Record<Locale, Record<string, unknown>> = { ar, en };
 
 interface I18nContextValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
-  t: (key: string) => string;
+  t: TFn;
   dir: "rtl" | "ltr";
 }
 
@@ -67,9 +70,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setTick((t) => t + 1);
   }, []);
 
-  const t = useCallback((key: string): string => {
+  const t = useCallback((key: string, params?: Record<string, string | number | null | undefined>): string => {
     if (!key || typeof key !== "string") return "";
-    return getNestedValue(translations[locale], key);
+    const value = getNestedValue(translations[locale], key);
+    if (!params) return value;
+    return value.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] !== undefined ? String(params[name]) : match));
   }, [locale]);
 
   const dir = locale === "ar" ? "rtl" : "ltr";
