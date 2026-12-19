@@ -60,13 +60,15 @@ async function GET__raw(
     const { searchParams } = new URL(request.url);
     const fromParam = searchParams.get("from");
     const toParam = searchParams.get("to");
-    const from = fromParam ? new Date(`${fromParam}T00:00:00.000`) : null;
-    // Make the end date inclusive of the full day — parse the day, then clamp
-    // to its end (23:59:59.999). Without this, any transaction on the `to` day
-    // AFTER local midnight UTC is wrongly excluded from the report.
-    const to = toParam
-      ? new Date(new Date(`${toParam}T00:00:00.000`).getTime() + 86_400_000 - 1)
-      : null;
+    // Period boundaries are read as UTC on purpose, and the same on every host.
+    // Parsing them as the server's local time made the report shift by the
+    // host's offset: on a UTC+2 machine the payroll section of a December report
+    // vanished, because a period ending 2026-12-31T23:59:59.999Z fell outside a
+    // window that stopped two hours earlier. Order and invoice dates are stored
+    // at UTC midnight, so UTC is the one timezone they all agree on.
+    const from = fromParam ? new Date(`${fromParam}T00:00:00.000Z`) : null;
+    // The end date is inclusive of the whole UTC day.
+    const to = toParam ? new Date(`${toParam}T23:59:59.999Z`) : null;
 
     const dateFilter: DateFilter = from || to
       ? {

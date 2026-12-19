@@ -72,9 +72,11 @@ async function GET__raw(request: Request) {
   const requestedLimit = Number(searchParams.get("pageSize") ?? searchParams.get("limit") ?? 100);
   const limit = Math.min(Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.floor(requestedLimit) : 100, 500);
 
-  const from = fromParam ? new Date(`${fromParam}T00:00:00.000`) : null;
+  // UTC, like the report: one timezone for every period boundary so a list does
+  // not change shape when the app runs on a host in another offset.
+  const from = fromParam ? new Date(`${fromParam}T00:00:00.000Z`) : null;
   const to = toParam
-    ? new Date(new Date(`${toParam}T00:00:00.000`).getTime() + 86_400_000 - 1)
+    ? new Date(`${toParam}T23:59:59.999Z`)
     : null;
 
   const where: Record<string, unknown> = {
