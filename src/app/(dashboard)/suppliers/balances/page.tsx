@@ -476,23 +476,6 @@ export default function SupplierBalancesPage() {
         </div>
       </div>
 
-      {showPaymentModal && (
-      <RecordSupplierPaymentModal
-        key={`${paymentSupplier?.id ?? "none"}-${editingPayment?.id ?? "new"}`}
-        open={showPaymentModal}
-        onClose={() => {
-          setShowPaymentModal(false);
-          setPaymentSupplier(null);
-          setEditingPayment(null);
-        }}
-        supplier={paymentSupplier}
-        companies={companies}
-        payment={editingPayment}
-        canDelete={canDeletePayment}
-        onSuccess={refresh}
-      />
-      )}
-
       {statementSupplier && (
         <SupplierStatementModal
           open={!!statementSupplier}
@@ -512,6 +495,26 @@ export default function SupplierBalancesPage() {
             if (s) openPaymentModal(s, payment);
           } : undefined}
           onDeletePayment={canDeletePayment ? handleDeletePayment : undefined}
+        />
+      )}
+
+      {/* After the statement on purpose: both overlays share a z-index, so the
+          later one paints on top. Rendered before it, the payment form opened
+          underneath the statement and the button looked dead. */}
+      {showPaymentModal && (
+        <RecordSupplierPaymentModal
+          key={`${paymentSupplier?.id ?? "none"}-${editingPayment?.id ?? "new"}`}
+          open={showPaymentModal}
+          onClose={() => {
+            setShowPaymentModal(false);
+            setPaymentSupplier(null);
+            setEditingPayment(null);
+          }}
+          supplier={paymentSupplier}
+          companies={companies}
+          payment={editingPayment}
+          canDelete={canDeletePayment}
+          onSuccess={refresh}
         />
       )}
     </>
