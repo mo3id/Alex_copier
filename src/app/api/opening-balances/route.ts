@@ -259,6 +259,38 @@ export async function POST(request: Request) {
         lines,
       });
 
+      // The cash the books open with becomes the treasury itself. Without this
+      // the entry debits 1001 while every treasury still reads zero, so
+      // "1001 = sum of the treasuries" could never hold on a fresh company —
+      // the screen would be posting a number the treasury page denies.
+      if (rawCashLines.length) {
+        for (const line of rawCashLines) {
+          await tx.treasury.update({
+            where: { id: line.treasuryId },
+            data: { openingBalance: line.amount, currentBalance: line.amount },
+          });
+        }
+      } else if (Math.abs(cashTotal) > 0.005) {
+        // No treasury was named: put the total on the company's default till so
+        // the balance exists somewhere instead of only in the journal.
+        const fallback = await tx.treasury.findFirst({
+          where: { companyId, isActive: true },
+          orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+          select: { id: true },
+        });
+        if (!fallback) {
+          throw new AccountingError(
+            "في نقدية افتتاحية بلا خزينة. اعمل خزينة للشركة أو سجّل المبلغ لكل خزينة.",
+            "CASH_TREASURY_REQUIRED",
+            409,
+          );
+        }
+        await tx.treasury.update({
+          where: { id: fallback.id },
+          data: { openingBalance: cashTotal, currentBalance: cashTotal },
+        });
+      }
+
       // The stock the books open with becomes the shelf itself: the row is
       // created when the company has never held the product, and its quantity is
       // set to the opening quantity. This is the one place allowed to do that —
