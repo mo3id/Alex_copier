@@ -80,16 +80,6 @@ export default function JournalPage() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-      <div className="p-6" dir="rtl">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-          <p className="text-lg font-bold text-amber-800">غير مصرح بالدخول</p>
-          <p className="mt-2 text-sm text-amber-700">لا تملك صلاحية الوصول إلى دفتر اليومية وميزان المراجعة. راجع مدير النظام لتعديل صلاحيات حسابك.</p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
     <div className="p-6 space-y-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold text-slate-800">دفتر اليومية وميزان المراجعة</h1>
