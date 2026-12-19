@@ -58,12 +58,12 @@ const PAGE_GUIDES: Record<string, string> = {
 };
 
 export default function PageHelp() {
-  const { t } = useI18n();
+  const { t, locale, dir } = useI18n();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   const guideId = pathname ? PAGE_GUIDES[pathname.replace(/\/$/, "") || "/"] : undefined;
-  const item = guideId ? guides.ar.sections.find((section) => section.id === guideId) : undefined;
+  const item = guideId ? guides[locale].sections.find((section) => section.id === guideId) : undefined;
 
   useEffect(() => {
     setOpen(false);
@@ -101,7 +101,7 @@ export default function PageHelp() {
             aria-label={item.title}
             onClick={(event) => event.stopPropagation()}
             className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl"
-            dir="rtl"
+            dir={dir}
           >
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>

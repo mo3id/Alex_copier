@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { guides } from "@/lib/guides-content";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberByLocale } from "@/lib/format-number";
 
 function GuideList({
   label,
@@ -50,7 +50,7 @@ function GuideList({
 }
 
 export default function GuidesPage() {
-  const { locale, dir } = useI18n();
+  const { locale, dir, t } = useI18n();
   const [query, setQuery] = useState("");
   /** Which part of the contents is on screen; empty means all of it. */
   const [category, setCategory] = useState("");
@@ -92,16 +92,16 @@ export default function GuidesPage() {
           </div>
         </div>
         <div className="shrink-0 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700">
-          {content.count}: {formatNumberAr(sections.length)}
+          {content.count}: {formatNumberByLocale(sections.length, locale, { maximumFractionDigits: 0 })}
         </div>
       </div>
 
       <nav
-        aria-label={locale === "ar" ? "فهرس الشروحات" : "Guides contents"}
+        aria-label={t("guides.contentsNav")}
         className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
       >
         <p className="mb-3 text-sm font-semibold text-slate-700">
-          {locale === "ar" ? "الفهرس" : "Contents"}
+          {t("guides.contents")}
         </p>
         <div className="flex flex-wrap gap-2">
           <button
@@ -114,7 +114,7 @@ export default function GuidesPage() {
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200"
             }`}
           >
-            {locale === "ar" ? "الكل" : "All"}
+            {t("guides.all")}
           </button>
           {categories.map((name) => (
             <button
