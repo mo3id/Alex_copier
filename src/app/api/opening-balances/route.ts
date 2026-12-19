@@ -20,6 +20,7 @@ import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
  * posted is refused rather than doubled.
  */
 export const OPENING_REF = "OPENING_BALANCE";
+export const OPENING_REVERSAL_REF = "OPENING_BALANCE_REVERSAL";
 
 export async function GET(request: Request) {
   const actor = await requireAction("companies", "edit");
@@ -322,7 +323,17 @@ export async function POST(request: Request) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.journalEntry.count({ where: { companyId, referenceType: OPENING_REF } });
+      // A reversed posting is history, not a live one: the company can post
+      // again after its entry has been reversed, and only then.
+      const [postedEntries, reversedEntries] = await Promise.all([
+        tx.journalEntry.findMany({ where: { companyId, referenceType: OPENING_REF }, select: { id: true } }),
+        tx.journalEntry.findMany({
+          where: { companyId, referenceType: OPENING_REVERSAL_REF },
+          select: { referenceId: true },
+        }),
+      ]);
+      const reversedIds = new Set(reversedEntries.map((entry) => entry.referenceId ?? ""));
+      const existing = postedEntries.filter((entry) => !reversedIds.has(entry.id)).length;
       if (existing > 0) {
         throw new AccountingError(
           "الشركة دي اتسجلت لها أرصدة افتتاحية قبل كده. لو محتاج تعديل، اعكس القيد القديم أولاً.",
@@ -476,6 +487,43 @@ export async function POST(request: Request) {
             notes: "رصيد افتتاحي",
           })),
         });
+      }
+
+      // What this posting wrote, line by line, so a reversal can put every
+      // customer, supplier, till and shelf back exactly where it found it.
+      const linesToStore = [
+        ...rawCustomerLines.map((line) => ({
+          companyId,
+          entryId,
+          kind: "CUSTOMER",
+          refId: line.customerId,
+          amount: line.amount,
+        })),
+        ...rawSupplierLines.map((line) => ({
+          companyId,
+          entryId,
+          kind: "SUPPLIER",
+          refId: line.supplierId,
+          amount: line.amount,
+        })),
+        ...rawCashLines.map((line) => ({
+          companyId,
+          entryId,
+          kind: "TREASURY",
+          refId: line.treasuryId,
+          amount: line.amount,
+        })),
+        ...openingMovements.map((row) => ({
+          companyId,
+          entryId,
+          kind: "STOCK",
+          refId: row.productId,
+          secondRefId: row.warehouseId,
+          quantity: Number(row.quantity),
+        })),
+      ];
+      if (linesToStore.length) {
+        await tx.openingBalanceLine.createMany({ data: linesToStore });
       }
 
       return { entryId, difference, openingMovements: openingMovements.length };

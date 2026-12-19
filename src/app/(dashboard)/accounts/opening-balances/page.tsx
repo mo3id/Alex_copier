@@ -78,6 +78,7 @@ export default function OpeningBalancesPage() {
   const [customerQuery, setCustomerQuery] = useState("");
   const [supplierLines, setSupplierLines] = useState<Record<string, string>>({});
   const [supplierQuery, setSupplierQuery] = useState("");
+  const [reversing, setReversing] = useState(false);
   const [suppliersTotal, setSuppliersTotal] = useState("0");
   const [stockRows, setStockRows] = useState<StockItem[]>([]);
   // One cash figure per treasury, not one total: the entry posts a line per
@@ -174,6 +175,36 @@ export default function OpeningBalancesPage() {
     [stockItems, priceById],
   );
 
+  const reverseOpening = useCallback(async () => {
+    if (!companyId) return;
+    const isEn = locale === "en";
+    const ok = await confirm(
+      isEn
+        ? "Reverse the opening entry? The books keep both entries, and every customer, supplier, treasury and shelf goes back to where it was."
+        : "تعكس القيد الافتتاحي؟ الدفاتر هتفضل فيها القيد وقيد العكس، وكل عميل ومورد وخزينة وصنف هيرجع للى كان عليه.",
+    );
+    if (!ok) return;
+    setReversing(true);
+    try {
+      const response = await fetch("/api/opening-balances/reverse", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ companyId }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        toast.error(data?.error ?? (isEn ? "The reversal did not go through." : "العكس متمّش."));
+        return;
+      }
+      toast.success(isEn ? "The entry was reversed. Post the corrected numbers now." : "اتعكس القيد. سجّل الأرقام المصححة دلوقتى.");
+      await load();
+    } catch {
+      toast.error(isEn ? "The reversal did not go through." : "العكس متمّش.");
+    } finally {
+      setReversing(false);
+    }
+  }, [companyId, confirm, load, locale, toast]);
+
   const numbers = useMemo(
     () => ({
       customers:
@@ -208,6 +239,15 @@ export default function OpeningBalancesPage() {
   const customerNameHead = locale === "en" ? "Customer" : "العميل";
   const customerAmountHead = locale === "en" ? "Opening balance" : "الرصيد الافتتاحى";
   const customerLedgerHead = locale === "en" ? "Customer ledger today" : "دفتر العملاء حاليًا";
+  const reverseTitle = locale === "en" ? "Reverse the opening entry?" : "تعكس القيد الافتتاحي؟";
+  const reverseConfirm =
+    locale === "en"
+      ? "The books keep both the original entry and its reversal, and every customer, supplier, treasury and shelf goes back to where it was. After that the screen opens again so you can post the corrected numbers."
+      : "الدفاتر هتفضل فيها القيد الأصلى وقيد العكس، وكل عميل ومورد وخزينة وصنف هيرجعوا للى كانوا عليه. وبعدها الشاشة هتفتح تانى عشان تسجل الأرقام المصححة.";
+  const reverseButton = locale === "en" ? "Reverse and re-post" : "اعكس وأعد الترحيل";
+  const reverseDone =
+    locale === "en" ? "The entry was reversed. Post the corrected numbers now." : "اتعكس القيد. سجّل الأرقام المصححة دلوقتى.";
+  const reverseFailed = locale === "en" ? "The reversal did not go through. Nothing changed." : "العكس متمّش. محصلش أى تغيير.";
   const suppliersTitle = locale === "en" ? "Suppliers — one line per supplier" : "الموردون — مورد لكل سطر";
   const suppliersIntro =
     locale === "en"
@@ -334,6 +374,15 @@ export default function OpeningBalancesPage() {
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-sm text-emerald-800">
           {t("openingBalances.alreadyPosted")}
           {done && <div className="mt-2 font-mono text-xs opacity-70">{done}</div>}
+          <button
+            type="button"
+            onClick={reverseOpening}
+            disabled={reversing}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+          >
+            {reversing ? t("common.loading") : reverseButton}
+          </button>
+          <p className="mt-2 text-xs text-emerald-700">{reverseConfirm}</p>
         </div>
       ) : (
         <>

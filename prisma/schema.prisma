@@ -314,6 +314,7 @@ model Company {
   customers             Customer[]
   ledgers               CustomerLedger[]
   supplierLedgers       SupplierLedger[]
+  openingBalanceLines   OpeningBalanceLine[]
   suppliers             Supplier[]
   products              Product[]
   machines              Machine[]
@@ -459,6 +460,29 @@ model SupplierLedger {
   company  Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@unique([supplierId, companyId])
+}
+
+/// What one opening-balances posting wrote, line by line. The journal entry only
+/// carries totals per account, so without this a reversal could not put each
+/// customer, supplier, treasury and shelf back where it found them.
+model OpeningBalanceLine {
+  id          String  @id @default(cuid())
+  companyId   String
+  entryId     String
+  /// CUSTOMER | SUPPLIER | TREASURY | STOCK
+  kind        String
+  /// customerId, supplierId, treasuryId, or productId for stock
+  refId       String
+  /// warehouseId, for a stock line
+  secondRefId String?
+  amount      Float   @default(0)
+  quantity    Float   @default(0)
+
+  company Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  entry   JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([entryId])
 }
 
 model CustomerLedger {
@@ -1487,8 +1511,9 @@ model JournalEntry {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  company Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   items   JournalEntryItem[]
+  openingBalanceLines OpeningBalanceLine[]
 }
 
 model JournalEntryItem {
