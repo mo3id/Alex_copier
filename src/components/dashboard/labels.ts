@@ -31,6 +31,8 @@ const AR = {
     movements: "حركة",
     today: "حركة اليوم",
     todayEmpty: "لا حركة على الخزائن اليوم",
+    todayIn: "داخل النهاردة",
+    todayOut: "خارج النهاردة",
     treasury: "الخزينة",
     company: "الشركة",
     shared: "خزينة مشتركة",
@@ -61,6 +63,8 @@ const AR = {
     reconciliation:
       "الفرق بين دفتر العملاء والفواتير المفتوحة يحتاج مراجعة: الفواتير اللي عليها باقي أقدم من رصيد الدفتر أو أحدث منه، فالتقادم مبني على توزيع الرصيد على أقدم الفواتير أولًا.",
     empty: "لا مديونية على العملاء في هذه الشركة",
+    ledgerNote:
+      "الرقم من دفتر العملاء. حساب المدينين (1100) في دفتر اليومية مختلف لحد ما يتظبط — الفرق مبيتخفيش هنا.",
   },
   sales: {
     title: "المبيعات والهامش",
@@ -151,6 +155,8 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     movements: "movements",
     today: "Today's movement",
     todayEmpty: "No movement today",
+    todayIn: "In today",
+    todayOut: "Out today",
     treasury: "Treasury",
     company: "Company",
     shared: "Shared treasury",
@@ -181,6 +187,8 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     reconciliation:
       "The gap between the customer ledger and the open invoices needs a review: the ledger balance is applied to the oldest invoices first.",
     empty: "No customer debt in this company",
+    ledgerNote:
+      "This figure comes from the customer ledger. Account 1100 in the journal does not agree with it yet — the gap is shown here, not hidden.",
   },
   sales: {
     title: "Sales and margin",
@@ -251,14 +259,15 @@ export type DashboardLabels = {
   periods: Record<"month" | "last_month" | "last30" | "last90" | "today", string>;
   cash: Record<
     | "title" | "subtitle" | "total" | "in" | "out" | "net" | "movements" | "today" | "todayEmpty"
-    | "treasury" | "company" | "shared" | "negativeTitle" | "negativeBody" | "empty" | "details",
+    | "treasury" | "company" | "shared" | "negativeTitle" | "negativeBody" | "empty" | "details"
+    | "todayIn" | "todayOut",
     string
   >;
   receivables: {
     title: string; subtitle: string; total: string; customers: string;
     buckets: Record<"0-30" | "31-60" | "61-90" | "90+" | "no_invoice", string>;
     topTitle: string; customer: string; amount: string; oldest: string; days: string;
-    noInvoice: string; openInvoices: string; reconciliation: string; empty: string;
+    noInvoice: string; openInvoices: string; reconciliation: string; empty: string; ledgerNote: string;
   };
   sales: Record<
     | "title" | "subtitle" | "revenue" | "cost" | "margin" | "marginPct" | "orders" | "returns"
