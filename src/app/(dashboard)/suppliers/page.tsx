@@ -288,10 +288,10 @@ export default function SuppliersPage() {
     const record = suppliers.find((row) => row.id === id);
     const recordLabel = record?.name ? ` «${record.name}»` : "";
     if (!(await confirmAction({
-      title: dir === "rtl" ? `تأكيد حذف المورد${recordLabel}` : `Confirm supplier deletion${recordLabel}`,
+      title: dir === "rtl" ? t("ui.confirmDeletingTheSupplierP1", { p1: recordLabel }) : `Confirm supplier deletion${recordLabel}`,
       message:
         dir === "rtl"
-          ? `سيتم حذف المورد${recordLabel} نهائياً مع رصيده وحركاته المرتبطة. الإجراء لا يمكن الرجوع فيه.`
+          ? t("ui.supplierP1WillBeDeleted", { p1: recordLabel })
           : `Supplier${recordLabel} will be deleted permanently with its balance and linked records. This cannot be undone.`,
     }))) return;
     const res = await fetch(`/api/suppliers/${id}`, { method: "DELETE" });
@@ -398,7 +398,7 @@ export default function SuppliersPage() {
       <FormModal
         open={!!selected}
         onClose={() => setSelected(null)}
-        title={selected ? `تفاصيل المورد — ${selected.name}` : ""}
+        title={selected ? t("ui.supplierDetailsP1", { p1: selected.name }) : ""}
         wide
       >
         {selected && (() => {
@@ -422,15 +422,15 @@ export default function SuppliersPage() {
                     <h2 className="text-lg font-black text-slate-900">{selected.name}</h2>
                     {st.code && (
                       <span className="rounded-md bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-700">
-                        كود {st.code}
+                        {t("ui.codeP1_2", { p1: st.code })}
                       </span>
                     )}
                     <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">
-                      {selected.company?.name || "شركة جملة آلات"}
+                      {selected.company?.name || t("ui.jumlaMachinesCo")}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    {selected.phone ? `هاتف: ${selected.phone}` : ""} {selected.contactName ? `| المسؤول: ${selected.contactName}` : ""}
+                    {selected.phone ? t("ui.phoneP1", { p1: selected.phone }) : ""} {selected.contactName ? t("ui.contactP1", { p1: selected.contactName }) : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -443,11 +443,11 @@ export default function SuppliersPage() {
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700"
                   >
                     <Wallet size={14} />
-                    تسجيل دفعة سداد
+                    {t("ui.recordAPayment")}
                   </button>
                   <div className="rounded-lg bg-amber-100 border border-amber-300 px-3 py-1.5 text-end">
-                    <span className="block text-[10px] font-bold text-amber-800">صافي الرصيد المستحق (دائن)</span>
-                    <span className="text-base font-black text-amber-900">{st.balance.toLocaleString("ar-EG")} ج.م</span>
+                    <span className="block text-[10px] font-bold text-amber-800">{t("ui.netBalanceDueCredit")}</span>
+                    <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: st.balance.toLocaleString("ar-EG") })}</span>
                   </div>
                 </div>
               </div>
@@ -464,7 +464,7 @@ export default function SuppliersPage() {
                     }`}
                   >
                     <FileText size={14} />
-                    كشف الحساب وسجل الحركات ({formatNumberAr(st.entries.length)})
+                    {t("ui.statementAndMovementHistoryP1", { p1: formatNumberAr(st.entries.length) })}
                   </button>
 
                   {invList.length > 0 && (
@@ -477,7 +477,7 @@ export default function SuppliersPage() {
                       }`}
                     >
                       <Package size={14} />
-                      فواتير المشتريات والآلات ({formatNumberAr(invList.length)})
+                      {t("ui.purchaseAndMachineInvoicesP1", { p1: formatNumberAr(invList.length) })}
                     </button>
                   )}
 
@@ -490,7 +490,7 @@ export default function SuppliersPage() {
                     }`}
                   >
                     <Users size={14} />
-                    البيانات ومعلومات الاتصال
+                    {t("ui.detailsAndContactInformation")}
                   </button>
                 </div>
 
@@ -499,7 +499,7 @@ export default function SuppliersPage() {
                     onClick={() => {
                       const html = buildSupplierStatementPrintHtml(
                         selected.name,
-                        selected.company?.name || "شركة جملة آلات",
+                        selected.company?.name || t("ui.jumlaMachinesCo"),
                         st,
                         new Date().toLocaleDateString("ar-EG")
                       );
@@ -510,7 +510,7 @@ export default function SuppliersPage() {
                     className="inline-flex items-center gap-1 rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100"
                   >
                     <Printer size={13} />
-                    طباعة كشف الحساب
+                    {t("ui.printTheStatement")}
                   </button>
                 </div>
               </div>
@@ -520,21 +520,21 @@ export default function SuppliersPage() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-2.5">
-                      <span className="block text-[11px] font-semibold text-blue-700">إجمالي الفواتير (دائن)</span>
-                      <span className="text-base font-black text-blue-900">{st.totalPurchases.toLocaleString("ar-EG")} ج.م</span>
+                      <span className="block text-[11px] font-semibold text-blue-700">{t("ui.totalInvoicesCredit")}</span>
+                      <span className="text-base font-black text-blue-900">{t("ui.p1Egp_2", { p1: st.totalPurchases.toLocaleString("ar-EG") })}</span>
                     </div>
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5">
-                      <span className="block text-[11px] font-semibold text-emerald-700">المسدد كاش ودفعات (مدين)</span>
-                      <span className="text-base font-black text-emerald-900">{st.totalPaid.toLocaleString("ar-EG")} ج.م</span>
+                      <span className="block text-[11px] font-semibold text-emerald-700">{t("ui.paidInCashAndPayments")}</span>
+                      <span className="text-base font-black text-emerald-900">{t("ui.p1Egp_2", { p1: st.totalPaid.toLocaleString("ar-EG") })}</span>
                     </div>
                     <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5">
-                      <span className="block text-[11px] font-semibold text-amber-700">صافي المستحق (دائن)</span>
-                      <span className="text-base font-black text-amber-900">{st.balance.toLocaleString("ar-EG")} ج.م</span>
+                      <span className="block text-[11px] font-semibold text-amber-700">{t("ui.netDueCredit")}</span>
+                      <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: st.balance.toLocaleString("ar-EG") })}</span>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                      <span className="block text-[11px] font-semibold text-slate-500">آخر دفعة نقدية</span>
+                      <span className="block text-[11px] font-semibold text-slate-500">{t("ui.lastCashPayment")}</span>
                       <span className="text-sm font-bold text-slate-800">
-                        {st.lastPaymentAmount ? `${st.lastPaymentAmount.toLocaleString("ar-EG")} ج.م` : "—"}
+                        {st.lastPaymentAmount ? t("ui.p1Egp", { p1: st.lastPaymentAmount.toLocaleString("ar-EG") }) : "—"}
                       </span>
                       <span className="block text-[10px] text-slate-500">{st.lastPaymentDate || ""}</span>
                     </div>
@@ -544,13 +544,13 @@ export default function SuppliersPage() {
                     <table className="w-full min-w-[650px] text-xs">
                       <thead className="sticky top-0 bg-slate-100 text-slate-800 border-b border-gray-200">
                         <tr>
-                          <th className="px-3 py-2.5 text-start font-bold">التاريخ</th>
-                          <th className="px-3 py-2.5 text-center font-bold">رقم المستند</th>
-                          <th className="px-3 py-2.5 text-start font-bold">نوع الحركة</th>
-                          <th className="px-3 py-2.5 text-start font-bold">البيان</th>
-                          <th className="px-3 py-2.5 text-end font-bold text-emerald-700">مدين (مسدد)</th>
-                          <th className="px-3 py-2.5 text-end font-bold text-blue-700">دائن (مستحق)</th>
-                          <th className="px-3 py-2.5 text-end font-bold text-amber-800">الرصيد التراكمي</th>
+                          <th className="px-3 py-2.5 text-start font-bold">{t("ui.date")}</th>
+                          <th className="px-3 py-2.5 text-center font-bold">{t("ui.documentNumber")}</th>
+                          <th className="px-3 py-2.5 text-start font-bold">{t("ui.movementType")}</th>
+                          <th className="px-3 py-2.5 text-start font-bold">{t("ui.description")}</th>
+                          <th className="px-3 py-2.5 text-end font-bold text-emerald-700">{t("ui.debitPaid")}</th>
+                          <th className="px-3 py-2.5 text-end font-bold text-blue-700">{t("ui.creditDue")}</th>
+                          <th className="px-3 py-2.5 text-end font-bold text-amber-800">{t("ui.runningBalance")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 bg-white">
@@ -562,18 +562,18 @@ export default function SuppliersPage() {
                               <span className={`inline-flex rounded px-2 py-0.5 text-[10px] font-semibold ${
                                 e.debit > 0 ? "bg-emerald-100 text-emerald-800" : "bg-blue-100 text-blue-800"
                               }`}>
-                                {e.docType || (e.kind === "PURCHASE" ? "فاتورة مشتريات" : "مرتجع")}
+                                {e.docType || (e.kind === "PURCHASE" ? t("ui.purchaseInvoice_3") : t("ui.return"))}
                               </span>
                             </td>
                             <td className="px-3 py-2 text-slate-700 max-w-xs">{e.label}</td>
                             <td className="whitespace-nowrap px-3 py-2 text-end font-bold text-emerald-700">
-                              {e.debit > 0 ? `${e.debit.toLocaleString("ar-EG")} ج.م` : "—"}
+                              {e.debit > 0 ? t("ui.p1Egp", { p1: e.debit.toLocaleString("ar-EG") }) : "—"}
                             </td>
                             <td className="whitespace-nowrap px-3 py-2 text-end font-bold text-blue-700">
-                              {e.credit > 0 ? `${e.credit.toLocaleString("ar-EG")} ج.م` : "—"}
+                              {e.credit > 0 ? t("ui.p1Egp", { p1: e.credit.toLocaleString("ar-EG") }) : "—"}
                             </td>
                             <td className="whitespace-nowrap px-3 py-2 text-end font-black text-amber-800">
-                              {e.runningBalance.toLocaleString("ar-EG")} ج.م
+                              {t("ui.p1Egp_2", { p1: e.runningBalance.toLocaleString("ar-EG") })}
                             </td>
                           </tr>
                         ))}
@@ -590,18 +590,18 @@ export default function SuppliersPage() {
                     <div key={inv.invoiceNumber} className="rounded-xl border border-sky-200 bg-white p-3 shadow-xs">
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-sky-100 pb-2 gap-2">
                         <div>
-                          <span className="font-bold text-xs text-slate-900">فاتورة رقم {inv.invoiceNumber}</span>
+                          <span className="font-bold text-xs text-slate-900">{t("ui.invoiceNumberP1", { p1: inv.invoiceNumber })}</span>
                           <span className="text-[11px] text-gray-500 ms-2">{inv.date}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                            الإجمالي: {inv.total.toLocaleString("ar-EG")} ج.م
+                            {t("ui.totalP1Egp", { p1: inv.total.toLocaleString("ar-EG") })}
                           </span>
                           <span className="rounded bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
-                            مسدد: {inv.cashPaid.toLocaleString("ar-EG")} ج.م
+                            {t("ui.paidP1Egp_3", { p1: inv.cashPaid.toLocaleString("ar-EG") })}
                           </span>
                           <span className="rounded bg-amber-100 px-2 py-0.5 font-black text-amber-900">
-                            آجل: {inv.remainingDue.toLocaleString("ar-EG")} ج.م
+                            {t("ui.creditP1Egp", { p1: inv.remainingDue.toLocaleString("ar-EG") })}
                           </span>
                         </div>
                       </div>
@@ -610,11 +610,11 @@ export default function SuppliersPage() {
                           <thead>
                             <tr className="bg-slate-50 text-slate-600 border-b border-gray-200">
                               <th className="py-1 px-2 text-center w-6">#</th>
-                              <th className="py-1 px-2 text-start font-semibold">كود الصنف</th>
-                              <th className="py-1 px-2 text-start font-semibold">الصنف / الموديل</th>
-                              <th className="py-1 px-2 text-center font-semibold">الكمية</th>
-                              <th className="py-1 px-2 text-end font-semibold">السعر</th>
-                              <th className="py-1 px-2 text-end font-semibold">الصافي</th>
+                              <th className="py-1 px-2 text-start font-semibold">{t("ui.itemCode")}</th>
+                              <th className="py-1 px-2 text-start font-semibold">{t("ui.itemModel")}</th>
+                              <th className="py-1 px-2 text-center font-semibold">{t("ui.quantity")}</th>
+                              <th className="py-1 px-2 text-end font-semibold">{t("ui.price")}</th>
+                              <th className="py-1 px-2 text-end font-semibold">{t("ui.net")}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-gray-100">
@@ -624,8 +624,8 @@ export default function SuppliersPage() {
                                 <td className="py-1.5 px-2 font-mono text-gray-600">{item.code}</td>
                                 <td className="py-1.5 px-2 font-bold text-slate-800">{item.name}</td>
                                 <td className="py-1.5 px-2 text-center font-semibold">{item.quantity}</td>
-                                <td className="py-1.5 px-2 text-end text-slate-600">{item.unitPrice.toLocaleString("ar-EG")} ج.م</td>
-                                <td className="py-1.5 px-2 text-end font-bold text-slate-900">{item.total.toLocaleString("ar-EG")} ج.م</td>
+                                <td className="py-1.5 px-2 text-end text-slate-600">{t("ui.p1Egp_2", { p1: item.unitPrice.toLocaleString("ar-EG") })}</td>
+                                <td className="py-1.5 px-2 text-end font-bold text-slate-900">{t("ui.p1Egp_2", { p1: item.total.toLocaleString("ar-EG") })}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -639,15 +639,15 @@ export default function SuppliersPage() {
               {/* TAB 3: Contact & Info */}
               {detailsTab === "contact" && (
                 <div className="grid grid-cols-1 gap-3 text-xs text-slate-700 md:grid-cols-2 xl:grid-cols-3">
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">اسم المورد</span><span className="mt-1 block font-bold text-slate-800">{selected.name || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">الشركة</span><span className="mt-1 block font-medium text-slate-800">{selected.company?.name || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">المسؤول</span><span className="mt-1 block font-medium text-slate-800">{selected.contactName || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">الهاتف</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">البريد الإلكتروني</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.email || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">العنوان</span><span className="mt-1 block font-medium text-slate-800">{selected.address || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">السجل الضريبي</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.taxNumber || "—"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">الحالة</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${selected.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>{selected.isActive ? "نشط" : "غير نشط"}</span></div>
-                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">تاريخ الإنشاء</span><span className="mt-1 block font-medium text-slate-800"><DateTimeCell value={selected.createdAt} /></span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.supplierName")}</span><span className="mt-1 block font-bold text-slate-800">{selected.name || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.company_3")}</span><span className="mt-1 block font-medium text-slate-800">{selected.company?.name || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.contact")}</span><span className="mt-1 block font-medium text-slate-800">{selected.contactName || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.phone")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.phone || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.email")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.email || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.address")}</span><span className="mt-1 block font-medium text-slate-800">{selected.address || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.taxRecord")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.taxNumber || "—"}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.status")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${selected.isActive ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-500"}`}>{selected.isActive ? "نشط" : t("ui.inactive")}</span></div>
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-[11px] text-gray-500">{t("ui.created")}</span><span className="mt-1 block font-medium text-slate-800"><DateTimeCell value={selected.createdAt} /></span></div>
                 </div>
               )}
 
@@ -662,10 +662,10 @@ export default function SuppliersPage() {
                     }}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
                   >
-                    <Wallet size={14} /> تسجيل دفعة
+                    <Wallet size={14} /> {t("ui.recordAPayment_2")}
                   </button>
                   <button onClick={() => { const s = selected; setSelected(null); openStatement(s.id); }} className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-sky-700">
-                    <FileText size={14} /> فتح كشف الحساب المنفصل
+                    <FileText size={14} /> {t("ui.openTheSeparateStatement")}
                   </button>
                   <button onClick={() => openEdit(selected)} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100">
                     <Pencil size={14} /> {t("common.edit")}
@@ -767,22 +767,22 @@ export default function SuppliersPage() {
                       <span className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-bold ${
                         (supplier.balance || 0) > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"
                       }`}>
-                        {(supplier.balance || 0).toLocaleString("ar-EG")} ج.م
+                        {t("ui.p1Egp_2", { p1: (supplier.balance || 0).toLocaleString("ar-EG") })}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
-                        <button onClick={() => openPaymentModal(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100" title="تسجيل دفعة سداد">
-                          <Wallet size={14} />تسجيل دفعة
+                        <button onClick={() => openPaymentModal(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100" title={t("ui.recordAPayment")}>
+                          <Wallet size={14} />{t("ui.recordAPayment_2")}
                         </button>
                         <button onClick={() => openStatement(supplier.id)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("suppliers.statement")}>
                           <FileText size={14} />{t("suppliers.statement")}
                         </button>
-                        <Link href={`/purchases?supplier=${supplier.id}`} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 transition hover:bg-violet-100" title="أوامر الشراء">
-                          مشترياته
+                        <Link href={`/purchases?supplier=${supplier.id}`} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 transition hover:bg-violet-100" title={t("ui.purchaseOrders")}>
+                          {t("ui.theirPurchases")}
                         </Link>
-                        <Link href={`/treasury?supplier=${supplier.id}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100" title="حركات الخزينة">
-                          حركاته في الخزينة
+                        <Link href={`/treasury?supplier=${supplier.id}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100" title={t("ui.treasuryMovements")}>
+                          {t("ui.theirTreasuryMovements")}
                         </Link>
                         <button onClick={() => openDetails(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
                           <Eye size={14} />{t("common.view")}

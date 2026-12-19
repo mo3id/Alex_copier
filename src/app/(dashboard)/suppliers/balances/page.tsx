@@ -255,35 +255,35 @@ export default function SupplierBalancesPage() {
         <div className="no-print grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-amber-700">{t("suppliers.balanceDue")} (دائن)</p>
+              <p className="text-xs font-semibold text-amber-700">{t("ui.p1Credit", { p1: t("suppliers.balanceDue") })}</p>
               <Wallet size={18} className="text-amber-600" />
             </div>
             <p className="mt-2 text-2xl font-black text-amber-800">
-              {stats.totalDue.toLocaleString("ar-EG")} ج.م
+              {t("ui.p1Egp_2", { p1: stats.totalDue.toLocaleString("ar-EG") })}
             </p>
-            <p className="mt-1 text-xs text-amber-600 font-medium">{stats.count} مورد مستحق لهم</p>
+            <p className="mt-1 text-xs text-amber-600 font-medium">{t("ui.p1SuppliersAreOwed", { p1: stats.count })}</p>
           </div>
 
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-blue-700">{t("suppliers.totalPurchases")}</p>
-              <span className="text-xs font-bold text-blue-600">صافي المشتريات</span>
+              <span className="text-xs font-bold text-blue-600">{t("ui.netPurchases")}</span>
             </div>
             <p className="mt-2 text-2xl font-black text-blue-800">
-              {stats.totalPurchases.toLocaleString("ar-EG")} ج.م
+              {t("ui.p1Egp_2", { p1: stats.totalPurchases.toLocaleString("ar-EG") })}
             </p>
-            <p className="mt-1 text-xs text-blue-600 font-medium">{stats.ordersCount} فاتورة مشتريات</p>
+            <p className="mt-1 text-xs text-blue-600 font-medium">{t("ui.p1PurchaseInvoices", { p1: stats.ordersCount })}</p>
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-slate-700">عدد الحركات والفواتير</p>
+              <p className="text-xs font-semibold text-slate-700">{t("ui.numberOfMovementsAndInvoices")}</p>
               <Building2 size={18} className="text-slate-500" />
             </div>
             <p className="mt-2 text-2xl font-black text-slate-800">
-              {stats.ordersCount} <span className="text-sm font-normal text-slate-500">فاتورة</span>
+              {stats.ordersCount} <span className="text-sm font-normal text-slate-500">{t("ui.invoice")}</span>
             </p>
-            <p className="mt-1 text-xs text-slate-500 font-medium">عبر {stats.count} موردين معتمدين</p>
+            <p className="mt-1 text-xs text-slate-500 font-medium">{t("ui.throughP1ApprovedSuppliers", { p1: stats.count })}</p>
           </div>
         </div>
 
@@ -329,7 +329,7 @@ export default function SupplierBalancesPage() {
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.phone")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.ordersCount")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.totalPurchases")}</th>
-                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.balanceDue")} (دائن)</th>
+                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.p1Credit", { p1: t("suppliers.balanceDue") })}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.lastOrder")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                   </tr>
@@ -347,11 +347,11 @@ export default function SupplierBalancesPage() {
                       <td className="px-4 py-3 text-sm"><span dir="ltr">{supplier.phone || "—"}</span></td>
                       <td className="px-4 py-3 text-sm font-medium text-slate-700">{supplier.ordersCount || supplier.purchaseOrders?.length || 0}</td>
                       <td className="px-4 py-3 text-sm font-medium text-slate-900">
-                        {(supplier.totalPurchases || supplier.balance || 0).toLocaleString("ar-EG")} ج.م
+                        {t("ui.p1Egp_2", { p1: (supplier.totalPurchases || supplier.balance || 0).toLocaleString("ar-EG") })}
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <span className="inline-flex rounded-lg bg-amber-100 px-2.5 py-1 text-sm font-black text-amber-800">
-                          {(supplier.balance || 0).toLocaleString("ar-EG")} ج.م
+                          {t("ui.p1Egp_2", { p1: (supplier.balance || 0).toLocaleString("ar-EG") })}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500">
@@ -400,26 +400,26 @@ export default function SupplierBalancesPage() {
               <div>
                 <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Alex Copier ERP</p>
                 <h1 className="text-2xl font-black text-slate-900 mt-0.5">{t("suppliers.balancesTitle")}</h1>
-                <p className="text-xs text-slate-600 mt-1">تقرير شامل بأرصدة ومستحقات الموردين — شركة جملة آلات</p>
+                <p className="text-xs text-slate-600 mt-1">{t("ui.aFullReportOfSupplier")}</p>
               </div>
               <div className="text-end text-xs text-slate-700 space-y-0.5">
                 <p><span className="font-bold">{t("customers.reportDate")}:</span> <span dir="ltr">{today}</span></p>
-                <p><span className="font-bold">إجمالي الموردين:</span> {filtered.length} مورد</p>
+                <p><span className="font-bold">{t("ui.totalSuppliers")}</span> {t("ui.p1Suppliers", { p1: filtered.length })}</p>
               </div>
             </div>
 
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-300 pt-2 text-xs font-medium text-slate-800">
               <div className="rounded border border-amber-300 bg-amber-50/70 p-2">
-                <span className="block text-[10px] text-amber-700 font-bold">{t("suppliers.balanceDue")} (إجمالي الدائن)</span>
-                <span className="text-sm font-black text-amber-800">{stats.totalDue.toLocaleString("ar-EG")} ج.م</span>
+                <span className="block text-[10px] text-amber-700 font-bold">{t("ui.p1TotalCredit", { p1: t("suppliers.balanceDue") })}</span>
+                <span className="text-sm font-black text-amber-800">{t("ui.p1Egp_2", { p1: stats.totalDue.toLocaleString("ar-EG") })}</span>
               </div>
               <div className="rounded border border-blue-200 bg-blue-50/70 p-2">
                 <span className="block text-[10px] text-blue-700 font-bold">{t("suppliers.totalPurchases")}</span>
-                <span className="text-sm font-bold text-blue-800">{stats.totalPurchases.toLocaleString("ar-EG")} ج.م</span>
+                <span className="text-sm font-bold text-blue-800">{t("ui.p1Egp_2", { p1: stats.totalPurchases.toLocaleString("ar-EG") })}</span>
               </div>
               <div className="rounded border border-slate-300 bg-slate-50 p-2">
-                <span className="block text-[10px] text-slate-600 font-bold">إجمالي الفواتير المسجلة</span>
-                <span className="text-sm font-black text-slate-900">{stats.ordersCount} فاتورة</span>
+                <span className="block text-[10px] text-slate-600 font-bold">{t("ui.totalInvoicesRecorded")}</span>
+                <span className="text-sm font-black text-slate-900">{t("ui.p1Invoices", { p1: stats.ordersCount })}</span>
               </div>
             </div>
           </div>
@@ -437,7 +437,7 @@ export default function SupplierBalancesPage() {
                     <th className="py-2 px-2 text-start font-bold">{t("suppliers.phone")}</th>
                     <th className="py-2 px-2 text-center font-bold">{t("suppliers.ordersCount")}</th>
                     <th className="py-2 px-2 text-end font-bold">{t("suppliers.totalPurchases")}</th>
-                    <th className="py-2 px-2 text-end font-bold">{t("suppliers.balanceDue")} (دائن)</th>
+                    <th className="py-2 px-2 text-end font-bold">{t("ui.p1Credit", { p1: t("suppliers.balanceDue") })}</th>
                     <th className="py-2 px-2 text-start font-bold">{t("suppliers.lastOrder")}</th>
                   </tr>
                 </thead>
@@ -450,10 +450,10 @@ export default function SupplierBalancesPage() {
                       <td className="py-2 px-2 font-mono text-slate-600" dir="ltr">{s.phone || "—"}</td>
                       <td className="py-2 px-2 text-center font-medium text-slate-700">{s.ordersCount || s.purchaseOrders?.length || 0}</td>
                       <td className="py-2 px-2 text-end font-medium text-slate-800">
-                        {(s.totalPurchases || s.balance || 0).toLocaleString("ar-EG")} ج.م
+                        {t("ui.p1Egp_2", { p1: (s.totalPurchases || s.balance || 0).toLocaleString("ar-EG") })}
                       </td>
                       <td className="py-2 px-2 text-end font-black text-amber-800">
-                        {(s.balance || 0).toLocaleString("ar-EG")} ج.م
+                        {t("ui.p1Egp_2", { p1: (s.balance || 0).toLocaleString("ar-EG") })}
                       </td>
                       <td className="py-2 px-2 text-slate-600 whitespace-nowrap">
                         {dateFmt(s.lastOrderDate)}
@@ -463,10 +463,10 @@ export default function SupplierBalancesPage() {
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-slate-900 bg-slate-100 font-bold text-slate-900">
-                    <td colSpan={4} className="py-2.5 px-2 text-start">الإجمالي العام ({formatNumberAr(filtered.length)} مورد)</td>
+                    <td colSpan={4} className="py-2.5 px-2 text-start">{t("ui.grandTotalP1Suppliers", { p1: formatNumberAr(filtered.length) })}</td>
                     <td className="py-2.5 px-2 text-center">{stats.ordersCount}</td>
-                    <td className="py-2.5 px-2 text-end">{stats.totalPurchases.toLocaleString("ar-EG")} ج.م</td>
-                    <td className="py-2.5 px-2 text-end font-black text-amber-800">{stats.totalDue.toLocaleString("ar-EG")} ج.م</td>
+                    <td className="py-2.5 px-2 text-end">{t("ui.p1Egp_2", { p1: stats.totalPurchases.toLocaleString("ar-EG") })}</td>
+                    <td className="py-2.5 px-2 text-end font-black text-amber-800">{t("ui.p1Egp_2", { p1: stats.totalDue.toLocaleString("ar-EG") })}</td>
                     <td className="py-2.5 px-2"></td>
                   </tr>
                 </tfoot>
