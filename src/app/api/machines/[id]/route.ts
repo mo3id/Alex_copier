@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { canViewCompanyReport } from "@/lib/company-scope";
 import {
   machineDeletionBlockers,
   isMachineDeletable,
@@ -47,6 +48,11 @@ async function GET__raw(
     if (!machine) {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
+    // A machine belongs to one company; its history carries the customers and
+    // the money, so another company's machine must not be readable by id.
+    if (!canViewCompanyReport(user, machine.companyId)) {
+      return NextResponse.json({ error: "هذه الماكينة تخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
 
     return NextResponse.json(machine);
   } catch (error) {
@@ -66,6 +72,14 @@ async function PUT__raw(
     }
     const { id } = await params;
     const body = await request.json();
+
+    const before = await prisma.machine.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!before) {
+      return NextResponse.json({ error: "الماكينة غير موجودة", code: "MACHINE_NOT_FOUND" }, { status: 404 });
+    }
+    if (!canViewCompanyReport(actor, before.companyId)) {
+      return NextResponse.json({ error: "هذه الماكينة تخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
 
     const allowed = [
       "currentStatus",
@@ -138,11 +152,14 @@ async function DELETE__raw(
 
     const existing = await prisma.machine.findUnique({
       where: { id },
-      select: { id: true, serialNumber: true },
+      select: { id: true, serialNumber: true, companyId: true },
     });
 
     if (!existing) {
       return NextResponse.json({ error: "الماكينة غير موجودة", code: "MACHINE_NOT_FOUND" }, { status: 404 });
+    }
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "هذه الماكينة تخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     // A machine is only deletable when nothing in its life is kept. A machine
