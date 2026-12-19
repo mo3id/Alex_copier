@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/context";
+import { buildInfoLabel } from "@/lib/build-info";
 import { signOut } from "next-auth/react";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useSidebar } from "@/components/SidebarContext";
@@ -181,7 +182,7 @@ export default function Sidebar() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const pathname = usePathname();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { can, canAct, ready, roleKey } = usePermissions();
   const isRolesAdmin = isRolesAdminRole(roleKey);
 
@@ -367,6 +368,14 @@ export default function Sidebar() {
       </nav>
 
       <div className="border-t border-gray-700 p-3">
+        {!isCollapsed && (
+          <p
+            className="mb-2 px-2 text-[10px] leading-4 text-gray-500"
+            title={`آخر تحديث للبناء — ${buildInfoLabel(locale)}`}
+          >
+            {buildInfoLabel(locale)}
+          </p>
+        )}
         <button
           onClick={() => signOut({ callbackUrl: "/login" })}
           title={isCollapsed ? t("navigation.logout") : undefined}
