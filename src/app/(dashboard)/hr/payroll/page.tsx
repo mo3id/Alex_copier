@@ -1015,6 +1015,17 @@ export default function ComprehensivePayrollPage() {
     try {
       const res = await fetch(`/api/hr/payroll/${runId}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
+      // A run that already posted its accrual is never erased, it is cancelled
+      // with a reason. The refusal used to land as a toast with no way to act
+      // on it, because the cancel button only rendered for approved runs — so a
+      // draft run could not be removed at all. The refusal now opens the cancel
+      // dialog on the run the user was trying to delete.
+      if (res.status === 409 && data?.canCancel) {
+        toastError(data.error || "الكشف ده ليه أثر مالي، فمش بيتمسح — بيتلغى ويرجع مسودة.");
+        setCancelTarget({ id: runId, label: periodLabel || "الكشف" });
+        setCancelReason("");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "فشل حذف الكشف");
       toastSuccess("تم حذف كشف الرواتب");
       notifyDataChanged(["hr"]);
