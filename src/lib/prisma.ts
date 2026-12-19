@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { currentAuditActor } from "@/lib/audit-context";
+import { currentAuditActor, isExplicitlyAudited } from "@/lib/audit-context";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
@@ -54,6 +54,8 @@ const audited = baseClient().$extends({
         const isWrite = ["create", "createMany", "update", "updateMany", "delete", "deleteMany", "upsert"].includes(operation);
         const actor = currentAuditActor();
         if (!isWrite || AUDIT_SKIP.has(model)) return query(args);
+        // A money route already logs this entity inside its own transaction.
+        if (isExplicitlyAudited(model)) return query(args);
 
         // The row as it stands before the change: the log's "before" side, and
         // for a delete the only copy left once the row is gone.

@@ -1,0 +1,74 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { currentAuditActor, markExplicitAudit } from "@/lib/audit-context";
+
+/**
+ * The audit log for money paths.
+ *
+ * The generic hook in prisma.ts cannot join the caller's transaction (measured:
+ * a write that rolls back still left its log row). Money routes therefore write
+ * their own row with recordAudit(tx, …) inside the same transaction, and mark
+ * the entity first so the hook does not log the same change twice.
+ */
+const SECRET_KEY = /pass(word)?|passcode|secret|token|hash|otp|pin\b|cvv|cvc|card.?number|api.?key|private.?key/i;
+
+export function redactAuditValue(value: unknown, depth = 0): unknown {
+  if (depth > 6 || value === null || typeof value !== "object") return value;
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.slice(0, 50).map((item) => redactAuditValue(item, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = SECRET_KEY.test(key) ? "[redacted]" : redactAuditValue(item, depth + 1);
+  }
+  return out;
+}
+
+export function auditChangedFields(before: unknown, after: unknown): string[] | null {
+  if (!before || !after || typeof before !== "object" || typeof after !== "object") return null;
+  const b = before as Record<string, unknown>;
+  const a = after as Record<string, unknown>;
+  const changed: string[] = [];
+  for (const key of new Set([...Object.keys(b), ...Object.keys(a)])) {
+    if (JSON.stringify(b[key] ?? null) !== JSON.stringify(a[key] ?? null)) changed.push(key);
+  }
+  return changed;
+}
+
+type AuditTx = {
+  auditLog: { create: (args: { data: Record<string, unknown> }) => Promise<unknown> };
+};
+
+export interface AuditEntry {
+  entity: string;
+  entityId?: string | null;
+  action: "CREATE" | "UPDATE" | "DELETE";
+  before?: unknown;
+  after?: unknown;
+}
+
+/** Marks the entity as logged by the caller for the rest of this request. */
+export function claimAudit(...entities: string[]): void {
+  markExplicitAudit(entities);
+}
+
+/**
+ * Writes one row inside the caller's transaction: it commits with the change and
+ * disappears with a rollback. Call claimAudit(entity) before the write.
+ */
+export async function recordAudit(tx: AuditTx, entry: AuditEntry): Promise<void> {
+  const actor = currentAuditActor();
+  await tx.auditLog.create({
+    data: {
+      actorId: actor?.id ?? null,
+      actorName: actor?.name ?? null,
+      actorRole: actor?.role ?? null,
+      companyId: actor?.companyId ?? null,
+      entity: entry.entity,
+      entityId: entry.entityId ?? null,
+      action: entry.action,
+      screen: actor?.screen ?? null,
+      before: entry.before ? (redactAuditValue(entry.before) as Prisma.InputJsonValue) : undefined,
+      after: entry.after ? (redactAuditValue(entry.after) as Prisma.InputJsonValue) : undefined,
+      changedFields: (auditChangedFields(entry.before, entry.after) ?? undefined) as Prisma.InputJsonValue,
+    },
+  });
+}
