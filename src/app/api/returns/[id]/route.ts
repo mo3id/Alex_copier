@@ -311,7 +311,7 @@ async function PUT__raw(
               data: { total: restored },
             });
           }
-        });
+        }, { timeout: 30_000, maxWait: 10_000 });
       }
 
       if (status === "APPROVED" && existing.status === "PENDING") {
@@ -339,7 +339,7 @@ async function PUT__raw(
               actor.id,
               readOverdraftConfirmation(body)
             );
-          });
+          }, { timeout: 30_000, maxWait: 10_000 });
         } else if (warehouse && existing.type === "SALE_RETURN") {
           claimAudit("ReturnTransaction");
           await prisma.$transaction(async (tx) => {
@@ -470,7 +470,7 @@ async function PUT__raw(
                 ],
               });
             }
-          });
+          }, { timeout: 30_000, maxWait: 10_000 });
         }
 
         if (warehouse && existing.type === "PURCHASE_RETURN") {
@@ -564,7 +564,7 @@ async function PUT__raw(
                 data: { total: reduced },
               });
             }
-          });
+          }, { timeout: 30_000, maxWait: 10_000 });
         }
       }
     }
@@ -730,7 +730,7 @@ async function DELETE__raw(
           });
         }
         await tx.returnTransaction.delete({ where: { id } });
-      });
+      }, { timeout: 30_000, maxWait: 10_000 });
     } else {
       await prisma.returnTransaction.delete({ where: { id } });
     }
