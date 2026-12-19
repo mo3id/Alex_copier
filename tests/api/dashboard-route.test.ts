@@ -13,6 +13,14 @@ const { requireAuth, db } = vi.hoisted(() => ({
     visit: { count: vi.fn() },
     engineer: { findUnique: vi.fn() },
     returnTransaction: { groupBy: vi.fn() },
+    supplier: { count: vi.fn() },
+    journalEntry: { count: vi.fn() },
+    purchaseOrder: { aggregate: vi.fn() },
+    supplierPayment: { aggregate: vi.fn() },
+    payrollRun: { findMany: vi.fn() },
+    employee: { count: vi.fn() },
+    investor: { findMany: vi.fn() },
+    investorDistribution: { findMany: vi.fn() },
     $queryRaw: vi.fn(),
   },
 }));
@@ -63,6 +71,9 @@ function stubRaw() {
     if (sql.includes("NOT EXISTS")) return Promise.resolve(RAW.dead);
     if (sql.includes("FILTER (WHERE wi.quantity < 0)")) return Promise.resolve(RAW.health);
     if (sql.includes("wi.quantity < 0") && sql.includes('AS "value"')) return Promise.resolve(RAW.negativeValue);
+    if (sql.includes('AS "month"') && sql.includes('AS "revenue"')) return Promise.resolve([]);
+    if (sql.includes('AS "month"') && sql.includes('AS "cost"')) return Promise.resolve([]);
+    if (sql.includes('AS "payable"')) return Promise.resolve([{ payable: 0 }]);
     if (sql.includes('AS "remaining"')) return Promise.resolve(RAW.invoices);
     if (sql.includes('AS "cost"')) return Promise.resolve(RAW.costs);
     if (sql.includes('AS "vat"')) return Promise.resolve(RAW.sales);
@@ -134,6 +145,22 @@ function stubMoneyQueries() {
     { currentStatus: "SOLD", _count: { _all: 2_118 } },
   ]);
   db.serviceRequest.count.mockResolvedValue(0);
+  db.supplier.count.mockResolvedValue(19);
+  db.journalEntry.count.mockResolvedValue(0);
+  db.purchaseOrder.aggregate.mockResolvedValue({ _sum: { total: 80_000, shippingCost: 5_500 } });
+  db.supplierPayment.aggregate.mockResolvedValue({ _sum: { amount: 87_500 } });
+  db.payrollRun.findMany.mockResolvedValue([
+    {
+      status: "APPROVED",
+      totalNet: 17_887.5,
+      totalPaid: 0,
+      disbursedAt: null,
+      Period: { month: 11, year: 2026 },
+    },
+  ]);
+  db.employee.count.mockResolvedValue(40);
+  db.investor.findMany.mockResolvedValue([{ investedAmount: 2_500_000, isActive: true }]);
+  db.investorDistribution.findMany.mockResolvedValue([]);
   stubRaw();
 }
 
@@ -282,6 +309,14 @@ describe("GET /api/dashboard", () => {
     db.contract.findMany.mockResolvedValue([]);
     db.machine.groupBy.mockResolvedValue([]);
     db.serviceRequest.count.mockResolvedValue(0);
+    db.supplier.count.mockResolvedValue(0);
+    db.journalEntry.count.mockResolvedValue(0);
+    db.purchaseOrder.aggregate.mockResolvedValue({ _sum: { total: null, shippingCost: null } });
+    db.supplierPayment.aggregate.mockResolvedValue({ _sum: { amount: null } });
+    db.payrollRun.findMany.mockResolvedValue([]);
+    db.employee.count.mockResolvedValue(0);
+    db.investor.findMany.mockResolvedValue([]);
+    db.investorDistribution.findMany.mockResolvedValue([]);
     db.$queryRaw.mockResolvedValue([]);
 
     const response = await GET(request());

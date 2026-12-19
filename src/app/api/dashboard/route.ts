@@ -495,6 +495,8 @@ async function GET__raw(request: Request) {
       contracts: canView("contracts"),
       companies: canView("companies"),
       purchases: canView("purchases"),
+      payroll: canView("hrPayroll"),
+      investors: canView("investors"),
     };
 
     // ── Cash ────────────────────────────────────────────────────────────────
@@ -621,6 +623,136 @@ async function GET__raw(request: Request) {
     const machineStatuses: MachineStatusCounts = Object.fromEntries(
       machines.map((group) => [group.currentStatus, group._count._all]),
     );
+
+    // ── Suppliers, payroll, investors, and the six-month trend ──────────────
+    const trendFrom = shiftMonthStart(period.from, -5);
+    const [
+      supplierCount,
+      openingEntries,
+      purchaseTotals,
+      supplierPayments,
+      payrollRuns,
+      employeeCount,
+      investorRows,
+      distributions,
+      trendRevenue,
+      trendCost,
+      payableRows,
+    ] = await Promise.all([
+      show.purchases ? prisma.supplier.count({ where: companyFilter }) : Promise.resolve(0),
+      show.purchases
+        ? prisma.journalEntry.count({ where: { referenceType: "OPENING_BALANCE", ...companyFilter } })
+        : Promise.resolve(0),
+      show.purchases
+        ? prisma.purchaseOrder.aggregate({
+            where: {
+              status: { notIn: ["DRAFT", "CANCELLED"] },
+              orderDate: { gte: period.from, lt: period.to },
+              ...companyFilter,
+            },
+            _sum: { total: true, shippingCost: true },
+          })
+        : Promise.resolve(null),
+      show.purchases
+        ? prisma.supplierPayment.aggregate({
+            where: { paymentDate: { gte: period.from, lt: period.to }, ...(companyId ? { companyId } : {}) },
+            _sum: { amount: true },
+          })
+        : Promise.resolve(null),
+      show.payroll
+        ? prisma.payrollRun.findMany({
+            where: companyFilter,
+            orderBy: { createdAt: "desc" },
+            take: 6,
+            select: {
+              status: true,
+              totalNet: true,
+              totalPaid: true,
+              disbursedAt: true,
+              Period: { select: { month: true, year: true } },
+            },
+          })
+        : Promise.resolve([]),
+      show.payroll ? prisma.employee.count({ where: companyFilter }) : Promise.resolve(0),
+      show.investors
+        ? prisma.investor.findMany({ where: companyFilter, select: { investedAmount: true, isActive: true } })
+        : Promise.resolve([]),
+      show.investors
+        ? prisma.investorDistribution.findMany({
+            where: companyId ? { investor: { companyId } } : {},
+            select: { amount: true, paidAt: true },
+          })
+        : Promise.resolve([]),
+      show.sales
+        ? prisma.$queryRaw<{ month: string; revenue: number }[]>`
+            SELECT to_char(date_trunc('month', o."orderDate"), 'YYYY-MM') AS "month",
+                   COALESCE(SUM(
+                     CASE WHEN o."isTaxInvoice" AND o."taxRate" > 0
+                          THEN o.total / (1 + o."taxRate" / 100)
+                          ELSE o.total END
+                   ), 0)::float8 AS "revenue"
+            FROM "SalesOrder" o
+            WHERE o.status NOT IN ('DRAFT', 'CANCELLED')
+              AND o."orderDate" >= ${trendFrom}
+              AND o."orderDate" < ${period.to}
+              AND (${companyId}::text IS NULL OR o."companyId" = ${companyId}::text)
+            GROUP BY 1
+            ORDER BY 1
+          `
+        : Promise.resolve([]),
+      show.sales
+        ? prisma.$queryRaw<{ month: string; cost: number }[]>`
+            SELECT to_char(date_trunc('month', o."orderDate"), 'YYYY-MM') AS "month",
+                   COALESCE(SUM(i.quantity * COALESCE(p."purchasePrice", 0)), 0)::float8 AS "cost"
+            FROM "SalesOrderItem" i
+            JOIN "SalesOrder" o ON o.id = i."salesOrderId"
+            JOIN "Product" p ON p.id = i."productId"
+            WHERE o.status NOT IN ('DRAFT', 'CANCELLED')
+              AND o."orderDate" >= ${trendFrom}
+              AND o."orderDate" < ${period.to}
+              AND (${companyId}::text IS NULL OR o."companyId" = ${companyId}::text)
+            GROUP BY 1
+            ORDER BY 1
+          `
+        : Promise.resolve([]),
+      show.purchases
+        ? prisma.$queryRaw<{ payable: number }[]>`
+            SELECT COALESCE(SUM(i.credit - i.debit), 0)::float8 AS "payable"
+            FROM "JournalEntryItem" i
+            JOIN "JournalEntry" j ON j.id = i."journalEntryId"
+            JOIN "Account" a ON a.id = i."accountId"
+            WHERE a.code = '2001'
+              AND (${companyId}::text IS NULL OR j."companyId" = ${companyId}::text)
+          `
+        : Promise.resolve([]),
+    ]);
+
+    const pendingPayroll = payrollRuns.filter(
+      (run) => run.status === "APPROVED" || run.status === "LOCKED",
+    );
+    const payrollNetDue = pendingPayroll.reduce(
+      (sum, run) => sum + Math.max(0, Number(run.totalNet ?? 0) - Number(run.totalPaid ?? 0)),
+      0,
+    );
+    const latestRun = payrollRuns[0] ?? null;
+    const paidDistributions = distributions.filter((row) => row.paidAt !== null);
+
+    const trendMap = new Map<string, { revenue: number; cost: number }>();
+    for (const row of trendRevenue) {
+      trendMap.set(row.month, { revenue: Number(row.revenue), cost: 0 });
+    }
+    for (const row of trendCost) {
+      const entry = trendMap.get(row.month) ?? { revenue: 0, cost: 0 };
+      entry.cost = Number(row.cost);
+      trendMap.set(row.month, entry);
+    }
+    const trend = [...trendMap.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([month, value]) => ({
+        month,
+        revenue: round2(value.revenue),
+        margin: round2(value.revenue - value.cost),
+      }));
 
     const companyName = (id: string | null) => {
       const match = companies.find((company) => company.id === id);
@@ -757,6 +889,49 @@ async function GET__raw(request: Request) {
         expiringList: buildExpiringContracts(expiringList, now),
       },
       machines: machineStatuses,
+      suppliers: show.purchases
+        ? {
+            count: supplierCount,
+            openingPosted: openingEntries > 0,
+            payable: openingEntries > 0 ? round2(Number(payableRows[0]?.payable ?? 0)) : null,
+            purchases: round2(
+              Number(purchaseTotals?._sum.total ?? 0) + Number(purchaseTotals?._sum.shippingCost ?? 0),
+            ),
+            payments: round2(Number(supplierPayments?._sum.amount ?? 0)),
+          }
+        : null,
+      payroll: show.payroll
+        ? {
+            employees: employeeCount,
+            netDue: round2(payrollNetDue),
+            pendingRuns: pendingPayroll.length,
+            latest: latestRun
+              ? {
+                  period: `${String(latestRun.Period.month).padStart(2, "0")}/${latestRun.Period.year}`,
+                  status: latestRun.status,
+                  net: round2(Number(latestRun.totalNet ?? 0)),
+                  paid: round2(Number(latestRun.totalPaid ?? 0)),
+                }
+              : null,
+          }
+        : null,
+      investors: show.investors
+        ? {
+            count: investorRows.filter((row) => row.isActive).length,
+            capital: round2(investorRows.reduce((sum, row) => sum + Number(row.investedAmount ?? 0), 0)),
+            distributed: round2(paidDistributions.reduce((sum, row) => sum + Number(row.amount ?? 0), 0)),
+            pending: round2(
+              distributions
+                .filter((row) => row.paidAt === null)
+                .reduce((sum, row) => sum + Number(row.amount ?? 0), 0),
+            ),
+            lastDistributionAt:
+              paidDistributions
+                .map((row) => row.paidAt as Date)
+                .sort((a, b) => b.getTime() - a.getTime())[0]?.toISOString() ?? null,
+          }
+        : null,
+      trend,
       alerts: sortAlertsByMoney(alerts),
     });
   } catch (error) {

@@ -113,6 +113,29 @@ const AR = {
     underInspection: "تحت الفحص",
     scrapped: "مهملة",
   },
+  moneyOps: {
+    suppliersTitle: "الموردون والمشتريات",
+    suppliers: "مورد",
+    purchases: "مشتريات الفترة",
+    payments: "مدفوعات الموردين",
+    payable: "اللي علينا للموردين",
+    openingMissing: "أرصدة الموردين الافتتاحية مش مسجلة، فالمعروض مدفوعات الفترة بس — مش رصيد الحساب.",
+    payrollTitle: "الرواتب",
+    employees: "موظف",
+    netDue: "رواتب مستحقة الصرف",
+    pendingRuns: "كشوف مستنية الصرف",
+    latest: "آخر كشف",
+    noRun: "لسه مفيش كشف رواتب",
+    investorsTitle: "المستثمرون",
+    capital: "رأس المال",
+    distributed: "أرباح مصروفة",
+    pendingDist: "أرباح مستحقة",
+    lastDistribution: "آخر توزيع",
+    noDistribution: "مفيش توزيعات",
+    trendTitle: "آخر ٦ شهور",
+    trendRevenue: "مبيعات",
+    trendMargin: "هامش",
+  },
   alerts: {
     title: "تنبيهات مرتبة بقيمة الفلوس",
     empty: "مفيش تنبيهات دلوقتي",
@@ -237,6 +260,29 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     underInspection: "Under inspection",
     scrapped: "Scrapped",
   },
+  moneyOps: {
+    suppliersTitle: "Suppliers and purchases",
+    suppliers: "suppliers",
+    purchases: "Purchases this period",
+    payments: "Paid to suppliers",
+    payable: "We owe suppliers",
+    openingMissing: "Supplier opening balances are not recorded, so this shows the period's payments only — not the account balance.",
+    payrollTitle: "Payroll",
+    employees: "employees",
+    netDue: "Payroll due",
+    pendingRuns: "Runs awaiting payment",
+    latest: "Latest run",
+    noRun: "No payroll run yet",
+    investorsTitle: "Investors",
+    capital: "Capital",
+    distributed: "Profit paid",
+    pendingDist: "Profit due",
+    lastDistribution: "Last distribution",
+    noDistribution: "No distributions",
+    trendTitle: "Last 6 months",
+    trendRevenue: "Sales",
+    trendMargin: "Margin",
+  },
   alerts: {
     title: "Alerts, ordered by money at stake",
     empty: "No alerts right now",
@@ -283,6 +329,13 @@ export type DashboardLabels = {
     | "title" | "subtitle" | "activeContracts" | "expiredButActive" | "expiring30" | "expiring60"
     | "openRequests" | "machines" | "rented" | "sold" | "inWarehouse" | "underMaintenance"
     | "underInspection" | "scrapped",
+    string
+  >;
+  moneyOps: Record<
+    | "suppliersTitle" | "suppliers" | "purchases" | "payments" | "payable" | "openingMissing"
+    | "payrollTitle" | "employees" | "netDue" | "pendingRuns" | "latest" | "noRun"
+    | "investorsTitle" | "capital" | "distributed" | "pendingDist" | "lastDistribution"
+    | "noDistribution" | "trendTitle" | "trendRevenue" | "trendMargin",
     string
   >;
   alerts: { title: string; empty: string; kinds: Record<string, string> };

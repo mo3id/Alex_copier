@@ -24,6 +24,8 @@ export interface DashboardPermissions {
   contracts?: boolean;
   companies?: boolean;
   purchases?: boolean;
+  payroll?: boolean;
+  investors?: boolean;
 }
 
 export interface TreasuryTile {
@@ -140,6 +142,35 @@ export interface OperationsBlock {
   }[];
 }
 
+export interface SuppliersBlock {
+  count: number;
+  openingPosted: boolean;
+  payable: number | null;
+  purchases: number;
+  payments: number;
+}
+
+export interface PayrollBlock {
+  employees: number;
+  netDue: number;
+  pendingRuns: number;
+  latest: { period: string; status: string; net: number; paid: number } | null;
+}
+
+export interface InvestorsBlock {
+  count: number;
+  capital: number;
+  distributed: number;
+  pending: number;
+  lastDistributionAt: string | null;
+}
+
+export interface TrendPoint {
+  month: string;
+  revenue: number;
+  margin: number;
+}
+
 export interface DashboardAlertRow {
   kind: string;
   severity: "HIGH" | "MEDIUM";
@@ -170,6 +201,10 @@ export interface ManagementDashboard {
   operations?: never;
   contracts: OperationsBlock;
   machines: Record<string, number>;
+  suppliers: SuppliersBlock | null;
+  payroll: PayrollBlock | null;
+  investors: InvestorsBlock | null;
+  trend: TrendPoint[];
   alerts: DashboardAlertRow[];
 }
 
