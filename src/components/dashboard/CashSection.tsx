@@ -1,0 +1,111 @@
+"use client";
+
+import IntentLink from "@/components/IntentLink";
+import type { DashboardLabels } from "./labels";
+import type { CashBlock } from "./types";
+import { Card, SectionHeader, Stat, count, money, moneyExact } from "./ui";
+
+/**
+ * The money question the dashboard never answered: how much cash is there right
+ * now, where is it, and what moved. A negative treasury is stated in red at the
+ * top of the card instead of being left for the reader to notice.
+ */
+export default function CashSection({
+  data,
+  labels,
+  locale,
+  periodLabel,
+}: {
+  data: CashBlock;
+  labels: DashboardLabels;
+  locale: string | undefined;
+  periodLabel: string;
+}) {
+  return (
+    <Card>
+      <SectionHeader
+        title={labels.cash.title}
+        subtitle={labels.cash.subtitle}
+        action={
+          <IntentLink href="/treasury" className="text-xs font-medium text-blue-600 hover:underline">
+            {labels.cash.details} ←
+          </IntentLink>
+        }
+      />
+
+      {data.negative.length > 0 && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+          <p className="text-sm font-semibold text-rose-800">
+            {labels.cash.negativeTitle} ({count(data.negative.length, locale)}) —{" "}
+            {moneyExact(data.negativeTotal, locale)}
+          </p>
+          <p className="mt-1 text-xs text-rose-700">{labels.cash.negativeBody}</p>
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-rose-700">
+            {data.negative.map((treasury) => (
+              <li key={treasury.id}>
+                {treasury.name}: <span className="font-semibold tabular-nums">{moneyExact(treasury.balance, locale)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Stat
+          label={labels.cash.total}
+          value={money(data.total, locale)}
+          tone={data.total < 0 ? "negative" : "positive"}
+        />
+        <Stat label={`${labels.cash.in} · ${periodLabel}`} value={money(data.in, locale)} tone="positive" />
+        <Stat label={`${labels.cash.out} · ${periodLabel}`} value={money(data.out, locale)} tone="negative" />
+        <Stat
+          label={labels.cash.net}
+          value={money(data.net, locale)}
+          tone={data.net < 0 ? "negative" : "positive"}
+          hint={`${count(data.count, locale)} ${labels.cash.movements}`}
+        />
+        <Stat
+          label={labels.cash.today}
+          value={`${money(data.todayIn, locale)} / ${money(data.todayOut, locale)}`}
+          hint={
+            data.todayCount > 0
+              ? `${labels.cash.in} / ${labels.cash.out}`
+              : labels.cash.todayEmpty
+          }
+        />
+      </div>
+
+      {data.treasuries.length === 0 ? (
+        <p className="text-sm text-slate-400">{labels.cash.empty}</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {data.treasuries.map((treasury) => {
+            const negative = treasury.balance < 0;
+            return (
+              <div
+                key={treasury.id}
+                className={`rounded-xl border px-3 py-2.5 ${
+                  negative ? "border-rose-200 bg-rose-50/60" : "border-slate-200 bg-white"
+                }`}
+              >
+                <p className="truncate text-xs font-medium text-slate-600" title={treasury.name}>
+                  {treasury.name}
+                </p>
+                <p
+                  className={`mt-1 text-base font-bold tabular-nums ${
+                    negative ? "text-rose-700" : "text-slate-800"
+                  }`}
+                >
+                  {moneyExact(treasury.balance, locale)}
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  {treasury.companyName ?? labels.cash.shared}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
