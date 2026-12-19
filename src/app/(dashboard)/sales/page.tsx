@@ -5,7 +5,7 @@ import IntentLink from "@/components/IntentLink";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import { usePermissions } from "@/components/PermissionsProvider";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -35,24 +35,24 @@ import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  CASH: "نقدي",
-  CREDIT: "آجل",
-  INSTALLMENT: "أجل",
-  MIXED: "أجل",
-};
+const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({
+  CASH: t("ui.cash_2"),
+  CREDIT: t("ui.credit"),
+  INSTALLMENT: t("ui.credit_2"),
+  MIXED: t("ui.credit_2"),
+});
 
-const PAYMENT_STATUS_LABELS: Record<string, string> = {
-  PENDING: "معلق",
-  PARTIAL: "جزئي",
-  PAID: "مدفوع",
-  OVERDUE: "متأخر",
-};
+const PAYMENT_STATUS_LABELS = (t: TFn): Record<string, string> => ({
+  PENDING: t("ui.pending_2"),
+  PARTIAL: t("ui.partial"),
+  PAID: t("ui.paid_2"),
+  OVERDUE: t("ui.overdue"),
+});
 
-const ORDER_TYPE_LABELS: Record<string, string> = {
-  MACHINE_SALE: "بيع جهاز",
-  SPARE_PART_SALE: "بيع قطع غيار",
-};
+const ORDER_TYPE_LABELS = (t: TFn): Record<string, string> => ({
+  MACHINE_SALE: t("ui.machineSale"),
+  SPARE_PART_SALE: t("ui.sparePartSale"),
+});
 
 const paymentStatusColors: Record<string, string> = {
   PENDING: "bg-yellow-100 text-yellow-800",
@@ -429,7 +429,7 @@ export default function SalesPage() {
     inDateRange(order.orderDate || order.createdAt, dateFrom, dateTo) &&
     (matchesQuery(order.customer?.name, search) ||
       matchesQuery(order.id, search) ||
-      matchesQuery(ORDER_TYPE_LABELS[order.orderType], search) ||
+      matchesQuery(ORDER_TYPE_LABELS(t)[order.orderType], search) ||
       matchesQuery(order.items.map(i => i.product?.name).join(" "), search))
   );
   const hasActiveFilters = paymentFilter !== "" || typeFilter !== "" || companyFilter !== "" || dateFrom !== "" || dateTo !== "" || search !== "";
@@ -470,11 +470,11 @@ export default function SalesPage() {
       // Name alone left two «307» rows looking identical in the picker. The
       // kind and the price the customer would pay tell them apart.
       .map((product) => {
-        const kind = product.productType === "SPARE_PART" ? "قطعة غيار" : "ماكينة";
+        const kind = product.productType === "SPARE_PART" ? t("ui.sparePart") : t("ui.machine");
         const price = getProductTierPrice(product, "newCustomer");
         return {
           value: product.id,
-          label: `${product.name} — ${kind}${price > 0 ? ` · ${price.toLocaleString("ar-EG")} ج.م` : ""}`,
+          label: t("ui.p1P2P3_3", { p1: product.name, p2: kind, p3: price > 0 ? t("ui.p1Egp_6", { p1: price.toLocaleString("ar-EG") }) : "" }),
         };
       });
   }, [products, form.companyId, itemRows]);
@@ -511,7 +511,7 @@ export default function SalesPage() {
         displayOrderReference(order.id, "SO"),
         order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
         order.customer.name,
-        ORDER_TYPE_LABELS[order.orderType] || order.orderType,
+        ORDER_TYPE_LABELS(t)[order.orderType] || order.orderType,
         order.salesCategory?.name || "",
         String(total),
         String(order.discount),
@@ -520,8 +520,8 @@ export default function SalesPage() {
         String(net),
         String(paid),
         String(remaining),
-        PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod,
-        PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus,
+        PAYMENT_METHOD_LABELS(t)[order.paymentMethod] || order.paymentMethod,
+        PAYMENT_STATUS_LABELS(t)[order.paymentStatus] || order.paymentStatus,
         formatEgyptDateISO(order.orderDate || order.createdAt),
       ];
     }),
@@ -923,14 +923,14 @@ export default function SalesPage() {
       const row = itemRows[index];
       if (!row.productId && !row.quantity.trim() && !row.unitPrice.trim() && !row.discount.trim()) continue;
       if (!row.quantity.trim()) {
-        setQtyErrors({ [index]: "الكمية مطلوبة" });
-        toastError("الكمية مطلوبة");
+        setQtyErrors({ [index]: t("ui.theQuantityIsRequired") });
+        toastError(t("ui.theQuantityIsRequired"));
         return;
       }
       const quantity = Number(row.quantity);
       if (!Number.isInteger(quantity) || quantity <= 0) {
-        setQtyErrors({ [index]: "الكمية غير صالحة" });
-        toastError("الكمية غير صالحة");
+        setQtyErrors({ [index]: t("ui.theQuantityIsInvalid") });
+        toastError(t("ui.theQuantityIsInvalid"));
         return;
       }
       const unitPrice = Number(row.unitPrice);
@@ -946,8 +946,8 @@ export default function SalesPage() {
       completeRows.push(row);
     }
     if (!completeRows.length) {
-      setQtyErrors({ 0: "الكمية مطلوبة" });
-      toastError("الكمية مطلوبة");
+      setQtyErrors({ 0: t("ui.theQuantityIsRequired") });
+      toastError(t("ui.theQuantityIsRequired"));
       return;
     }
     const items = completeRows.map((row) => ({
@@ -963,9 +963,9 @@ export default function SalesPage() {
     let zeroPriceAccepted = false;
     if (items.some((it) => it.unitPrice === 0) || liveSalesTotals.total === 0) {
       const proceed = await confirmAction({
-        title: "تنبيه: فاتورة بقيمة صفر",
-        message: "توجد بنود بسعر 0 ج.م أو إجمالي الفاتورة يساوي 0. هل تريد المتابعة والحفظ؟",
-        confirmLabel: "متابعة الحفظ",
+        title: t("ui.warningAnInvoiceWorthZero"),
+        message: t("ui.someLinesArePricedAt"),
+        confirmLabel: t("ui.continueAndSave"),
       });
       if (!proceed) {
         toastInfo(t("common.cancelledNotice"));
@@ -984,7 +984,7 @@ export default function SalesPage() {
         const quantity = Number(row.quantity);
         const value = Number(row.value);
         if ((!row.productId && !row.name.trim()) || !Number.isInteger(quantity) || quantity <= 0 || !Number.isFinite(value) || value < 0) {
-          toastError(`بيانات الصنف المستبدل غير مكتملة في البند ${index + 1}`);
+          toastError(t("ui.theTradeInItemS", { p1: index + 1 }));
           return;
         }
         tradeIns.push({
@@ -999,7 +999,7 @@ export default function SalesPage() {
         });
       }
       if (tradeIns.length === 0) {
-        toastError("أضف صنفاً واحداً على الأقل في الأصناف المستبدلة");
+        toastError(t("ui.addAtLeastOneItem"));
         return;
       }
     }
@@ -1060,7 +1060,7 @@ export default function SalesPage() {
         !confirmed &&
         data?.code === "ZERO_PRICE_CONFIRMATION_REQUIRED" &&
         (await confirmAction({
-          message: `فيه ${data?.zeroPriceLines ?? "بند"} بسعر صفر. تحب تحفظ الفاتورة بسعر صفر؟`,
+          message: t("ui.p1OfThemArePriced", { p1: data?.zeroPriceLines ?? t("ui.line") }),
           confirmLabel: t("common.save"),
         }))
       ) {
@@ -1085,7 +1085,7 @@ export default function SalesPage() {
     // Say where it went: the dialog closes and the list refreshes, so the user
     // needs the reference of the document he just created, not a bare "saved".
     const savedRef = data?.orderNumber || data?.order?.orderNumber || (typeof data?.id === "string" ? displayOrderReference(data.id, "SO") : "");
-    toastSuccess(savedRef ? `اتحفظت ${wasEditing ? "التعديلات على " : ""}${savedRef} — ظاهرة دلوقتي في القائمة` : t("common.savedSuccessfully"));
+    toastSuccess(savedRef ? t("ui.savedP1P2ItIs", { p1: wasEditing ? t("ui.changes") : "", p2: savedRef }) : t("common.savedSuccessfully"));
     reportAcceptedDeficit(data);
   };
 
@@ -1095,13 +1095,13 @@ export default function SalesPage() {
     const customerName = order.customer?.name ?? "";
     const deleteMessage = order.isIntercompany
       ? (dir === "rtl"
-          ? `سيتم عكس الفاتورة ${ref}${customerName ? ` الخاصة بالعميل «${customerName}»` : ""} ومشتريات الشركة المستلمة وسندي الخزينة (الاستلام والدفع) وإعادة المخزون وتحديث رصيد العميل.`
+          ? t("ui.invoiceP1P2TheReceived", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })
           : `Intercompany sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Destination purchases and both treasury vouchers (receipt and payment) will also be reversed, stock restored, and customer balance updated.`)
       : (dir === "rtl"
-          ? `سيتم حذف الفاتورة ${ref}${customerName ? ` الخاصة بالعميل «${customerName}»` : ""}. سيُعاد المخزون وتُعكس حركة التحصيل في الخزينة ويُحدّث رصيد العميل.`
+          ? t("ui.invoiceP1P2WillBe", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })
           : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.`);
     if (!(await confirmAction({
-      title: dir === "rtl" ? `تأكيد حذف فاتورة البيع ${ref}` : `Confirm deletion of sale ${ref}`,
+      title: dir === "rtl" ? t("ui.confirmDeletingSalesInvoiceP1", { p1: ref }) : `Confirm deletion of sale ${ref}`,
       message: deleteMessage,
     }))) return;
     const res = await fetch(order.isIntercompany ? `/api/sales/intercompany/${id}` : `/api/sales/${id}`, { method: "DELETE" });
@@ -1167,7 +1167,7 @@ export default function SalesPage() {
       }));
     if (!items.length) { toastError(t("errors.INVALID_SALE_ITEMS")); return; }
     if (items.some((item) => item.internalPrice <= 0)) {
-      toastError("سعر الشراء الداخلي يجب أن يكون أكبر من صفر في كل البنود");
+      toastError(t("ui.theInternalPurchasePriceMust"));
       return;
     }
     if (!interForm.fromCompanyId || !interForm.toCompanyId || !interForm.customerId) {
@@ -1201,9 +1201,9 @@ export default function SalesPage() {
       }
       if (!confirmedTreasury && data?.code === "INTERCOMPANY_TREASURY_INSUFFICIENT") {
         const proceed = await confirmAction({
-          title: "رصيد الخزينة غير كافٍ",
-          message: data?.error || "رصيد الخزينة لا يكفي لدفع قيمة البيع الداخلي، وسيصبح سالباً لو تابعت.",
-          confirmLabel: "متابعة وجعل الرصيد سالباً",
+          title: t("ui.theTreasuryBalanceIsNot"),
+          message: data?.error || t("ui.theTreasuryBalanceIsNot_2"),
+          confirmLabel: t("ui.continueAndLetTheBalance"),
         });
         if (proceed) {
           await submitInterSale({ ...payload, confirmNegativeTreasury: true }, confirmed, true);
@@ -1229,9 +1229,9 @@ export default function SalesPage() {
 
   const filterBanner = customerFilter ? (
     <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
-      <span>معروض: فواتير عميل واحد فقط</span>
+      <span>{t("ui.showingOneCustomerSInvoices")}</span>
       <button onClick={() => router.replace("/sales")} className="self-start text-xs font-semibold text-sky-700 underline">
-        عرض كل المبيعات
+        {t("ui.showAllSales")}
       </button>
     </div>
   ) : null;
@@ -1246,7 +1246,7 @@ export default function SalesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => { void refresh(); setFormMode("regular"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("sales.addOrder")}</button>
-          <button onClick={() => { void refresh(); setFormMode("tradeIn"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-600"><RotateCcw size={16} />إضافة فاتورة استبدال</button>
+          <button onClick={() => { void refresh(); setFormMode("tradeIn"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-600"><RotateCcw size={16} />{t("ui.addATradeInInvoice")}</button>
           <button onClick={() => { setEditingId(null); setFormMode("regular"); setInterForm(makeBlankInterForm()); setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]); setShowInterForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
           <IntentLink href="/sales/categories" className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"><Tags size={16} />{t("sales.salesCategories")}</IntentLink>
         </div>
@@ -1256,7 +1256,7 @@ export default function SalesPage() {
         columns={4}
         stats={[
           { label: t("sales.stats.totalOrders"), value: loading ? "…" : stats.totalOrders.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "sky" },
-          { label: t("sales.stats.totalValue"), value: loading ? "…" : `${stats.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "green" },
+          { label: t("sales.stats.totalValue"), value: loading ? "…" : t("ui.p1Egp", { p1: stats.totalValue.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: "green" },
           { label: t("sales.stats.paid"), value: loading ? "…" : stats.paid.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "blue" },
           { label: t("sales.stats.unpaid"), value: loading ? "…" : stats.unpaid.toLocaleString("ar-EG"), icon: <Receipt size={18} />, tone: "amber" },
         ]}
@@ -1265,22 +1265,21 @@ export default function SalesPage() {
       {filterBanner}
 
       <div className="rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-3 text-xs leading-6 text-slate-700">
-        <span className="font-semibold text-sky-900">الفرق بين الأنواع: </span>
-        «طلب مبيعات» = حجز أو أمر لسه مااتسلّمش · «فاتورة» = بيع نهائي بيأثر على المخزون وحساب العميل ·
-        «فاتورة استبدال» = العميل بيسلّم جهاز قديم ويدفع الفرق · «بيع داخلي» = نقل بين شركاتك مش بيع لعميل.
+        <span className="font-semibold text-sky-900">{t("ui.theDifferenceBetweenTheTypes")} </span>
+        {t("ui.salesOrderAReservationOr")}
       </div>
 
-      <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? `تعديل فاتورة بيع${editingRef ? ` — ${editingRef}` : ""}` : formMode === "tradeIn" ? "إضافة فاتورة استبدال" : t("sales.addOrder")} wide>
+      <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("ui.editSalesInvoiceP1", { p1: editingRef ? ` — ${editingRef}` : "" }) : formMode === "tradeIn" ? t("ui.addATradeInInvoice") : t("sales.addOrder")} wide>
         <form noValidate onSubmit={handleCreate} className="space-y-5">
           {(() => {
             const isTradeIn = formMode === "tradeIn";
             const kind = isTradeIn ? "tradein" : form.orderType === "SPARE_PART_SALE" ? "spare" : "machine";
             const cfg: Record<string, string> = { machine: "border-blue-200 bg-blue-50 text-blue-700", spare: "border-green-200 bg-green-50 text-green-700", tradein: "border-amber-200 bg-amber-50 text-amber-700" };
-            const label = isTradeIn ? "فاتورة استبدال" : form.orderType === "SPARE_PART_SALE" ? "فاتورة بيع قطع غيار" : "فاتورة بيع جهاز";
+            const label = isTradeIn ? t("ui.tradeInInvoice") : form.orderType === "SPARE_PART_SALE" ? t("ui.sparePartSaleInvoice") : t("ui.machineSaleInvoice");
             return (
               <div className={`flex items-center justify-between rounded-xl border px-4 py-3 ${cfg[kind]}`}>
                 <span className="text-sm font-bold">{label}</span>
-                <span className="text-xs opacity-80">{editingId ? "تعديل" : "إضافة جديدة"}</span>
+                <span className="text-xs opacity-80">{editingId ? t("ui.edit") : t("ui.addNew")}</span>
               </div>
             );
           })()}
@@ -1290,11 +1289,11 @@ export default function SalesPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-lg">🔄</span>
                   <div>
-                    <p className="text-sm font-bold text-amber-800">الأصناف المستبدلة (اللى العميل بيرجّعها)</p>
-                    <p className="text-xs text-amber-700">كل صنف بكميته وقيمته — الإجمالي بيخصم من الفاتورة ويتضاف للمخزون</p>
+                    <p className="text-sm font-bold text-amber-800">{t("ui.tradeInItemsTheOnes")}</p>
+                    <p className="text-xs text-amber-700">{t("ui.eachItemWithItsQuantity")}</p>
                   </div>
                 </div>
-                <button type="button" onClick={addTradeInRow} className="inline-flex items-center gap-1 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"><Plus size={15} /> إضافة صنف مستبدل</button>
+                <button type="button" onClick={addTradeInRow} className="inline-flex items-center gap-1 rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"><Plus size={15} /> {t("ui.addATradeInItem")}</button>
               </div>
               <div className="space-y-2">
                 {tradeInRows.map((row, index) => {
@@ -1302,11 +1301,11 @@ export default function SalesPage() {
                   return (
                     <div key={index} data-trade-in-row={index} className="rounded-lg border border-amber-200 bg-white p-3">
                       <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-amber-800">صنف مستبدل #{index + 1}</span>
+                        <span className="text-xs font-bold text-amber-800">{t("ui.tradeInItemP1", { p1: index + 1 })}</span>
                         <div className="flex items-center gap-3">
-                          <span className="text-xs font-semibold text-slate-700">الإجمالي: {lineTotal.toLocaleString("ar-EG")} ج.م</span>
+                          <span className="text-xs font-semibold text-slate-700">{t("ui.totalP1Egp", { p1: lineTotal.toLocaleString("ar-EG") })}</span>
                           {tradeInRows.length > 1 && (
-                            <button type="button" onClick={() => setTradeInRows(tradeInRows.filter((_, i) => i !== index))} className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100" aria-label="حذف الصنف المستبدل">×</button>
+                            <button type="button" onClick={() => setTradeInRows(tradeInRows.filter((_, i) => i !== index))} className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100" aria-label={t("ui.deleteTheTradeInItem")}>×</button>
                           )}
                         </div>
                       </div>
@@ -1322,23 +1321,23 @@ export default function SalesPage() {
                             });
                           }}
                           options={companyProducts(form.companyId).map((p) => ({ value: p.id, label: p.name }))}
-                          placeholder={form.companyId ? "اختر الصنف المستبدل من منتجات الشركة *" : t("sales.selectCompanyFirstShort")}
-                          quickAddTitle="إضافة صنف مستبدل جديد"
+                          placeholder={form.companyId ? t("ui.chooseTheTradeInItem") : t("sales.selectCompanyFirstShort")}
+                          quickAddTitle={t("ui.addANewTradeIn")}
                           quickAddFields={[
-                            { key: "name", label: "اسم المنتج", required: true, colSpan: 2 },
+                            { key: "name", label: t("ui.productName"), required: true, colSpan: 2 },
                             {
                               key: "productType",
-                              label: "نوع المنتج",
+                              label: t("ui.productType"),
                               type: "select",
                               required: true,
                               options: [
-                                { value: "MACHINE", label: "ماكينة / آلة" },
-                                { value: "SPARE_PART", label: "قطعة غيار" },
+                                { value: "MACHINE", label: t("ui.machine_2") },
+                                { value: "SPARE_PART", label: t("ui.sparePart") },
                               ],
                               colSpan: 1,
                             },
-                            { key: "brand", label: "الماركة", colSpan: 1 },
-                            { key: "purchasePrice", label: "سعر الشراء / التقييم", type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "brand", label: t("ui.brand"), colSpan: 1 },
+                            { key: "purchasePrice", label: t("ui.purchasePriceValuation"), type: "number", placeholder: "0.00", colSpan: 1 },
                           ]}
                           quickAddDefaults={{
                             companyId: form.companyId || (companies[0]?.id ?? ""),
@@ -1353,20 +1352,20 @@ export default function SalesPage() {
                               name: item.name,
                               brand: (item as Product).brand || row.brand,
                             });
-                            toastSuccess("تمت إضافة المنتج واختياره بنجاح");
+                            toastSuccess(t("ui.theProductWasAddedAnd"));
                           }}
                         />
                         <select value={row.condition} onChange={(e) => updateTradeInRow(index, { condition: e.target.value })} className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                          <option value="">الحالة</option>
-                          <option value="excellent">ممتاز</option>
-                          <option value="good">جيد</option>
-                          <option value="fair">مقبول</option>
-                          <option value="poor">ضعيف</option>
+                          <option value="">{t("ui.status")}</option>
+                          <option value="excellent">{t("ui.excellent")}</option>
+                          <option value="good">{t("ui.good")}</option>
+                          <option value="fair">{t("ui.acceptable")}</option>
+                          <option value="poor">{t("ui.poor")}</option>
                         </select>
-                        <input type="number" min="1" placeholder="الكمية" value={row.quantity} onChange={(e) => updateTradeInRow(index, { quantity: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-                        <input type="number" min="0" step="0.01" placeholder="قيمة الوحدة *" value={row.value} onChange={(e) => updateTradeInRow(index, { value: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-                        <input type="text" placeholder="الرقم التسلسلي (اختياري)" value={row.serialNumber} onChange={(e) => updateTradeInRow(index, { serialNumber: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-                        <input type="text" placeholder="ملاحظات / وصف (اختياري)" value={row.notes} onChange={(e) => updateTradeInRow(index, { notes: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                        <input type="number" min="1" placeholder={t("ui.quantity")} value={row.quantity} onChange={(e) => updateTradeInRow(index, { quantity: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                        <input type="number" min="0" step="0.01" placeholder={t("ui.unitValue")} value={row.value} onChange={(e) => updateTradeInRow(index, { value: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                        <input type="text" placeholder={t("ui.serialNumberOptional")} value={row.serialNumber} onChange={(e) => updateTradeInRow(index, { serialNumber: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                        <input type="text" placeholder={t("ui.notesDescriptionOptional")} value={row.notes} onChange={(e) => updateTradeInRow(index, { notes: e.target.value })} className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500" />
                       </div>
                     </div>
                   );
@@ -1392,15 +1391,15 @@ export default function SalesPage() {
               placeholder={t("sales.selectCustomer")}
               required
               quickAddDefaults={{ companyId: form.companyId }}
-              quickAddTitle="إضافة عميل جديد"
+              quickAddTitle={t("ui.addANewCustomer")}
               quickAddFields={[
                 { key: "companyId", label: "", type: "hidden" },
-                { key: "name", label: "اسم العميل", required: true },
-                { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx" },
-                { key: "email", label: "البريد الإلكتروني", type: "email" },
-                { key: "address", label: "العنوان" },
-                { key: "city", label: "المدينة" },
-                { key: "customerType", label: "نوع العميل", type: "select", options: [{ value: "INDIVIDUAL", label: "فرد" }, { value: "COMPANY", label: "شركة" }] },
+                { key: "name", label: t("ui.customerName"), required: true },
+                { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx" },
+                { key: "email", label: t("ui.email"), type: "email" },
+                { key: "address", label: t("ui.address") },
+                { key: "city", label: t("ui.city") },
+                { key: "customerType", label: t("ui.customerType"), type: "select", options: [{ value: "INDIVIDUAL", label: t("ui.individual") }, { value: "COMPANY", label: t("ui.company") }] },
               ]}
               quickAddEndpoint="/api/customers"
               onQuickAddSuccess={(item) => {
@@ -1414,14 +1413,14 @@ export default function SalesPage() {
                 const credit = Math.abs(sel.remainingDebt ?? 0);
                 return (
                   <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 md:col-span-2">
-                    {t("sales.creditNotice")}: {credit.toLocaleString("ar-EG")} ج.م
+                    {t("ui.p1P2Egp_4", { p1: t("sales.creditNotice"), p2: credit.toLocaleString("ar-EG") })}
                   </div>
                 );
               }
               return null;
             })()}
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">المهندس (اختياري)</label><SearchableSelect value={form.engineerId} onChange={(v) => setForm({ ...form, engineerId: v })} options={engineers.map((engineer) => ({ value: engineer.id, label: engineer.name }))} placeholder="المهندس (اختياري)" /></div>
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">نوع الطلب</label><select value={form.orderType} onChange={(e) => setForm({ ...form, orderType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="MACHINE_SALE">{ORDER_TYPE_LABELS.MACHINE_SALE}</option><option value="SPARE_PART_SALE">{ORDER_TYPE_LABELS.SPARE_PART_SALE}</option></select></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.engineerOptional")}</label><SearchableSelect value={form.engineerId} onChange={(v) => setForm({ ...form, engineerId: v })} options={engineers.map((engineer) => ({ value: engineer.id, label: engineer.name }))} placeholder={t("ui.engineerOptional")} /></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.orderType")}</label><select value={form.orderType} onChange={(e) => setForm({ ...form, orderType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="MACHINE_SALE">{ORDER_TYPE_LABELS(t).MACHINE_SALE}</option><option value="SPARE_PART_SALE">{ORDER_TYPE_LABELS(t).SPARE_PART_SALE}</option></select></div>
             <SelectWithAdd
               label={t("sales.category")}
               value={form.categoryId}
@@ -1430,17 +1429,17 @@ export default function SalesPage() {
                 .filter((c) => !form.companyId || c.companyId === form.companyId)
                 .map((c) => ({ value: c.id, label: c.name }))}
               placeholder={t("sales.noCategory")}
-              quickAddTitle="إضافة تصنيف مبيعات جديد"
+              quickAddTitle={t("ui.addANewSalesCategory")}
               quickAddFields={[
                 {
                   key: "companyId",
-                  label: "الشركة",
+                  label: t("ui.company_3"),
                   type: "select",
                   required: true,
                   options: companies.map((c) => ({ value: c.id, label: c.name })),
                   colSpan: 2,
                 },
-                { key: "name", label: "اسم التصنيف", required: true, colSpan: 2 },
+                { key: "name", label: t("ui.categoryName"), required: true, colSpan: 2 },
               ]}
               quickAddDefaults={{
                 companyId: form.companyId || (companies[0]?.id ?? ""),
@@ -1449,10 +1448,10 @@ export default function SalesPage() {
               onQuickAddSuccess={(cat) => {
                 setSalesCategories((prev) => (prev.some((c) => c.id === cat.id) ? prev : [...prev, cat]));
                 setForm((f) => ({ ...f, categoryId: cat.id }));
-                toastSuccess("تمت إضافة تصنيف المبيعات بنجاح");
+                toastSuccess(t("ui.theSalesCategoryWasAdded"));
               }}
             />
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">الضريبة</label><div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5"><input id="isTaxInvoice" type="checkbox" checked={form.isTaxInvoice} onChange={(e) => setForm({ ...form, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? String(defaultVatRate) : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" /><label htmlFor="isTaxInvoice" className="text-sm font-medium text-slate-700">فاتورة ضريبية</label>{form.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, form.taxRate, defaultVatRate)}%</span>}</div></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.tax_2")}</label><div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5"><input id="isTaxInvoice" type="checkbox" checked={form.isTaxInvoice} onChange={(e) => setForm({ ...form, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? String(defaultVatRate) : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" /><label htmlFor="isTaxInvoice" className="text-sm font-medium text-slate-700">{t("ui.taxInvoice")}</label>{form.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, form.taxRate, defaultVatRate)}%</span>}</div></div>
             {form.isTaxInvoice && <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")}</label><input type="number" min="0" step="0.01" placeholder={t("sales.taxRate")} value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>}
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label><div className="flex gap-2"><input type="number" placeholder={t("sales.discount")} value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /><select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} className="min-w-[7rem] rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="FIXED">{t("sales.discountTypeFixed")}</option><option value="PERCENTAGE">{t("sales.discountTypePercent")}</option></select></div></div>
           </div>
@@ -1462,18 +1461,18 @@ export default function SalesPage() {
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                 <Wallet size={16} className="text-blue-600" />
-                طريقة الدفع وشروط السداد
+                {t("ui.paymentMethodAndPaymentTerms")}
               </h3>
               <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 form.paymentMethod === "CASH" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
               }`}>
-                {form.paymentMethod === "CASH" ? "سداد نقدي (فوري)" : "دفع آجل (على الحساب)"}
+                {form.paymentMethod === "CASH" ? t("ui.cashPaymentImmediate") : t("ui.creditPaymentOnAccount")}
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">طريقة الدفع <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-slate-700">{t("ui.paymentMethod")} <span className="text-red-500">*</span></label>
                 <select
                   value={form.paymentMethod === "CREDIT" ? "CREDIT" : form.paymentMethod}
                   onChange={(e) => {
@@ -1482,33 +1481,33 @@ export default function SalesPage() {
                   }}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
-                  <option value="CASH">{PAYMENT_METHOD_LABELS.CASH} (نقدًا بالكامل)</option>
-                  <option value="CREDIT">{PAYMENT_METHOD_LABELS.CREDIT} (دفع آجل)</option>
+                  <option value="CASH">{t("ui.p1PaidInFullIn", { p1: PAYMENT_METHOD_LABELS(t).CASH })}</option>
+                  <option value="CREDIT">{t("ui.p1CreditPayment", { p1: PAYMENT_METHOD_LABELS(t).CREDIT })}</option>
                 </select>
               </div>
 
               {liveSalesTotals.subtotal > 0 && (
                 <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm space-y-1">
-                  <div className="flex justify-between text-slate-600"><span>الإجمالي قبل الخصم والضريبة</span><span>{liveSalesTotals.subtotal.toLocaleString("ar-EG")} ج.م</span></div>
-                  {liveSalesTotals.orderDiscount > 0 && <div className="flex justify-between text-slate-600"><span>الخصم</span><span>- {liveSalesTotals.orderDiscount.toLocaleString("ar-EG")} ج.م</span></div>}
-                  {liveSalesTotals.taxAmount > 0 && <div className="flex justify-between text-amber-700"><span>ضريبة القيمة المضافة ({liveSalesTotals.taxRate}%)</span><span>+ {(Math.round(liveSalesTotals.taxAmount * 100) / 100).toLocaleString("ar-EG")} ج.م</span></div>}
-                  <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900"><span>إجمالي الفاتورة</span><span>{liveSalesTotals.total.toLocaleString("ar-EG")} ج.م</span></div>
+                  <div className="flex justify-between text-slate-600"><span>{t("ui.totalBeforeDiscountAndTax")}</span><span>{t("ui.p1Egp_2", { p1: liveSalesTotals.subtotal.toLocaleString("ar-EG") })}</span></div>
+                  {liveSalesTotals.orderDiscount > 0 && <div className="flex justify-between text-slate-600"><span>{t("ui.discount")}</span><span>{t("ui.p1Egp_7", { p1: liveSalesTotals.orderDiscount.toLocaleString("ar-EG") })}</span></div>}
+                  {liveSalesTotals.taxAmount > 0 && <div className="flex justify-between text-amber-700"><span>{t("ui.valueAddedTaxP1", { p1: liveSalesTotals.taxRate })}</span><span>{t("ui.p1Egp_8", { p1: (Math.round(liveSalesTotals.taxAmount * 100) / 100).toLocaleString("ar-EG") })}</span></div>}
+                  <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900"><span>{t("ui.invoiceTotal")}</span><span>{t("ui.p1Egp_2", { p1: liveSalesTotals.total.toLocaleString("ar-EG") })}</span></div>
                 </div>
               )}
 
               {form.paymentMethod === "CASH" ? (
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">المبلغ المدفوع</label>
+                  <label className="block text-sm font-medium text-slate-700">{t("ui.amountPaid")}</label>
                   <div className="flex items-center justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
-                    <span>سداد نقدي كامل:</span>
-                    <span>{liveSalesTotals.netPayable.toLocaleString("ar-EG")} ج.م</span>
+                    <span>{t("ui.paidFullyInCash")}</span>
+                    <span>{t("ui.p1Egp_2", { p1: liveSalesTotals.netPayable.toLocaleString("ar-EG") })}</span>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="block text-sm font-medium text-slate-700">
-                      قيمة المدفوع من الآجل (المقدم) <span className="text-xs text-slate-400 font-normal">— إن وجد</span>
+                      {t("ui.amountPaidOfTheCredit")} <span className="text-xs text-slate-400 font-normal">{t("ui.ifAny")}</span>
                     </label>
                     <div className="flex gap-1.5">
                       <button
@@ -1516,7 +1515,7 @@ export default function SalesPage() {
                         onClick={() => setForm({ ...form, paidAmount: "0" })}
                         className="text-[11px] font-medium text-amber-700 hover:underline"
                       >
-                        بدون مقدم (0)
+                        {t("ui.withNoDownPayment0")}
                       </button>
                       <span className="text-slate-300">|</span>
                       <button
@@ -1524,7 +1523,7 @@ export default function SalesPage() {
                         onClick={() => setForm({ ...form, paidAmount: String(liveSalesTotals.netPayable) })}
                         className="text-[11px] font-medium text-blue-700 hover:underline"
                       >
-                        سداد كامل
+                        {t("ui.paidInFull")}
                       </button>
                     </div>
                   </div>
@@ -1532,7 +1531,7 @@ export default function SalesPage() {
                     type="number"
                     min="0"
                     step="0.01"
-                    placeholder="0 = آجل بالكامل بدون دفع مقدم"
+                    placeholder={t("ui.0FullyOnCreditWith")}
                     value={form.paidAmount}
                     onChange={(e) => setForm({ ...form, paidAmount: e.target.value })}
                     className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${
@@ -1543,7 +1542,7 @@ export default function SalesPage() {
                   />
                   {liveSalesTotals.isOverpaid && (
                     <p className="text-xs font-medium text-red-600">
-                      ⚠️ تنبيه: المبلغ المدفوع ({liveSalesTotals.paid.toLocaleString("ar-EG")} ج.م) أكبر من صافي الفاتورة ({liveSalesTotals.netPayable.toLocaleString("ar-EG")} ج.م)!
+                      {t("ui.warningTheAmountPaidP1", { p1: liveSalesTotals.paid.toLocaleString("ar-EG"), p2: liveSalesTotals.netPayable.toLocaleString("ar-EG") })}
                     </p>
                   )}
                 </div>
@@ -1554,20 +1553,20 @@ export default function SalesPage() {
               <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3.5 text-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center sm:text-start">
                   <div className="rounded-lg bg-white/80 p-2.5 border border-amber-200">
-                    <span className="text-xs text-slate-500 block">إجمالي الفاتورة المستحق</span>
-                    <span className="text-sm font-bold text-slate-900">{liveSalesTotals.netPayable.toLocaleString("ar-EG")} ج.م</span>
+                    <span className="text-xs text-slate-500 block">{t("ui.totalInvoiceDue")}</span>
+                    <span className="text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: liveSalesTotals.netPayable.toLocaleString("ar-EG") })}</span>
                   </div>
                   <div className="rounded-lg bg-white/80 p-2.5 border border-amber-200">
-                    <span className="text-xs text-slate-500 block">المدفوع مقدماً من الآجل</span>
-                    <span className="text-sm font-bold text-emerald-700">{liveSalesTotals.paid.toLocaleString("ar-EG")} ج.م</span>
+                    <span className="text-xs text-slate-500 block">{t("ui.paidUpFrontOfThe")}</span>
+                    <span className="text-sm font-bold text-emerald-700">{t("ui.p1Egp_2", { p1: liveSalesTotals.paid.toLocaleString("ar-EG") })}</span>
                   </div>
                   <div className="rounded-lg bg-amber-100 p-2.5 border border-amber-300">
-                    <span className="text-xs text-amber-800 font-medium block">المتبقي آجل (دين على العميل)</span>
-                    <span className="text-base font-extrabold text-amber-950">{liveSalesTotals.remaining.toLocaleString("ar-EG")} ج.م</span>
+                    <span className="text-xs text-amber-800 font-medium block">{t("ui.remainingOnCreditADebt")}</span>
+                    <span className="text-base font-extrabold text-amber-950">{t("ui.p1Egp_2", { p1: liveSalesTotals.remaining.toLocaleString("ar-EG") })}</span>
                   </div>
                 </div>
                 <p className="mt-2 text-xs text-amber-800 leading-relaxed">
-                  ℹ️ سيتم ترحيل المبلغ المتبقي (<strong>{liveSalesTotals.remaining.toLocaleString("ar-EG")} ج.م</strong>) إلى حساب مديونية العميل كدين آجل، وسيتم تسجيل أي مقدم تم دفعه الآن كسداد فوري.
+                  {t("ui.theRemainingAmount")}<strong>{t("ui.p1Egp_2", { p1: liveSalesTotals.remaining.toLocaleString("ar-EG") })}</strong>{t("ui.willBePostedToThe")}
                 </p>
               </div>
             )}
@@ -1575,11 +1574,11 @@ export default function SalesPage() {
 
           {formMode === "tradeIn" && (
             <div className="rounded-xl border border-amber-200 bg-gradient-to-l from-amber-50 to-white p-4">
-              <h4 className="mb-3 text-sm font-bold text-amber-800">📊 ملخص الحسابات</h4>
+              <h4 className="mb-3 text-sm font-bold text-amber-800">{t("ui.accountSummary_2")}</h4>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between text-slate-600"><span>إجمالي الأصناف المستلمة</span><span className="font-medium">{liveSalesTotals.subtotal.toLocaleString("ar-EG")} ج.م</span></div>
-                <div className="flex justify-between text-amber-700"><span>قيمة الأصناف المستبدلة ({tradeInRows.filter((row) => row.productId || row.name.trim()).length} أصناف)</span><span className="font-bold">- {liveSalesTotals.tradeInVal.toLocaleString("ar-EG")} ج.م</span></div>
-                <div className="border-t border-amber-200 pt-2 flex justify-between text-slate-800 font-semibold"><span>صافي المستحق بعد الاستبدال</span><span>{liveSalesTotals.netPayable.toLocaleString("ar-EG")} ج.م</span></div>
+                <div className="flex justify-between text-slate-600"><span>{t("ui.totalItemsReceived")}</span><span className="font-medium">{t("ui.p1Egp_2", { p1: liveSalesTotals.subtotal.toLocaleString("ar-EG") })}</span></div>
+                <div className="flex justify-between text-amber-700"><span>{t("ui.valueOfTheTradeIn", { p1: tradeInRows.filter((row) => row.productId || row.name.trim()).length })}</span><span className="font-bold">{t("ui.p1Egp_7", { p1: liveSalesTotals.tradeInVal.toLocaleString("ar-EG") })}</span></div>
+                <div className="border-t border-amber-200 pt-2 flex justify-between text-slate-800 font-semibold"><span>{t("ui.netDueAfterTheTrade")}</span><span>{t("ui.p1Egp_2", { p1: liveSalesTotals.netPayable.toLocaleString("ar-EG") })}</span></div>
               </div>
             </div>
           )}
@@ -1632,24 +1631,24 @@ export default function SalesPage() {
                             setIsIntercompanyProductAdd(false);
                             setShowProductModal(true);
                           }}
-                          quickAddTitle="إضافة منتج جديد"
+                          quickAddTitle={t("ui.addANewProduct")}
                           quickAddFields={[
-                            { key: "name", label: "اسم المنتج", required: true, colSpan: 2 },
+                            { key: "name", label: t("ui.productName"), required: true, colSpan: 2 },
                             {
                               key: "productType",
-                              label: "نوع المنتج",
+                              label: t("ui.productType"),
                               type: "select",
                               required: true,
                               options: [
-                                { value: "SPARE_PART", label: "قطعة غيار" },
-                                { value: "MACHINE", label: "ماكينة / آلة" },
+                                { value: "SPARE_PART", label: t("ui.sparePart") },
+                                { value: "MACHINE", label: t("ui.machine_2") },
                               ],
                               colSpan: 1,
                             },
-                            { key: "sku", label: "كود الصنف / SKU", colSpan: 1 },
-                            { key: "retailPrice", label: "سعر القطاعي", type: "number", placeholder: "0.00", colSpan: 1 },
-                            { key: "wholesalePrice", label: "سعر الجملة", type: "number", placeholder: "0.00", colSpan: 1 },
-                            { key: "purchasePrice", label: "سعر الشراء", type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "sku", label: t("ui.itemCodeSku"), colSpan: 1 },
+                            { key: "retailPrice", label: t("ui.retailPrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "wholesalePrice", label: t("ui.wholesalePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "purchasePrice", label: t("ui.purchasePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
                           ]}
                           quickAddDefaults={{
                             companyId: form.companyId,
@@ -1664,14 +1663,14 @@ export default function SalesPage() {
                             const tier = row.priceTier || defaultTier;
                             const price = getProductTierPrice(item as Product, tier === "custom" ? defaultTier : tier);
                             updateItemRow(index, { productId: item.id, priceTier: tier, unitPrice: String(price) });
-                            toastSuccess("تمت إضافة المنتج واختياره بنجاح");
+                            toastSuccess(t("ui.theProductWasAddedAnd"));
                           }}
                         />
                         {selectedProduct && (
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-slate-500">
-                            <span>المتاح: <span className={`font-semibold ${!form.companyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!form.companyId ? "اختر الشركة أولاً" : inventoryReady ? availableQty : "…"}</span>
+                            <span>{t("ui.available")} <span className={`font-semibold ${!form.companyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!form.companyId ? t("ui.chooseTheCompanyFirst") : inventoryReady ? availableQty : "…"}</span>
                               {form.companyId && totalAllWarehouses !== availableQty && (
-                                <span className="ms-1 text-xs text-slate-400">(من أصل {totalAllWarehouses} في كل المستودعات)</span>
+                                <span className="ms-1 text-xs text-slate-400">{t("ui.ofP1AcrossAllWarehouses", { p1: totalAllWarehouses })}</span>
                               )}
                             </span>
                             {/* The balance is shown as it really stands: a deficit
@@ -1680,14 +1679,14 @@ export default function SalesPage() {
                               <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">{t("inventory.negativeBadge")}</span>
                             )}
                             {ph?.lastSalePrice != null && lastSaleTierLabel && (
-                              <span>آخر بيع: <span className="font-semibold text-slate-700">{formatNumberAr(ph.lastSalePrice)}</span> · <span className="font-medium text-blue-600">{lastSaleTierLabel}</span></span>
+                              <span>{t("ui.lastSale")} <span className="font-semibold text-slate-700">{formatNumberAr(ph.lastSalePrice)}</span> · <span className="font-medium text-blue-600">{lastSaleTierLabel}</span></span>
                             )}
                           </div>
                         )}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">شريحة السعر</label>
-                        <select aria-label="شريحة السعر" value={row.priceTier} onChange={(e) => updateItemRow(index, { priceTier: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="legacyCustomer">عميل قديم</option><option value="newCustomer">عميل جديد</option><option value="jumlaMachines">شركة جملة آلات</option><option value="jumlaParts">شركة جملة قطع غيار</option><option value="sectori">شركة قطاعي</option><option value="engineer">مهندس</option><option value="custom">سعر حر (اختياري)</option></select>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.priceTier")}</label>
+                        <select aria-label={t("ui.priceTier")} value={row.priceTier} onChange={(e) => updateItemRow(index, { priceTier: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="legacyCustomer">{t("ui.existingCustomer")}</option><option value="newCustomer">{t("ui.newCustomer")}</option><option value="jumlaMachines">{t("ui.jumlaMachinesCo")}</option><option value="jumlaParts">{t("ui.jumlaSparePartsCo")}</option><option value="sectori">{t("ui.sectoriCompany")}</option><option value="engineer">{t("ui.engineer")}</option><option value="custom">{t("ui.freePriceOptional")}</option></select>
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.qty")}</label>
@@ -1695,32 +1694,32 @@ export default function SalesPage() {
                         {qtyErrors[index] && <p className="mt-1 text-xs font-medium text-red-600">{qtyErrors[index]}</p>}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">حر</span>}</label>
-                        <input aria-label={t("sales.unitPrice")} type="number" min="0" step="0.01" value={row.unitPrice} onChange={(e) => updateItemRow(index, { unitPrice: e.target.value })} placeholder={row.priceTier === "custom" ? "اكتب السعر بحرية" : undefined} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${row.priceTier === "custom" ? "border-amber-400 bg-amber-50/50 focus:border-amber-500 focus:ring-amber-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{t("ui.free")}</span>}</label>
+                        <input aria-label={t("sales.unitPrice")} type="number" min="0" step="0.01" value={row.unitPrice} onChange={(e) => updateItemRow(index, { unitPrice: e.target.value })} placeholder={row.priceTier === "custom" ? t("ui.writeThePriceFreely") : undefined} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${row.priceTier === "custom" ? "border-amber-400 bg-amber-50/50 focus:border-amber-500 focus:ring-amber-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
                         {row.productId && row.priceTier !== "custom" && !(Number(row.unitPrice) > 0) && (
-                          <p className="mt-1 text-xs text-amber-700">سعر هذه الشريحة غير مسجل لهذا الصنف (0). اكتب السعر أو اختر شريحة أخرى.</p>
+                          <p className="mt-1 text-xs text-amber-700">{t("ui.thisTierSPriceIs")}</p>
                         )}
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.discount")}</label>
                         <input aria-label={t("sales.discount")} type="number" min="0" step="0.01" value={row.discount} onChange={(e) => updateItemRow(index, { discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
-                      {itemRows.length > 1 && <button type="button" aria-label="حذف البند" onClick={() => setItemRows(itemRows.filter((_, i) => i !== index))} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100">×</button>}
+                      {itemRows.length > 1 && <button type="button" aria-label={t("ui.deleteTheLine")} onClick={() => setItemRows(itemRows.filter((_, i) => i !== index))} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100">×</button>}
                     </div>
                     {selectedProduct && (
                       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-blue-50/60 px-3 py-2">
-                        <span className="text-sm text-slate-700"><span className="font-semibold">السعر الحالي ({PRICE_TIER_LABELS[row.priceTier] || "—"}):</span> {formatNumberAr(rowPrice)}</span>
+                        <span className="text-sm text-slate-700"><span className="font-semibold">{t("ui.currentPriceP1", { p1: PRICE_TIER_LABELS[row.priceTier] || "—" })}</span> {formatNumberAr(rowPrice)}</span>
                         {phLoading && (
-                          <span className="text-sm text-slate-400">جاري تحميل آخر سعر...</span>
+                          <span className="text-sm text-slate-400">{t("ui.loadingTheLastPrice")}</span>
                         )}
                         {!phLoading && ph?.lastSalePrice != null && (
-                          <span className="text-sm font-semibold text-indigo-700">آخر بيع: {formatNumberAr(ph.lastSalePrice)}{lastSaleTierLabel ? ` (${lastSaleTierLabel})` : ""}</span>
+                          <span className="text-sm font-semibold text-indigo-700">{t("ui.lastSaleP1P2", { p1: formatNumberAr(ph.lastSalePrice), p2: lastSaleTierLabel ? ` (${lastSaleTierLabel})` : "" })}</span>
                         )}
                         {!phLoading && ph?.lastPurchasePrice != null && (
-                          <span className="text-sm font-semibold text-emerald-700">آخر شراء: {formatNumberAr(ph.lastPurchasePrice)}</span>
+                          <span className="text-sm font-semibold text-emerald-700">{t("ui.lastPurchaseP1", { p1: formatNumberAr(ph.lastPurchasePrice) })}</span>
                         )}
                         {!phLoading && ph && ph.lastSalePrice == null && ph.lastPurchasePrice == null && (
-                          <span className="text-sm text-slate-400">لا يوجد سجل أسعار سابق</span>
+                          <span className="text-sm text-slate-400">{t("ui.noPreviousPriceRecord")}</span>
                         )}
                       </div>
                     )}
@@ -1737,7 +1736,7 @@ export default function SalesPage() {
         </form>
       </FormModal>
 
-      <FormModal open={showInterForm} onClose={() => { setShowInterForm(false); setEditingId(null); setInterForm(makeBlankInterForm()); }} title={editingId ? `تعديل بيع داخلي${editingRef ? ` — ${editingRef}` : ""}` : t("sales.interCompanySale")} wide>
+      <FormModal open={showInterForm} onClose={() => { setShowInterForm(false); setEditingId(null); setInterForm(makeBlankInterForm()); }} title={editingId ? t("ui.editInternalSaleP1", { p1: editingRef ? ` — ${editingRef}` : "" }) : t("sales.interCompanySale")} wide>
         <form noValidate onSubmit={handleInterCreate} className="space-y-5">
           <div className="rounded-xl border-2 border-indigo-300 bg-indigo-50 p-4 text-sm text-indigo-800">
             {t("sales.interCompanyHint")}
@@ -1759,27 +1758,27 @@ export default function SalesPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">خزينة الشركة البائعة (استلام)</label>
+              <label className="block text-sm font-medium text-slate-700">{t("ui.theSellingCompanySTreasury")}</label>
               <select value={interForm.fromTreasuryId} onChange={(e) => setInterForm({ ...interForm, fromTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">الخزينة الافتراضية</option>
+                <option value="">{t("ui.theDefaultTreasury")}</option>
                 {treasuries.filter((x) => !interForm.fromCompanyId || x.companyId === interForm.fromCompanyId || x.companyId === null).map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${formatNumberAr(x.currentBalance)} ج.م` : ""}
+                    {x.name}{x.companyId === null ? t("ui.shared") : ""}{typeof x.currentBalance === "number" ? t("ui.balanceP1Egp", { p1: formatNumberAr(x.currentBalance) }) : ""}
                   </option>
                 ))}
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">خزينة الشركة المشترية (دفع)</label>
+              <label className="block text-sm font-medium text-slate-700">{t("ui.theBuyingCompanySTreasury")}</label>
               <select value={interForm.toTreasuryId} onChange={(e) => setInterForm({ ...interForm, toTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">الخزينة الافتراضية</option>
+                <option value="">{t("ui.theDefaultTreasury")}</option>
                 {treasuries.filter((x) => !interForm.toCompanyId || x.companyId === interForm.toCompanyId || x.companyId === null).map((x) => (
                   <option key={x.id} value={x.id}>
-                    {x.name}{x.companyId === null ? " (مشتركة)" : ""}{typeof x.currentBalance === "number" ? ` — رصيد ${formatNumberAr(x.currentBalance)} ج.م` : ""}
+                    {x.name}{x.companyId === null ? t("ui.shared") : ""}{typeof x.currentBalance === "number" ? t("ui.balanceP1Egp", { p1: formatNumberAr(x.currentBalance) }) : ""}
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-slate-500">لو رصيد خزينة الدفع لا يكفي، سيطلب النظام تأكيداً قبل جعل الرصيد سالباً.</p>
+              <p className="text-xs text-slate-500">{t("ui.ifThePayingTreasuryS")}</p>
             </div>
             <SelectWithAdd
               label={t("sales.customer")}
@@ -1790,14 +1789,14 @@ export default function SalesPage() {
               valueLabel={customers.find((c) => c.id === interForm.customerId)?.name}
               placeholder={t("sales.selectCustomer")}
               required
-              quickAddTitle="إضافة عميل جديد"
+              quickAddTitle={t("ui.addANewCustomer")}
               quickAddFields={[
-                { key: "name", label: "اسم العميل", required: true },
-                { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx" },
-                { key: "email", label: "البريد الإلكتروني", type: "email" },
-                { key: "address", label: "العنوان" },
-                { key: "city", label: "المدينة" },
-                { key: "customerType", label: "نوع العميل", type: "select", options: [{ value: "INDIVIDUAL", label: "فرد" }, { value: "COMPANY", label: "شركة" }] },
+                { key: "name", label: t("ui.customerName"), required: true },
+                { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx" },
+                { key: "email", label: t("ui.email"), type: "email" },
+                { key: "address", label: t("ui.address") },
+                { key: "city", label: t("ui.city") },
+                { key: "customerType", label: t("ui.customerType"), type: "select", options: [{ value: "INDIVIDUAL", label: t("ui.individual") }, { value: "COMPANY", label: t("ui.company") }] },
               ]}
               quickAddEndpoint="/api/customers"
               onQuickAddSuccess={(item) => {
@@ -1808,8 +1807,8 @@ export default function SalesPage() {
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("sales.orderType")}</label>
               <select value={interForm.orderType} onChange={(e) => setInterForm({ ...interForm, orderType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="MACHINE_SALE">{ORDER_TYPE_LABELS.MACHINE_SALE}</option>
-                <option value="SPARE_PART_SALE">{ORDER_TYPE_LABELS.SPARE_PART_SALE}</option>
+                <option value="MACHINE_SALE">{ORDER_TYPE_LABELS(t).MACHINE_SALE}</option>
+                <option value="SPARE_PART_SALE">{ORDER_TYPE_LABELS(t).SPARE_PART_SALE}</option>
               </select>
             </div>
             <div className="space-y-1.5">
@@ -1820,54 +1819,54 @@ export default function SalesPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">المهندس (اختياري)</label>
-              <SearchableSelect value={interForm.engineerId} onChange={(v) => setInterForm({ ...interForm, engineerId: v })} options={engineers.map((engineer) => ({ value: engineer.id, label: engineer.name }))} placeholder="المهندس (اختياري)" />
+              <label className="block text-sm font-medium text-slate-700">{t("ui.engineerOptional")}</label>
+              <SearchableSelect value={interForm.engineerId} onChange={(v) => setInterForm({ ...interForm, engineerId: v })} options={engineers.map((engineer) => ({ value: engineer.id, label: engineer.name }))} placeholder={t("ui.engineerOptional")} />
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("sales.paymentMethod")} ({t("sales.customer")})</label>
               <select value={interForm.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setInterForm({ ...interForm, paymentMethod: e.target.value, paidAmount: e.target.value === "CASH" ? "" : interForm.paidAmount })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="CASH">{PAYMENT_METHOD_LABELS.CASH}</option>
-                <option value="CREDIT">{PAYMENT_METHOD_LABELS.CREDIT}</option>
+                <option value="CASH">{PAYMENT_METHOD_LABELS(t).CASH}</option>
+                <option value="CREDIT">{PAYMENT_METHOD_LABELS(t).CREDIT}</option>
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">قيمة المدفوع من العميل {interForm.paymentMethod !== "CASH" ? "(المقدم من الآجل)" : ""}</label>
+              <label className="block text-sm font-medium text-slate-700">{t("ui.amountPaidByTheCustomer", { p1: interForm.paymentMethod !== "CASH" ? t("ui.theCreditDownPayment") : "" })}</label>
               {interForm.paymentMethod === "CASH" ? (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
-                  {liveInterTotals.customerTotal.toLocaleString("ar-EG")} ج.م — نقداً كامل
+                  {t("ui.p1EgpPaidFullyIn", { p1: liveInterTotals.customerTotal.toLocaleString("ar-EG") })}
                 </div>
               ) : (
-                <input type="number" min="0" step="0.01" placeholder="0 = آجل بالكامل" value={interForm.paidAmount} onChange={(e) => setInterForm({ ...interForm, paidAmount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" min="0" step="0.01" placeholder={t("ui.0FullyOnCredit")} value={interForm.paidAmount} onChange={(e) => setInterForm({ ...interForm, paidAmount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               )}
               {interForm.paymentMethod !== "CASH" && (
                 <div className="flex justify-between text-xs text-amber-800 bg-amber-50 rounded-lg p-2 border border-amber-200">
-                  <span>إجمالي: <b>{liveInterTotals.customerTotal.toLocaleString("ar-EG")} ج.م</b></span>
-                  <span>مدفوع: <b>{liveInterTotals.custPaid.toLocaleString("ar-EG")} ج.م</b></span>
-                  <span>المتبقي آجل: <b className="text-amber-950 font-bold">{liveInterTotals.custRemaining.toLocaleString("ar-EG")} ج.م</b></span>
+                  <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: liveInterTotals.customerTotal.toLocaleString("ar-EG") })}</b></span>
+                  <span>{t("ui.paid_3")} <b>{t("ui.p1Egp_2", { p1: liveInterTotals.custPaid.toLocaleString("ar-EG") })}</b></span>
+                  <span>{t("ui.remainingOnCredit")} <b className="text-amber-950 font-bold">{t("ui.p1Egp_2", { p1: liveInterTotals.custRemaining.toLocaleString("ar-EG") })}</b></span>
                 </div>
               )}
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("sales.interCompanyPayment")} ({t("sales.toCompany")})</label>
               <select value={interForm.internalPaymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setInterForm({ ...interForm, internalPaymentMethod: e.target.value, internalPaidAmount: e.target.value === "CASH" ? "" : interForm.internalPaidAmount })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="CREDIT">{PAYMENT_METHOD_LABELS.CREDIT}</option>
-                <option value="CASH">{PAYMENT_METHOD_LABELS.CASH}</option>
+                <option value="CREDIT">{PAYMENT_METHOD_LABELS(t).CREDIT}</option>
+                <option value="CASH">{PAYMENT_METHOD_LABELS(t).CASH}</option>
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">المسدد في البيع الداخلي {interForm.internalPaymentMethod !== "CASH" ? "(المقدم من الآجل)" : ""}</label>
+              <label className="block text-sm font-medium text-slate-700">{t("ui.paidInTheInternalSale", { p1: interForm.internalPaymentMethod !== "CASH" ? t("ui.theCreditDownPayment") : "" })}</label>
               {interForm.internalPaymentMethod === "CASH" ? (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
-                  {liveInterTotals.internalTotal.toLocaleString("ar-EG")} ج.م — نقداً كامل
+                  {t("ui.p1EgpPaidFullyIn", { p1: liveInterTotals.internalTotal.toLocaleString("ar-EG") })}
                 </div>
               ) : (
-                <input type="number" min="0" step="0.01" placeholder="0 = آجل بالكامل" value={interForm.internalPaidAmount} onChange={(e) => setInterForm({ ...interForm, internalPaidAmount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <input type="number" min="0" step="0.01" placeholder={t("ui.0FullyOnCredit")} value={interForm.internalPaidAmount} onChange={(e) => setInterForm({ ...interForm, internalPaidAmount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               )}
               {interForm.internalPaymentMethod !== "CASH" && (
                 <div className="flex justify-between text-xs text-indigo-800 bg-indigo-50 rounded-lg p-2 border border-indigo-200">
-                  <span>إجمالي: <b>{liveInterTotals.internalTotal.toLocaleString("ar-EG")} ج.م</b></span>
-                  <span>مسدد: <b>{liveInterTotals.intPaid.toLocaleString("ar-EG")} ج.م</b></span>
-                  <span>المتبقي آجل: <b className="text-indigo-950 font-bold">{liveInterTotals.intRemaining.toLocaleString("ar-EG")} ج.م</b></span>
+                  <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: liveInterTotals.internalTotal.toLocaleString("ar-EG") })}</b></span>
+                  <span>{t("ui.paid_4")} <b>{t("ui.p1Egp_2", { p1: liveInterTotals.intPaid.toLocaleString("ar-EG") })}</b></span>
+                  <span>{t("ui.remainingOnCredit")} <b className="text-indigo-950 font-bold">{t("ui.p1Egp_2", { p1: liveInterTotals.intRemaining.toLocaleString("ar-EG") })}</b></span>
                 </div>
               )}
             </div>
@@ -1875,7 +1874,7 @@ export default function SalesPage() {
               <label className="block text-sm font-medium text-slate-700">{t("sales.total")}</label>
               <div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5">
                 <input id="interIsTax" type="checkbox" checked={interForm.isTaxInvoice} onChange={(e) => setInterForm({ ...interForm, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? String(defaultVatRate) : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-                <label htmlFor="interIsTax" className="text-sm font-medium text-slate-700">فاتورة ضريبية</label>
+                <label htmlFor="interIsTax" className="text-sm font-medium text-slate-700">{t("ui.taxInvoice")}</label>
                 {interForm.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, interForm.taxRate, defaultVatRate)}%</span>}
               </div>
             </div>
@@ -1919,32 +1918,32 @@ export default function SalesPage() {
                           setIsIntercompanyProductAdd(true);
                           setShowProductModal(true);
                         }}
-                        quickAddTitle="إضافة منتج جديد"
+                        quickAddTitle={t("ui.addANewProduct")}
                         quickAddFields={[
                           {
                             key: "companyId",
-                            label: "الشركة",
+                            label: t("ui.company_3"),
                             type: "select",
                             required: true,
                             options: companies.map((c) => ({ value: c.id, label: c.name })),
                             colSpan: 2,
                           },
-                          { key: "name", label: "اسم المنتج", required: true, colSpan: 2 },
+                          { key: "name", label: t("ui.productName"), required: true, colSpan: 2 },
                           {
                             key: "productType",
-                            label: "نوع المنتج",
+                            label: t("ui.productType"),
                             type: "select",
                             required: true,
                             options: [
-                              { value: "SPARE_PART", label: "قطعة غيار" },
-                              { value: "MACHINE", label: "ماكينة / آلة" },
+                              { value: "SPARE_PART", label: t("ui.sparePart") },
+                              { value: "MACHINE", label: t("ui.machine_2") },
                             ],
                             colSpan: 1,
                           },
-                          { key: "sku", label: "كود الصنف / SKU", colSpan: 1 },
-                          { key: "retailPrice", label: "سعر القطاعي", type: "number", placeholder: "0.00", colSpan: 1 },
-                          { key: "wholesalePrice", label: "سعر الجملة", type: "number", placeholder: "0.00", colSpan: 1 },
-                          { key: "purchasePrice", label: "سعر الشراء", type: "number", placeholder: "0.00", colSpan: 1 },
+                          { key: "sku", label: t("ui.itemCodeSku"), colSpan: 1 },
+                          { key: "retailPrice", label: t("ui.retailPrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                          { key: "wholesalePrice", label: t("ui.wholesalePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                          { key: "purchasePrice", label: t("ui.purchasePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
                         ]}
                         quickAddDefaults={{
                           companyId: interForm.fromCompanyId || interForm.toCompanyId || (companies[0]?.id ?? ""),
@@ -1955,14 +1954,14 @@ export default function SalesPage() {
                         onQuickAddSuccess={(item) => {
                           setProducts((prev) => (prev.some((p) => p.id === item.id) ? prev : [...prev, item]));
                           updateInterRow(index, { productId: item.id });
-                          toastSuccess("تمت إضافة المنتج واختياره بنجاح");
+                          toastSuccess(t("ui.theProductWasAddedAnd"));
                         }}
                       />
                       {selectedProduct && (
                         <div className="mt-1 text-[11px] text-slate-500">
-                          المتاح في الشركة المختارة (المخزن الرئيسي): <span className={`font-semibold ${!interForm.fromCompanyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!interForm.fromCompanyId ? "اختر الشركة أولاً" : availableQty}</span>
+                          {t("ui.availableInTheChosenCompany")} <span className={`font-semibold ${!interForm.fromCompanyId ? "text-amber-600" : availableQty > 0 ? "text-emerald-700" : "text-rose-600"}`}>{!interForm.fromCompanyId ? t("ui.chooseTheCompanyFirst") : availableQty}</span>
                           {interForm.fromCompanyId && totalAllWarehouses !== availableQty && (
-                            <span className="ms-1 text-slate-400">(من أصل {totalAllWarehouses} في كل المستودعات)</span>
+                            <span className="ms-1 text-slate-400">{t("ui.ofP1AcrossAllWarehouses", { p1: totalAllWarehouses })}</span>
                           )}
                           {interForm.fromCompanyId && availableQty < 0 && (
                             <span className="ms-1 rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{t("inventory.negativeBadge")}</span>
@@ -1978,7 +1977,7 @@ export default function SalesPage() {
                       <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.interCompanyPrice")}</label>
                       <input type="number" min="0.01" step="0.01" required value={row.internalPrice} onChange={(e) => updateInterRow(index, { internalPrice: e.target.value })} className="w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                       {hasMissingTierPrice && (
-                        <p className="mt-1 text-[11px] font-medium text-amber-600">سعر الشريحة غير مسجل</p>
+                        <p className="mt-1 text-[11px] font-medium text-amber-600">{t("ui.theTierPriceIsNot")}</p>
                       )}
                     </div>
                     <div>
@@ -2004,13 +2003,13 @@ export default function SalesPage() {
       </FormModal>
 
       {viewingOrder && (
-        <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title={viewingOrder ? `تفاصيل فاتورة بيع — ${displayOrderReference(viewingOrder.id, "SO")}` : "تفاصيل فاتورة بيع"} wide>
+        <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title={viewingOrder ? t("ui.salesInvoiceDetailsP1", { p1: displayOrderReference(viewingOrder.id, "SO") }) : t("ui.salesInvoiceDetails")} wide>
           <div className="space-y-4">
             {(() => {
               const isTradeIn = orderKind(viewingOrder) === "tradeIn";
               const kind = viewingOrder.orderType === "SPARE_PART_SALE" ? "spare" : isTradeIn ? "tradein" : "machine";
               const cfg: Record<string, string> = { machine: "border-blue-200 bg-blue-50 text-blue-700", spare: "border-green-200 bg-green-50 text-green-700", tradein: "border-amber-200 bg-amber-50 text-amber-700" };
-              const label = isTradeIn ? "فاتورة استبدال" : (ORDER_TYPE_LABELS[viewingOrder.orderType] || viewingOrder.orderType);
+              const label = isTradeIn ? t("ui.tradeInInvoice") : (ORDER_TYPE_LABELS(t)[viewingOrder.orderType] || viewingOrder.orderType);
               return (
                 <div className={`flex items-center justify-between rounded-xl border px-4 py-3 ${cfg[kind] || cfg.machine}`}>
                   <span className="text-sm font-bold">{label}</span>
@@ -2022,12 +2021,12 @@ export default function SalesPage() {
               <div><span className="text-xs font-medium text-gray-500">{t("sales.orderNumber")}</span><p className="mt-1 text-sm font-medium text-slate-900">{displayOrderReference(viewingOrder.id, "SO")}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("common.company")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.company?.name || companies.find(c => c.id === viewingOrder.companyId)?.name || "—"}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.customer")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.customer.name}</p></div>
-              <div><span className="text-xs font-medium text-gray-500">{t("sales.orderType")}</span><p className="mt-1 text-sm text-slate-900">{ORDER_TYPE_LABELS[viewingOrder.orderType] || viewingOrder.orderType}</p></div>
+              <div><span className="text-xs font-medium text-gray-500">{t("sales.orderType")}</span><p className="mt-1 text-sm text-slate-900">{ORDER_TYPE_LABELS(t)[viewingOrder.orderType] || viewingOrder.orderType}</p></div>
               {viewingOrder.salesCategory && <div><span className="text-xs font-medium text-gray-500">{t("sales.category")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.salesCategory.name}</p></div>}
               <div><span className="text-xs font-medium text-gray-500">{t("sales.total")}</span><p className="mt-1 text-sm font-semibold text-slate-900">{formatNumberAr(viewingOrder.total)}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.discount")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.discount > 0 ? `${viewingOrder.discount} (${viewingOrder.discountType === "FIXED" ? t("sales.discountTypeFixed") : t("sales.discountTypePercent")})` : "-"}</p></div>
-              <div><span className="text-xs font-medium text-gray-500">{t("sales.paymentMethod")}</span><p className="mt-1 text-sm font-medium text-slate-900">{PAYMENT_METHOD_LABELS[viewingOrder.paymentMethod] || viewingOrder.paymentMethod}</p></div>
-              <div><span className="text-xs font-medium text-gray-500">{t("sales.paymentStatus")}</span><p className="mt-1"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${paymentStatusColors[viewingOrder.paymentStatus] || ""}`}>{PAYMENT_STATUS_LABELS[viewingOrder.paymentStatus] || viewingOrder.paymentStatus}</span></p></div>
+              <div><span className="text-xs font-medium text-gray-500">{t("sales.paymentMethod")}</span><p className="mt-1 text-sm font-medium text-slate-900">{PAYMENT_METHOD_LABELS(t)[viewingOrder.paymentMethod] || viewingOrder.paymentMethod}</p></div>
+              <div><span className="text-xs font-medium text-gray-500">{t("sales.paymentStatus")}</span><p className="mt-1"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${paymentStatusColors[viewingOrder.paymentStatus] || ""}`}>{PAYMENT_STATUS_LABELS(t)[viewingOrder.paymentStatus] || viewingOrder.paymentStatus}</span></p></div>
               {(() => {
                 const isCash = viewingOrder.paymentMethod === "CASH";
                 const total = viewingOrder.total || 0;
@@ -2038,40 +2037,40 @@ export default function SalesPage() {
                 return (
                   <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                      <span>تفاصيل السداد والآجل للفاتورة</span>
+                      <span>{t("ui.theInvoiceSPaymentAnd")}</span>
                       <span className={`inline-flex px-2 py-0.5 rounded-full text-xs ${
                         isCash || remaining <= 0 ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
                       }`}>
-                        {isCash ? "نقدًا (مسدد كامل)" : remaining <= 0 ? "آجل (مسدد بالكامل)" : "آجل (غير مسدد بالكامل)"}
+                        {isCash ? t("ui.cashPaidInFull") : remaining <= 0 ? t("ui.creditPaidInFull") : t("ui.creditNotFullyPaid")}
                       </span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       <div className="bg-white p-2 rounded-lg border border-slate-200">
-                        <span className="text-slate-500 block">الإجمالي:</span>
-                        <span className="font-bold text-slate-900">{total.toLocaleString("ar-EG")} ج.م</span>
+                        <span className="text-slate-500 block">{t("ui.total")}</span>
+                        <span className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: total.toLocaleString("ar-EG") })}</span>
                       </div>
                       {tradeIn > 0 && (
                         <div className="bg-white p-2 rounded-lg border border-amber-200 text-amber-700">
-                          <span className="block">خصم استبدال:</span>
-                          <span className="font-bold">-{tradeIn.toLocaleString("ar-EG")} ج.م</span>
+                          <span className="block">{t("ui.tradeInDiscount")}</span>
+                          <span className="font-bold">{t("ui.p1Egp_4", { p1: tradeIn.toLocaleString("ar-EG") })}</span>
                         </div>
                       )}
                       <div className="bg-white p-2 rounded-lg border border-emerald-200 text-emerald-800">
-                        <span className="block">المبلغ المدفوع:</span>
-                        <span className="font-bold">{paid.toLocaleString("ar-EG")} ج.م</span>
+                        <span className="block">{t("ui.amountPaid_2")}</span>
+                        <span className="font-bold">{t("ui.p1Egp_2", { p1: paid.toLocaleString("ar-EG") })}</span>
                       </div>
                       <div className={`p-2 rounded-lg border font-bold ${
                         remaining <= 0 ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-amber-100 border-amber-300 text-amber-950"
                       }`}>
-                        <span className="block text-[11px] font-normal">المتبقي آجل:</span>
-                        <span>{remaining <= 0 ? `${formatNumberAr(0)} ج.م (خالص)` : `${remaining.toLocaleString("ar-EG")} ج.م`}</span>
+                        <span className="block text-[11px] font-normal">{t("ui.remainingOnCredit")}</span>
+                        <span>{remaining <= 0 ? t("ui.p1EgpNet", { p1: formatNumberAr(0) }) : t("ui.p1Egp", { p1: remaining.toLocaleString("ar-EG") })}</span>
                       </div>
                     </div>
                   </div>
                 );
               })()}
               <div><span className="text-xs font-medium text-gray-500">{t("common.date")}</span><p className="mt-1 text-sm text-slate-900"><DateTimeCell value={viewingOrder.orderDate || viewingOrder.createdAt} /></p></div>
-              {viewingOrder.engineer && <div><span className="text-xs font-medium text-gray-500">المهندس</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.engineer.name}</p></div>}
+              {viewingOrder.engineer && <div><span className="text-xs font-medium text-gray-500">{t("ui.engineer_2")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.engineer.name}</p></div>}
               {viewingOrder.notes && <div className="md:col-span-2"><span className="text-xs font-medium text-gray-500">{t("common.notes")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.notes}</p></div>}
             </div>
             {viewingOrder.items.length > 0 && (
@@ -2096,10 +2095,10 @@ export default function SalesPage() {
                           {item.tradeInProduct && (
                             <div className="mt-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-2">
                               <div className="flex items-center gap-2 text-xs text-amber-700">
-                                <span>🔄 استبدال:</span>
+                                <span>{t("ui.trade")}</span>
                                 <span className="font-medium">{item.tradeInProduct.name}</span>
                                 {item.tradeInProduct.brand && <span>({item.tradeInProduct.brand})</span>}
-                                {item.tradeInValue > 0 && <span className="font-bold">- {formatNumberAr(item.tradeInValue)} ج.م</span>}
+                                {item.tradeInValue > 0 && <span className="font-bold">{t("ui.p1Egp_7", { p1: formatNumberAr(item.tradeInValue) })}</span>}
                               </div>
                             </div>
                           )}
@@ -2117,27 +2116,27 @@ export default function SalesPage() {
             )}
             {viewingOrder.tradeInItems && viewingOrder.tradeInItems.length > 0 && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-                <h3 className="mb-3 text-sm font-semibold text-amber-800">🔄 الأصناف المستبدلة (المستلمة من العميل)</h3>
+                <h3 className="mb-3 text-sm font-semibold text-amber-800">{t("ui.tradeInItemsReceivedFrom")}</h3>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[480px]">
                     <thead>
                       <tr>
-                        <th className="px-3 py-2 text-start text-xs font-medium text-amber-900">الصنف</th>
-                        <th className="px-3 py-2 text-start text-xs font-medium text-amber-900">الكمية</th>
-                        <th className="px-3 py-2 text-start text-xs font-medium text-amber-900">قيمة الوحدة</th>
-                        <th className="px-3 py-2 text-start text-xs font-medium text-amber-900">الإجمالي</th>
+                        <th className="px-3 py-2 text-start text-xs font-medium text-amber-900">{t("ui.item")}</th>
+                        <th className="px-3 py-2 text-start text-xs font-medium text-amber-900">{t("ui.quantity")}</th>
+                        <th className="px-3 py-2 text-start text-xs font-medium text-amber-900">{t("ui.unitValue_2")}</th>
+                        <th className="px-3 py-2 text-start text-xs font-medium text-amber-900">{t("ui.total_3")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-amber-100">
                       {viewingOrder.tradeInItems.map((line) => (
                         <tr key={line.id} className="text-sm text-slate-800">
                           <td className="px-3 py-2">
-                            {line.product?.name || "صنف مستبدل"}
+                            {line.product?.name || t("ui.tradeInItem")}
                             {line.serialNumber && <span className="block text-xs text-slate-500">S/N: {line.serialNumber}</span>}
                           </td>
                           <td className="px-3 py-2">{line.quantity}</td>
-                          <td className="px-3 py-2">{formatNumberAr(line.unitValue)} ج.م</td>
-                          <td className="px-3 py-2 font-semibold">{formatNumberAr(line.quantity * line.unitValue)} ج.م</td>
+                          <td className="px-3 py-2">{t("ui.p1Egp_2", { p1: formatNumberAr(line.unitValue) })}</td>
+                          <td className="px-3 py-2 font-semibold">{t("ui.p1Egp_2", { p1: formatNumberAr(line.quantity * line.unitValue) })}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -2151,7 +2150,7 @@ export default function SalesPage() {
                 onClick={() => void printInvoiceDocument("sale", viewingOrder.id, "invoice", locale, t("common.print")).catch(() => toastError(t("common.printFailed")))}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 shadow-xs"
               >
-                <Printer size={14} /> طباعة الفاتورة والريسيت
+                <Printer size={14} /> {t("ui.printTheInvoiceAndThe")}
               </button>
             </div>
           </div>
@@ -2226,7 +2225,7 @@ export default function SalesPage() {
                       <td className="px-4 py-3 text-sm">{order.customer.name}</td>
                       <td className="px-4 py-3 text-sm">
                         <div className="flex flex-col gap-1">
-                          <span>{ORDER_TYPE_LABELS[order.orderType] || order.orderType}</span>
+                          <span>{ORDER_TYPE_LABELS(t)[order.orderType] || order.orderType}</span>
                           <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${rowStyle.badge}`}>{ORDER_KIND_LABEL[kind]}</span>
                         </div>
                       </td>
@@ -2238,7 +2237,7 @@ export default function SalesPage() {
                       <td className="px-4 py-3 text-sm">
                         {formatNumberAr(order.total)}
                         {order.tradeInTotal > 0 && (
-                          <div className="text-xs text-amber-600">🔄 -{formatNumberAr(order.tradeInTotal)} ج.م</div>
+                          <div className="text-xs text-amber-600">{t("ui.p1Egp_9", { p1: formatNumberAr(order.tradeInTotal) })}</div>
                         )}
                       </td>
                       <td className="px-4 py-3 text-sm">{order.discount > 0 ? `${order.discount} (${order.discountType === "FIXED" ? t("sales.discountTypeFixed") : t("sales.discountTypePercent")})` : "-"}</td>
@@ -2256,13 +2255,13 @@ export default function SalesPage() {
                               <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                                 isSettled ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900"
                               }`}>
-                                {PAYMENT_METHOD_LABELS[order.paymentMethod] || order.paymentMethod}
-                                {isSettled ? " — مسدد" : ""}
+                                {PAYMENT_METHOD_LABELS(t)[order.paymentMethod] || order.paymentMethod}
+                                {isSettled ? t("ui.paid_5") : ""}
                               </span>
                               {!isSettled && (
                                 <div className="text-[11px] font-medium text-amber-800">
-                                  <span>متبقي: {remaining.toLocaleString("ar-EG")} ج.م</span>
-                                  {paid > 0 && <span className="text-gray-400 block text-[10px]">مدفوع: {paid.toLocaleString("ar-EG")} ج.م</span>}
+                                  <span>{t("ui.remainingP1Egp", { p1: remaining.toLocaleString("ar-EG") })}</span>
+                                  {paid > 0 && <span className="text-gray-400 block text-[10px]">{t("ui.paidP1Egp", { p1: paid.toLocaleString("ar-EG") })}</span>}
                                 </div>
                               )}
                             </div>
@@ -2271,7 +2270,7 @@ export default function SalesPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${paymentStatusColors[order.paymentStatus] || ""}`}>
-                          {PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus}
+                          {PAYMENT_STATUS_LABELS(t)[order.paymentStatus] || order.paymentStatus}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-sm"><DateTimeCell value={order.orderDate || order.createdAt} /></td>
@@ -2319,7 +2318,7 @@ export default function SalesPage() {
                                     {item.tradeInProduct && (
                                       <div className="mt-1 rounded-lg border border-dashed border-amber-300 bg-amber-50 p-1.5">
                                         <div className="flex items-center gap-1 text-[11px] text-amber-700">
-                                          <span>🔄 استبدال:</span>
+                                          <span>{t("ui.trade")}</span>
                                           <span className="font-medium">{item.tradeInProduct.name}</span>
                                           {item.tradeInProduct.brand && <span>({item.tradeInProduct.brand})</span>}
                                           {item.tradeInValue > 0 && <span className="font-bold">- {formatNumberAr(item.tradeInValue)}</span>}
@@ -2374,7 +2373,7 @@ export default function SalesPage() {
               });
             }
           }
-          toastSuccess("تمت إضافة المنتج واختياره بنجاح");
+          toastSuccess(t("ui.theProductWasAddedAnd"));
         }}
       />
     </div>

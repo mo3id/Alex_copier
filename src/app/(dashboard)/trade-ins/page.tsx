@@ -212,13 +212,13 @@ export default function TradeInsPage() {
       label: serial,
       consequences: [
         contract
-          ? `الماكينة ${serial} هترجع على العقد ${contract.contractNumber} وعلى العميل ${contract.customer?.name || "صاحب العقد"}.`
-          : `الماكينة ${serial} هترجع للمخزن من غير عقد.`,
+          ? t("ui.machineP1GoesBackOn", { p1: serial, p2: contract.contractNumber, p3: contract.customer?.name || t("ui.contractHolder") })
+          : t("ui.machineP1GoesBackTo", { p1: serial }),
         replacement.newMachine
-          ? `الماكينة ${replacement.newMachine.serialNumber} هترجع المخزن وتتشال من العقد.`
-          : "مفيش ماكينة جديدة في الاستبدال ده، فمفيش حاجة هتتشال من العقد.",
-        "منتج الاستبدال ومخزونه وحركة المخزن الخاصة بيه هيتشالوا.",
-        "مكان تركيب الماكينة القديمة هيفضل فاضي لحد ما تحدده من جديد، لأن الاستبدال مش مسجل المكان اللي كانت فيه.",
+          ? t("ui.machineP1GoesBackTo_2", { p1: replacement.newMachine.serialNumber })
+          : t("ui.thereIsNoNewMachine"),
+        t("ui.theReplacementProductItsStock"),
+        t("ui.theOldMachineSInstallation"),
       ],
     });
     return true;
@@ -239,7 +239,7 @@ export default function TradeInsPage() {
         setReplacementDeleteError(data?.error || t("tradeIns.deleteFailed"));
         return;
       }
-      toastSuccess("اتلغى الاستبدال ورجعت الماكينة على العقد");
+      toastSuccess(t("ui.theReplacementWasCancelledAnd"));
       setReplacementDelete(null);
       refresh();
       notifyDataChanged(["trade-ins", "products", "inventory", "machines", "contracts"]);
@@ -338,14 +338,14 @@ export default function TradeInsPage() {
 
       <GuardedDeleteDialog
         open={Boolean(replacementDelete)}
-        title={`إلغاء استبدال الماكينة ${replacementDelete?.label ?? ""}`}
-        subject="هيتم إلغاء الاستبدال بالكامل ورجوع الحالة اللي قبلها."
+        title={t("ui.cancelTheMachineReplacementP1", { p1: replacementDelete?.label ?? "" })}
+        subject={t("ui.theReplacementWillBeCancelled")}
         consequences={replacementDelete?.consequences ?? []}
-        confirmLabel="إلغاء الاستبدال"
-        busyLabel="جارٍ الإلغاء…"
+        confirmLabel={t("ui.cancelTheReplacement")}
+        busyLabel={t("ui.cancelling")}
         busy={replacementDeleteBusy}
         error={replacementDeleteError}
-        placeholder="مثال: الاستبدال اتسجل على الماكينة الغلط"
+        placeholder={t("ui.exampleTheReplacementWasRecorded")}
         onCancel={() => setReplacementDelete(null)}
         onConfirm={(reason) => void submitReplacementDelete(reason)}
       />

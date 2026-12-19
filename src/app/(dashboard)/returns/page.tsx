@@ -11,7 +11,7 @@ import FormModal from "@/components/FormModal";
 import SearchableSelect from "@/components/SearchableSelect";
 import PrintMenu from "@/components/PrintMenu";
 import PrinterLoader from "@/components/PrinterLoader";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import { useToast, useConfirm, useReasonConfirm } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import SubmitButton from "@/components/SubmitButton";
@@ -128,18 +128,18 @@ function displayReturnOrderRef(item: Pick<ReturnRecord, "salesOrder" | "purchase
   return "—";
 }
 
-const RETURN_TYPE_LABELS: Record<string, string> = {
-  SALE_RETURN: "مرتجع مبيعات",
-  PURCHASE_RETURN: "مرتجع مشتريات",
-};
+const RETURN_TYPE_LABELS = (t: TFn): Record<string, string> => ({
+  SALE_RETURN: t("ui.salesReturn"),
+  PURCHASE_RETURN: t("ui.purchaseReturn"),
+});
 
-const RETURN_STATUS_LABELS: Record<string, string> = {
-  PENDING: "قيد الانتظار",
-  APPROVED: "موافق عليه",
-  REJECTED: "مرفوض",
-  REVERSED: "معكوس",
-  COMPLETED: "مكتمل",
-};
+const RETURN_STATUS_LABELS = (t: TFn): Record<string, string> => ({
+  PENDING: t("ui.pending"),
+  APPROVED: t("ui.approved"),
+  REJECTED: t("ui.rejected"),
+  REVERSED: t("ui.reversed"),
+  COMPLETED: t("ui.completed"),
+});
 
 /** Always show the human number; legacy rows without one get a short stable code, never the raw cuid. */
 function displayReturnNumber(item: { id: string; returnNumber?: string | null }): string {
@@ -388,7 +388,7 @@ export default function ReturnsPage() {
         matchesQuery(orderNum, search) ||
         matchesQuery(purchaseOrderNum, search) ||
         matchesQuery(item.reason ?? "", search) ||
-        matchesQuery(RETURN_TYPE_LABELS[item.type] ?? item.type, search)
+        matchesQuery(RETURN_TYPE_LABELS(t)[item.type] ?? item.type, search)
       );
     });
   }, [returns, search, typeFilter, companyFilter]);
@@ -410,7 +410,7 @@ export default function ReturnsPage() {
       t("common.status"),
     ],
     rows: filteredReturns.map((item) => [
-      RETURN_TYPE_LABELS[item.type] || item.type,
+      RETURN_TYPE_LABELS(t)[item.type] || item.type,
       item.company?.nameAr || item.company?.name || "",
       item.product?.name || "",
       displayReturnNumber(item),
@@ -418,7 +418,7 @@ export default function ReturnsPage() {
       String(item.quantity),
       String(item.unitPrice),
       String(item.total),
-      RETURN_STATUS_LABELS[item.status] || item.status,
+      RETURN_STATUS_LABELS(t)[item.status] || item.status,
     ]),
   });
 
@@ -453,30 +453,30 @@ export default function ReturnsPage() {
 
     const partyId = form.type === "SALE_RETURN" ? form.customerId : form.supplierId;
     if (!form.companyId || !partyId) {
-      toastError(form.type === "SALE_RETURN" ? "يرجى اختيار الشركة والعميل" : "يرجى اختيار الشركة والمورد");
+      toastError(form.type === "SALE_RETURN" ? t("ui.pleaseChooseTheCompanyAnd") : t("ui.pleaseChooseTheCompanyAnd_2"));
       return;
     }
     if (!selectedInvoiceId || !selectedInvoice) {
-      toastError(form.type === "SALE_RETURN" ? "يجب اختيار فاتورة البيع أولاً" : "يجب اختيار فاتورة الشراء أولاً");
+      toastError(form.type === "SALE_RETURN" ? t("ui.aSalesInvoiceMustBe") : t("ui.aPurchaseInvoiceMustBe"));
       return;
     }
     if (lines.length === 0 || lines.some((line) => !line.productId)) {
-      toastError("يرجى اختيار منتج لكل سطر من المرتجع");
+      toastError(t("ui.pleaseChooseAProductFor"));
       return;
     }
     if (lines.some((line) => !Number.isInteger(Number(line.quantity)) || Number(line.quantity) <= 0)) {
-      toastError("الكمية يجب أن تكون عددًا صحيحًا أكبر من صفر");
+      toastError(t("ui.theQuantityMustBeA"));
       return;
     }
     for (const line of lines) {
       const invoiceItem = invoiceItemFor(line.productId);
       if (!invoiceItem) {
-        toastError("أحد المنتجات غير موجود في الفاتورة المختارة");
+        toastError(t("ui.oneOfTheProductsIs"));
         return;
       }
       if (Number(line.quantity) > invoiceItem.availableQuantity) {
         toastError(
-          `الكمية المرتجعة من ${invoiceItem.productName} تتجاوز المتاح من الفاتورة (${invoiceItem.availableQuantity})`
+          t("ui.theReturnedQuantityOfP1", { p1: invoiceItem.productName, p2: invoiceItem.availableQuantity })
         );
         return;
       }
@@ -505,7 +505,7 @@ export default function ReturnsPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        toastError(data?.error || "تعذر تسجيل المرتجع");
+        toastError(data?.error || t("ui.couldNotRecordTheReturn"));
         return;
       }
 
@@ -518,9 +518,9 @@ export default function ReturnsPage() {
       }
       await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
-      toastSuccess("تم تسجيل المرتجع — قيد الانتظار حتى الاعتماد");
+      toastSuccess(t("ui.theReturnWasRecordedPending"));
     } catch {
-      toastError("حدث خطأ أثناء تسجيل المرتجع");
+      toastError(t("ui.anErrorOccurredWhileRecording"));
     } finally {
       setSaving(false);
     }
@@ -532,10 +532,10 @@ export default function ReturnsPage() {
     const record = returns.find((row) => row.id === id);
     const recordLabel = record ? ` ${displayReturnNumber(record)}` : "";
     const confirmed = await confirmAction({
-      title: dir === "rtl" ? `تأكيد حذف المرتجع${recordLabel}` : `Confirm deletion of return${recordLabel}`,
+      title: dir === "rtl" ? t("ui.confirmDeletingTheReturnP1", { p1: recordLabel }) : `Confirm deletion of return${recordLabel}`,
       message:
         dir === "rtl"
-          ? `سيتم حذف المرتجع${recordLabel} نهائياً، وإرجاع الكمية للمخزون، وعكس أثر المبلغ على حساب العميل والشركة (إن كان معتمداً).`
+          ? t("ui.returnP1WillBeDeleted", { p1: recordLabel })
           : `Return${recordLabel} will be deleted permanently; stock quantities and customer/company balances will be reversed if approved.`,
       confirmLabel: t("common.delete"),
     });
@@ -544,22 +544,22 @@ export default function ReturnsPage() {
       const res = await fetch(`/api/returns/${id}`, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json();
-        toastError(data?.error || "تعذر الحذف");
+        toastError(data?.error || t("ui.couldNotDelete"));
         return;
       }
       setReturns((prev) => prev.filter((item) => item.id !== id));
       await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
-      toastSuccess("تم الحذف بنجاح");
+      toastSuccess(t("ui.deleted_2"));
     } catch {
-      toastError("حدث خطأ أثناء الحذف");
+      toastError(t("ui.anErrorOccurredWhileDeleting_2"));
     }
   };
 
   const handleApprove = async (id: string) => {
     if (
       !(await confirmAction({
-        message: "اعتماد المرتجع يرحّل حركة المخزون والخزينة ورصيد العميل أو المورد. متابعة؟",
+        message: t("ui.approvingTheReturnPostsThe"),
       }))
     )
       return;
@@ -567,14 +567,14 @@ export default function ReturnsPage() {
   };
 
   const handleReject = async (id: string) => {
-    if (!(await confirmAction({ message: "رفض المرتجع يتركه بلا أي أثر على المخزون أو الرصيد. متابعة؟" }))) return;
+    if (!(await confirmAction({ message: t("ui.rejectingTheReturnLeavesIt") }))) return;
     await handleStatusChange(id, "REJECTED");
   };
 
   const handleReverse = async (id: string) => {
     if (
       !(await confirmAction({
-        message: "عكس اعتماد المرتجع يرجّع المخزون والخزينة ورصيد العميل أو المورد كما كان قبل الاعتماد. متابعة؟",
+        message: t("ui.reversingTheApprovalPutsThe"),
       }))
     )
       return;
@@ -605,19 +605,19 @@ export default function ReturnsPage() {
           await handleStatusChange(id, status, acceptance);
           return;
         }
-        toastError(apiErrorMessage(data, t) || "تعذر التحديث");
+        toastError(apiErrorMessage(data, t) || t("ui.couldNotUpdate"));
         return;
       }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        toastError(apiErrorMessage(data, t) || "تعذر التحديث");
+        toastError(apiErrorMessage(data, t) || t("ui.couldNotUpdate"));
         return;
       }
       await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
-      toastSuccess("تم التحديث بنجاح");
+      toastSuccess(t("ui.updated"));
     } catch {
-      toastError("حدث خطأ أثناء التحديث");
+      toastError(t("ui.anErrorOccurredWhileUpdating"));
     }
   };
 
@@ -658,17 +658,17 @@ export default function ReturnsPage() {
           { label: t("returns.totalReturns"), value: totals.approvedCount.toLocaleString("ar-EG"), icon: <Undo2 size={18} />, tone: "violet" },
           { label: t("returns.salesReturns"), value: totals.saleReturns.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "green" },
           { label: t("returns.purchaseReturns"), value: totals.purchaseReturns.toLocaleString("ar-EG"), icon: <Ban size={18} />, tone: "rose" },
-          { label: t("returns.approvedValue"), value: `${totals.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <RotateCcw size={18} />, tone: "amber" },
-          { label: t("returns.rejectedReturns"), value: `${totals.rejectedCount.toLocaleString("ar-EG")} (${totals.rejectedValue.toLocaleString("ar-EG")} ج.م)`, icon: <Ban size={18} />, tone: "slate" },
-          { label: t("returns.reversedReturns"), value: `${totals.reversedCount.toLocaleString("ar-EG")} (${totals.reversedValue.toLocaleString("ar-EG")} ج.م)`, icon: <Undo2 size={18} />, tone: "purple" },
+          { label: t("returns.approvedValue"), value: t("ui.p1Egp", { p1: totals.totalValue.toLocaleString("ar-EG") }), icon: <RotateCcw size={18} />, tone: "amber" },
+          { label: t("returns.rejectedReturns"), value: t("ui.p1P2Egp_3", { p1: totals.rejectedCount.toLocaleString("ar-EG"), p2: totals.rejectedValue.toLocaleString("ar-EG") }), icon: <Ban size={18} />, tone: "slate" },
+          { label: t("returns.reversedReturns"), value: t("ui.p1P2Egp_3", { p1: totals.reversedCount.toLocaleString("ar-EG"), p2: totals.reversedValue.toLocaleString("ar-EG") }), icon: <Undo2 size={18} />, tone: "purple" },
         ]}
       />
 
       {(customerFilter || supplierFilter) && (
         <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
-          <span>{customerFilter ? "معروض: مرتجعات عميل واحد فقط" : "معروض: مرتجعات مورد واحد فقط"}</span>
+          <span>{customerFilter ? t("ui.showingOneCustomerSReturns") : t("ui.showingOneSupplierSReturns")}</span>
           <button onClick={() => router.replace("/returns")} className="self-start text-xs font-semibold text-sky-700 underline">
-            عرض كل المرتجعات
+            {t("ui.showAllReturns")}
           </button>
         </div>
       )}
@@ -690,18 +690,18 @@ export default function ReturnsPage() {
               value={typeFilter}
               onChange={(v) => { setTypeFilter(v); setPage(1); }}
               options={[
-                { value: "SALE_RETURN", label: RETURN_TYPE_LABELS.SALE_RETURN },
-                { value: "PURCHASE_RETURN", label: RETURN_TYPE_LABELS.PURCHASE_RETURN },
+                { value: "SALE_RETURN", label: RETURN_TYPE_LABELS(t).SALE_RETURN },
+                { value: "PURCHASE_RETURN", label: RETURN_TYPE_LABELS(t).PURCHASE_RETURN },
               ]}
               allLabel={`${t("returns.typeFilter")} — ${t("common.all")}`}
               className="lg:w-56"
             />
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <ExportButton filename="returns" getExport={exportReturns} disabled={filteredReturns.length === 0} />
-            <span className="text-[11px] leading-4 text-gray-500" title="التصدير بيجيب كل حالات المرتجعات">
-              التصدير بيجيب كل الحالات
+            <span className="text-[11px] leading-4 text-gray-500" title={t("ui.theExportBringsEveryReturn")}>
+              {t("ui.theExportBringsEveryStatus")}
               <br />
-              مش المعتمدة بس
+              {t("ui.notOnlyTheApprovedOnes")}
             </span>
           </div>
         </div>
@@ -743,7 +743,7 @@ export default function ReturnsPage() {
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="whitespace-nowrap rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-700">
-                        {RETURN_TYPE_LABELS[item.type] || item.type}
+                        {RETURN_TYPE_LABELS(t)[item.type] || item.type}
                       </span>
                     </td>
                     <td className="px-4 py-3">{item.company?.nameAr || item.company?.name || "—"}</td>
@@ -756,7 +756,7 @@ export default function ReturnsPage() {
                     <td className="whitespace-nowrap px-4 py-3 font-semibold">{formatNumberAr(item.total)}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusClasses[item.status] || "bg-slate-100 text-slate-700"}`}>
-                        {RETURN_STATUS_LABELS[item.status] || item.status}
+                        {RETURN_STATUS_LABELS(t)[item.status] || item.status}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -764,18 +764,18 @@ export default function ReturnsPage() {
                         <RowAction label={t("common.view")} icon={<Eye size={14} />} onClick={() => setViewingReturn(item)} />
                         <PrintMenu type="return" id={item.id} />
                         {(item.status === "REJECTED" || item.status === "REVERSED") && (
-                          <RowAction label="حذف السجل" hint="حذف السجل (أثره المالي صفر)" icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
+                          <RowAction label={t("ui.deleteTheRecord")} hint={t("ui.deleteTheRecordItsFinancial")} icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
                         )}
                         {item.status === "PENDING" && (
                           <>
-                            <RowAction label={"اعتماد المرتجع (يرحّل المخزون والخزينة والرصيد)"} icon={<BadgeCheck size={14} />} onClick={() => handleApprove(item.id)} tone="success" />
-                            <RowAction label={"رفض المرتجع"} icon={<Ban size={14} />} onClick={() => handleReject(item.id)} tone="warning" />
+                            <RowAction label={t("ui.approveTheReturnPostsStock")} icon={<BadgeCheck size={14} />} onClick={() => handleApprove(item.id)} tone="success" />
+                            <RowAction label={t("ui.rejectTheReturn")} icon={<Ban size={14} />} onClick={() => handleReject(item.id)} tone="warning" />
                             <RowAction label={t("common.edit")} icon={<Pencil size={14} />} onClick={() => { setEditingReturn(item); }} tone="primary" />
                             <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
                           </>
                         )}
                         {item.status === "APPROVED" && (
-                          <RowAction label="عكس الاعتماد" hint="عكس الاعتماد (يرجّع المخزون ورصيد العميل/المورد)" icon={<Undo2 size={14} />} onClick={() => handleReverse(item.id)} tone="warning" />
+                          <RowAction label={t("ui.reverseTheApproval")} hint={t("ui.reverseTheApprovalPutsBack")} icon={<Undo2 size={14} />} onClick={() => handleReverse(item.id)} tone="warning" />
                         )}
                       </div>
                     </td>
@@ -806,8 +806,8 @@ export default function ReturnsPage() {
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-gray-700">{t("common.type")}</label>
               <select className={inputClass} value={form.type} onChange={(e) => handleTypeChange(e.target.value as "SALE_RETURN" | "PURCHASE_RETURN")}>
-                <option value="SALE_RETURN">{RETURN_TYPE_LABELS.SALE_RETURN}</option>
-                <option value="PURCHASE_RETURN">{RETURN_TYPE_LABELS.PURCHASE_RETURN}</option>
+                <option value="SALE_RETURN">{RETURN_TYPE_LABELS(t).SALE_RETURN}</option>
+                <option value="PURCHASE_RETURN">{RETURN_TYPE_LABELS(t).PURCHASE_RETURN}</option>
               </select>
             </div>
           </div>
@@ -815,7 +815,7 @@ export default function ReturnsPage() {
           {form.companyId && (
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-gray-700">
-                {form.type === "SALE_RETURN" ? "العميل" : "المورد"}
+                {form.type === "SALE_RETURN" ? t("ui.customer_2") : t("ui.supplier_2")}
               </label>
               {optionsLoading ? (
                 <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500">
@@ -840,7 +840,7 @@ export default function ReturnsPage() {
           {form.companyId && (form.type === "SALE_RETURN" ? form.customerId : form.supplierId) && (
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-gray-700">
-                {form.type === "SALE_RETURN" ? "فاتورة البيع" : "فاتورة الشراء"}
+                {form.type === "SALE_RETURN" ? t("ui.salesInvoice") : t("ui.purchaseInvoice")}
               </label>
               {invoicesLoading ? (
                 <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500">
@@ -849,8 +849,8 @@ export default function ReturnsPage() {
               ) : invoices.length === 0 ? (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
                   {form.type === "SALE_RETURN"
-                    ? "لا توجد فواتير لهذا العميل في هذه الشركة."
-                    : "لا توجد فواتير لهذا المورد في هذه الشركة."}
+                    ? t("ui.thisCustomerHasNoInvoices")
+                    : t("ui.thisSupplierHasNoInvoices")}
                 </p>
               ) : (
                 <select
@@ -866,7 +866,7 @@ export default function ReturnsPage() {
                       <option key={invoice.id} value={invoice.id}>
                         {invoiceNumberLabel(invoice)}
                         {date ? ` — ${new Date(date).toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo" })}` : ""}
-                        {invoice.total != null ? ` — ${Number(invoice.total).toLocaleString("ar-EG")} ج.م` : ""}
+                        {invoice.total != null ? t("ui.p1Egp_5", { p1: Number(invoice.total).toLocaleString("ar-EG") }) : ""}
                       </option>
                     );
                   })}
@@ -878,8 +878,8 @@ export default function ReturnsPage() {
           {form.companyId && !optionsLoading && (
             <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
               {form.type === "SALE_RETURN"
-                ? "سيتم إضافة الكمية للمخزون وخصم المبلغ من حساب الشركة. الفاتورة الكاش بيترد مبلغها نقدًا من الخزينة، والآجلة بتقلّل دين العميل."
-                : "سيتم خصم الكمية من المخزون، وإضافة المبلغ لحساب الشركة، وتقليل المبلغ المستحق للمورد."}
+                ? t("ui.theQuantityWillBeAdded")
+                : t("ui.theQuantityWillBeDeducted")}
             </p>
           )}
 
@@ -899,13 +899,13 @@ export default function ReturnsPage() {
                   className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Plus size={14} />
-                  إضافة منتج
+                  {t("ui.addAProduct")}
                 </button>
               </div>
 
               {invoiceAvailableItems.length === 0 ? (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
-                  كل أصناف هذه الفاتورة تم إرجاعها بالفعل، لا يوجد متاح للإرجاع.
+                  {t("ui.everyItemOnThisInvoice")}
                 </p>
               ) : (
                 lines.map((line, index) => {
@@ -921,13 +921,13 @@ export default function ReturnsPage() {
                   return (
                     <div key={line.key} className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-gray-600">المنتج {index + 1}</label>
+                        <label className="block text-xs font-medium text-gray-600">{t("ui.productP1", { p1: index + 1 })}</label>
                         <SearchableSelect
                           value={line.productId}
                           onChange={(value) => handleProductChange(line.key, value)}
                           options={invoiceAvailableItems.map((item) => ({
                             value: item.productId,
-                            label: `${item.productName}${item.sku ? ` — ${item.sku}` : ""} — متاح ${item.availableQuantity}`,
+                            label: t("ui.p1P2AvailableP3", { p1: item.productName, p2: item.sku ? ` — ${item.sku}` : "", p3: item.availableQuantity }),
                           }))}
                           disabledValues={lines.filter((other) => other.key !== line.key && other.productId).map((other) => other.productId)}
                           placeholder={t("common.selectOption")}
@@ -947,7 +947,7 @@ export default function ReturnsPage() {
                         />
                         {invoiceItem && (
                           <p className="text-xs text-gray-500">
-                            المباع {invoiceItem.quantity} — المرتجع سابقًا {invoiceItem.returnedQuantity} — المتاح {available}
+                            {t("ui.soldP1ReturnedBeforeP2", { p1: invoiceItem.quantity, p2: invoiceItem.returnedQuantity, p3: available })}
                           </p>
                         )}
                       </div>
@@ -965,8 +965,8 @@ export default function ReturnsPage() {
                         />
                         <p className="text-xs text-gray-500">
                           {lineValue
-                            ? `سعر الفاتورة ${formatNumberAr(grossUnit)} − خصم ${formatNumberAr(discountPerUnit)} + ضريبة ${formatNumberAr(taxPerUnit)} = صافي الوحدة ${formatNumberAr(lineValue.unitPrice)}`
-                            : "السعر من الفاتورة"}
+                            ? t("ui.invoicePriceP1DiscountP2", { p1: formatNumberAr(grossUnit), p2: formatNumberAr(discountPerUnit), p3: formatNumberAr(taxPerUnit), p4: formatNumberAr(lineValue.unitPrice) })
+                            : t("ui.thePriceFromTheInvoice")}
                         </p>
                       </div>
                       <button
@@ -986,8 +986,8 @@ export default function ReturnsPage() {
           ) : (
             <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
               {form.type === "SALE_RETURN"
-                ? "اختر العميل ثم فاتورة البيع لعرض أصنافها وإرجاع ما تبقى منها."
-                : "اختر المورد ثم فاتورة الشراء لعرض أصنافها وإرجاع ما تبقى منها."}
+                ? t("ui.chooseTheCustomerAndThen")
+                : t("ui.chooseTheSupplierAndThen")}
             </p>
           )}
 
@@ -1014,7 +1014,7 @@ export default function ReturnsPage() {
         {viewingReturn && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.type")}</span><span className="mt-1 block font-medium">{RETURN_TYPE_LABELS[viewingReturn.type]}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.type")}</span><span className="mt-1 block font-medium">{RETURN_TYPE_LABELS(t)[viewingReturn.type]}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.company")}</span><span className="mt-1 block font-medium">{viewingReturn.company?.nameAr || viewingReturn.company?.name}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.product")}</span><span className="mt-1 block font-medium">{viewingReturn.product?.name}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.customerSupplier")}</span><span className="mt-1 block font-medium">{viewingReturn.customer?.name || viewingReturn.supplier?.name || "—"}</span></div>
@@ -1022,7 +1022,7 @@ export default function ReturnsPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.quantity")}</span><span className="mt-1 block font-medium">{viewingReturn.quantity}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.unitPrice")}</span><span className="mt-1 block font-medium">{formatNumberAr(viewingReturn.unitPrice)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.total")}</span><span className="mt-1 block font-bold">{formatNumberAr(viewingReturn.total)}</span></div>
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.status")}</span><span className={`mt-1 block rounded-full px-2 py-0.5 text-xs font-medium inline-block w-fit ${statusClasses[viewingReturn.status]}`}>{RETURN_STATUS_LABELS[viewingReturn.status]}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.status")}</span><span className={`mt-1 block rounded-full px-2 py-0.5 text-xs font-medium inline-block w-fit ${statusClasses[viewingReturn.status]}`}>{RETURN_STATUS_LABELS(t)[viewingReturn.status]}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.date")}</span><span className="mt-1 block font-medium"><DateTimeCell value={viewingReturn.createdAt} /></span></div>
             </div>
             {viewingReturn.reason && (
@@ -1046,11 +1046,11 @@ export default function ReturnsPage() {
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-gray-700">{t("common.status")}</label>
               <select className={inputClass} defaultValue={editingReturn.status} id="edit-status">
-                <option value="PENDING">{RETURN_STATUS_LABELS.PENDING}</option>
-                <option value="APPROVED">{RETURN_STATUS_LABELS.APPROVED}</option>
-                <option value="REJECTED">{RETURN_STATUS_LABELS.REJECTED}</option>
-                <option value="COMPLETED">{RETURN_STATUS_LABELS.COMPLETED}</option>
-                {editingReturn.status === "REVERSED" && <option value="REVERSED">{RETURN_STATUS_LABELS.REVERSED}</option>}
+                <option value="PENDING">{RETURN_STATUS_LABELS(t).PENDING}</option>
+                <option value="APPROVED">{RETURN_STATUS_LABELS(t).APPROVED}</option>
+                <option value="REJECTED">{RETURN_STATUS_LABELS(t).REJECTED}</option>
+                <option value="COMPLETED">{RETURN_STATUS_LABELS(t).COMPLETED}</option>
+                {editingReturn.status === "REVERSED" && <option value="REVERSED">{RETURN_STATUS_LABELS(t).REVERSED}</option>}
               </select>
             </div>
             <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
