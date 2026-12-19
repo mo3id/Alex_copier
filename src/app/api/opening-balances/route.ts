@@ -71,6 +71,21 @@ export async function GET(request: Request) {
   const ledgerByCustomer = new Map<string, number>();
   for (const row of customers) ledgerByCustomer.set(row.customerId, Number(row.balance ?? 0));
 
+  // A customer can sit on a company's ledger while his card belongs to no
+  // company at all: the ledger row is what binds him to the books, so the
+  // screen follows the ledger as well as the card.
+  const knownCustomerIds = new Set(customerRows.map((row) => row.id));
+  const ledgerOnlyIds = [...ledgerByCustomer.keys()].filter((id) => !knownCustomerIds.has(id));
+  const ledgerOnlyCustomers = ledgerOnlyIds.length
+    ? await prisma.customer.findMany({
+        where: { id: { in: ledgerOnlyIds }, isActive: true },
+        select: { id: true, name: true, remainingDebt: true },
+      })
+    : [];
+  const openingCustomers = [...customerRows, ...ledgerOnlyCustomers].sort(
+    (a, b) => (ledgerByCustomer.get(b.id) ?? 0) - (ledgerByCustomer.get(a.id) ?? 0),
+  );
+
   const stockValue = stock.reduce(
     (sum, row) => sum + Number(row.product?.purchasePrice ?? 0) * Number(row.quantity ?? 0),
     0,
@@ -84,13 +99,13 @@ export async function GET(request: Request) {
       suppliersCount: suppliers.length,
       stockValue: Math.round(stockValue * 100) / 100,
       treasuries: treasuries.map((t) => ({ id: t.id, name: t.name, balance: t.currentBalance })),
-      customers: customerRows.map((customer) => ({
+      customers: openingCustomers.map((customer) => ({
         id: customer.id,
         name: customer.name,
         balance: Math.round(Number(customer.remainingDebt ?? 0) * 100) / 100,
         ledger: Math.round(Number(ledgerByCustomer.get(customer.id) ?? 0) * 100) / 100,
       })),
-      customersShown: customerRows.length,
+      customersShown: openingCustomers.length,
     },
     // The shelves the books open with: a company that starts mid-life has stock
     // before it has a single purchase invoice, so the screen lets the accountant
