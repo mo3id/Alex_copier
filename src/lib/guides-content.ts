@@ -35,6 +35,71 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     empty: "لا توجد نتيجة مطابقة. جرّب كلمة أخرى.",
     sections: [
       {
+        id: "opening-balances",
+        category: "المحاسبة",
+        title: "الأرصدة الافتتاحية — شركة بتبدأ في نص الطريق",
+        summary:
+          "شركة عندها عملاء وموردين وبضاعة وخزينة قبل ما تفتح دفاترها على النظام. الشاشة بتسجل كل ده في قيد واحد متوازن بتاريخ تختاره، والفرق بيروح على «3900 أرصدة افتتاحية».",
+        screens: ["دليل الحسابات ← الأرصدة الافتتاحية"],
+        steps: [
+          "اختار الشركة من التابات. الشاشة بتقترح أرصدة العملاء من كروتهم، والنقدية من الخزائن، والمخزون من الأصناف اللي على المخزن.",
+          "المخزون بيتكتب **كميات** مش مبلغ: ضيف صف لكل صنف (الصنف، المخزن، الكمية). القيمة بتتحسب لوحدها من سعر الشراء.",
+          "اكتب أرصدة الموردين (دائن) وتقدر تعدّل أرصدة العملاء والنقدية لو الأرقام مش مطابقة.",
+          "راجع «القيد اللي هيتسجل»: العملاء والمخزون والنقدية مدين، الموردين دائن، والفرق على 3900.",
+          "اضغط «تسجيل الأرصدة الافتتاحية» وأكّد. الكونفيرم بيقول الأرقام والحسابات اللي هتتأثر (1200 و3900)، ولو الشركة عندها قيود بالفعل بيحذّرك إن الترحيل ده **بيزوّد** أرصدتها بالمبلغ فوق اللي متسجل.",
+        ],
+        effects: [
+          "قيد واحد بتاريخ الأرصدة: مدين (عملاء 1100 + مخزون 1200 + نقدية 1001/1002) ودائن (موردين 2001 + الفرق على 3900).",
+          "لكل صنف على مخزن بتتسجل حركة «رصيد افتتاحي وارد» (OPENING_IN) بنفس الكمية، وصف المخزون بيتعمل لو مش موجود — يعني مش محتاج فاتورة شراء وهمية عشان تدخل بضاعة أول المدة.",
+          "الحماية: الشركة اللي اتسجلت لها أرصدة افتتاحية قبل كده بترفض الترحيل مرة تانية (OPENING_ALREADY_POSTED).",
+          "قيمة المخزون في القيد بتتحسب من الكميات × سعر الشراء، فحساب 1200 بيساوي تقرير المخزون بالظبط.",
+        ],
+        note:
+          "الأرصدة الافتتاحية بتتسجل مرة واحدة في عمر الشركة. لو الشركة شغالة على النظام بالفعل وعايز تعدّل رصيد افتتاحي، اعكس القيد القديم الأول. ولو ظهرت رسالة إن حساب «3900» أو «1200» ناقص، اضغط «إنشاء الحسابات القياسية» في دليل الحسابات وأعد المحاولة.",
+      },
+      {
+        id: "customer-advances",
+        category: "المحاسبة",
+        title: "دفعات مقدمة من عملاء (2102) — العميل اللي بيدفع أكتر من اللي عليه",
+        summary:
+          "لما عميل يدفع أكتر من مستحقاته، الرصيد الزيادة مبيظهرش كرصيد سالب على المدينين (1100) — بيتنقل لحساب التزام «2102 دفعات مقدمة من عملاء»، لأن الفلوس دي حق العميل عندنا مش فلوس ليه علينا.",
+        screens: ["دليل الحسابات ← الحساب 2102", "التقارير ← ميزان المراجعة"],
+        steps: [
+          "التحصيل بيتسجل عادي على حساب العميل.",
+          "لو مجموع تحصيلات العميل بقى أكبر من فواتيره، الفرق بيتنقل بقيد واضح: مدين 1100 / دائن 2102، ووصف القيد فيه اسم العميل.",
+          "لما يتعمل للعميل فاتورة جديدة، الرصيد المقدم بيتستهلك منها تلقائيًا (أو بيتنقل راجع بقيد عكسي).",
+        ],
+        effects: [
+          "1100 بيفضل بيعبّر عن مديونية حقيقية بس — مفيش عميل برصيد سالب عليه.",
+          "2102 بيجمع كل الزيادات، ومجموعه لازم يساوي مجموع أرصدة العملاء الدائنة.",
+          "ميزان المراجعة بيفضل متوازن لأن كل نقل قيد كامل الاتجاهين.",
+        ],
+        note:
+          "متحوّلش زيادة عميل لحساب إيراد أو خصم — دي فلوسه، مش إيراد. ولما تراجع أرصدة العملاء، قارن 1100 بمجموع كروت العملاء و2102 بمجموع الدفعات المقدمة.",
+      },
+      {
+        id: "audit-log",
+        category: "الإدارة",
+        title: "سجل التغييرات — مين عمل إيه وامتى",
+        summary:
+          "كل إضافة وتعديل وحذف في النظام بيتسجل تلقائيًا: المستخدم، الوقت، الشاشة، الكيان ومعرّفه، والقيمة قبل وبعد. السجل للقراءة بس — مفيش شاشة تعدّل فيه ولا تمسح منه.",
+        screens: ["سجل التغييرات من القائمة الجانبية"],
+        steps: [
+          "افتح «سجل التغييرات» من مجموعة الإدارة في القائمة الجانبية.",
+          "فلتر بالمستخدم أو الكيان أو نوع العملية (إضافة/تعديل/حذف) أو الشاشة أو التاريخ، أو ابحث بمعرّف السجل.",
+          "اضغط على أي صف تشوف «قبل» و«بعد» كاملين والحقول اللي اتغيرت.",
+          "اضغط على اسم الكيان عشان تفتح السجل الأصلي (أمر البيع، العميل، الصنف...).",
+        ],
+        effects: [
+          "التسجيل بيحصل في طبقة قاعدة البيانات، فأي مسار بيحفظ — شاشة أو API — بيتسجل من غير كود إضافي.",
+          "الحذف بيتسجل بالقيمة الكاملة للصف قبل الحذف، فالسجل بيحتفظ باللي اتمسح.",
+          "الحقول الحساسة (كلمات المرور، الأسرار، الرموز) مبتتسجلش خالص — بتتخزن كـ«محجوب».",
+          "الصلاحية للمدير العام ومدير الشركة والمحاسب فقط.",
+        ],
+        note:
+          "السجل مش بديل عن النسخ الاحتياطي: لو محتاج ترجع سجل اتمسح، ده بيحتاج استرجاع من النسخة. والسجل نفسه مستحيل يتمسح من أي شاشة — حتى الأدمن.",
+      },
+      {
         id: "chart-of-accounts",
         category: "المحاسبة",
         title: "دليل الحسابات — أول حاجة شركة جديدة محتاجاها",
@@ -1097,6 +1162,71 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     noteLabel: "Important note",
     empty: "No match found. Try another word.",
     sections: [
+      {
+        id: "opening-balances",
+        category: "Accounting",
+        title: "Opening balances — a company that starts mid-life",
+        summary:
+          "A company already has customers, suppliers, stock and cash before its books open here. The screen records all of it in one balanced entry dated as you choose, with the difference going to 3900 Opening balances.",
+        screens: ["Chart of accounts → Opening balances"],
+        steps: [
+          "Pick the company. The screen suggests customer balances from their cards, cash from the treasuries, and stock from what the shelves hold.",
+          "Stock is entered as quantities, not money: add a row per product (product, warehouse, quantity). The value is calculated from the purchase price.",
+          "Enter supplier balances (credit) and correct the customer or cash figures if they do not match.",
+          "Check the preview: customers, stock and cash on the debit side, suppliers on the credit side, and the difference on 3900.",
+          "Press Post and confirm. The confirmation names the figures and the accounts affected (1200 and 3900), and warns when the company already has entries that posting adds to what is recorded.",
+        ],
+        effects: [
+          "One entry: debit (customers 1100 + stock 1200 + cash 1001/1002), credit (suppliers 2001 + the difference on 3900).",
+          "Each product on a warehouse gets an opening-in movement (OPENING_IN) with the same quantity, and the inventory row is created when it is missing — no invented purchase invoice is needed.",
+          "A company that already posted opening balances is refused a second time (OPENING_ALREADY_POSTED).",
+          "The stock value in the entry is quantities × purchase price, so account 1200 equals the stock report exactly.",
+        ],
+        note:
+          "Opening balances are recorded once in a company's life. To change one on a company already running here, reverse the old entry first. If an account (3900 or 1200) is reported missing, seed the standard chart of accounts and retry.",
+      },
+      {
+        id: "customer-advances",
+        category: "Accounting",
+        title: "Customer advances (2102) — the customer who pays more than they owe",
+        summary:
+          "When a customer pays more than their invoices, the extra is not left as a negative receivable on 1100. It moves to the liability account 2102 Customer advances, because that money is theirs held by us, not money owed to us.",
+        screens: ["Chart of accounts → account 2102", "Reports → trial balance"],
+        steps: [
+          "Record the collection as usual against the customer.",
+          "When a customer's collections exceed their invoices, the difference moves in a clear entry: debit 1100 / credit 2102, with the customer's name in the description.",
+          "When a new invoice is issued, the advance is consumed against it (or moved back with a reversing entry).",
+        ],
+        effects: [
+          "1100 carries real receivables only — no customer sits negative on it.",
+          "2102 collects every excess, and its total must equal the sum of credit customer balances.",
+          "The trial balance stays balanced because every transfer is a complete two-sided entry.",
+        ],
+        note:
+          "Never book a customer's excess as revenue or a discount — it is their money, not income. When reviewing balances, compare 1100 with the customer cards and 2102 with the advances total.",
+      },
+      {
+        id: "audit-log",
+        category: "Administration",
+        title: "Change log — who did what, and when",
+        summary:
+          "Every create, update and delete in the system is recorded automatically: user, time, screen, entity and record id, and the value before and after. The log is read-only — no screen edits it or deletes from it.",
+        screens: ["Change log from the sidebar"],
+        steps: [
+          "Open Change log from the Administration group in the sidebar.",
+          "Filter by user, entity, operation (create/update/delete), screen or date, or search by record id.",
+          "Click a row to see the full before and after and the fields that changed.",
+          "Click the entity name to open the original record (sales order, customer, product...).",
+        ],
+        effects: [
+          "Logging happens in the data layer, so every path that saves — a screen or an API — is recorded without extra code.",
+          "A delete is recorded with the whole row as it was, so the log keeps what was removed.",
+          "Sensitive fields (passwords, secrets, tokens) are never stored — they appear as redacted.",
+          "Visible to the general manager, company manager and accountant only.",
+        ],
+        note:
+          "The log is not a backup: restoring a deleted record still needs a restore from backup. The log itself cannot be erased from any screen, not even by an administrator.",
+      },
       {
         id: "chart-of-accounts",
         category: "Accounting",

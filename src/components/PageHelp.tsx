@@ -18,6 +18,8 @@ const PAGE_GUIDES: Record<string, string> = {
   "/returns": "returns",
   "/purchases": "purchases",
   "/accounts": "chart-of-accounts",
+  "/accounts/opening-balances": "opening-balances",
+  "/audit-log": "audit-log",
   "/accounting/journal": "journal-entries",
   "/companies": "company-archive",
   "/inventory": "inventory",
