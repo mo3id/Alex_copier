@@ -14,7 +14,6 @@ import ExportButton from "@/components/ExportButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { usePermissions } from "@/components/PermissionsProvider";
-import PageAccessDenied from "@/components/PageAccessDenied";
 import FormModal from "@/components/FormModal";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import StatsCards from "@/components/StatsCards";
@@ -83,7 +82,7 @@ export default function FinancePage() {
   const [linkInvestorId, setLinkInvestorId] = useState("");
   const [linkTreasuryId, setLinkTreasuryId] = useState("");
   const [expenseDate, setExpenseDate] = useState("");
-  const { roleKey, can, ready } = usePermissions();
+  const { roleKey } = usePermissions();
   const isGM = roleKey === "GENERAL_MANAGER";
   const [search, setSearch] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
@@ -485,10 +484,6 @@ export default function FinancePage() {
       toastError(t("common.connectionError"));
     }
   };
-
-  // A role without this page gets the refusal, not an empty list that reads as
-  // missing data.
-  if (ready && !can("finance")) return <PageAccessDenied page="المصروفات" />;
 
   return (
     <div dir={dir} className="space-y-5">
