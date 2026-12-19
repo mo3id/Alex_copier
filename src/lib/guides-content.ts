@@ -399,6 +399,24 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         ],
       },
       {
+        id: "dashboard",
+        category: "الإدارة",
+        title: "لوحة التحكم — صورة اليوم",
+        summary:
+          "لوحة التحكم بتجمع أهم الأرقام في مكان واحد: حركة البيع، مديونية العملاء، تنبيهات الخزينة والعقود. هي نقطة البداية كل صباح، وكل رقم فيها قابل للنقر للوصول لتفاصيله.",
+        screens: ["لوحة التحكم"],
+        steps: [
+          "افتح لوحة التحكم واختار الفترة (اليوم، الشهر، آخر ٣٠ يوماً).",
+          "راجع التنبيهات المرتبة بقيمة الفلوس أولاً — الخزائن السالبة والعقود المنتهية.",
+          "اضغط على أي رقم للوصول للشاشة التفصيلية.",
+          "لو ظهر تحذير بفرق بين بطاقة العميل والدفتر، افتح كشف الحساب للمراجعة.",
+        ],
+        effects: [
+          "كل رقم هنا مجمّع من شاشاته التفصيلية، ولا يُدخل يدوياً.",
+          "التنبيهات بتختفي تلقائياً بعد معالجة سببها.",
+        ],
+      },
+      {
         id: "machines",
         category: "المبيعات والعملاء",
         title: "الماكينات — العدادات والملكية",
@@ -1985,6 +2003,24 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "An edit here shows in the page-help popup immediately.",
           "No explanation exists twice.",
+        ],
+      },
+      {
+        id: "dashboard",
+        category: "Administration",
+        title: "Dashboard — the day at a glance",
+        summary:
+          "The dashboard gathers the numbers that matter: sales movement, customer debt, treasury and contract alerts. It is where the day starts, and every number on it opens its detail.",
+        screens: ["Dashboard"],
+        steps: [
+          "Open the dashboard and pick the period (today, this month, last 30 days).",
+          "Read the money-ordered alerts first: negative treasuries and expired contracts.",
+          "Click any number to reach its detail screen.",
+          "If a warning shows a gap between a customer card and the ledger, open the statement.",
+        ],
+        effects: [
+          "Every figure is gathered from its detail screen and never typed here.",
+          "An alert disappears on its own once its cause is handled.",
         ],
       },
       {

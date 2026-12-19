@@ -53,6 +53,7 @@ const PAGE_GUIDES: Record<string, string> = {
   "/tests": "customer-tests",
   "/settings/roles": "roles",
   "/guides": "guides-page",
+  "/": "dashboard",
 };
 
 export default function PageHelp() {
