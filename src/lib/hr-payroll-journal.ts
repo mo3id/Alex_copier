@@ -21,6 +21,12 @@ export async function postPayrollRunJournal(
     totalGross: number;
     totalAdvances: number;
     totalLoanInstallments: number;
+    /**
+     * Deductions the employee loses but nobody is owed: penalties, absence and
+     * lateness. They are not part of the liability, so they are credited to their
+     * own account instead of inflating what the company owes its staff.
+     */
+    totalWithheld?: number;
     /** What the accountant sees in the journal, e.g. «شهر 12/2026 — شركة ...». */
     label?: string;
   },
@@ -28,7 +34,10 @@ export async function postPayrollRunJournal(
   const gross = Math.round(Number(run.totalGross) * 100) / 100;
   if (!(gross > 0)) return;
   const recovered = Math.round((Number(run.totalAdvances ?? 0) + Number(run.totalLoanInstallments ?? 0)) * 100) / 100;
-  const payable = Math.round((gross - recovered) * 100) / 100;
+  const withheld = Math.round(Number(run.totalWithheld ?? 0) * 100) / 100;
+  // Net is what the employee is actually owed: gross less advances and loans
+  // (already paid to them) less what they were penalised or docked.
+  const payable = Math.round((gross - recovered - withheld) * 100) / 100;
 
   // Resolved by what the account means, not by its number: one company numbers
   // its salaries-payable account 2101, another keeps 2101 for VAT.
@@ -52,15 +61,17 @@ export async function postPayrollRunJournal(
     return null;
   };
 
-  const [expense, liability, advances] = await Promise.all([
+  const [expense, liability, advances, withheldAccount] = await Promise.all([
     pick(["مصروف الرواتب", "الرواتب والأجور"], ["5101"]),
     pick(["أجور مستحقة", "الرواتب الدائنة", "مستحقات العاملين"], ["2002", "2101"]),
     pick(["سلف"], ["1201", "1300"]),
+    pick(["جزاءات وخصومات العاملين", "جزاءات العاملين"], ["2005"]),
   ]);
   const missing = [
     !expense && "حساب مصروف الرواتب",
     !liability && "حساب أجور مستحقة",
     recovered > 0 && !advances && "حساب سلف وعهد الموظفين",
+    withheld > 0 && !withheldAccount && "حساب جزاءات وخصومات العاملين",
   ].filter(Boolean);
   if (missing.length > 0) {
     throw new AccountingError(
@@ -75,6 +86,7 @@ export async function postPayrollRunJournal(
     { accountId: expense!.id, debit: gross },
     { accountId: liability!.id, credit: payable > 0 ? payable : gross },
     ...(recovered > 0 && advances ? [{ accountId: advances.id, credit: recovered }] : []),
+    ...(withheld > 0 && withheldAccount ? [{ accountId: withheldAccount.id, credit: withheld }] : []),
   ];
   const entryId = await postJournalEntry(tx, {
     companyId: run.companyId,

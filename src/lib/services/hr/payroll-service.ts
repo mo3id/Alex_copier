@@ -558,6 +558,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         totalGross,
         totalAdvances,
         totalLoanInstallments,
+        totalWithheld:
+          Number(totalPenalties || 0) + Number(totalAbsenceDeductions || 0) + Number(totalLateDeductions || 0),
         label: payrollRunJournalLabel(period.month, period.year, scopeKey),
       });
     } else {
@@ -617,6 +619,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         totalGross,
         totalAdvances,
         totalLoanInstallments,
+        totalWithheld:
+          Number(totalPenalties || 0) + Number(totalAbsenceDeductions || 0) + Number(totalLateDeductions || 0),
         label: payrollRunJournalLabel(period.month, period.year, scopeKey),
       });
     }
