@@ -1,4 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { shortCacheGet, shortCacheSet } from "@/lib/short-cache";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
@@ -417,6 +418,12 @@ async function GET__raw(request: Request) {
       : requestedCompanyId && companies.some((company) => company.id === requestedCompanyId)
         ? requestedCompanyId
         : null;
+    // Thirty seconds of reuse: the figures on this page are read far more often
+    // than they change, and a repeat load should not pay for the whole batch.
+    const dashboardCacheKey = `dashboard:${(user as { id?: string }).id ?? ""}:${userRole}:${companyId ?? "all"}:${periodKey}`;
+    const cachedDashboard = shortCacheGet<Record<string, unknown>>(dashboardCacheKey);
+    if (cachedDashboard) return NextResponse.json({ ...cachedDashboard, cached: true });
+
     const companyFilter = companyId ? { companyId } : {};
 
     const engineer =
@@ -455,7 +462,7 @@ async function GET__raw(request: Request) {
           }),
         ]);
 
-      return NextResponse.json({
+      const payload = {
         role: userRole,
         view: "ENGINEER" as const,
         generatedAt: now.toISOString(),
@@ -481,7 +488,9 @@ async function GET__raw(request: Request) {
           [{ engineerId, _count: { _all: myAssignedOpen[0]?._count._all ?? 0 } }],
           [{ id: engineer?.id ?? "__none__", name: engineer?.name ?? (user as { name?: string }).name ?? "—" }],
         ),
-      });
+      };
+      shortCacheSet(dashboardCacheKey, payload, 30_000);
+      return NextResponse.json(payload);
     }
 
     // ── Permissions: each block belongs to a page ────────────────────────────
@@ -855,7 +864,7 @@ async function GET__raw(request: Request) {
           }
         : null;
 
-    return NextResponse.json({
+    const payload = {
       role: userRole,
       view: "MANAGEMENT" as const,
       generatedAt: now.toISOString(),
@@ -933,7 +942,9 @@ async function GET__raw(request: Request) {
         : null,
       trend,
       alerts: sortAlertsByMoney(alerts),
-    });
+    };
+    shortCacheSet(dashboardCacheKey, payload, 30_000);
+    return NextResponse.json(payload);
   } catch (error) {
     console.error("[dashboard]", error);
     return NextResponse.json(

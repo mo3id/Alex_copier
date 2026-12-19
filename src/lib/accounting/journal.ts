@@ -24,11 +24,22 @@ const STANDARD_CODES: Record<AccountingRole, string[]> = {
   CUSTOMER_RECEIVABLE: ["1100", "1200", "2001"],
   SUPPLIER_PAYABLE: ["2001"],
   SALES_REVENUE: ["4001"],
-  VAT_OUTPUT: ["2101", "2004"],
-  VAT_INPUT: ["2102", "2004"],
+  // 2004 is withholding tax, not VAT: it must never stand in for VAT.
+  VAT_OUTPUT: ["2101"],
+  VAT_INPUT: ["2102"],
   INVENTORY: ["1200"],
   COGS: ["5001", "5002"],
   CASH: ["1001", "1002"],
+};
+
+/**
+ * A code is only a guess about the client's chart. These name hints decide
+ * whether the account a code points at is really the one the role means: a
+ * company whose 2101 is «أجور مستحقة» must not have VAT posted to it.
+ */
+const ROLE_NAME_HINTS: Partial<Record<AccountingRole, string[]>> = {
+  VAT_OUTPUT: ["ضريبة المبيعات"],
+  VAT_INPUT: ["ضريبة المشتريات"],
 };
 
 const ROLE_LABELS: Record<AccountingRole, string> = {
@@ -73,6 +84,27 @@ export async function resolveAccountId(
       select: { id: true },
     });
     if (account) return account.id;
+  }
+
+  // Then by name, which survives a chart numbered differently from ours.
+  const hints = ROLE_NAME_HINTS[role];
+  if (hints?.length) {
+    const named = await tx.account.findFirst({
+      where: { companyId, isActive: true, OR: hints.map((hint) => ({ name: { contains: hint, mode: "insensitive" as const } })) },
+      select: { id: true },
+    });
+    if (named) return named.id;
+  }
+
+  // A VAT role is never resolved by number alone: in the live charts 2101 is
+  // salaries payable and 2102 is customer advances, so a number would post tax
+  // to the wrong account. Better to refuse than to post it wrong.
+  if (hints?.length) {
+    throw new AccountingError(
+      `لا يمكن إتمام العملية: ${ROLE_LABELS[role]} غير موجود في دليل حسابات الشركة. أضفه من شاشة دليل الحسابات ثم أعد المحاولة.`,
+      "ACCOUNT_MISSING",
+      400,
+    );
   }
 
   for (const code of STANDARD_CODES[role]) {
