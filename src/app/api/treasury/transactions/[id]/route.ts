@@ -173,12 +173,33 @@ async function PATCH__raw(
   try {
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
-    const existing = await prisma.treasuryTransaction.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    // A full snapshot: the log keeps what the voucher was, not only its id.
+    const existing = await prisma.treasuryTransaction.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        companyId: true,
+        treasuryId: true,
+        voucherNumber: true,
+        voucherType: true,
+        direction: true,
+        amount: true,
+        description: true,
+        transactionDate: true,
+        partyType: true,
+        status: true,
+      },
+    });
     if (!existing) return NextResponse.json({ error: "الحركة غير موجودة", code: "NOT_FOUND" }, { status: 404 });
     if (!canActInTreasuryCompany(actor, existing.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
-    const updated = await prisma.$transaction((tx) => editTreasuryTransaction(tx, id, actor.id, body));
+    claimAudit("TreasuryTransaction");
+    const updated = await prisma.$transaction(async (tx) => {
+      const after = await editTreasuryTransaction(tx, id, actor.id, body);
+      await recordAudit(tx, { entity: "TreasuryTransaction", entityId: id, action: "UPDATE", before: existing, after });
+      return after;
+    });
     return NextResponse.json(updated);
   } catch (error) {
     if (error instanceof TreasuryError) {
@@ -201,7 +222,23 @@ async function DELETE__raw(
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
     const reason = typeof body.reason === "string" ? body.reason : "";
-    const existing = await prisma.treasuryTransaction.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    // A full snapshot: the log keeps what the voucher was, not only its id.
+    const existing = await prisma.treasuryTransaction.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        companyId: true,
+        treasuryId: true,
+        voucherNumber: true,
+        voucherType: true,
+        direction: true,
+        amount: true,
+        description: true,
+        transactionDate: true,
+        partyType: true,
+        status: true,
+      },
+    });
     if (!existing) return NextResponse.json({ error: "الحركة غير موجودة", code: "NOT_FOUND" }, { status: 404 });
     if (!canActInTreasuryCompany(actor, existing.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
