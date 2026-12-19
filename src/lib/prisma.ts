@@ -83,10 +83,11 @@ const audited = baseClient().$extends({
           : "UPDATE";
 
         try {
-          // Written through the extension's own context, which is the transaction
-          // client when the change runs inside one. That is what makes the row
-          // part of the same commit: if the transaction rolls back, the log row
-          // goes with it, so the log never describes a change that did not happen.
+          // Written through the extension's own context. Measured, not assumed:
+          // this row does NOT join the caller's transaction — a write that rolls
+          // back still leaves its log row. Money paths therefore log explicitly
+          // with recordAudit(tx, …) inside their own transaction, and mark those
+          // entities in the audit store so this hook does not log them twice.
           const context = Prisma.getExtensionContext(this) as unknown as {
             auditLog?: { create: (a: unknown) => Promise<unknown> };
           };
