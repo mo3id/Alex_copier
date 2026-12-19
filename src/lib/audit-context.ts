@@ -16,6 +16,8 @@ export interface AuditActor {
   companyId?: string | null;
   /** The screen the change came from, when the request carried a referer. */
   screen?: string | null;
+  /** Entities a money route logs itself inside its transaction. */
+  explicit?: string[];
 }
 
 const storage = new AsyncLocalStorage<AuditActor>();
@@ -43,4 +45,15 @@ export function setAuditActor(actor: AuditActor): void {
 
 export function currentAuditActor(): AuditActor | null {
   return storage.getStore() ?? null;
+}
+
+/** Stop the generic hook from logging these entities again in this request. */
+export function markExplicitAudit(entities: string[]): void {
+  const store = storage.getStore();
+  if (!store) return;
+  store.explicit = [...(store.explicit ?? []), ...entities];
+}
+
+export function isExplicitlyAudited(entity: string): boolean {
+  return (storage.getStore()?.explicit ?? []).includes(entity);
 }
