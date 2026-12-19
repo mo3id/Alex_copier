@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     },
     select: { id: true, entryNumber: true },
   });
-  if (orphans.length !== 24) {
+  if (orphans.length !== 0 && orphans.length !== 24) {
     return NextResponse.json({ error: `expected 24, found ${orphans.length}`, code: "COUNT_MISMATCH", found: orphans.length }, { status: 409 });
   }
 
