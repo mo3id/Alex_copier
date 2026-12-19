@@ -4274,6 +4274,12 @@
     "sign": "Sign in",
     "enterYourDetailsToSign": "Enter your details to sign in to the system",
     "demoAccounts": "Demo accounts",
-    "chooseAnyAccountToSign": "Choose any account to sign in quickly"
+    "chooseAnyAccountToSign": "Choose any account to sign in quickly",
+    "yes": "Yes",
+    "no_2": "No",
+    "theLinkedSignInAccount": "The linked sign-in account will also be deleted or disabled ({p1}).",
+    "theDataIsNotAvailable": "The data is not available right now. Try reloading the page, and if the problem persists send the report.",
+    "systemNotificationsArePausedRight_2": "System notifications are paused right now to reduce server load. You can turn them on from the settings screen when you move to a stronger server.",
+    "systemNotificationsArePausedRight_3": "System notifications are paused right now"
   }
 }

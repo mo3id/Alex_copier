@@ -554,7 +554,7 @@ export default function CopierTestsPage() {
   const formatNum = (value: number | null | undefined) =>
     value == null ? "—" : value.toLocaleString(locale === "ar" ? "ar-EG" : "en-US");
 
-  const fmtMoney = (value: number) => `${value.toLocaleString(locale === "ar" ? "ar-EG" : "en-US")} ج.م`;
+  const fmtMoney = (value: number) => t("ui.p1Egp", { p1: value.toLocaleString(locale === "ar" ? "ar-EG" : "en-US") });
 
   const customerOptions = useMemo(
     () => customers.map((c) => ({ value: c.id, label: c.name })),
@@ -823,18 +823,18 @@ export default function CopierTestsPage() {
                 onChange={(v) => { setFormCustomerId(v); setFormMachineId(""); setCustomerMachines([]); }}
                 options={customerOptions}
                 placeholder={t("copierTests.selectCustomer")}
-                quickAddTitle="إضافة عميل جديد"
+                quickAddTitle={t("ui.addANewCustomer")}
                 quickAddFields={[
-                  { key: "name", label: "اسم العميل", required: true, colSpan: 2 },
-                  { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
-                  { key: "email", label: "البريد الإلكتروني", type: "email", colSpan: 1 },
-                  { key: "address", label: "العنوان", colSpan: 2 },
+                  { key: "name", label: t("ui.customerName"), required: true, colSpan: 2 },
+                  { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
+                  { key: "email", label: t("ui.email"), type: "email", colSpan: 1 },
+                  { key: "address", label: t("ui.address"), colSpan: 2 },
                   {
                     key: "customerType",
-                    label: "نوع العميل",
+                    label: t("ui.customerType"),
                     type: "select",
                     options: [
-                      { value: "INDIVIDUAL", label: "فرد" },
+                      { value: "INDIVIDUAL", label: t("ui.individual") },
                       { value: "COMPANY", label: "شركة" },
                     ],
                     colSpan: 1,
@@ -847,7 +847,7 @@ export default function CopierTestsPage() {
                   setFormCustomerId(item.id);
                   setFormMachineId("");
                   setCustomerMachines([]);
-                  toastSuccess("تمت إضافة العميل بنجاح");
+                  toastSuccess(t("ui.theCustomerWasAdded"));
                 }}
               />
             )}

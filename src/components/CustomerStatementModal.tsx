@@ -15,7 +15,7 @@ const TYPE_AR = (t: TFn): Record<string, string> => ({
   CASH_RECEIPT: t("ui.cashCollection"),
   PAYMENT: t("ui.payment_3"),
   RETURN: t("ui.return"),
-  TRADE_IN: "استبدال",
+  TRADE_IN: t("ui.trade_2"),
   SETTLEMENT: t("ui.settlement"),
 });
 

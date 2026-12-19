@@ -1016,7 +1016,7 @@ export default function CustomersPage() {
                   <span className="mt-1 block text-lg font-bold text-slate-800">{t("ui.p1Egp_2", { p1: safeNum(selected.totalDebt).toLocaleString("ar-EG") })}</span>
                 </div>
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
-                  <span className="block text-xs text-gray-500">{safeNum(selected.remainingDebt) < 0 ? t("customers.underAccount") : "المتبقي"}</span>
+                  <span className="block text-xs text-gray-500">{safeNum(selected.remainingDebt) < 0 ? t("customers.underAccount") : t("ui.remaining_2")}</span>
                   <span className={`mt-1 block text-lg font-bold ${safeNum(selected.remainingDebt) > 0 ? "text-red-600" : "text-green-600"}`}>
                     {(safeNum(selected.remainingDebt) < 0 ? Math.abs(safeNum(selected.remainingDebt)) : safeNum(selected.remainingDebt)).toLocaleString("ar-EG")} {t("ui.egp")}
                   </span>
@@ -1318,7 +1318,7 @@ export default function CustomersPage() {
                   {canViewDebts && (
                     <>
                       <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.totalDebt")}</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">المتبقي</th>
+                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.remaining_2")}</th>
                     </>
                   )}
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.lastPayment")}</th>

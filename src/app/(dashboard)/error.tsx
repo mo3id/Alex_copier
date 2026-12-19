@@ -38,7 +38,7 @@ export default function DashboardError({
       <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-3xl text-red-600">!</div>
       <h2 className="text-lg font-bold text-gray-800">{t("common.pageLoadError")}</h2>
       <p className="max-w-md text-sm leading-7 text-gray-600">{t("common.pageLoadErrorHint")}</p>
-      {locale === "en" && <p dir="rtl" className="max-w-md text-sm leading-7 text-gray-500">البيانات مالتهاش دلوقتي. جرّب تحميل الصفحة تاني، ولو المشكلةفضلت أرسل البلاغ.</p>}
+      {locale === "en" && <p dir="rtl" className="max-w-md text-sm leading-7 text-gray-500">{t("ui.theDataIsNotAvailable")}</p>}
 
       <div className="flex flex-wrap items-center justify-center gap-2">
         <button onClick={() => reset()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700">

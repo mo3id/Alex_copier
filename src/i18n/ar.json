@@ -4274,6 +4274,12 @@
     "sign": "تسجيل الدخول",
     "enterYourDetailsToSign": "أدخل بياناتك للدخول إلى النظام",
     "demoAccounts": "حسابات تجريبية",
-    "chooseAnyAccountToSign": "اختر أي حساب للدخول السريع"
+    "chooseAnyAccountToSign": "اختر أي حساب للدخول السريع",
+    "yes": "نعم",
+    "no_2": "لا",
+    "theLinkedSignInAccount": "سيتم أيضًا حذف أو تعطيل حساب الدخول المرتبط ({p1}).",
+    "theDataIsNotAvailable": "البيانات مالتهاش دلوقتي. جرّب تحميل الصفحة تاني، ولو المشكلةفضلت أرسل البلاغ.",
+    "systemNotificationsArePausedRight_2": "إشعارات النظام متوقفة حالياً لتقليل حمل السيرفر. يمكنك تفعيلها من صفحة الإعدادات عند الانتقال لسيرفر أقوى.",
+    "systemNotificationsArePausedRight_3": "إشعارات النظام متوقفة حالياً"
   }
 }

@@ -300,7 +300,7 @@ export default function EngineersPage() {
       e.user?.name || "",
       String(e.openAssignedCount ?? 0),
       String(e.assignedCustomersCount ?? 0),
-      e.isActive ? "نعم" : "لا",
+      e.isActive ? t("ui.yes") : t("ui.no_2"),
     ]),
   });
 
@@ -376,7 +376,7 @@ export default function EngineersPage() {
   const handleDelete = async (id: string) => {
     const target = engineers.find((e) => e.id === id);
     const linkedNote = target?.user
-      ? `\nسيتم أيضًا حذف أو تعطيل حساب الدخول المرتبط (${target.user.name}).`
+      ? t("ui.theLinkedSignInAccount", { p1: target.user.name })
       : "";
     if (!(await confirmAction({ message: `${t("engineers.deleteConfirm")}${target ? ` (${target.name})` : ""}${linkedNote}` }))) return;
     const res = await fetch(`/api/engineers/${id}`, { method: "DELETE" });

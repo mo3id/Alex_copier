@@ -253,7 +253,7 @@ export default function Sidebar() {
       <div className="flex items-center justify-between p-4 border-b border-gray-700">
         {!isCollapsed && (
           <div>
-            <h1 className="text-white text-[length:var(--text-subtitle)] font-bold">اليكس كوبير</h1>
+            <h1 className="text-white text-[length:var(--text-subtitle)] font-bold">{t("ui.alexCopier")}</h1>
             <p className="text-gray-400 text-[length:var(--text-caption)]">Alex Copier</p>
           </div>
         )}
