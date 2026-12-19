@@ -1016,6 +1016,7 @@ export async function postTreasuryTransaction(
         date: (createdVoucher as { transactionDate?: Date | string }).transactionDate ?? createdVoucher.createdAt,
         amount: createdVoucher.amount,
         description: `مصروف — ${(createdVoucher as { description?: string | null }).description ?? createdVoucher.voucherNumber}`,
+        cashAccountId: treasury.accountId ?? null,
       });
     } else {
       await postTreasuryVoucherJournal(tx, createdVoucher as never);

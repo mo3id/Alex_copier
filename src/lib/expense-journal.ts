@@ -24,15 +24,20 @@ export async function deleteExpenseJournal(tx: PrismaTx, voucherId: string) {
  */
 export async function syncExpenseJournal(
   tx: PrismaTx,
-  input: { companyId: string; voucherId: string; date: Date | string; amount: number; description: string },
+  input: { companyId: string; voucherId: string; date: Date | string; amount: number; description: string; cashAccountId?: string | null },
 ): Promise<void> {
   await deleteExpenseJournal(tx, input.voucherId);
   const amount = round2(Number(input.amount) || 0);
   if (amount <= 0) return;
 
+  // The cash side is the account of the box that actually paid. Reading 1001
+  // for every expense booked a bank payment against الصندوق, so the box and the
+  // cash account disagreed by the amount of every bank-paid expense.
   const [expense, cash] = await Promise.all([
     tx.account.findFirst({ where: { companyId: input.companyId, code: "5002", isActive: true }, select: { id: true } }),
-    tx.account.findFirst({ where: { companyId: input.companyId, code: "1001", isActive: true }, select: { id: true } }),
+    input.cashAccountId
+      ? tx.account.findFirst({ where: { id: input.cashAccountId, companyId: input.companyId, isActive: true }, select: { id: true } })
+      : tx.account.findFirst({ where: { companyId: input.companyId, code: "1001", isActive: true }, select: { id: true } }),
   ]);
   if (!expense || !cash) {
     const missing = [!expense && "5002 مصاريف إدارية", !cash && "1001 الصندوق"].filter(Boolean).join("، ");
