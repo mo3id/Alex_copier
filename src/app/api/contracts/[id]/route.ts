@@ -7,6 +7,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { traceError } from "@/lib/prisma-errors";
 import { postTreasuryTransaction, reverseTreasuryTransaction, TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
+import { canViewCompanyReport } from "@/lib/company-scope";
 
 async function GET__raw(
   request: Request,
@@ -54,6 +55,14 @@ async function PUT__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    const before = await prisma.contract.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!before) {
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    }
+    // The list is scoped to the reader's company; the single record must be too.
+    if (before.companyId && !canViewCompanyReport(actor, before.companyId)) {
+      return NextResponse.json({ error: "هذا العقد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
     const body = await request.json();
     const {
       machineIds,
@@ -230,6 +239,14 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    const before = await prisma.contract.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!before) {
+      return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    }
+    // The list is scoped to the reader's company; the single record must be too.
+    if (before.companyId && !canViewCompanyReport(actor, before.companyId)) {
+      return NextResponse.json({ error: "هذا العقد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
+    }
     await auditTransaction(async (tx) => {
       const original = await tx.contract.findUnique({ where: { id }, select: { contractNumber: true } });
       if (!original) throw Object.assign(new Error("Contract not found"), { code: "P2025" });

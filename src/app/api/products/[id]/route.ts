@@ -10,6 +10,7 @@ import {
 } from "@/lib/product-uniqueness";
 import { archivedBecauseUsedMessage, productUsage } from "@/lib/record-usage";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { canViewCompanyReport } from "@/lib/company-scope";
 
 const PRODUCT_TYPES = ["MACHINE", "SPARE_PART"];
 const PRICE_FIELDS = ["purchasePrice", "wholesalePrice", "retailPrice"] as const;
@@ -76,6 +77,10 @@ async function PUT__raw(
     const existing = await prisma.product.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "المنتج غير موجود", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
+    }
+    // The list is scoped to the reader's company; the single record must be too.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "هذا المنتج يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     const data: Record<string, unknown> = {};
@@ -229,6 +234,10 @@ async function DELETE__raw(
     const existing = await prisma.product.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "المنتج غير موجود", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
+    }
+    // The list is scoped to the reader's company; the single record must be too.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "هذا المنتج يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
     // A stock row left at zero is not history and must not block the delete:

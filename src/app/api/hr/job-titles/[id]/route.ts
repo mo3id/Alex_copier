@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
+import { canViewCompanyReport } from "@/lib/company-scope";
 
 async function PUT__raw(
   request: Request,
@@ -18,6 +19,10 @@ async function PUT__raw(
     const existing = await prisma.jobTitle.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "المسمى الوظيفي غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    // The list is scoped to the reader's company; the single record must be too.
+    if (!canViewCompanyReport(actor, existing.companyId)) {
+      return NextResponse.json({ error: "هذا المسمى يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
     const denied = crossCompanyResponse(actor, existing.companyId);
     if (denied) return denied;
