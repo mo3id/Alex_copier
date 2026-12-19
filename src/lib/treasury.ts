@@ -366,7 +366,17 @@ export async function postTreasuryTransaction(
     throw new TreasuryError("الخزينة غير موجودة", "TREASURY_NOT_FOUND", 404);
   }
   if (treasury.companyId !== null && treasury.companyId !== input.companyId) {
-    throw new TreasuryError("الخزينة المختارة لا تتبع هذه الشركة", "TREASURY_COMPANY_MISMATCH", 400);
+    // Name both sides: "it does not belong to this company" left the accountant
+    // guessing which of the two was wrong.
+    const [treasuryCompany, movementCompany] = await Promise.all([
+      tx.company.findUnique({ where: { id: treasury.companyId }, select: { name: true } }),
+      tx.company.findUnique({ where: { id: input.companyId }, select: { name: true } }),
+    ]);
+    throw new TreasuryError(
+      `الخزينة «${treasury.name}» تتبع «${treasuryCompany?.name ?? treasury.companyId}»، والحركة متسجلة على «${movementCompany?.name ?? input.companyId}». اختار خزينة الشركة الصح أو غيّر الشركة.`,
+      "TREASURY_COMPANY_MISMATCH",
+      400,
+    );
   }
   if (!treasury.isActive) {
     throw new TreasuryError("هذه الخزينة غير نشطة", "TREASURY_INACTIVE", 400);

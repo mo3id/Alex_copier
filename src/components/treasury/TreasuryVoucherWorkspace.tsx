@@ -32,6 +32,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/format";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
+import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import RefreshButton from "@/components/RefreshButton";
@@ -864,7 +865,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 onChange={setFormTreasuryId}
                 options={formCompanyTreasuries.map((tr) => ({
                   value: tr.id,
-                  label: `${tr.name}${tr.companyId === null ? " (لكل الشركات)" : ""} (${moneyFormatter(tr.currentBalance, locale)})`,
+                  label: `${treasuryOptionLabel(tr)} (${moneyFormatter(tr.currentBalance, locale)})`,
                 }))}
                 placeholder="اختر الخزينة..."
                 searchPlaceholder="ابحث عن خزينة..."

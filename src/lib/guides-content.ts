@@ -444,7 +444,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "ربط الطرف الصحيح يمنع ظهور الحركة في مكان خاطئ ويجعل التقارير أدق.",
           "تحصيل أكبر من مديونية العميل يعرض تنبيهًا بالمبلغين، وبعد التأكيد يُسجَّل الزائد رصيدًا دائنًا للعميل يظهر بالسالب في رصيده ويُستهلك في الفواتير التالية.",
         ],
-        note: "الفرق بين العكس والحذف: العكس ينشئ سنداً عكسياً ظاهراً للمراجعة، أما الحذف فيخفي السند الأصلي بعد عكس أثره ويحتفظ بسجل التدقيق.",
+        note: "الفرق بين العكس والحذف: العكس ينشئ سنداً عكسياً ظاهراً للمراجعة، أما الحذف فيخفي السند الأصلي بعد عكس أثره ويحتفظ بسجل التدقيق.\n\nقاعدة الخزينة والشركة: كل خزينة بتاعة شركة واحدة، والسند لازم يتحرك على خزينة الشركة اللي متسجل عليها — إلا الخزينة الرئيسية (المكتوب جنبها «كل الشركات») فبتستقبل حركات المجموعة. لو اخترت خزينة شركة تانية النظام بيرفض ويقول اسم الخزينة واسم شركتها واسم الشركة اللي في الحركة. خزائن التلات شركات: جملة آلات، جملة قطع غيار، القطاعي، وكل واحدة ليها خزينة واحدة، وفيه خزينة رئيسية واحدة للمجموعة.",
       },
       {
         id: "advance-monthly-limit",
@@ -1536,7 +1536,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Linking the right party keeps the movement out of the wrong place and makes the reports more accurate.",
           "A collection larger than the customer's debt warns with both amounts, and on confirmation the excess becomes credit on the customer, shows as a negative balance and is consumed by later invoices.",
         ],
-        note: "Reversal and deletion differ: a reversal writes a visible reversing voucher for review, while a delete hides the original after reversing its effect and keeps the audit log.",
+        note: "Reversal and deletion differ: a reversal writes a visible reversing voucher for review, while a delete hides the original after reversing its effect and keeps the audit log.\n\nThe treasury and company rule: every treasury belongs to one company, and a voucher moves on the treasury of the company it is recorded under — except the group treasury, the one marked «كل الشركات», which carries the group movements. Picking another company's treasury is refused with a message naming the treasury, its company and the movement's company. Each of the three companies has one treasury, and there is one group treasury.",
       },
       {
         id: "reports-overview",

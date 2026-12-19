@@ -21,6 +21,7 @@ import SubmitButton from "@/components/SubmitButton";
 import { DateOnlyCell } from "@/components/DateOnlyCell";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
+import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import { apiErrorMessage, fill } from "@/lib/api-client";
 import { apiFetch } from "@/lib/fetch-client";
 import { useRouter } from "next/navigation";
@@ -564,7 +565,7 @@ export default function FinancePage() {
                     >
                       <option value="">الخزينة الحالية / الافتراضية</option>
                       {treasuries.filter((x) => x.companyId === companyId || x.companyId === null).map((x) => (
-                        <option key={x.id} value={x.id}>{x.name}</option>
+                        <option key={x.id} value={x.id}>{treasuryOptionLabel(x)}</option>
                       ))}
                     </select>
                   </div>
@@ -599,7 +600,7 @@ export default function FinancePage() {
                   <label className="block text-sm font-medium text-slate-700">الخزينة (يتم الصرف منها)</label>
                   <select value={treasuryId} onChange={(e) => setTreasuryId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                     <option value="">الخزينة الافتراضية للشركة</option>
-                    {treasuries.filter((x) => x.companyId === companyId || x.companyId === null).map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
+                    {treasuries.filter((x) => x.companyId === companyId || x.companyId === null).map((x) => (<option key={x.id} value={x.id}>{treasuryOptionLabel(x)}</option>))}
                   </select>
                 </div>
                 <div className="space-y-1.5">
