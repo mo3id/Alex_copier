@@ -76,7 +76,7 @@ export function auditTransaction<T>(
   fn: (tx: AuditTx) => Promise<T>,
   options?: { maxWait?: number; timeout?: number },
 ): Promise<T> {
-  return auditTransaction((tx) => withAuditTx(tx, () => fn(tx)), options);
+  return prisma.$transaction((tx) => withAuditTx(tx, () => fn(tx)), options);
 }
 
 /** Marks the entity as logged by the caller for the rest of this request. */
