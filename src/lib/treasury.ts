@@ -1478,6 +1478,25 @@ async function assertTreasuryTxNotProcessed(tx: PrismaTx, txRow: { advanceId?: s
   }
 }
 
+/**
+ * A movement inside a payroll period that carries a locked run may not be
+ * edited or deleted, whichever screen asks. Exported so the payment editors,
+ * which reverse and repost a voucher rather than updating it in place, apply
+ * the same rule as the treasury screen itself.
+ */
+export async function assertTreasuryMovementPeriodOpen(
+  tx: PrismaTx,
+  transactionId: string,
+  action: "تعديل" | "حذف",
+) {
+  const row = await tx.treasuryTransaction.findUnique({
+    where: { id: transactionId },
+    select: { id: true, advanceId: true, loanId: true, transactionDate: true, companyId: true },
+  });
+  if (!row) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
+  await assertTreasuryTxNotProcessed(tx, row, action);
+}
+
 async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseId?: string | null; supplierPaymentId?: string | null; customerPaymentId?: string | null; customerId?: string | null; companyId: string | null; amount: number; voucherType: string; partyType: string; advanceId?: string | null; employeePaymentKind?: string | null; loanId?: string | null; contractId?: string | null; settlementId?: string | null; purchaseOrderId?: string | null }) {
   // mirror reverseTreasuryTransaction side-effect undo, but no counter voucher
   if (original.expenseId) {

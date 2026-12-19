@@ -5,6 +5,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany } from "@/lib/company-scope";
 import {
+  assertTreasuryMovementPeriodOpen,
   postTreasuryTransaction,
   reverseTreasuryTransaction,
   TreasuryError,
@@ -142,6 +143,7 @@ async function PUT__raw(
           });
         }
 
+        await assertTreasuryMovementPeriodOpen(tx, existing.id, "تعديل");
         await reverseTreasuryTransaction(tx, existing.id, actor.id, "تعديل دفعة مستثمر");
         return postTreasuryTransaction(tx, {
           companyId: voucherEffectCompanyId(existing),

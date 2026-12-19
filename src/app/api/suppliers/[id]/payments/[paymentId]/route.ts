@@ -1,5 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import {
+  assertTreasuryMovementPeriodOpen,
   ensureDefaultTreasury,
   postTreasuryTransaction,
   reverseTreasuryTransaction,
@@ -197,6 +198,11 @@ async function PUT__raw(
         ? `دفعة للمورد ${supplier?.name ?? ""}: ${nextNotes}`
         : `دفعة للمورد ${supplier?.name ?? ""}`;
 
+      // An edit moves money, so it answers to the same rule as the treasury
+      // screen: a movement inside a payroll period that carries a locked run
+      // is not editable.
+      await assertTreasuryMovementPeriodOpen(tx, linked.id, "تعديل");
+
       // Reversing posts the counter voucher, removes the old payment row and
       // drops its journal entry, so the cash that left at the old amount comes
       // back before the corrected amount leaves.
@@ -273,6 +279,11 @@ async function PUT__raw(
 
     return NextResponse.json(updated);
   } catch (error) {
+    // The locked-period refusal is an answer, not a failure: keep its message
+    // and status instead of flattening it into "try again".
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json(
       { error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" },
       { status: traceError("[supplier-payments:PUT] failed", error) },
@@ -341,6 +352,11 @@ async function DELETE__raw(
 
     return NextResponse.json({ message: "تم الحذف" });
   } catch (error) {
+    // A refusal has to read like a refusal: the guard's Arabic message names the
+    // locked period, while the generic answer left the user guessing.
+    if (error instanceof TreasuryError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
       return NextResponse.json(
         { error: "الدفعة غير موجودة", code: "PAYMENT_NOT_FOUND" },
