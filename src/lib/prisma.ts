@@ -1,6 +1,7 @@
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { currentAuditActor, currentAuditTx, isExplicitlyAudited } from "@/lib/audit-context";
+import { shortCacheClear } from "@/lib/short-cache";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
@@ -80,6 +81,9 @@ const audited = baseClient().$extends({
         }
 
         const result = await query(args);
+        // A write makes any cached read stale; drop them all rather than serve
+        // numbers the user just changed.
+        shortCacheClear();
         const after = operation === "create" || operation === "update" || operation === "upsert" ? result : null;
         if (!entityId && after && typeof after === "object" && "id" in (after as Record<string, unknown>)) {
           entityId = String((after as { id?: string }).id ?? "");

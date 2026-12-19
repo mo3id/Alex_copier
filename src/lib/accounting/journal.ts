@@ -96,6 +96,17 @@ export async function resolveAccountId(
     if (named) return named.id;
   }
 
+  // A VAT role is never resolved by number alone: in the live charts 2101 is
+  // salaries payable and 2102 is customer advances, so a number would post tax
+  // to the wrong account. Better to refuse than to post it wrong.
+  if (hints?.length) {
+    throw new AccountingError(
+      `لا يمكن إتمام العملية: ${ROLE_LABELS[role]} غير موجود في دليل حسابات الشركة. أضفه من شاشة دليل الحسابات ثم أعد المحاولة.`,
+      "ACCOUNT_MISSING",
+      400,
+    );
+  }
+
   for (const code of STANDARD_CODES[role]) {
     const account = await tx.account.findFirst({
       where: { companyId, code, isActive: true },

@@ -18,6 +18,7 @@ import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKE
 import { PayrollItemFlag } from "@/generated/prisma/client";
 import { canLockPayrollRun } from "@/lib/payroll-status";
 import { formatNumberAr } from "@/lib/format-number";
+import { claimAudit, recordAudit } from "@/lib/audit";
 
 export interface CalculatePayrollOptions {
   companyId: string;
@@ -568,6 +569,26 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         },
       });
       runId = createdRun.id;
+      // The run is a money document: it is logged inside the same transaction,
+      // so a rolled-back calculate leaves no row and a committed one always has.
+      claimAudit("PayrollRun");
+      await recordAudit(tx as never, {
+        entity: "PayrollRun",
+        entityId: createdRun.id,
+        action: "CREATE",
+        after: {
+          id: createdRun.id,
+          companyId,
+          status: "DRAFT",
+          totalGross,
+          totalDeductions,
+          totalNet,
+          totalEmployeeInsurance,
+          totalCompanyInsurance,
+          totalTax,
+          employeeCount: calculatedItems.length,
+        },
+      });
       // The run is salary expense and a debt to the employees; it posts with
       // the run itself, in the same transaction.
       await postPayrollRunJournal(tx, {
