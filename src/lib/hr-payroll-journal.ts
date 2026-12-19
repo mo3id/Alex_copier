@@ -28,15 +28,37 @@ export async function postPayrollRunJournal(
   const recovered = Math.round((Number(run.totalAdvances ?? 0) + Number(run.totalLoanInstallments ?? 0)) * 100) / 100;
   const payable = Math.round((gross - recovered) * 100) / 100;
 
+  // Resolved by what the account means, not by its number: one company numbers
+  // its salaries-payable account 2101, another keeps 2101 for VAT.
+  const pick = async (names: string[], codes: string[]) => {
+    const named = await tx.account.findFirst({
+      where: {
+        companyId: run.companyId,
+        isActive: true,
+        OR: names.map((name) => ({ name: { contains: name, mode: "insensitive" as const } })),
+      },
+      select: { id: true },
+    });
+    if (named) return named;
+    for (const code of codes) {
+      const byCode = await tx.account.findFirst({
+        where: { companyId: run.companyId, code, isActive: true },
+        select: { id: true },
+      });
+      if (byCode) return byCode;
+    }
+    return null;
+  };
+
   const [expense, liability, advances] = await Promise.all([
-    tx.account.findFirst({ where: { companyId: run.companyId, code: "5101" }, select: { id: true } }),
-    tx.account.findFirst({ where: { companyId: run.companyId, code: "2101" }, select: { id: true } }),
-    tx.account.findFirst({ where: { companyId: run.companyId, code: "1300" }, select: { id: true } }),
+    pick(["مصروف الرواتب", "الرواتب والأجور"], ["5101"]),
+    pick(["أجور مستحقة", "الرواتب الدائنة", "مستحقات العاملين"], ["2002", "2101"]),
+    pick(["سلف"], ["1201", "1300"]),
   ]);
   const missing = [
-    !expense && "5101 مصروف الرواتب",
-    !liability && "2101 أجور مستحقة",
-    recovered > 0 && !advances && "1300 سلف وعهد الموظفين",
+    !expense && "حساب مصروف الرواتب",
+    !liability && "حساب أجور مستحقة",
+    recovered > 0 && !advances && "حساب سلف وعهد الموظفين",
   ].filter(Boolean);
   if (missing.length > 0) {
     throw new AccountingError(
