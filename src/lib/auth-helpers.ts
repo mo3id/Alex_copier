@@ -48,11 +48,18 @@ export async function requireAuth(): Promise<AuthedUser | null> {
       isActive: true,
       role: true,
       roleId: true,
+      // The role a user actually holds. `role` above is the base enum kept for
+      // older comparisons; when an account is assigned a role through `roleId`
+      // the enum can stay EMPLOYEE, and every role-based guard then refused a
+      // user whose screens were open. The live role wins.
+      roleRef: { select: { key: true } },
       companyId: true,
       companyAccess: { select: { companyId: true } },
     },
   });
   if (!dbUser || !dbUser.isActive) return null;
+
+  const effectiveRole = dbUser.roleRef?.key || dbUser.role;
 
   // Every write this request makes is attributed to this user. The screen is the
   // page that called the API, so the log can be read by screen, not only by table.
@@ -76,18 +83,18 @@ export async function requireAuth(): Promise<AuthedUser | null> {
     setAuditActor({
       id: dbUser.id,
       name: typeof session.user.name === "string" ? session.user.name : null,
-      role: dbUser.role,
+      role: effectiveRole,
       companyId: dbUser.companyId,
       screen,
     });
   } catch {
-    setAuditActor({ id: dbUser.id, role: dbUser.role, companyId: dbUser.companyId });
+    setAuditActor({ id: dbUser.id, role: effectiveRole, companyId: dbUser.companyId });
   }
 
   return {
     ...(session.user as Record<string, unknown>),
     id: dbUser.id,
-    role: dbUser.role,
+    role: effectiveRole,
     roleId: dbUser.roleId,
     companyId: dbUser.companyId,
     companyAccessIds: (dbUser.companyAccess ?? []).map((c) => c.companyId),
