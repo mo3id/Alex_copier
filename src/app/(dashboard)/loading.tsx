@@ -1,16 +1,22 @@
+"use client";
+
+import { useI18n } from "@/i18n/context";
+
 /**
  * What the user sees while the server is building a screen.
  *
  * Without this file a navigation showed nothing at all until the server
  * component had its data, so first paint was the time to first byte plus the
  * whole query. Next paints this immediately instead, then swaps in the page.
- * It is a static skeleton on purpose: no data, no hooks, nothing that can be
- * wrong, and it disappears the moment the real screen arrives.
+ * It is a static skeleton on purpose: no data and nothing that can be wrong,
+ * and it disappears the moment the real screen arrives. Its one hook reads the
+ * language so the screen-reader line is not a second copy of the Arabic.
  */
 export default function DashboardLoading() {
+  const { t } = useI18n();
   return (
     <div className="space-y-4 p-4 sm:p-6" aria-busy="true" aria-live="polite">
-      <span className="sr-only">جارٍ التحميل...</span>
+      <span className="sr-only">{t("shell.loading")}</span>
 
       {/* Page title and the primary action */}
       <div className="flex items-center justify-between gap-4">

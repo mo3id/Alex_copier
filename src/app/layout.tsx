@@ -1,25 +1,48 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Cairo } from "next/font/google";
 import "./globals.css";
 import { I18nProvider } from "@/i18n/context";
 import { BackgroundTasksProvider } from "@/components/BackgroundTasksProvider";
 import { getBackgroundTasksEnabled } from "@/lib/background-tasks";
 import ArabicFormValidation from "@/components/ArabicFormValidation";
+import ar from "@/i18n/ar.json";
+import en from "@/i18n/en.json";
 
 const cairo = Cairo({ subsets: ["arabic", "latin"] });
 
-export const metadata: Metadata = {
-  title: "اليكس كوبير - نظام ERP",
-  description: "نظام إدارة مبيعات الآلات وخدمات الصيانة - اليكس كوبير",
-  icons: {
-    icon: "/favicon.svg",
-  },
-};
+const dictionaries = { ar, en };
+
+/**
+ * The language the user picked, read on the server.
+ *
+ * The choice lives in localStorage for the client dictionary, and the provider
+ * writes it to a cookie as well so the server can render the document title,
+ * the description and the html lang/dir in that language before anything is
+ * painted. Without a cookie the app is Arabic, which is the default everywhere
+ * else too.
+ */
+async function readLocale(): Promise<"ar" | "en"> {
+  const store = await cookies();
+  return store.get("locale")?.value === "en" ? "en" : "ar";
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const dict = dictionaries[await readLocale()];
+  return {
+    title: dict.shell.appTitle,
+    description: dict.shell.appDescription,
+    icons: {
+      icon: "/favicon.svg",
+    },
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const backgroundTasksEnabled = await getBackgroundTasksEnabled();
+  const locale = await readLocale();
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

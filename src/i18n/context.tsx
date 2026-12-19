@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useSyncExternalStore, type ReactNode } from "react";
 import ar from "@/i18n/ar.json";
 import en from "@/i18n/en.json";
 import { setErrorLocale } from "@/lib/client-errors";
@@ -41,6 +41,18 @@ function readLocaleFromStorage(): Locale {
   return "ar";
 }
 
+/**
+ * The chosen language also goes into a cookie. The server cannot read
+ * localStorage, and the root layout needs the language before it paints to set
+ * the document title, the description and the html lang/dir.
+ */
+const LOCALE_COOKIE = "locale";
+
+function writeLocaleCookie(locale: Locale) {
+  if (typeof document === "undefined") return;
+  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; SameSite=Lax`;
+}
+
 let listeners: Array<() => void> = [];
 function emitLocaleChange() {
   for (const l of listeners) l();
@@ -66,6 +78,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {}
     document.documentElement.dir = newLocale === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = newLocale;
+    writeLocaleCookie(newLocale);
     emitLocaleChange();
     setTick((t) => t + 1);
   }, []);
@@ -76,6 +89,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (!params) return value;
     return value.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] !== undefined ? String(params[name]) : match));
   }, [locale]);
+
+  // Someone who picked a language before the cookie existed still gets a
+  // server-rendered page in that language: the stored choice is written once.
+  useEffect(() => {
+    writeLocaleCookie(readLocaleFromStorage());
+  }, []);
 
   const dir = locale === "ar" ? "rtl" : "ltr";
 
