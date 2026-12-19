@@ -1455,13 +1455,19 @@ async function assertTreasuryTxNotProcessed(tx: PrismaTx, txRow: { advanceId?: s
   // closed period - best effort: check PayrollPeriod LOCKED covering date
   try {
     const date = txRow.transactionDate ? new Date(txRow.transactionDate) : null;
-    if (date) {
+    // A voucher on the shared treasury carries no company, and PayrollPeriod.companyId
+    // is required: querying it with null threw a Prisma validation error, the catch
+    // below swallowed it, and the lock guard never ran on any treasury edit or delete.
+    if (date && txRow.companyId) {
       const locked = await (tx as unknown as { payrollPeriod: { findFirst: (args: unknown) => Promise<unknown> } }).payrollPeriod.findFirst({
         where: {
           companyId: txRow.companyId,
           startDate: { lte: date },
           endDate: { gte: date },
-          PayrollRuns: { some: { status: "LOCKED" } },
+          // The relation is PayrollRun (one period has many runs). It was written
+          // PayrollRuns, which Prisma rejects as an unknown argument, so the guard
+          // silently never matched and a locked period could be edited from treasury.
+          PayrollRun: { some: { status: "LOCKED" } },
         },
         select: { id: true },
       });
