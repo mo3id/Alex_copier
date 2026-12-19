@@ -98,6 +98,16 @@ async function PUT__raw(
 
     const body = await request.json();
     const { items, paymentMethod: rawPaymentMethod, paidAmount: rawPaidAmount, ...data } = body;
+    // A date arrives as text. Handing that text straight to the database made
+    // every edit that carried a date fail with «تعذر التعديل», whatever else the
+    // edit changed, so it is parsed here exactly as the create path parses it.
+    if (data.orderDate !== undefined) {
+      const parsedOrderDate = data.orderDate ? new Date(String(data.orderDate)) : null;
+      if (!parsedOrderDate || Number.isNaN(parsedOrderDate.getTime())) {
+        return NextResponse.json({ error: "تاريخ أمر الشراء غير صالح.", code: "INVALID_ORDER_DATE" }, { status: 400 });
+      }
+      data.orderDate = parsedOrderDate;
+    }
     const itemsProvided = Array.isArray(items);
     const normalizedItems = itemsProvided ? normalizePurchaseItems(items) : null;
     const invoiceNumber = data.invoiceNumber !== undefined ? (typeof data.invoiceNumber === "string" ? data.invoiceNumber.trim().slice(0, 120) : "") : undefined;
@@ -215,7 +225,7 @@ async function PUT__raw(
           ...(data.supplierId !== undefined ? { supplierId: data.supplierId } : {}),
           ...(invoiceNumber !== undefined ? { invoiceNumber: invoiceNumber || null } : {}),
           ...(data.status !== undefined ? { status: data.status } : {}),
-          ...(data.orderDate !== undefined ? { orderDate: data.orderDate } : {}),
+          ...(data.orderDate !== undefined ? { orderDate: data.orderDate as Date } : {}),
           ...(data.notes !== undefined ? { notes: data.notes } : {}),
           ...(total !== undefined ? { total } : {}),
           ...(pricing
