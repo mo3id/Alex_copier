@@ -101,18 +101,26 @@ function seed(s: {
 describe("customer-statement", () => {
   beforeEach(reset);
 
-  it("counts CASH sales as debit = credit (no effect on the balance)", async () => {
+  it("shows a CASH sale as a debit invoice plus its own cash receipt", async () => {
+    // An invoice is a debit and nothing else. The money that paid it is a
+    // separate credit row, so no row ever carries the same amount on both
+    // sides and the balance still ends where the customer card says.
     seed({
       findUnique: customer(),
       sales: [sale("so-1", 5000, { paymentMethod: "CASH" })],
     });
 
     const s = await buildCustomerStatement("cust-1");
-    expect(s?.rows).toHaveLength(1);
-    expect(s?.rows[0].debit).toBe(5000);
-    expect(s?.rows[0].credit).toBe(5000);
-    expect(s?.rows[0].amount).toBe(0);
-    expect(s?.rows[0].balance).toBe(0);
+    expect(s?.rows).toHaveLength(2);
+    const [invoice, receipt] = s!.rows;
+    expect(invoice.type).toBe("SALE");
+    expect(invoice.debit).toBe(5000);
+    expect(invoice.credit).toBe(0);
+    expect(invoice.balance).toBe(5000);
+    expect(receipt.type).toBe("CASH_RECEIPT");
+    expect(receipt.debit).toBe(0);
+    expect(receipt.credit).toBe(5000);
+    expect(receipt.balance).toBe(0);
     expect(s?.openingBalance).toBe(0);
     expect(s?.closingBalance).toBe(0);
   });
@@ -229,9 +237,11 @@ describe("customer-statement", () => {
     const s = await buildCustomerStatement("cust-1");
     expect(s?.openingBalance).toBe(1000);
     const saleRow = s?.rows.find((r) => r.type === "SALE");
+    const cashRow = s?.rows.find((r) => r.type === "CASH_RECEIPT");
     const paymentRow = s?.rows.find((r) => r.type === "PAYMENT");
     expect(saleRow?.debit).toBe(1500);
-    expect(saleRow?.credit).toBe(1500);
+    expect(saleRow?.credit).toBe(0);
+    expect(cashRow?.credit).toBe(1500);
     expect(paymentRow?.credit).toBe(1000);
     expect(s?.closingBalance).toBe(0);
   });

@@ -11,6 +11,7 @@ import { formatNumberAr } from "@/lib/format-number";
 
 const TYPE_AR: Record<string, string> = {
   SALE: "فاتورة",
+  CASH_RECEIPT: "تحصيل نقدي",
   PAYMENT: "دفعة",
   RETURN: "مرتجع",
   TRADE_IN: "استبدال",

@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { displayOrderReference } from "@/lib/order-reference";
 
 export type {
   StatementRowType,
@@ -133,23 +134,42 @@ export async function buildCustomerStatement(
     // (the sales form has no confirm step) and is always stored as CONFIRMED.
     // Only cancelled orders are excluded.
     const cash = o.paymentMethod === "CASH";
-    const debit = o.total;
-    const credit = cash ? o.total : 0;
     const companyId = o.companyId ?? null;
+    // An invoice is a debit and nothing else. It used to carry an equal credit
+    // on a cash invoice so the row would not move the balance, which made every
+    // cash invoice read as already settled on both sides — a lie to any reader.
+    // The cash that paid it is its own credit row right below.
     moves.push({
       id: o.id,
       type: "SALE",
       date: o.createdAt.toISOString(),
-      ref: o.id,
+      ref: displayOrderReference(o.id, "SO"),
       description: o.notes,
-      debit,
-      credit,
-      amount: debit - credit,
+      debit: o.total,
+      credit: 0,
+      amount: o.total,
       balance: 0,
       sort: o.createdAt.getTime(),
       finalized: o.status !== "CANCELLED",
       companyId,
     });
+    if (cash) {
+      // The counter that took the money, named by the invoice it settled.
+      moves.push({
+        id: `${o.id}-cash`,
+        type: "CASH_RECEIPT",
+        date: o.createdAt.toISOString(),
+        ref: displayOrderReference(o.id, "SO"),
+        description: "تحصيل نقدي مع الفاتورة",
+        debit: 0,
+        credit: o.total,
+        amount: -o.total,
+        balance: 0,
+        sort: o.createdAt.getTime() + 1,
+        finalized: o.status !== "CANCELLED",
+        companyId,
+      });
+    }
 
     // Trade-in value (قيمة الاستبدال) covers part of the invoice, so it is
     // shown as an explicit credit. On cash invoices the value is offset by an
