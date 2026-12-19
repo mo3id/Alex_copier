@@ -4,7 +4,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -98,12 +98,12 @@ const getProductTierPrice = (product: Product | undefined, tier: string) => {
   return product?.retailPrice ?? product?.wholesalePrice ?? 0;
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: "مسودة",
-  CONFIRMED: "مؤكد",
-  RECEIVED: "تم الاستلام",
-  CANCELLED: "ملغي",
-};
+const STATUS_LABELS = (t: TFn): Record<string, string> => ({
+  DRAFT: t("ui.draft"),
+  CONFIRMED: t("ui.confirmed"),
+  RECEIVED: t("ui.received"),
+  CANCELLED: t("ui.cancelled_3"),
+});
 
 const statusColors: Record<string, string> = {
   DRAFT: "bg-gray-100 text-gray-800",
@@ -112,12 +112,12 @@ const statusColors: Record<string, string> = {
   CANCELLED: "bg-red-100 text-red-800",
 };
 
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  CASH: "نقدًا",
-  CREDIT: "آجل",
-  INSTALLMENT: "تقسيط",
-  MIXED: "مختلط",
-};
+const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({
+  CASH: t("ui.cash_3"),
+  CREDIT: t("ui.credit"),
+  INSTALLMENT: t("ui.instalments"),
+  MIXED: t("ui.mixed"),
+});
 
 export default function PurchasesPage() {
   const { t, dir, locale } = useI18n();
@@ -243,7 +243,7 @@ export default function PurchasesPage() {
       matchesQuery(order.id, search) ||
       matchesQuery(order.supplier?.name, search) ||
       matchesQuery(order.company?.name, search) ||
-      matchesQuery(STATUS_LABELS[order.status], search) ||
+      matchesQuery(STATUS_LABELS(t)[order.status], search) ||
       matchesQuery(order.items.map(i => i.product?.name).join(" "), search))
   );
   const hasActiveFilters = statusFilter !== "" || companyFilter !== "" || supplierFilter !== "" || dateFrom !== "" || dateTo !== "" || search !== "";
@@ -293,7 +293,7 @@ export default function PurchasesPage() {
       order.orderNumber || order.invoiceNumber || displayOrderReference(order.id, "PO"),
       order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
       order.supplier.name,
-      STATUS_LABELS[order.status] || order.status,
+      STATUS_LABELS(t)[order.status] || order.status,
       String(payableOf(order)),
       String(Array.isArray(order.items) ? order.items.length : 0),
       String(Number(order.paidAmount || 0)),
@@ -626,7 +626,7 @@ export default function PurchasesPage() {
   };
 
   const openEditIc = (ic: InterCompanyInvoice) => {
-    if (!ic.salesOrderId) { toastError("لا يمكن تعديل هذه الفاتورة — لا يوجد أمر بيع مرتبط"); return; }
+    if (!ic.salesOrderId) { toastError(t("ui.thisInvoiceCannotBeEdited")); return; }
     setEditingIc(ic.id);
     const toCompanyId = ic.toCompany?.id || ic.fromCompany?.id || "";
     const tier = COMPANY_ORDER_TIERS[toCompanyId] || "sectori";
@@ -709,11 +709,11 @@ export default function PurchasesPage() {
     const orderRef = target
       ? target.orderNumber || `PO-${target.id.slice(0, 8).toUpperCase()}`
       : id;
-    const supplierLabel = target?.supplier?.name ? ` للمورد «${target.supplier.name}»` : "";
+    const supplierLabel = target?.supplier?.name ? t("ui.forTheSupplierP1", { p1: target.supplier.name }) : "";
     if (!(await confirmAction({
-      title: dir === "rtl" ? `حذف أمر الشراء ${orderRef}` : `Delete purchase order ${orderRef}`,
+      title: dir === "rtl" ? t("ui.deletePurchaseOrderP1", { p1: orderRef }) : `Delete purchase order ${orderRef}`,
       message: dir === "rtl"
-        ? `هل أنت متأكد من حذف أمر الشراء ${orderRef}${supplierLabel}؟ سيُعاد المخزون ويُعكس سند دفع الفاتورة وسند الشحن بسندات عكسية ويُحدّث رصيد المورد.`
+        ? t("ui.areYouSureYouWant_10", { p1: orderRef, p2: supplierLabel })
         : `Delete purchase order ${orderRef}? Stock will be restored, the purchase shipping voucher reversed, and the supplier balance updated.`,
     }))) return;
     try {
@@ -743,7 +743,7 @@ export default function PurchasesPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("purchases.title")}</h1>
           <p className="mt-1 text-xs text-slate-500">
-            أرقام أوامر الشراء بتتولد لكل شركة لوحدها ولكل سنة، وبتكمل من أعلى رقم عند نفس الشركة — فممكن تشوف نفس الرقم في شركتين مختلفتين، ومش هيتكرر جوه الشركة الواحدة.
+            {t("ui.purchaseOrderNumbersAreGenerated")}
           </p>
         </div>
         {canAddOrder && (
@@ -755,7 +755,7 @@ export default function PurchasesPage() {
         columns={4}
         stats={[
           { label: t("purchases.stats.totalOrders"), value: stats.totalOrders.toLocaleString("ar-EG"), icon: <ShoppingCart size={18} />, tone: "sky" },
-          { label: t("purchases.stats.totalValue"), value: `${stats.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("purchases.stats.totalValue"), value: t("ui.p1Egp", { p1: stats.totalValue.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: "purple" },
           { label: t("purchases.stats.received"), value: stats.received.toLocaleString("ar-EG"), icon: <Truck size={18} />, tone: "green" },
           { label: t("purchases.stats.pending"), value: stats.pending.toLocaleString("ar-EG"), icon: <ShoppingCart size={18} />, tone: "amber" },
         ]}
@@ -763,18 +763,18 @@ export default function PurchasesPage() {
 
       {urlSupplierFilter && (
         <div className="flex flex-col gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 sm:flex-row sm:items-center sm:justify-between">
-          <span>معروض: أوامر شراء مورد واحد فقط</span>
+          <span>{t("ui.showingOneSupplierSPurchase")}</span>
           <button onClick={() => router.replace("/purchases")} className="self-start text-xs font-semibold text-sky-700 underline">
-            عرض كل المشتريات
+            {t("ui.showAllPurchases")}
           </button>
         </div>
       )}
 
-      <FormModal open={showForm} onClose={resetOrderForm} title={editingId ? "تعديل فاتورة شراء" : t("purchases.addOrder")} wide>
+      <FormModal open={showForm} onClose={resetOrderForm} title={editingId ? t("ui.editPurchaseInvoice") : t("purchases.addOrder")} wide>
         <form noValidate onSubmit={handleCreate} className="space-y-5">
           <div className="flex items-center justify-between rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-purple-700">
-            <span className="text-sm font-bold">{editingId ? "تعديل فاتورة شراء" : t("purchases.addOrder")}</span>
-            <span className="text-xs opacity-80">{editingId ? "تعديل" : "إضافة جديدة"}</span>
+            <span className="text-sm font-bold">{editingId ? t("ui.editPurchaseInvoice") : t("purchases.addOrder")}</span>
+            <span className="text-xs opacity-80">{editingId ? t("ui.edit") : t("ui.addNew")}</span>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
@@ -791,14 +791,14 @@ export default function PurchasesPage() {
               options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
               placeholder={t("purchases.selectSupplier")}
               required
-              quickAddTitle="إضافة مورد جديد"
+              quickAddTitle={t("ui.addANewSupplier")}
               quickAddFields={[
-                { key: "companyId", label: "الشركة", type: "select", required: true, options: companies.map((c) => ({ value: c.id, label: c.name })) },
-                { key: "name", label: "اسم المورد", required: true },
-                { key: "contactName", label: "اسم التواصل" },
-                { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx" },
-                { key: "email", label: "البريد الإلكتروني", type: "email" },
-                { key: "address", label: "العنوان" },
+                { key: "companyId", label: t("ui.company_3"), type: "select", required: true, options: companies.map((c) => ({ value: c.id, label: c.name })) },
+                { key: "name", label: t("ui.supplierName"), required: true },
+                { key: "contactName", label: t("ui.contactName") },
+                { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx" },
+                { key: "email", label: t("ui.email"), type: "email" },
+                { key: "address", label: t("ui.address") },
               ]}
               quickAddDefaults={{ companyId: form.companyId }}
               quickAddEndpoint="/api/suppliers"
@@ -810,8 +810,8 @@ export default function PurchasesPage() {
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">رقم بيان/فاتورة المورد</label>
-              <input type="text" value={form.invoiceNumber} onChange={(e) => setForm({ ...form, invoiceNumber: e.target.value })} className={inputClass} placeholder="اختياري - يساعد على منع التكرار" maxLength={120} />
+              <label className="block text-sm font-medium text-slate-700">{t("ui.supplierStatementInvoiceNumber")}</label>
+              <input type="text" value={form.invoiceNumber} onChange={(e) => setForm({ ...form, invoiceNumber: e.target.value })} className={inputClass} placeholder={t("ui.optionalHelpsPreventDuplicates")} maxLength={120} />
             </div>
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("purchases.orderDate")}</label>
@@ -864,24 +864,24 @@ export default function PurchasesPage() {
                             setIsIntercompanyProductAdd(false);
                             setShowProductModal(true);
                           }}
-                          quickAddTitle="إضافة منتج جديد"
+                          quickAddTitle={t("ui.addANewProduct")}
                           quickAddFields={[
-                            { key: "name", label: "اسم المنتج", required: true, colSpan: 2 },
+                            { key: "name", label: t("ui.productName"), required: true, colSpan: 2 },
                             {
                               key: "productType",
-                              label: "نوع المنتج",
+                              label: t("ui.productType"),
                               type: "select",
                               required: true,
                               options: [
-                                { value: "SPARE_PART", label: "قطعة غيار" },
-                                { value: "MACHINE", label: "ماكينة / آلة" },
+                                { value: "SPARE_PART", label: t("ui.sparePart") },
+                                { value: "MACHINE", label: t("ui.machine_2") },
                               ],
                               colSpan: 1,
                             },
-                            { key: "sku", label: "كود الصنف / SKU", colSpan: 1 },
-                            { key: "purchasePrice", label: "سعر الشراء", type: "number", placeholder: "0.00", colSpan: 1 },
-                            { key: "wholesalePrice", label: "سعر الجملة", type: "number", placeholder: "0.00", colSpan: 1 },
-                            { key: "retailPrice", label: "سعر القطاعي", type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "sku", label: t("ui.itemCodeSku"), colSpan: 1 },
+                            { key: "purchasePrice", label: t("ui.purchasePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "wholesalePrice", label: t("ui.wholesalePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "retailPrice", label: t("ui.retailPrice"), type: "number", placeholder: "0.00", colSpan: 1 },
                           ]}
                           quickAddDefaults={{
                             companyId: form.companyId,
@@ -903,7 +903,7 @@ export default function PurchasesPage() {
                             };
                             setItemRows(updated);
                             if (item.id) loadPriceHistory([item.id], form.companyId);
-                            toastSuccess("تمت إضافة المنتج واختياره بنجاح");
+                            toastSuccess(t("ui.theProductWasAddedAnd"));
                           }}
                         />
                       </div>
@@ -917,7 +917,7 @@ export default function PurchasesPage() {
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.lineTotal")}</label>
-                        <p className="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-bold text-slate-800">{lineTotal > 0 ? `${formatNumberAr(lineTotal)} ج.م` : "—"}</p>
+                        <p className="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-bold text-slate-800">{lineTotal > 0 ? t("ui.p1Egp", { p1: formatNumberAr(lineTotal) }) : "—"}</p>
                       </div>
                       {itemRows.length > 1 && <button type="button" onClick={() => removeRow(idx)} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100">×</button>}
                     </div>
@@ -925,13 +925,13 @@ export default function PurchasesPage() {
                       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-blue-50/60 px-3 py-2">
                         <span className="text-sm text-slate-700"><span className="font-semibold">{t("sales.unitPrice")}:</span> {row.unitPrice ? formatNumberAr(Number(row.unitPrice)) : "—"}</span>
                         {phLoading && (
-                          <span className="text-sm text-slate-400">جاري تحميل آخر سعر شراء...</span>
+                          <span className="text-sm text-slate-400">{t("ui.loadingTheLastPurchasePrice")}</span>
                         )}
                         {!phLoading && ph && lastPurchase && (
-                          <span className="text-sm font-semibold text-blue-700">آخر شراء: {lastPurchase}</span>
+                          <span className="text-sm font-semibold text-blue-700">{t("ui.lastPurchaseP1", { p1: lastPurchase })}</span>
                         )}
                         {!phLoading && ph && !lastPurchase && (
-                          <span className="text-sm text-slate-400">لا يوجد سجل شراء لهذا المنتج</span>
+                          <span className="text-sm text-slate-400">{t("ui.thisProductHasNoPurchase")}</span>
                         )}
                       </div>
                     )}
@@ -941,12 +941,12 @@ export default function PurchasesPage() {
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
               <span className="text-sm font-medium text-sky-700">{t("purchases.itemsCount")}: {orderTotals.itemsCount}</span>
-              <span className="text-base font-bold text-sky-800">{t("purchases.grandTotal")}: {formatNumberAr(orderTotals.grandTotal)} ج.م</span>
+              <span className="text-base font-bold text-sky-800">{t("ui.p1P2Egp_4", { p1: t("purchases.grandTotal"), p2: formatNumberAr(orderTotals.grandTotal) })}</span>
             </div>
             <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
                 <div className="flex items-center justify-between">
-                  <label className="block text-sm font-medium text-slate-700">خصم على الفاتورة (من المورد)</label>
+                  <label className="block text-sm font-medium text-slate-700">{t("ui.discountOnTheInvoiceFrom")}</label>
                   <div className="inline-flex overflow-hidden rounded-lg border border-amber-300 text-xs font-semibold">
                     {(["AMOUNT", "PERCENT"] as const).map((type) => (
                       <button
@@ -955,7 +955,7 @@ export default function PurchasesPage() {
                         onClick={() => setForm((f) => ({ ...f, discountType: type }))}
                         className={`px-3 py-1 ${form.discountType === type ? "bg-amber-500 text-white" : "bg-white text-amber-800"}`}
                       >
-                        {type === "AMOUNT" ? "مبلغ" : "نسبة %"}
+                        {type === "AMOUNT" ? t("ui.amount_2") : t("ui.percentage_2")}
                       </button>
                     ))}
                   </div>
@@ -964,23 +964,23 @@ export default function PurchasesPage() {
                   type="number"
                   min="0"
                   step="0.01"
-                  placeholder={form.discountType === "PERCENT" ? "نسبة الخصم %" : "قيمة الخصم"}
+                  placeholder={form.discountType === "PERCENT" ? t("ui.discountPercentage") : t("ui.discountValue")}
                   value={form.discountValue}
                   onChange={(e) => setForm((f) => ({ ...f, discountValue: e.target.value }))}
                   className={inputClass}
                 />
-                <p className="text-xs text-amber-800">يخفض إجمالي الفاتورة ورصيد المورد، ولا يسجل حركة خزينة.</p>
+                <p className="text-xs text-amber-800">{t("ui.itLowersTheInvoiceTotal")}</p>
                 {invoicePricing.discountAmount > 0 && (
-                  <p className="text-xs font-bold text-amber-900">قيمة الخصم: {invoicePricing.discountAmount.toLocaleString("ar-EG")} ج.م</p>
+                  <p className="text-xs font-bold text-amber-900">{t("ui.discountValueP1Egp", { p1: invoicePricing.discountAmount.toLocaleString("ar-EG") })}</p>
                 )}
               </div>
               <div className="space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
-                <label className="block text-sm font-medium text-slate-700">مصاريف نقل (تدفعها الشركة)</label>
+                <label className="block text-sm font-medium text-slate-700">{t("ui.transportCostsPaidByThe")}</label>
                 <input
                   type="number"
                   min="0"
                   step="0.01"
-                  placeholder="مبلغ واحد للفاتورة كلها"
+                  placeholder={t("ui.oneAmountForTheWhole")}
                   value={form.shippingCost}
                   onChange={(e) => setForm((f) => ({ ...f, shippingCost: e.target.value }))}
                   className={inputClass}
@@ -992,39 +992,39 @@ export default function PurchasesPage() {
                     options={treasuries
                       .filter((tr) => !form.companyId || tr.companyId === null || tr.companyId === form.companyId)
                       .map((tr) => ({ value: tr.id, label: tr.name }))}
-                    placeholder="الخزينة التي تدفع منها (الافتراضية إن تُركت فارغة)"
+                    placeholder={t("ui.theTreasuryYouPayFrom")}
                   />
                 )}
-                <p className="text-xs text-indigo-800">تضاف لتكلفة الفاتورة ولا تغيّر رصيد المورد، وتخرج من الخزينة.</p>
+                <p className="text-xs text-indigo-800">{t("ui.itIsAddedToThe")}</p>
               </div>
             </div>
             {invoicePricing.error && <p className="mt-2 text-xs font-medium text-red-600">{invoicePricing.error}</p>}
             <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-3 text-sm sm:grid-cols-4 lg:grid-cols-7">
-              <div><span className="block text-xs text-slate-500">إجمالي البنود</span><b>{invoicePricing.subtotal.toLocaleString("ar-EG")}</b></div>
-              <div><span className="block text-xs text-slate-500">الخصم</span><b className="text-amber-700">- {invoicePricing.discountAmount.toLocaleString("ar-EG")}</b></div>
-              <div><span className="block text-xs text-slate-500">صافي الفاتورة (للمورد)</span><b>{invoicePricing.netTotal.toLocaleString("ar-EG")}</b></div>
-              <div><span className="block text-xs text-slate-500">مصاريف النقل</span><b>{invoicePricing.shippingCost.toLocaleString("ar-EG")}</b></div>
-              <div><span className="block text-xs text-slate-500">التكلفة الكلية</span><b className="text-indigo-700">{invoicePricing.totalCost.toLocaleString("ar-EG")}</b></div>
-              <div><span className="block text-xs text-slate-500">المدفوع للمورد</span><b className="text-emerald-700">{livePurchaseTotals.paid.toLocaleString("ar-EG")}</b></div>
-              <div><span className="block text-xs text-slate-500">المتبقي للمورد</span><b className="text-purple-800">{livePurchaseTotals.remaining.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.totalOfTheLines")}</span><b>{invoicePricing.subtotal.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.discount")}</span><b className="text-amber-700">- {invoicePricing.discountAmount.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.invoiceNetToTheSupplier")}</span><b>{invoicePricing.netTotal.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.transportCosts")}</span><b>{invoicePricing.shippingCost.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.totalCost")}</span><b className="text-indigo-700">{invoicePricing.totalCost.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.paidToTheSupplier")}</span><b className="text-emerald-700">{livePurchaseTotals.paid.toLocaleString("ar-EG")}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.remainingToTheSupplier")}</span><b className="text-purple-800">{livePurchaseTotals.remaining.toLocaleString("ar-EG")}</b></div>
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                 <Wallet size={16} className="text-purple-600" />
-                الدفع وشروط السداد للمورد
+                {t("ui.paymentAndPaymentTermsFor")}
               </h3>
               <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                 form.paymentMethod === "CASH" ? "bg-emerald-100 text-emerald-800" : "bg-purple-100 text-purple-900"
               }`}>
-                {form.paymentMethod === "CASH" ? "نقدًا (سداد فوري)" : "آجل (على الحساب)"}
+                {form.paymentMethod === "CASH" ? t("ui.cashImmediatePayment") : t("ui.creditOnAccount")}
               </span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">طريقة الدفع <span className="text-red-500">*</span></label>
+                <label className="block text-sm font-medium text-slate-700">{t("ui.paymentMethod")} <span className="text-red-500">*</span></label>
                 <select
                   value={form.paymentMethod}
                   onChange={(e) => {
@@ -1034,24 +1034,24 @@ export default function PurchasesPage() {
                   className={inputClass}
                   required
                 >
-                  <option value="CASH">نقدًا (مدفوع الآن بالكامل)</option>
-                  <option value="CREDIT">آجل (على الحساب)</option>
+                  <option value="CASH">{t("ui.cashPaidInFullNow")}</option>
+                  <option value="CREDIT">{t("ui.creditOnAccount")}</option>
                 </select>
               </div>
 
               {form.paymentMethod === "CASH" ? (
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">المبلغ المدفوع للمورد</label>
+                  <label className="block text-sm font-medium text-slate-700">{t("ui.theAmountPaidToThe")}</label>
                   <div className="flex items-center justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
-                    <span>سداد نقدي كامل:</span>
-                    <span>{livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م</span>
+                    <span>{t("ui.paidFullyInCash")}</span>
+                    <span>{t("ui.p1Egp_2", { p1: livePurchaseTotals.total.toLocaleString("ar-EG") })}</span>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="block text-sm font-medium text-slate-700">
-                      قيمة المدفوع من الآجل (المقدم للمورد) <span className="text-xs text-slate-400 font-normal">— إن وجد</span>
+                      {t("ui.amountPaidOfTheCredit_2")} <span className="text-xs text-slate-400 font-normal">{t("ui.ifAny")}</span>
                     </label>
                     <div className="flex gap-1.5">
                       <button
@@ -1059,7 +1059,7 @@ export default function PurchasesPage() {
                         onClick={() => setForm((f) => ({ ...f, paidAmount: "0" }))}
                         className="text-[11px] font-medium text-purple-700 hover:underline"
                       >
-                        بدون مقدم (0)
+                        {t("ui.withNoDownPayment0")}
                       </button>
                       <span className="text-slate-300">|</span>
                       <button
@@ -1067,7 +1067,7 @@ export default function PurchasesPage() {
                         onClick={() => setForm((f) => ({ ...f, paidAmount: String(livePurchaseTotals.total) }))}
                         className="text-[11px] font-medium text-emerald-700 hover:underline"
                       >
-                        سداد كامل
+                        {t("ui.paidInFull")}
                       </button>
                     </div>
                   </div>
@@ -1075,7 +1075,7 @@ export default function PurchasesPage() {
                     type="number"
                     min="0"
                     step="0.01"
-                    placeholder="0 = آجل بالكامل بدون دفع مقدم"
+                    placeholder={t("ui.0FullyOnCreditWith")}
                     value={form.paidAmount}
                     onChange={(e) => setForm((f) => ({ ...f, paidAmount: e.target.value }))}
                     className={`${inputClass} ${
@@ -1084,7 +1084,7 @@ export default function PurchasesPage() {
                   />
                   {livePurchaseTotals.isOverpaid && (
                     <p className="text-xs font-medium text-red-600">
-                      ⚠️ تنبيه: المبلغ المدفوع ({livePurchaseTotals.paid.toLocaleString("ar-EG")} ج.م) أكبر من إجمالي أمر الشراء ({livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م)!
+                      {t("ui.warningTheAmountPaidP1_2", { p1: livePurchaseTotals.paid.toLocaleString("ar-EG"), p2: livePurchaseTotals.total.toLocaleString("ar-EG") })}
                     </p>
                   )}
                 </div>
@@ -1093,19 +1093,19 @@ export default function PurchasesPage() {
 
             {livePurchaseTotals.paid > 0 && treasuries.length > 0 && (
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">الخزينة التي يُصرف منها المدفوع للمورد</label>
+                <label className="block text-sm font-medium text-slate-700">{t("ui.theTreasuryThePaymentTo")}</label>
                 <SearchableSelect
                   value={form.paymentTreasuryId}
                   onChange={(v) => setForm((f) => ({ ...f, paymentTreasuryId: v }))}
                   options={treasuries
                     .filter((tr) => !form.companyId || tr.companyId === null || tr.companyId === form.companyId)
                     .map((tr) => ({ value: tr.id, label: tr.name }))}
-                  placeholder="الخزينة الافتراضية إن تُركت فارغة"
+                  placeholder={t("ui.theDefaultTreasuryIfLeft")}
                 />
                 <p className="text-xs text-slate-500">
                   {editingLegacyPayment
-                    ? "هذه دفعة قديمة بدون خزينة. اتركها فارغة للحفاظ على السلوك القديم، أو اختر خزينة لتحويلها إلى حركة صرف حقيقية."
-                    : "الدفعة تسجَّل كحركة صرف حقيقية من الخزينة وفي كشف المورد."}
+                    ? t("ui.thisIsAnOldPayment")
+                    : t("ui.thePaymentIsRecordedAs")}
                 </p>
               </div>
             )}
@@ -1114,20 +1114,20 @@ export default function PurchasesPage() {
               <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5 text-sm">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center sm:text-start">
                   <div className="rounded-lg bg-white/80 p-2.5 border border-purple-200">
-                    <span className="text-xs text-slate-500 block">إجمالي أمر الشراء</span>
-                    <span className="text-sm font-bold text-slate-900">{livePurchaseTotals.total.toLocaleString("ar-EG")} ج.م</span>
+                    <span className="text-xs text-slate-500 block">{t("ui.purchaseOrderTotal")}</span>
+                    <span className="text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: livePurchaseTotals.total.toLocaleString("ar-EG") })}</span>
                   </div>
                   <div className="rounded-lg bg-white/80 p-2.5 border border-purple-200">
-                    <span className="text-xs text-slate-500 block">المدفوع مقدماً للمورد</span>
-                    <span className="text-sm font-bold text-emerald-700">{livePurchaseTotals.paid.toLocaleString("ar-EG")} ج.م</span>
+                    <span className="text-xs text-slate-500 block">{t("ui.paidUpFrontToThe")}</span>
+                    <span className="text-sm font-bold text-emerald-700">{t("ui.p1Egp_2", { p1: livePurchaseTotals.paid.toLocaleString("ar-EG") })}</span>
                   </div>
                   <div className="rounded-lg bg-purple-100 p-2.5 border border-purple-300">
-                    <span className="text-xs text-purple-800 font-medium block">المتبقي للمورد (قبل الدفعات غير المخصصة)</span>
-                    <span className="text-base font-extrabold text-purple-950">{livePurchaseTotals.remaining.toLocaleString("ar-EG")} ج.م</span>
+                    <span className="text-xs text-purple-800 font-medium block">{t("ui.remainingToTheSupplierBefore")}</span>
+                    <span className="text-base font-extrabold text-purple-950">{t("ui.p1Egp_2", { p1: livePurchaseTotals.remaining.toLocaleString("ar-EG") })}</span>
                   </div>
                 </div>
                 <p className="mt-2 text-xs text-purple-800 leading-relaxed">
-                  ℹ️ سيتم قيد المبلغ المتبقي (<strong>{livePurchaseTotals.remaining.toLocaleString("ar-EG")} ج.م</strong>) في كشف حساب المورد كدين آجل مستحق، وسيتم إنشاء حركة سداد تلقائية لأي مبلغ مقدم تم دفعه الآن.
+                  {t("ui.theRemainingAmount_2")}<strong>{t("ui.p1Egp_2", { p1: livePurchaseTotals.remaining.toLocaleString("ar-EG") })}</strong>{t("ui.willBeEnteredInThe")}
                 </p>
               </div>
             )}
@@ -1213,7 +1213,7 @@ export default function PurchasesPage() {
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.company")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("purchases.supplier")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.status")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">الدفع</th>
+                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.payment_2")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("purchases.total")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.date")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
@@ -1227,7 +1227,7 @@ export default function PurchasesPage() {
                     <td className="px-4 py-3 text-sm">{order.supplier?.name || "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColors[order.status] || ""}`}>
-                        {STATUS_LABELS[order.status] || order.status}
+                        {STATUS_LABELS(t)[order.status] || order.status}
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm">
@@ -1239,13 +1239,13 @@ export default function PurchasesPage() {
                         return (
                           <div className="space-y-0.5">
                             <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${isCashSettled ? "bg-emerald-100 text-emerald-700" : "bg-purple-100 text-purple-900"}`}>
-                              {PAYMENT_METHOD_LABELS[pm] || (pm === "CASH" ? "نقدًا" : "آجل")}
-                              {isCashSettled ? " — مسدد" : ""}
+                              {PAYMENT_METHOD_LABELS(t)[pm] || (pm === "CASH" ? t("ui.cash_3") : t("ui.credit"))}
+                              {isCashSettled ? t("ui.paid_5") : ""}
                             </span>
                             {!isCashSettled && (
                               <div className="text-[11px] font-medium text-purple-800">
-                                <span>متبقي: {due.toLocaleString("ar-EG")} ج.م</span>
-                                {paid > 0 && <span className="text-gray-400 block text-[10px]">مدفوع: {paid.toLocaleString("ar-EG")} ج.م</span>}
+                                <span>{t("ui.remainingP1Egp", { p1: due.toLocaleString("ar-EG") })}</span>
+                                {paid > 0 && <span className="text-gray-400 block text-[10px]">{t("ui.paidP1Egp", { p1: paid.toLocaleString("ar-EG") })}</span>}
                               </div>
                             )}
                           </div>
@@ -1253,7 +1253,7 @@ export default function PurchasesPage() {
                       })()}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">
-                      {formatNumberAr(payableOf(order))} ج.م
+                      {t("ui.p1Egp_2", { p1: formatNumberAr(payableOf(order)) })}
                       {Number(order.shippingCost) > 0 && (
                         <span className="ms-1 text-xs font-normal text-gray-400">({t("purchases.shipping")} {formatNumberAr(Number(order.shippingCost))})</span>
                       )}
@@ -1273,9 +1273,9 @@ export default function PurchasesPage() {
                               // so it asks first and shows whatever the server
                               // refuses (its own status guard decides).
                               const ok = await confirmAction({
-                                title: "استلام أمر الشراء",
-                                message: `تأكيد استلام أمر الشراء (${order.orderNumber || order.invoiceNumber || order.id})؟ الاستلام بيدخل الأصناف للمخزون ويسجل مستحقات المورد.`,
-                                confirmLabel: "تم الاستلام",
+                                title: t("ui.receiveThePurchaseOrder"),
+                                message: t("ui.confirmReceivingPurchaseOrderP1", { p1: order.orderNumber || order.invoiceNumber || order.id }),
+                                confirmLabel: t("ui.received"),
                               });
                               if (!ok) return;
                               const res = await fetch(`/api/purchases/${order.id}`, {
@@ -1290,22 +1290,22 @@ export default function PurchasesPage() {
                               }
                               await fetchData();
                               notifyDataChanged(["purchases", "suppliers", "inventory", "treasury", "products"]);
-                              toastSuccess("تم استلام أمر الشراء");
+                              toastSuccess(t("ui.thePurchaseOrderWasReceived"));
                             }}
                             className="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 transition hover:bg-green-100"
-                            title="استلام الأصناف"
+                            title={t("ui.receiveTheItems")}
                           >
                             <PackageCheck size={14} />
-                            استلام
+                            {t("ui.receipt")}
                           </button>
                         )}
                         {canEditOrder && order.status === "DRAFT" && (
                           <button
                             onClick={async () => {
                               const ok = await confirmAction({
-                                title: "إلغاء أمر شراء مسودة",
-                                message: `هل تريد إلغاء أمر الشراء (${order.orderNumber || order.invoiceNumber || order.id})؟`,
-                                confirmLabel: "إلغاء الأمر",
+                                title: t("ui.cancelADraftPurchaseOrder"),
+                                message: t("ui.doYouWantToCancel", { p1: order.orderNumber || order.invoiceNumber || order.id }),
+                                confirmLabel: t("ui.cancelTheOrder"),
                               });
                               if (!ok) return;
                               const res = await fetch(`/api/purchases/${order.id}`, {
@@ -1320,12 +1320,12 @@ export default function PurchasesPage() {
                               }
                               await fetchData();
                               notifyDataChanged(["purchases", "suppliers"]);
-                              toastSuccess("تم إلغاء أمر الشراء المسودة");
+                              toastSuccess(t("ui.theDraftPurchaseOrderWas"));
                             }}
                             className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-100"
-                            title="إلغاء المسودة"
+                            title={t("ui.cancelTheDraft")}
                           >
-                            إلغاء
+                            {t("ui.cancel")}
                           </button>
                         )}
                         {canDeleteOrder && (
@@ -1390,7 +1390,7 @@ export default function PurchasesPage() {
                     <td className="px-4 py-3 text-sm">{ic.fromCompany?.name || "—"}</td>
                     <td className="px-4 py-3 text-sm">{ic.toCompany?.name || "—"}</td>
                     <td className="max-w-[220px] truncate px-4 py-3 text-sm">{ic.items && ic.items.length ? ic.items.map((x) => x.product?.name).join("، ") : "—"}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">{formatNumberAr(ic.total)} ج.م</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">{t("ui.p1Egp_2", { p1: formatNumberAr(ic.total) })}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm">
                       {ic.internalPaymentMethod === "CASH" ? (
                         <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">{t("sales.cash")}</span>
@@ -1421,11 +1421,11 @@ export default function PurchasesPage() {
       )}
 
       {viewingOrder && (
-        <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title="عرض فاتورة شراء">
+        <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title={t("ui.viewPurchaseInvoice")}>
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-xl border border-purple-200 bg-purple-50 px-4 py-3 text-purple-700">
-              <span className="text-sm font-bold">فاتورة شراء</span>
-              <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[viewingOrder.status] || ""}`}>{STATUS_LABELS[viewingOrder.status] || viewingOrder.status}</span>
+              <span className="text-sm font-bold">{t("ui.purchaseInvoice_2")}</span>
+              <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[viewingOrder.status] || ""}`}>{STATUS_LABELS(t)[viewingOrder.status] || viewingOrder.status}</span>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
@@ -1445,19 +1445,19 @@ export default function PurchasesPage() {
                 <p className="text-sm font-medium"><DateTimeCell value={viewingOrder.orderDate || viewingOrder.createdAt} /></p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">طريقة الدفع</p>
-                <p className="text-sm font-medium">{PAYMENT_METHOD_LABELS[viewingOrder.paymentMethod || "CREDIT"] || (viewingOrder.paymentMethod === "CASH" ? "نقدًا" : "آجل")}</p>
+                <p className="text-xs text-gray-500">{t("ui.paymentMethod")}</p>
+                <p className="text-sm font-medium">{PAYMENT_METHOD_LABELS(t)[viewingOrder.paymentMethod || "CREDIT"] || (viewingOrder.paymentMethod === "CASH" ? t("ui.cash_3") : t("ui.credit"))}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">حالة السداد</p>
+                <p className="text-xs text-gray-500">{t("ui.paymentStatus")}</p>
                 {(() => {
                   const pm = viewingOrder.paymentMethod || "CREDIT";
                   const paid = Number(viewingOrder.paidAmount ?? (pm === "CASH" ? viewingTotals.netTotal : 0));
                   const due = Math.max(0, viewingTotals.netTotal - paid);
                   return (
                     <p className={`text-sm font-semibold ${due <= 0 ? "text-emerald-700" : "text-amber-700"}`}>
-                      {due <= 0 ? "مدفوع بالكامل" : `آجل — متبقي ${due.toLocaleString("ar-EG")} ج.م`}
-                      {paid > 0 && due > 0 ? ` (مدفوع ${paid.toLocaleString("ar-EG")} ج.م)` : ""}
+                      {due <= 0 ? t("ui.paidInFull_2") : t("ui.creditP1EgpRemaining", { p1: due.toLocaleString("ar-EG") })}
+                      {paid > 0 && due > 0 ? t("ui.paidP1Egp_2", { p1: paid.toLocaleString("ar-EG") }) : ""}
                     </p>
                   );
                 })()}
@@ -1465,10 +1465,10 @@ export default function PurchasesPage() {
             </div>
             {((viewingOrder.discountAmount ?? 0) > 0 || (viewingOrder.shippingCost ?? 0) > 0) && (
               <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-4">
-                <div><span className="block text-xs text-gray-500">الخصم</span><b className="text-amber-700">{viewingTotals.discountAmount.toLocaleString("ar-EG")} ج.م</b></div>
-                <div><span className="block text-xs text-gray-500">صافي الفاتورة (للمورد)</span><b>{viewingTotals.netTotal.toLocaleString("ar-EG")} ج.م</b></div>
-                <div><span className="block text-xs text-gray-500">مصاريف النقل (من الخزينة)</span><b>{viewingTotals.shippingCost.toLocaleString("ar-EG")} ج.م</b></div>
-                <div><span className="block text-xs text-gray-500">التكلفة الكلية</span><b className="text-indigo-700">{viewingTotals.totalCost.toLocaleString("ar-EG")} ج.م</b></div>
+                <div><span className="block text-xs text-gray-500">{t("ui.discount")}</span><b className="text-amber-700">{t("ui.p1Egp_2", { p1: viewingTotals.discountAmount.toLocaleString("ar-EG") })}</b></div>
+                <div><span className="block text-xs text-gray-500">{t("ui.invoiceNetToTheSupplier")}</span><b>{t("ui.p1Egp_2", { p1: viewingTotals.netTotal.toLocaleString("ar-EG") })}</b></div>
+                <div><span className="block text-xs text-gray-500">{t("ui.transportCostsFromTheTreasury")}</span><b>{t("ui.p1Egp_2", { p1: viewingTotals.shippingCost.toLocaleString("ar-EG") })}</b></div>
+                <div><span className="block text-xs text-gray-500">{t("ui.totalCost")}</span><b className="text-indigo-700">{t("ui.p1Egp_2", { p1: viewingTotals.totalCost.toLocaleString("ar-EG") })}</b></div>
               </div>
             )}
             <div className="overflow-x-auto rounded-lg border border-gray-200">
@@ -1494,7 +1494,7 @@ export default function PurchasesPage() {
                 <tfoot className="bg-slate-50">
                   <tr>
                     <td colSpan={3} className="px-3 py-2 text-end text-sm font-medium text-slate-700">{t("purchases.total")}</td>
-                    <td className="px-3 py-2 text-sm font-bold text-slate-900">{viewingTotals.netTotal.toLocaleString("ar-EG")} ج.م</td>
+                    <td className="px-3 py-2 text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: viewingTotals.netTotal.toLocaleString("ar-EG") })}</td>
                   </tr>
                   {(() => {
                     const pm = viewingOrder.paymentMethod || "CREDIT";
@@ -1503,13 +1503,13 @@ export default function PurchasesPage() {
                     return (
                       <>
                         <tr>
-                          <td colSpan={3} className="px-3 py-1.5 text-end text-xs font-medium text-emerald-700">المبلغ المدفوع للمورد</td>
-                          <td className="px-3 py-1.5 text-xs font-bold text-emerald-800">{paid.toLocaleString("ar-EG")} ج.م</td>
+                          <td colSpan={3} className="px-3 py-1.5 text-end text-xs font-medium text-emerald-700">{t("ui.theAmountPaidToThe")}</td>
+                          <td className="px-3 py-1.5 text-xs font-bold text-emerald-800">{t("ui.p1Egp_2", { p1: paid.toLocaleString("ar-EG") })}</td>
                         </tr>
                         <tr>
-                          <td colSpan={3} className="px-3 py-1.5 text-end text-xs font-medium text-purple-700">المتبقي للمورد (آجل مستحق)</td>
+                          <td colSpan={3} className="px-3 py-1.5 text-end text-xs font-medium text-purple-700">{t("ui.remainingToTheSupplierCredit")}</td>
                           <td className={`px-3 py-1.5 text-xs font-bold ${due > 0 ? "text-purple-950 font-extrabold" : "text-emerald-700"}`}>
-                            {due > 0 ? `${due.toLocaleString("ar-EG")} ج.م` : `${formatNumberAr(0)} ج.م (خالص)`}
+                            {due > 0 ? t("ui.p1Egp", { p1: due.toLocaleString("ar-EG") }) : t("ui.p1EgpNet", { p1: formatNumberAr(0) })}
                           </td>
                         </tr>
                       </>
@@ -1525,7 +1525,7 @@ export default function PurchasesPage() {
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">
-              <button onClick={() => void printInvoiceDocument("purchase", viewingOrder.id, "invoice", locale, t("common.print")).catch(() => toastError(t("common.printFailed")))} className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"><Printer size={15} />طباعة</button>
+              <button onClick={() => void printInvoiceDocument("purchase", viewingOrder.id, "invoice", locale, t("common.print")).catch(() => toastError(t("common.printFailed")))} className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"><Printer size={15} />{t("ui.print")}</button>
               {canEditOrder && (
                 <button onClick={() => { const o = viewingOrder; setViewingOrder(null); openEditOrder(o); }} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"><Pencil size={15} />{t("common.edit")}</button>
               )}
@@ -1535,10 +1535,10 @@ export default function PurchasesPage() {
       )}
 
       {viewingIc && (
-        <FormModal open={!!viewingIc} onClose={() => setViewingIc(null)} title="عرض فاتورة داخلية">
+        <FormModal open={!!viewingIc} onClose={() => setViewingIc(null)} title={t("ui.viewInternalInvoice")}>
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-indigo-700">
-              <span className="text-sm font-bold">فاتورة داخلية</span>
+              <span className="text-sm font-bold">{t("ui.internalInvoice")}</span>
               <span className="text-xs opacity-80">{viewingIc.invoiceNumber}</span>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1603,11 +1603,11 @@ export default function PurchasesPage() {
       )}
 
       {showIcForm && editingIc && (
-        <FormModal open={showIcForm} onClose={() => { setShowIcForm(false); setEditingIc(null); }} title="تعديل فاتورة داخلية" wide>
+        <FormModal open={showIcForm} onClose={() => { setShowIcForm(false); setEditingIc(null); }} title={t("ui.editInternalInvoice")} wide>
           <form noValidate onSubmit={handleInterSave} className="space-y-5">
             <div className="flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-indigo-700">
-              <span className="text-sm font-bold">تعديل فاتورة داخلية</span>
-              <span className="text-xs opacity-80">تعديل</span>
+              <span className="text-sm font-bold">{t("ui.editInternalInvoice")}</span>
+              <span className="text-xs opacity-80">{t("ui.edit")}</span>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
@@ -1631,19 +1631,19 @@ export default function PurchasesPage() {
                 options={customers.map((c) => ({ value: c.id, label: c.name }))}
                 placeholder={t("sales.customer")}
                 required
-                quickAddTitle="إضافة عميل جديد"
+                quickAddTitle={t("ui.addANewCustomer")}
                 quickAddFields={[
-                  { key: "name", label: "اسم العميل", required: true, colSpan: 2 },
-                  { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx", colSpan: 1 },
-                  { key: "email", label: "البريد الإلكتروني", type: "email", colSpan: 1 },
-                  { key: "address", label: "العنوان", colSpan: 2 },
+                  { key: "name", label: t("ui.customerName"), required: true, colSpan: 2 },
+                  { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
+                  { key: "email", label: t("ui.email"), type: "email", colSpan: 1 },
+                  { key: "address", label: t("ui.address"), colSpan: 2 },
                   {
                     key: "customerType",
-                    label: "نوع العميل",
+                    label: t("ui.customerType"),
                     type: "select",
                     options: [
-                      { value: "INDIVIDUAL", label: "فرد" },
-                      { value: "COMPANY", label: "شركة" },
+                      { value: "INDIVIDUAL", label: t("ui.individual") },
+                      { value: "COMPANY", label: t("ui.company") },
                     ],
                     colSpan: 1,
                   },
@@ -1653,12 +1653,12 @@ export default function PurchasesPage() {
                 onQuickAddSuccess={(item) => {
                   setCustomers((prev) => (prev.some((c) => c.id === item.id) ? prev : [...prev, item]));
                   setInterForm((f) => ({ ...f, customerId: item.id }));
-                  toastSuccess("تمت إضافة العميل بنجاح");
+                  toastSuccess(t("ui.theCustomerWasAdded"));
                 }}
               />
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">المهندس (اختياري)</label>
-                <SearchableSelect value={interForm.engineerId} onChange={(v) => setInterForm({ ...interForm, engineerId: v })} options={engineers.map((en) => ({ value: en.id, label: en.name }))} placeholder="المهندس (اختياري)" />
+                <label className="block text-sm font-medium text-slate-700">{t("ui.engineerOptional")}</label>
+                <SearchableSelect value={interForm.engineerId} onChange={(v) => setInterForm({ ...interForm, engineerId: v })} options={engineers.map((en) => ({ value: en.id, label: en.name }))} placeholder={t("ui.engineerOptional")} />
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t("sales.orderType")}</label>
@@ -1675,19 +1675,19 @@ export default function PurchasesPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">قيمة المدفوع من العميل {interForm.paymentMethod !== "CASH" ? "(المقدم من الآجل)" : ""}</label>
+                <label className="block text-sm font-medium text-slate-700">{t("ui.amountPaidByTheCustomer", { p1: interForm.paymentMethod !== "CASH" ? t("ui.theCreditDownPayment") : "" })}</label>
                 {interForm.paymentMethod === "CASH" ? (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">
-                    {livePurchaseIcTotals.customerTotal.toLocaleString("ar-EG")} ج.م — نقداً كامل
+                    {t("ui.p1EgpPaidFullyIn", { p1: livePurchaseIcTotals.customerTotal.toLocaleString("ar-EG") })}
                   </div>
                 ) : (
-                  <input type="number" min="0" step="0.01" placeholder="0 = آجل بالكامل" value={interForm.paidAmount} onChange={(e) => setInterForm({ ...interForm, paidAmount: e.target.value })} className={inputClass} />
+                  <input type="number" min="0" step="0.01" placeholder={t("ui.0FullyOnCredit")} value={interForm.paidAmount} onChange={(e) => setInterForm({ ...interForm, paidAmount: e.target.value })} className={inputClass} />
                 )}
                 {interForm.paymentMethod !== "CASH" && (
                   <div className="flex justify-between text-xs text-amber-800 bg-amber-50 rounded-lg p-2 border border-amber-200">
-                    <span>إجمالي: <b>{livePurchaseIcTotals.customerTotal.toLocaleString("ar-EG")} ج.م</b></span>
-                    <span>مدفوع: <b>{livePurchaseIcTotals.custPaid.toLocaleString("ar-EG")} ج.م</b></span>
-                    <span>المتبقي: <b>{livePurchaseIcTotals.custRemaining.toLocaleString("ar-EG")} ج.م</b></span>
+                    <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.customerTotal.toLocaleString("ar-EG") })}</b></span>
+                    <span>{t("ui.paid_3")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.custPaid.toLocaleString("ar-EG") })}</b></span>
+                    <span>{t("ui.remaining")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.custRemaining.toLocaleString("ar-EG") })}</b></span>
                   </div>
                 )}
               </div>
@@ -1699,19 +1699,19 @@ export default function PurchasesPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">المسدد في البيع الداخلي {interForm.internalPaymentMethod !== "CASH" ? "(المقدم من الآجل)" : ""}</label>
+                <label className="block text-sm font-medium text-slate-700">{t("ui.paidInTheInternalSale", { p1: interForm.internalPaymentMethod !== "CASH" ? t("ui.theCreditDownPayment") : "" })}</label>
                 {interForm.internalPaymentMethod === "CASH" ? (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">
-                    {livePurchaseIcTotals.internalTotal.toLocaleString("ar-EG")} ج.م — نقداً كامل
+                    {t("ui.p1EgpPaidFullyIn", { p1: livePurchaseIcTotals.internalTotal.toLocaleString("ar-EG") })}
                   </div>
                 ) : (
-                  <input type="number" min="0" step="0.01" placeholder="0 = آجل بالكامل" value={interForm.internalPaidAmount} onChange={(e) => setInterForm({ ...interForm, internalPaidAmount: e.target.value })} className={inputClass} />
+                  <input type="number" min="0" step="0.01" placeholder={t("ui.0FullyOnCredit")} value={interForm.internalPaidAmount} onChange={(e) => setInterForm({ ...interForm, internalPaidAmount: e.target.value })} className={inputClass} />
                 )}
                 {interForm.internalPaymentMethod !== "CASH" && (
                   <div className="flex justify-between text-xs text-purple-800 bg-purple-50 rounded-lg p-2 border border-purple-200">
-                    <span>إجمالي: <b>{livePurchaseIcTotals.internalTotal.toLocaleString("ar-EG")} ج.م</b></span>
-                    <span>مسدد: <b>{livePurchaseIcTotals.intPaid.toLocaleString("ar-EG")} ج.م</b></span>
-                    <span>المتبقي: <b>{livePurchaseIcTotals.intRemaining.toLocaleString("ar-EG")} ج.م</b></span>
+                    <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.internalTotal.toLocaleString("ar-EG") })}</b></span>
+                    <span>{t("ui.paid_4")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.intPaid.toLocaleString("ar-EG") })}</b></span>
+                    <span>{t("ui.remaining")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.intRemaining.toLocaleString("ar-EG") })}</b></span>
                   </div>
                 )}
               </div>
@@ -1719,7 +1719,7 @@ export default function PurchasesPage() {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 <input type="checkbox" checked={interForm.isTaxInvoice} onChange={(e) => setInterForm({ ...interForm, isTaxInvoice: e.target.checked })} className="h-4 w-4" />
-                فاتورة ضريبية
+                {t("ui.taxInvoice")}
               </label>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")} (%)</label>
@@ -1751,32 +1751,32 @@ export default function PurchasesPage() {
                             setIsIntercompanyProductAdd(true);
                             setShowProductModal(true);
                           }}
-                          quickAddTitle="إضافة منتج جديد"
+                          quickAddTitle={t("ui.addANewProduct")}
                           quickAddFields={[
                             {
                               key: "companyId",
-                              label: "الشركة",
+                              label: t("ui.company_3"),
                               type: "select",
                               required: true,
                               options: companies.map((c) => ({ value: c.id, label: c.name })),
                               colSpan: 2,
                             },
-                            { key: "name", label: "اسم المنتج", required: true, colSpan: 2 },
+                            { key: "name", label: t("ui.productName"), required: true, colSpan: 2 },
                             {
                               key: "productType",
-                              label: "نوع المنتج",
+                              label: t("ui.productType"),
                               type: "select",
                               required: true,
                               options: [
-                                { value: "SPARE_PART", label: "قطعة غيار" },
-                                { value: "MACHINE", label: "ماكينة / آلة" },
+                                { value: "SPARE_PART", label: t("ui.sparePart") },
+                                { value: "MACHINE", label: t("ui.machine_2") },
                               ],
                               colSpan: 1,
                             },
-                            { key: "sku", label: "كود الصنف / SKU", colSpan: 1 },
-                            { key: "purchasePrice", label: "سعر الشراء", type: "number", placeholder: "0.00", colSpan: 1 },
-                            { key: "wholesalePrice", label: "سعر الجملة", type: "number", placeholder: "0.00", colSpan: 1 },
-                            { key: "retailPrice", label: "سعر القطاعي", type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "sku", label: t("ui.itemCodeSku"), colSpan: 1 },
+                            { key: "purchasePrice", label: t("ui.purchasePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "wholesalePrice", label: t("ui.wholesalePrice"), type: "number", placeholder: "0.00", colSpan: 1 },
+                            { key: "retailPrice", label: t("ui.retailPrice"), type: "number", placeholder: "0.00", colSpan: 1 },
                           ]}
                           quickAddDefaults={{
                             companyId: interForm.toCompanyId || interForm.fromCompanyId || (companies[0]?.id ?? ""),
@@ -1787,7 +1787,7 @@ export default function PurchasesPage() {
                           onQuickAddSuccess={(item) => {
                             setProducts((prev) => (prev.some((p) => p.id === item.id) ? prev : [...prev, item]));
                             updateInterRow(idx, "productId", item.id);
-                            toastSuccess("تمت إضافة المنتج واختياره بنجاح");
+                            toastSuccess(t("ui.theProductWasAddedAnd"));
                           }}
                         />
                       </div>
@@ -1796,8 +1796,8 @@ export default function PurchasesPage() {
                         <input type="number" placeholder={t("purchases.quantity")} value={row.quantity} onChange={(e) => updateInterRow(idx, "quantity", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">سعر داخلي</label>
-                        <input type="number" placeholder="سعر داخلي" value={row.internalPrice} onChange={(e) => updateInterRow(idx, "internalPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.internalPrice")}</label>
+                        <input type="number" placeholder={t("ui.internalPrice")} value={row.internalPrice} onChange={(e) => updateInterRow(idx, "internalPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.customerPrice")}</label>
@@ -1872,7 +1872,7 @@ export default function PurchasesPage() {
               }
             }
           }
-          toastSuccess("تمت إضافة المنتج واختياره بنجاح");
+          toastSuccess(t("ui.theProductWasAddedAnd"));
         }}
       />
     </div>
