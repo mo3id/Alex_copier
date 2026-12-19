@@ -187,7 +187,12 @@ export default function ErrorReportsPage() {
                   <span className="mt-0.5 block text-[11px] font-normal text-slate-500">{errorCodeLabel(report.code, locale)}</span>
                 </td>
                 <td className="p-3">
-                  <p dir="rtl" className="font-medium text-slate-900">{getErrorDefinition(report.code)?.[locale === "ar" ? "ar" : "en"] ?? report.messageAr}</p>
+                  {/* The stored message is what was actually sent. The catalogue
+                      label is a nicer wording of the same thing, so it is used
+                      only when it exists for this exact code — an unknown code
+                      used to fall back to the generic «حدث خطأ غير متوقع» and
+                      hide the message the reporter wrote. */}
+                  <p dir="rtl" className="font-medium text-slate-900">{report.messageAr}</p>
 
                   {report.requestId && <p dir="ltr" className="mt-1 text-start font-mono text-[11px] text-slate-400">#{report.requestId}</p>}
                 </td>
