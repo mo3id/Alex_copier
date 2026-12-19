@@ -3710,6 +3710,23 @@
     "openTheSeparateStatement": "Open the separate statement",
     "theirPurchases": "Their purchases",
     "purchaseOrders": "Purchase orders",
-    "treasuryMovements": "Treasury movements"
+    "treasuryMovements": "Treasury movements",
+    "archive": "Archive",
+    "rental": "Rental",
+    "maintenance_2": "Maintenance",
+    "visit_2": "Visit",
+    "contractRequired": "Contract required",
+    "notStarted": "Not started",
+    "expired": "Expired",
+    "cancelContractP1TheCollection": "Cancel contract {p1}. The collection receipt linked to it in the treasury will be reversed and the customer balance updated. Do you want to continue?",
+    "period": "Period",
+    "theEndDateMustBe": "The end date must be after the start date",
+    "paid_6": "Paid",
+    "theMaximumPaidEqualsThe": "The maximum paid equals the contract value ({p1})",
+    "paymentType_2": "Payment type",
+    "treasuryCollection": "Treasury (collection)",
+    "paid_7": "Paid",
+    "remaining_2": "Remaining",
+    "filterAppliedP1": "Filter applied: {p1}"
   }
 }

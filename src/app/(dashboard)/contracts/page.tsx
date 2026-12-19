@@ -5,7 +5,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
-import { useI18n } from "@/i18n/context";
+import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -28,27 +28,27 @@ import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
-const CONTRACT_TYPE_OPTIONS = [
-  { value: "ARCHIVE", label: "ارشيف" },
-  { value: "RENTAL", label: "ايجار" },
-  { value: "MAINTENANCE", label: "صيانه" },
-  { value: "VISIT", label: "زياره" },
-  { value: "WARRANTY", label: "ضمان" },
-  { value: "CONTRACT_REQUIRED", label: "مطلوب عقد" },
-];
+const CONTRACT_TYPE_OPTIONS = (t: TFn) => ([
+  { value: "ARCHIVE", label: t("ui.archive") },
+  { value: "RENTAL", label: t("ui.rental") },
+  { value: "MAINTENANCE", label: t("ui.maintenance_2") },
+  { value: "VISIT", label: t("ui.visit_2") },
+  { value: "WARRANTY", label: t("ui.warranty") },
+  { value: "CONTRACT_REQUIRED", label: t("ui.contractRequired") },
+]);
 
-const TYPE_LABELS: Record<string, string> = {
-  ARCHIVE: "ارشيف",
-  RENTAL: "ايجار",
-  MAINTENANCE: "صيانه",
-  VISIT: "زياره",
-  WARRANTY: "ضمان",
-  CONTRACT_REQUIRED: "مطلوب عقد",
-  MAINTENANCE_ONLY: "صيانه",
-  MAINTENANCE_AND_PARTS: "صيانه",
-  MAINTENANCE_AND_PRINTING: "صيانه",
-  PENDING: "مطلوب عقد",
-};
+const TYPE_LABELS = (t: TFn): Record<string, string> => ({
+  ARCHIVE: t("ui.archive"),
+  RENTAL: t("ui.rental"),
+  MAINTENANCE: t("ui.maintenance_2"),
+  VISIT: t("ui.visit_2"),
+  WARRANTY: t("ui.warranty"),
+  CONTRACT_REQUIRED: t("ui.contractRequired"),
+  MAINTENANCE_ONLY: t("ui.maintenance_2"),
+  MAINTENANCE_AND_PARTS: t("ui.maintenance_2"),
+  MAINTENANCE_AND_PRINTING: t("ui.maintenance_2"),
+  PENDING: t("ui.contractRequired"),
+});
 
 /** ACTIVE with a future start date is shown (and counted) as "not started". */
 const NOT_STARTED = "NOT_STARTED";
@@ -63,27 +63,27 @@ const QUICK_FILTER_LABELS: Record<string, string> = {
   expiring: "تنتهي خلال ٣٠ يوم",
 };
 
-const STATUS_LABELS: Record<string, string> = {
-  ACTIVE: "نشط",
-  NOT_STARTED: "لم يبدأ",
-  EXPIRED: "منتهي",
-  TERMINATED: "ملغي",
-  SUSPENDED: "موقوف",
-};
+const STATUS_LABELS = (t: TFn): Record<string, string> => ({
+  ACTIVE: t("ui.active"),
+  NOT_STARTED: t("ui.notStarted"),
+  EXPIRED: t("ui.expired"),
+  TERMINATED: t("ui.cancelled_3"),
+  SUSPENDED: t("ui.paused"),
+});
 
-const BILLING_LABELS: Record<string, string> = {
-  MONTHLY: "شهري",
-  HALF_YEARLY: "نصف سنوي",
-  QUARTERLY: "ربع سنوي",
-  YEARLY: "سنوي",
-};
+const BILLING_LABELS = (t: TFn): Record<string, string> => ({
+  MONTHLY: t("ui.monthly"),
+  HALF_YEARLY: t("ui.halfYearly"),
+  QUARTERLY: t("ui.quarterly"),
+  YEARLY: t("ui.yearly"),
+});
 
-const PAYMENT_METHOD_LABELS: Record<string, string> = {
-  CASH: "كاش",
-  CREDIT: "أجل",
-  INSTALLMENT: "أجل",
-  MIXED: "أجل",
-};
+const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({
+  CASH: t("ui.cash_4"),
+  CREDIT: t("ui.credit_2"),
+  INSTALLMENT: t("ui.credit_2"),
+  MIXED: t("ui.credit_2"),
+});
 
 const PAYMENT_METHOD_OPTIONS = ["CASH", "CREDIT"] as const;
 
@@ -452,7 +452,7 @@ export default function ContractsPage() {
   const handleStatusToggle = async (id: string, currentStatus: string) => {
     const nextStatus = currentStatus === "ACTIVE" ? "TERMINATED" : "ACTIVE";
     const contract = contracts.find((item) => item.id === id);
-    if (currentStatus === "ACTIVE" && !(await confirmAction({ title: t("contracts.terminate"), message: `إلغاء العقد ${contract?.contractNumber || id}. سيتم عكس إيصال التحصيل المرتبط به في الخزينة وتحديث رصيد العميل. هل تريد المتابعة؟` }))) return;
+    if (currentStatus === "ACTIVE" && !(await confirmAction({ title: t("contracts.terminate"), message: t("ui.cancelContractP1TheCollection", { p1: contract?.contractNumber || id }) }))) return;
     const res = await fetch(`/api/contracts/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: nextStatus }) });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
@@ -499,8 +499,8 @@ export default function ContractsPage() {
     rows: filtered.map((c) => [
       c.contractNumber,
       c.customer?.name || "",
-      TYPE_LABELS[c.contractType] || c.contractType,
-      STATUS_LABELS[effectiveStatus(c)] || c.status,
+      TYPE_LABELS(t)[c.contractType] || c.contractType,
+      STATUS_LABELS(t)[effectiveStatus(c)] || c.status,
       String(c.value),
       formatEgyptDateISO(c.startDate),
       formatEgyptDateISO(c.endDate),
@@ -528,7 +528,7 @@ export default function ContractsPage() {
           { label: t("contracts.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <FileText size={18} />, tone: "sky" },
           { label: t("contracts.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "green" },
           { label: t("contracts.stats.expiringSoon"), value: stats.expiringSoon.toLocaleString("ar-EG"), icon: <Clock size={18} />, tone: "amber" },
-          { label: t("contracts.stats.totalValue"), value: `${stats.totalValue.toLocaleString("ar-EG")} ج.م`, icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("contracts.stats.totalValue"), value: t("ui.p1Egp", { p1: stats.totalValue.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: "purple" },
         ]}
       />
 
@@ -551,14 +551,14 @@ export default function ContractsPage() {
                 remoteSearch={searchCustomers}
                 placeholder={t("contracts.selectCustomer")}
                 required
-              quickAddTitle="إضافة عميل جديد"
+              quickAddTitle={t("ui.addANewCustomer")}
               quickAddFields={[
-                { key: "name", label: "اسم العميل", required: true },
-                { key: "phone", label: "الهاتف", placeholder: "01xxxxxxxxx" },
-                { key: "email", label: "البريد الإلكتروني", type: "email" },
-                { key: "address", label: "العنوان" },
-                { key: "city", label: "المدينة" },
-                { key: "customerType", label: "نوع العميل", type: "select", options: [{ value: "INDIVIDUAL", label: "فرد" }, { value: "COMPANY", label: "شركة" }] },
+                { key: "name", label: t("ui.customerName"), required: true },
+                { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx" },
+                { key: "email", label: t("ui.email"), type: "email" },
+                { key: "address", label: t("ui.address") },
+                { key: "city", label: t("ui.city") },
+                { key: "customerType", label: t("ui.customerType"), type: "select", options: [{ value: "INDIVIDUAL", label: t("ui.individual") }, { value: "COMPANY", label: t("ui.company") }] },
               ]}
                 quickAddEndpoint="/api/customers"
                 onQuickAddSuccess={(item) => {
@@ -569,26 +569,26 @@ export default function ContractsPage() {
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-700">{t("contracts.type")}</label>
                 <select value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="ARCHIVE">{TYPE_LABELS.ARCHIVE}</option>
-                  <option value="RENTAL">{TYPE_LABELS.RENTAL}</option>
-                  <option value="MAINTENANCE">{TYPE_LABELS.MAINTENANCE}</option>
-                  <option value="VISIT">{TYPE_LABELS.VISIT}</option>
-                  <option value="WARRANTY">{TYPE_LABELS.WARRANTY}</option>
-                  <option value="CONTRACT_REQUIRED">{TYPE_LABELS.CONTRACT_REQUIRED}</option>
+                  <option value="ARCHIVE">{TYPE_LABELS(t).ARCHIVE}</option>
+                  <option value="RENTAL">{TYPE_LABELS(t).RENTAL}</option>
+                  <option value="MAINTENANCE">{TYPE_LABELS(t).MAINTENANCE}</option>
+                  <option value="VISIT">{TYPE_LABELS(t).VISIT}</option>
+                  <option value="WARRANTY">{TYPE_LABELS(t).WARRANTY}</option>
+                  <option value="CONTRACT_REQUIRED">{TYPE_LABELS(t).CONTRACT_REQUIRED}</option>
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">الفترة</label>
+                <label className="block text-sm font-medium text-slate-700">{t("ui.period")}</label>
                 <select value={form.billingCycle} onChange={(e) => {
                   const nextCycle = e.target.value;
                   const nextStart = form.startDate || todayInputDate();
                   updateEndDateFromCycle(nextStart, nextCycle);
                   setForm((prev) => ({ ...prev, billingCycle: nextCycle, startDate: prev.startDate || nextStart }));
                 }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  <option value="MONTHLY">{BILLING_LABELS.MONTHLY}</option>
-                  <option value="HALF_YEARLY">{BILLING_LABELS.HALF_YEARLY}</option>
-                  <option value="QUARTERLY">{BILLING_LABELS.QUARTERLY}</option>
-                  <option value="YEARLY">{BILLING_LABELS.YEARLY}</option>
+                  <option value="MONTHLY">{BILLING_LABELS(t).MONTHLY}</option>
+                  <option value="HALF_YEARLY">{BILLING_LABELS(t).HALF_YEARLY}</option>
+                  <option value="QUARTERLY">{BILLING_LABELS(t).QUARTERLY}</option>
+                  <option value="YEARLY">{BILLING_LABELS(t).YEARLY}</option>
                 </select>
               </div>
               <div className="space-y-1.5">
@@ -603,7 +603,7 @@ export default function ContractsPage() {
                 <label htmlFor="contract-end-date" className="block text-sm font-medium text-slate-700">{t("contracts.endDate")}</label>
                 <input id="contract-end-date" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
                 {form.startDate && form.endDate && form.endDate < form.startDate && (
-                  <p className="text-xs text-red-600">تاريخ النهاية يجب أن يكون بعد تاريخ البداية</p>
+                  <p className="text-xs text-red-600">{t("ui.theEndDateMustBe")}</p>
                 )}
               </div>
               <div className="space-y-1.5">
@@ -611,7 +611,7 @@ export default function ContractsPage() {
                 <input type="number" min="0" step="0.01" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="contract-amount-paid" className="block text-sm font-medium text-slate-700">تم دفع</label>
+                <label htmlFor="contract-amount-paid" className="block text-sm font-medium text-slate-700">{t("ui.paid_6")}</label>
                 <input
                   id="contract-amount-paid"
                   type="number"
@@ -631,30 +631,30 @@ export default function ContractsPage() {
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 {form.value && Number(form.value) > 0 && Number(form.amountPaid) === Number(form.value) && (
-                  <p className="text-xs text-amber-700">الحد الأقصى للمدفوع يساوي قيمة العقد ({form.value})</p>
+                  <p className="text-xs text-amber-700">{t("ui.theMaximumPaidEqualsThe", { p1: form.value })}</p>
                 )}
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">نوع الدفع</label>
+                <label className="block text-sm font-medium text-slate-700">{t("ui.paymentType_2")}</label>
                 <select value={form.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  {PAYMENT_METHOD_OPTIONS.map((key) => (<option key={key} value={key}>{PAYMENT_METHOD_LABELS[key]}</option>))}
+                  {PAYMENT_METHOD_OPTIONS.map((key) => (<option key={key} value={key}>{PAYMENT_METHOD_LABELS(t)[key]}</option>))}
                 </select>
               </div>
               {!editingId && (
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">الخزينة (تحصيل)</label>
+                  <label className="block text-sm font-medium text-slate-700">{t("ui.treasuryCollection")}</label>
                   <select
                     value={form.treasuryId}
                     onChange={(e) => setForm({ ...form, treasuryId: e.target.value })}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="">الخزينة الافتراضية للشركة</option>
+                    <option value="">{t("ui.theCompanySDefaultTreasury")}</option>
                     {treasuries
                       .filter((tr) => !form.companyId || tr.companyId === form.companyId || tr.companyId === null)
                       .map((tr) => (
                         <option key={tr.id} value={tr.id}>
                           {treasuryOptionLabel(tr, treasuryOwnerNames)}
-                          {` — رصيد ${formatNumberByLocale(tr.currentBalance, locale)} ج.م`}
+                          {t("ui.balanceP1Egp", { p1: formatNumberByLocale(tr.currentBalance, locale) })}
                         </option>
                       ))}
                   </select>
@@ -664,15 +664,15 @@ export default function ContractsPage() {
 
             <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-3">
               <div className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="text-xs text-slate-500">الإجمالي</div>
+                <div className="text-xs text-slate-500">{t("ui.total_3")}</div>
                 <div className="mt-1 text-lg font-bold text-slate-900">{formatNumberAr(Number(form.value || 0))} </div>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="text-xs text-slate-500">تم الدفع</div>
+                <div className="text-xs text-slate-500">{t("ui.paid_7")}</div>
                 <div className="mt-1 text-lg font-bold text-emerald-600">{formatNumberAr(Number(form.amountPaid || 0))} </div>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-3">
-                <div className="text-xs text-slate-500">المتبقي</div>
+                <div className="text-xs text-slate-500">{t("ui.remaining_2")}</div>
                 <div className={`mt-1 text-lg font-bold ${remainingAmount < 0 ? "text-red-600" : "text-sky-700"}`}>{formatNumberAr(remainingAmount)} </div>
               </div>
             </div>
@@ -723,12 +723,12 @@ export default function ContractsPage() {
             allLabel={`${t("common.status")} — ${t("common.all")}`}
             className="md:w-44"
           />
-          <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={CONTRACT_TYPE_OPTIONS} allLabel={`${t("contracts.typeFilter")} — ${t("common.all")}`} className="md:w-44" />
+          <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={CONTRACT_TYPE_OPTIONS(t)} allLabel={`${t("contracts.typeFilter")} — ${t("common.all")}`} className="md:w-44" />
           {/* A filter that arrived from a link has to be visible in the controls:
               otherwise the status box reads «الكل» while the list is filtered. */}
           {urlFilter && (
             <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
-              {`الفلتر المطبّق: ${QUICK_FILTER_LABELS[urlFilter] || urlFilter}`}
+              {t("ui.filterAppliedP1", { p1: QUICK_FILTER_LABELS[urlFilter] || urlFilter })}
               <button
                 type="button"
                 onClick={() => router.replace("/contracts")}
@@ -786,8 +786,8 @@ export default function ContractsPage() {
                     <td className="px-4 py-3 text-sm font-medium">{c.contractNumber}</td>
                     <td className="px-4 py-3 text-sm">{c.customer.name}</td>
                     <td className="px-4 py-3 text-sm">{c.company?.nameAr || c.company?.name || "—"}</td>
-                    <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${contractTypeColors[c.contractType] || ""}`}>{TYPE_LABELS[c.contractType] || c.contractType}</span></td>
-                    <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(c)] || ""}`}>{STATUS_LABELS[effectiveStatus(c)] || c.status}</span></td>
+                    <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${contractTypeColors[c.contractType] || ""}`}>{TYPE_LABELS(t)[c.contractType] || c.contractType}</span></td>
+                    <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(c)] || ""}`}>{STATUS_LABELS(t)[effectiveStatus(c)] || c.status}</span></td>
                     <td className="px-4 py-3 text-sm">{formatNumberAr(c.value)}</td>
                     <td className="px-4 py-3 text-sm"><DateOnlyCell value={c.startDate} /></td>
                     <td className="px-4 py-3 text-sm"><DateOnlyCell value={c.endDate} /></td>
@@ -834,11 +834,11 @@ export default function ContractsPage() {
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.type")}</label>
-                <p className="text-sm text-slate-900">{TYPE_LABELS[viewingContract.contractType]}</p>
+                <p className="text-sm text-slate-900">{TYPE_LABELS(t)[viewingContract.contractType]}</p>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("common.status")}</label>
-                <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(viewingContract)]}`}>{STATUS_LABELS[effectiveStatus(viewingContract)]}</span>
+                <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[effectiveStatus(viewingContract)]}`}>{STATUS_LABELS(t)[effectiveStatus(viewingContract)]}</span>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-sm font-medium text-slate-500">{t("contracts.startDate")}</label>
@@ -853,12 +853,12 @@ export default function ContractsPage() {
                 <p className="text-sm text-slate-900">{formatNumberAr(viewingContract.value)}</p>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-500">تم الدفع</label>
+                <label className="block text-sm font-medium text-slate-500">{t("ui.paid_7")}</label>
                 <p className="text-sm text-slate-900">{formatNumberAr(viewingContract.amountPaid)}</p>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-500">نوع الدفع</label>
-                <p className="text-sm text-slate-900">{PAYMENT_METHOD_LABELS[viewingContract.paymentMethod]}</p>
+                <label className="block text-sm font-medium text-slate-500">{t("ui.paymentType_2")}</label>
+                <p className="text-sm text-slate-900">{PAYMENT_METHOD_LABELS(t)[viewingContract.paymentMethod]}</p>
               </div>
             </div>
             {viewingContract.notes && (

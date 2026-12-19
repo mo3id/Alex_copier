@@ -3710,6 +3710,23 @@
     "openTheSeparateStatement": "فتح كشف الحساب المنفصل",
     "theirPurchases": "مشترياته",
     "purchaseOrders": "أوامر الشراء",
-    "treasuryMovements": "حركات الخزينة"
+    "treasuryMovements": "حركات الخزينة",
+    "archive": "ارشيف",
+    "rental": "ايجار",
+    "maintenance_2": "صيانه",
+    "visit_2": "زياره",
+    "contractRequired": "مطلوب عقد",
+    "notStarted": "لم يبدأ",
+    "expired": "منتهي",
+    "cancelContractP1TheCollection": "إلغاء العقد {p1}. سيتم عكس إيصال التحصيل المرتبط به في الخزينة وتحديث رصيد العميل. هل تريد المتابعة؟",
+    "period": "الفترة",
+    "theEndDateMustBe": "تاريخ النهاية يجب أن يكون بعد تاريخ البداية",
+    "paid_6": "تم دفع",
+    "theMaximumPaidEqualsThe": "الحد الأقصى للمدفوع يساوي قيمة العقد ({p1})",
+    "paymentType_2": "نوع الدفع",
+    "treasuryCollection": "الخزينة (تحصيل)",
+    "paid_7": "تم الدفع",
+    "remaining_2": "المتبقي",
+    "filterAppliedP1": "الفلتر المطبّق: {p1}"
   }
 }
