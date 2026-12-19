@@ -6,6 +6,8 @@ export interface CompanyTabOption {
   id: string;
   name?: string | null;
   nameAr?: string | null;
+  /** Set on an archived company, shown as «مؤرشفة» beside its name. */
+  archivedAt?: string | Date | null;
 }
 
 interface CompanyTabsProps {
@@ -57,7 +59,10 @@ export default function CompanyTabs({
     ...(showAll ? [{ id: "", label: allLabel || t("common.all") }] : []),
     ...companies.map((company) => ({
       id: company.id,
-      label: company.nameAr || company.name || company.id,
+      // A company with no name must not surface a raw database id in the tab:
+      // it reads as a broken record and tells the user nothing. An archived one
+      // keeps its name and says so, so it can still be recognised.
+      label: `${company.nameAr || company.name || "شركة بدون اسم"}${company.archivedAt ? " · مؤرشفة" : ""}`,
     })),
   ];
 

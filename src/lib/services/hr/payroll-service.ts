@@ -11,9 +11,10 @@
  * - Automatic Balanced Journal Entry generation
  * - Detailed Audit Trail (payrollItemId populated on all resolved records)
  */
-import { postPayrollRunJournal } from "@/lib/hr-payroll-journal";
+import { postPayrollRunJournal, PAYROLL_JE_REF } from "@/lib/hr-payroll-journal";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, auditEntryDeletion } from "@/lib/audit";
+import { postTreasuryTransaction, requireCompanyTreasury } from "@/lib/treasury";
 import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKETS } from "./hr-settings-service";
 import { PayrollItemFlag } from "@/generated/prisma/client";
 import { canLockPayrollRun } from "@/lib/payroll-status";
@@ -986,13 +987,27 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
       throw new Error(`القيد المحاسبي غير متوازن! إجمالي المدين (${totalDebit}) لا يتطابق مع إجمالي الدائن (${totalCredit})`);
     }
 
+    // Approval already posted this run's accrual under the shared payroll
+    // reference. Locking used to post a full entry of its own on top of it, so
+    // one sheet cost the company twice: double salary expense and double
+    // payables. Clear whatever is already there first, so a run keeps exactly
+    // one accrual entry whichever step posted it.
+    const existingAccrual = await tx.journalEntry.findMany({
+      where: { referenceId: run.id, referenceType: { in: [PAYROLL_JE_REF, "PayrollRun"] } },
+      select: { id: true },
+    });
+    if (existingAccrual.length > 0) {
+      await auditEntryDeletion(tx, { referenceId: run.id, referenceType: { in: [PAYROLL_JE_REF, "PayrollRun"] } }, "حذف قيد كشف رواتب سابق قبل إعادة ترحيله عند القفل");
+      await tx.journalEntry.deleteMany({ where: { id: { in: existingAccrual.map((e) => e.id) } } });
+    }
+
     const journalEntry = await tx.journalEntry.create({
       data: {
         companyId: run.companyId,
         entryNumber,
         date: new Date(),
         description,
-        referenceType: "PayrollRun",
+        referenceType: PAYROLL_JE_REF,
         referenceId: run.id,
         isVerified: true,
         items: {
@@ -1289,6 +1304,27 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
             ],
           },
         },
+      });
+
+      // The ledger recorded the cash leaving, but the treasury screen never
+      // moved: payroll posted only a journal entry, so the cash box and the cash
+      // account drifted apart with every salary run and no payment voucher
+      // existed for the money. Post the voucher the same way every other cash
+      // movement does, so the box, the voucher list and the ledger agree.
+      const payrollTreasury = await requireCompanyTreasury(tx, run.companyId);
+      await postTreasuryTransaction(tx, {
+        accounting: "skip",
+        companyId: run.companyId,
+        treasuryId: payrollTreasury.id,
+        direction: "OUT",
+        voucherType: "PAYMENT",
+        amount,
+        transactionDate: new Date(),
+        description: `صرف رواتب وأجور شهر ${run.Period.month}/${run.Period.year}`,
+        // One payout covers the whole sheet, so there is no single employee to
+        // name; the accrual it settles is already in the ledger.
+        partyType: "OTHER",
+        createdBy: actorId || "system",
       });
 
       const paidRun = await tx.payrollRun.update({

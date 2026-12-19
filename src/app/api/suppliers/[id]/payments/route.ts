@@ -93,6 +93,12 @@ async function POST__raw(
       // a payment made from the order screen keeps pointing at that order.
       let linkedPurchaseOrderId: string | null =
         typeof body.purchaseOrderId === "string" && body.purchaseOrderId ? body.purchaseOrderId : null;
+      // The order named in the request is the only one the second step below may
+      // move. When the payment is allocated automatically, that step already
+      // added the amount, and running the second block on the same order added
+      // it a second time: a 400 payment on a 1000 order marked the order 800
+      // paid while only 400 had left the treasury.
+      const explicitOrderId = linkedPurchaseOrderId;
       if (!linkedPurchaseOrderId) {
         const openOrders = await tx.purchaseOrder.findMany({
           where: {
@@ -127,9 +133,9 @@ async function POST__raw(
       // paid amount and status move with it. Without this, paying an invoice
       // from the order screen left the invoice marked unpaid while the cash
       // had already left the treasury and the ledger showed it settled.
-      if (linkedPurchaseOrderId) {
+      if (explicitOrderId) {
         const explicitOrder = await tx.purchaseOrder.findUnique({
-          where: { id: linkedPurchaseOrderId },
+          where: { id: explicitOrderId },
           select: { id: true, total: true, paidAmount: true, paymentStatus: true },
         });
         if (explicitOrder) {
@@ -167,6 +173,7 @@ async function POST__raw(
 
       if (resolvedCompanyId && resolvedTreasuryId) {
         await postTreasuryTransaction(tx, {
+          accounting: "skip",
           companyId: resolvedCompanyId,
           treasuryId: resolvedTreasuryId,
           direction: "OUT",

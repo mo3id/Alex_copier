@@ -10,6 +10,7 @@ import Pagination from "@/components/Pagination";
 import PrinterLoader from "@/components/PrinterLoader";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import AccountingMappingCard from "@/components/AccountingMappingCard";
 import { apiErrorMessage } from "@/lib/api-client";
 import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server, Percent, Loader2 } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
@@ -511,7 +512,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Server size={18} /> مهام الخلفية والتحديث التلقائي</h2>
-                  <p className="mt-1 text-sm text-slate-600">إيقاف التحديث التلقائي والـ polling يقلل استهلاك السيرفر بشكل كبير. الوضع الافتراضي: متوقفة. شغّلها فقط بعد نقل السيرفر.</p>
+                  <p className="mt-1 text-sm text-slate-600">إيقاف التحديث التلقائي والتحديث الدوري يقلل استهلاك السيرفر بشكل كبير. الوضع الافتراضي: متوقفة. شغّلها فقط بعد نقل السيرفر.</p>
                   {backgroundTasksEnvOverride && <p className="mt-1 text-xs text-amber-700">متغير البيئة BACKGROUND_TASKS_ENABLED مفعّل وقد يتجاوز إعداد الواجهة.</p>}
                 </div>
                 <label className="inline-flex items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm font-medium">
@@ -528,7 +529,9 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-md overflow-hidden">
+          <AccountingMappingCard companies={companies} />
+
+<div className="bg-white rounded-xl shadow-md overflow-hidden">
             <div className="p-5 sm:p-6 border-b bg-slate-50/60">
               <form onSubmit={handleVatSave} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>

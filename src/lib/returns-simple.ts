@@ -125,6 +125,7 @@ export async function postSimpleReturnEffects(
     });
 
     await postTreasuryTransaction(tx, {
+      accounting: "skip",
       companyId: ret.companyId,
       treasuryId: treasury.id,
       direction: isSale ? "OUT" : "IN",

@@ -60,13 +60,15 @@ async function GET__raw(
     const { searchParams } = new URL(request.url);
     const fromParam = searchParams.get("from");
     const toParam = searchParams.get("to");
-    const from = fromParam ? new Date(`${fromParam}T00:00:00.000`) : null;
-    // Make the end date inclusive of the full day — parse the day, then clamp
-    // to its end (23:59:59.999). Without this, any transaction on the `to` day
-    // AFTER local midnight UTC is wrongly excluded from the report.
-    const to = toParam
-      ? new Date(new Date(`${toParam}T00:00:00.000`).getTime() + 86_400_000 - 1)
-      : null;
+    // Period boundaries are read as UTC on purpose, and the same on every host.
+    // Parsing them as the server's local time made the report shift by the
+    // host's offset: on a UTC+2 machine the payroll section of a December report
+    // vanished, because a period ending 2026-12-31T23:59:59.999Z fell outside a
+    // window that stopped two hours earlier. Order and invoice dates are stored
+    // at UTC midnight, so UTC is the one timezone they all agree on.
+    const from = fromParam ? new Date(`${fromParam}T00:00:00.000Z`) : null;
+    // The end date is inclusive of the whole UTC day.
+    const to = toParam ? new Date(`${toParam}T23:59:59.999Z`) : null;
 
     const dateFilter: DateFilter = from || to
       ? {
@@ -182,6 +184,21 @@ async function GET__raw(
     // SALES
     // ─────────────────────────────────────────────────────────
     const totalSales = salesOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    // The order total carries the VAT the customer paid. Revenue is the part
+    // the company earned; the tax is collected for the tax authority and is
+    // not profit, so it is shown on its own line and kept out of revenue.
+    // The order total carries the VAT the customer paid (total = taxable + VAT).
+    // The tax part is total × rate ÷ (100 + rate), the same arithmetic the sale
+    // used when it split revenue from the tax it collected.
+    const totalSalesTax = Math.round(
+      salesOrders.reduce((sum, o) => {
+        const total = Number(o.total) || 0;
+        const rate = Math.max(0, Number(o.taxRate) || 0);
+        if (total <= 0 || rate <= 0) return sum;
+        return sum + (total - total / (1 + rate / 100));
+      }, 0) * 100,
+    ) / 100;
+    const salesRevenueNet = Math.round((totalSales - totalSalesTax) * 100) / 100;
     const totalSalesCount = salesOrders.length;
     const salesByPaymentMethod: Record<string, number> = {
       CASH: 0,
@@ -398,13 +415,12 @@ async function GET__raw(
       totalAbsenceDeductions: number;
       totalLateDeductions: number;
     }) =>
-      round2(
-        (r.totalGross || 0) +
-          (r.totalCompanyInsurance || 0) -
-          (r.totalPenalties || 0) -
-          (r.totalAbsenceDeductions || 0) -
-          (r.totalLateDeductions || 0),
-      );
+      // The employer's cost is the gross payroll plus its share of insurance.
+      // Penalties, absence and lateness are money the employee loses, not money
+      // the company stops owing: the accrual debits the full gross to salary
+      // expense and credits the withheld part to its own account. Netting them
+      // here made this line read the net (5200) beside a ledger expense of 5300.
+      round2((r.totalGross || 0) + (r.totalCompanyInsurance || 0));
 
     // Payroll cost is counted on the same basis as revenue: everything the
     // period has been charged with, not only what has been paid. A run that is
@@ -560,12 +576,46 @@ async function GET__raw(
     // purchase order total (which lowers purchases cost) and refunds cash via the
     // settlement — the two cancel, keeping the purchase return profit-neutral.
     // ─────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────
+    // COST OF GOODS SOLD — read from the books, not from purchases.
+    //
+    // The system keeps a perpetual inventory: a purchase debits المخزون and a
+    // sale moves its cost out of المخزون into تكلفة البضاعة المباعة. Charging
+    // the whole purchases total to profit as well counted the same goods twice:
+    // once when bought and again when sold. The cost of what was actually sold
+    // is the 5001 account; purchases only become cost when the goods leave.
+    // A company with no such entries (no inventory accounting yet) falls back
+    // to the purchases total so the statement is not silently empty.
+    // ─────────────────────────────────────────────────────────
+    const cogsAccounts = await prisma.account.findMany({
+      where: {
+        companyId: id,
+        OR: [{ code: "5001" }, { name: { contains: "تكلفة البضاعة", mode: "insensitive" } }],
+      },
+      select: { id: true },
+    });
+    const cogsLedger = cogsAccounts.length
+      ? await prisma.journalEntryItem.aggregate({
+          where: {
+            accountId: { in: cogsAccounts.map((a) => a.id) },
+            journalEntry: {
+              companyId: id,
+              ...(from || to
+                ? { date: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
+                : {}),
+            },
+          },
+          _sum: { debit: true, credit: true },
+        })
+      : null;
+    const cogsFromLedger = round2((cogsLedger?._sum.debit ?? 0) - (cogsLedger?._sum.credit ?? 0));
+    const costOfGoodsSold = cogsFromLedger > 0 ? cogsFromLedger : totalPurchases;
+
+    const grossProfit = round2(salesRevenueNet - costOfGoodsSold - purchaseShippingCost - salesReturns);
+
     const netProfit =
-      totalSales -
-      totalPurchases -
-      purchaseShippingCost -
-      totalExpenses -
-      salesReturns +
+      grossProfit -
+      totalExpenses +
       totalSettlementsForProfit -
       payrollCost;
 
@@ -708,11 +758,18 @@ async function GET__raw(
         details: customerDebtDetails,
       },
       incomeStatement: {
-        salesRevenue: totalSales,
+        // Revenue the company earned, with the VAT the customer paid shown apart.
+        salesRevenue: salesRevenueNet,
+        salesTax: totalSalesTax,
+        grossSales: totalSales,
+        // Cost of the goods actually sold (5001). Purchases are inventory, not
+        // expense, and stay on their own line for whoever wants the cash view.
+        costOfGoodsSold,
         purchasesCost: totalPurchases,
         purchaseShippingCost,
         salesReturns,
         purchaseReturns,
+        grossProfit,
         expenses: totalExpenses,
         settlementsCollected: totalSettlementsForProfit,
         payrollCost,

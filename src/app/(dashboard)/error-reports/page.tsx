@@ -55,6 +55,7 @@ interface ErrorReport {
   id: string;
   code: string;
   status: string;
+  kind?: string | null;
   messageAr: string;
   messageEn: string;
   hintAr?: string | null;
@@ -75,6 +76,9 @@ export default function ErrorReportsPage() {
   const canEditReports = canAct("settings", "edit");
   const [reports, setReports] = useState<ErrorReport[]>([]);
   const [filter, setFilter] = useState("NEW");
+  // Faults first: a refusal the system answered on purpose is not something to
+  // act on, so it is one click away instead of mixed into the same list.
+  const [kindFilter, setKindFilter] = useState("FAULT");
   const [loading, setLoading] = useState(true);
   // One report opens at a time, in place: the payload and the request id are the
   // only things that let someone act on a report, and they were never shown.
@@ -83,7 +87,7 @@ export default function ErrorReportsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/error-reports?status=${filter}`);
+      const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}`);
       const data = await res.json();
       if (res.status === 403) {
         setReports([]);
@@ -99,7 +103,7 @@ export default function ErrorReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [filter, t, toastError]);
+  }, [filter, kindFilter, t, toastError]);
 
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
@@ -127,6 +131,17 @@ export default function ErrorReportsPage() {
         </div>
         <div className="flex items-center gap-2">
           <select
+            value={kindFilter}
+            onChange={(e) => setKindFilter(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-44"
+            aria-label={t("common.errorInbox.KindFilter")}
+          >
+            <option value="FAULT">{t("common.errorInbox.KindFault")}</option>
+            <option value="REFUSAL">{t("common.errorInbox.KindRefusal")}</option>
+            <option value="USER">{t("common.errorInbox.KindUser")}</option>
+            <option value="ALL">{t("common.errorInbox.KindAll")}</option>
+          </select>
+          <select
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-44"
@@ -136,6 +151,26 @@ export default function ErrorReportsPage() {
             <option value="RESOLVED">{t("common.errorInbox.Resolved")}</option>
             <option value="ALL">{t("common.all")}</option>
           </select>
+          <button
+            type="button"
+            disabled={reports.length === 0}
+            onClick={() => {
+              if (!confirm(t("common.errorInbox.ClearConfirm"))) return;
+              void (async () => {
+                const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}`, { method: "DELETE" });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  toastError(apiErrorMessage(data, t));
+                  return;
+                }
+                success(`${t("common.errorInbox.Cleared")} (${data.deleted ?? 0})`);
+                load();
+              })();
+            }}
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+          >
+            {t("common.errorInbox.Clear")}
+          </button>
           <ExportButton
             filename="error-reports"
             disabled={reports.length === 0}
@@ -184,6 +219,21 @@ export default function ErrorReportsPage() {
                       same sentence on every row, so the code leads and the label
                       explains it underneath. */}
                   <span dir="ltr" className="font-mono text-[11px] text-slate-600">{report.code}</span>
+                  <span
+                    className={`ms-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      report.kind === "REFUSAL"
+                        ? "bg-amber-100 text-amber-800"
+                        : report.kind === "USER"
+                          ? "bg-sky-100 text-sky-800"
+                          : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {report.kind === "REFUSAL"
+                      ? t("common.errorInbox.KindRefusal")
+                      : report.kind === "USER"
+                        ? t("common.errorInbox.KindUser")
+                        : t("common.errorInbox.KindFault")}
+                  </span>
                   <span className="mt-0.5 block text-[11px] font-normal text-slate-500">{errorCodeLabel(report.code, locale)}</span>
                 </td>
                 <td className="p-3">

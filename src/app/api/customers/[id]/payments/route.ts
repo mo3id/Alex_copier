@@ -181,6 +181,7 @@ async function POST__raw(
       // 5. Post receipt to treasury (skipSideEffects because payment & debt are already updated above)
       if (resolvedCompanyId && resolvedTreasuryId) {
         await postTreasuryTransaction(tx, {
+          accounting: "skip",
           companyId: resolvedCompanyId,
           treasuryId: resolvedTreasuryId,
           direction: "IN",

@@ -6,6 +6,7 @@ import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage, readOverdraf
 import { writeDeleteAudit } from "./guarded-delete";
 import { auditEntryDeletion } from "@/lib/audit";
 import { syncExpenseJournal, deleteExpenseJournal } from "./expense-journal";
+import { postTreasuryVoucherJournal } from "./treasury-journal";
 import type {
   TreasuryEmployeePaymentKind,
   TreasuryPartyType,
@@ -368,6 +369,12 @@ export interface PostTreasuryTxInput {
   status?: TreasuryTxStatus;
   createdBy: string;
   skipSideEffects?: boolean;
+  /**
+   * "skip" is for callers that post their own entry for this voucher (a sale
+   * receipt, a customer or supplier payment, a payroll payout). Everything else
+   * leaves it out and the voucher posts its own entry here.
+   */
+  accounting?: "post" | "skip";
   allowNegativeOverride?: boolean;
   /** Set when the user accepted an overdraft for this payment. */
   confirmInsufficientBalance?: boolean;
@@ -997,17 +1004,22 @@ export async function postTreasuryTransaction(
     include: TREASURY_TX_INCLUDE,
   });
 
-  // An operating expense posts its own entry inside the same transaction:
-  // Dr 5002 مصاريف إدارية / Cr 1001 الصندوق. Without it the treasury moved and
-  // the ledger never saw the expense.
-  if (createdVoucher.voucherType === "PAYMENT" && (createdVoucher as { partyType?: string | null }).partyType === "EXPENSE") {
-    await syncExpenseJournal(tx, {
-      companyId: voucherEffectCompanyId(createdVoucher),
-      voucherId: createdVoucher.id,
-      date: (createdVoucher as { transactionDate?: Date | string }).transactionDate ?? createdVoucher.createdAt,
-      amount: createdVoucher.amount,
-      description: `مصروف — ${(createdVoucher as { description?: string | null }).description ?? createdVoucher.voucherNumber}`,
-    });
+  // Every voucher books itself inside the same transaction, unless the caller
+  // already posts its own entry for this document.
+  if (status === "POSTED" && input.accounting !== "skip") {
+    if ((createdVoucher as { partyType?: string | null }).partyType === "EXPENSE") {
+      // An operating expense keeps its own entry path: the expense screen and
+      // the voucher delete it through the same reference.
+      await syncExpenseJournal(tx, {
+        companyId: voucherEffectCompanyId(createdVoucher),
+        voucherId: createdVoucher.id,
+        date: (createdVoucher as { transactionDate?: Date | string }).transactionDate ?? createdVoucher.createdAt,
+        amount: createdVoucher.amount,
+        description: `مصروف — ${(createdVoucher as { description?: string | null }).description ?? createdVoucher.voucherNumber}`,
+      });
+    } else {
+      await postTreasuryVoucherJournal(tx, createdVoucher as never);
+    }
   }
 
   return createdVoucher;

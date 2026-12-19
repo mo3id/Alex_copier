@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { currentAuditActor, currentAuditTx, isExplicitlyAudited } from "@/lib/audit-context";
 import { shortCacheClear } from "@/lib/short-cache";
+import { captureDbFailure } from "@/lib/error-capture";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
@@ -90,31 +91,21 @@ async function relatedCompanyId(
  */
 let reportingFailure = false;
 
-async function reportPrismaFailure(model: string | undefined, operation: string, error: unknown): Promise<void> {
-  if (reportingFailure || !process.env.DATABASE_URL) return;
-  reportingFailure = true;
-  try {
-    const code = (error as { code?: unknown })?.code;
-    const name = (error as { name?: unknown })?.name;
-    const message = error instanceof Error ? error.message : String(error);
-    await baseClient().errorReport.create({
-      data: {
-        code: typeof code === "string" && code.trim() ? code.trim() : (typeof name === "string" ? name : "DB_ERROR"),
-        messageAr: "تعذر تنفيذ العملية على قاعدة البيانات. لم يتم حفظ أي تغييرات.",
-        messageEn: "The database operation failed, so nothing was saved.",
-        hintAr: "أعد المحاولة. لو تكرر، ابعت البلاغ من نافذة تفاصيل الخطأ.",
-        hintEn: "Retry. If it repeats, send the report from the error dialog.",
-        requestId: null,
-        path: `prisma.${model ?? "unknown"}.${operation}`,
-        action: operation,
-        details: message.slice(0, 1900),
-      },
-    });
-  } catch {
-    // Reporting must never replace the failure the caller needs to see.
-  } finally {
-    reportingFailure = false;
-  }
+/**
+ * Record what failed, and nothing else. Writing the report here made every
+ * handled refusal look like a broken server, because the database layer runs
+ * before the route decides how to answer. The API boundary reads this capture
+ * only when the request really fails.
+ */
+function captureFailure(model: string | undefined, operation: string, error: unknown): void {
+  const code = (error as { code?: unknown })?.code;
+  const name = (error as { name?: unknown })?.name;
+  const message = error instanceof Error ? error.message : String(error);
+  captureDbFailure({
+    path: `prisma.${model || "unknown"}.${operation}`,
+    code: typeof code === "string" && code.trim() ? code.trim() : typeof name === "string" ? name : "DB_ERROR",
+    details: message.slice(0, 1900),
+  });
 }
 
 async function runOperation(
@@ -212,7 +203,7 @@ const audited = baseClient().$extends({
         try {
           return await runOperation.call(this, params);
         } catch (error) {
-          await reportPrismaFailure(params.model, params.operation, error);
+          captureFailure(params.model, params.operation, error);
           throw error;
         }
       },

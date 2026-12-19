@@ -86,6 +86,10 @@ interface ReportData {
   netProfit: number;
   incomeStatement: {
     salesRevenue: number;
+    salesTax: number;
+    grossSales?: number;
+    costOfGoodsSold: number;
+    grossProfit: number;
     purchasesCost: number;
     purchaseShippingCost: number;
     salesReturns: number;
@@ -642,14 +646,14 @@ export default function CompanyReportPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-r-4 border-green-500">
                 <div className="flex items-center gap-2">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-100 text-green-600">💰</div>
-                  <p className="text-sm text-gray-500">اجمالي المبيعات</p>
+                  <p className="text-sm text-gray-500">إجمالي المبيعات (شامل ضريبة القيمة المضافة)</p>
                 </div>
                 <p className="mt-2 text-2xl font-bold text-green-600">{moneyFormatter.format(salesTotal)}</p>
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm border-r-4 border-blue-500">
                 <div className="flex items-center gap-2">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600">📦</div>
-                  <p className="text-sm text-gray-500">اجمالي المشتريات</p>
+                  <p className="text-sm text-gray-500">المشتريات (تدخل المخزون ولا تُحمّل على الربح)</p>
                 </div>
                 <p className="mt-2 text-2xl font-bold text-blue-600">{moneyFormatter.format(purchasesTotal)}</p>
               </div>
@@ -681,16 +685,20 @@ export default function CompanyReportPage() {
                 <table className="w-full">
                   <tbody>
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-3 text-sm text-gray-600">إيرادات المبيعات</td>
+                      <td className="px-5 py-3 text-sm text-gray-600">إيراد المبيعات (بدون ضريبة)</td>
                       <td className="px-5 py-3 text-sm font-bold text-green-700 text-end">{moneyFormatter.format(report.incomeStatement.salesRevenue)}</td>
                     </tr>
                     <tr className="border-b border-gray-100">
-                      <td className="px-5 py-3 text-sm text-gray-600">تكلفة المشتريات</td>
-                      <td className="px-5 py-3 text-sm font-bold text-blue-700 text-end">{moneyFormatter.format(-report.incomeStatement.purchasesCost)}</td>
+                      <td className="px-5 py-3 text-sm text-gray-500">ضريبة القيمة المضافة المحصّلة (تُورَّد للمصلحة وليست إيرادًا)</td>
+                      <td className="px-5 py-3 text-sm font-semibold text-slate-500 text-end">{moneyFormatter.format(report.incomeStatement.salesTax ?? 0)}</td>
+                    </tr>
+                    <tr className="border-b border-gray-100">
+                      <td className="px-5 py-3 text-sm text-gray-600">تكلفة البضاعة المباعة</td>
+                      <td className="px-5 py-3 text-sm font-bold text-blue-700 text-end">{moneyFormatter.format(-report.incomeStatement.costOfGoodsSold)}</td>
                     </tr>
                     {report.incomeStatement.purchaseShippingCost > 0 && (
                       <tr className="border-b border-gray-100">
-                        <td className="px-5 py-3 text-sm text-gray-600">شحن المشتريات (ضمن تكلفة البضاعة)</td>
+                        <td className="px-5 py-3 text-sm text-gray-600">شحن المشتريات (ضمن التكلفة)</td>
                         <td className="px-5 py-3 text-sm font-bold text-blue-700 text-end">{moneyFormatter.format(-report.incomeStatement.purchaseShippingCost)}</td>
                       </tr>
                     )}
@@ -700,6 +708,10 @@ export default function CompanyReportPage() {
                         <td className="px-5 py-3 text-sm font-bold text-red-700 text-end">{moneyFormatter.format(-report.incomeStatement.salesReturns)}</td>
                       </tr>
                     )}
+                    <tr className="border-t border-b border-slate-200 bg-slate-50/60">
+                      <td className="px-5 py-3 text-sm font-bold text-slate-800">ربح إجمالي (بعد تكلفة البضاعة)</td>
+                      <td className={`px-5 py-3 text-sm font-bold text-end ${report.incomeStatement.grossProfit >= 0 ? "text-green-700" : "text-red-600"}`}>{moneyFormatter.format(report.incomeStatement.grossProfit)}</td>
+                    </tr>
                     {report.incomeStatement.settlementsCollected !== 0 && (
                       <tr className="border-b border-gray-100">
                         <td className="px-5 py-3 text-sm text-gray-600">التسويات (صافي)</td>
@@ -724,6 +736,9 @@ export default function CompanyReportPage() {
                     </tr>
                   </tbody>
                 </table>
+                <p className="border-t border-slate-100 px-5 py-3 text-xs leading-6 text-gray-500">
+                  المشتريات خلال الفترة {moneyFormatter.format(report.incomeStatement.purchasesCost)} — تُسجَّل في المخزون، ولا تصبح مصروفًا إلا عند بيع البضاعة (تكلفة البضاعة المباعة). لهذا لا تُطرح من الربح هنا.
+                </p>
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">

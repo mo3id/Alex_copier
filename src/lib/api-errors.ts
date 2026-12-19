@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readCapturedDbFailures, runWithErrorCapture, type CapturedDbFailure } from "@/lib/error-capture";
 import { getErrorDefinition } from "./error-catalog";
 import { runWithAuditStore } from "./audit-context";
 import { errorMessage } from "./prisma-errors";
@@ -158,21 +159,68 @@ const REPORT_TIMEOUT_MS = 1500;
  * anything (T14). Reporting must never break the response, so every failure
  * here is swallowed and the write is bounded in time.
  */
-async function persistErrorReport(body: ApiErrorBody, path: string, action: string): Promise<void> {
+// Codes that mean "the caller asked for something the rules do not allow". They
+// are answers, not faults, so they are stored apart and stay out of the fault
+// list. Anything not named here is treated as a fault when it reaches the
+// boundary with a 5xx.
+const EXPECTED_REFUSAL_CODES = new Set([
+  "PERIOD_LOCKED",
+  "ADVANCE_SETTLED",
+  "LOAN_SETTLED",
+  "TX_NOT_EDITABLE",
+  "ALREADY_REVERSED",
+  "TX_DELETED",
+  "INSUFFICIENT_BALANCE",
+  "COMPANY_REQUIRED",
+  "TREASURY_REQUIRED",
+  "PAYMENT_METHOD_REQUIRED",
+  "INVALID_AMOUNT",
+  "INVALID_DATE",
+  "DELETE_REASON_REQUIRED",
+  "PAYMENT_NOT_FOUND",
+  "NOT_FOUND",
+  "CROSS_COMPANY_FORBIDDEN",
+  "COMPANY_MISMATCH",
+  "TREASURY_COMPANY_MISMATCH",
+  "BENEFICIARY_MISMATCH",
+  "VOUCHER_COMPANY_REQUIRED",
+  "EXCEEDS_INVOICE_TOTAL",
+  "ADVANCE_CONFIRMATION_REQUIRED",
+  "STOCK_CONFIRM_REQUIRED",
+  "STOCK_BLOCKED",
+  "ZERO_PRICE_CONFIRMATION_REQUIRED",
+  "HAS_DISTRIBUTIONS",
+  "PERIOD_ALREADY_EXISTS",
+  "PAYROLL_NOT_LOCKED",
+  "PAYROLL_ALREADY_PAID",
+]);
+
+async function persistErrorReport(
+  body: ApiErrorBody,
+  path: string,
+  action: string,
+  kind: "FAULT" | "REFUSAL",
+  capturedFailure?: CapturedDbFailure,
+): Promise<void> {
   if (!process.env.DATABASE_URL) return;
   try {
     const { prisma } = await import("./prisma");
+    // The database layer knows which query failed; the route only knows it
+    // failed. The caller passes the capture from inside the request's own
+    // context, so the report names the statement instead of a generic path.
+    const captured = kind === "FAULT" ? capturedFailure : undefined;
     await prisma.errorReport.create({
       data: {
-        code: body.code,
+        code: captured?.code ?? body.code,
+        kind,
         messageAr: body.messageAr,
         messageEn: body.messageEn,
         hintAr: body.hintAr,
         hintEn: body.hintEn,
         requestId: body.requestId,
-        path,
+        path: captured?.path ?? path,
         action,
-        details: `تسجيل تلقائي — ${action} ${path}`,
+        details: captured?.details ?? `تسجيل تلقائي — ${action} ${path}`,
       },
     });
   } catch {
@@ -211,29 +259,67 @@ export function withApiErrors<Args extends unknown[]>(
     // runs, so every route gets the same answer without repeating the check.
     const malformed = await malformedJsonBody(args[0] as Request | undefined);
     if (malformed) return malformed;
-    try {
-      // Every API request runs inside an audit store, so the guard can stamp the
-      // actor and every write below it is attributed without threading it down.
-      return await runWithAuditStore(() => handler(...args));
-    } catch (error) {
-      let body = normalizeError(error);
-      const first = args[0] as { url?: string; method?: string } | undefined;
-      const path = first?.url ? new URL(first.url, "http://localhost").pathname : "unknown";
-      const method = first?.method ?? "GET";
-      // A delete has nothing to save: telling the user «لم يتم حفظ أي تغييرات»
-      // on a DELETE reads as if their edit was lost. Say the record is still
-      // there instead.
-      if (method === "DELETE" && (body.code === "INTERNAL_ERROR" || body.code === "UNEXPECTED")) {
-        body = { ...buildApiError("DELETE_FAILED"), requestId: body.requestId };
-      }
-      console.error(`[api-error] ${body.requestId} ${body.code} ${path}`, error);
-      if (body.status >= 500) {
-        await Promise.race([
-          persistErrorReport(body, path, method),
-          new Promise<void>((resolve) => setTimeout(resolve, REPORT_TIMEOUT_MS)),
-        ]);
-      }
-      return NextResponse.json(body, { status: body.status });
-    }
+    // Every API request runs inside an audit store (so writes are attributed)
+    // and an error capture (so the database layer can record what failed without
+    // deciding anything). Both the answer and the decision to report are made
+    // inside that context: a refusal a route handled leaves no trace, and a
+    // fault that leaves the route names the statement that broke.
+    return await runWithAuditStore(() =>
+      runWithErrorCapture(async () => {
+        const first = args[0] as { url?: string; method?: string } | undefined;
+        const path = first?.url ? new URL(first.url, "http://localhost").pathname : "unknown";
+        const method = first?.method ?? "GET";
+        try {
+          const response = await handler(...args);
+          // A route that catches its own failure and answers 500 never throws,
+          // so without this the inbox would miss exactly the faults that were
+          // handled quietly.
+          if (response instanceof Response && response.status >= 500) {
+            await Promise.race([
+              persistErrorReport(
+                {
+                  code: "INTERNAL_ERROR",
+                  messageAr: "تعذر تنفيذ العملية على قاعدة البيانات. لم يتم حفظ أي تغييرات.",
+                  messageEn: "The operation could not be completed and nothing was saved.",
+                  hintAr: "أعد المحاولة. لو تكرر، ابعت البلاغ من نافذة تفاصيل الخطأ.",
+                  hintEn: "Retry. If it repeats, send the report from the error dialog.",
+                  status: response.status,
+                  requestId: "",
+                } as ApiErrorBody,
+                path,
+                method,
+                "FAULT",
+                readCapturedDbFailures()[0],
+              ),
+              new Promise<void>((resolve) => setTimeout(resolve, REPORT_TIMEOUT_MS)),
+            ]);
+          }
+          return response;
+        } catch (error) {
+          let body = normalizeError(error);
+          // A delete has nothing to save: telling the user «لم يتم حفظ أي تغييرات»
+          // on a DELETE reads as if their edit was lost. Say the record is still
+          // there instead.
+          if (method === "DELETE" && (body.code === "INTERNAL_ERROR" || body.code === "UNEXPECTED")) {
+            body = { ...buildApiError("DELETE_FAILED"), requestId: body.requestId };
+          }
+          console.error(`[api-error] ${body.requestId} ${body.code} ${path}`, error);
+          const isRefusal = body.status < 500 && EXPECTED_REFUSAL_CODES.has(body.code);
+          if (body.status >= 500 || isRefusal) {
+            await Promise.race([
+              persistErrorReport(
+                body,
+                path,
+                method,
+                isRefusal ? "REFUSAL" : "FAULT",
+                readCapturedDbFailures()[0],
+              ),
+              new Promise<void>((resolve) => setTimeout(resolve, REPORT_TIMEOUT_MS)),
+            ]);
+          }
+          return NextResponse.json(body, { status: body.status });
+        }
+      }),
+    );
   };
 }

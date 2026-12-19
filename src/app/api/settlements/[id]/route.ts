@@ -88,6 +88,7 @@ async function PUT__raw(
           )) || (await ensureDefaultTreasury(tx, existing.companyId)).id;
         await tx.settlement.update({ where: { id }, data: { treasuryId: targetTreasuryId } });
         await postTreasuryTransaction(tx, {
+          accounting: "skip",
           companyId: existing.companyId,
           treasuryId: targetTreasuryId,
           direction: existing.direction === "SUBTRACTION" ? "OUT" : "IN",
@@ -272,6 +273,7 @@ async function PUT__raw(
         });
 
         await postTreasuryTransaction(tx, {
+          accounting: "skip",
           companyId: updated.companyId,
           treasuryId: targetTreasuryId,
           direction: updated.direction === "SUBTRACTION" ? "OUT" : "IN",
