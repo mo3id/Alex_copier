@@ -1415,7 +1415,7 @@ export async function recomputeTreasuryBalanceAfter(tx: PrismaTx, treasuryId: st
 async function lockTreasuryTransaction(tx: PrismaTx, transactionId: string) {
   try {
     if (typeof tx.$queryRaw === "function") {
-      await tx.$queryRaw`SELECT "id" FROM "TreasuryTransaction" WHERE "id" = ${transactionId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM public."TreasuryTransaction" WHERE "id" = ${transactionId} FOR UPDATE`;
     }
   } catch {
     // The row-lock is a safety measure for concurrent edits; legacy/test clients may not support it.

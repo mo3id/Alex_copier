@@ -63,9 +63,9 @@ async function GET__raw(request: Request) {
       ? (
           await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
             SELECT wi."id"
-            FROM "WarehouseInventory" wi
-            JOIN "Product" p ON p."id" = wi."productId"
-            JOIN "Warehouse" w ON w."id" = wi."warehouseId"
+            FROM public."WarehouseInventory" wi
+            JOIN public."Product" p ON p."id" = wi."productId"
+            JOIN public."Warehouse" w ON w."id" = wi."warehouseId"
             WHERE ${includeArchived ? Prisma.sql`TRUE` : Prisma.sql`p."isActive" = TRUE AND w."isActive" = TRUE`}
               ${scopeCompanyId ? Prisma.sql`AND w."companyId" = ${scopeCompanyId}` : Prisma.empty}
               ${companyParam && !scopeCompanyId ? Prisma.sql`AND w."companyId" = ${companyParam}` : Prisma.empty}
