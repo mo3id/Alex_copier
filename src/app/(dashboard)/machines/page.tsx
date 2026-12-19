@@ -32,6 +32,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Machine {
   id: string;
@@ -256,6 +257,13 @@ export default function MachinesPage() {
       "machines",
     );
 
+  // Readable by roles that may not write to it: add, edit, replace and delete
+  // all follow the matrix instead of showing for everyone.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("machines", "add");
+  const canEdit = canAct("machines", "edit");
+  const canDelete = canAct("machines", "delete");
+
   const openEdit = (machine: Machine) => {
     setEditingMachine(machine);
     setForm({
@@ -449,9 +457,11 @@ export default function MachinesPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("machines.title")}</h1>
         </div>
+        {canAdd && (
         <button onClick={() => { void refresh(); setEditingMachine(null); setForm(emptyForm); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
           <Plus size={16} />{t("machines.addMachine")}
         </button>
+        )}
       </div>
 
       <StatsCards
@@ -729,27 +739,27 @@ export default function MachinesPage() {
                       >
                         {t("machineDetails.view")}
                       </button>
-                      <button
+                      {canEdit && <button
                         onClick={() => openEdit(machine)}
                         className="text-sky-600 hover:text-sky-800 text-sm me-3"
                       >
                         <Pencil size={14} className="inline-block me-1" />
                         {t("common.edit")}
-                      </button>
-                      <button
+                      </button>}
+                      {canEdit && <button
                         onClick={() => setReplaceMachineId(machine.id)}
                         title={t("replacement.subtitle")}
                         className="text-amber-600 hover:text-amber-800 text-sm me-3"
                       >
                         <RefreshCcw size={14} className="inline-block me-1" />
                         {t("replacement.action")}
-                      </button>
-                      <button
+                      </button>}
+                      {canDelete && <button
                         onClick={() => handleDelete(machine.id, machine.serialNumber)}
                         className="text-red-600 hover:text-red-800 text-sm"
                       >
                         <Trash2 size={14} className="inline-block me-1" />{t("common.delete")}
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))}

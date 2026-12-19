@@ -19,6 +19,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface EngineerArea {
   id: string;
@@ -199,6 +200,13 @@ export default function EngineersPage() {
       toastError(t("common.error"));
     }
   };
+
+  // Readable by roles that may not write to it: add, edit and delete follow
+  // the matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("engineers", "add");
+  const canEdit = canAct("engineers", "edit");
+  const canDelete = canAct("engineers", "delete");
 
   const openEditEngineer = (engineer: Engineer) => {
     setSelected(null);
@@ -410,12 +418,14 @@ export default function EngineersPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("engineers.title")}</h1>
         </div>
+        {canAdd && (
         <button
           onClick={() => { setShowForm(true); setSelected(null); setSelectedAccount(null); setForm(emptyForm); setEditingId(null); setEditingOriginal(null); }}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
         >
           <Plus size={16} />{t("engineers.addEngineer")}
         </button>
+        )}
       </div>
 
       <StatsCards
@@ -708,12 +718,12 @@ export default function EngineersPage() {
                         <button onClick={(e) => { e.stopPropagation(); openStatement(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.openStatement")}>
                           <ScrollText size={14} />{t("statement.openStatement")}
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); openEditEngineer(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
+                        {canEdit && <button onClick={(e) => { e.stopPropagation(); openEditEngineer(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
                           <Pencil size={14} />{t("common.edit")}
-                        </button>
-                        <button onClick={(e) => { e.stopPropagation(); handleDelete(engineer.id); }} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                        </button>}
+                        {canDelete && <button onClick={(e) => { e.stopPropagation(); handleDelete(engineer.id); }} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
                           <Trash2 size={14} />{t("common.delete")}
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>

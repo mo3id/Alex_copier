@@ -39,6 +39,7 @@ async function GET__raw(request: Request) {
       orderBy: { title: "asc" },
       include: {
         _count: { select: { Employees: true } },
+        Department: { select: { id: true, name: true, nameAr: true } },
       },
     });
 
@@ -67,8 +68,25 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
+    // The dialog sends the department with the title. It used to be dropped.
+    let departmentId: string | null = null;
+    if (typeof body.departmentId === "string" && body.departmentId.trim() !== "") {
+      const department = await prisma.department.findFirst({
+        where: { id: body.departmentId.trim(), companyId },
+        select: { id: true },
+      });
+      if (!department) {
+        return NextResponse.json(
+          { error: "القسم المختار مش تابع لنفس الشركة — اختار قسم من نفس الشركة.", code: "DEPARTMENT_NOT_IN_COMPANY", field: "departmentId" },
+          { status: 400 },
+        );
+      }
+      departmentId = department.id;
+    }
+
     const jobTitle = await prisma.jobTitle.create({
       data: {
+        departmentId,
         code,
         title,
         titleAr: titleAr || null,

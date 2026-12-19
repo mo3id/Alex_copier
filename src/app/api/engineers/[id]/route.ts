@@ -5,6 +5,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { denyUnlessSelfEngineer } from "@/lib/engineer-scope";
 import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 
 async function GET__raw(
   request: Request,
@@ -65,6 +66,25 @@ async function PUT__raw(
     const { id } = await params;
     const body = await request.json();
     const { areas, skills, ...data } = body;
+
+    // Every field of the engineer row used to be writable from the client.
+    // The writable ones are named here; anything else is refused by name.
+    const unknownEngineerField = rejectUnknownFields(data, [
+      "name",
+      "phone",
+      "email",
+      "nationalId",
+      "baseSalary",
+      "transportAllowance",
+      "commissionRate",
+      "isActive",
+      "userId",
+      "accountPhone",
+      "accountPassword",
+    ]);
+    if (unknownEngineerField) {
+      return NextResponse.json(unknownEngineerField, { status: 400 });
+    }
 
     const existing = await prisma.engineer.findUnique({ where: { id } });
     if (!existing) {

@@ -16,6 +16,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { UserCheck, Calendar, Plus, Users, Clock3, XCircle } from "lucide-react";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Employee {
   id: string;
@@ -47,6 +48,11 @@ export default function AttendancePage() {
   const confirmAction = useConfirm();
 
   const [date, setDate] = useState<string>(formatEgyptDateISO(new Date()));
+  // The attendance screen is readable by roles that may not edit it: adding a
+  // manual punch and deleting one follow the matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("hrAttendance", "add");
+  const canDelete = canAct("hrAttendance", "delete");
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -270,6 +276,7 @@ export default function AttendancePage() {
               ]),
             })}
           />
+          {canAdd && (
           <button
             onClick={handleOpenAddModal}
             className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
@@ -277,6 +284,7 @@ export default function AttendancePage() {
             <Plus size={18} className="shrink-0" />
             {t("hr.attendance.manualAdd")}
           </button>
+          )}
         </div>
       </div>
 
@@ -403,13 +411,13 @@ export default function AttendancePage() {
                       )}
                     </td>
                     <td className="p-3">
-                      <button
+                      {canDelete && <button
                         onClick={() => deleteRecord(rec.id)}
                         className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
                         title={t("common.delete")}
                       >
                         {t("common.delete")}
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))

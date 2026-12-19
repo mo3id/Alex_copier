@@ -62,6 +62,22 @@ async function POST__raw(request: Request) {
       );
     }
 
+    // The manager has to be a real employee of the same company. The column is
+    // now a foreign key, but a key alone would accept an employee from another
+    // company, and the screen would then show a manager the company cannot see.
+    if (managerId !== undefined && managerId !== null && String(managerId).trim()) {
+      const manager = await prisma.employee.findUnique({
+        where: { id: String(managerId).trim() },
+        select: { id: true, companyId: true },
+      });
+      if (!manager || manager.companyId !== companyId) {
+        return NextResponse.json(
+          { error: "المدير المختار مش موظف في نفس الشركة. اختر موظفاً من قائمة الشركة.", code: "MANAGER_NOT_IN_COMPANY", field: "managerId" },
+          { status: 400 },
+        );
+      }
+    }
+
     const existing = await prisma.department.findUnique({
       where: { companyId_code: { companyId, code } },
     });

@@ -32,6 +32,27 @@ async function PUT__raw(
     const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : existing.name;
     const nameAr = body.nameAr !== undefined ? (body.nameAr ? String(body.nameAr).trim() : null) : existing.nameAr;
 
+    // A manager sent on an edit must also be a real employee of this company.
+    let nextManagerId: string | null | undefined = undefined;
+    if ("managerId" in body) {
+      const raw = body.managerId;
+      if (raw === null || raw === "" || raw === undefined) {
+        nextManagerId = null;
+      } else {
+        const manager = await prisma.employee.findUnique({
+          where: { id: String(raw).trim() },
+          select: { id: true, companyId: true },
+        });
+        if (!manager || manager.companyId !== existing.companyId) {
+          return NextResponse.json(
+            { error: "المدير المختار مش موظف في نفس الشركة. اختر موظفاً من قائمة الشركة.", code: "MANAGER_NOT_IN_COMPANY", field: "managerId" },
+            { status: 400 },
+          );
+        }
+        nextManagerId = manager.id;
+      }
+    }
+
     if (code !== existing.code) {
       const dup = await prisma.department.findUnique({
         where: { companyId_code: { companyId: existing.companyId, code } },
@@ -50,7 +71,7 @@ async function PUT__raw(
 
     const updated = await prisma.department.update({
       where: { id },
-      data: { code, name, nameAr },
+      data: { code, name, nameAr, ...(nextManagerId === undefined ? {} : { managerId: nextManagerId }) },
     });
     return NextResponse.json(updated);
   } catch (error) {

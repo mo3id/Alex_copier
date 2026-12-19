@@ -360,17 +360,9 @@ async function POST__raw(request: Request) {
           ? ` — عجز مخزون: ${shortfalls.map((s) => `${s.productName} (${s.resultingBalance})`).join("، ")}`
           : "";
 
-      const installmentData = Array.isArray(installments) && installments.length > 0
-        ? {
-            create: installments.map(
-              (inst: { installmentNo: number; amount: number; dueDate: string }) => ({
-                installmentNo: inst.installmentNo,
-                amount: inst.amount,
-                dueDate: new Date(inst.dueDate),
-              })
-            ),
-          }
-        : undefined;
+      // Installment selling is not used: sales are cash or credit. The sheet
+      // that used to send `installments` no longer exists, so this path is gone
+      // with it. The Installment table stays for the reports that still read it.
 
       const order = await tx.salesOrder.create({
         data: {
@@ -392,7 +384,6 @@ async function POST__raw(request: Request) {
           paymentStatus: paymentMethod === "CASH" ? "PAID" : initialPaidAmount >= total ? "PAID" : initialPaidAmount > 0 ? "PARTIAL" : "PENDING",
           tradeInTotal: 0,
           orderDate: new Date(raw.orderDate),
-          ...(installmentData && { installments: installmentData }),
         },
       });
 

@@ -94,7 +94,7 @@ async function GET__raw(request: Request) {
     return NextResponse.json(loans);
   } catch (error) {
     console.error("GET /api/hr/loans error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to fetch loans") }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تحميل السلف والقروض. أعد المحاولة.") }, { status: 500 });
   }
 }
 
@@ -145,7 +145,7 @@ async function POST__raw(request: Request) {
     }
     const warning = ruleWarningResponse(error);
     if (warning) return warning;
-    return NextResponse.json({ error: errorMessage(error, "Failed to create loan") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تسجيل السلفة. أعد المحاولة.") }, { status: 400 });
   }
 }
 
@@ -230,7 +230,7 @@ async function PATCH__raw(request: Request) {
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
-    return NextResponse.json({ error: errorMessage(error, "Failed to update loan") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تعديل السلفة. أعد المحاولة.") }, { status: 400 });
   }
 }
 
@@ -286,7 +286,7 @@ async function DELETE__raw(request: Request) {
     return NextResponse.json({ ok: true, deleted: true });
   } catch (error) {
     console.error("DELETE /api/hr/loans error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to delete loan") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر حذف السلفة. أعد المحاولة.") }, { status: 400 });
   }
 }
 
