@@ -378,11 +378,11 @@ export default function OpeningBalancesPage() {
                         .filter((customer) => customer.name.toLowerCase().includes(customerQuery.trim().toLowerCase()))
                         .map((customer) => (
                           <tr key={customer.id} className="border-b border-slate-100">
-                            <td className="py-2 pe-2">
-                              <div className="max-w-[18rem] truncate text-slate-700" title={customer.name}>
+                            <td className="w-full py-2 pe-2">
+                              <div className="truncate text-slate-700" title={customer.name}>
                                 {customer.name}
                               </div>
-                              <div className="text-[11px] text-slate-500">
+                              <div className="whitespace-nowrap text-[11px] text-slate-500">
                                 {customerLedgerHead}: <span dir="ltr">{money(Number(customer.ledger ?? 0))}</span>
                               </div>
                             </td>
