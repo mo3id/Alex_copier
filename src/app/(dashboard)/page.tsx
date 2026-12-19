@@ -15,6 +15,7 @@ import { useSessionUser } from "@/components/SessionUserProvider";
 import AlertsSection from "@/components/dashboard/AlertsSection";
 import CashSection from "@/components/dashboard/CashSection";
 import DashboardFilters from "@/components/dashboard/DashboardFilters";
+import MoneyOpsSection from "@/components/dashboard/MoneyOpsSection";
 import OperationsSection from "@/components/dashboard/OperationsSection";
 import ReceivablesSection from "@/components/dashboard/ReceivablesSection";
 import SalesSection from "@/components/dashboard/SalesSection";
@@ -357,6 +358,7 @@ export default function Dashboard() {
             locale={locale}
             periodLabel={periodLabel}
             showCompanyTable={showCompanyColumn || permissions.companies === true}
+            trend={management.trend ?? []}
           />
         ) : null}
 
@@ -367,6 +369,18 @@ export default function Dashboard() {
             locale={locale}
             showCompanyTable={showCompanyColumn || permissions.companies === true}
           />
+        ) : null}
+
+        {management.suppliers || management.payroll || management.investors ? (
+          <div className="xl:col-span-2">
+            <MoneyOpsSection
+              suppliers={management.suppliers}
+              payroll={management.payroll}
+              investors={management.investors}
+              labels={labels}
+              locale={locale}
+            />
+          </div>
         ) : null}
 
         {permissions.contracts ? (

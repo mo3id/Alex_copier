@@ -2,7 +2,7 @@
 
 import IntentLink from "@/components/IntentLink";
 import type { DashboardLabels } from "./labels";
-import type { SalesBlock } from "./types";
+import type { SalesBlock, TrendPoint } from "./types";
 import { Card, SectionHeader, Stat, count, money, moneyExact, percent, signedPercent } from "./ui";
 
 /**
@@ -16,12 +16,14 @@ export default function SalesSection({
   locale,
   periodLabel,
   showCompanyTable,
+  trend,
 }: {
   data: SalesBlock;
   labels: DashboardLabels;
   locale: string | undefined;
   periodLabel: string;
   showCompanyTable: boolean;
+  trend: TrendPoint[];
 }) {
   const previousLabel = data.previousIsMonth ? labels.sales.previousMonth : labels.sales.previousPeriod;
   // "1 invoices" / "١ فواتير" read as a bug: one invoice takes the singular.
@@ -110,6 +112,49 @@ export default function SalesSection({
             </table>
           </div>
         </>
+      ) : null}
+
+      {trend.length > 0 ? (
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <p className="mb-2 text-xs font-medium text-slate-500">{labels.moneyOps.trendTitle}</p>
+          <div className="flex items-end gap-2" dir="ltr">
+            {(() => {
+              const peak = Math.max(1, ...trend.map((point) => point.revenue));
+              return trend.map((point) => {
+                const monthLabel = new Date(`${point.month}-01T00:00:00Z`).toLocaleDateString(
+                  locale === "en" ? "en-GB" : "ar-EG",
+                  { month: "short", timeZone: "UTC" },
+                );
+                return (
+                  <div key={point.month} className="flex-1 text-center">
+                    <div
+                      className="relative mx-auto flex h-16 w-full max-w-[34px] items-end justify-center"
+                      title={`${monthLabel}: ${money(point.revenue, locale)} · ${labels.moneyOps.trendMargin} ${money(point.margin, locale)}`}
+                    >
+                      <div
+                        className="w-full rounded-t bg-sky-200"
+                        style={{ height: `${Math.max(2, (point.revenue / peak) * 100)}%` }}
+                      />
+                      <div
+                        className="absolute bottom-0 w-1/2 rounded-t bg-emerald-500/70"
+                        style={{ height: `${Math.max(0, (point.margin / peak) * 100)}%` }}
+                      />
+                    </div>
+                    <p className="mt-1 text-[10px] text-slate-400">{monthLabel}</p>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+          <p className="mt-1 flex items-center gap-3 text-[10px] text-slate-400">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-sm bg-sky-200" /> {labels.moneyOps.trendRevenue}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-sm bg-emerald-500/70" /> {labels.moneyOps.trendMargin}
+            </span>
+          </p>
+        </div>
       ) : null}
 
       <p className="mt-3 text-[11px] leading-relaxed text-slate-400">{labels.sales.estimateNote}</p>
