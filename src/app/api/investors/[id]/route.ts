@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { zeroOwnershipWarning } from "@/lib/investor-warnings";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -63,6 +64,7 @@ async function GET__raw(
       return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
+    const store = await cookies();
     const statement = buildInvestorStatement(
       {
         ...investor,
@@ -70,6 +72,8 @@ async function GET__raw(
       },
       investor.distributions,
       investor.treasuryTransactions,
+      undefined,
+      store.get("locale")?.value === "en" ? "en" : "ar",
     );
 
     return NextResponse.json({

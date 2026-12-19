@@ -86,7 +86,7 @@ const engineerStatement: any = {
 
 const documents: { name: string; build: (lang: Lang) => string }[] = [
   { name: "payroll", build: (l) => buildPayrollPrintHtml([payrollRun], l) },
-  { name: "customer", build: (l) => buildCustomerStatementPrintHtml(customerStatement, 0, "", (t) => t, l) },
+  { name: "customer", build: (l) => buildCustomerStatementPrintHtml(customerStatement, 0, "", l) },
   { name: "supplier", build: (l) => buildSupplierStatementPrintHtml(supplierStatement.supplierName, company, supplierStatement, "2026-12-19T21:00:00Z", l) },
   { name: "investor", build: (l) => buildInvestorStatementPrintHtml(investorStatement, company, "2026-12-19T21:00:00Z", l) },
   { name: "engineer", build: (l) => buildEngineerStatementPrintHtml(engineerStatement, l) },
@@ -127,7 +127,7 @@ function shape(html: string) {
     summaryValues: texts(html, /class="sum-value"[^>]*>([^<]*)</g).map(clean).filter(Boolean),
     summaryLabels: texts(html, /class="sum-label"[^>]*>([^<]*)</g),
     columns: all(head, /<th[\s>]/g).length,
-    columnLabels: texts(head, /<th[^>]*>([^<]*)</g),
+    columnLabels: texts(head, /<th(?:\s[^>]*)?>([^<]*)</g),
     rows: all(inside(html, "<tbody", "</tbody>"), /<tr/g).length,
     totalsCells: all(totals, /<td/g).length,
     totalsFigures: texts(totals, /<td[^>]*>([^<]*)</g).map(clean).filter((v) => /[0-9]/.test(v)),
@@ -137,6 +137,20 @@ function shape(html: string) {
     hasCompany: /class="head-start"/.test(html) && !/class="head-start"[^>]*>\s*</.test(html),
   };
 }
+
+/**
+ * Codes and enum values that must never reach a printed page: a document says
+ * "Sales invoice", not "SALE". Kept here rather than in the layout so the check
+ * names every value the system stores.
+ */
+const RAW_CODES = /\b(SALE|CASH_RECEIPT|PAYMENT|RETURN|TRADE_IN|SETTLEMENT|PURCHASE|RECEIPT|OPENING|PROFIT|CAPITAL_IN|SERVICE_REQUEST|VISIT|SALARY|COMPANY|UNASSIGNED)\b/;
+
+/** A label that printed its own key instead of its words. */
+const RAW_KEY = /\b(print|ui|engineerStatement|sales|common|companies|purchases)\.[a-zA-Z][a-zA-Z0-9_]*/;
+
+/** A cell that is only a currency code, a dash or the index column: identical
+ *  in both languages by design. */
+const NEUTRAL = /^(#|—|-|\(ج\.م\)|\(EGP\)|)$/;
 
 let failures = 0;
 const rows: string[] = [];
@@ -155,6 +169,25 @@ for (const doc of documents) {
     ["meta fields", ar.metaFields === en.metaFields, `${ar.metaFields} / ${en.metaFields}`],
     ["company block", ar.hasCompany === en.hasCompany, `${ar.hasCompany} / ${en.hasCompany}`],
   ];
+  // A label cell that is empty, that printed its key, or that says something
+  // else in the other language.
+  const enBody = doc.build("en");
+  const arBody = doc.build("ar");
+  const pairs: [string, string, string][] = [];
+  const arLabels = [...ar.summaryLabels, ...ar.columnLabels, ...ar.metaLabels];
+  const enLabels = [...en.summaryLabels, ...en.columnLabels, ...en.metaLabels];
+  for (let i = 0; i < Math.max(arLabels.length, enLabels.length); i++) {
+    pairs.push([`label ${i}`, arLabels[i] ?? "", enLabels[i] ?? ""]);
+  }
+  const emptyLabel = enLabels.some((l) => !l.trim());
+  const keyLabel = enLabels.some((l) => RAW_KEY.test(l)) || arLabels.some((l) => RAW_KEY.test(l));
+  const sameLabel = pairs.filter(([, a, b]) => a.trim() !== b.trim() && !NEUTRAL.test(a) && !NEUTRAL.test(b) && a === b);
+  const rawInEnglish = RAW_CODES.test(clean(enBody).replace(/[^\p{L}\p{N} ]/gu, " "));
+  checks.push(["no empty label", !emptyLabel, emptyLabel ? "an English label is blank" : "all filled"]);
+  checks.push(["no label prints its key", !keyLabel, keyLabel ? "a cell shows a dictionary key" : "none"]);
+  checks.push(["labels differ by language", sameLabel.length === 0, sameLabel.length === 0 ? "every label differs" : sameLabel.map(([w, a]) => `${w}: "${a}"`).join(", ")]);
+  checks.push(["no raw codes in English", !rawInEnglish, rawInEnglish ? "an English page carries a stored code" : "none"]);
+
   const bad = checks.filter(([, ok]) => !ok);
   failures += bad.length;
   rows.push(`\n== ${doc.name}: ${bad.length === 0 ? "OK" : "MISMATCH"}`);

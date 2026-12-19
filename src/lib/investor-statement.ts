@@ -137,7 +137,11 @@ export function buildInvestorStatement(
   distributions: InvestorDistributionLite[] = [],
   treasuryTransactions: InvestorTreasuryTxLite[] = [],
   asOfDate: Date = new Date(),
+  /** The language of the labels this builds: the figures and the names are the
+   *  same in both, only the words around them change. */
+  locale: string = "ar",
 ): InvestorStatement {
+  const isEn = locale === "en";
   const rawEntries: Array<Omit<InvestorStatementEntry, "runningBalance"> & { sortOrder: number }> = [];
   const explicitMonthKeys = new Set<string>();
 
@@ -158,7 +162,7 @@ export function buildInvestorStatement(
       date: isoDate,
       docNumber: `DIST-${y}/${pad2(m)}`,
       docType: "توزيع أرباح",
-      label: `استحقاق أرباح شهر ${m}/${y}${noteSuffix}`,
+      label: `${isEn ? "Profit accrued for" : "استحقاق أرباح شهر"} ${m}/${y}${noteSuffix}`,
       debit: 0,
       credit: amount,
       editable: false,
@@ -199,7 +203,7 @@ export function buildInvestorStatement(
           date: entryDate,
           docNumber: `${curY}/${pad2(curM)}`,
           docType: "ربح شهري مستحق",
-          label: `الربح الشهري المستحق — شهر ${curM}/${curY}`,
+          label: `${isEn ? "Monthly profit due for" : "الربح الشهري المستحق — شهر"} ${curM}/${curY}`,
           debit: 0,
           credit: monthlyProfit,
           editable: false,
@@ -231,7 +235,7 @@ export function buildInvestorStatement(
         date: isoDate,
         docNumber: tx.voucherNumber || "—",
         docType: "دفعة أرباح",
-        label: tx.description || `صرف دفعة أرباح للمستثمر ${investor.name}`,
+        label: tx.description || `${isEn ? "Profit payment to" : "صرف دفعة أرباح للمستثمر"} ${investor.name}`,
         debit: amount,
         credit: 0,
         treasuryId: tx.treasuryId ?? tx.treasury?.id ?? null,
@@ -248,7 +252,7 @@ export function buildInvestorStatement(
         date: isoDate,
         docNumber: tx.voucherNumber || "—",
         docType: "إيداع / تمويل",
-        label: `${tx.description || "إيداع مستثمر بالخزينة"} (لا يؤثر على رصيد الأرباح)`,
+        label: `${tx.description || (isEn ? "Investor deposit in the treasury" : "إيداع مستثمر بالخزينة")} ${isEn ? "(does not affect the profit balance)" : "(لا يؤثر على رصيد الأرباح)"}`,
         debit: 0,
         credit: 0,
         treasuryId: tx.treasuryId ?? tx.treasury?.id ?? null,

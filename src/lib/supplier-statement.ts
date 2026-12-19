@@ -136,7 +136,11 @@ export function buildSupplierStatement(
   allReturns: PurchaseReturnLite[],
   supplierName?: string,
   allPayments: SupplierPaymentLite[] = [],
+  /** The language of the labels this builds: the figures and the names are the
+   *  same in both, only the words around them change. */
+  locale: string = "ar",
 ): SupplierStatement {
+  const isEn = locale === "en";
   const jumlaLedger = supplierName ? getJumlaSupplierLedger(supplierName) : null;
   const orders = allOrders
     .filter((o) => o.supplierId === supplierId && isPayableOrder(o.status))
@@ -225,7 +229,9 @@ export function buildSupplierStatement(
           date: new Date(p.paymentDate).toISOString().slice(0, 10),
           docNumber: p.docNumber || "—",
           docType: isReceipt ? "استلام نقدية" : p.notes?.includes("صرف") ? "صرف نقدية" : "كاش",
-          label: p.notes || (isReceipt ? "استلام نقدية من المورد" : "سداد دفعة نقدية للمورد"),
+          label: p.notes || (isReceipt
+            ? (isEn ? "Cash received from the supplier" : "استلام نقدية من المورد")
+            : (isEn ? "Cash payment to the supplier" : "سداد دفعة نقدية للمورد")),
           debit: isReceipt ? 0 : absAmt,
           credit: isReceipt ? absAmt : 0,
           runningBalance: running,
@@ -269,7 +275,11 @@ export function buildSupplierStatement(
       const pm = (o.paymentMethod || "").toUpperCase();
       const paid = Number(o.paidAmount ?? (pm === "CASH" ? o.total : 0));
       const due = Math.max(0, (o.total || 0) - paid);
-      const payTag = pm === "CASH" || due <= 0 ? "نقدًا" : due < (o.total || 0) ? "آجل جزئي" : "آجل";
+      const payTag = pm === "CASH" || due <= 0
+        ? (isEn ? "cash" : "نقدًا")
+        : due < (o.total || 0)
+          ? (isEn ? "part paid" : "آجل جزئي")
+          : (isEn ? "on credit" : "آجل");
       return {
         kind: "PURCHASE" as const,
         id: o.id,
@@ -277,7 +287,9 @@ export function buildSupplierStatement(
         // A document is named by its number, never by a database id.
         docNumber: o.orderNumber || displayOrderReference(o.id, "PO"),
         docType: "فاتورة مشتريات",
-        label: `${o.notes || `فاتورة شراء ${o.orderNumber || displayOrderReference(o.id, "PO")}`} (${payTag})${(o.discountAmount || 0) > 0 ? ` — بعد خصم ${o.discountAmount}` : ""}`,
+        // The type column already names the document, so the details carry only what
+        // it does not: the note, how it was paid, and any discount.
+        label: `${o.notes ? `${o.notes} ` : ""}(${payTag})${(o.discountAmount || 0) > 0 ? `${isEn ? " — after a discount of" : " — بعد خصم"} ${o.discountAmount}` : ""}`,
         debit: 0,
         credit: o.total || 0,
         status: o.status,
@@ -289,7 +301,7 @@ export function buildSupplierStatement(
       date: r.createdAt,
       docNumber: displayOrderReference(r.id, "PO"),
       docType: "مرتجع مشتريات",
-      label: `مرتجع مشتريات${r.product?.name ? ` — ${r.product.name}` : ""} (معلوماتي)`,
+      label: r.product?.name ? `${r.product.name} ${isEn ? "(informational)" : "(معلوماتي)"}` : "",
       debit: 0,
       credit: 0,
       status: r.status,
@@ -428,7 +440,9 @@ export function buildSupplierStatementPrintHtml(
       { text: printDate(entry.date, lang), align: "start" },
       { text: entry.docNumber || "—", align: "start" },
       { text: docTypeLabel(entry), align: "start" },
-      { text: entry.label || "", align: "start" },
+      // A row whose note is empty repeats its own type in the details column;
+      // the type column already says it, in the reader's language.
+      { text: entry.label && entry.label !== entry.docType ? entry.label : "", align: "start" },
       { text: debit > 0 ? printNumber(debit, lang) : "—", align: "end" },
       { text: credit > 0 ? printNumber(credit, lang) : "—", align: "end" },
       { text: printNumber(running, lang), align: "end", strong: true },

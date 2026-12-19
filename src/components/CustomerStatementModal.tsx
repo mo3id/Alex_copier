@@ -57,12 +57,25 @@ export function buildCustomerStatementPrintHtml(
   data: CustomerStatement,
   selectedCount: number,
   selectionLabel: string,
-  typeLabel: (type: string) => string,
   locale: string,
 ): string {
   const lang: PrintLang = locale === "en" ? "en" : "ar";
   const labels = printLabels(lang);
   const label = (key: string) => printText(lang, key);
+
+  // The type is a label, not data: it follows the reader's language like the
+  // column headers do, and never prints the stored code.
+  const typeLabel = (type: string): string => {
+    const key = {
+      SALE: "ui.invoice",
+      CASH_RECEIPT: "ui.cashCollection",
+      PAYMENT: "ui.payment_3",
+      RETURN: "ui.return",
+      TRADE_IN: "ui.trade_2",
+      SETTLEMENT: "ui.settlement",
+    }[type];
+    return key ? printText(lang, key) : type;
+  };
 
   const companies = data.companies ?? [];
   const issuer = companies.length === 1 ? companies[0] : null;
@@ -70,8 +83,8 @@ export function buildCustomerStatementPrintHtml(
   const columns: PrintColumn[] = [
     { label: label("print.colIndex"), align: "center", width: "9mm", nowrap: true },
     { label: label("print.colDate"), align: "start", width: "20mm", nowrap: true },
-    { label: label("print.colDocType"), align: "start", width: "24mm", nowrap: true },
-    { label: label("print.colDocNumber"), align: "start", width: "26mm", nowrap: true },
+    { label: label("print.colDocType"), align: "start", width: "26mm" },
+    { label: label("print.colDocNumber"), align: "start", width: "27mm", nowrap: true },
     { label: label("print.colDetails"), align: "start" },
     { label: `${label("print.colDebit")} (${labels.egp})`, align: "end", width: "21mm" },
     { label: `${label("print.colCredit")} (${labels.egp})`, align: "end", width: "21mm" },
@@ -237,7 +250,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
 
   const print = () => {
     if (!data) return;
-    const html = buildCustomerStatementPrintHtml(data, selected.length, selectionLabel(), (type) => TYPE_AR(t)[type] ?? type, locale);
+    const html = buildCustomerStatementPrintHtml(data, selected.length, selectionLabel(), locale);
     // One print path for every statement and invoice: a hidden frame that is
     // removed after printing, so no empty tab is left behind.
     void printHtmlDocument(html, t("ui.statementP1", { p1: customerName })).catch(() => toastError(t("ui.couldNotOpenThePrint")));

@@ -410,7 +410,7 @@ export default function SuppliersPage() {
         wide
       >
         {selected && (() => {
-          const st = buildSupplierStatement(selected.id, orders, returns, selected.name, payments);
+          const st = buildSupplierStatement(selected.id, orders, returns, selected.name, payments, locale);
           const invList = getJumlaSupplierInvoices(selected.name);
           const dateFmt = (v: string) => {
             try {
