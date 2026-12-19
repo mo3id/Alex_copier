@@ -13,6 +13,7 @@ interface Suggestion {
   suppliersCount: number;
   stockValue: number;
   treasuries: Array<{ id: string; name: string; balance: number }>;
+  customers: Array<{ id: string; name: string; balance: number }>;
 }
 
 interface StockItem {
@@ -46,6 +47,7 @@ const EMPTY_SUGGESTION: Suggestion = {
   suppliersCount: 0,
   stockValue: 0,
   treasuries: [],
+  customers: [],
 };
 
 /**
@@ -69,7 +71,10 @@ export default function OpeningBalancesPage() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
-  const [customersTotal, setCustomersTotal] = useState("0");
+  // One row per customer: an opening total leaves every customer card at zero
+  // and the customer ledger can never equal 1100.
+  const [customerLines, setCustomerLines] = useState<Record<string, string>>({});
+  const [customerQuery, setCustomerQuery] = useState("");
   const [suppliersTotal, setSuppliersTotal] = useState("0");
   const [stockRows, setStockRows] = useState<StockItem[]>([]);
   // One cash figure per treasury, not one total: the entry posts a line per
@@ -107,7 +112,14 @@ export default function OpeningBalancesPage() {
         products: Array.isArray(data?.products) ? data.products : [],
         warehouses: Array.isArray(data?.warehouses) ? data.warehouses : [],
       });
-      setCustomersTotal(String(suggested.customersTotal ?? 0));
+      setCustomerLines(
+        Object.fromEntries(
+          (suggested.customers ?? []).map((customer) => [
+            customer.id,
+            String(Math.round(Number(customer.balance ?? 0) * 100) / 100),
+          ]),
+        ),
+      );
       // The shelves come in as quantities, so the stock figure is derived from
       // them and can never be typed to a number the stock report will not show.
       setStockRows(
@@ -160,7 +172,10 @@ export default function OpeningBalancesPage() {
 
   const numbers = useMemo(
     () => ({
-      customers: Number(customersTotal) || 0,
+      customers:
+        Math.round(
+          Object.values(customerLines).reduce((sum, value) => sum + (Number(value) || 0), 0) * 100,
+        ) / 100,
       suppliers: Number(suppliersTotal) || 0,
       stock: stockValue,
       cash:
@@ -168,12 +183,23 @@ export default function OpeningBalancesPage() {
           Object.values(cashLines).reduce((sum, value) => sum + (Number(value) || 0), 0) * 100,
         ) / 100,
     }),
-    [customersTotal, suppliersTotal, stockValue, cashLines],
+    [customerLines, suppliersTotal, stockValue, cashLines],
   );
 
   const debit = numbers.customers + numbers.stock + numbers.cash;
   const difference = Math.round((debit - numbers.suppliers) * 100) / 100;
   const money = (value: number) => formatNumberByLocale(Math.round(value * 100) / 100, locale);
+  const customersTitle = locale === "en" ? "Customers — one line per customer" : "العملاء — عميل لكل سطر";
+  const customersIntro =
+    locale === "en"
+      ? "Each customer's opening balance lands on his own card and his ledger, and the sum goes to 1100 as one entry. Only customers with an outstanding balance are listed; the total is added up, never typed."
+      : "رصيد كل عميل بيتسجل على بطاقته وعلى دفتر العملاء، والمجموع بيتحط على 1100 فى قيد واحد. الجدول بيعرض العملاء اللى عليهم مديونية، والإجمالى بيتجمع لوحده ومش بيتكتب.";
+  const customersHint = locale === "en" ? "Added up from the customer table below" : "بيتجمع من جدول العملاء تحت";
+  const customersEmpty =
+    locale === "en" ? "No customer has an outstanding balance in this company." : "مفيش عميل عليه مديونية فى الشركة دى.";
+  const customersSearch = locale === "en" ? "Filter by name" : "فلترة بالاسم";
+  const customerNameHead = locale === "en" ? "Customer" : "العميل";
+  const customerAmountHead = locale === "en" ? "Opening balance" : "الرصيد الافتتاحى";
   const cashTitle = locale === "en" ? "Cash — one line per treasury" : "النقدية — خزينة لكل سطر";
   const cashIntro =
     locale === "en"
@@ -222,6 +248,9 @@ export default function OpeningBalancesPage() {
           companyId,
           date,
           customersTotal: numbers.customers,
+          customerLines: Object.entries(customerLines)
+            .map(([customerId, value]) => ({ customerId, amount: Number(value) || 0 }))
+            .filter((line) => line.amount !== 0),
           suppliersTotal: numbers.suppliers,
           stockValue: numbers.stock,
           cashTotal: numbers.cash,
@@ -290,7 +319,13 @@ export default function OpeningBalancesPage() {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
-            {field(t("openingBalances.customers"), customersTotal, setCustomersTotal, t("openingBalances.customersHint"))}
+            <div className="block">
+              <span className="mb-1 block text-sm font-medium text-slate-700">{t("openingBalances.customers")}</span>
+              <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
+                {money(numbers.customers)}
+              </div>
+              <span className="mt-1 block text-xs text-slate-500">{customersHint}</span>
+            </div>
             <div className="block">
               <span className="mb-1 block text-sm font-medium text-slate-700">{t("openingBalances.stock")}</span>
               <div className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
@@ -315,6 +350,58 @@ export default function OpeningBalancesPage() {
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
               />
             </label>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="mb-1 text-sm font-semibold text-slate-700">{customersTitle}</div>
+            <p className="mb-3 text-xs text-slate-500">{customersIntro}</p>
+            {(state.suggested?.customers ?? []).length === 0 ? (
+              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{customersEmpty}</div>
+            ) : (
+              <>
+                <input
+                  value={customerQuery}
+                  onChange={(event) => setCustomerQuery(event.target.value)}
+                  placeholder={customersSearch}
+                  className="mb-2 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-sky-500 focus:outline-none sm:w-64"
+                />
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[480px] text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs text-slate-500">
+                        <th className="py-2 text-start font-medium">{customerNameHead}</th>
+                        <th className="py-2 text-start font-medium">{customerAmountHead}</th>
+                        <th className="py-2 text-start font-medium">1100</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(state.suggested?.customers ?? [])
+                        .filter((customer) => customer.name.toLowerCase().includes(customerQuery.trim().toLowerCase()))
+                        .map((customer) => (
+                          <tr key={customer.id} className="border-b border-slate-100">
+                            <td className="py-2 pe-2 text-slate-700">{customer.name}</td>
+                            <td className="py-2 pe-2">
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={customerLines[customer.id] ?? "0"}
+                                onChange={(event) =>
+                                  setCustomerLines((current) => ({ ...current, [customer.id]: event.target.value }))
+                                }
+                                className="w-32 rounded-xl border border-slate-300 px-3 py-1.5 text-sm tabular-nums focus:border-sky-500 focus:outline-none"
+                                aria-label={`${customer.name} — 1100`}
+                              />
+                            </td>
+                            <td className="py-2 text-xs text-slate-500" dir="ltr">
+                              1100
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
