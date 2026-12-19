@@ -29,6 +29,11 @@ export interface CalculatePayrollOptions {
   scope?: unknown;
 }
 
+/** The label an accountant reads on the payroll journal, not a cuid. */
+function payrollRunJournalLabel(month: number, year: number, scopeKey: string): string {
+  return scopeKey === "MONTHLY" ? `شهر ${month}/${year}` : `شهر ${month}/${year} — كشف استثنائي`;
+}
+
 /**
  * Progressive income tax calculator based on configured tax brackets.
  */
@@ -541,6 +546,20 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
           calculatedBy: actorId || null,
         },
       });
+
+      // The sheet just changed, so the accrual it posted has to change with it.
+      // Recalculating used to leave the first amount in the ledger while the
+      // screen showed the new one. postPayrollRunJournal deletes this run's
+      // previous entry by reference and posts the new totals.
+      await postPayrollRunJournal(tx, {
+        id: runId,
+        companyId,
+        date: new Date(),
+        totalGross,
+        totalAdvances,
+        totalLoanInstallments,
+        label: payrollRunJournalLabel(period.month, period.year, scopeKey),
+      });
     } else {
       const createdRun = await tx.payrollRun.create({
         data: {
@@ -598,6 +617,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         totalGross,
         totalAdvances,
         totalLoanInstallments,
+        label: payrollRunJournalLabel(period.month, period.year, scopeKey),
       });
     }
 
