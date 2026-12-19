@@ -23,6 +23,7 @@ import SelectWithAdd from "@/components/SelectWithAdd";
 import { getEgyptDateTimeLocal, formatEgyptDateTime,  formatEgyptDateISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -114,6 +115,13 @@ export default function WorkshopPage() {
 
   // Tabs
   const [activeTab, setActiveTab] = useState<"movements" | "machines">("movements");
+  // The workshop page is readable by roles that may not write to it, so every
+  // write button here follows the matrix: add and edit need `add`/`edit`, and
+  // confirming a receipt is an edit of the movement.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("workshop", "add");
+  const canEdit = canAct("workshop", "edit");
+  const canDelete = canAct("workshop", "delete");
 
   // Movements state
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -501,7 +509,7 @@ export default function WorkshopPage() {
             {t("workshop.movements.title")}
           </h1>
         </div>
-        {activeTab === "movements" && (
+        {activeTab === "movements" && canAdd && (
           <button
             onClick={openAddForm}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
@@ -681,7 +689,7 @@ export default function WorkshopPage() {
                                 {formatEgyptDateTime(m.receivedAt).timeStr}
                               </span>
                             </div>
-                          ) : (
+                          ) : canEdit ? (
                             <button
                               onClick={() => handleConfirmReceipt(m)}
                               className="inline-flex items-center gap-1 rounded-lg bg-green-50 px-2 py-1 text-xs font-medium text-green-700 transition hover:bg-green-100 whitespace-nowrap"
@@ -689,17 +697,19 @@ export default function WorkshopPage() {
                               <CheckCircle2 size={12} />
                               {t("workshop.movements.confirmReceipt")}
                             </button>
-                          )}
+                          ) : null}
                         </td>
                         <td className="px-3 py-2.5 text-sm">
                           <div className="flex gap-1">
+                            {canEdit && (
                             <button
                               onClick={() => openEditForm(m)}
                               className="rounded-lg bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 transition hover:bg-blue-100 whitespace-nowrap"
                             >
                               {t("common.edit")}
                             </button>
-                            <RowAction label={t("common.delete")} icon={<Trash2 size={12} />} onClick={() => handleDelete(m)} tone="danger" />
+                            )}
+                            {canDelete && <RowAction label={t("common.delete")} icon={<Trash2 size={12} />} onClick={() => handleDelete(m)} tone="danger" />}
                           </div>
                         </td>
                       </tr>
