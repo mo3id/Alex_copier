@@ -211,10 +211,6 @@ async function POST__raw(request: Request) {
     if (error instanceof Error && error.message === "INVALID_QUANTITY") {
       return NextResponse.json({ error: "الكمية يجب أن تكون عددًا صحيحًا غير سالب", code: "INVALID_QUANTITY" }, { status: 400 });
     }
-    // TEMP-DIAG
-    try {
-      await prisma.errorReport.create({ data: { code: "WRITE_DIAG", path: "src/app/api/products/route.ts", messageAr: "diag", messageEn: "diag", details: (error instanceof Error ? error.message + "\n" + String(error.stack ?? "").slice(0, 1200) : String(error)) } });
-    } catch {}
     console.error("[products] POST failed:", error);
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }

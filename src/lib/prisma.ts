@@ -54,20 +54,21 @@ const audited = baseClient().$extends({
         const isWrite = ["create", "createMany", "update", "updateMany", "delete", "deleteMany", "upsert"].includes(operation);
         const actor = currentAuditActor();
         if (!isWrite || AUDIT_SKIP.has(model)) return query(args);
+        // Inside an interactive transaction this row could outlive a rollback, and
+        // the log must never claim a change that did not happen. Money paths log
+        // themselves with recordAudit(tx, …) inside the transaction instead; a
+        // missing row is better than a false one.
+        if (currentAuditTx()) return query(args);
         // A money route already logs this entity inside its own transaction.
         if (isExplicitlyAudited(model)) return query(args);
 
         // The row as it stands before the change: the log's "before" side, and
         // for a delete the only copy left once the row is gone.
-        // When the request is inside an interactive transaction, the log row and
-        // the "before" read both go through it: a rollback removes them together.
-        const openTx = currentAuditTx<Record<string, { findFirst?: (a: unknown) => Promise<unknown>; create?: (a: unknown) => Promise<unknown> }>>();
         let before: unknown = null;
         let entityId: string | null = null;
         if (operation === "update" || operation === "delete") {
           try {
-            const source = (openTx ?? baseClient()) as unknown as Record<string, { findFirst?: (a: unknown) => Promise<unknown> }>;
-            const delegate = source[model];
+            const delegate = (baseClient() as unknown as Record<string, { findFirst?: (a: unknown) => Promise<unknown> }>)[model];
             const found = delegate?.findFirst ? await delegate.findFirst({ where: (args as { where?: unknown }).where }) : null;
             if (found) {
               before = found;
@@ -97,8 +98,7 @@ const audited = baseClient().$extends({
           const context = Prisma.getExtensionContext(this) as unknown as {
             auditLog?: { create: (a: unknown) => Promise<unknown> };
           };
-          const writer = (openTx?.auditLog
-            ?? context?.auditLog
+          const writer = (context?.auditLog
             ?? (baseClient() as unknown as { auditLog: { create: (a: unknown) => Promise<unknown> } }).auditLog) as {
             create: (a: unknown) => Promise<unknown>;
           };
