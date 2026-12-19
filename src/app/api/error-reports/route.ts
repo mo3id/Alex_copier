@@ -36,6 +36,10 @@ async function POST__raw(request: Request) {
     const report = await prisma.errorReport.create({
       data: {
         code: payload.code,
+        // A report a user sent from the error dialog is not a server fault and
+        // not a refusal: it keeps its own kind so the inbox can show the three
+        // apart.
+        kind: "USER",
         messageAr: payload.messageAr,
         messageEn: payload.messageEn,
         hintAr: payload.hintAr,
@@ -68,8 +72,13 @@ async function GET__raw(request: Request) {
     if (!actor) return apiError("FORBIDDEN");
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "NEW";
+    const kind = searchParams.get("kind") || "FAULT";
+    const where = {
+      ...(status === "ALL" ? {} : { status }),
+      ...(kind === "ALL" ? {} : { kind }),
+    };
     const reports = await prisma.errorReport.findMany({
-      where: status === "ALL" ? undefined : { status },
+      where,
       orderBy: { createdAt: "desc" },
       take: 200,
     });
@@ -80,5 +89,30 @@ async function GET__raw(request: Request) {
   }
 }
 
+/**
+ * Clearing the inbox is a deliberate act: it removes exactly the records the
+ * person is looking at (status + kind), never a wider sweep than the filter on
+ * screen.
+ */
+async function DELETE__raw(request: Request) {
+  try {
+    const actor = await requireAction("settings", "delete");
+    if (!actor) return apiError("FORBIDDEN");
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status") || "ALL";
+    const kind = searchParams.get("kind") || "ALL";
+    const where = {
+      ...(status === "ALL" ? {} : { status }),
+      ...(kind === "ALL" ? {} : { kind }),
+    };
+    const result = await prisma.errorReport.deleteMany({ where });
+    return NextResponse.json({ deleted: result.count });
+  } catch (error) {
+    console.error("[error-reports:DELETE]", error);
+    return apiError("DELETE_FAILED");
+  }
+}
+
 export const GET = withApiErrors(GET__raw);
+export const DELETE = withApiErrors(DELETE__raw);
 export const POST = withApiErrors(POST__raw);

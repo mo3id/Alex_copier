@@ -263,6 +263,10 @@ model Notification {
 model ErrorReport {
   id         String   @id @default(cuid())
   code       String
+  // FAULT = an error that escaped a route; REFUSAL = a business answer the
+  // route handled on purpose. Kept apart so a guard saying "no" never reads as
+  // a broken server.
+  kind       String   @default("FAULT")
   status     String   @default("NEW")
   messageAr  String
   messageEn  String
@@ -279,6 +283,7 @@ model ErrorReport {
 
   @@index([status, createdAt])
   @@index([code, createdAt])
+  @@index([kind, createdAt])
 }
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
