@@ -196,6 +196,11 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(settlement, { status: 201 });
   } catch (error) {
+    // An AccountingError already says what is missing and what to do about it;
+    // replacing it with "could not add" leaves the user with a dead button.
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: traceError("[settlements:POST] create failed", error) });
   }
 }

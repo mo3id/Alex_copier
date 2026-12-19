@@ -62,6 +62,9 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   // Stock corrections: a manual increase credits this account, a manual decrease
   // debits it, so the inventory account always matches the shelves.
   { code: "5901", name: "تسويات المخزون", accountType: "EXPENSE" },
+  // A cash settlement posts its difference here. Without it the settlement route
+  // refused every new company with a chart seeded from this list.
+  { code: "5900", name: "فروق التسويات النقدية", accountType: "EXPENSE" },
 ];
 
 export interface SeedResult {
