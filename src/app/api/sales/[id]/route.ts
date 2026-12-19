@@ -317,18 +317,6 @@ async function PUT__raw(
           ? ` — عجز مخزون: ${shortfalls.map((s) => `${s.productName} (${s.resultingBalance})`).join("، ")}`
           : "";
 
-      const installmentData = Array.isArray(installments) && installments.length > 0
-        ? {
-            create: installments.map(
-              (inst: { installmentNo: number; amount: number; dueDate: string }) => ({
-                installmentNo: inst.installmentNo,
-                amount: inst.amount,
-                dueDate: new Date(inst.dueDate),
-              })
-            ),
-          }
-        : undefined;
-
       // 6) Compute how the new invoice total is covered (under-account credit is
       // consumed FIRST, then the user-provided upfront cash), and read the new
       // customer's balance fresh since step 4 may have reversed the old customer.
@@ -358,7 +346,6 @@ async function PUT__raw(
           paidAmount: initialPaidAmount,
           creditUsed: creditSplit.creditUsed,
           tradeInTotal: 0,
-          ...(installmentData && { installments: installmentData }),
         },
       });
 
