@@ -511,7 +511,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Server size={18} /> مهام الخلفية والتحديث التلقائي</h2>
-                  <p className="mt-1 text-sm text-slate-600">إيقاف التحديث التلقائي والـ polling يقلل استهلاك السيرفر بشكل كبير. الوضع الافتراضي: متوقفة. شغّلها فقط بعد نقل السيرفر.</p>
+                  <p className="mt-1 text-sm text-slate-600">إيقاف التحديث التلقائي والتحديث الدوري يقلل استهلاك السيرفر بشكل كبير. الوضع الافتراضي: متوقفة. شغّلها فقط بعد نقل السيرفر.</p>
                   {backgroundTasksEnvOverride && <p className="mt-1 text-xs text-amber-700">متغير البيئة BACKGROUND_TASKS_ENABLED مفعّل وقد يتجاوز إعداد الواجهة.</p>}
                 </div>
                 <label className="inline-flex items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm font-medium">

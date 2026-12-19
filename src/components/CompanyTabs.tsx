@@ -57,7 +57,9 @@ export default function CompanyTabs({
     ...(showAll ? [{ id: "", label: allLabel || t("common.all") }] : []),
     ...companies.map((company) => ({
       id: company.id,
-      label: company.nameAr || company.name || company.id,
+      // A company with no name must not surface a raw database id in the tab:
+      // it reads as a broken record and tells the user nothing.
+      label: company.nameAr || company.name || "شركة بدون اسم",
     })),
   ];
 
