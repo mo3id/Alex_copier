@@ -840,6 +840,153 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "«محصّل» في الموقف النقدي بيعد التسويات المعتمدة بس، مش كل وارد خزينة. لو الرقمين مختلفين، ده السبب غالبًا.",
       },
       {
+        id: "report-contracts",
+        category: "التقارير",
+        title: "ربحية العقود — العقد وقيمته والمحصّل والمتبقي",
+        summary:
+          "تقرير ربحية العقود بيجمع كل عقد بقيمته والمحصّل منه والمتبقي، عشان تعرف العقد اللي لسه فيه فلوس والعقد اللي خلص. الأرقام بتيجي من العقود نفسها ومن سندات التحصيل المرتبطة بها.",
+        screens: ["التقارير ← ربحية العقود"],
+        steps: [
+          "افتح «التقارير» واختار «ربحية العقود».",
+          "اختار الشركة — التقرير بيقرا عقود الشركة المختارة بس.",
+          "قارن «المحصّل» في التقرير بمجموع سندات التحصيل اللي على نفس العقد في شاشة العقود.",
+          "اطبع التقرير من زرار الطباعة لو محتاج ورق بنفس أرقام الشاشة.",
+        ],
+        effects: [
+          "القيمة والمحصّل والمتبقي كلهم من العقد وسنداته، مش من حساب خارجي.",
+          "أي سند تحصيل بيتسجل على العقد بيظهر هنا في نفس اليوم.",
+        ],
+        note: "لو المتبقي مش مطابق للي في شاشة العقد، راجع سندات التحصيل الأول قبل ما تعتمد الرقم.",
+      },
+      {
+        id: "report-engineers",
+        category: "التقارير",
+        title: "أداء المهندسين — الشغل والعمولات والمستحق",
+        summary:
+          "تقرير أداء المهندسين بيوريك شغل كل مهندس: العقود والزيارات المسجلة باسمه، وعمولاته، والمستحق له. مصدره العقود وطلبات الصيانة وكشوف المهندسين.",
+        screens: ["التقارير ← أداء المهندسين"],
+        steps: [
+          "افتح «التقارير» واختار «أداء المهندسين».",
+          "اختار الشركة والفترة اللي عايز تحاسب عليها.",
+          "قارن المستحق في التقرير بكشف حساب المهندس نفسه.",
+          "اطبع التقرير كمسند للمراجعة مع كشف الحساب.",
+        ],
+        effects: [
+          "الشغل بيتجمع من العقود وطلبات الصيانة المسجلة باسم المهندس.",
+          "العمولات والمستحق بيتقروا من كشف حساب المهندس، فأي حركة مش مسجلة هناك مش هتظهر.",
+        ],
+      },
+      {
+        id: "report-cash",
+        category: "التقارير",
+        title: "الموقف النقدي — الخزائن وحركتها",
+        summary:
+          "الموقف النقدي بيوريك كل خزينة برصيدها الحالي وحركتها، عشان تقارن النقدية الفعلية بدفاتر الخزينة. بيقرا من الخزائن والسندات مباشرة.",
+        screens: ["التقارير ← الموقف النقدي"],
+        steps: [
+          "افتح «التقارير» واختار «الموقف النقدي».",
+          "اختار الشركة — التقرير بيعرض خزائنها.",
+          "قارن رصيد كل خزينة هنا برصيدها في شاشة الخزينة؛ لازم يطابقوا.",
+          "اطبع التقرير للجرد النقدي.",
+        ],
+        effects: [
+          "الأرصدة بتقرا من الخزائن، والحركة من السندات.",
+          "«محصّل» في التقرير بيعد التسويات المعتمدة بس، مش كل وارد خزينة.",
+        ],
+        note: "لو رصيد التقرير مختلف عن شاشة الخزينة، الفرق غالبًا في سند لسه مش معتمد.",
+      },
+      {
+        id: "report-inspection",
+        category: "التقارير",
+        title: "أجهزة بحاجة للفحص — مين دوره يجي",
+        summary:
+          "تقرير الأجهزة اللي محتاجة فحص بيجمع الأجهزة اللي وصلت ميعاد فحصها، عشان الصيانة تتحرك قبل ما العميل يشتكي.",
+        screens: ["التقارير ← أجهزة بحاجة للفحص"],
+        steps: [
+          "افتح «التقارير» واختار «أجهزة بحاجة للفحص».",
+          "اختار الشركة.",
+          "راجع الأجهزة الظاهرة واعمل طلب صيانة للي محتاج.",
+          "اطبع القائمة وتسليمها للمهندس المسؤول.",
+        ],
+        effects: [
+          "القائمة بتتجمّع من الأجهزة وتواريخ فحصها.",
+          "الجهاز بيفضل في القائمة لحد ما يتعمل له فحص مسجل.",
+        ],
+      },
+      {
+        id: "report-warranties",
+        category: "التقارير",
+        title: "الضمانات القريبة من الانتهاء — قبل ما تقع",
+        summary:
+          "تقرير الضمانات بيوريك الأجهزة اللي ضمانها قرب يخلص، عشان تكلّم العميل قبل الانتهاء وتقترح تجديد أو عقد صيانة.",
+        screens: ["التقارير ← الضمانات القريبة من الانتهاء"],
+        steps: [
+          "افتح «التقارير» واختار «الضمانات القريبة من الانتهاء».",
+          "اختار الشركة.",
+          "رتّب الأجهزة حسب تاريخ الانتهاء وابدأ بالأقرب.",
+          "اطبع القائمة واشتغل عليها مكالمات.",
+        ],
+        effects: [
+          "التواريخ بتقرا من ضمان الجهاز نفسه.",
+          "تجديد الضمان أو عمل عقد صيانة بيشيل الجهاز من القائمة.",
+        ],
+      },
+      {
+        id: "report-satisfaction",
+        category: "التقارير",
+        title: "رضا العملاء — الشكاوى والتقييم",
+        summary:
+          "تقرير رضا العملاء بيجمع تقييمات العملاء وشكاواهم عشان تعرف العميل اللي زعلان قبل ما يسيبك. مصدره بيانات رضا العملاء المسجلة على العميل والزيارات.",
+        screens: ["التقارير ← رضا العملاء"],
+        steps: [
+          "افتح «التقارير» واختار «رضا العملاء».",
+          "اختار الشركة والفترة.",
+          "راجع التقييمات المنخفضة وابدأ بيها.",
+          "اطبع التقرير لاجتماع المبيعات.",
+        ],
+        effects: [
+          "التقرير بيقرا التقييمات المسجلة بس؛ اللي مش متسجل مش هيبان.",
+          "كل تقييم مرتبط بالعميل، فتقدر تفتح ملفه وتشوف تاريخه.",
+        ],
+      },
+      {
+        id: "report-investors",
+        category: "التقارير",
+        title: "توزيع الأرباح — نصيب كل مستثمر",
+        summary:
+          "تقرير توزيع الأرباح بيوريك نصيب كل مستثمر من الأرباح الموزعة، ومصدره بيانات المستثمرين والتوزيعات المسجلة.",
+        screens: ["التقارير ← توزيع الأرباح"],
+        steps: [
+          "افتح «التقارير» واختار «توزيع الأرباح».",
+          "اختار الشركة.",
+          "قارن نصيب كل مستثمر بالتوزيعات المسجلة في شاشة المستثمرين.",
+          "اطبع التقرير واعتمده قبل الصرف.",
+        ],
+        effects: [
+          "النسب والتوزيعات بتقرا من شاشة المستثمرين.",
+          "أي توزيع بيتسجل هناك بيظهر في التقرير.",
+        ],
+      },
+      {
+        id: "report-negative-stock",
+        category: "التقارير",
+        title: "الأرصدة السالبة للمخزون — صنف اتباع قبل ما يتسجل",
+        summary:
+          "تقرير الأرصدة السالبة بيوريك الأصناف اللي رصيدها نزل تحت الصفر، يعني اتباعت قبل ما تتسجل في المخزن. ده مش رصيد حقيقي، ده فرق تسجيل لازم يتصلح.",
+        screens: ["التقارير ← الأرصدة السالبة للمخزون"],
+        steps: [
+          "افتح «التقارير» واختار «الأرصدة السالبة للمخزون».",
+          "اختار الشركة.",
+          "لكل صنف سالب، دوّر على الحركة الناقصة (فاتورة شراء أو تحويل مخزن).",
+          "سجّل الحركة وارجع للتقرير للتأكد إن الصنف خرج من القائمة.",
+        ],
+        effects: [
+          "التقرير بيقرا حركات المخزن لكل صنف.",
+          "لو الصنف مالوش سعر شراء مسجل، بيظهر بـ 0 جنيه.",
+        ],
+        note: "الرصيد السالب مش رصيد فعلي — هو دليل على حركة مخزن ناقصة، والتصحيح بيتم بتسجيل الحركة مش بتعديل الرقم.",
+      },
+      {
         id: "settings",
         category: "الإعدادات",
         title: "الإعدادات — الضريبة والصلاحيات والنظام",
@@ -2423,6 +2570,145 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Printing and export take the same figures that are on screen.",
         ],
         note: "Collected in the cash position counts approved settlements only, not every treasury receipt. When the two figures differ, that is usually why.",
+      },
+      {
+        id: "report-contracts",
+        category: "Reports",
+        title: "Contract profitability — value, collected and remaining",
+        summary: "The contract report puts each contract beside its value, what has been collected and what is still outstanding, so you can see which contracts still carry money. The figures come from the contracts and their collection vouchers.",
+        screens: ["Reports → Contract profitability"],
+        steps: [
+          "Open Reports and choose Contract profitability.",
+          "Choose the company; the report reads that company's contracts only.",
+          "Compare 'collected' with the collection vouchers on the same contract on the contracts screen.",
+          "Print it when you need paper with the same figures as the screen.",
+        ],
+        effects: [
+          "Value, collected and remaining all come from the contract and its vouchers.",
+          "A collection voucher shows here the day it is recorded.",
+        ],
+        note: "When the remaining figure disagrees with the contract screen, check the collection vouchers first.",
+      },
+      {
+        id: "report-engineers",
+        category: "Reports",
+        title: "Engineer performance — work, commission and dues",
+        summary: "The engineer report shows each engineer's work: the contracts and visits recorded under their name, their commission and what is owed. It reads the contracts, service requests and engineer statements.",
+        screens: ["Reports → Engineer performance"],
+        steps: [
+          "Open Reports and choose Engineer performance.",
+          "Choose the company and the period you are settling.",
+          "Compare the dues here with the engineer's own statement.",
+          "Print it as the paper that goes with the statement.",
+        ],
+        effects: [
+          "Work is gathered from contracts and service requests recorded under the engineer.",
+          "Commission and dues are read from the engineer statement, so a movement missing there will not appear.",
+        ],
+      },
+      {
+        id: "report-cash",
+        category: "Reports",
+        title: "Cash position — the boxes and their movement",
+        summary: "The cash position shows every treasury box with its current balance and movement, so you can compare the actual cash with the books. It reads the boxes and their vouchers directly.",
+        screens: ["Reports → Cash position"],
+        steps: [
+          "Open Reports and choose Cash position.",
+          "Choose the company; the report lists its boxes.",
+          "Compare each box's balance here with the treasury screen; they must match.",
+          "Print it for the cash count.",
+        ],
+        effects: [
+          "Balances come from the boxes, movement from the vouchers.",
+          "'Collected' counts approved settlements only, not every treasury receipt.",
+        ],
+        note: "When the report balance differs from the treasury screen, the difference is usually a voucher that is not approved yet.",
+      },
+      {
+        id: "report-inspection",
+        category: "Reports",
+        title: "Machines needing inspection — whose turn it is",
+        summary: "This report gathers the machines whose inspection date has come, so maintenance moves before the customer complains.",
+        screens: ["Reports → Machines needing inspection"],
+        steps: [
+          "Open Reports and choose Machines needing inspection.",
+          "Choose the company.",
+          "Review the machines listed and raise a service request for the ones that need one.",
+          "Print the list and hand it to the responsible engineer.",
+        ],
+        effects: [
+          "The list is built from the machines and their inspection dates.",
+          "A machine stays on the list until an inspection is recorded for it.",
+        ],
+      },
+      {
+        id: "report-warranties",
+        category: "Reports",
+        title: "Expiring warranties — before they lapse",
+        summary: "The warranty report shows the machines whose warranty is about to end, so you can call the customer before it does and offer a renewal or a maintenance contract.",
+        screens: ["Reports → Expiring warranties"],
+        steps: [
+          "Open Reports and choose Expiring warranties.",
+          "Choose the company.",
+          "Sort by end date and start with the nearest.",
+          "Print the list and work it as calls.",
+        ],
+        effects: [
+          "The dates come from the machine's own warranty.",
+          "A renewal or a maintenance contract takes the machine off the list.",
+        ],
+      },
+      {
+        id: "report-satisfaction",
+        category: "Reports",
+        title: "Customer satisfaction — complaints and ratings",
+        summary: "The satisfaction report gathers customer ratings and complaints so you see an unhappy customer before they leave. It reads the satisfaction data recorded on customers and visits.",
+        screens: ["Reports → Customer satisfaction"],
+        steps: [
+          "Open Reports and choose Customer satisfaction.",
+          "Choose the company and the period.",
+          "Start with the low ratings.",
+          "Print it for the sales meeting.",
+        ],
+        effects: [
+          "The report reads recorded ratings only; what was never recorded does not appear.",
+          "Every rating is tied to a customer, so you can open the file and read their history.",
+        ],
+      },
+      {
+        id: "report-investors",
+        category: "Reports",
+        title: "Profit distribution — each investor's share",
+        summary: "The distribution report shows each investor's share of distributed profit, read from the investors screen and the recorded distributions.",
+        screens: ["Reports → Profit distribution"],
+        steps: [
+          "Open Reports and choose Profit distribution.",
+          "Choose the company.",
+          "Compare each investor's share with the distributions recorded on the investors screen.",
+          "Print it and approve it before paying.",
+        ],
+        effects: [
+          "Shares and distributions are read from the investors screen.",
+          "A distribution recorded there appears in the report.",
+        ],
+      },
+      {
+        id: "report-negative-stock",
+        category: "Reports",
+        title: "Negative stock — sold before it was recorded",
+        summary: "The negative stock report shows items whose balance went below zero: sold before they were recorded into the store. That is not real stock, it is a recording gap to fix.",
+        screens: ["Reports → Negative stock"],
+        steps: [
+          "Open Reports and choose Negative stock.",
+          "Choose the company.",
+          "For each negative item, find the missing movement (a purchase invoice or a store transfer).",
+          "Record it and come back to the report to confirm the item left the list.",
+        ],
+        effects: [
+          "The report reads the store movements of each item.",
+          "An item with no purchase price recorded shows at 0 EGP.",
+        ],
+        note: "A negative balance is not real stock; it points at a missing movement, and the fix is recording that movement, not editing the number.",
       },
       {
         id: "settings",

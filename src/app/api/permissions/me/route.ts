@@ -2,7 +2,7 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { requireAuthWithPermissions, requireAuth } from "@/lib/auth-helpers";
 import { getPermissionStamp } from "@/lib/permissions-server";
-import { ALL_PAGES, isIrreducibleRole } from "@/lib/permissions";
+import { ALL_PAGES, isIrreducibleRole, isRolesAdminRole } from "@/lib/permissions";
 import { ACTION_KEYS } from "@/lib/rbac-catalog";
 
 /**
@@ -33,9 +33,19 @@ async function GET__raw() {
     return NextResponse.json(
       {
         role: { key: user.permissions.roleKey, isSystem: user.permissions.isSystem },
-        pages: isIrreducibleRole(user.permissions.roleKey)
-          ? ALL_PAGES
-          : [...user.permissions.pages],
+        // ALL_PAGES leaves the change log out on purpose, so the three roles
+        // that run the RBAC screens have to add it back: the sidebar and the
+        // route guard both allow them the log, and this payload is what they
+        // read, so it must not under-report.
+        pages: (() => {
+          const base = isIrreducibleRole(user.permissions.roleKey)
+            ? [...ALL_PAGES]
+            : [...user.permissions.pages];
+          if (isRolesAdminRole(user.permissions.roleKey) && !base.includes("auditLog")) {
+            base.push("auditLog");
+          }
+          return base;
+        })(),
         actions: isIrreducibleRole(user.permissions.roleKey)
           ? ALL_PAGES.flatMap((p) => ACTION_KEYS.map((a) => `${p}:${a}`))
           : [...user.permissions.actions],
