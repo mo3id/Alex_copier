@@ -133,7 +133,6 @@ async function POST__raw(
         companyId: true,
         isActive: true,
         investedAmount: true,
-        ownershipPct: true,
         monthlyProfit: true,
         createdAt: true,
       },

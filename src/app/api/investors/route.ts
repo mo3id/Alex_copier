@@ -1,5 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
-import { zeroOwnershipWarning } from "@/lib/investor-warnings";
+import { zeroMonthlyProfitWarning } from "@/lib/investor-warnings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
@@ -103,34 +103,12 @@ async function POST__raw(request: Request) {
       return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
-    // ownershipPct optional; if present must be a valid non-negative number
-    let ownershipPct: number | null = null;
-    if (body.ownershipPct !== undefined && body.ownershipPct !== null && String(body.ownershipPct).trim() !== "") {
-      ownershipPct = num(body.ownershipPct, NaN);
-      if (!Number.isFinite(ownershipPct) || ownershipPct < 0 || ownershipPct > 100) {
-        return NextResponse.json({ error: "نسبة الملكية يجب أن تكون بين 0 و 100", code: "INVALID_OWNERSHIP" }, { status: 400 });
-      }
-      if (ownershipPct > 0) {
-        const existingSum = await prisma.investor.aggregate({
-          where: { companyId, isActive: true },
-          _sum: { ownershipPct: true },
-        });
-        const nextTotal = Number(((existingSum._sum.ownershipPct ?? 0) + ownershipPct).toFixed(4));
-        if (nextTotal > 100) {
-          return NextResponse.json(
-            { error: `مجموع نسب الملكية في الشركة (${nextTotal}%) يتجاوز 100%`, code: "OWNERSHIP_EXCEEDS_100" },
-            { status: 400 },
-          );
-        }
-      }
-    }
-
     // NOTE: email intentionally NOT accepted/used (requirement: no email).
     const investedAmount = Math.max(0, num(body.investedAmount, 0));
+    // Profit sharing is agreed as a monthly amount per investor (no ownership
+    // percentage). Zero is allowed — capital-only investor — and answered with a
+    // warning instead of an error, because the record itself is valid.
     const monthlyProfit = Math.max(0, num(body.monthlyProfit, 0));
-    if (monthlyProfit > 0 && !(ownershipPct && ownershipPct > 0)) {
-      return NextResponse.json({ error: "لازم تحدد نسبة ملكية أكبر من صفر لاحتساب الأرباح الشهرية", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
-    }
     const investor = await auditTransaction(async (tx) => {
       const created = await tx.investor.create({
         data: {
@@ -138,7 +116,6 @@ async function POST__raw(request: Request) {
           phone: body.phone != null && String(body.phone).trim() !== "" ? String(body.phone).trim() : null,
           companyId,
           investedAmount,
-          ownershipPct,
           monthlyProfit,
         },
         include: { distributions: true, company: { select: { id: true, name: true, nameAr: true } } },
@@ -164,7 +141,7 @@ async function POST__raw(request: Request) {
       }
       return created;
     });
-    const warnings = ownershipPct === 0 ? [zeroOwnershipWarning()] : [];
+    const warnings = monthlyProfit <= 0 ? [zeroMonthlyProfitWarning()] : [];
     return NextResponse.json(warnings.length ? { ...investor, warnings } : investor, { status: 201 });
   } catch (error) {
     console.error("[investors] POST failed:", error);

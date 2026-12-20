@@ -1300,7 +1300,9 @@
     "period": "الفترة",
     "allPeriods": "كل الفترات",
     "printDate": "تاريخ الطباعة",
-    "allCompanies": "كل الشركات"
+    "allCompanies": "كل الشركات",
+    "monthlyProfitTotal": "إجمالي الأرباح الشهرية",
+    "noMonthlyProfitToDistribute": "مفيش مستثمر نشط في الشركة له ربح شهري أكبر من صفر، فمفيش حصة تتوزع. حدد الربح الشهري للمستثمرين الأول."
   },
   "users": {
     "title": "المستخدمون"
@@ -4359,7 +4361,14 @@
     "theRun": "الكشف",
     "retry_2": "إعادة المحاولة",
     "save_2": "حفظ",
-    "listSeparator": "، "
+    "listSeparator": "، ",
+    "monthEntitlement": "استحقاق الشهر",
+    "monthPaid": "المصروف له هذا الشهر",
+    "monthRemaining": "الباقي له هذا الشهر",
+    "afterThisPayment": "الباقي بعد هذا الصرف",
+    "paymentAboveMonthRemaining": "المبلغ أكبر من إجمالي المستحق بمقدار {p1}. الزيادة بتتحول لدفعة مقدمة على الشهور الجاية — راجع قبل الحفظ.",
+    "monthCarriedOver": "المتبقي من شهور سابقة",
+    "monthTotalDue": "إجمالي المستحق"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",
@@ -4451,7 +4460,11 @@
     "docInvestorPayment": "دفعة مصروفة",
     "docCapitalIn": "إيداع رأس مال",
     "sumBilled": "إجمالي الفواتير (مدين)",
-    "sumCollected": "إجمالي المسدد (دائن)"
+    "sumCollected": "إجمالي المسدد (دائن)",
+    "monthEntitlementLabel": "استحقاق الشهر",
+    "monthRemainingLabel": "الباقي له هذا الشهر",
+    "monthCarriedLabel": "المتبقي من شهور سابقة",
+    "monthTotalDueLabel": "إجمالي المستحق"
   },
   "shell": {
     "appTitle": "اليكس كوبير - نظام ERP",

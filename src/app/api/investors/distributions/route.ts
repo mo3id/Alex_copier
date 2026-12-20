@@ -117,42 +117,50 @@ async function POST__raw(request: Request) {
       where: { isActive: true, companyId },
     });
 
-    // ownershipPct is optional; investors without a recorded % get nothing.
-    const totalOwnership = investors.reduce((sum, inv) => sum + (inv.ownershipPct ?? 0), 0);
+    // Profit is split by each investor's agreed monthly profit (the amount the
+    // owner agreed to take each month), never by an ownership percentage. An
+    // investor with no agreed monthly profit takes no share, and when nobody in
+    // the company has one there is nothing to split.
+    const totalMonthlyProfit = round2(
+      investors.reduce((sum, inv) => sum + Math.max(0, Number(inv.monthlyProfit) || 0), 0),
+    );
 
-    if (totalOwnership === 0) {
-      return NextResponse.json(
-        { error: "لا يوجد مستثمرون نشطون في هذه الشركة لهم نسبة ملكية", code: "NO_ACTIVE_INVESTORS" },
-        { status: 400 }
-      );
-    }
-    if (totalOwnership > 100.0001) {
+    if (totalMonthlyProfit <= 0) {
       return NextResponse.json(
         {
-          error: `مجموع نسب ملكية المستثمرين النشطين ${totalOwnership.toLocaleString("ar-EG")}% وأكبر من 100%. صحّح النسب قبل التوزيع.`,
-          code: "OWNERSHIP_EXCEEDS_100",
-          totalOwnership,
+          error: "مفيش مستثمر نشط في الشركة دي له ربح شهري أكبر من صفر. حدد الربح الشهري للمستثمرين قبل توزيع الأرباح.",
+          code: "NO_MONTHLY_PROFIT",
         },
         { status: 400 }
       );
     }
 
-    // Each investor takes exactly their ownership percentage of the profit,
-    // not a share of whatever percentage happens to be recorded. With less than
-    // 100% owned the remainder stays undistributed and is reported, rather than
-    // silently handed to the recorded investors.
-    const shares = investors.map((investor) => ({
-      investorId: investor.id,
-      amount: round2((totalProfit * (investor.ownershipPct ?? 0)) / 100),
-    }));
+    const shares = investors
+      .map((investor) => ({
+        investorId: investor.id,
+        amount: round2(
+          (totalProfit * Math.max(0, Number(investor.monthlyProfit) || 0)) / totalMonthlyProfit,
+        ),
+      }))
+      .filter((share) => share.amount > 0);
+
+    if (shares.length === 0) {
+      return NextResponse.json(
+        {
+          error: "إجمالي الربح صغير جدًا على نسب الأرباح الشهرية المسجلة، فمفيش حصة تستحق لأي مستثمر.",
+          code: "NO_ALLOCATABLE_SHARE",
+        },
+        { status: 400 }
+      );
+    }
+
     const allocated = round2(shares.reduce((sum, share) => sum + share.amount, 0));
     const roundingDifference = round2(totalProfit - allocated);
-    const fullyOwned = Math.abs(totalOwnership - 100) < 0.0001;
-    if (fullyOwned && roundingDifference !== 0 && shares.length > 0) {
+    if (roundingDifference !== 0) {
       // A few piastres of rounding belong to the last investor, not to nobody.
       shares[shares.length - 1].amount = round2(shares[shares.length - 1].amount + roundingDifference);
     }
-    const unallocatedProfit = fullyOwned ? 0 : round2(totalProfit - allocated);
+    const unallocatedProfit = 0;
 
     const cycle = await prisma.investorDistributionCycle.create({
       data: {
@@ -171,7 +179,7 @@ async function POST__raw(request: Request) {
       },
     });
 
-    return NextResponse.json({ ...cycle, unallocatedProfit }, { status: 201 });
+    return NextResponse.json({ ...cycle, unallocatedProfit, totalMonthlyProfit }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });
   }

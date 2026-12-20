@@ -1307,7 +1307,9 @@
     "period": "Period",
     "allPeriods": "All periods",
     "printDate": "Printed on",
-    "allCompanies": "All companies"
+    "allCompanies": "All companies",
+    "monthlyProfitTotal": "Total monthly profit",
+    "noMonthlyProfitToDistribute": "No active investor in this company has a monthly profit above zero, so there is nothing to split. Set the monthly profit first."
   },
   "users": {
     "title": "Users"
@@ -4359,7 +4361,14 @@
     "theRun": "The run",
     "retry_2": "Retry",
     "save_2": "Save",
-    "listSeparator": ", "
+    "listSeparator": ", ",
+    "monthEntitlement": "This month's entitlement",
+    "monthPaid": "Paid this month",
+    "monthRemaining": "Left for this month",
+    "afterThisPayment": "Left after this payment",
+    "paymentAboveMonthRemaining": "The amount is above the total owed by {p1}. The excess becomes an advance on coming months — check before saving.",
+    "monthCarriedOver": "Carried over from earlier months",
+    "monthTotalDue": "Total owed"
   },
   "guides": {
     "contentsNav": "Guides contents",
@@ -4451,7 +4460,11 @@
     "docInvestorPayment": "Payment made",
     "docCapitalIn": "Capital deposit",
     "sumBilled": "Total billed (debit)",
-    "sumCollected": "Total collected (credit)"
+    "sumCollected": "Total collected (credit)",
+    "monthEntitlementLabel": "This month's entitlement",
+    "monthRemainingLabel": "Left for this month",
+    "monthCarriedLabel": "Carried over",
+    "monthTotalDueLabel": "Total owed"
   },
   "shell": {
     "appTitle": "Alex Copier - ERP System",

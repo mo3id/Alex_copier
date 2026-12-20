@@ -16,7 +16,6 @@ import {
   X,
   Users,
   UserCheck,
-  Percent,
   Wallet,
   TrendingUp,
   Eye,
@@ -91,7 +90,6 @@ interface Investor {
   companyId?: string | null;
   company?: { id: string; name: string; nameAr?: string | null } | null;
   investedAmount: number;
-  ownershipPct: number | null;
   monthlyProfit: number;
   isActive: boolean;
   createdAt: string;
@@ -109,7 +107,6 @@ const emptyForm = {
   phone: "",
   companyId: "",
   investedAmount: "",
-  ownershipPct: "",
   monthlyProfit: "",
   isActive: true,
   postCapitalReceipt: true,
@@ -226,7 +223,6 @@ export default function InvestorsPage() {
       phone: investor.phone || "",
       companyId: investor.companyId || "",
       investedAmount: String(investor.investedAmount ?? 0),
-      ownershipPct: investor.ownershipPct == null ? "" : String(investor.ownershipPct),
       monthlyProfit: String(investor.monthlyProfit ?? 0),
       isActive: investor.isActive,
       postCapitalReceipt: true,
@@ -409,14 +405,12 @@ export default function InvestorsPage() {
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const stats = useMemo(() => {
-    const ownership = investors.reduce((sum, i) => sum + (i.ownershipPct ?? 0), 0);
     const totalInvested = investors.reduce((sum, i) => sum + (i.investedAmount || 0), 0);
     const totalMonthlyProfit = investors.reduce((sum, i) => sum + (i.monthlyProfit || 0), 0);
     const totalProfitDue = investors.reduce((sum, i) => sum + (i.profitBalance ?? 0), 0);
     return {
       total: investors.length,
       active: investors.filter((i) => i.isActive).length,
-      ownership,
       totalInvested,
       totalMonthlyProfit,
       totalProfitDue,
@@ -439,7 +433,6 @@ export default function InvestorsPage() {
       t("customers.phone"),
       t("investors.company"),
       t("investors.investedAmount"),
-      `${t("investors.ownershipPct")} %`,
       t("investors.monthlyProfit"),
       t("ui.totalProfits"),
       t("ui.totalPaid"),
@@ -450,7 +443,6 @@ export default function InvestorsPage() {
       i.phone || "",
       companyName(i.companyId) || i.company?.nameAr || i.company?.name || "",
       i.investedAmount == null ? "" : String(i.investedAmount),
-      i.ownershipPct == null ? "" : String(i.ownershipPct),
       i.monthlyProfit == null ? "" : String(i.monthlyProfit),
       i.totalProfits == null ? "" : String(i.totalProfits),
       i.totalPaid == null ? "" : String(i.totalPaid),
@@ -485,7 +477,6 @@ export default function InvestorsPage() {
         phone: form.phone || null,
         companyId: form.companyId,
         investedAmount: form.investedAmount ? parseFloat(form.investedAmount) : 0,
-        ownershipPct: form.ownershipPct.trim() !== "" ? parseFloat(form.ownershipPct) : null,
         monthlyProfit: form.monthlyProfit.trim() !== "" ? parseFloat(form.monthlyProfit) : 0,
         ...(editingInvestor ? { isActive: form.isActive } : {}),
         postCapitalReceipt: form.postCapitalReceipt,
@@ -612,7 +603,6 @@ export default function InvestorsPage() {
           stats={[
             { label: t("investors.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "sky" },
             { label: t("investors.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <UserCheck size={18} />, tone: "green" },
-            { label: t("investors.stats.ownership"), value: `${stats.ownership.toLocaleString("ar-EG")}%`, icon: <Percent size={18} />, tone: "purple" },
             { label: t("investors.totalInvested"), value: t("ui.p1Egp", { p1: money(stats.totalInvested) }), icon: <Wallet size={18} />, tone: "amber" },
             { label: t("investors.totalMonthlyProfit"), value: t("ui.p1Egp", { p1: money(stats.totalMonthlyProfit) }), icon: <TrendingUp size={18} />, tone: "green" },
             { label: t("ui.netProfitsDueToThe"), value: t("ui.p1Egp", { p1: money(stats.totalProfitDue) }), icon: <Receipt size={18} />, tone: "amber" },
@@ -689,29 +679,6 @@ export default function InvestorsPage() {
                 />
                 <span>{t("ui.recordAReceiptVoucherFor")}</span>
               </label>
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">
-                {t("investors.ownershipPct")} <span className="text-xs text-slate-400">({t("common.optional")})</span>
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder={t("investors.ownershipPct") + " %"}
-                value={form.ownershipPct}
-                onChange={(e) => setField("ownershipPct", e.target.value)}
-                className={inp}
-                aria-invalid={form.ownershipPct.trim() !== "" && Number(form.ownershipPct) === 0 ? true : undefined}
-                aria-describedby={form.ownershipPct.trim() !== "" && Number(form.ownershipPct) === 0 ? "investor-zero-warning" : undefined}
-              />
-              {/* The guide promises this warning, so the form has to say it before
-                  the accountant presses save, not only in a confirm afterwards. */}
-              {form.ownershipPct.trim() !== "" && Number(form.ownershipPct) === 0 && (
-                <p id="investor-zero-warning" role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs leading-5 text-amber-900">
-                  {t("ui.a0ShareMeansThis")}
-                </p>
-              )}
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <label className="block text-sm font-medium text-slate-700">
@@ -811,12 +778,6 @@ export default function InvestorsPage() {
                 <div>
                   <span className="text-xs text-slate-500">{t("investors.investedAmount")}</span>
                   <div className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: money(viewingInvestor.investedAmount) })}</div>
-                </div>
-                <div>
-                  <span className="text-xs text-slate-500">{t("investors.ownershipPct")}</span>
-                  <div className="font-semibold text-slate-800">
-                    {viewingInvestor.ownershipPct == null ? "—" : `${viewingInvestor.ownershipPct}%`}
-                  </div>
                 </div>
                 <div>
                   <span className="text-xs text-slate-500">{t("investors.monthlyProfit")}</span>
@@ -1088,7 +1049,6 @@ export default function InvestorsPage() {
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.company")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.investedAmount")}</th>
-                    <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.ownershipPct")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("investors.monthlyProfit")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.totalProfits")}</th>
                     <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.paid_8")}</th>
@@ -1112,9 +1072,6 @@ export default function InvestorsPage() {
                         {companyName(investor.companyId) || investor.company?.nameAr || investor.company?.name || "—"}
                       </td>
                       <td className="px-4 py-3 text-sm font-medium">{t("ui.p1Egp_2", { p1: money(investor.investedAmount) })}</td>
-                      <td className="px-4 py-3 text-sm">
-                        {investor.ownershipPct == null ? "—" : `${investor.ownershipPct}%`}
-                      </td>
                       <td className="px-4 py-3 text-sm font-medium text-slate-700">{t("ui.p1Egp_2", { p1: money(investor.monthlyProfit) })}</td>
                       <td className="px-4 py-3 text-sm font-semibold text-blue-700">{t("ui.p1Egp_2", { p1: money(totalProfits) })}</td>
                       <td className="px-4 py-3 text-sm font-semibold text-emerald-700">{t("ui.p1Egp_2", { p1: money(totalPaid) })}</td>

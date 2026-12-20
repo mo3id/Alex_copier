@@ -1,5 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
-import { zeroOwnershipWarning } from "@/lib/investor-warnings";
+import { zeroMonthlyProfitWarning } from "@/lib/investor-warnings";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
@@ -118,18 +118,6 @@ async function PUT__raw(
     if (body.investedAmount !== undefined) data.investedAmount = Math.max(0, num(body.investedAmount, 0));
     if (body.monthlyProfit !== undefined) data.monthlyProfit = Math.max(0, num(body.monthlyProfit, 0));
 
-    if (body.ownershipPct !== undefined) {
-      if (body.ownershipPct === null || String(body.ownershipPct).trim() === "") {
-        data.ownershipPct = null; // optional
-      } else {
-        const pct = num(body.ownershipPct, NaN);
-        if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
-          return NextResponse.json({ error: "نسبة الملكية يجب أن تكون بين 0 و 100", code: "INVALID_OWNERSHIP" }, { status: 400 });
-        }
-        data.ownershipPct = pct;
-      }
-    }
-
     if (body.companyId !== undefined) {
       const companyId = body.companyId != null ? String(body.companyId) : "";
       if (!companyId) {
@@ -144,7 +132,7 @@ async function PUT__raw(
 
     const currentInvestor = await prisma.investor.findUnique({
       where: { id },
-      select: { id: true, name: true, companyId: true, investedAmount: true, monthlyProfit: true, ownershipPct: true },
+      select: { id: true, name: true, companyId: true, investedAmount: true, monthlyProfit: true },
     });
     if (!currentInvestor) return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
     if (!canActInTreasuryCompany(actor as CompanyScopedActor, currentInvestor.companyId)) {
@@ -162,28 +150,8 @@ async function PUT__raw(
         );
       }
     }
-    const checkOwnership = data.ownershipPct !== undefined ? data.ownershipPct : currentInvestor.ownershipPct;
-    if (typeof checkOwnership === "number" && checkOwnership > 0) {
-      const targetCompanyId = String(data.companyId ?? currentInvestor.companyId);
-      const existingSum = await prisma.investor.aggregate({
-        where: { companyId: targetCompanyId, isActive: true, id: { not: id } },
-        _sum: { ownershipPct: true },
-      });
-      const nextTotal = Number(((existingSum._sum.ownershipPct ?? 0) + checkOwnership).toFixed(4));
-      if (nextTotal > 100) {
-        return NextResponse.json(
-          { error: `مجموع نسب الملكية في الشركة (${nextTotal}%) يتجاوز 100%`, code: "OWNERSHIP_EXCEEDS_100" },
-          { status: 400 },
-        );
-      }
-    }
     if (typeof data.companyId === "string" && !canActInTreasuryCompany(actor as CompanyScopedActor, data.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
-    }
-    const effectiveMonthlyProfit = Number(data.monthlyProfit ?? currentInvestor.monthlyProfit);
-    const effectiveOwnership = data.ownershipPct !== undefined ? data.ownershipPct : currentInvestor.ownershipPct;
-    if (effectiveMonthlyProfit > 0 && !(typeof effectiveOwnership === "number" && effectiveOwnership > 0)) {
-      return NextResponse.json({ error: "لازم تحدد نسبة ملكية أكبر من صفر لاحتساب الأرباح الشهرية", code: "OWNERSHIP_REQUIRED_FOR_PROFIT" }, { status: 400 });
     }
     if (body.investedAmount !== undefined) {
       const nextCapital = num(body.investedAmount, NaN);
@@ -226,7 +194,7 @@ async function PUT__raw(
       });
     });
 
-    const warnings = investor.ownershipPct === 0 ? [zeroOwnershipWarning()] : [];
+    const warnings = Number(investor.monthlyProfit ?? 0) <= 0 ? [zeroMonthlyProfitWarning()] : [];
     return NextResponse.json(warnings.length ? { ...investor, warnings } : investor);
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {

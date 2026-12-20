@@ -632,7 +632,9 @@ model Investor {
   companyId      String?
   // Total amount this investor put in (رأس المال / المبلغ المدفوع).
   investedAmount Float    @default(0)
-  // Share percentage. Optional — an investor need not have a recorded %.
+  // Legacy ownership percentage. No longer read or written by the app: profit
+  // sharing is agreed as monthlyProfit per investor. The column is kept so
+  // existing data is not dropped.
   ownershipPct   Float?
   // Expected monthly profit for this investor (الربح الشهري).
   monthlyProfit  Float    @default(0)

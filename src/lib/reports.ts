@@ -419,7 +419,7 @@ export interface InvestorDistributionRow {
   id: string;
   cycleDate: string;
   totalProfit: number;
-  distributions: Array<{ investor: string; ownershipPct: number; amount: number }>;
+  distributions: Array<{ investor: string; monthlyProfit: number; amount: number }>;
 }
 
 export async function loadInvestorDistribution(companyId?: string | null): Promise<InvestorDistributionRow[]> {
@@ -432,7 +432,7 @@ export async function loadInvestorDistribution(companyId?: string | null): Promi
       distributions: {
         select: {
           amount: true,
-          investor: { select: { name: true, ownershipPct: true } },
+          investor: { select: { name: true, monthlyProfit: true } },
         },
       },
     },
@@ -445,7 +445,7 @@ export async function loadInvestorDistribution(companyId?: string | null): Promi
     totalProfit: cycle.totalProfit,
     distributions: cycle.distributions.map((distribution) => ({
       investor: distribution.investor.name,
-      ownershipPct: distribution.investor.ownershipPct ?? 0,
+      monthlyProfit: distribution.investor.monthlyProfit ?? 0,
       amount: distribution.amount,
     })),
   }));

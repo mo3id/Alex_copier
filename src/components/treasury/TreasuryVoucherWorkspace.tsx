@@ -30,6 +30,7 @@ import { pickDefaultCompanyId } from "@/lib/default-company";
 import { notifyDataChanged } from "@/lib/data-events";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/format";
+import InvestorMonthNotice from "@/components/treasury/InvestorMonthNotice";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
@@ -1178,7 +1179,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   { key: "name", label: t("ui.investorName"), required: true, colSpan: 2 },
                   { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
                   { key: "investedAmount", label: t("ui.investmentAmount"), type: "number", placeholder: "0", colSpan: 1 },
-                  { key: "ownershipPct", label: t("ui.ownershipShare"), type: "number", placeholder: "0", colSpan: 1 },
                   { key: "monthlyProfit", label: t("ui.monthlyProfit"), type: "number", placeholder: "0", colSpan: 1 },
                 ]}
                 quickAddDefaults={{ companyId: formCompanyId }}
@@ -1308,6 +1308,14 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 </div>
               ) : null}
             </div>
+          )}
+
+          {formPartyType === "INVESTOR" && activePartyBalance?.monthly && (
+            <InvestorMonthNotice
+              monthly={activePartyBalance.monthly}
+              amount={formAmount}
+              voucherType={voucherType}
+            />
           )}
 
           {/* Amount & Date */}

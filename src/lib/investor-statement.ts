@@ -22,7 +22,6 @@ export interface InvestorStatementInput {
   companyId?: string | null;
   companyName?: string | null;
   investedAmount: number;
-  ownershipPct?: number | null;
   monthlyProfit: number;
   isActive?: boolean;
   createdAt?: string | Date;
@@ -74,13 +73,33 @@ export interface InvestorStatementEntry {
   isAutoMonthly?: boolean;
 }
 
+/**
+ * The current month's profit position for one investor. The agreed monthly
+ * profit is what the month owes him; the payments made inside the same month are
+ * what he already took; the difference is what is still his for this month.
+ */
+export interface InvestorStatementMonth {
+  year: number;
+  month: number;
+  /** The fixed monthly amount agreed for this month (الربح الشهري). */
+  entitlement: number;
+  /** What is still owed from the months before this one (ترحيل الباقي). */
+  carriedOver: number;
+  /** carriedOver + entitlement: what the investor is owed right now. */
+  totalDue: number;
+  /** Payments made inside this month. */
+  paid: number;
+  /** totalDue - paid: what is still his for this month. */
+  remaining: number;
+}
+
 export interface InvestorStatement {
   investorId: string;
   investorName: string;
   companyName?: string | null;
   investedAmount: number;
-  ownershipPct: number | null;
   monthlyProfit: number;
+  month: InvestorStatementMonth;
   entries: InvestorStatementEntry[];
   profitsCount: number;
   paymentsCount: number;
@@ -222,6 +241,8 @@ export function buildInvestorStatement(
 
   const activeTxs = activeNonReversedInvestorTxs(treasuryTransactions);
   let totalCapitalDeposited = 0;
+  const asOfYear = getEgyptYear(asOfDate);
+  const asOfMonth = getEgyptMonth(asOfDate);
 
   for (const tx of activeTxs) {
     const amount = round2(Number(tx.amount) || 0);
@@ -298,13 +319,42 @@ export function buildInvestorStatement(
     };
   });
 
+  // The month is read off the same ledger: everything accrued or paid before the
+  // current month is what carries over, and the current month adds its own
+  // agreed amount and its own payments.
+  let carriedOver = 0;
+  let paidThisMonth = 0;
+  let monthEntitlement = 0;
+  for (const entry of entries) {
+    const entryDate = new Date(entry.date);
+    const inMonth =
+      getEgyptYear(entryDate) === asOfYear && getEgyptMonth(entryDate) === asOfMonth;
+    if (entry.kind === "PROFIT") {
+      if (inMonth) monthEntitlement = round2(monthEntitlement + entry.credit);
+      else carriedOver = round2(carriedOver + entry.credit);
+    } else if (entry.kind === "PAYMENT") {
+      if (inMonth) paidThisMonth = round2(paidThisMonth + entry.debit);
+      else carriedOver = round2(carriedOver - entry.debit);
+    }
+  }
+  if (monthEntitlement <= 0) monthEntitlement = monthlyProfit;
+  const totalDue = round2(carriedOver + monthEntitlement);
+
   return {
     investorId: investor.id,
     investorName: investor.name,
     companyName: investor.companyName ?? null,
     investedAmount: round2(Number(investor.investedAmount) || 0),
-    ownershipPct: investor.ownershipPct ?? null,
     monthlyProfit,
+    month: {
+      year: asOfYear,
+      month: asOfMonth,
+      entitlement: monthEntitlement,
+      carriedOver,
+      totalDue,
+      paid: paidThisMonth,
+      remaining: round2(totalDue - paidThisMonth),
+    },
     entries,
     profitsCount,
     paymentsCount,
@@ -320,8 +370,8 @@ export function buildInvestorStatement(
 /**
  * The investor statement, on the shared print layout.
  *
- * Capital, monthly profit and ownership are the facts the investor checks
- * first, so they sit in the header beside the balances. Every figure is the one
+ * Capital and monthly profit are the facts the investor checks first, so they
+ * sit in the header beside the balances. Every figure is the one
  * the statement computed; labels follow the reader's language, data never does.
  */
 export function buildInvestorStatementPrintHtml(
@@ -376,8 +426,23 @@ export function buildInvestorStatementPrintHtml(
     { label: label("print.capitalLabel"), value: printMoney(statement.investedAmount, lang) },
     { label: label("print.monthlyProfitLabel"), value: printMoney(statement.monthlyProfit, lang) },
   ];
-  if (statement.ownershipPct !== null && statement.ownershipPct !== undefined) {
-    meta.push({ label: label("print.ownershipLabel"), value: `${printNumber(statement.ownershipPct, lang)}%` });
+  if (statement.month.entitlement > 0) {
+    meta.push({
+      label: label("print.monthEntitlementLabel"),
+      value: printMoney(statement.month.entitlement, lang),
+    });
+    meta.push({
+      label: label("print.monthCarriedLabel"),
+      value: printMoney(statement.month.carriedOver, lang),
+    });
+    meta.push({
+      label: label("print.monthTotalDueLabel"),
+      value: printMoney(statement.month.totalDue, lang),
+    });
+    meta.push({
+      label: label("print.monthRemainingLabel"),
+      value: printMoney(statement.month.remaining, lang),
+    });
   }
   meta.push({ label: label("print.sumCount"), value: printInteger(rows.length, lang) });
 

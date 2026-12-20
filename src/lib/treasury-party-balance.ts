@@ -9,6 +9,25 @@ export interface PartyBalanceMetric {
   tone?: "default" | "positive" | "negative" | "warning" | "info";
 }
 
+/**
+ * The investor's position inside the current month: the agreed monthly profit is
+ * what the month owes him, the payments inside the month are what he already
+ * took, and the difference is what is still his for this month.
+ */
+export interface PartyBalanceMonth {
+  label: string;
+  /** The fixed monthly amount agreed for this month. */
+  entitlement: number;
+  /** What is still owed from the months before this one. */
+  carriedOver: number;
+  /** carriedOver + entitlement: what the investor is owed right now. */
+  totalDue: number;
+  /** Payments made inside this month. */
+  paid: number;
+  /** totalDue - paid: what is still his for this month. */
+  remaining: number;
+}
+
 export interface PartyBalanceSummary {
   partyType: TreasuryPartyType;
   partyId: string;
@@ -26,6 +45,7 @@ export interface PartyBalanceSummary {
   suggestedAmount: number | null;
   suggestedLabel?: string;
   metrics: PartyBalanceMetric[];
+  monthly?: PartyBalanceMonth;
 }
 
 function round2(n: number): number {
@@ -410,7 +430,6 @@ export async function getTreasuryPartyBalance(params: {
           name: true,
           companyId: true,
           investedAmount: true,
-          ownershipPct: true,
           monthlyProfit: true,
           isActive: true,
           createdAt: true,
@@ -474,6 +493,14 @@ export async function getTreasuryPartyBalance(params: {
       primaryAmount: unpaidProfits > 0 ? unpaidProfits : investor.investedAmount || 0,
       suggestedAmount: unpaidProfits > 0 && voucherType === "PAYMENT" ? unpaidProfits : null,
       suggestedLabel: unpaidProfits > 0 ? "تعبئة الأرباح المستحقة" : undefined,
+      monthly: {
+        label: `${statement.month.month}/${statement.month.year}`,
+        entitlement: statement.month.entitlement,
+        carriedOver: statement.month.carriedOver,
+        totalDue: statement.month.totalDue,
+        paid: statement.month.paid,
+        remaining: statement.month.remaining,
+      },
       metrics: [
         { label: "رأس المال", value: fmtMoney(investor.investedAmount || 0), tone: "default" },
         {
@@ -482,6 +509,31 @@ export async function getTreasuryPartyBalance(params: {
           tone: statement.totalProfits > 0 ? "info" : "default",
         },
         { label: "المصروف من الخزينة", value: fmtMoney(totalPaidOut), tone: "warning" },
+        {
+          label: `مستحق الشهر ${statement.month.month}/${statement.month.year}`,
+          value: fmtMoney(statement.month.entitlement),
+          tone: "info",
+        },
+        {
+          label: "المتبقي من شهور سابقة",
+          value: fmtMoney(statement.month.carriedOver),
+          tone: statement.month.carriedOver > 0 ? "warning" : "default",
+        },
+        {
+          label: "إجمالي المستحق",
+          value: fmtMoney(statement.month.totalDue),
+          tone: "info",
+        },
+        {
+          label: "المصروف له هذا الشهر",
+          value: fmtMoney(statement.month.paid),
+          tone: statement.month.paid > 0 ? "warning" : "default",
+        },
+        {
+          label: "الباقي بعد صرف الشهر",
+          value: fmtMoney(Math.abs(statement.month.remaining)),
+          tone: statement.month.remaining >= 0 ? "positive" : "negative",
+        },
         {
           label: unpaidProfits >= 0 ? "المتبقي المستحق" : "فائض منصرف",
           value: fmtMoney(Math.abs(unpaidProfits)),

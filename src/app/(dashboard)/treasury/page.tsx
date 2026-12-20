@@ -21,6 +21,7 @@ import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-over
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/format";
+import InvestorMonthNotice from "@/components/treasury/InvestorMonthNotice";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -2078,7 +2079,6 @@ export default function TreasuryPage() {
                       { key: "name", label: t("ui.investorName"), required: true, colSpan: 2 },
                       { key: "phone", label: t("ui.phone"), placeholder: "01xxxxxxxxx", colSpan: 1 },
                       { key: "investedAmount", label: t("ui.investmentAmount"), type: "number", placeholder: "0", colSpan: 1 },
-                      { key: "ownershipPct", label: t("ui.ownershipShare"), type: "number", placeholder: "0", colSpan: 1 },
                       { key: "monthlyProfit", label: t("ui.monthlyProfit"), type: "number", placeholder: "0", colSpan: 1 },
                     ]}
                     quickAddDefaults={{ companyId: formCompanyId }}
@@ -2418,6 +2418,14 @@ export default function TreasuryPage() {
                   />
                 </div>
               </div>
+
+              {formPartyType === "INVESTOR" && activePartyBalance?.monthly && (
+                <InvestorMonthNotice
+                  monthly={activePartyBalance.monthly}
+                  amount={formAmount}
+                  voucherType={voucherModal}
+                />
+              )}
 
               {showNegativeWarning && (
                 <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">

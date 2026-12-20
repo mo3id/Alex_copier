@@ -15,14 +15,14 @@ interface Row {
   id: string;
   cycleDate: string;
   totalProfit: number;
-  distributions: Array<{ investor: string; ownershipPct: number; amount: number }>;
+  distributions: Array<{ investor: string; monthlyProfit: number; amount: number }>;
 }
 
 interface InvestorOption {
   id: string;
   name: string;
   companyId: string | null;
-  ownershipPct: number | null;
+  monthlyProfit: number;
   isActive: boolean;
   company?: { id: string; name: string; nameAr?: string | null } | null;
 }
@@ -32,9 +32,10 @@ function round2(value: number): number {
 }
 
 /**
- * The distribution API computes percentages server-side; this form is only the
- * missing screen around it. It previews the same split so the person can see
- * the unallocated remainder (ownership below 100%) before saving.
+ * The distribution API computes the split server-side; this form is only the
+ * missing screen around it. It previews the same split — every investor's share
+ * of the profit in proportion to the monthly profit agreed with them — so the
+ * person sees the amounts before saving.
  */
 function DistributionForm() {
   const { t, locale } = useI18n();
@@ -89,27 +90,32 @@ function DistributionForm() {
     () => investors.filter((investor) => investor.companyId === companyId && investor.isActive),
     [investors, companyId],
   );
-  const ownershipTotal = round2(
-    activeInvestors.reduce((sum, investor) => sum + (investor.ownershipPct ?? 0), 0),
+  const monthlyTotal = round2(
+    activeInvestors.reduce((sum, investor) => sum + Math.max(0, investor.monthlyProfit || 0), 0),
   );
   const profit = Number(totalProfit) || 0;
   const preview = useMemo(() => {
-    const shares = activeInvestors.map((investor) => ({
-      id: investor.id,
-      name: investor.name,
-      ownershipPct: investor.ownershipPct ?? 0,
-      amount: round2((profit * (investor.ownershipPct ?? 0)) / 100),
-    }));
+    const shares = activeInvestors
+      .map((investor) => {
+        const agreed = Math.max(0, investor.monthlyProfit || 0);
+        return {
+          id: investor.id,
+          name: investor.name,
+          monthlyProfit: agreed,
+          amount: monthlyTotal > 0 ? round2((profit * agreed) / monthlyTotal) : 0,
+        };
+      })
+      .filter((share) => share.amount > 0);
     const allocated = round2(shares.reduce((sum, share) => sum + share.amount, 0));
-    const fullyOwned = Math.abs(ownershipTotal - 100) < 0.0001;
-    if (fullyOwned && shares.length > 0) {
+    if (shares.length > 0) {
+      // Same rule as the server: the rounding piastres land on the last investor.
       shares[shares.length - 1].amount = round2(shares[shares.length - 1].amount + round2(profit - allocated));
     }
-    return { shares, unallocated: fullyOwned ? 0 : round2(profit - allocated), fullyOwned };
-  }, [activeInvestors, profit, ownershipTotal]);
+    return { shares, allocated: round2(allocated + round2(profit - allocated)) };
+  }, [activeInvestors, profit, monthlyTotal]);
 
-  const invalidOwnership = ownershipTotal > 100.0001;
-  const canSubmit = companyId !== "" && profit > 0 && ownershipTotal > 0 && !invalidOwnership && !saving;
+  const noMonthlyProfit = companyId !== "" && monthlyTotal <= 0;
+  const canSubmit = companyId !== "" && profit > 0 && monthlyTotal > 0 && !saving;
 
   const reset = () => {
     setCompanyId("");
@@ -217,14 +223,14 @@ function DistributionForm() {
               <div className="flex items-center justify-between border-b border-violet-100 px-3 py-2 text-xs font-semibold text-slate-600">
                 <span>{t("reports.distributionPreview")}</span>
                 <span>
-                  {t("reports.ownershipTotal")}: {numberFormatter(ownershipTotal, locale)}%
+                  {t("reports.monthlyProfitTotal")}: {moneyFormatter(monthlyTotal, locale)}
                 </span>
               </div>
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500">
                   <tr>
                     <th className="px-3 py-2 text-start">{t("reports.investor")}</th>
-                    <th className="px-3 py-2 text-end">{t("reports.ownershipPct")}</th>
+                    <th className="px-3 py-2 text-end">{t("ui.monthlyProfit")}</th>
                     <th className="px-3 py-2 text-end">{t("reports.amount")}</th>
                   </tr>
                 </thead>
@@ -239,26 +245,16 @@ function DistributionForm() {
                     preview.shares.map((share) => (
                       <tr key={share.id} className="border-t border-slate-100">
                         <td className="px-3 py-2">{share.name}</td>
-                        <td className="px-3 py-2 text-end">{numberFormatter(share.ownershipPct, locale)}%</td>
+                        <td className="px-3 py-2 text-end">{moneyFormatter(share.monthlyProfit, locale)}</td>
                         <td className="px-3 py-2 text-end">{moneyFormatter(share.amount, locale)}</td>
                       </tr>
                     ))
                   )}
                 </tbody>
-                {!preview.fullyOwned && (
-                  <tfoot className="bg-amber-50 text-amber-800">
-                    <tr>
-                      <td colSpan={2} className="px-3 py-2 text-xs font-semibold">
-                        {t("reports.unallocatedProfit")}
-                      </td>
-                      <td className="px-3 py-2 text-end font-bold">{moneyFormatter(preview.unallocated, locale)}</td>
-                    </tr>
-                  </tfoot>
-                )}
               </table>
-              {invalidOwnership && (
-                <p className="border-t border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-                  {t("reports.ownershipTotal")}: {numberFormatter(ownershipTotal, locale)}% &gt; 100%
+              {noMonthlyProfit && (
+                <p className="border-t border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+                  {t("reports.noMonthlyProfitToDistribute")}
                 </p>
               )}
             </div>
@@ -324,14 +320,16 @@ export default function InvestorDistributionPage() {
         exportValue: (r) => r.distributions.map((d) => d.investor).join(" | "),
       },
       {
-        key: "ownershipPct",
-        header: t("reports.ownershipPct"),
+        key: "monthlyProfit",
+        header: t("ui.monthlyProfit"),
         align: "end",
         render: (r) =>
           r.distributions.length
-            ? r.distributions.map((d) => `${d.investor} ${numberFormatter(d.ownershipPct, locale)}%`).join(t("ui.listSeparator"))
+            ? r.distributions
+                .map((d) => `${d.investor} ${moneyFormatter(d.monthlyProfit, locale)}`)
+                .join(t("ui.listSeparator"))
             : "—",
-        exportValue: (r) => r.distributions.map((d) => `${d.investor}:${d.ownershipPct}%`).join(" | "),
+        exportValue: (r) => r.distributions.map((d) => `${d.investor}:${d.monthlyProfit}`).join(" | "),
       },
       {
         key: "amount",

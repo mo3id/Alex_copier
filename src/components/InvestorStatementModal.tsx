@@ -260,10 +260,39 @@ export default function InvestorStatementModal({
         <span>
           {t("ui.monthlyProfit_2")} <b className="text-emerald-700">{t("ui.p1Egp_2", { p1: statement.monthlyProfit.toLocaleString("ar-EG").replace(/\u061C/g, "") })}</b>
         </span>
-        {statement.ownershipPct != null && (
-          <span>
-            {t("ui.ownershipShare_2")} <b className="text-slate-900">{statement.ownershipPct}%</b>
-          </span>
+        {statement.month.entitlement > 0 && (
+          <>
+            <span>
+              {t("ui.monthEntitlement")}{" "}
+              <b className="text-emerald-700">
+                {t("ui.p1Egp_2", { p1: statement.month.entitlement.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
+              </b>
+            </span>
+            <span>
+              {t("ui.monthCarriedOver")}{" "}
+              <b className="text-amber-700">
+                {t("ui.p1Egp_2", { p1: statement.month.carriedOver.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
+              </b>
+            </span>
+            <span>
+              {t("ui.monthTotalDue")}{" "}
+              <b className="text-sky-800">
+                {t("ui.p1Egp_2", { p1: statement.month.totalDue.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
+              </b>
+            </span>
+            <span>
+              {t("ui.monthPaid")}{" "}
+              <b className="text-slate-900">
+                {t("ui.p1Egp_2", { p1: statement.month.paid.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
+              </b>
+            </span>
+            <span>
+              {t("ui.monthRemaining")}{" "}
+              <b className={statement.month.remaining >= 0 ? "text-emerald-700" : "text-rose-700"}>
+                {t("ui.p1Egp_2", { p1: statement.month.remaining.toLocaleString("ar-EG").replace(/\u061C/g, "") })}
+              </b>
+            </span>
+          </>
         )}
         {statement.totalCapitalDeposited > 0 && (
           <span>
@@ -273,8 +302,8 @@ export default function InvestorStatementModal({
       </div>
 
       {/* The two numbers answer different questions: the registered capital is
-          what the ownership share is based on, the deposits are what actually
-          came into the treasury. A voucher names the investor and moves the
+          what the investor put in, the deposits are what actually came into the
+          treasury. A voucher names the investor and moves the
           second, so say that instead of leaving the gap unexplained. */}
       {statement.totalCapitalDeposited > 0 && Math.abs(statement.totalCapitalDeposited - statement.investedAmount) > 0.005 && (
         <p className="mb-3 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs leading-5 text-purple-800">
