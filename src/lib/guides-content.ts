@@ -904,7 +904,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         category: "التقارير",
         title: "أجهزة بحاجة للفحص — مين دوره يجي",
         summary:
-          "تقرير الأجهزة اللي محتاجة فحص بيجمع الأجهزة اللي وصلت ميعاد فحصها، عشان الصيانة تتحرك قبل ما العميل يشتكي.",
+          "تقرير الأجهزة اللي محتاجة فحص بيجمع الأجهزة اللي محتاجة تدخّل من الصيانة، عشان الصيانة تتحرك قبل ما العميل يشتكي.",
         screens: ["التقارير ← أجهزة بحاجة للفحص"],
         steps: [
           "افتح «التقارير» واختار «أجهزة بحاجة للفحص».",
@@ -916,6 +916,8 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "القائمة بتتجمّع من الأجهزة وتواريخ فحصها.",
           "الجهاز بيفضل في القائمة لحد ما يتعمل له فحص مسجل.",
         ],
+        note:
+          "الشرط بالظبط: الجهاز بيظهر لو حالته «تحت الفحص»، أو لو فيه طلب خدمة عليه وصل لـ«تمت الزيارة» أو «لم يُحل». مجرد وجود طلب مفتوح جديد مش كفاية — الزيارة لسه ما حصلتش.",
       },
       {
         id: "report-warranties",
@@ -2636,7 +2638,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "report-inspection",
         category: "Reports",
         title: "Machines needing inspection — whose turn it is",
-        summary: "This report gathers the machines whose inspection date has come, so maintenance moves before the customer complains.",
+        summary: "This report gathers the machines that need maintenance to step in, so they move before the customer complains.",
         screens: ["Reports → Machines needing inspection"],
         steps: [
           "Open Reports and choose Machines needing inspection.",
@@ -2648,6 +2650,8 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "The list is built from the machines and their inspection dates.",
           "A machine stays on the list until an inspection is recorded for it.",
         ],
+        note:
+          "The exact rule: a machine is listed when its status is «تحت الفحص», or when a service request on it reached «تمت الزيارة» or «لم يُحل». A newly opened request alone does not qualify — the visit has not happened yet.",
       },
       {
         id: "report-warranties",
