@@ -160,7 +160,7 @@ describe("purchases stock receive (Phase 1)", () => {
       items: [{ productId: "p1", quantity: 2 }],
     });
     mocks.db.stockMovement.findMany.mockResolvedValue([
-      { warehouseId: "w1", productId: "p1", quantity: 2, movementType: "PURCHASE_IN" },
+      { id: "mv-1", warehouseId: "w1", productId: "p1", quantity: 2, movementType: "PURCHASE_IN" },
     ]);
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 5 });
 
@@ -173,10 +173,12 @@ describe("purchases stock receive (Phase 1)", () => {
     expect(mocks.db.warehouseInventory.update).toHaveBeenCalled();
     const update = mocks.db.warehouseInventory.update.mock.calls[0][0];
     expect(update.data.quantity).toBe(3);
-    // reversed movement recorded as ADJUSTMENT, source movements removed
-    const adj = mocks.db.stockMovement.create.mock.calls[0][0];
-    expect(adj.data.movementType).toBe("ADJUSTMENT");
-    expect(mocks.db.stockMovement.deleteMany).toHaveBeenCalled();
+    // The receipt stays in the ledger and a reversal row cancels it; nothing is
+    // deleted, so the history still explains the balance.
+    const reversal = mocks.db.stockMovement.create.mock.calls[0][0];
+    expect(reversal.data.movementType).toBe("PURCHASE_RETURN_OUT");
+    expect(reversal.data.reversesMovementId).toBe("mv-1");
+    expect(mocks.db.stockMovement.deleteMany).not.toHaveBeenCalled();
   });
 
   it("PUT un-receive refuses when stock would go negative (409)", async () => {
@@ -187,7 +189,7 @@ describe("purchases stock receive (Phase 1)", () => {
       items: [{ productId: "p1", quantity: 2 }],
     });
     mocks.db.stockMovement.findMany.mockResolvedValue([
-      { warehouseId: "w1", productId: "p1", quantity: 2, movementType: "PURCHASE_IN" },
+      { id: "mv-1", warehouseId: "w1", productId: "p1", quantity: 2, movementType: "PURCHASE_IN" },
     ]);
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 1 });
 
@@ -267,7 +269,23 @@ describe("purchases stock receive (Phase 1)", () => {
       items: [{ productId: "p1", quantity: 3, unitPrice: 50 }],
     });
     mocks.db.supplierPayment.findUnique.mockResolvedValue(null);
-    mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 5 });
+    // A live balance, so the reversal and the new receipt both read what the
+    // previous step wrote — a fixed mock would hide a double count.
+    let stock = 5;
+    mocks.db.warehouseInventory.findUnique.mockImplementation(async () => ({ quantity: stock }));
+    mocks.db.warehouseInventory.update.mockImplementation(async ({ data }: { data: { quantity: number } }) => {
+      stock = data.quantity;
+      return { quantity: stock };
+    });
+    mocks.db.warehouseInventory.upsert.mockImplementation(async ({ update }: { update: { quantity: number } }) => {
+      stock = update.quantity;
+      return { quantity: stock };
+    });
+    // The receipt the order already carries (2 units) — the edit cancels it and
+    // writes the new quantity instead of deleting the history.
+    mocks.db.stockMovement.findMany.mockResolvedValue([
+      { id: "mv-1", warehouseId: "w1", productId: "p1", quantity: 2, movementType: "PURCHASE_IN" },
+    ]);
 
     const res = await PUT(
       jsonReq("http://localhost/api/purchases/po1", "PUT", {
@@ -278,16 +296,14 @@ describe("purchases stock receive (Phase 1)", () => {
     );
 
     expect(res.status).toBe(200);
-    const upsert = mocks.db.warehouseInventory.upsert.mock.calls[0][0];
-    expect(upsert.update.quantity).toBe(6);
-    // The receipt footprint is rewritten to the new quantity so a later
-    // cancel/delete reverses exactly what the invoice shows.
-    expect(mocks.db.stockMovement.deleteMany).toHaveBeenCalledWith({
-      where: { purchaseOrderId: "po1", movementType: "PURCHASE_IN" },
-    });
-    const created = mocks.db.stockMovement.create.mock.calls[0][0];
-    expect(created.data.movementType).toBe("PURCHASE_IN");
-    expect(created.data.quantity).toBe(3);
+    // 5 on hand, the old 2 come back out, the new 3 go in: 6, and the ledger
+    // says exactly that.
+    expect(stock).toBe(6);
+    expect(mocks.db.stockMovement.deleteMany).not.toHaveBeenCalled();
+    const rows = mocks.db.stockMovement.create.mock.calls.map((c) => c[0].data);
+    expect(rows.map((r) => r.movementType)).toEqual(["PURCHASE_RETURN_OUT", "PURCHASE_IN"]);
+    expect(rows[0].reversesMovementId).toBe("mv-1");
+    expect(rows[1].quantity).toBe(3);
   });
 
   it("PUT edits a received order's prices without touching stock", async () => {

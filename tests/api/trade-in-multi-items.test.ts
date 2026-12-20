@@ -307,8 +307,8 @@ describe("POST /api/sales — many returned items", () => {
     const ti2 = store.tradeIns[1].productId;
     expect(balance(ti1)).toBe(2);
     expect(balance(ti2)).toBe(1);
-    expect(movementTotal(ti1, "PURCHASE_IN")).toBe(2);
-    expect(movementTotal(ti2, "PURCHASE_IN")).toBe(1);
+    expect(movementTotal(ti1, "SALE_RETURN_IN")).toBe(2);
+    expect(movementTotal(ti2, "SALE_RETURN_IN")).toBe(1);
     // Received items were deducted independently (N received lines).
     expect(movementTotal("p1", "SALE_OUT")).toBe(2);
     expect(movementTotal("p2", "SALE_OUT")).toBe(1);
@@ -359,10 +359,10 @@ describe("PUT / DELETE — many returned items", () => {
     expect(store.tradeIns[0]).toMatchObject({ quantity: 3, unitValue: 40 });
 
     const newProductId = store.tradeIns[0].productId;
-    expect(movementTotal(newProductId, "PURCHASE_IN")).toBe(3);
+    expect(movementTotal(newProductId, "SALE_RETURN_IN")).toBe(3);
     expect(store.products.filter((p) => oldProductIds.includes(p.id)).map((p) => p.id)).toEqual([]);
-    // The old PURCHASE_IN lines were reversed with their original quantities.
-    const remainingIn = store.movements.filter((m) => m.movementType === "PURCHASE_IN");
+    // The old returned-item lines were reversed with their original quantities.
+    const remainingIn = store.movements.filter((m) => m.movementType === "SALE_RETURN_IN");
     expect(remainingIn).toHaveLength(1);
     expect(remainingIn[0].quantity).toBe(3);
   });

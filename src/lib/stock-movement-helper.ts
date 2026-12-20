@@ -377,22 +377,19 @@ export async function syncPurchaseStockAfterEdit(
   }
 
   if (linesChanged) {
-    for (const productId of productIds) {
-      const oldQty = oldTotals.get(productId) ?? 0;
-      const newQty = newTotals.get(productId) ?? 0;
-      if (warehouseChanged) {
-        await changeInventoryQuantity(tx, args.oldWarehouseId, productId, -oldQty);
-        await changeInventoryQuantity(tx, args.newWarehouseId, productId, newQty);
-      } else {
-        await changeInventoryQuantity(tx, args.newWarehouseId, productId, newQty - oldQty);
-      }
-    }
-
-    await tx.stockMovement.deleteMany({
-      where: { purchaseOrderId: args.purchaseOrderId, movementType: "PURCHASE_IN" },
-    });
+    // The receipt that was here stays in the ledger and is cancelled by a
+    // PURCHASE_RETURN_OUT row; the edited quantities arrive as fresh receipts.
+    // Deleting the old rows would leave the ledger unable to explain a balance
+    // that the edit has already moved, and moving the balance separately from
+    // the movements is what made the two disagree.
+    await reverseActivePurchaseMovements(
+      tx,
+      args.purchaseOrderId,
+      `تعديل أمر شراء ${args.purchaseOrderId.slice(0, 8)} — إلغاء الاستلام السابق`,
+    );
     for (const [productId, quantity] of newTotals) {
       if (quantity <= 0) continue;
+      await changeInventoryQuantity(tx, args.newWarehouseId, productId, quantity);
       await tx.stockMovement.create({
         data: {
           warehouseId: args.newWarehouseId,
@@ -420,6 +417,28 @@ export async function syncPurchaseStockAfterEdit(
   }
 }
 
+/** Types that add stock. Every other type takes stock away. */
+export const INCOMING_MOVEMENT_TYPES = [
+  "OPENING_IN",
+  "PURCHASE_IN",
+  "INTER_COMPANY_IN",
+  "ENGINEER_RETURN",
+  "SALE_RETURN_IN",
+  "ADJUSTMENT_IN",
+] as const;
+
+/**
+ * The sign a movement carries in the ledger. Rows are stored with a positive
+ * quantity and the type says which way they went, so anything that has to add
+ * the ledger up (reports, reconciliation, a reader) asks for the signed value
+ * instead of guessing from the type.
+ */
+export function signedStockQuantity(movementType: string, quantity: number): number {
+  return (INCOMING_MOVEMENT_TYPES as readonly string[]).includes(movementType)
+    ? Math.abs(quantity)
+    : -Math.abs(quantity);
+}
+
 export class PurchaseStockReversalError extends Error {
   constructor(
     readonly productId: string,
@@ -439,12 +458,42 @@ export class PurchaseStockReversalError extends Error {
  * records an ADJUSTMENT movement and deletes the original PURCHASE_IN movements
  * so the order can be re-received cleanly later.
  */
-export async function reversePurchaseFromStock(tx: InventoryTx, purchaseOrderId: string): Promise<void> {
+export async function reversePurchaseFromStock(
+  tx: InventoryTx,
+  purchaseOrderId: string,
+  orderLabel?: string | null,
+): Promise<void> {
+  const label = orderLabel?.trim() || purchaseOrderId.slice(0, 8);
+  await reverseActivePurchaseMovements(tx, purchaseOrderId, `إلغاء استلام أمر شراء ${label}`);
+}
+
+/**
+ * Cancels the receipts an order still carries without touching their history:
+ * each active PURCHASE_IN row stays in the ledger and gets a PURCHASE_RETURN_OUT
+ * row of the same quantity pointing back at it. A row that already has a
+ * reversal is skipped, so a second cancel cannot subtract the same goods twice,
+ * and re-receiving the order simply writes fresh PURCHASE_IN rows.
+ */
+export async function reverseActivePurchaseMovements(
+  tx: InventoryTx,
+  purchaseOrderId: string,
+  reason: string,
+): Promise<void> {
   const movements = await tx.stockMovement.findMany({
     where: { purchaseOrderId, movementType: "PURCHASE_IN" },
     include: { product: { select: { name: true } }, warehouse: { select: { name: true } } },
   });
+  if (movements.length === 0) return;
+
+  const reversals = await tx.stockMovement.findMany({
+    where: { purchaseOrderId, reversesMovementId: { not: null } },
+    select: { reversesMovementId: true },
+  });
+  const alreadyReversed = new Set(reversals.map((row) => row.reversesMovementId));
+
   for (const movement of movements) {
+    if (alreadyReversed.has(movement.id)) continue;
+
     const existing = await tx.warehouseInventory.findUnique({
       where: { warehouseId_productId: { warehouseId: movement.warehouseId, productId: movement.productId } },
     });
@@ -461,15 +510,17 @@ export async function reversePurchaseFromStock(tx: InventoryTx, purchaseOrderId:
         data: { quantity: available - movement.quantity },
       });
     }
+
     await tx.stockMovement.create({
       data: {
         warehouseId: movement.warehouseId,
         productId: movement.productId,
         quantity: movement.quantity,
-        movementType: "ADJUSTMENT",
+        movementType: "PURCHASE_RETURN_OUT",
         purchaseOrderId,
         referenceId: purchaseOrderId,
-        notes: `إلغاء استلام أمر شراء ${purchaseOrderId}`,
+        reversesMovementId: movement.id,
+        notes: reason,
       },
     });
 
@@ -498,7 +549,4 @@ export async function reversePurchaseFromStock(tx: InventoryTx, purchaseOrderId:
       }
     }
   }
-  await tx.stockMovement.deleteMany({
-    where: { purchaseOrderId, movementType: "PURCHASE_IN" },
-  });
 }

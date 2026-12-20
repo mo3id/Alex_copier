@@ -97,7 +97,7 @@ async function PUT__raw(
     const { id } = await params;
     const existing = await prisma.purchaseOrder.findUnique({
       where: { id },
-      select: { id: true, companyId: true, supplierId: true, invoiceNumber: true, status: true, total: true, discountType: true, discountValue: true, shippingCost: true, shippingTreasuryId: true, paymentTreasuryId: true, discountAmount: true, orderDate: true, paymentMethod: true, paymentStatus: true, paidAmount: true, items: { select: { productId: true, quantity: true, unitPrice: true } } },
+      select: { id: true, orderNumber: true, companyId: true, supplierId: true, invoiceNumber: true, status: true, total: true, discountType: true, discountValue: true, shippingCost: true, shippingTreasuryId: true, paymentTreasuryId: true, discountAmount: true, orderDate: true, paymentMethod: true, paymentStatus: true, paidAmount: true, items: { select: { productId: true, quantity: true, unitPrice: true } } },
     });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     // The list is scoped to the reader's company; the single record must be too.
@@ -350,7 +350,7 @@ async function PUT__raw(
       }
 
       if (wasReceived && !becomesReceived) {
-        await reversePurchaseFromStock(tx, id);
+        await reversePurchaseFromStock(tx, id, existing.orderNumber);
       }
 
       warnings.push(
@@ -410,7 +410,7 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const existing = await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, status: true, companyId: true } });
+    const existing = await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, status: true, companyId: true, orderNumber: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     // The list is scoped to the reader's company; the single record must be too.
     if (!canViewCompanyReport(actor, existing.companyId)) {
@@ -420,7 +420,7 @@ async function DELETE__raw(
 
     await auditTransaction(async (tx) => {
       if (existing.status === "RECEIVED") {
-        await reversePurchaseFromStock(tx, id);
+        await reversePurchaseFromStock(tx, id, existing.orderNumber);
       }
       await reversePurchasePayment(tx, id, actor.id, "حذف فاتورة الشراء");
       await tx.supplierPayment.deleteMany({ where: { purchaseOrderId: id } });

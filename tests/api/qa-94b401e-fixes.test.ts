@@ -126,9 +126,13 @@ describe("QA 94b401e fixes", () => {
       },
       stockMovement: {
         create: vi.fn(async ({ data }: { data: { warehouseId: string; productId: string; quantity: number; movementType: string; notes: string } }) => {
-          if (data.movementType === "PURCHASE_IN") recordedMovement = data;
+          if (data.movementType === "PURCHASE_IN") recordedMovement = { id: "mv-1", ...data };
         }),
-        findMany: vi.fn(async () => (recordedMovement ? [recordedMovement] : [])),
+        findMany: vi.fn(async (args: { where?: { reversesMovementId?: unknown } } = {}) => {
+          // The reversal lookup asks for rows that already cancel something.
+          if (args?.where && "reversesMovementId" in args.where) return [];
+          return recordedMovement ? [recordedMovement] : [];
+        }),
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };

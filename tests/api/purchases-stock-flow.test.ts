@@ -172,7 +172,7 @@ describe("purchase order stock integration flow", () => {
       status: "RECEIVED",
     });
     mocks.db.stockMovement.findMany.mockResolvedValue([
-      { warehouseId: "wh_main_co1", productId: "p1", quantity: 5, movementType: "PURCHASE_IN" },
+      { id: "mv-5", warehouseId: "wh_main_co1", productId: "p1", quantity: 5, movementType: "PURCHASE_IN" },
     ]);
     mocks.db.warehouseInventory.findUnique.mockResolvedValue({ quantity: 8 });
 
@@ -189,16 +189,19 @@ describe("purchase order stock integration flow", () => {
       data: { quantity: 3 },
     });
 
-    // Verify ADJUSTMENT reversal movement created
+    // The receipt stays in the ledger; a PURCHASE_RETURN_OUT row cancels it and
+    // points back at it, so the history still explains the balance.
     expect(mocks.db.stockMovement.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         warehouseId: "wh_main_co1",
         productId: "p1",
         quantity: 5,
-        movementType: "ADJUSTMENT",
+        movementType: "PURCHASE_RETURN_OUT",
+        reversesMovementId: "mv-5",
         purchaseOrderId: "po_to_delete",
       }),
     });
+    expect(mocks.db.stockMovement.deleteMany).not.toHaveBeenCalled();
 
     // Verify the original order is deleted
     expect(mocks.db.purchaseOrder.delete).toHaveBeenCalledWith({

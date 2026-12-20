@@ -87,8 +87,10 @@ function fakeTx(initial: Record<string, number>) {
     },
     stockMovement: {
       create: async ({ data }: { data: Record<string, unknown> }) => {
-        movements.push(data);
-        return data;
+        // Prisma hands every row an id; the reversal link needs one.
+        const row = { id: `mv-${movements.length + 1}`, ...data };
+        movements.push(row);
+        return row;
       },
       findMany: async ({ where }: any) =>
         movements.filter((m) =>
@@ -282,9 +284,13 @@ describe("deductStockForSale", () => {
     // Un-receiving an intact receipt is a plain reversal.
     await reversePurchaseFromStock(db.tx, "po-2");
     expect(db.balance(W, "p1")).toBe(5);
-    expect(db.movements.filter((m) => m.movementType === "PURCHASE_IN")).toHaveLength(0);
+    // The receipt stays in the ledger; a PURCHASE_RETURN_OUT row cancels it.
+    expect(db.movements.filter((m) => m.movementType === "PURCHASE_IN")).toHaveLength(1);
     expect(db.movements).toContainEqual(
-      expect.objectContaining({ movementType: "ADJUSTMENT", quantity: 10, purchaseOrderId: "po-2" }),
+      expect.objectContaining({
+        movementType: "PURCHASE_RETURN_OUT", quantity: 10, purchaseOrderId: "po-2",
+        reversesMovementId: expect.any(String),
+      }),
     );
 
     // But once the received units have been sold on, taking them back would

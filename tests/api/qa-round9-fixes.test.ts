@@ -36,7 +36,7 @@ describe("QA Round 9 fixes", () => {
     ]);
   });
 
-  it("R9-5: createTradeInItems reuses selected catalog product and records PURCHASE_IN movement", async () => {
+  it("R9-5: createTradeInItems reuses selected catalog product and records a SALE_RETURN_IN movement", async () => {
     const tx = {
       product: {
         findUnique: vi.fn().mockResolvedValue({ id: "prod_1", name: "Ricoh MP 2011" }),
@@ -70,7 +70,7 @@ describe("QA Round 9 fixes", () => {
         data: expect.objectContaining({
           productId: "prod_1",
           quantity: 2,
-          movementType: "PURCHASE_IN",
+          movementType: "SALE_RETURN_IN",
           referenceId: "so_1",
         }),
       }),
