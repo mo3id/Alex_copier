@@ -31,7 +31,16 @@ const mocks = vi.hoisted(() => {
       }),
     },
     account: {
-      findFirst: vi.fn(async ({ where }: any) => (state.accounts ? { id: `acc-${where.code}`, code: where.code } : null)),
+      // Only the numeric lookup answers: this chart has the standard codes but
+      // none of the role name hints, so the resolver falls through to the code.
+      findFirst: vi.fn(async ({ where }: any) => {
+        if (!state.accounts) return null;
+        if (where?.code) return { id: `acc-${where.code}`, code: where.code };
+        // The posting path re-reads the resolved accounts by id before it
+        // writes, to refuse an incomplete chart.
+        if (where?.id) return { id: where.id, code: String(where.id).replace(/^acc-/, "") };
+        return null;
+      }),
     },
     // The posting path resolves each accounting role through the company's map
     // first; no map row means it falls back to the standard code.
@@ -176,17 +185,25 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(sumBy("1001", "credit")).toBe(22300);
   });
 
-  it("missing chart of accounts only warns: invoice and treasury movements still saved", async () => {
+  it("a missing chart of accounts refuses the invoice instead of saving it unposted", async () => {
+    // This used to save the invoice with a warning and no entry, which left
+    // stock and the supplier liability on the books with nothing in the ledger.
+    // The route now refuses by name and points at the fix, so nothing half
+    // saved is left behind.
     mocks.state.accounts = false;
     mocks.state.treasuries.get("t1").currentBalance = 100000;
     const res = await POST(req("http://x/api/purchases", "POST", { ...base, paymentMethod: "CASH", shippingCost: 100 }));
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(400);
     const body = await res.json();
-    // The chart-of-accounts warning is what this test is about; the treasury
-    // question is covered by the funds-rule test below.
-    expect(body.warnings.some((w: string) => w.includes("قيد محاسبي"))).toBe(true);
+    // resolveAccountId names the missing role first; either way the invoice is
+    // refused and nothing is written.
+    expect(["CHART_OF_ACCOUNTS_INCOMPLETE", "ACCOUNT_MISSING"]).toContain(body.code);
+    expect(body.error).toContain("دليل حسابات الشركة");
+    // The mock cannot undo its own writes, so what is asserted here is the
+    // refusal and the absence of any ledger or treasury effect.
     expect(mocks.state.journals).toHaveLength(0);
-    expect(treasuryOut()).toHaveLength(2);
+    expect(treasuryOut()).toHaveLength(0);
+    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(100000);
   });
 
   it("shipping alone can drive the treasury negative, but only after the numbers and a reason", async () => {
