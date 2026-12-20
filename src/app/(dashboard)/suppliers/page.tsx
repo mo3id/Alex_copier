@@ -34,6 +34,7 @@ import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { notifyDataChanged } from "@/lib/data-events";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { formatNumberAr } from "@/lib/format-number";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Supplier {
   id: string;
@@ -168,6 +169,12 @@ export default function SuppliersPage() {
       { machine: t("products.machine"), sparePart: t("products.sparePart") },
       "suppliers",
     );
+
+  // Readable by roles that may not write to it: the buttons follow the matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("suppliers", "add");
+  const canEdit = canAct("suppliers", "edit");
+  const canDelete = canAct("suppliers", "delete");
 
   const openCreate = () => {
     setForm(emptyForm);
@@ -330,9 +337,11 @@ export default function SuppliersPage() {
           >
             <Wallet size={16} />{t("suppliers.balancesBtn")}
           </Link>
+          {canAdd && (
           <button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
             <Plus size={16} />{t("suppliers.addSupplier")}
           </button>
+          )}
         </div>
       </div>
 
@@ -341,7 +350,7 @@ export default function SuppliersPage() {
         stats={[
           { label: t("suppliers.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Truck size={18} />, tone: "sky" },
           { label: t("suppliers.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "green" },
-          { label: t("suppliers.balanceDue"), value: stats.totalBalance.toLocaleString("ar-EG") + " ج.م", icon: <Wallet size={18} />, tone: "amber" },
+          { label: t("suppliers.balanceDue"), value: t("ui.p1Egp", { p1: stats.totalBalance.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: "amber" },
           { label: t("suppliers.stats.companies"), value: stats.companiesCount.toLocaleString("ar-EG"), icon: <Building2 size={18} />, tone: "purple" },
         ]}
       />
@@ -787,12 +796,12 @@ export default function SuppliersPage() {
                         <button onClick={() => openDetails(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
                           <Eye size={14} />{t("common.view")}
                         </button>
-                        <button onClick={() => openEdit(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
+                        {canEdit && <button onClick={() => openEdit(supplier)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
                           <Pencil size={14} />{t("common.edit")}
-                        </button>
-                        <button onClick={() => handleDelete(supplier.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                        </button>}
+                        {canDelete && <button onClick={() => handleDelete(supplier.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
                           <Trash2 size={14} />{t("common.delete")}
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>
@@ -818,17 +827,6 @@ export default function SuppliersPage() {
         onImported={refresh}
       />
 
-      <RecordSupplierPaymentModal
-        open={showPaymentModal}
-        onClose={() => {
-          setShowPaymentModal(false);
-          setPaymentSupplier(null);
-        }}
-        supplier={paymentSupplier}
-        companies={companies}
-        onSuccess={refresh}
-      />
-
       {statementId && (() => {
         const s = suppliers.find((x) => x.id === statementId) || null;
         return s ? (
@@ -848,6 +846,20 @@ export default function SuppliersPage() {
           />
         ) : null;
       })()}
+
+      {/* After the statement on purpose: both overlays share a z-index, so the
+          later one paints on top. Rendered before it, the payment form opened
+          underneath the statement and the button looked dead. */}
+      <RecordSupplierPaymentModal
+        open={showPaymentModal}
+        onClose={() => {
+          setShowPaymentModal(false);
+          setPaymentSupplier(null);
+        }}
+        supplier={paymentSupplier}
+        companies={companies}
+        onSuccess={refresh}
+      />
     </div>
   );
 }

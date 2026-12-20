@@ -45,7 +45,7 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object") return badRequest("Invalid expense data");
+    if (!body || typeof body !== "object") return badRequest("بيانات المصروف غير صحيحة");
     const payload = body as Record<string, unknown>;
     const companyId = typeof payload.companyId === "string" ? payload.companyId.trim() : "";
     const rawItems = payload.items;
@@ -56,13 +56,13 @@ async function POST__raw(request: Request) {
       rawItems.length === 0 ||
       rawItems.length > MAX_BATCH_ITEMS
     ) {
-      return badRequest("Invalid expense data");
+      return badRequest("بيانات المصروف غير صحيحة");
     }
 
     const items: BatchItem[] = [];
     for (const rawItem of rawItems) {
       const item = parseItem(rawItem);
-      if (!item) return badRequest("Invalid expense data");
+      if (!item) return badRequest("بيانات المصروف غير صحيحة");
       items.push(item);
     }
 

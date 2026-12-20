@@ -35,9 +35,30 @@ async function PUT__raw(
         ? (typeof body.code === "string" && body.code.trim() ? body.code.trim() : null)
         : existing.code;
 
+    // The department is part of the title, so an edit that changes it writes it.
+    let departmentId: string | null = existing.departmentId;
+    if (body.departmentId !== undefined) {
+      const raw = typeof body.departmentId === "string" ? body.departmentId.trim() : "";
+      if (raw === "") {
+        departmentId = null;
+      } else {
+        const department = await prisma.department.findFirst({
+          where: { id: raw, companyId: existing.companyId },
+          select: { id: true },
+        });
+        if (!department) {
+          return NextResponse.json(
+            { error: "القسم المختار مش تابع لنفس الشركة — اختار قسم من نفس الشركة.", code: "DEPARTMENT_NOT_IN_COMPANY", field: "departmentId" },
+            { status: 400 },
+          );
+        }
+        departmentId = department.id;
+      }
+    }
+
     const updated = await prisma.jobTitle.update({
       where: { id },
-      data: { code, title, titleAr },
+      data: { code, title, titleAr, departmentId },
     });
     return NextResponse.json(updated);
   } catch (error) {

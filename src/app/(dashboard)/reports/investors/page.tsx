@@ -320,7 +320,7 @@ export default function InvestorDistributionPage() {
       {
         key: "investor",
         header: t("reports.investor"),
-        render: (r) => (r.distributions.length ? r.distributions.map((d) => d.investor).join("، ") : "—"),
+        render: (r) => (r.distributions.length ? r.distributions.map((d) => d.investor).join(t("ui.listSeparator")) : "—"),
         exportValue: (r) => r.distributions.map((d) => d.investor).join(" | "),
       },
       {
@@ -329,7 +329,7 @@ export default function InvestorDistributionPage() {
         align: "end",
         render: (r) =>
           r.distributions.length
-            ? r.distributions.map((d) => `${d.investor} ${numberFormatter(d.ownershipPct, locale)}%`).join("، ")
+            ? r.distributions.map((d) => `${d.investor} ${numberFormatter(d.ownershipPct, locale)}%`).join(t("ui.listSeparator"))
             : "—",
         exportValue: (r) => r.distributions.map((d) => `${d.investor}:${d.ownershipPct}%`).join(" | "),
       },

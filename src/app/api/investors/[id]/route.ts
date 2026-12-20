@@ -199,7 +199,7 @@ async function PUT__raw(
       if (additionalCapital > 0 && postCapitalReceipt) {
         const companyId = String(data.companyId ?? currentInvestor.companyId);
         if (companyId !== currentInvestor.companyId) {
-          throw Object.assign(new Error("Company cannot change while posting an investor capital contribution"), { code: "CAPITAL_COMPANY_MISMATCH" });
+          throw Object.assign(new Error("الشركة لا تتغير أثناء ترحيل مساهمة رأس مال مستثمر"), { code: "CAPITAL_COMPANY_MISMATCH" });
         }
         const treasury = await ensureDefaultTreasury(tx, companyId);
         await postTreasuryTransaction(tx, {

@@ -65,7 +65,7 @@ async function PUT__raw(request: Request) {
   } catch (error) {
     console.error("PUT /api/inventory/settings error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to update inventory settings" },
+      { error: error instanceof Error ? error.message : "تعذر حفظ إعدادات المخزون. أعد المحاولة." },
       { status: 400 },
     );
   }

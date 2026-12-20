@@ -224,7 +224,12 @@ export default function CompaniesPage() {
   const handleArchive = async (id: string, archived: boolean) => {
     const company = companies.find((c) => c.id === id);
     const ok = await confirmAction({
-      title: archived ? t("ui.archiveP1", { p1: company?.name || id }) : t("ui.unarchiveP1", { p1: company?.name || id }),
+      // The Arabic name is the one the user knows the company by; falling back
+      // to the record id put a cuid in the dialog for any company with no
+      // English name.
+      title: archived
+        ? t("ui.archiveP1", { p1: company?.nameAr || company?.name || t("ui.theCompanyLabel") })
+        : t("ui.unarchiveP1", { p1: company?.nameAr || company?.name || t("ui.theCompanyLabel") }),
       message: archived
         ? t("ui.theCompanyWillDisappearFrom")
         : t("ui.theCompanyWillAppearIn"),

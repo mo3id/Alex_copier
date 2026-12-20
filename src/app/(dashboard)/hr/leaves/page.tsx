@@ -16,6 +16,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { Calendar, Plus, CheckCircle2, XCircle, Clock, Trash2 } from "lucide-react";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Employee {
   id: string;
@@ -46,6 +47,12 @@ export default function LeavesPage() {
   const { success: toastSuccess, error: toastError } = useToast();
 
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
+  // The screen is readable by roles that may not act on it, so the new request
+  // and the per-row actions follow the hrLeaves matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("hrLeaves", "add");
+  const canEdit = canAct("hrLeaves", "edit");
+  const canDelete = canAct("hrLeaves", "delete");
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
@@ -337,6 +344,7 @@ export default function LeavesPage() {
               ]),
             })}
           />
+          {canAdd && (
           <button
             onClick={handleOpenAddModal}
             className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
@@ -344,6 +352,7 @@ export default function LeavesPage() {
             <Plus size={18} className="shrink-0" />
             {t("hr.leaves.newRequest")}
           </button>
+          )}
         </div>
       </div>
 
@@ -446,37 +455,39 @@ export default function LeavesPage() {
                       )}
                     </td>
                     <td className="p-3 text-center">
-                      {l.status === "PENDING" ? (
+                      {l.status === "PENDING" && (canEdit || canDelete) ? (
                         <div className="flex items-center justify-center gap-2">
-                          <button
+                          {canEdit && <button
                             onClick={() => handleApprove(l)}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition-colors"
                           >
                             {t("hr.leaves.actionApprove")}
-                          </button>
-                          <button
+                          </button>}
+                          {canEdit && <button
                             onClick={() => { setShowRejectModal(l); setRejectReasonInput(""); }}
                             className="bg-rose-600 hover:bg-rose-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition-colors"
                           >
                             {t("hr.leaves.actionReject")}
-                          </button>
-                          <button
+                          </button>}
+                          {canDelete && <button
                             onClick={() => void handleDelete(l)}
                             className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
                             title={t("common.delete")}
                           >
                             <Trash2 size={13} />{t("common.delete")}
-                          </button>
+                          </button>}
                         </div>
                       ) : l.status === "APPROVED" ? (
-                        <button
-                          onClick={() => void handleDelete(l)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
-                          title={t("ui.cancelTheLeaveAndReturn")}
-                        >
-                          <Trash2 size={13} />{t("ui.cancelTheLeave")}
-                        </button>
-                      ) : (
+                        canDelete ? (
+                          <button
+                            onClick={() => void handleDelete(l)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
+                            title={t("ui.cancelTheLeaveAndReturn")}
+                          >
+                            <Trash2 size={13} />{t("ui.cancelTheLeave")}
+                          </button>
+                        ) : null
+                      ) : canDelete ? (
                         // A rejected or cancelled leave had no action at all, so
                         // a request reviewed by mistake could never be removed
                         // from the screen. Deleting it is safe: the balance was
@@ -490,7 +501,7 @@ export default function LeavesPage() {
                             <Trash2 size={13} />{t("common.delete")}
                           </button>
                         </div>
-                      )}
+                      ) : null}
                     </td>
                   </tr>
                 ))

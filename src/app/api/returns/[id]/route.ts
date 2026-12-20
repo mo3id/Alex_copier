@@ -396,6 +396,7 @@ async function PUT__raw(
               const treasury = await requireCompanyTreasury(tx, existing.companyId);
               const orderRef = order ? ` — فاتورة ${displayOrderReference(order.id, "SO")}` : "";
               await postTreasuryTransaction(tx, {
+                accounting: "skip",
                 companyId: existing.companyId,
                 treasuryId: treasury.id,
                 direction: "OUT",
@@ -524,6 +525,7 @@ async function PUT__raw(
               },
             });
             await postTreasuryTransaction(tx, {
+              accounting: "skip",
               companyId: existing.companyId,
               treasuryId: treasury.id,
               direction: "IN",

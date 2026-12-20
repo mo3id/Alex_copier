@@ -42,13 +42,13 @@ export default function EngineerPerformancePage() {
       {
         key: "areas",
         header: t("reports.areas"),
-        render: (r) => (r.areas.length ? r.areas.join("، ") : "—"),
+        render: (r) => (r.areas.length ? r.areas.join(t("ui.listSeparator")) : "—"),
         exportValue: (r) => r.areas.join(" | "),
       },
       {
         key: "skills",
         header: t("reports.skills"),
-        render: (r) => (r.skills.length ? r.skills.join("، ") : "—"),
+        render: (r) => (r.skills.length ? r.skills.join(t("ui.listSeparator")) : "—"),
         exportValue: (r) => r.skills.join(" | "),
       },
       { key: "openCount", header: t("reports.openRequests"), align: "end", render: (r) => numberFormatter(r.openCount, locale), exportValue: (r) => r.openCount },

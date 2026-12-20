@@ -176,15 +176,15 @@ interface StockShortfallView {
 
 const STOCK_CONFIRM_REQUIRED = "NEGATIVE_STOCK_CONFIRM_REQUIRED";
 
-const PRICE_TIER_LABELS: Record<string, string> = {
-  legacyCustomer: "عميل قديم",
-  newCustomer: "عميل جديد",
-  jumlaMachines: "شركة جملة آلات",
-  jumlaParts: "شركة جملة قطع غيار",
-  sectori: "شركة قطاعي",
-  engineer: "مهندس",
-  custom: "سعر حر (اختياري)",
-};
+const PRICE_TIER_LABELS = (t: TFn): Record<string, string> => ({
+  legacyCustomer: t("ui.returningCustomer"),
+  newCustomer: t("ui.newCustomer"),
+  jumlaMachines: t("ui.machinesWholesaleCompany"),
+  jumlaParts: t("ui.partsWholesaleCompany"),
+  sectori: t("ui.retailCompany"),
+  engineer: t("ui.engineer_3"),
+  custom: t("ui.customPriceOptional"),
+});
 
 const COMPANY_ORDER_TIERS: Record<string, string> = {
   company1: "jumlaMachines",
@@ -260,11 +260,11 @@ const ORDER_KIND_STYLE: Record<OrderKind, { row: string; badge: string; dot: str
   },
 };
 
-const ORDER_KIND_LABEL: Record<OrderKind, string> = {
-  regular: "بيع عادي",
-  tradeIn: "استبدال",
-  inter: "بيع داخلي",
-};
+const ORDER_KIND_LABEL = (t: TFn): Record<OrderKind, string> => ({
+  regular: t("ui.regularSale"),
+  tradeIn: t("ui.tradeIn_2"),
+  inter: t("ui.internalSale"),
+});
 
 export default function SalesPage() {
   const { t, dir, locale } = useI18n();
@@ -907,7 +907,7 @@ export default function SalesPage() {
       toastInfo(
         fill(t("sales.negativeStockCommitted"), {
           count: accepted.length,
-          products: accepted.map((s) => `${s.productName} (${s.resultingBalance})`).join("، "),
+          products: accepted.map((s) => `${s.productName} (${s.resultingBalance})`).join(t("ui.listSeparator")),
         })
       );
     }
@@ -1604,7 +1604,7 @@ export default function SalesPage() {
                 : 0;
               const ph = row.productId ? priceHistory[row.productId] : undefined;
               const phLoading = row.productId ? Boolean(priceHistoryLoading[row.productId]) : false;
-              const lastSaleTierLabel = ph?.lastSaleTier && PRICE_TIER_LABELS[ph.lastSaleTier] ? PRICE_TIER_LABELS[ph.lastSaleTier] : null;
+              const lastSaleTierLabel = ph?.lastSaleTier && PRICE_TIER_LABELS(t)[ph.lastSaleTier] ? PRICE_TIER_LABELS(t)[ph.lastSaleTier] : null;
               return (
                 <div key={index} data-sales-item-row={index}>
                   <div className="rounded-lg border border-gray-200 bg-white p-4">
@@ -1708,7 +1708,7 @@ export default function SalesPage() {
                     </div>
                     {selectedProduct && (
                       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-blue-50/60 px-3 py-2">
-                        <span className="text-sm text-slate-700"><span className="font-semibold">{t("ui.currentPriceP1", { p1: PRICE_TIER_LABELS[row.priceTier] || "—" })}</span> {formatNumberAr(rowPrice)}</span>
+                        <span className="text-sm text-slate-700"><span className="font-semibold">{t("ui.currentPriceP1", { p1: PRICE_TIER_LABELS(t)[row.priceTier] || "—" })}</span> {formatNumberAr(rowPrice)}</span>
                         {phLoading && (
                           <span className="text-sm text-slate-400">{t("ui.loadingTheLastPrice")}</span>
                         )}
@@ -2167,8 +2167,8 @@ export default function SalesPage() {
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
           <div className="w-full md:w-80 md:flex-none"><SearchInput value={search} onChange={setSearch} placeholder={t("sales.searchPlaceholder")} /></div>
-          <FilterSelect value={paymentFilter} onChange={(v) => { setPaymentFilter(v); setPage(1); }} options={Object.entries(PAYMENT_STATUS_LABELS).map(([value, label]) => ({ value, label }))} allLabel={`${t("sales.paymentStatus")} — ${t("common.all")}`} className="md:w-40" />
-          <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={Object.entries(ORDER_TYPE_LABELS).map(([value, label]) => ({ value, label }))} allLabel={`${t("sales.typeFilter")} — ${t("common.all")}`} className="md:w-40" />
+          <FilterSelect value={paymentFilter} onChange={(v) => { setPaymentFilter(v); setPage(1); }} options={Object.entries(PAYMENT_STATUS_LABELS(t)).map(([value, label]) => ({ value, label }))} allLabel={`${t("sales.paymentStatus")} — ${t("common.all")}`} className="md:w-40" />
+          <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={Object.entries(ORDER_TYPE_LABELS(t)).map(([value, label]) => ({ value, label }))} allLabel={`${t("sales.typeFilter")} — ${t("common.all")}`} className="md:w-40" />
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setPaymentFilter(""); setTypeFilter(""); setCompanyFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 underline transition hover:text-gray-700">{t("common.resetFilters")}</button>)}
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="sales-orders" getExport={exportSales} columnTypes={["text", "text", "text", "text", "text", "number", "number", "number", "number", "number", "number", "number", "text", "text", "date"]} disabled={filtered.length === 0} /></div>
@@ -2217,7 +2217,7 @@ export default function SalesPage() {
                     <tr className={`hover:bg-gray-50 ${rowStyle.row}`}>
                       <td className="px-4 py-3 text-sm font-medium">
                         <div className="flex items-center gap-2">
-                          <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${rowStyle.dot}`} title={ORDER_KIND_LABEL[kind]}></span>
+                          <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${rowStyle.dot}`} title={ORDER_KIND_LABEL(t)[kind]}></span>
                           {displayOrderReference(order.id, "SO")}
                         </div>
                       </td>
@@ -2226,7 +2226,7 @@ export default function SalesPage() {
                       <td className="px-4 py-3 text-sm">
                         <div className="flex flex-col gap-1">
                           <span>{ORDER_TYPE_LABELS(t)[order.orderType] || order.orderType}</span>
-                          <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${rowStyle.badge}`}>{ORDER_KIND_LABEL[kind]}</span>
+                          <span className={`inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${rowStyle.badge}`}>{ORDER_KIND_LABEL(t)[kind]}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-sm">

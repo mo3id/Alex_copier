@@ -25,6 +25,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Company {
   id: string;
@@ -99,6 +100,12 @@ export default function ProductsPage() {
   const [companyFilter, setCompanyFilter] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
   const [showForm, setShowForm] = useState(false);
+  // The page is readable by roles that may not write to it, so the write
+  // buttons follow the permission matrix instead of appearing for everyone.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("products", "add");
+  const canEdit = canAct("products", "edit");
+  const canDelete = canAct("products", "delete");
   const [showImport, setShowImport] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -306,7 +313,7 @@ export default function ProductsPage() {
       if (usageRes.ok) {
         const usage = await usageRes.json().catch(() => null);
         const details: Array<{ label: string; count: number }> = Array.isArray(usage?.usage) ? usage.usage : [];
-        const list = details.filter((detail) => detail.count > 0).map((detail) => `${detail.label}: ${detail.count}`).join("، ");
+        const list = details.filter((detail) => detail.count > 0).map((detail) => `${detail.label}: ${detail.count}`).join(t("ui.listSeparator"));
         if (usage?.referenced) {
           message = dir === "rtl"
             ? t("ui.productP1IsStillLinked", { p1: product?.name || id, p2: list })
@@ -363,12 +370,14 @@ export default function ProductsPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("products.title")}</h1>
         </div>
+        {canAdd && (
         <button
           onClick={openCreate}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
         >
           <Plus size={16} />{t("products.addProduct")}
         </button>
+        )}
       </div>
 
       <StatsCards
@@ -615,8 +624,8 @@ export default function ProductsPage() {
                         );
                       })()}
                     </td>
-                    <td className="px-4 py-3"><button onClick={() => toggleActive(product)} title={dir === "rtl" ? (product.isActive ? t("ui.deactivateTheProduct") : t("ui.reactivateTheProduct")) : (product.isActive ? "Deactivate product" : "Reactivate product")} className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${product.isActive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{product.isActive ? t("common.active") : t("common.inactive")}</button></td>
-                    <td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => setViewProduct(product)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100"><Eye size={14} />{t("common.view")}</button><button onClick={() => openEdit(product)} className="text-sm font-medium text-sky-600 hover:text-sky-800"><Pencil size={14} className="me-1 inline-block" />{t("common.edit")}</button><button onClick={() => handleDelete(product.id)} className="text-sm font-medium text-red-600 hover:text-red-800"><Trash2 size={14} className="me-1 inline-block" />{t("common.delete")}</button></div></td>
+                    <td className="px-4 py-3"><button onClick={() => toggleActive(product)} title={product.isActive ? t("ui.deactivateTheProduct") : t("ui.reactivateTheProduct")} className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${product.isActive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{product.isActive ? t("common.active") : t("common.inactive")}</button></td>
+                    <td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => setViewProduct(product)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100"><Eye size={14} />{t("common.view")}</button>{canEdit && <button onClick={() => openEdit(product)} className="text-sm font-medium text-sky-600 hover:text-sky-800"><Pencil size={14} className="me-1 inline-block" />{t("common.edit")}</button>}{canDelete && <button onClick={() => handleDelete(product.id)} className="text-sm font-medium text-red-600 hover:text-red-800"><Trash2 size={14} className="me-1 inline-block" />{t("common.delete")}</button>}</div></td>
                   </tr>
                 ))
               )}

@@ -337,7 +337,7 @@ export default function CustomersPage() {
       "customers",
       rows.map((c) => ({
         ...c,
-        __companies: customerCompanies(c).join("، "),
+        __companies: customerCompanies(c).join(t("ui.listSeparator")),
         __lastPayment: formatEgyptDateISO(c.lastPaymentDate),
       })) as unknown as Record<string, unknown>[],
       locale === "en" ? "en" : "ar",
@@ -469,7 +469,7 @@ export default function CustomersPage() {
         if (links.serviceRequests) parts.push(t("ui.p1ServiceRequests", { p1: links.serviceRequests }));
         if (links.salesOrders) parts.push(t("ui.p1SalesInvoices", { p1: links.salesOrders }));
         if (links.settlements) parts.push(t("ui.p1Settlements", { p1: links.settlements }));
-        if (parts.length) detail += t("ui.theCustomerIsLinkedTo", { p1: parts.join("، ") });
+        if (parts.length) detail += t("ui.theCustomerIsLinkedTo", { p1: parts.join(t("ui.listSeparator")) });
         if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += t("ui.theCustomerSCurrentBalance", { p1: Number(links.remainingDebt).toLocaleString("ar-EG") });
       }
     } catch {
@@ -834,41 +834,29 @@ export default function CustomersPage() {
             <input type="text" value={form.name} onChange={(e) => setField("name", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
             {error && !form.name.trim() && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}
           </div>
-          {!editingId ? (
-            <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("warehouses.company")}</label>
-              <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">{t("common.selectOption")}</option>
-                {companies.map((company) => (
-                  <option key={company.id} value={company.id}>{company.nameAr || company.name}</option>
-                ))}
-              </select>
+          <div className="space-y-1.5 md:col-span-3">
+            <label className="block text-sm font-medium text-slate-700">{t("customers.companies")}</label>
+            <p className="text-xs text-slate-500">{t("customers.companiesHint")}</p>
+            <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 lg:grid-cols-3">
+              {companies.map((company) => {
+                const checked = form.companyIds.includes(company.id);
+                const bal = editingBalances[company.id] ?? 0;
+                return (
+                  <label
+                    key={company.id}
+                    className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${checked ? "border-sky-400 bg-sky-50" : "border-gray-200"}`}
+                  >
+                    <input type="checkbox" checked={checked} onChange={() => toggleCompany(company.id)} className="mt-0.5" />
+                    <span>
+                      <span className="block font-medium text-slate-800">{company.nameAr || company.name}</span>
+                      {editingId && <span className="block text-xs text-slate-500">{t("ui.p1P2Egp_4", { p1: t("customers.balancePerCompany"), p2: bal.toLocaleString("ar-EG") })}</span>}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-          ) : (
-            <div className="space-y-1.5 md:col-span-3">
-              <label className="block text-sm font-medium text-slate-700">{t("customers.companies")}</label>
-              <p className="text-xs text-slate-500">{t("customers.companiesHint")}</p>
-              <div className="grid grid-cols-1 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 lg:grid-cols-3">
-                {companies.map((company) => {
-                  const checked = form.companyIds.includes(company.id);
-                  const bal = editingBalances[company.id] ?? 0;
-                  return (
-                    <label
-                      key={company.id}
-                      className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${checked ? "border-sky-400 bg-sky-50" : "border-gray-200"}`}
-                    >
-                      <input type="checkbox" checked={checked} onChange={() => toggleCompany(company.id)} className="mt-0.5" />
-                      <span>
-                        <span className="block font-medium text-slate-800">{company.nameAr || company.name}</span>
-                        <span className="block text-xs text-slate-500">{t("ui.p1P2Egp_4", { p1: t("customers.balancePerCompany"), p2: bal.toLocaleString("ar-EG") })}</span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-amber-600">{t("customers.moveBlockedHint")}</p>
-            </div>
-          )}
+            {editingId && <p className="text-xs text-amber-600">{t("customers.moveBlockedHint")}</p>}
+          </div>
           <div className="space-y-1.5">
             <label htmlFor="customer-contactPerson" className="block text-sm font-medium text-slate-700">{t("customers.contactPerson")}</label>
             <input id="customer-contactPerson" name="contactPerson" type="text" value={form.contactPerson} onChange={(e) => setField("contactPerson", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />

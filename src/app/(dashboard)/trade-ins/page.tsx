@@ -31,6 +31,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Company {
   id: string;
@@ -106,6 +107,11 @@ export default function TradeInsPage() {
   const { t, dir, locale } = useI18n();
   const confirmAction = useConfirm();
   const { success: toastSuccess, error: toastError } = useToast();
+
+  // Deleting a trade-in is a write, so the button follows the permission
+  // matrix instead of appearing for every role that can read the page.
+  const { canAct } = usePermissions();
+  const canDelete = canAct("tradeIns", "delete");
 
   const [products, setProducts] = useState<TradeInProduct[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -504,6 +510,7 @@ export default function TradeInsPage() {
                             <Eye size={14} className="shrink-0" />
                             {t("common.view")}
                           </button>
+                          {canDelete && (
                           <button
                             onClick={() => handleDelete(product.id)}
                             title={t("common.delete")}
@@ -513,6 +520,7 @@ export default function TradeInsPage() {
                             <Trash2 size={14} className="shrink-0" />
                             {t("common.delete")}
                           </button>
+                          )}
                         </div>
                       </td>
                     </tr>

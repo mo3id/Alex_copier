@@ -100,6 +100,7 @@ export async function syncPurchasePayment(
 
   const sp = await tx.supplierPayment.create({ data: { ...spData, treasuryId } });
   const posted = await postTreasuryTransaction(tx, {
+    accounting: "skip",
     companyId: po.companyId,
     treasuryId,
     direction: "OUT",

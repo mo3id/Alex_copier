@@ -1000,14 +1000,14 @@ export default function ComprehensivePayrollPage() {
     const companyLabel = run?.Company?.nameAr || run?.Company?.name || "";
     const countLabel = run ? t("ui.p1Employees", { p1: run.employeeCount ?? run._count?.Items ?? 0 }) : "";
     const header = [
-      periodLabel ? `حذف كشف ${periodLabel}` : "حذف كشف الرواتب",
-      companyLabel ? `لشركة «${companyLabel}»` : "",
+      periodLabel ? t("ui.deleteRunP1", { p1: periodLabel }) : t("ui.deleteThePayrollRun"),
+      companyLabel ? t("ui.forCompanyP1", { p1: companyLabel }) : "",
       countLabel ? `(${countLabel})` : "",
     ]
       .filter(Boolean)
       .join(" ");
     const ok = await confirmAction({
-      title: "حذف كشف الرواتب",
+      title: t("ui.deleteThePayrollRun"),
       message: t("ui.p1TheRunAndAll", { p1: header }),
       confirmLabel: t("ui.delete"),
     });
@@ -1015,6 +1015,17 @@ export default function ComprehensivePayrollPage() {
     try {
       const res = await fetch(`/api/hr/payroll/${runId}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
+      // A run that already posted its accrual is never erased, it is cancelled
+      // with a reason. The refusal used to land as a toast with no way to act
+      // on it, because the cancel button only rendered for approved runs — so a
+      // draft run could not be removed at all. The refusal now opens the cancel
+      // dialog on the run the user was trying to delete.
+      if (res.status === 409 && data?.canCancel) {
+        toastError(data.error || t("ui.thisRunHasAFinancial"));
+        setCancelTarget({ id: runId, label: periodLabel || t("ui.theRun") });
+        setCancelReason("");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || t("ui.failedToDeleteTheRun"));
       toastSuccess(t("ui.thePayrollRunWasDeleted"));
       notifyDataChanged(["hr"]);
@@ -1282,7 +1293,7 @@ export default function ComprehensivePayrollPage() {
       if (res.status === 409 && data?.code === "RULE_WARNING") {
         setRuleWarn({
           kind: "advance",
-          messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"],
+          messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || t("ui.businessRuleViolation")],
         });
         return;
       }
@@ -1438,7 +1449,7 @@ export default function ComprehensivePayrollPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409 && data?.code === "RULE_WARNING") {
-        setRuleWarn({ kind: "bonus", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
+        setRuleWarn({ kind: "bonus", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || t("ui.businessRuleViolation")] });
         return;
       }
       if (!res.ok) throw new Error(data.error || t("ui.failedToRecordTheBonus"));
@@ -1512,7 +1523,7 @@ export default function ComprehensivePayrollPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409 && data?.code === "RULE_WARNING") {
-        setRuleWarn({ kind: "penalty", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || "مخالفة لقواعد العمل"] });
+        setRuleWarn({ kind: "penalty", messages: Array.isArray(data.warnings) && data.warnings.length ? data.warnings : [data.error || t("ui.businessRuleViolation")] });
         return;
       }
       if (!res.ok) throw new Error(data.error || t("ui.failedToRecordThePenalty"));
@@ -1720,7 +1731,7 @@ export default function ComprehensivePayrollPage() {
                   {Object.entries(companyGaps).map(([id, gap]) => (
                     <div key={id} className="mt-1 text-xs text-amber-800">
                       <span className="font-semibold">{gap.name}</span>
-                      {gap.missing.length > 0 && <span> {t("ui.missingP1", { p1: gap.missing.join("، ") })}</span>}
+                      {gap.missing.length > 0 && <span> {t("ui.missingP1", { p1: gap.missing.join(t("ui.listSeparator")) })}</span>}
                     </div>
                   ))}
                   <button

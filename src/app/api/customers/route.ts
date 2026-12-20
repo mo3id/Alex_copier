@@ -5,7 +5,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { canPerformAction } from "@/lib/permissions-server";
 import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
-import { companyScopeFilter, isGroupLevelRole, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
+import { canViewCompanyReport, companyScopeFilter, isGroupLevelRole, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -406,12 +406,20 @@ async function POST__raw(request: Request) {
       }
     }
 
+    // The dialog lets one customer belong to more than one company, and the
+    // create path used to read only the singular companyId — so the second
+    // company picked was dropped. Every ticked company is now validated and
+    // gets its own ledger row; the first one is the customer's main company.
+    const requestedCompanyIds = Array.isArray(body.companyIds)
+      ? [...new Set(body.companyIds.map((id: unknown) => String(id)).filter(Boolean))]
+      : [];
+
     // A company-scoped user always files the customer under their own company,
     // so the ledger row exists and the customer never lands in the "no company"
     // limbo. A group-level user keeps whatever they picked (which may be none).
     const resolvedCompanyId = resolveCompanyId(
       actor as CompanyScopedActor,
-      companyId ? String(companyId) : null,
+      companyId ? String(companyId) : (requestedCompanyIds.length > 0 ? String(requestedCompanyIds[0]) : null),
     );
 
     if (resolvedCompanyId) {
@@ -452,11 +460,19 @@ async function POST__raw(request: Request) {
       },
     });
 
-    if (resolvedCompanyId) {
+    const ledgerCompanyIds = [...new Set([resolvedCompanyId, ...requestedCompanyIds].filter(Boolean))] as string[];
+    for (const ledgerCompanyId of ledgerCompanyIds) {
+      if (!canViewCompanyReport(actor as CompanyScopedActor, ledgerCompanyId)) {
+        return NextResponse.json({ error: "مش ممكن تضيف العميل لشركة مش تابعة لك", code: "CROSS_COMPANY" }, { status: 403 });
+      }
+      const company = await prisma.company.findUnique({ where: { id: ledgerCompanyId }, select: { id: true } });
+      if (!company) {
+        return NextResponse.json({ error: "الشركة غير موجودة — اختر شركة من القائمة.", code: "COMPANY_NOT_FOUND", field: "companyIds" }, { status: 400 });
+      }
       await prisma.customerLedger.upsert({
-        where: { customerId_companyId: { customerId: customer.id, companyId: resolvedCompanyId } },
+        where: { customerId_companyId: { customerId: customer.id, companyId: ledgerCompanyId } },
         update: {},
-        create: { customerId: customer.id, companyId: resolvedCompanyId, balance: 0 },
+        create: { customerId: customer.id, companyId: ledgerCompanyId, balance: 0 },
       });
     }
 

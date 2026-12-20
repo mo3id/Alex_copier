@@ -245,7 +245,7 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                     : `Columns in the file that were ignored (${result.warnings?.length}):`}
                 </p>
                 <p dir={locale === "ar" ? "rtl" : "ltr"}>
-                  {(result.warnings ?? []).map((warning) => warning.field).join("، ")}
+                  {(result.warnings ?? []).map((warning) => warning.field).join(t("ui.listSeparator"))}
                 </p>
               </div>
             )}

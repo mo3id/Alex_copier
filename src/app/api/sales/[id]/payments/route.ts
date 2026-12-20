@@ -137,6 +137,7 @@ async function POST__raw(
       });
 
       await postTreasuryTransaction(tx, {
+        accounting: "skip",
         companyId,
         treasuryId: requestedTreasuryId,
         direction: "IN",

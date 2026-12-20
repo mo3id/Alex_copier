@@ -7,6 +7,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 
 const OPEN_STATUSES = ["NEW", "ASSIGNED", "VISITED", "REASSIGNED"];
 
@@ -61,6 +62,25 @@ async function POST__raw(request: Request) {
     }
     const body = await request.json();
     const { areas, skills, ...data } = body;
+
+    // Every field of the engineer row used to be writable from the client.
+    // The writable ones are named here; anything else is refused by name.
+    const unknownEngineerField = rejectUnknownFields(data, [
+      "name",
+      "phone",
+      "email",
+      "nationalId",
+      "baseSalary",
+      "transportAllowance",
+      "commissionRate",
+      "isActive",
+      "userId",
+      "accountPhone",
+      "accountPassword",
+    ]);
+    if (unknownEngineerField) {
+      return NextResponse.json(unknownEngineerField, { status: 400 });
+    }
 
     if (!data.name || String(data.name).trim() === "") {
       return NextResponse.json({ error: "اسم المهندس مطلوب", code: "NAME_REQUIRED" }, { status: 400 });

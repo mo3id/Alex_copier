@@ -820,7 +820,7 @@ export default function PurchasesPage() {
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">{t("purchases.orderStatus")}</label>
               <select value={form.status || "RECEIVED"} onChange={(e) => setForm({ ...form, status: e.target.value })} className={inputClass}>
-                {Object.entries(STATUS_LABELS).map(([value, label]) => (<option key={value} value={value}>{label}</option>))}
+                {Object.entries(STATUS_LABELS(t)).map(([value, label]) => (<option key={value} value={value}>{label}</option>))}
               </select>
               {form.status === "RECEIVED" ? (
                 <p className="text-xs text-green-700">{t("purchases.receivedStockHint")}</p>
@@ -1175,7 +1175,7 @@ export default function PurchasesPage() {
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
           <div className="w-full md:w-80 md:flex-none"><SearchInput value={search} onChange={setSearch} placeholder={t("purchases.searchPlaceholder")} /></div>
-          <FilterSelect value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1); }} options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-40" />
+          <FilterSelect value={statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1); }} options={Object.entries(STATUS_LABELS(t)).map(([value, label]) => ({ value, label }))} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-40" />
           <FilterSelect value={supplierFilter} onChange={(v) => { setSupplierFilter(v); setPage(1); }} options={suppliers.map((s) => ({ value: s.id, label: s.name }))} allLabel={`${t("purchases.supplier")} — ${t("common.all")}`} className="md:w-44" />
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
           {hasActiveFilters && (
@@ -1389,7 +1389,7 @@ export default function PurchasesPage() {
                     <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{ic.invoiceNumber}</span></td>
                     <td className="px-4 py-3 text-sm">{ic.fromCompany?.name || "—"}</td>
                     <td className="px-4 py-3 text-sm">{ic.toCompany?.name || "—"}</td>
-                    <td className="max-w-[220px] truncate px-4 py-3 text-sm">{ic.items && ic.items.length ? ic.items.map((x) => x.product?.name).join("، ") : "—"}</td>
+                    <td className="max-w-[220px] truncate px-4 py-3 text-sm">{ic.items && ic.items.length ? ic.items.map((x) => x.product?.name).join(t("ui.listSeparator")) : "—"}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm font-medium">{t("ui.p1Egp_2", { p1: formatNumberAr(ic.total) })}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm">
                       {ic.internalPaymentMethod === "CASH" ? (
