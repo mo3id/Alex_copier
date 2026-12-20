@@ -5,7 +5,7 @@ import { calculateInstallments } from "@/lib/hr/installments";
 import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage, readOverdraftConfirmation } from "./treasury-funds";
 import { writeDeleteAudit } from "./guarded-delete";
 import { auditEntryDeletion } from "@/lib/audit";
-import { syncExpenseJournal, deleteExpenseJournal } from "./expense-journal";
+import { syncExpenseJournal, deleteExpenseJournal, EXPENSE_JE_REF } from "./expense-journal";
 import { postTreasuryVoucherJournal } from "./treasury-journal";
 import type {
   TreasuryEmployeePaymentKind,
@@ -1349,10 +1349,11 @@ export async function reverseTreasuryTransaction(
   }
   // Reversing an expense voucher removes its entry; the reversal itself is a
   // treasury movement, not a second expense.
-  if (
+  const expenseVoucher = Boolean(
     (original as { expenseId?: string | null }).expenseId ||
-    (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE")
-  ) {
+      (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE"),
+  );
+  if (expenseVoucher) {
     await deleteExpenseJournal(tx, original.id);
   }
   // Reversing a customer collection removes the collection's own entry too:
@@ -1373,14 +1374,24 @@ export async function reverseTreasuryTransaction(
       where: { referenceType: "SUPPLIER_PAYMENT", referenceId: supplierPaymentId },
     });
   }
-  // Every entry the original posted for itself is removed above. The reversal
-  // voucher must not post another one: posting both is what made a 500 payment
-  // come back as 1,000 of cash and left the books above the treasury.
-  const ownEntryRemoved = Boolean(
-    (original as { expenseId?: string | null }).expenseId ||
-      (original as { customerPaymentId?: string | null }).customerPaymentId ||
-      (original as { supplierPaymentId?: string | null }).supplierPaymentId,
-  );
+  // The reversal voucher posts its mirror entry only when the original's entry
+  // is still in the ledger. Posting both is what made a 500 payment come back as
+  // 1,000 of cash; posting neither is what left the books 500 below the treasury
+  // when a supplier-payment voucher raised straight from the treasury screen was
+  // reversed, because that voucher's entry is keyed TREASURY_TX and none of the
+  // link-field deletions above touched it. So the decision is what the ledger
+  // still holds for this voucher, not which link fields are set on it.
+  const remainingOwnEntry = await tx.journalEntry.count({
+    where: {
+      OR: [
+        { referenceType: "TREASURY_TX", referenceId: original.id },
+        ...(collectionPaymentId ? [{ referenceType: "CUSTOMER_PAYMENT", referenceId: collectionPaymentId }] : []),
+        ...(supplierPaymentId ? [{ referenceType: "SUPPLIER_PAYMENT", referenceId: supplierPaymentId }] : []),
+        ...(expenseVoucher ? [{ referenceType: EXPENSE_JE_REF, referenceId: original.id }] : []),
+      ],
+    },
+  });
+  const ownEntryRemoved = remainingOwnEntry === 0;
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
       where: {

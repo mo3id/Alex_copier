@@ -208,9 +208,9 @@ async function POST__raw(request: Request) {
     if (!SALE_PAYMENT_METHODS.includes(String(raw.paymentMethod))) {
       return NextResponse.json(
         {
-          error: "طريقة الدفع غير معروفة — اختار كاش أو آجل أو تقسيط.",
+          error: "طريقة الدفع غير معروفة — اختار كاش أو أجل.",
           code: "INVALID_PAYMENT_METHOD",
-          fieldErrors: { paymentMethod: "مطلوب: كاش أو آجل أو تقسيط" },
+          fieldErrors: { paymentMethod: "مطلوب: كاش أو أجل" },
         },
         { status: 400 },
       );

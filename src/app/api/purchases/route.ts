@@ -80,6 +80,16 @@ async function POST__raw(request: Request) {
         const body = await request.json();
     const { items, paymentMethod: rawPaymentMethod, paidAmount: rawPaidAmount, clientRequestId: rawClientRequestId, ...data } = body;
     const clientRequestId = typeof rawClientRequestId === "string" ? rawClientRequestId.trim().slice(0, 120) : "";
+    // An unknown method is refused by name. Coercing it to cash posted a payment
+    // the person never asked for: an order sent as INSTALLMENT came back saved as
+    // cash, with the treasury already debited.
+    const wantedMethod = typeof rawPaymentMethod === "string" ? rawPaymentMethod.trim().toUpperCase() : "";
+    if (wantedMethod && !PAYMENT_METHOD_VALUES.has(wantedMethod)) {
+      return NextResponse.json(
+        { error: "طريقة الدفع غير معروفة — المسموح: كاش أو أجل.", code: "INVALID_PAYMENT_METHOD", field: "paymentMethod" },
+        { status: 400 },
+      );
+    }
     const itemsProvided = Array.isArray(items);
     const normalizedItems = itemsProvided ? normalizePurchaseItems(items) : null;
     const invoiceNumber = typeof data.invoiceNumber === "string" ? data.invoiceNumber.trim().slice(0, 120) : "";

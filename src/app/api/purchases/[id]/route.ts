@@ -104,6 +104,14 @@ async function PUT__raw(
 
     const body = await request.json();
     const { items, paymentMethod: rawPaymentMethod, paidAmount: rawPaidAmount, ...data } = body;
+    // An unknown method is refused by name instead of being read as cash.
+    const wantedMethod = typeof rawPaymentMethod === "string" ? rawPaymentMethod.trim().toUpperCase() : "";
+    if (wantedMethod && !PAYMENT_METHOD_VALUES.has(wantedMethod)) {
+      return NextResponse.json(
+        { error: "طريقة الدفع غير معروفة — المسموح: كاش أو أجل.", code: "INVALID_PAYMENT_METHOD", field: "paymentMethod" },
+        { status: 400 },
+      );
+    }
     // A date arrives as text. Handing that text straight to the database made
     // every edit that carried a date fail with «تعذر التعديل», whatever else the
     // edit changed, so it is parsed here exactly as the create path parses it.
