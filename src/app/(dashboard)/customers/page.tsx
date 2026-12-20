@@ -849,7 +849,11 @@ export default function CustomersPage() {
                     <input type="checkbox" checked={checked} onChange={() => toggleCompany(company.id)} className="mt-0.5" />
                     <span>
                       <span className="block font-medium text-slate-800">{company.nameAr || company.name}</span>
+<<<<<<< HEAD
                       {editingId && <span className="block text-xs text-slate-500">{t("ui.p1P2Egp_4", { p1: t("customers.balancePerCompany"), p2: bal.toLocaleString("ar-EG") })}</span>}
+=======
+                      {editingId && <span className="block text-xs text-slate-500">{t("customers.balancePerCompany")}: {bal.toLocaleString("ar-EG")} ج.م</span>}
+>>>>>>> md/main
                     </span>
                   </label>
                 );

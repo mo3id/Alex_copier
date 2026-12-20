@@ -25,6 +25,7 @@ import {
 } from "@/lib/print-layout";
 import { useI18n, type TFn } from "@/i18n/context";
 
+<<<<<<< HEAD
 const TYPE_AR = (t: TFn): Record<string, string> => ({
   SALE: t("ui.invoice"),
   CASH_RECEIPT: t("ui.cashCollection"),
@@ -33,6 +34,16 @@ const TYPE_AR = (t: TFn): Record<string, string> => ({
   TRADE_IN: t("ui.trade_2"),
   SETTLEMENT: t("ui.settlement"),
 });
+=======
+const TYPE_AR: Record<string, string> = {
+  SALE: "فاتورة",
+  CASH_RECEIPT: "تحصيل نقدي",
+  PAYMENT: "دفعة",
+  RETURN: "مرتجع",
+  TRADE_IN: "استبدال",
+  SETTLEMENT: "تسوية",
+};
+>>>>>>> md/main
 
 const dateText = (v: string) => new Date(v).toLocaleDateString("en-GB", { timeZone: "Africa/Cairo" });
 
@@ -250,7 +261,18 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
 
   const print = () => {
     if (!data) return;
+<<<<<<< HEAD
     const html = buildCustomerStatementPrintHtml(data, selected.length, selectionLabel(), locale);
+=======
+    const scope = selected.length > 0 ? ` — ${selectionLabel()}` : "";
+    const body = data.rows
+      .map(
+        (r) =>
+          `<tr><td>${escapeHtml(dateText(r.date))}</td><td>${escapeHtml(TYPE_AR[r.type] ?? r.type)}</td><td>${escapeHtml(r.ref ?? "")}</td><td>${escapeHtml(r.description ?? "")}</td><td>${r.debit > 0 ? money(r.debit) : "—"}</td><td>${r.credit > 0 ? money(r.credit) : "—"}</td><td>${money(r.balance)}</td></tr>`,
+      )
+      .join("");
+    const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف حساب ${escapeHtml(customerName)}</title><style>body{font-family:Tahoma,Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #ccc;padding:6px;text-align:right}th{background:#f3f4f6}h1{font-size:20px}</style></head><body><h1>كشف حساب: ${escapeHtml(customerName)}${escapeHtml(scope)}</h1><p>إجمالي الفواتير: ${money(data.totalBilled)} | المسدد: ${money(data.totalPaid)} | الصافي: ${money(data.closingBalance)}</p>${data.cardDifference !== 0 ? `<p style="color:#92400e">فرق بين الكشف ورصيد بطاقة العميل: ${money(Math.abs(data.cardDifference))}</p>` : ""}<table><thead><tr><th>التاريخ</th><th>النوع</th><th>الرقم</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>${body}</tbody></table></body></html>`;
+>>>>>>> md/main
     // One print path for every statement and invoice: a hidden frame that is
     // removed after printing, so no empty tab is left behind.
     void printHtmlDocument(html, t("ui.statementP1", { p1: customerName })).catch(() => toastError(t("ui.couldNotOpenThePrint")));
@@ -338,6 +360,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
           {status === "loaded" && data && (
             <>
               <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+<<<<<<< HEAD
                 <Stat label={t("ui.totalInvoices")} value={money(data.totalBilled)} tone="text-blue-700" />
                 <Stat label={t("ui.paid_8")} value={money(data.totalPaid)} tone="text-green-700" />
                 <Stat label={data.closingBalance < 0 ? t("ui.creditBalance") : t("ui.netTheDebt")} value={money(data.closingBalance < 0 ? data.creditBalance : data.closingBalance)} tone={data.closingBalance > 0 ? "text-red-600" : "text-green-700"} />
@@ -350,6 +373,20 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                   </div>
                 )}
                 <Stat label={t("ui.numberOfMovements")} value={formatNumberByLocale(data.rows.length, locale, { maximumFractionDigits: 0 })} tone="text-slate-700" />
+=======
+                <Stat label="إجمالي الفواتير" value={money(data.totalBilled)} tone="text-blue-700" />
+                <Stat label="المسدد" value={money(data.totalPaid)} tone="text-green-700" />
+                <Stat label={data.closingBalance < 0 ? "رصيد دائن" : "الصافي (المديونية)"} value={money(data.closingBalance < 0 ? data.creditBalance : data.closingBalance)} tone={data.closingBalance > 0 ? "text-red-600" : "text-green-700"} />
+                {data.cardDifference !== 0 && (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    فرق بين الكشف ورصيد بطاقة العميل: <span className="font-semibold">{money(Math.abs(data.cardDifference))}</span>
+                    {data.cardDifference > 0
+                      ? " — الحركات بتقول إن عليه أكتر من اللي البطاقة بتقوله."
+                      : " — البطاقة بتقول إن عليه أكتر من اللي الحركات بتثبته."}
+                  </div>
+                )}
+                <Stat label="عدد الحركات" value={formatNumberAr(data.rows.length)} tone="text-slate-700" />
+>>>>>>> md/main
               </div>
               {companyParts.length > 1 && (
                 <div className="mx-4 mb-3 rounded-xl border border-slate-200">

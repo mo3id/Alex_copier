@@ -533,10 +533,17 @@ export default function ReturnsPage() {
     const record = returns.find((row) => row.id === id);
     const recordLabel = record ? ` ${displayReturnNumber(record)}` : "";
     const confirmed = await confirmAction({
+<<<<<<< HEAD
       title: dir === "rtl" ? t("ui.confirmDeletingTheReturnP1", { p1: recordLabel }) : `Confirm deletion of return${recordLabel}`,
       message:
         dir === "rtl"
           ? t("ui.returnP1WillBeDeleted", { p1: recordLabel })
+=======
+      title: dir === "rtl" ? `تأكيد حذف المرتجع${recordLabel}` : `Confirm deletion of return${recordLabel}`,
+      message:
+        dir === "rtl"
+          ? `سيتم حذف المرتجع${recordLabel} نهائياً، وإرجاع الكمية للمخزون، وعكس أثر المبلغ على حساب العميل والشركة (إن كان معتمداً).`
+>>>>>>> md/main
           : `Return${recordLabel} will be deleted permanently; stock quantities and customer/company balances will be reversed if approved.`,
       confirmLabel: t("common.delete"),
     });
@@ -774,7 +781,11 @@ export default function ReturnsPage() {
                         <RowAction label={t("common.view")} icon={<Eye size={14} />} onClick={() => setViewingReturn(item)} />
                         <PrintMenu type="return" id={item.id} />
                         {canDelete && (item.status === "REJECTED" || item.status === "REVERSED") && (
+<<<<<<< HEAD
                           <RowAction label={t("ui.deleteTheRecord")} hint={t("ui.deleteTheRecordItsFinancial")} icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
+=======
+                          <RowAction label="حذف السجل" hint="حذف السجل (أثره المالي صفر)" icon={<Trash2 size={14} />} onClick={() => handleDelete(item.id)} tone="danger" />
+>>>>>>> md/main
                         )}
                         {item.status === "PENDING" && (
                           <>
@@ -785,7 +796,11 @@ export default function ReturnsPage() {
                           </>
                         )}
                         {canEdit && item.status === "APPROVED" && (
+<<<<<<< HEAD
                           <RowAction label={t("ui.reverseTheApproval")} hint={t("ui.reverseTheApprovalPutsBack")} icon={<Undo2 size={14} />} onClick={() => handleReverse(item.id)} tone="warning" />
+=======
+                          <RowAction label="عكس الاعتماد" hint="عكس الاعتماد (يرجّع المخزون ورصيد العميل/المورد)" icon={<Undo2 size={14} />} onClick={() => handleReverse(item.id)} tone="warning" />
+>>>>>>> md/main
                         )}
                       </div>
                     </td>

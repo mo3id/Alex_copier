@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+<<<<<<< HEAD
 import { useI18n, type TFn } from "@/i18n/context";
+=======
+import { useI18n } from "@/i18n/context";
+>>>>>>> md/main
 import IntentLink from "@/components/IntentLink";
 import PrinterLoader from "@/components/PrinterLoader";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -299,12 +303,20 @@ export default function Dashboard() {
                       <td className="py-2 px-2 whitespace-nowrap text-sm">{request.customerName}</td>
                       <td className="py-2 px-2">
                         <span className={`rounded-full px-2 py-0.5 text-xs ${priorityColors[request.priority] || ""}`}>
+<<<<<<< HEAD
                           {PRIORITY_LABELS(t)[request.priority] || request.priority}
+=======
+                          {PRIORITY_LABELS[request.priority] || request.priority}
+>>>>>>> md/main
                         </span>
                       </td>
                       <td className="py-2 px-2">
                         <span className={`rounded-full px-2 py-0.5 text-xs ${statusColors[request.status] || "bg-gray-100 text-gray-800"}`}>
+<<<<<<< HEAD
                           {STATUS_LABELS(t)[request.status] || request.status}
+=======
+                          {STATUS_LABELS[request.status] || request.status}
+>>>>>>> md/main
                         </span>
                       </td>
                       <td className="py-2 px-2 whitespace-nowrap text-xs text-gray-400">

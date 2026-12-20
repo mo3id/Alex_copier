@@ -62,7 +62,11 @@ export default function CompanyTabs({
       // A company with no name must not surface a raw database id in the tab:
       // it reads as a broken record and tells the user nothing. An archived one
       // keeps its name and says so, so it can still be recognised.
+<<<<<<< HEAD
       label: `${company.nameAr || company.name || t("ui.companyWithoutAName")}${company.archivedAt ? t("ui.archivedSuffix") : ""}`,
+=======
+      label: `${company.nameAr || company.name || "شركة بدون اسم"}${company.archivedAt ? " · مؤرشفة" : ""}`,
+>>>>>>> md/main
     })),
   ];
 

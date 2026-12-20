@@ -1691,7 +1691,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "employees",
         category: "HR",
         title: "Employees — salary, fingerprint and status",
+<<<<<<< HEAD
         summary: "The employees screen is the base of every payroll figure: basic salary, allowances, fingerprint number and employment status. A mistake here shows in every payroll run after it, and the record is linked to a user so the employee can sign in.",
+=======
+        summary:
+          "The employees screen is the base of every payroll figure: basic salary, allowances, fingerprint number and employment status. A mistake here shows in every payroll sheet after it, and the record is linked to a user so the employee can sign in.",
+>>>>>>> md/main
         screens: ["Employees", "Payroll", "Attendance"],
         steps: [
           "Open Employees and press Add employee.",
@@ -1700,7 +1705,11 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Check the basic salary before each sheet: changing it afterwards needs a recalculation.",
         ],
         effects: [
+<<<<<<< HEAD
           "The basic salary enters the payroll run automatically every month.",
+=======
+          "The basic salary enters the payroll sheet automatically every month.",
+>>>>>>> md/main
           "An inactive employee is left out of new sheets.",
         ],
         note: "An employee code has one shape, EMP-001; mixed shapes create duplicate records.",
@@ -1709,7 +1718,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "attendance",
         category: "HR",
         title: "Attendance — in and out",
+<<<<<<< HEAD
         summary: "Attendance records are where absence and lateness deductions come from. A day with no punch is an absence, and lateness is measured against the shift.",
+=======
+        summary:
+          "Attendance records are where absence and lateness deductions come from. A day with no punch is an absence, and lateness is measured against the shift.",
+>>>>>>> md/main
         screens: ["Attendance", "Payroll"],
         steps: [
           "Open Attendance and pick the month and company.",
@@ -1726,7 +1740,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "leaves",
         category: "HR",
         title: "Leaves — balance and approval",
+<<<<<<< HEAD
         summary: "Every leave is recorded against the employee's balance: annual, sick or emergency. Approval deducts from the balance, rejection changes nothing, and an unapproved leave is not a leave.",
+=======
+        summary:
+          "Every leave is recorded against the employee's balance: annual, sick or emergency. Approval deducts from the balance, rejection changes nothing, and an unapproved leave is not a leave.",
+>>>>>>> md/main
         screens: ["Leaves", "Employees"],
         steps: [
           "Open Leaves and press Add.",
@@ -1743,6 +1762,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "expenses",
         category: "Finance & treasury",
         title: "Expenses — from the request to the payment",
+<<<<<<< HEAD
         summary: "An expense is recorded with its category and its amount, and when it is actually paid the treasury records a payment with its own entry. The category is what makes the expense report useful: an expense with no category disappears into the total.",
         screens: ["Expenses", "Treasury → cash payment"],
         steps: [
@@ -1754,13 +1774,32 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "The expense posts to its own account in the chart and lowers profit.",
           "Paying it from the treasury lowers the treasury balance and posts its entry.",
+=======
+        summary:
+          "An expense is recorded with its category and amount, and when it is paid it is recorded as a treasury payment with its entry. The category is what makes the expense report useful, so an uncategorised expense disappears into the total.",
+        screens: ["Expenses", "Treasury → cash payment"],
+        steps: [
+          "Open Expenses and press Add expense.",
+          "Pick the category and enter the amount, the date and the description.",
+          "Record the payment from the treasury when the money actually left.",
+          "Review the expense report by category at month end.",
+        ],
+        effects: [
+          "The expense hits its account in the chart and reduces profit.",
+          "Paying from the treasury reduces its balance and posts its entry.",
+>>>>>>> md/main
         ],
       },
       {
         id: "settlements",
         category: "Finance & treasury",
         title: "Settlements — matching the treasury to the books",
+<<<<<<< HEAD
         summary: "A settlement matches the actual treasury balance with the one in the books. When they differ it records the difference with its entry and a written reason, and verifying it locks it from further edits.",
+=======
+        summary:
+          "A settlement matches the actual treasury balance with the one in the books. When they differ it records the difference with its entry and a written reason, and verifying it locks it from further edits.",
+>>>>>>> md/main
         screens: ["Settlements", "Treasury"],
         steps: [
           "Open Settlements and press Add settlement.",
@@ -1777,7 +1816,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "users",
         category: "Administration",
         title: "Users — account, role and permissions",
+<<<<<<< HEAD
         summary: "A user is who signs in, and their role is what decides their pages and buttons. Every user needs a clear role, and a disabled account cannot sign in. The same screen carries the system-wide switches: notifications, background jobs and the default VAT rate.",
+=======
+        summary:
+          "A user is who signs in, and their role is what decides their pages and buttons. Every user needs a clear role, and a disabled account cannot sign in. The same screen carries the system-wide switches: notifications, background jobs and the default VAT rate.",
+>>>>>>> md/main
         screens: ["Users", "Roles and permissions"],
         steps: [
           "Open Users and press Add user.",
@@ -1795,7 +1839,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "warehouses",
         category: "Purchases & inventory",
         title: "Warehouses — where the quantity sits",
+<<<<<<< HEAD
         summary: "A warehouse is where quantity is held. Stock is counted per product per warehouse, so one item in two warehouses shows as two lines, and a transfer between them is a movement, not a sale.",
+=======
+        summary:
+          "A warehouse is where quantity is held. Stock is counted per product per warehouse, so one item in two warehouses shows as two lines, and a transfer between them is a movement, not a sale.",
+>>>>>>> md/main
         screens: ["Warehouses", "Inventory"],
         steps: [
           "Open Warehouses and press Add warehouse.",
@@ -1812,7 +1861,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "products",
         category: "Purchases & inventory",
         title: "Products and spare parts — the item and its price",
+<<<<<<< HEAD
         summary: "An item is what you buy and sell: code, name, purchase price, sale price and a minimum quantity. These prices are the defaults; a different price on an invoice is stored on that invoice.",
+=======
+        summary:
+          "An item is what you buy and sell: code, name, purchase price, sale price and a minimum quantity. These prices are the defaults; a different price on an invoice is stored on that invoice.",
+>>>>>>> md/main
         screens: ["Products and spare parts", "Inventory", "Sales"],
         steps: [
           "Open Products and spare parts and press Add product.",
@@ -1829,7 +1883,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "trade-ins",
         category: "Sales & customers",
         title: "Trade-ins — a machine instead of money",
+<<<<<<< HEAD
         summary: "A trade-in means the customer hands over an old machine and its value is deducted from a new invoice. The incoming machine is recorded as a trade-in product at its value, and the difference is what gets collected.",
+=======
+        summary:
+          "A trade-in means the customer hands over an old machine and its value is deducted from a new invoice. The incoming machine is recorded as a trade-in product at its value, and the difference is what gets collected.",
+>>>>>>> md/main
         screens: ["Trade-ins", "Sales → trade-in invoice"],
         steps: [
           "Open Trade-ins and press Add.",
@@ -1846,7 +1905,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "workshop",
         category: "Maintenance",
         title: "Workshop — parts out and in",
+<<<<<<< HEAD
         summary: "The workshop records spare-part movement: a part going into a machine, a part sold, a part returned. Every movement takes from stock or adds to it, and the description says where the part went.",
+=======
+        summary:
+          "The workshop records spare-part movement: a part going into a machine, a part sold, a part returned. Every movement takes from stock or adds to it, and the description says where the part went.",
+>>>>>>> md/main
         screens: ["Workshop", "Inventory"],
         steps: [
           "Open Workshop and press Add movement.",
@@ -1863,7 +1927,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "treasury-receipt",
         category: "Finance & treasury",
         title: "Cash receipt — money coming in",
+<<<<<<< HEAD
         summary: "A receipt voucher proves money entered the treasury. Its source must be set: collection from a customer, a deposit from the owner, or something else, because the source decides the entry and the account.",
+=======
+        summary:
+          "A receipt voucher proves money entered the treasury. Its source must be set: collection from a customer, a deposit from the owner, or something else, because the source decides the entry and the account.",
+>>>>>>> md/main
         screens: ["Treasury → cash receipt", "Treasury"],
         steps: [
           "Open Treasury and press Cash receipt.",
@@ -1880,7 +1949,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "error-reports",
         category: "Administration",
         title: "Error reports — what users sent",
+<<<<<<< HEAD
         summary: "When an action fails, the user can send a report from the error details window. It arrives here with the code, the page, the time and technical details, and it is where a fix starts.",
+=======
+        summary:
+          "When an action fails, the user can send a report from the error details window. It arrives here with the code, the page, the time and technical details, and it is where a fix starts.",
+>>>>>>> md/main
         screens: ["Error reports"],
         steps: [
           "Open Error reports and choose New.",
@@ -1897,7 +1971,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "inventory-settings",
         category: "Purchases & inventory",
         title: "Inventory settings — valuation and alerts",
+<<<<<<< HEAD
         summary: "This is where stock rules live: the valuation method, whether selling below zero is allowed, and the alert thresholds. Changing them changes stock numbers in reports, so set them once and revisit only when needed.",
+=======
+        summary:
+          "This is where stock rules live: the valuation method, whether selling below zero is allowed, and the alert thresholds. Changing them changes stock numbers in reports, so set them once and revisit only when needed.",
+>>>>>>> md/main
         screens: ["Inventory settings", "Inventory"],
         steps: [
           "Open Inventory settings and pick the company.",
@@ -1915,7 +1994,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "workshop-daily",
         category: "Maintenance",
         title: "Workshop daily — the day's work",
+<<<<<<< HEAD
         summary: "The workshop daily records each day's work: who worked on what and for how long. It is an operations record, and its report shows where the time goes.",
+=======
+        summary:
+          "The workshop daily records each day's work: who worked on what and for how long. It is an operations record, and its report shows where the time goes.",
+>>>>>>> md/main
         screens: ["Workshop daily"],
         steps: [
           "Open Workshop daily and press Add.",
@@ -1932,7 +2016,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "hr-dashboard",
         category: "HR",
         title: "HR dashboard — the month at a glance",
+<<<<<<< HEAD
         summary: "The dashboard gathers the month's numbers: active employees, attendance, leaves and the latest payroll run. It is where you start before opening the sheets, because it shows what is missing.",
+=======
+        summary:
+          "The dashboard gathers the month's numbers: active employees, attendance, leaves and the latest payroll sheet. It is where you start before opening the sheets, because it shows what is missing.",
+>>>>>>> md/main
         screens: ["HR dashboard"],
         steps: [
           "Open the HR dashboard and pick the month.",
@@ -1949,7 +2038,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "hr-departments",
         category: "HR",
         title: "Departments and titles — the structure",
+<<<<<<< HEAD
         summary: "Departments and job titles are the company structure: every employee belongs to a department with a title. The structure is what allows a payroll run for a whole department and makes HR reports readable.",
+=======
+        summary:
+          "Departments and job titles are the company structure: every employee belongs to a department with a title. The structure is what allows a payroll sheet for a whole department and makes HR reports readable.",
+>>>>>>> md/main
         screens: ["Departments and titles", "Employees"],
         steps: [
           "Open Departments and titles and press Add department or Add title.",
@@ -1958,7 +2052,11 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Check the headcount per department.",
         ],
         effects: [
+<<<<<<< HEAD
           "A payroll run can be calculated for a department instead of one employee.",
+=======
+          "A payroll sheet can be calculated for a department instead of one employee.",
+>>>>>>> md/main
           "Deleting a department that still has employees is refused until they move.",
         ],
       },
@@ -1966,7 +2064,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "treasury-payment",
         category: "Finance & treasury",
         title: "Cash payment — money going out",
+<<<<<<< HEAD
         summary: "A payment voucher proves money left the treasury. Its type must be set: supplier, expense, employee or owner, because the type decides the account and the entry.",
+=======
+        summary:
+          "A payment voucher proves money left the treasury. Its type must be set: supplier, expense, employee or owner, because the type decides the account and the entry.",
+>>>>>>> md/main
         screens: ["Treasury → cash payment", "Treasury"],
         steps: [
           "Open Treasury and press Cash payment.",
@@ -1983,7 +2086,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "customer-tests",
         category: "Maintenance",
         title: "Customer tests — counters and outcome",
+<<<<<<< HEAD
         summary: "A test records the machine's state at the customer: counters, the repair and the parts used. It is where the machine counters are updated and where the maintenance work is captured.",
+=======
+        summary:
+          "A test records the machine's state at the customer: counters, the repair and the parts used. It is where the machine counters are updated and where the maintenance work is captured.",
+>>>>>>> md/main
         screens: ["Customer tests", "Machines"],
         steps: [
           "Open Customer tests and press Add test.",
@@ -2000,7 +2108,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "roles",
         category: "Administration",
         title: "Roles and permissions — who sees what",
+<<<<<<< HEAD
         summary: "A role decides the pages and buttons its holder can use. The screen shows the whole matrix, and a change applies to every user of that role at once, which makes it a serious screen that needs review.",
+=======
+        summary:
+          "A role decides the pages and buttons its holder can use. The screen shows the whole matrix, and a change applies to every user of that role at once, which makes it a serious screen that needs review.",
+>>>>>>> md/main
         screens: ["Roles and permissions", "Users"],
         steps: [
           "Open Roles and permissions and pick the role.",
@@ -2018,13 +2131,23 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "guides-page",
         category: "Administration",
         title: "Guides — how to use the system",
+<<<<<<< HEAD
         summary: "This page is the manual: every operation, where it starts, where it shows and what it affects. The Page guide button on any screen opens that screen's explanation from here, so there is one source and no drift.",
         screens: ["Guides", "Any page → Page guide"],
+=======
+        summary:
+          "This page is the manual: every operation, where it starts, where it shows and what it affects. The «شرح الصفحة» button on any screen opens that screen's explanation from here, so there is one source and no drift.",
+        screens: ["Guides", "Any page → page help"],
+>>>>>>> md/main
         steps: [
           "Open Guides and search by operation or keyword.",
           "Pick a category (sales, treasury, HR...).",
           "Read the steps, then what it records and affects.",
+<<<<<<< HEAD
           "Back on the screen, press Page guide for the same text.",
+=======
+          "Back on the screen, press «شرح الصفحة» for the same text.",
+>>>>>>> md/main
         ],
         effects: [
           "An edit here shows in the page-help popup immediately.",
@@ -2035,7 +2158,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "dashboard",
         category: "Administration",
         title: "Dashboard — the day at a glance",
+<<<<<<< HEAD
         summary: "The dashboard gathers the numbers that matter: sales movement, customer debt, treasury and contract alerts. It is where the day starts, and every number on it opens its detail.",
+=======
+        summary:
+          "The dashboard gathers the numbers that matter: sales movement, customer debt, treasury and contract alerts. It is where the day starts, and every number on it opens its detail.",
+>>>>>>> md/main
         screens: ["Dashboard"],
         steps: [
           "Open the dashboard and pick the period (today, this month, last 30 days).",
@@ -2052,7 +2180,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "machines",
         category: "Sales & customers",
         title: "Machines — counters and ownership",
+<<<<<<< HEAD
         summary: "The machines screen carries every machine with its customer and counter. A counter reading is what a maintenance or rental invoice is built on, and the system refuses a reading lower than the previous one unless the counter was reset. Ownership changes by sale or trade-in, and every change is recorded with its date.",
+=======
+        summary:
+          "The machines screen carries every machine with its customer and counter. A counter reading is what a maintenance or rental invoice is built on, and the system refuses a reading lower than the previous one unless the counter was reset. Ownership changes by sale or trade-in, and every change is recorded with its date.",
+>>>>>>> md/main
         screens: ["Machines", "Machine card → readings"],
         steps: [
           "Open Machines and search by serial number or customer name.",
@@ -2070,7 +2203,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "contracts",
         category: "Sales & customers",
         title: "Contracts — term, value and renewal",
+<<<<<<< HEAD
         summary: "A contract ties a customer to a machine or a service for a fixed term at an agreed value. The system warns you 30 days before it ends, and expired contracts that are still active stay in the alerts until they are renewed or closed.",
+=======
+        summary:
+          "A contract ties a customer to a machine or a service for a fixed term at an agreed value. The system warns you 30 days before it ends, and expired contracts that are still active stay in the alerts until they are renewed or closed.",
+>>>>>>> md/main
         screens: ["Contracts", "Dashboard → alerts"],
         steps: [
           "Open Contracts and press Add contract.",
@@ -2088,7 +2226,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "service-requests",
         category: "Maintenance",
         title: "Service requests — from the call to the close",
+<<<<<<< HEAD
         summary: "A service request is where maintenance work starts: it is logged against the customer and the machine, assigned to an engineer, and closed after the visit. An open request means work that has not happened yet, so it has to stay in front of whoever owns it.",
+=======
+        summary:
+          "A service request is where maintenance work starts: it is logged against the customer and the machine, assigned to an engineer, and closed after the visit. An open request means work that has not happened yet, so it has to stay in front of whoever owns it.",
+>>>>>>> md/main
         screens: ["Service requests", "Engineers", "Workshop"],
         steps: [
           "Open Service requests and press New request.",
@@ -2105,7 +2248,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "engineers",
         category: "Maintenance",
         title: "Engineers — visits and performance",
+<<<<<<< HEAD
         summary: "The engineers screen carries every engineer and their record: visits, fixes and the sales they made. The record is linked to a user account so the engineer can sign in and see their own work.",
+=======
+        summary:
+          "The engineers screen carries every engineer and their record: visits, fixes and the sales they made. The record is linked to a user account so the engineer can sign in and see their own work.",
+>>>>>>> md/main
         screens: ["Engineers", "Customer tests"],
         steps: [
           "Open Engineers and press Add engineer.",
@@ -2122,7 +2270,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         id: "stock-adjustments",
         category: "Purchases & inventory",
         title: "Stock adjustment — correcting a quantity up or down",
+<<<<<<< HEAD
         summary: "When a count differs from what the system says, the correction is an adjustment: an increase or a decrease, with a mandatory written reason and a clear movement on the product card. It posts its own entry — increase Dr 1200 Inventory / Cr 5901 Stock adjustments, decrease the other way round — so the inventory account keeps matching the shelves.",
+=======
+        summary:
+          "When a count differs from what the system says, the correction is an adjustment: an increase or a decrease, with a mandatory written reason and a clear movement on the product card. It posts its own entry — increase Dr 1200 Inventory / Cr 5901 Stock adjustments, decrease the other way round — so the inventory account keeps matching the shelves.",
+>>>>>>> md/main
         screens: ["Inventory → record a movement", "Product card → movements"],
         steps: [
           "Open the inventory screen and choose Record a movement.",
@@ -2137,7 +2290,12 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Account 5901 Stock adjustments is created automatically when the company's chart does not have it.",
           "Every adjustment is one row in the change log, with who did it and when.",
         ],
+<<<<<<< HEAD
         note: "An adjustment is not a substitute for a purchase invoice or a return: use it only when the real quantity differs and no document explains the gap. It changes the book value of inventory, so write a reason the next reviewer will understand.",
+=======
+        note:
+          "An adjustment is not a substitute for a purchase invoice or a return: use it only when the real quantity differs and no document explains the gap. It changes the book value of inventory, so write a reason the next reviewer will understand.",
+>>>>>>> md/main
       },
       {
         id: "opening-balances",
