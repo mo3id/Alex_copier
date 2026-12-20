@@ -27,6 +27,15 @@ const mocks = vi.hoisted(() => {
       findFirst: vi.fn(),
       create: vi.fn(),
     },
+    account: { findFirst: vi.fn(async ({ where }: any) => ({ id: `acc-${where?.code ?? "1001"}`, code: where?.code ?? "1001" })) },
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
+    journalEntry: {
+      create: vi.fn(async () => ({ id: "je-1" })),
+      count: vi.fn(async () => 0),
+      findMany: vi.fn(async () => []),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+    },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
   };
   return {
     prisma: {

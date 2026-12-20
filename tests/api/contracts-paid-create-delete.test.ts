@@ -5,6 +5,8 @@ const { post, reverse, tx, db } = vi.hoisted(() => {
     contract: { create: vi.fn(), findUnique: vi.fn(), delete: vi.fn(), findFirst: vi.fn(async () => ({ contractNumber: "CTR-2026-0007" })) },
     treasuryTransaction: { findMany: vi.fn(), updateMany: vi.fn() },
     visit: { updateMany: vi.fn() },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    journalEntry: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
   };
   return {
     post: vi.fn(),
@@ -13,6 +15,7 @@ const { post, reverse, tx, db } = vi.hoisted(() => {
     db: {
       customer: { findUnique: vi.fn() },
       machine: { count: vi.fn() },
+      contract: { findUnique: vi.fn(async () => ({ id: "ct1", companyId: "co1", contractNumber: "CTR-1" })) },
       $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
     },
   };
@@ -48,7 +51,7 @@ describe("contracts with a paid amount (T8, T9)", () => {
     const res = await POST(new Request("http://x/api/contracts", {
       method: "POST",
       body: JSON.stringify({
-        customerId: "c1", companyId: "co1", contractType: "MAINTENANCE", billingCycle: "MONTHLY",
+        customerId: "c1", companyId: "co1", contractType: "MAINTENANCE_ONLY", billingCycle: "MONTHLY",
         startDate: "2026-12-01", endDate: "2027-12-01", value: 1000, amountPaid: 300,
       }),
     }));

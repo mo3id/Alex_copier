@@ -34,6 +34,12 @@ describe("T1 (QA-01): Paid/cash sale posts RCV to treasury and reverses on edit/
           ...data,
         })),
       },
+      journalEntry: {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+      auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
     };
 
     const created = await postSaleReceiptToTreasury(tx as never, {
@@ -96,6 +102,12 @@ describe("T1 (QA-01): Paid/cash sale posts RCV to treasury and reverses on edit/
           ...data,
         })),
       },
+      journalEntry: {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+      auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
     };
     // Reverse path fetches original first
     tx.treasuryTransaction.findUnique.mockReset();

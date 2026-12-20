@@ -21,6 +21,7 @@ import { buildCustomerStatement } from "@/lib/customer-statement";
 const D = (iso: string) => new Date(iso);
 
 const sale = (overrides: Record<string, unknown> = {}) => ({
+  id: "so-1",
   customerId: "cust-1",
   companyId: "co-a",
   total: 5000,
@@ -184,6 +185,7 @@ describe("customer company balances", () => {
       expect(companyBalanceOf(balances, part.companyId as string)).toBe(part.closingBalance);
     }
     expect(balances.byCompany.find((row) => row.companyId === null)?.balance).toBe(-250);
-    expect(balances.unallocated).toBe(statement?.unallocatedOpening);
+    // Statement moved the card-vs-movements gap from unallocatedOpening to cardDifference (closing - remainingDebt).
+    expect(balances.unallocated).toBe(-(statement?.cardDifference ?? 0));
   });
 });

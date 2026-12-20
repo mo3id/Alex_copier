@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => {
     customer: { update: vi.fn() },
     customerLedger: { upsert: vi.fn() },
     approvalLog: { create: vi.fn() },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    journalEntry: { deleteMany: vi.fn(async () => ({ count: 0 })), findMany: vi.fn(async () => []) },
   };
   return {
     prisma: {
@@ -29,10 +31,14 @@ vi.mock("@/lib/auth-helpers", () => ({
   requireAction: mocks.requireAction,
   requireAuth: mocks.requireAuth,
 }));
-vi.mock("@/lib/treasury", () => ({
-  reverseTreasuryTransaction: mocks.reverseTreasuryTransaction,
-  writeTreasuryAudit: mocks.writeTreasuryAudit,
-}));
+vi.mock("@/lib/treasury", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/treasury")>();
+  return {
+    ...actual,
+    reverseTreasuryTransaction: mocks.reverseTreasuryTransaction,
+    writeTreasuryAudit: mocks.writeTreasuryAudit,
+  };
+});
 vi.mock("@/lib/customer-payment-sync", () => ({
   applyCustomerPaymentDelta: mocks.applyCustomerPaymentDelta,
   isLockedCustomerPayment: () => false,
