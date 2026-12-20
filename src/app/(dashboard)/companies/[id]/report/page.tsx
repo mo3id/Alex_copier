@@ -1,5 +1,6 @@
 "use client";
 
+import { settlementsForActivityLedger } from "@/lib/report-settlements";
 import { useEffect, useState, useMemo, Fragment } from "react";
 import { useI18n, type TFn } from "@/i18n/context";
 import { useToast } from "@/components/UIProvider";
@@ -477,7 +478,7 @@ export default function CompanyReportPage() {
         amount: e.amount || 0,
       });
     }
-    for (const s of report.settlements.items ?? []) {
+    for (const s of settlementsForActivityLedger(report.settlements.items)) {
       const outgoing = s.direction === "SUBTRACTION";
       rows.push({
         id: `settlement-${s.id}`,
