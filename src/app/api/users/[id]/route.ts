@@ -7,6 +7,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { isGroupLevelRole } from "@/lib/company-scope";
 import { ROLES, isGroupLevelAdminRole } from "@/lib/permissions";
+import { isSealedCredential, sealCredential } from "@/lib/credentials";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
 async function DELETE__raw(
@@ -276,7 +277,12 @@ async function PUT__raw(
         );
       }
       data.passwordHash = await hash(password, 10);
-      data.displayPassword = password;
+      data.displayPassword = sealCredential(password);
+    } else if (target.displayPassword && !isSealedCredential(target.displayPassword)) {
+      // A row written before the column was sealed still holds the password in
+      // the clear. Seal it the first time the account is saved, without
+      // touching the value the admin can read back.
+      data.displayPassword = sealCredential(target.displayPassword);
     }
 
     if ("roleId" in body) {

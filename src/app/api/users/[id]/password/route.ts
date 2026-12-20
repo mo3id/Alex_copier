@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { openCredential } from "@/lib/credentials";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ async function GET__raw(
     }
 
     return NextResponse.json(
-      { id: target.id, password: target.displayPassword },
+      { id: target.id, password: openCredential(target.displayPassword) },
       {
         headers: {
           "Cache-Control": "no-store, no-cache, must-revalidate, private",

@@ -7,6 +7,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { companyScopeFilter, isGroupLevelRole, type CompanyScopedActor } from "@/lib/company-scope";
 import { ROLES, isGroupLevelAdminRole } from "@/lib/permissions";
+import { sealCredential } from "@/lib/credentials";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
 async function GET__raw() {
@@ -194,8 +195,9 @@ async function POST__raw(request: Request) {
           phone,
           passwordHash,
           // Kept so the users screen can reveal it to the roles that manage
-          // accounts; it is never returned by a list endpoint.
-          displayPassword: password,
+          // accounts; it is never returned by a list endpoint. Sealed with
+          // AES-256-GCM: the column used to hold the password in clear text.
+          displayPassword: sealCredential(password),
           role: resolvedRole,
           roleId: matchedRoleRecord?.id ?? null,
           companyId: actorIsGeneralManager ? companyId : admin.companyId,

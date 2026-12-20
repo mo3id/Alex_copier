@@ -194,3 +194,44 @@ describe("the accountant has the general manager's reach", () => {
     expect([401, 403]).toContain(res.status);
   });
 });
+
+describe("a new password is never stored in the clear", () => {
+  let created: Record<string, unknown> | null = null;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    created = null;
+    mocks.requireSuperAdmin.mockResolvedValue({ id: "acc1", role: "ACCOUNTANT", companyId: null });
+    mocks.db.user.findUnique.mockResolvedValue(null);
+    mocks.db.company.findUnique.mockResolvedValue({ id: "company1" });
+    mocks.db.role.findMany.mockResolvedValue([{ name: "موظف" }]);
+    mocks.db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) =>
+      fn({
+        user: {
+          create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+            created = data;
+            return { id: "new", ...data };
+          }),
+          update: vi.fn(),
+        },
+        engineer: { create: vi.fn(), findUnique: vi.fn().mockResolvedValue(null), update: vi.fn() },
+      }),
+    );
+  });
+
+  it("seals the readable copy before it reaches the database", async () => {
+    const res = await create({
+      name: "تيست مستخدم",
+      phone: "01000000915",
+      password: "saber2245",
+      role: "EMPLOYEE",
+      companyId: "company1",
+    });
+
+    expect(res.status).toBe(201);
+    expect(created).not.toBeNull();
+    const stored = String(created!.displayPassword);
+    expect(stored).not.toBe("saber2245");
+    expect(stored.startsWith("enc:v1:")).toBe(true);
+  });
+});
