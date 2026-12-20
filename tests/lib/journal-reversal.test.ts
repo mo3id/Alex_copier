@@ -79,3 +79,41 @@ describe("QA rule: a rebuild reverses the net instead of deleting entries", () =
     expect(posted).toHaveLength(0);
   });
 });
+
+describe("QA defect 24: deleting a treasury voucher closes its entry out", () => {
+  it("posts the mirror of what the voucher's entries still hold, and says why", async () => {
+    posted.length = 0;
+    const ok = await closeOutJournalEntries({
+      journalEntry: {
+        findMany: async () => [
+          { companyId: "c1", items: [
+            { accountId: "cash", debit: 0, credit: 160 },
+            { accountId: "suspense", debit: 160, credit: 0 },
+          ] },
+          { companyId: "c1", items: [
+            { accountId: "cash", debit: 160, credit: 0 },
+            { accountId: "suspense", debit: 0, credit: 160 },
+          ] },
+          { companyId: "c1", items: [
+            { accountId: "cash", debit: 100, credit: 0 },
+            { accountId: "suspense", debit: 0, credit: 100 },
+          ] },
+        ],
+      },
+    } as never, {
+      referenceTypes: ["TREASURY_TX", "TREASURY_TX_REVERSAL"],
+      referenceId: "tx-1",
+      companyId: "c1",
+      reason: "عكس قيد حذف السند PAY-2026-0013 — تيست ١",
+      reversalReferenceType: "TREASURY_TX_DELETE_REVERSAL",
+    });
+
+    expect(ok).toBe(true);
+    expect(posted[0].description).toContain("PAY-2026-0013");
+    // The leftover +100 on cash is what the delete has to cancel.
+    expect(posted[0].lines).toEqual([
+      { accountId: "cash", debit: 0, credit: 100 },
+      { accountId: "suspense", debit: 100, credit: 0 },
+    ]);
+  });
+});

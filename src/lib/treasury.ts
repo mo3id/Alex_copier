@@ -1830,10 +1830,15 @@ async function softDeleteSingleTreasuryTransaction(
   await undoTreasuryTransactionEffects(tx, original);
   await adjustTreasuryBalanceForRemovedPostedTx(tx, original);
   // A voucher raised straight from the treasury screen carries its entry keyed
-  // to its own id. Deleting the voucher has to delete that entry with it, or
-  // the cash leaves the treasury and stays in the books.
-  await tx.journalEntry.deleteMany({
-    where: { referenceType: "TREASURY_TX", referenceId: transactionId },
+  // to its own id. Deleting the voucher closes that entry out with a reversal
+  // that says why — nothing is erased, so the ledger keeps the voucher's story
+  // and still nets to zero once the voucher is gone.
+  await closeOutJournalEntries(tx as never, {
+    referenceTypes: [TREASURY_JE_REF, "TREASURY_TX_REVERSAL"],
+    referenceId: transactionId,
+    companyId: voucherEffectCompanyId(original),
+    reason: `عكس قيد حذف السند ${original.voucherNumber} — ${reason}`,
+    reversalReferenceType: "TREASURY_TX_DELETE_REVERSAL",
   });
 
   const updated = await tx.treasuryTransaction.update({
