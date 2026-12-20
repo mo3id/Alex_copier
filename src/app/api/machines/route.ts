@@ -251,6 +251,31 @@ async function POST__raw(request: Request) {
     }
     data.serialNumber = data.serialNumber.trim();
 
+    // A price typed as text, or left as an empty string, used to reach Prisma
+    // as a string and come back as a 500 with a database error. Prices are
+    // numbers or nothing, and anything else is refused by name first.
+    for (const key of ["purchasePrice", "salePrice"] as const) {
+      if (!(key in data)) continue;
+      if (data[key] == null || data[key] === "") {
+        data[key] = null;
+        continue;
+      }
+      const numeric = Number(data[key]);
+      if (!Number.isFinite(numeric)) {
+        return NextResponse.json(
+          {
+            error:
+              key === "purchasePrice"
+                ? "سعر الشراء لازم يكون رقمًا صحيحًا، أو سيبه فاضي"
+                : "سعر البيع لازم يكون رقمًا صحيحًا، أو سيبه فاضي",
+            code: "INVALID_NUMBER",
+          },
+          { status: 400 },
+        );
+      }
+      data[key] = numeric;
+    }
+
     for (const key of ["deliveryBlack", "deliveryColor"] as const) {
       if (data[key] != null && data[key] !== "") data[key] = Number(data[key]);
       else if (key in data) data[key] = null;

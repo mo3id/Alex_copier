@@ -275,11 +275,19 @@ export function withApiErrors<Args extends unknown[]>(
           // so without this the inbox would miss exactly the faults that were
           // handled quietly.
           if (response instanceof Response && response.status >= 500) {
+            // The report is what the owner reads afterwards, so it keeps the
+            // message the route answered with. A fixed generic line here threw
+            // away the reason (a missing account, a refused posting) and left
+            // the code next to a text that explained nothing.
+            const own = (await response
+              .clone()
+              .json()
+              .catch(() => null)) as { error?: string; message?: string; code?: string; messageAr?: string } | null;
             await Promise.race([
               persistErrorReport(
                 {
-                  code: "INTERNAL_ERROR",
-                  messageAr: "تعذر تنفيذ العملية على قاعدة البيانات. لم يتم حفظ أي تغييرات.",
+                  code: own?.code ?? "INTERNAL_ERROR",
+                  messageAr: own?.messageAr ?? own?.error ?? own?.message ?? "تعذر تنفيذ العملية على قاعدة البيانات. لم يتم حفظ أي تغييرات.",
                   messageEn: "The operation could not be completed and nothing was saved.",
                   hintAr: "أعد المحاولة. لو تكرر، ابعت البلاغ من نافذة تفاصيل الخطأ.",
                   hintEn: "Retry. If it repeats, send the report from the error dialog.",

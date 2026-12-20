@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
+
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,11 @@ async function GET__raw(request: Request) {
   const companyId = searchParams.get("companyId");
   if (!companyId) {
     return NextResponse.json({ error: "اختر الشركة أولاً.", code: "VALIDATION_FAILED" }, { status: 400 });
+  }
+  // The mapping names the company's own accounts and boxes, so another
+  // company's chart must not be readable through this screen.
+  if (!canActOnCompany(user as CompanyScopedActor, companyId)) {
+    return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
   }
 
   const [accounts, treasuries, categories] = await Promise.all([

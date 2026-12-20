@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(request: Request) {
   try {
@@ -17,6 +18,12 @@ async function GET__raw(request: Request) {
 
     if (!companyId) {
       return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+    }
+    // The picker feeds a return, and a return belongs to one company: another
+    // company's sales orders must not be readable here.
+
+    if (!canActOnCompany(user as CompanyScopedActor, companyId)) {
+      return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
 
     const salesOrders = await prisma.salesOrder.findMany({

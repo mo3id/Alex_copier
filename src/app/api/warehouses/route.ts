@@ -21,6 +21,10 @@ async function GET__raw(request?: Request) {
       where: {
         ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
         ...(archivedOnly ? { isActive: false } : includeInactive ? {} : { isActive: true }),
+        // A warehouse of an archived company went with it. It stayed in the
+        // list next to the live ones, so the screen showed boxes that belong
+        // to a company nobody can trade in any more.
+        company: { archivedAt: null },
       },
       include: {
         company: true,

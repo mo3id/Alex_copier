@@ -9,11 +9,19 @@ export type InventoryTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[
  * "المستودع الرئيسي" when none exists (consistent with the products flow).
  */
 export async function findOrCreateMainWarehouse(tx: InventoryTx, companyId: string) {
+  // A deactivated warehouse is closed. Picking it anyway put new purchases into
+  // a box the inventory screen hides, so the stock existed in the ledger and
+  // nowhere on screen.
   const warehouse = await tx.warehouse.findFirst({
-    where: { companyId, isMain: true },
+    where: { companyId, isMain: true, isActive: true },
     orderBy: { createdAt: "asc" },
   });
   if (warehouse) return warehouse;
+  const anyActive = await tx.warehouse.findFirst({
+    where: { companyId, isActive: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (anyActive) return anyActive;
   return tx.warehouse.create({
     data: { companyId, name: "المستودع الرئيسي", isMain: true },
   });

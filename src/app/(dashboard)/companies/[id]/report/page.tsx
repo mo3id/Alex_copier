@@ -1158,9 +1158,16 @@ const LEDGER_BADGE: Record<LedgerEntry["kind"], { cls: string; labelKey: string 
 };
 
 function LedgerTable({ ledger, t }: { ledger: LedgerEntry[]; t: (key: string) => string }) {
+  // The footer totals the activity list, so they include a credit sale and an
+  // unpaid purchase. The flow cards are cash, so they count treasury vouchers
+  // only: adding the two kinds together made «صافي التدفق» disagree with the
+  // treasury screen (900 against 1,400 on the same day).
   const totalIn = ledger.filter((r) => r.direction === "IN").reduce((s, r) => s + r.amount, 0);
   const totalOut = ledger.filter((r) => r.direction === "OUT").reduce((s, r) => s + r.amount, 0);
-  const net = totalIn - totalOut;
+  const cash = ledger.filter((r) => r.kind === "TREASURY");
+  const cashIn = cash.filter((r) => r.direction === "IN").reduce((s, r) => s + r.amount, 0);
+  const cashOut = cash.filter((r) => r.direction === "OUT").reduce((s, r) => s + r.amount, 0);
+  const net = cashIn - cashOut;
 
   return (
     <div className="space-y-4">
@@ -1170,14 +1177,14 @@ function LedgerTable({ ledger, t }: { ledger: LedgerEntry[]; t: (key: string) =>
             <ArrowDownRight className="text-green-600" size={18} />
             <p className="text-sm font-medium text-green-700">{t("reports.totalIn")}</p>
           </div>
-          <p className="mt-2 text-2xl font-bold text-green-700">{moneyFormatter.format(totalIn)}</p>
+          <p className="mt-2 text-2xl font-bold text-green-700">{moneyFormatter.format(cashIn)}</p>
         </div>
         <div className="rounded-2xl border border-red-200 bg-red-50 p-5 shadow-sm">
           <div className="flex items-center gap-2">
             <ArrowUpRight className="text-red-600" size={18} />
             <p className="text-sm font-medium text-red-700">{t("reports.totalOut")}</p>
           </div>
-          <p className="mt-2 text-2xl font-bold text-red-700">{moneyFormatter.format(totalOut)}</p>
+          <p className="mt-2 text-2xl font-bold text-red-700">{moneyFormatter.format(cashOut)}</p>
         </div>
         <div className={`rounded-2xl border p-5 shadow-sm ${net >= 0 ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
           <p className={`text-sm font-medium ${net >= 0 ? "text-emerald-700" : "text-red-700"}`}>{t("reports.netFlow")}</p>

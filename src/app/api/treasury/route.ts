@@ -43,9 +43,15 @@ async function GET__raw(request: Request) {
         ? { OR: [{ companyId: companyFilter }, { companyId: null }] }
         : { companyId: companyFilter };
 
+  // A box of an archived company is closed with it. It stays in the database
+  // with its history, but it must not sit in the list money can move through,
+  // and it must not be offered for a new voucher.
   const where = {
-    ...companyWhere,
-    ...(includeInactive ? {} : { isActive: true }),
+    AND: [
+      companyWhere,
+      includeInactive ? {} : { isActive: true },
+      { OR: [{ companyId: null }, { company: { archivedAt: null } }] },
+    ],
   };
 
   const treasuries = await prisma.treasury.findMany({

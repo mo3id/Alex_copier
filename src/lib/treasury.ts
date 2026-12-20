@@ -1105,6 +1105,19 @@ export async function postTreasuryTransfer(
  * reverting any linked operational record (Expense, SupplierPayment, Customer,
  * employee advance/loan disbursement, or contract collection).
  */
+/** The order's paid figure is the sum of its payments; taking one back moves it down. */
+async function recomputePurchaseOrderPaid(tx: PrismaTx, purchaseOrderId: string): Promise<void> {
+  const [sum, order] = await Promise.all([
+    tx.supplierPayment.aggregate({ where: { purchaseOrderId }, _sum: { amount: true } }),
+    tx.purchaseOrder.findUnique({ where: { id: purchaseOrderId }, select: { total: true } }),
+  ]);
+  if (!order) return;
+  const paidAmount = Math.round(Number(sum._sum.amount ?? 0) * 100) / 100;
+  const total = Number(order.total ?? 0);
+  const paymentStatus = paidAmount <= 0 ? "PENDING" : paidAmount >= total - 0.005 ? "PAID" : "PARTIAL";
+  await tx.purchaseOrder.update({ where: { id: purchaseOrderId }, data: { paidAmount, paymentStatus } });
+}
+
 async function reverseSingleTreasuryTransaction(
   tx: PrismaTx,
   transactionId: string,
@@ -1159,7 +1172,15 @@ async function reverseSingleTreasuryTransaction(
     await tx.expense.deleteMany({ where: { id: original.expenseId } });
   }
   if (original.supplierPaymentId) {
+    // The order keeps its own paid figure, so removing the payment has to move
+    // it back: otherwise the ledger says nothing is paid while the order still
+    // reads PARTIAL with the old amount.
+    const paidOrder = await tx.supplierPayment.findUnique({
+      where: { id: original.supplierPaymentId },
+      select: { purchaseOrderId: true },
+    });
     await tx.supplierPayment.deleteMany({ where: { id: original.supplierPaymentId } });
+    if (paidOrder?.purchaseOrderId) await recomputePurchaseOrderPaid(tx, paidOrder.purchaseOrderId);
   }
   if (original.customerPaymentId && original.customerId) {
     await tx.customerPayment.deleteMany({ where: { id: original.customerPaymentId } });
@@ -1516,7 +1537,15 @@ async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseI
     await tx.expense.deleteMany({ where: { id: original.expenseId } });
   }
   if (original.supplierPaymentId) {
+    // The order keeps its own paid figure, so removing the payment has to move
+    // it back: otherwise the ledger says nothing is paid while the order still
+    // reads PARTIAL with the old amount.
+    const paidOrder = await tx.supplierPayment.findUnique({
+      where: { id: original.supplierPaymentId },
+      select: { purchaseOrderId: true },
+    });
     await tx.supplierPayment.deleteMany({ where: { id: original.supplierPaymentId } });
+    if (paidOrder?.purchaseOrderId) await recomputePurchaseOrderPaid(tx, paidOrder.purchaseOrderId);
   }
   if (original.customerPaymentId && original.customerId) {
     await tx.customerPayment.deleteMany({ where: { id: original.customerPaymentId } });

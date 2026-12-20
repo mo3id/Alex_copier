@@ -3,6 +3,8 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { ensureStandardAccounts, STANDARD_ACCOUNTS } from "@/lib/chart-of-accounts";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
+
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,12 @@ async function GET__raw(request: Request) {
   const companyId = searchParams.get("companyId");
   if (!companyId) {
     return NextResponse.json({ error: "اختر الشركة أولاً.", code: "VALIDATION_FAILED" }, { status: 400 });
+  }
+  // The chart is a company's own books. Asking for another company's chart
+  // returned it in full, so the company the request names is checked against
+  // the one the user may act in before anything is read.
+  if (!canActOnCompany(user as CompanyScopedActor, companyId)) {
+    return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
   }
 
   const [accounts, sums] = await Promise.all([
@@ -60,6 +68,11 @@ async function POST__raw(request: Request) {
   const actor = await requireAction("companies", "add");
   if (!actor) {
     return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
+  }
+  // Same check on the way in: a company-scoped user may only add accounts to
+  // their own company, whatever companyId the body carries.
+  if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
+    return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
   }
 
   if (body?.action === "seed") {

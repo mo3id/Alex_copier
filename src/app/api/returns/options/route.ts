@@ -2,6 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 /** Dropdown data for the simplified return form, scoped to the chosen company. */
 async function GET__raw(request: Request) {
@@ -15,6 +16,12 @@ async function GET__raw(request: Request) {
     const companyId = new URL(request.url).searchParams.get("companyId")?.trim() || "";
     if (!companyId) {
       return NextResponse.json({ error: "اختيار الشركة مطلوب", code: "COMPANY_REQUIRED" }, { status: 400 });
+    }
+    // The customer and supplier lists carry names and phone numbers, so they
+    // are the company's own or nothing.
+
+    if (!canActOnCompany(user as CompanyScopedActor, companyId)) {
+      return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
 
     const [customers, suppliers, products] = await Promise.all([
