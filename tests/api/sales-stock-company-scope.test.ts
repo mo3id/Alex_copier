@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => {
     engineer: { findUnique: vi.fn() },
     product: { count: vi.fn(), findMany: vi.fn() },
     warehouse: { findFirst: vi.fn() },
+    documentSequence: { upsert: vi.fn(async () => ({ lastNumber: 1 })), findUnique: vi.fn(), create: vi.fn() },
+    $executeRaw: vi.fn(),
     salesOrder: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn(), create: vi.fn(), delete: vi.fn() },
     warehouseInventory: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), upsert: vi.fn(), create: vi.fn() },
     stockMovement: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },

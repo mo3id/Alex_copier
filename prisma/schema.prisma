@@ -1189,6 +1189,9 @@ model SalesCategory {
 
 model SalesOrder {
   id            String           @id @default(cuid())
+  /// Sequential invoice number (SO-2026-000001). Rows created before numbering
+  /// existed leave it null and keep the reference derived from their id.
+  invoiceNumber String?          @unique
   companyId     String
   customerId    String
   engineerId    String?

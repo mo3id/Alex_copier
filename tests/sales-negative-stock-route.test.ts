@@ -109,6 +109,10 @@ function fakeTx(): any {
       findMany: async () => [],
       deleteMany: async () => ({ count: 0 }),
     },
+    documentSequence: {
+      upsert: async () => ({ lastNumber: 1 }),
+    },
+    $executeRaw: async () => 1,
     salesOrder: {
       create: async ({ data }: any) => {
         const order = { id: `so-${store.orders.length + 1}`, ...data };

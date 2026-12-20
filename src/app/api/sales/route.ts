@@ -1,4 +1,5 @@
 import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
+import { nextDocumentNumber } from "@/lib/document-number";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
@@ -364,8 +365,13 @@ async function POST__raw(request: Request) {
       // that used to send `installments` no longer exists, so this path is gone
       // with it. The Installment table stays for the reports that still read it.
 
+      // Every invoice gets the next number in the year's sales series, so the
+      // accountant can quote it in the tax return instead of an internal id.
+      const invoiceNumber = await nextDocumentNumber(tx as never, "SALE", new Date(raw.orderDate));
+
       const order = await tx.salesOrder.create({
         data: {
+          invoiceNumber,
           companyId,
           customerId,
           engineerId,

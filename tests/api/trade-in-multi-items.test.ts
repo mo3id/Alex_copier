@@ -122,6 +122,10 @@ function makeTx() {
         return { count: before - store.movements.length };
       },
     },
+    documentSequence: {
+      upsert: async () => ({ lastNumber: 1 }),
+    },
+    $executeRaw: async () => 1,
     salesOrder: {
       create: async ({ data }: any) => {
         const created = { id: `so-${store.orders.length + 1}`, ...data };

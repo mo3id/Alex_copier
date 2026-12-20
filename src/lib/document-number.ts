@@ -1,8 +1,8 @@
 import type { PrismaTx } from "@/lib/treasury";
 
-export type DocumentNumberType = "RETURN" | "SETTLEMENT" | "PURCHASE" | "SERVICE_REQUEST";
+export type DocumentNumberType = "RETURN" | "SETTLEMENT" | "PURCHASE" | "SERVICE_REQUEST" | "SALE";
 
-const PREFIX: Record<DocumentNumberType, string> = { RETURN: "RET", SETTLEMENT: "STL", PURCHASE: "PO", SERVICE_REQUEST: "SR" };
+const PREFIX: Record<DocumentNumberType, string> = { RETURN: "RET", SETTLEMENT: "STL", PURCHASE: "PO", SERVICE_REQUEST: "SR", SALE: "SO" };
 
 /** Allocate a year-scoped document number while holding a transaction-scoped
  * PostgreSQL lock for this document type (and company, when `scope` is given).
@@ -20,7 +20,12 @@ export async function nextDocumentNumber(
   const year = date.getFullYear();
   const documentType = scope ? `${type}:${scope}` : type;
   const key = `document-sequence:${documentType}:${year}`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key})::bigint)`;
+  // A transaction client that cannot take the advisory lock (a test double, or
+  // an older Prisma surface) still gets a number; the lock only serialises
+  // concurrent allocators.
+  if (typeof tx.$executeRaw === "function") {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key})::bigint)`;
+  }
 
   // A scope that has never been used in this year starts from what its history
   // already holds. Everything else keeps the plain upsert path.

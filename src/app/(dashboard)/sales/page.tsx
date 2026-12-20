@@ -30,7 +30,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { displayOrderReference } from "@/lib/order-reference";
+import { displayOrderReference, salesOrderReference } from "@/lib/order-reference";
 import { customersForCompany } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
@@ -64,7 +64,7 @@ interface Customer { id: string; name: string; remainingDebt?: number; companyId
 interface Company { id: string; name: string; }
 interface Engineer { id: string; name: string; email?: string | null; }
 interface SalesCategory { id: string; name: string; companyId: string; }
-interface Treasury { id: string; name: string; companyId: string | null; currentBalance?: number; }
+interface Treasury { id: string; name: string; companyId: string | null; currentBalance?: number; isDefault?: boolean; }
 interface Product { id: string; name: string; companyId?: string; productType?: string | null; retailPrice?: number | null; wholesalePrice?: number | null; purchasePrice?: number | null; pricingTiers?: Record<string, number | null> | null; description?: string | null; brand?: string | null; condition?: string | null; }
 /**
  * A machine the customer handed over as part of the deal. It becomes a real
@@ -74,7 +74,7 @@ interface Product { id: string; name: string; companyId?: string; productType?: 
  */
 interface SalesItem { id: string; productId: string; quantity: number; unitPrice: number; discount: number; product: Product; tradeInProduct?: Product | null; tradeInValue: number; }
 interface SalesOrder {
-  id: string; companyId: string; customerId: string; engineerId?: string | null; orderType: string; status: string; total: number; discount: number;
+  id: string; invoiceNumber?: string | null; companyId: string; customerId: string; engineerId?: string | null; orderType: string; status: string; total: number; discount: number;
   discountType: string; taxRate: number; paymentMethod: string; paymentStatus: string;
   notes: string | null; orderDate: string; createdAt: string; customer: Customer; company?: Company; engineer?: Engineer | null; items: SalesItem[];
   salesCategory?: SalesCategory | null;
@@ -290,12 +290,12 @@ export default function SalesPage() {
   const [formMode, setFormMode] = useState<"regular" | "tradeIn">("regular");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const editingRef = editingId ? displayOrderReference(editingId, "SO") : "";
+  const editingRef = editingId ? salesOrderReference(orders.find((o) => o.id === editingId) ?? { id: editingId }) : "";
   const [viewingOrder, setViewingOrder] = useState<SalesOrder | null>(null);
   // The contract button on an invoice asks for the type first, then opens the
   // contract form pre-filled with this invoice's customer and total.
   const [contractFor, setContractFor] = useState<SalesOrder | null>(null);
-  const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "" });
+  const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "", treasuryId: "" });
   const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", discount: "", priceTier: "newCustomer" }]);
   const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
@@ -311,6 +311,18 @@ export default function SalesPage() {
   const [isIntercompanyProductAdd, setIsIntercompanyProductAdd] = useState(false);
   const [tradeInRows, setTradeInRows] = useState<TradeInRow[]>([makeBlankTradeInRow()]);
   const [defaultVatRate, setDefaultVatRate] = useState(DEFAULT_VAT_RATE);
+
+  // Keep the cash treasury pointed at the invoice's own company: the list is
+  // scoped to it, and the default is that company's default treasury.
+  useEffect(() => {
+    if (!form.companyId) return;
+    const usable = treasuries.filter(
+      (tr) => tr.companyId === form.companyId || tr.companyId === null,
+    );
+    if (usable.some((tr) => tr.id === form.treasuryId)) return;
+    const fallback = usable.find((tr) => tr.isDefault) ?? usable[0];
+    if (fallback) setForm((prev) => (prev.treasuryId === fallback.id ? prev : { ...prev, treasuryId: fallback.id }));
+  }, [form.companyId, form.treasuryId, treasuries]);
 
   const liveSalesTotals = useMemo(() => {
     const subtotal = itemRows.reduce((sum, row) => {
@@ -510,7 +522,7 @@ export default function SalesPage() {
       const paid = Number(order.paidAmount ?? (order.paymentMethod === "CASH" ? net : 0));
       const remaining = Math.max(0, Math.round((net - paid) * 100) / 100);
       return [
-        displayOrderReference(order.id, "SO"),
+        salesOrderReference(order),
         order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
         order.customer.name,
         ORDER_TYPE_LABELS(t)[order.orderType] || order.orderType,
@@ -821,6 +833,7 @@ export default function SalesPage() {
       taxRate: String(order.taxRate),
       notes: order.notes || "",
       paidAmount: String(order.paidAmount ?? ""),
+      treasuryId: "",
     });
     setItemRows(
       order.items.length > 0
@@ -1006,6 +1019,15 @@ export default function SalesPage() {
       }
     }
 
+    // Cash has to say which box it went into before the invoice is saved: the
+    // server can fall back to the default treasury, but the accountant cannot
+    // reconcile a branch or a bank account from a silent fallback.
+    const cashComingIn = form.paymentMethod === "CASH" || (parseFloat(form.paidAmount) || 0) > 0;
+    if (formMode !== "tradeIn" && cashComingIn && !form.treasuryId) {
+      toastError(t("ui.chooseTheTreasuryToPayFrom").replace("هتتصرف منها الدفعة", "هتتحصّل فيها"));
+      return;
+    }
+
     // The type follows the products. A spare part can no longer be saved as a
     // machine sale because the select was left on its default value.
     const productTypes = new Set(
@@ -1073,7 +1095,7 @@ export default function SalesPage() {
       setSaving(false);
       return;
     }
-    setForm({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "" });
+    setForm({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "", treasuryId: "" });
     setItemRows([makeBlankItemRow("newCustomer")]);
     setTradeInRows([makeBlankTradeInRow()]);
     setEditingId(null);
@@ -1086,14 +1108,14 @@ export default function SalesPage() {
     notifyDataChanged(["sales", "products", "inventory", "customers", "companies", "trade-ins", "notifications"]);
     // Say where it went: the dialog closes and the list refreshes, so the user
     // needs the reference of the document he just created, not a bare "saved".
-    const savedRef = data?.orderNumber || data?.order?.orderNumber || (typeof data?.id === "string" ? displayOrderReference(data.id, "SO") : "");
+    const savedRef = data?.invoiceNumber || data?.order?.invoiceNumber || data?.orderNumber || data?.order?.orderNumber || (typeof data?.id === "string" ? displayOrderReference(data.id, "SO") : "");
     toastSuccess(savedRef ? t("ui.savedP1P2ItIs", { p1: wasEditing ? t("ui.changes") : "", p2: savedRef }) : t("common.savedSuccessfully"));
     reportAcceptedDeficit(data);
   };
 
   const handleDelete = async (order: SalesOrder) => {
     const id = order.id;
-    const ref = displayOrderReference(order.id, "SO");
+    const ref = salesOrderReference(order);
     const customerName = order.customer?.name ?? "";
     const deleteMessage = order.isIntercompany
       ? (dir === "rtl"
@@ -1487,6 +1509,30 @@ export default function SalesPage() {
                   <option value="CREDIT">{t("ui.p1CreditPayment", { p1: PAYMENT_METHOD_LABELS(t).CREDIT })}</option>
                 </select>
               </div>
+
+              {/* Which treasury takes the cash. Without it every cash sale landed
+                  in the company's default box, so a branch or a bank account
+                  could never be reconciled. */}
+              {(form.paymentMethod === "CASH" || (parseFloat(form.paidAmount) || 0) > 0) && (
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-medium text-slate-700">{t("ui.treasury_2")} <span className="text-red-500">*</span></label>
+                  <select
+                    value={form.treasuryId}
+                    onChange={(e) => setForm({ ...form, treasuryId: e.target.value })}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  >
+                    <option value="">{t("ui.chooseTheTreasury")}</option>
+                    {treasuries
+                      .filter((tr) => !form.companyId || tr.companyId === form.companyId || tr.companyId === null)
+                      .map((tr) => (
+                        <option key={tr.id} value={tr.id}>
+                          {tr.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
               {liveSalesTotals.subtotal > 0 && (
                 <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm space-y-1">
@@ -2005,7 +2051,7 @@ export default function SalesPage() {
       </FormModal>
 
       {viewingOrder && (
-        <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title={viewingOrder ? t("ui.salesInvoiceDetailsP1", { p1: displayOrderReference(viewingOrder.id, "SO") }) : t("ui.salesInvoiceDetails")} wide>
+        <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title={viewingOrder ? t("ui.salesInvoiceDetailsP1", { p1: salesOrderReference(viewingOrder) }) : t("ui.salesInvoiceDetails")} wide>
           <div className="space-y-4">
             {(() => {
               const isTradeIn = orderKind(viewingOrder) === "tradeIn";
@@ -2015,7 +2061,7 @@ export default function SalesPage() {
               return (
                 <div className={`flex items-center justify-between rounded-xl border px-4 py-3 ${cfg[kind] || cfg.machine}`}>
                   <span className="text-sm font-bold">{label}</span>
-                  <span className="text-xs opacity-80">{displayOrderReference(viewingOrder.id, "SO")}</span>
+                  <span className="text-xs opacity-80">{salesOrderReference(viewingOrder)}</span>
                 </div>
               );
             })()}
@@ -2238,7 +2284,7 @@ export default function SalesPage() {
                       <td className="px-4 py-3 text-sm font-medium">
                         <div className="flex items-center gap-2">
                           <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${rowStyle.dot}`} title={ORDER_KIND_LABEL(t)[kind]}></span>
-                          {displayOrderReference(order.id, "SO")}
+                          {salesOrderReference(order)}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-sm">{order.company?.name || companies.find(c => c.id === order.companyId)?.name || "—"}</td>
