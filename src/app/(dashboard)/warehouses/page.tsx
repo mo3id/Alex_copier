@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { warehouseEditForm } from "@/lib/warehouse-form";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -191,7 +192,7 @@ export default function WarehousesPage() {
   };
 
   const openEdit = (warehouse: Warehouse) => {
-    setForm({ name: warehouse.company?.nameAr || warehouse.company?.name || warehouse.name, companyId: warehouse.companyId, isMain: warehouse.isMain });
+    setForm(warehouseEditForm(warehouse));
     setEditingId(warehouse.id);
     setError("");
     setShowForm(true);
