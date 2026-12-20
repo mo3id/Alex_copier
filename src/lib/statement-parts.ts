@@ -2,7 +2,7 @@
 // so a client component can import the types and the part keys without pulling
 // the Prisma client into the browser bundle.
 
-export type StatementRowType = "SALE" | "CASH_RECEIPT" | "PAYMENT" | "RETURN" | "SETTLEMENT" | "TRADE_IN";
+export type StatementRowType = "SALE" | "CASH_RECEIPT" | "PAYMENT" | "RETURN" | "SETTLEMENT" | "TRADE_IN" | "CONTRACT_COLLECTION";
 
 export interface StatementRow {
   id: string;

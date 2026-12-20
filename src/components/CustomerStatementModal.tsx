@@ -31,6 +31,7 @@ const TYPE_AR = (t: TFn): Record<string, string> => ({
   PAYMENT: t("ui.payment_3"),
   RETURN: t("ui.return"),
   TRADE_IN: t("ui.trade_2"),
+  CONTRACT_COLLECTION: t("contracts.contractCollection"),
   SETTLEMENT: t("ui.settlement"),
 });
 
@@ -72,6 +73,7 @@ export function buildCustomerStatementPrintHtml(
       PAYMENT: "ui.payment_3",
       RETURN: "ui.return",
       TRADE_IN: "ui.trade_2",
+      CONTRACT_COLLECTION: "contracts.contractCollection",
       SETTLEMENT: "ui.settlement",
     }[type];
     return key ? printText(lang, key) : type;

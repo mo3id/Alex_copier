@@ -366,6 +366,9 @@ async function POST__raw(request: Request) {
             description: `تحصيل عقد ${contractNumber}`,
             partyType: created.contractType === "RENTAL" ? "RENTAL" : "MAINTENANCE_CONTRACT",
             contractId: created.id,
+            // The customer is carried on the collection so it can be shown on
+            // their statement; the party type stays the contract's own.
+            customerId: created.customerId,
             createdBy: actor.id,
           });
       }

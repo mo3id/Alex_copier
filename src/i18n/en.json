@@ -708,6 +708,7 @@
     "value": "Value",
     "machines": "Machines",
     "addContract": "Add Contract",
+    "contractCollection": "Contract collection",
     "createContractTitle": "Create a contract — choose the type first",
     "createContractHint": "This opens a new contract form filled in with the customer, the machine and the price from the document you were looking at. You review it, change what you need and confirm it yourself. No contract is created automatically and nothing is saved before you confirm.",
     "createContractOpen": "Open the filled-in form",

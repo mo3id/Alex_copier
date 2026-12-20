@@ -119,7 +119,9 @@ export async function buildCustomerStatement(
       ? treasuryTxFinder({
           where: {
             customerId,
-            partyType: "CUSTOMER",
+            // A contract collection is money the customer paid us for a
+            // contract; it belongs on their statement next to the rest.
+            partyType: { in: ["CUSTOMER", "MAINTENANCE_CONTRACT", "RENTAL"] },
             status: "POSTED",
             settlementId: null,
           },
@@ -272,6 +274,28 @@ export async function buildCustomerStatement(
       .filter((id): id is string => Boolean(id)),
   );
   for (const t of treasuryCustomerTxs) {
+    // A contract collection is shown on its own line and does not move the
+    // balance: the contract is billed outside the customer's receivable, so
+    // counting it as a payment would push the statement away from 1100.
+    if (t.voucherType === "RECEIPT") {
+      if (t.reversedTransactionId || reversedCustomerTxIds.has(t.id)) continue;
+      const when = t.transactionDate ?? t.createdAt;
+      moves.push({
+        id: `treasury-${t.id}`,
+        type: "CONTRACT_COLLECTION",
+        date: when.toISOString(),
+        ref: t.voucherNumber,
+        description: t.description ?? (isEn ? "Contract collection" : "تحصيل عقد"),
+        debit: t.amount,
+        credit: t.amount,
+        amount: 0,
+        balance: 0,
+        sort: when.getTime(),
+        finalized: true,
+        companyId: t.companyId ?? null,
+      });
+      continue;
+    }
     if (t.voucherType !== "PAYMENT") continue;
     if (t.reversedTransactionId || reversedCustomerTxIds.has(t.id)) continue;
     const when = t.transactionDate ?? t.createdAt;
