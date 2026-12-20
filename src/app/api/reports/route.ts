@@ -8,8 +8,9 @@ import { loadReportsOverview, reportResponse } from "@/lib/reports";
  * their own endpoints under /api/reports/* so each report page only pays for
  * the data it renders.
  */
-async function GET__raw() {
-  return reportResponse(loadReportsOverview);
+async function GET__raw(request: Request) {
+  const companyId = new URL(request.url).searchParams.get("companyId");
+  return reportResponse(() => loadReportsOverview(companyId));
 }
 
 export const GET = withApiErrors(GET__raw);

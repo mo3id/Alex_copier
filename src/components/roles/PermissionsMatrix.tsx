@@ -219,7 +219,14 @@ export default function PermissionsMatrix({
       onChange({ pages: pagesNext, actions: actionsNext });
       return;
     }
-    onChange({ pages: pagesNext, actions: state.actions });
+    // A page without «عرض» opens and then refuses every request behind it, so
+    // switching a page on brings its view permission with it. The manager sees
+    // this: the view switch shows as locked with the reason beside it.
+    const hasView = page.actions.some((action) => action.key === "view");
+    const actionsNext = hasView
+      ? { ...state.actions, [`${page.key}:view`]: true }
+      : state.actions;
+    onChange({ pages: pagesNext, actions: actionsNext });
   };
 
   const setAction = (page: MatrixPage, action: MatrixAction, allowed: boolean) => {
@@ -521,14 +528,23 @@ export default function PermissionsMatrix({
                                         at the far edge of the grid cell. */}
                                     <Switch
                                       size="sm"
-                                      checked={allowed}
+                                      checked={action.key === "view" && canView ? true : allowed}
                                       // An action on a hidden page has no meaning,
-                                      // so it cannot be switched on.
-                                      disabled={readOnly || !canView}
+                                      // so it cannot be switched on. «عرض» is the
+                                      // exception the other way round: it travels
+                                      // with the page and cannot be dropped while
+                                      // the page is on, otherwise the page opens
+                                      // and refuses everything behind it.
+                                      disabled={readOnly || !canView || (action.key === "view" && canView)}
                                       locked={readOnly && canView}
                                       onChange={(next) => setAction(page, action, next)}
                                       label={`${name} — ${actionLabel(action)}`}
                                     />
+                                    {action.key === "view" && canView && (
+                                      <span className="shrink-0 rounded-full bg-blue-50 px-1.5 py-px text-[10px] font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                                        {t("roles.viewComesWithPage")}
+                                      </span>
+                                    )}
                                   </li>
                                 );
                               })}

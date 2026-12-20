@@ -170,10 +170,23 @@ async function PUT__raw(request: Request, { params }: Params) {
     // Turn the page switch off => its actions are meaningless, so they are all
     // cleared. This keeps the stored data self-consistent no matter what the
     // client sent.
+    // A page the role can see always carries «عرض»: without it the page opens
+    // and every request behind it answers 403, which reads as a broken screen
+    // rather than as a permission the manager meant to give. Enforced here as
+    // well as in the matrix, so a hand-made request cannot produce that state.
     const desiredPages = pages.map((page) => ({
       pageId: page.id,
       canView: incomingPages[page.key] === true,
     }));
+    for (const page of pages) {
+      if (incomingPages[page.key] !== true) continue;
+      const view = page.actions.find((action) => action.key === "view");
+      if (view && !desiredActions.some((a) => a.actionId === view.id)) {
+        desiredActions.push({ pageId: page.id, actionId: view.id, isAllowed: true });
+      }
+      const existing = desiredActions.find((a) => a.actionId === view?.id);
+      if (existing) existing.isAllowed = true;
+    }
     const viewablePageIds = new Set(desiredPages.filter((p) => p.canView).map((p) => p.pageId));
 
     // The save touches every page and every action, which over the network to

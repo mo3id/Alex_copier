@@ -51,10 +51,30 @@ export default function ReportsPage() {
   const { t, locale } = useI18n();
   const [overview, setOverview] = useState<Overview>(EMPTY);
   const [loading, setLoading] = useState(true);
+  // Every figure below follows this choice, the same way each sub-report does.
+  // Empty means «كل الشركات», the group total.
+  const [companyId, setCompanyId] = useState("");
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/companies", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data) ? data : (data?.items ?? []);
+        setCompanies(list.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name })));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const fetchOverview = async () => {
     try {
-      const res = await fetch("/api/reports");
+      const qs = companyId ? `?companyId=${encodeURIComponent(companyId)}` : "";
+      const res = await fetch(`/api/reports${qs}`);
       if (!res.ok) {
         setOverview(EMPTY);
         return;
@@ -82,12 +102,13 @@ export default function ReportsPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchOverview();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId]);
 
   const cards = [
     { label: t("reports.totalContracts"), value: numberFormatter(overview.totalContracts, locale), accent: "bg-blue-50 text-blue-700" },
     { label: t("reports.totalContractValue"), value: overview.contractsWithValue > 0 ? moneyFormatter(overview.totalContractValue, locale) : t("reports.noContractValuesEntered"), accent: "bg-sky-50 text-sky-700" },
-    { label: t("reports.totalEngineers"), value: numberFormatter(overview.totalEngineers, locale), accent: "bg-violet-50 text-violet-700" },
+    { label: companyId ? `${t("reports.totalEngineers")} (${t("reports.allCompanies")})` : t("reports.totalEngineers"), value: numberFormatter(overview.totalEngineers, locale), accent: "bg-violet-50 text-violet-700" },
     { label: t("reports.treasuryBalance"), value: moneyFormatter(overview.treasuryBalance, locale), accent: "bg-amber-50 text-amber-700" },
   ];
 
@@ -98,7 +119,21 @@ export default function ReportsPage() {
           <h1 className="text-xl font-bold sm:text-2xl">{t("reports.title")}</h1>
           <p className="mt-1 text-sm text-slate-500">{t("reports.browseReports")}</p>
         </div>
-        <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="reports-company" className="text-sm text-slate-600">{t("common.company")}</label>
+          <select
+            id="reports-company"
+            value={companyId}
+            onChange={(e) => setCompanyId(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+          >
+            <option value="">{t("reports.allCompanies")}</option>
+            {companies.map((company) => (
+              <option key={company.id} value={company.id}>{company.name}</option>
+            ))}
+          </select>
+          <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+        </div>
       </div>
 
       {loading ? (

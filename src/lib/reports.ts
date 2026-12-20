@@ -500,15 +500,20 @@ export interface ReportsOverview {
  * returns only the headline counts so the landing page stays cheap. The
  * per-report endpoints serve the detail.
  */
-export async function loadReportsOverview(): Promise<ReportsOverview> {
+export async function loadReportsOverview(companyId?: string | null): Promise<ReportsOverview> {
+  // Every figure follows the company the reader picked, the same way the
+  // sub-reports do; «كل الشركات» passes nothing and gets the group total.
+  // Engineers carry no company of their own, so their count stays group-wide
+  // and the screen says so.
+  const companyWhere = companyId ? { companyId } : {};
   const [contracts, contractsWithValue, contractValue, engineers, openRequests, cash, warranties] = await Promise.all([
-    prisma.contract.count(),
-    prisma.contract.count({ where: { value: { gt: 0 } } }),
-    prisma.contract.aggregate({ _sum: { value: true } }),
+    prisma.contract.count({ where: companyWhere }),
+    prisma.contract.count({ where: { ...companyWhere, value: { gt: 0 } } }),
+    prisma.contract.aggregate({ _sum: { value: true }, where: companyWhere }),
     prisma.engineer.count(),
-    prisma.serviceRequest.count({ where: { status: { in: OPEN_REQUEST_STATUSES } } }),
-    loadCashPosition(),
-    loadExpiringWarranties(),
+    prisma.serviceRequest.count({ where: { ...companyWhere, status: { in: OPEN_REQUEST_STATUSES } } }),
+    loadCashPosition(companyId ?? null),
+    loadExpiringWarranties(60, companyId ?? null),
   ]);
 
   return {
