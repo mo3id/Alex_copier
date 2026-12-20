@@ -1,60 +1,61 @@
 import { describe, expect, it } from "vitest";
+
+/**
+ * The customer screen's company tabs counted only CustomerLedger rows, so a
+ * customer with a company on the row and no movements yet landed in
+ * «بدون شركة»: production showed القطاعي (٠) and بدون شركة (٢٬٤٩٤) while 2,472
+ * of those customers were registered in شركة القطاعي.
+ */
+
 import {
-  NO_COMPANY_TAB,
-  balanceForCompanyTab,
-  countCustomersByCompanyTab,
   customerCompanyIds,
-  customersForCompany,
+  customerCompanyTabWhere,
   isCustomerInCompanyTab,
-  sumCustomerCompanyTabs,
+  noCompanyTabWhere,
 } from "@/lib/customer-company-tabs";
 
-const customers = [
-  { id: "c1", remainingDebt: 100, ledgers: [{ companyId: "a", balance: 60 }, { companyId: "b", balance: 40 }] },
-  { id: "c2", remainingDebt: -50, ledgers: [{ companyId: "a", balance: -50 }] },
-  { id: "c3", remainingDebt: 25, ledgers: [] },
-];
-
-describe("customer company tabs", () => {
-  it("reads deduplicated company ids from ledgers", () => {
-    expect(customerCompanyIds({ ledgers: [{ companyId: "a", balance: 1 }, { companyId: "a", balance: 2 }, { companyId: null, balance: 3 }] })).toEqual(["a"]);
+describe("which company a customer belongs to", () => {
+  it("reads the company on the customer row", () => {
+    expect(customerCompanyIds({ companyId: "company3" })).toEqual(["company3"]);
   });
 
-  it("matches all, no-company and single-company tabs", () => {
-    expect(isCustomerInCompanyTab(customers[0], "")).toBe(true);
-    expect(isCustomerInCompanyTab(customers[2], NO_COMPANY_TAB)).toBe(true);
-    expect(isCustomerInCompanyTab(customers[0], NO_COMPANY_TAB)).toBe(false);
-    expect(isCustomerInCompanyTab(customers[0], "b")).toBe(true);
-    expect(isCustomerInCompanyTab(customers[1], "b")).toBe(false);
-  });
-
-  it("filters sales customer options by company ledger", () => {
-    expect(customersForCompany(customers, "a").map((customer) => customer.id)).toEqual(["c1", "c2"]);
-    expect(customersForCompany(customers, "b").map((customer) => customer.id)).toEqual(["c1"]);
-    expect(customersForCompany(customers, "missing")).toEqual([]);
-  });
-
-  it("uses the company ledger balance for a company tab and the global balance elsewhere", () => {
-    expect(balanceForCompanyTab(customers[0], "")).toBe(100);
-    expect(balanceForCompanyTab(customers[0], "a")).toBe(60);
-    expect(balanceForCompanyTab(customers[0], "b")).toBe(40);
-    expect(balanceForCompanyTab(customers[0], "c")).toBe(0);
-    expect(balanceForCompanyTab(customers[2], NO_COMPANY_TAB)).toBe(25);
-  });
-
-  it("counts each tab with its own balance semantics", () => {
-    const tabs = ["", "a", "b", NO_COMPANY_TAB];
-    expect(countCustomersByCompanyTab(customers, tabs)).toEqual({ "": 3, a: 2, b: 1, [NO_COMPANY_TAB]: 1 });
+  it("still reads the companies its movements were posted to", () => {
     expect(
-      countCustomersByCompanyTab(customers, tabs, (customer, tab) =>
-        isCustomerInCompanyTab(customer, tab) && balanceForCompanyTab(customer, tab) > 0,
-      ),
-    ).toEqual({ "": 2, a: 1, b: 1, [NO_COMPANY_TAB]: 1 });
+      customerCompanyIds({ companyId: null, ledgers: [{ companyId: "company1", balance: 0 }] }),
+    ).toEqual(["company1"]);
   });
 
-  it("sums the displayed company tabs for the header count", () => {
-    const tabs = ["", "a", "b", NO_COMPANY_TAB];
-    const counts = countCustomersByCompanyTab(customers, tabs);
-    expect(sumCustomerCompanyTabs(counts, tabs)).toBe(4);
+  it("unions both without repeating a company", () => {
+    expect(
+      customerCompanyIds({
+        companyId: "company3",
+        ledgers: [
+          { companyId: "company3", balance: 100 },
+          { companyId: "company1", balance: 0 },
+        ],
+      }).sort(),
+    ).toEqual(["company1", "company3"]);
+  });
+
+  it("puts a customer with a company in that tab, not in «بدون شركة»", () => {
+    const customer = { companyId: "company3" };
+    expect(isCustomerInCompanyTab(customer, "company3")).toBe(true);
+    expect(isCustomerInCompanyTab(customer, "__no_company__")).toBe(false);
+  });
+
+  it("keeps a customer with neither a company nor movements in «بدون شركة»", () => {
+    expect(isCustomerInCompanyTab({ companyId: null, ledgers: [] }, "__no_company__")).toBe(true);
+  });
+});
+
+describe("the tab queries say the same thing", () => {
+  it("counts a company tab by the row's company or by a movement for it", () => {
+    expect(customerCompanyTabWhere("company3")).toEqual({
+      OR: [{ companyId: "company3" }, { ledgers: { some: { companyId: "company3" } } }],
+    });
+  });
+
+  it("counts «بدون شركة» as no company on the row and no movements", () => {
+    expect(noCompanyTabWhere()).toEqual({ companyId: null, ledgers: { none: {} } });
   });
 });

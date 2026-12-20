@@ -7,6 +7,7 @@ import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { canViewCompanyReport, companyScopeFilter, isGroupLevelRole, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
+import { customerCompanyTabWhere, noCompanyTabWhere } from "@/lib/customer-company-tabs";
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
@@ -164,8 +165,10 @@ async function GET__raw(request?: Request) {
           ],
         });
       }
-      if (companyTab === "__no_company__") clauses.push({ ledgers: { none: {} } });
-      else if (companyTab) clauses.push({ ledgers: { some: { companyId: companyTab } } });
+      // The list has to filter by the same rule the tab counts by: the company
+      // on the row counts as membership, not only the movements posted to it.
+      if (companyTab === "__no_company__") clauses.push(noCompanyTabWhere());
+      else if (companyTab) clauses.push(customerCompanyTabWhere(companyTab));
       const listWhere = clauses.length > 0 ? { AND: clauses } : {};
 
       const requestedPage = Number(params.get("page"));
@@ -207,7 +210,11 @@ async function GET__raw(request?: Request) {
         }));
         return NextResponse.json({ items: rows, total, page, pageSize });
       }
-      const [total, items, allCount, noCompanyCount, ledgerCounts, remaining, debtors, credit] = await Promise.all([
+      // The tabs count customers by the company on the row and by the company
+      // their movements belong to. Counting only the movements put every
+      // customer that has a company but no ledger row under «بدون شركة».
+      const tabCompanyIds = (await prisma.company.findMany({ select: { id: true } })).map((c) => c.id);
+      const [total, items, allCount, noCompanyCount, companyTabCounts, remaining, debtors, credit] = await Promise.all([
         prisma.customer.count({ where: listWhere }),
         prisma.customer.findMany({
           where: listWhere,
@@ -226,12 +233,15 @@ async function GET__raw(request?: Request) {
           take: pageSize,
         }),
         prisma.customer.count({ where: baseWhere }),
-        prisma.customer.count({ where: { ...baseWhere, ledgers: { none: {} } } }),
-        prisma.customerLedger.groupBy({
-          by: ["companyId"],
-          where: { customer: baseWhere },
-          _count: { _all: true },
-        }),
+        prisma.customer.count({ where: { AND: [baseWhere, noCompanyTabWhere()] } }),
+        Promise.all(
+          tabCompanyIds.map(async (companyId) => ({
+            companyId,
+            count: await prisma.customer.count({
+              where: { AND: [baseWhere, customerCompanyTabWhere(companyId)] },
+            }),
+          })),
+        ),
         prisma.customer.aggregate({ where: listWhere, _sum: { remainingDebt: true } }),
         prisma.customer.count({ where: { AND: [listWhere, { remainingDebt: { gt: 0 } }] } }),
         prisma.customer.aggregate({
@@ -242,8 +252,8 @@ async function GET__raw(request?: Request) {
       ]);
 
       const tabCounts: Record<string, number> = { "": allCount, __no_company__: noCompanyCount };
-      for (const row of ledgerCounts) {
-        if (row.companyId) tabCounts[row.companyId] = row._count._all;
+      for (const row of companyTabCounts) {
+        tabCounts[row.companyId] = row.count;
       }
 
       // Belt and braces on top of the query: a company-scoped reader gets a row

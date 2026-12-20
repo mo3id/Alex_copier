@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   customer: { findMany: vi.fn(), count: vi.fn(), aggregate: vi.fn() },
   customerLedger: { groupBy: vi.fn() },
+  company: { findMany: vi.fn() },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
   requireAction: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
-  prisma: { customer: db.customer, customerLedger: db.customerLedger },
+  prisma: { customer: db.customer, customerLedger: db.customerLedger, company: db.company },
 }));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: db.requireAuth,
@@ -46,6 +47,7 @@ describe("customers list — server-side paging", () => {
     db.customer.count.mockResolvedValue(2508);
     db.customer.aggregate.mockResolvedValue({ _sum: { remainingDebt: -150 }, _count: { _all: 7 } });
     db.customerLedger.groupBy.mockResolvedValue([{ companyId: "co1", _count: { _all: 12 } }]);
+    db.company.findMany.mockResolvedValue([{ id: "co1" }]);
   });
 
   it("returns one page with the totals, the card sums and the tab counts", async () => {
@@ -63,7 +65,10 @@ describe("customers list — server-side paging", () => {
     expect(body.items).toHaveLength(1);
     expect(body.total).toBe(2508);
     expect(body.stats.totalCredit).toBe(150);
-    expect(body.tabs.counts.co1).toBe(12);
+    // A company tab counts the rows registered in that company as well as the
+    // rows with a movement for it — counting movements alone put 2,472
+    // customers of شركة القطاعي under «بدون شركة» in production.
+    expect(body.tabs.counts.co1).toBe(2508);
     expect(body.tabs.all).toBe(2508);
     const args = db.customer.findMany.mock.calls[0][0];
     expect(args.skip).toBe(25);
@@ -122,12 +127,15 @@ describe("customers list — server-side paging", () => {
     const args = db.customer.findMany.mock.calls[0][0];
     expect(JSON.stringify(args.where)).toContain("co1");
     expect(JSON.stringify(args.where)).toContain("some");
+    // ... and by the company on the row itself.
+    expect(JSON.stringify(args.where)).toContain("companyId");
   });
 
   it("treats the empty tab as customers with no ledger at all", async () => {
     await call("?page=1&company=__no_company__");
     const args = db.customer.findMany.mock.calls[0][0];
     expect(JSON.stringify(args.where)).toContain("none");
+    expect(JSON.stringify(args.where)).toContain("companyId");
   });
 
   it("searches name, email and phone", async () => {

@@ -3,6 +3,8 @@ export const NO_COMPANY_TAB = "__no_company__";
 export const UNALLOCATED_TAB = "__unallocated__";
 
 export interface CustomerWithCompanyLedgers {
+  /** The company the customer is registered in on the customer row itself. */
+  companyId?: string | null;
   companyIds?: string[] | null;
   ledgers?: { balance: number; companyId?: string | null }[] | null;
   remainingDebt?: number | null;
@@ -13,13 +15,30 @@ export interface CustomerWithCompanyLedgers {
 }
 
 export function customerCompanyIds(customer: CustomerWithCompanyLedgers): string[] {
-  if (Array.isArray(customer.companyIds)) {
-    return [...new Set(customer.companyIds.filter((id): id is string => Boolean(id)))];
-  }
-  const ids = (customer.ledgers ?? [])
-    .map((ledger) => ledger.companyId)
-    .filter((id): id is string => Boolean(id));
-  return [...new Set(ids)];
+  // Two things say which company a customer belongs to: the company on the
+  // customer row and the movements posted for them. Reading only the movements
+  // put 2,472 customers of شركة القطاعي under «بدون شركة» because they have a
+  // company but no ledger row yet.
+  const ids = new Set<string>();
+  if (customer.companyId) ids.add(customer.companyId);
+  for (const id of customer.companyIds ?? []) if (id) ids.add(id);
+  for (const ledger of customer.ledgers ?? []) if (ledger.companyId) ids.add(ledger.companyId);
+  return [...ids];
+}
+
+/**
+ * The rows that belong in one company's tab: registered in it, or carrying a
+ * movement for it.
+ */
+export function customerCompanyTabWhere(companyId: string) {
+  return {
+    OR: [{ companyId }, { ledgers: { some: { companyId } } }],
+  };
+}
+
+/** The rows that belong in no company tab: no company on the row and no movement. */
+export function noCompanyTabWhere() {
+  return { companyId: null, ledgers: { none: {} } };
 }
 
 export function isCustomerInCompanyTab(customer: CustomerWithCompanyLedgers, tab: string): boolean {
