@@ -209,10 +209,12 @@ describe("GET /api/companies/[id]/report - HR section", () => {
     const res = await GET(req(), { params: Promise.resolve({ id: "c1" }) });
     const body = await res.json();
 
-    expect(body.hr.payrollCost).toBe(9900);
-    expect(body.incomeStatement.payrollCost).toBe(9900);
-    // 50,000 sales - 9,900 payroll cost
-    expect(body.incomeStatement.netProfit).toBe(40100);
+    // Employer cost = gross (10,000) + company insurance (500) = 10,500;
+    // penalties/absence/lateness are employee deductions, not employer cost reductions.
+    expect(body.hr.payrollCost).toBe(10500);
+    expect(body.incomeStatement.payrollCost).toBe(10500);
+    // 50,000 sales - 10,500 payroll cost
+    expect(body.incomeStatement.netProfit).toBe(39500);
     expect(body.hr.headcount).toBe(3);
   });
 

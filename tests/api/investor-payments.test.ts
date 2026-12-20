@@ -9,16 +9,31 @@ const mocks = vi.hoisted(() => {
       findMany: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      aggregate: vi.fn(async () => ({ _sum: { amount: 0 } })),
     },
+    account: { findFirst: vi.fn(async () => ({ id: "acc-1", code: "1001" })) },
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
+    journalEntry: {
+      create: vi.fn(async () => ({ id: "je-1" })),
+      count: vi.fn(async () => 0),
+      findMany: vi.fn(async () => []),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+    },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
     investor: { findUnique: vi.fn() },
     investorDistributionCycle: { create: vi.fn(), delete: vi.fn() },
-    investorDistribution: { create: vi.fn(), delete: vi.fn(), count: vi.fn() },
+    investorDistribution: {
+      create: vi.fn(),
+      delete: vi.fn(),
+      count: vi.fn(),
+      aggregate: vi.fn(async () => ({ _sum: { amount: 45000 } })),
+    },
   };
 
   const db = {
     investor: { findUnique: vi.fn() },
-    treasuryTransaction: { findMany: vi.fn(), findUnique: vi.fn() },
-    investorDistribution: { findUnique: vi.fn(), findMany: vi.fn() },
+    treasuryTransaction: { findMany: vi.fn(), findUnique: vi.fn(), aggregate: vi.fn(async () => ({ _sum: { amount: 0 } })) },
+    investorDistribution: { findUnique: vi.fn(), findMany: vi.fn(), aggregate: vi.fn(async () => ({ _sum: { amount: 45000 } })) },
     $transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
   };
 
@@ -121,6 +136,12 @@ describe("Investor Payments & Profits APIs", () => {
       ownershipPct: null,
       monthlyProfit: 0,
       createdAt: new Date("2026-01-01"),
+    });
+    mocks.db.investor.findUnique.mockResolvedValue({
+      id: "inv-1",
+      companyId: "c1",
+      isActive: true,
+      name: "محمد شحته",
     });
     mocks.tx.investor.findUnique.mockResolvedValue({
       id: "inv-1",
@@ -247,8 +268,7 @@ describe("Investor Payments & Profits APIs", () => {
         description: "وصف قديم",
         reversedTransactionId: null,
         investor: { id: "inv-1", name: "محمد شحته" },
-      })
-      .mockResolvedValueOnce(null);
+      });
     mocks.tx.treasuryTransaction.update.mockResolvedValue({
       id: "tx-1",
       amount: 5000,
@@ -289,8 +309,15 @@ describe("Investor Payments & Profits APIs", () => {
       .mockResolvedValueOnce(existing)
       .mockResolvedValueOnce(null);
     mocks.tx.treasuryTransaction.findUnique
+      .mockResolvedValueOnce(existing) // assertTreasuryMovementPeriodOpen
       .mockResolvedValueOnce(existing) // inside reverseTreasuryTransaction
       .mockResolvedValueOnce(null); // alreadyReversed check
+    mocks.db.investor.findUnique.mockResolvedValue({
+      id: "inv-1",
+      companyId: "c1",
+      isActive: true,
+      name: "محمد شحته",
+    });
     mocks.tx.investor.findUnique.mockResolvedValue({
       id: "inv-1",
       companyId: "c1",
@@ -369,7 +396,11 @@ describe("Investor Payments & Profits APIs", () => {
       id: "dist-1",
       investorId: "inv-1",
       cycleId: "cyc-1",
+      amount: 45000,
+      investor: { companyId: "c1" },
     });
+    mocks.tx.investorDistribution.aggregate.mockResolvedValue({ _sum: { amount: 45000 } });
+    mocks.tx.treasuryTransaction.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
     mocks.tx.investorDistribution.count.mockResolvedValue(0);
 
     const delRes = await DELETE_PROFIT(

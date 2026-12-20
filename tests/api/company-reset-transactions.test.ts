@@ -1,14 +1,48 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
-  const db = {
+  const countZero = vi.fn(async () => 0);
+  const delZero = vi.fn(async () => ({ count: 0 }));
+  const findEmpty = vi.fn(async () => []);
+  const db: Record<string, any> = {
     company: { findUnique: vi.fn() },
-    returnTransaction: { deleteMany: vi.fn() },
-    settlement: { deleteMany: vi.fn() },
-    expense: { deleteMany: vi.fn() },
-    purchaseInvoice: { deleteMany: vi.fn() },
-    purchaseOrder: { deleteMany: vi.fn() },
-    salesOrder: { deleteMany: vi.fn() },
+    returnTransaction: { count: countZero, deleteMany: vi.fn() },
+    settlement: { count: countZero, deleteMany: vi.fn() },
+    expense: { count: countZero, deleteMany: vi.fn() },
+    purchaseInvoice: { count: countZero, deleteMany: vi.fn() },
+    purchaseOrder: { count: countZero, deleteMany: vi.fn() },
+    salesOrder: { count: countZero, deleteMany: vi.fn() },
+    journalEntry: { count: countZero, deleteMany: delZero },
+    treasuryTransaction: { count: countZero, deleteMany: delZero },
+    treasuryTransactionAudit: { deleteMany: delZero },
+    customerPayment: { count: countZero, deleteMany: delZero },
+    supplierPayment: { count: countZero, deleteMany: delZero },
+    stockMovement: { count: countZero, deleteMany: delZero },
+    warehouseInventory: { count: countZero, deleteMany: delZero },
+    employeeAdvance: { count: countZero, findMany: findEmpty, deleteMany: delZero },
+    employeeAdvanceSchedule: { deleteMany: delZero },
+    employeeLoan: { count: countZero, deleteMany: delZero },
+    employeeBonus: { deleteMany: delZero },
+    employeePenalty: { deleteMany: delZero },
+    payrollRun: { count: countZero, findMany: findEmpty, deleteMany: delZero },
+    payrollItem: { count: countZero, deleteMany: delZero },
+    interCompanyInvoice: { count: countZero, deleteMany: delZero },
+    investorDistributionCycle: { count: countZero, findMany: findEmpty, deleteMany: delZero },
+    investorDistribution: { deleteMany: delZero },
+    workshopTransaction: { count: countZero, deleteMany: delZero },
+    workshopDailyBook: { count: countZero, deleteMany: delZero },
+    supplierLedger: { count: countZero, updateMany: delZero },
+    customerLedger: { updateMany: delZero },
+    customer: { count: countZero, updateMany: delZero },
+    supplier: { count: countZero },
+    employee: { count: countZero },
+    product: { count: countZero },
+    investor: { count: countZero },
+    treasury: { count: countZero, updateMany: delZero },
+    warehouse: { count: countZero },
+    account: { count: countZero, updateMany: delZero },
+    userCompanyAccess: { count: countZero },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
     $transaction: vi.fn(),
   };
   return { requireRole: vi.fn(), requireAuth: vi.fn(), db };
@@ -52,6 +86,12 @@ describe("POST /api/companies/[id]/reset-transactions", () => {
     mocks.db.$transaction.mockImplementation(async (cb: (tx: typeof mocks.db) => Promise<unknown>) =>
       cb(mocks.db),
     );
+    mocks.db.salesOrder.count = vi.fn(async () => 7);
+    mocks.db.purchaseOrder.count = vi.fn(async () => 6);
+    mocks.db.purchaseInvoice.count = vi.fn(async () => 5);
+    mocks.db.settlement.count = vi.fn(async () => 3);
+    mocks.db.expense.count = vi.fn(async () => 4);
+    mocks.db.returnTransaction.count = vi.fn(async () => 2);
     mocks.db.returnTransaction.deleteMany.mockResolvedValue({ count: 2 });
     mocks.db.settlement.deleteMany.mockResolvedValue({ count: 3 });
     mocks.db.expense.deleteMany.mockResolvedValue({ count: 4 });
@@ -152,9 +192,9 @@ describe("POST /api/companies/[id]/reset-transactions", () => {
 
     expect(body.ok).toBe(true);
     expect(body.company).toEqual({ id: "c1", name: COMPANY });
-    expect(body.counts).toEqual({
-      sales: 7,
-      purchases: 6,
+    expect(body.counts.before).toMatchObject({
+      salesOrders: 7,
+      purchaseOrders: 6,
       purchaseInvoices: 5,
       settlements: 3,
       expenses: 4,

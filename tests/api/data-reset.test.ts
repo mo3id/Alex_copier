@@ -1,13 +1,48 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  requireRole: vi.fn(),
-  requireAuth: vi.fn(),
-  prisma: {
-    company: { findUnique: vi.fn() },
-    $transaction: vi.fn(),
-  },
-}));
+const mocks = vi.hoisted(() => {
+  const countZero = vi.fn(async () => 0);
+  const delZero = vi.fn(async () => ({ count: 0 }));
+  return {
+    requireRole: vi.fn(),
+    requireAuth: vi.fn(),
+    prisma: {
+      company: { findUnique: vi.fn() },
+      salesOrder: { count: countZero },
+      purchaseOrder: { count: countZero },
+      purchaseInvoice: { count: countZero },
+      settlement: { count: countZero },
+      expense: { count: countZero },
+      returnTransaction: { count: countZero },
+      journalEntry: { count: countZero },
+      treasuryTransaction: { count: countZero },
+      customerPayment: { count: countZero },
+      supplierPayment: { count: countZero },
+      stockMovement: { count: countZero },
+      warehouseInventory: { count: countZero },
+      employeeAdvance: { count: countZero },
+      employeeLoan: { count: countZero },
+      payrollRun: { count: countZero },
+      payrollItem: { count: countZero },
+      interCompanyInvoice: { count: countZero },
+      investorDistributionCycle: { count: countZero },
+      workshopTransaction: { count: countZero },
+      workshopDailyBook: { count: countZero },
+      supplierLedger: { count: countZero },
+      account: { count: countZero },
+      customer: { count: countZero },
+      supplier: { count: countZero },
+      employee: { count: countZero },
+      product: { count: countZero },
+      investor: { count: countZero },
+      treasury: { count: countZero },
+      warehouse: { count: countZero },
+      userCompanyAccess: { count: countZero },
+      auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+      $transaction: vi.fn(async () => delZero()),
+    },
+  };
+});
 
 vi.mock("@/lib/auth-helpers", () => ({
   requireRole: mocks.requireRole,

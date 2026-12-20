@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     employeeBonus: { findMany: vi.fn().mockResolvedValue([]) },
     employeePenalty: { findMany: vi.fn().mockResolvedValue([]) },
     employee: { count: vi.fn().mockResolvedValue(0) },
+    account: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) },
   };
   return { requireAuth: vi.fn(), db };
 });
