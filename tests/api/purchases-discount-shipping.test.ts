@@ -33,9 +33,26 @@ const mocks = vi.hoisted(() => {
     account: {
       findFirst: vi.fn(async ({ where }: any) => (state.accounts ? { id: `acc-${where.code}`, code: where.code } : null)),
     },
+    // The posting path resolves each accounting role through the company's map
+    // first; no map row means it falls back to the standard code.
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
     journalEntry: {
       create: vi.fn(async ({ data }: any) => { const row = { id: `je${state.journals.length + 1}`, ...data, items: data.items.create }; state.journals.push(row); return row; }),
       deleteMany: vi.fn(async ({ where }: any) => { state.journals = state.journals.filter((j) => j.referenceId !== where.referenceId); }),
+      // The posting path asks whether this order already has an entry before it
+      // writes one, so the mock answers from the same state it writes into.
+      // auditEntryDeletion reads each line's account, so the rows carry one.
+      findMany: vi.fn(async ({ where }: any) => state.journals
+        .filter((j) => !where?.referenceId || j.referenceId === where.referenceId)
+        .map((j) => ({
+          ...j,
+          items: (j.items ?? []).map((i: any) => ({
+            ...i,
+            account: i.account ?? { code: String(i.accountId ?? "0000"), name: "حساب" },
+          })),
+        }))),
+      count: vi.fn(async ({ where }: any) => state.journals.filter((j) => !where?.referenceId || j.referenceId === where.referenceId).length),
     },
     purchaseOrder: {
       findFirst: vi.fn(async () => null),
