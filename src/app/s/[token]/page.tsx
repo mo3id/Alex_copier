@@ -6,7 +6,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import { useI18n } from "@/i18n/context";
 import { useBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
 
-type RowType = "SALE" | "PAYMENT" | "RETURN" | "SETTLEMENT" | "TRADE_IN";
+type RowType = "SALE" | "PAYMENT" | "RETURN" | "SETTLEMENT" | "TRADE_IN" | "CASH_RECEIPT" | "CONTRACT_COLLECTION";
 
 interface StatementRow {
   id: string;
@@ -37,6 +37,8 @@ const TYPE_BADGES: Record<RowType, string> = {
   RETURN: "bg-amber-100 text-amber-700",
   SETTLEMENT: "bg-purple-100 text-purple-700",
   TRADE_IN: "bg-sky-100 text-sky-700",
+  CASH_RECEIPT: "bg-emerald-100 text-emerald-700",
+  CONTRACT_COLLECTION: "bg-slate-100 text-slate-700",
 };
 
 export default function StatementPage({ params }: { params: Promise<{ token: string }> }) {
@@ -115,6 +117,8 @@ export default function StatementPage({ params }: { params: Promise<{ token: str
       case "RETURN": return t("statement.saleReturn");
       case "TRADE_IN": return t("statement.tradeIn");
       case "SETTLEMENT": return "";
+      case "CASH_RECEIPT": return t("statement.cashReceipt");
+      case "CONTRACT_COLLECTION": return t("statement.contractCollection");
       default: return type;
     }
   };

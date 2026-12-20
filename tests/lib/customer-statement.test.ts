@@ -425,3 +425,56 @@ describe("customer-statement", () => {
     });
   });
 });
+
+describe("QA defect 16/18: statement totals and invoice numbers", () => {
+  beforeEach(reset);
+
+  const receipt = (id: string, amount: number, description: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    voucherNumber: `RCV-${id}`,
+    voucherType: "RECEIPT",
+    amount,
+    transactionDate: D("2026-01-05"),
+    createdAt: D("2026-01-05"),
+    description,
+    reversedTransactionId: null,
+    companyId: null,
+    ...overrides,
+  });
+
+  it("does not count informational receipts or credit notes in the headline totals", async () => {
+    seed({
+      findUnique: customer(),
+      sales: [
+        sale("so-1", 150, { invoiceNumber: "SO-2026-000001", paymentMethod: "CASH" }),
+        sale("so-2", 600, { invoiceNumber: "SO-2026-000002" }),
+        sale("so-3", 171, { invoiceNumber: "SO-2026-000003", paymentMethod: "CASH" }),
+      ],
+      payments: [payment("p-1", 300)],
+      returns: [ret("r-1", 300)],
+      treasuryTxs: [
+        // A sale-invoice collection, shown for information only (debit = credit).
+        receipt("t-1", 300, "تحصيل من العميل — كاش"),
+        // A receipt written with the invoice number.
+        receipt("t-2", 150, "تحصيل فاتورة مبيعات SO-2026-000001"),
+      ],
+    });
+
+    const s = await buildCustomerStatement("cust-1");
+    // Invoiced = 150 + 600 + 171, nothing else.
+    expect(s?.totalBilled).toBe(921);
+    // Collected = the two cash receipts plus the recorded payment. The neutral
+    // receipt and the credit note are not "paid".
+    expect(s?.totalPaid).toBe(150 + 171 + 300);
+  });
+
+  it("labels a numbered invoice by its invoice number, not the generated reference", async () => {
+    seed({
+      findUnique: customer(),
+      sales: [sale("so-1", 171, { invoiceNumber: "SO-2026-000003", paymentMethod: "CASH" })],
+    });
+
+    const s = await buildCustomerStatement("cust-1");
+    expect(s?.rows.map((row) => row.ref)).toEqual(["SO-2026-000003", "SO-2026-000003"]);
+  });
+});

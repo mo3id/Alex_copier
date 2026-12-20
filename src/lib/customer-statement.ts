@@ -80,6 +80,7 @@ export async function buildCustomerStatement(
       where: { customerId },
       select: {
         id: true,
+        invoiceNumber: true,
         total: true,
         paymentMethod: true,
         tradeInTotal: true,
@@ -157,11 +158,14 @@ export async function buildCustomerStatement(
     // on a cash invoice so the row would not move the balance, which made every
     // cash invoice read as already settled on both sides — a lie to any reader.
     // The cash that paid it is its own credit row right below.
+    // The invoice number is what the customer sees on paper; the generated
+    // reference is only a fallback for invoices saved before numbering.
+    const invoiceRef = o.invoiceNumber || displayOrderReference(o.id, "SO");
     moves.push({
       id: o.id,
       type: "SALE",
       date: o.createdAt.toISOString(),
-      ref: displayOrderReference(o.id, "SO"),
+      ref: invoiceRef,
       description: o.notes,
       debit: o.total,
       credit: 0,
@@ -177,7 +181,7 @@ export async function buildCustomerStatement(
         id: `${o.id}-cash`,
         type: "CASH_RECEIPT",
         date: o.createdAt.toISOString(),
-        ref: displayOrderReference(o.id, "SO"),
+        ref: invoiceRef,
         description: isEn ? "Cash collected with the invoice" : "تحصيل نقدي مع الفاتورة",
         debit: 0,
         credit: o.total,
@@ -343,8 +347,20 @@ export async function buildCustomerStatement(
       companyId: bucket.companyId,
       companyName: bucket.companyId ? companyNames.get(bucket.companyId) ?? null : null,
       rowCount: bucket.rows.length,
-      totalBilled: round2(finalized.reduce((sum, row) => sum + row.debit, 0)),
-      totalPaid: round2(finalized.reduce((sum, row) => sum + row.credit, 0)),
+      // Billed is what the invoices charged, paid is what actually came in.
+      // Credit notes, settlements and contract collections are adjustments:
+      // they show in the table but must not inflate either headline, and a
+      // receipt shown only for information (debit = credit) counts as neither.
+      totalBilled: round2(
+        finalized
+          .filter((row) => row.type === "SALE" || row.type === "TRADE_IN")
+          .reduce((sum, row) => sum + row.debit, 0)
+      ),
+      totalPaid: round2(
+        finalized
+          .filter((row) => row.type === "CASH_RECEIPT" || row.type === "PAYMENT")
+          .reduce((sum, row) => sum + row.credit, 0)
+      ),
       closingBalance,
       creditBalance: round2(Math.max(0, -closingBalance)),
     });

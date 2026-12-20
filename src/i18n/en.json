@@ -1783,7 +1783,9 @@
     "settlementIn": "Collection from customer",
     "settlementOut": "Payment to customer",
     "tradeIn": "Trade-in value",
-    "generatedFor": "Statement for"
+    "generatedFor": "Statement for",
+    "cashReceipt": "Cash receipt",
+    "contractCollection": "Contract collection"
   },
   "payments": {
     "title": "Payments",
