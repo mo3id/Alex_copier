@@ -1639,7 +1639,7 @@ export default function SalesPage() {
               <h4 className="mb-3 text-sm font-bold text-amber-800">{t("ui.accountSummary_2")}</h4>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-slate-600"><span>{t("ui.totalItemsReceived")}</span><span className="font-medium">{t("ui.p1Egp_2", { p1: liveSalesTotals.subtotal.toLocaleString("ar-EG") })}</span></div>
-                <div className="flex justify-between text-amber-700"><span>{t("ui.valueOfTheTradeIn", { p1: tradeInRows.filter((row) => row.productId || row.name.trim()).length })}</span><span className="font-bold">{t("ui.p1Egp_7", { p1: liveSalesTotals.tradeInVal.toLocaleString("ar-EG") })}</span></div>
+                <div className="flex justify-between text-amber-700"><span>{t("ui.valueOfTheTradeIn", { p1: tradeInRows.filter((row) => row.productId || row.name.trim() || Number(row.value) > 0).length })}</span><span className="font-bold">{t("ui.p1Egp_7", { p1: liveSalesTotals.tradeInVal.toLocaleString("ar-EG") })}</span></div>
                 <div className="border-t border-amber-200 pt-2 flex justify-between text-slate-800 font-semibold"><span>{t("ui.netDueAfterTheTrade")}</span><span>{t("ui.p1Egp_2", { p1: liveSalesTotals.netPayable.toLocaleString("ar-EG") })}</span></div>
               </div>
             </div>
