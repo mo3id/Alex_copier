@@ -332,6 +332,7 @@ async function POST__raw(request: Request) {
       warnings.push(
         ...(await syncPurchaseJournal(tx, {
           id: created.id,
+          orderNumber: created.orderNumber,
           companyId: created.companyId,
           orderDate: created.orderDate,
           invoiceNumber: created.invoiceNumber,

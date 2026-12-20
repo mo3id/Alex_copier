@@ -7,6 +7,7 @@ export const PURCHASE_JE_REF = "PurchaseOrder";
 
 export interface PurchaseJournalPo {
   id: string;
+  orderNumber?: string | null;
   companyId: string;
   orderDate: Date | string | null;
   invoiceNumber: string | null;
@@ -81,7 +82,10 @@ export async function syncPurchaseJournal(tx: PrismaTx, po: PurchaseJournalPo): 
   if (debitTotal <= 0) return [];
 
   const cashOut = round2(paid + shipping);
-  const ref = po.invoiceNumber ? `#${po.invoiceNumber}` : `#${po.id.slice(0, 8)}`;
+  // The ledger has to name the document a person can look up: the supplier
+  // invoice number when there is one, otherwise the order number. An id prefix
+  // means nothing to whoever reads the journal.
+  const ref = po.invoiceNumber ? `#${po.invoiceNumber}` : `#${po.orderNumber ?? po.id.slice(0, 8)}`;
   const discountNote = (po.discountAmount || 0) > 0 ? ` — خصم ${po.discountAmount}` : "";
   await tx.journalEntry.create({
     data: {

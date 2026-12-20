@@ -443,7 +443,7 @@ async function POST__raw(request: Request) {
           companyId: toCompanyId,
           entryNumber: tgtEntryNumber,
           date: new Date(),
-          description: `بيع للعميل + شراء داخلي من ${fromCompanyId} — ${order.id.slice(0, 8)}`,
+          description: `بيع للعميل + شراء داخلي من ${fromCompanyId} — ${(order as { orderNumber?: string | null }).orderNumber ?? order.id.slice(0, 8)}`,
           referenceType: "SALES_ORDER",
           referenceId: order.id,
           isVerified: true,

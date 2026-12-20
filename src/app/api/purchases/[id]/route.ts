@@ -47,8 +47,11 @@ function normalizePurchasePayment(input: {
   }
   paidAmountRaw = Math.max(0, Math.min(paidAmountRaw, total));
 
-  // CASH always means fully settled unless explicitly overridden.
-  const paidAmount = paymentMethod === "CASH" && !provided ? total : paidAmountRaw;
+  // CASH is settled in full the moment it is recorded: the payment voucher posts
+  // the whole total, so the order has to say the same thing. Letting an explicit
+  // paidAmount win here left an edited cash order marked unpaid (PENDING) while
+  // the treasury had already paid it.
+  const paidAmount = paymentMethod === "CASH" ? total : paidAmountRaw;
   let paymentStatus: "PENDING" | "PARTIAL" | "PAID" = "PENDING";
   if (paidAmount >= total && total > 0) paymentStatus = "PAID";
   else if (paidAmount > 0) paymentStatus = "PARTIAL";
@@ -280,6 +283,7 @@ async function PUT__raw(
         tx,
         {
           id: updated.id,
+          orderNumber: updated.orderNumber,
           supplierId: updated.supplierId,
           companyId: updated.companyId,
           orderDate: updated.orderDate,
@@ -352,6 +356,7 @@ async function PUT__raw(
       warnings.push(
         ...(await syncPurchaseJournal(tx, {
           id: updated.id,
+          orderNumber: updated.orderNumber,
           companyId: updated.companyId,
           orderDate: updated.orderDate,
           invoiceNumber: updated.invoiceNumber,

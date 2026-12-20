@@ -292,6 +292,31 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(mocks.state.journals).toHaveLength(0);
   });
 
+  it("a cash order stays fully paid after an edit even when the form sends paidAmount 0", async () => {
+    // The cash order pays its whole total at the treasury when it is saved. An
+    // edit that changes the total must move the paid amount with it: a form that
+    // posts paid = 0 used to leave the order PENDING while the treasury had
+    // already paid the new total, so the reports showed an unpaid invoice and a
+    // missing sum of money at the same time.
+    mocks.state.treasuries.get("t1").currentBalance = 1000000;
+    const created = await POST(req("http://x/api/purchases", "POST", { ...base, paymentMethod: "CASH" }));
+    expect(created.status).toBe(201);
+    expect(mocks.state.po.get("po1")).toMatchObject({ total: 27500, paidAmount: 27500, paymentStatus: "PAID" });
+    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(1000000 - 27500);
+
+    const res = await PUT(req("http://x/api/purchases/po1", "PUT", {
+      paidAmount: 0,
+      // A price-only edit moves the total without touching stock.
+      items: [{ productId: "p1", quantity: 55, unitPrice: 400 }],
+    }), params);
+    expect(res.status).toBe(200);
+    expect(mocks.state.po.get("po1")).toMatchObject({ total: 22000, paidAmount: 22000, paymentStatus: "PAID" });
+    expect(mocks.state.treasuries.get("t1").currentBalance).toBe(1000000 - 22000);
+    expect(mocks.state.journals).toHaveLength(1);
+    expect(sumBy("1001", "credit")).toBe(22000);
+    expect(sumBy("2001", "credit")).toBe(0);
+  });
+
   it("cancelling an invoice reverses its payment and shipping vouchers and deletes the journal", async () => {
     await POST(req("http://x/api/purchases", "POST", {
       ...base, paymentMethod: "CREDIT", paidAmount: 1000, shippingCost: 1200,

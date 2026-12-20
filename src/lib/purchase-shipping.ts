@@ -31,6 +31,7 @@ export async function syncPurchaseShipping(
     status: string;
     orderDate: Date | string | null;
     invoiceNumber: string | null;
+    orderNumber?: string | null;
     shippingCost: number;
     shippingTreasuryId: string | null;
   },
@@ -77,7 +78,7 @@ export async function syncPurchaseShipping(
     voucherType: "PAYMENT",
     amount: wanted,
     transactionDate: po.orderDate ? new Date(po.orderDate) : new Date(),
-    description: `مصاريف نقل فاتورة شراء ${po.invoiceNumber ? `#${po.invoiceNumber}` : `#${po.id.slice(0, 8)}`}`,
+    description: `مصاريف نقل فاتورة شراء ${po.invoiceNumber ? `#${po.invoiceNumber}` : `#${po.orderNumber ?? po.id.slice(0, 8)}`}`,
     partyType: "OTHER",
     purchaseOrderId: po.id,
     createdBy: actorId,
