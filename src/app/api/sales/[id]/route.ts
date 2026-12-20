@@ -11,6 +11,8 @@ import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { postSaleReceiptToTreasury, reverseSaleTreasuryReceipts } from "@/lib/sales-treasury";
 import { displayOrderReference } from "@/lib/order-reference";
+import { buildSaleJournalLines } from "@/lib/sales-journal";
+import { postJournalEntry } from "@/lib/accounting/journal";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 import {
@@ -438,6 +440,38 @@ async function PUT__raw(
       }
 
       await recalculatePaymentStatus(tx, id);
+
+      // The books have to describe the invoice as it is now. Without this an
+      // edit left the original entry in place: revenue, cash and cost kept the
+      // old numbers while the invoice and the treasury showed the new ones.
+      await tx.journalEntry.deleteMany({
+        where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: id },
+      });
+      {
+        const costRows = await tx.product.findMany({
+          where: { id: { in: items.map((it) => it.productId) } },
+          select: { id: true, purchasePrice: true },
+        });
+        const costById = new Map(costRows.map((row) => [row.id, Number(row.purchasePrice) || 0]));
+        const lines = await buildSaleJournalLines(tx as never, {
+          companyId,
+          total,
+          taxable,
+          tradeInValue: tradeInVal,
+          paymentMethod,
+          cashUpfront: creditSplit.cashUpfront,
+          items: items as { productId: string; quantity: number }[],
+          costById,
+        });
+        await postJournalEntry(tx as never, {
+          companyId,
+          date: new Date(raw.orderDate),
+          description: `فاتورة بيع ${existing.invoiceNumber || displayOrderReference(id, "SO")}`,
+          referenceType: "SALES_ORDER",
+          referenceId: id,
+          lines,
+        });
+      }
 
       await reverseSaleTreasuryReceipts(tx as never, {
         companyId: existing.companyId,

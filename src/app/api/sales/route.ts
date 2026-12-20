@@ -11,6 +11,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote } from "@/lib/customer-credit";
 import { postSaleReceiptToTreasury } from "@/lib/sales-treasury";
+import { buildSaleJournalLines } from "@/lib/sales-journal";
 import { TreasuryError } from "@/lib/treasury";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
@@ -530,38 +531,20 @@ async function POST__raw(request: Request) {
       // that was actually taken), revenue for the net, and the output VAT.
       {
         const taxAmount = Math.round((total - taxable) * 100) / 100;
-        const cashPortion = Math.round((paymentMethod === "CASH" ? total : creditSplit.cashUpfront) * 100) / 100;
-        const receivablePortion = Math.round((total - cashPortion) * 100) / 100;
-        const lines: JournalLine[] = [];
-        if (cashPortion > 0) {
-          lines.push({ accountId: await resolveAccountId(tx, companyId, "CASH"), debit: cashPortion });
-        }
-        if (receivablePortion > 0) {
-          lines.push({ accountId: await resolveAccountId(tx, companyId, "CUSTOMER_RECEIVABLE"), debit: receivablePortion });
-        }
-        lines.push({
-          accountId: await resolveAccountId(tx, companyId, "SALES_REVENUE"),
-          credit: Math.round((total - taxAmount) * 100) / 100,
+        // A trade-in pays part of the invoice with goods, not cash: the money
+        // that actually arrived is the invoice minus the trade-in value, and
+        // the goods taken in are inventory we now hold.
+        const lines: JournalLine[] = await buildSaleJournalLines(tx, {
+          companyId,
+          total,
+          taxable,
+          tradeInValue: order.tradeInTotal,
+          paymentMethod,
+          cashUpfront: creditSplit.cashUpfront,
+          items: items as { productId: string; quantity: number }[],
+          costById,
         });
-        if (taxAmount > 0) {
-          lines.push({ accountId: await resolveAccountId(tx, companyId, "VAT_OUTPUT"), credit: taxAmount });
-        }
 
-        // Cost of goods sold: the invoice takes the stock out of the warehouse,
-        // so the cost of what left has to leave the inventory account too.
-        // The costs were read before the transaction opened: an extra query
-        // inside it is what pushed a slow sale past the transaction timeout.
-        const cogsTotal = Math.round(
-          items.reduce(
-            (sum: number, it: { productId: string; quantity: number }) =>
-              sum + (costById.get(it.productId) ?? 0) * Number(it.quantity ?? 0),
-            0,
-          ) * 100,
-        ) / 100;
-        if (cogsTotal > 0) {
-          lines.push({ accountId: await resolveAccountId(tx, companyId, "COGS"), debit: cogsTotal });
-          lines.push({ accountId: await resolveAccountId(tx, companyId, "INVENTORY"), credit: cogsTotal });
-        }
         // One order, one entry. A retried save or a second confirmation used to
         // post a second entry for the same order, which doubled the receivable;
         // older rows carry the reference under two spellings, so both are
