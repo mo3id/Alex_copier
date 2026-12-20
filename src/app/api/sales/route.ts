@@ -45,7 +45,7 @@ async function GET__raw(request: Request) {
     // query so the rows and the count under them come from the same read.
     const customerFilter = (searchParams.get("customer") ?? "").trim();
 
-    const [sales, invoices, liveIcTreasuryLegs] = await Promise.all([
+    const [sales, invoices, liveSaleReceipts, liveIcTreasuryLegs] = await Promise.all([
       prisma.salesOrder.findMany({
         where: {
           ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
@@ -118,6 +118,20 @@ async function GET__raw(request: Request) {
           internalPaidAmount: true,
         },
       }),
+      // The treasury each invoice's cash actually landed in, so editing an
+      // invoice re-posts the receipt where it came from instead of silently
+      // moving the money to the company's default treasury.
+      prisma.treasuryTransaction.findMany({
+        where: {
+          voucherType: "RECEIPT",
+          partyType: "CUSTOMER",
+          status: "POSTED",
+          isDeleted: false,
+          reversedTransactionId: null,
+          direction: "IN",
+        },
+        select: { description: true, treasuryId: true, customerId: true, companyId: true },
+      }),
       prisma.treasuryTransaction.findMany({
         where: {
           description: { startsWith: "[IC] " },
@@ -133,6 +147,13 @@ async function GET__raw(request: Request) {
       .map((i) => [i.salesOrderId, i]));
     const treasureLegsFor = (invoiceNumber: string) =>
       liveIcTreasuryLegs.filter((leg) => leg.description.startsWith(`[IC] ${invoiceNumber} —`));
+    const receiptTreasuryFor = (order: { id: string; invoiceNumber?: string | null }) => {
+      const refs = [order.invoiceNumber, displayOrderReference(order.id, "SO"), `[${order.id}]`].filter(
+        (ref): ref is string => Boolean(ref)
+      );
+      const hit = liveSaleReceipts.find((row) => refs.some((ref) => row.description.includes(ref)));
+      return hit?.treasuryId ?? null;
+    };
     const data = sales.map((s) => {
       const invoice = interMap.get(s.id);
       const legs = invoice ? treasureLegsFor(invoice.invoiceNumber) : [];
@@ -140,6 +161,7 @@ async function GET__raw(request: Request) {
       const fromTreasuryId = legs.find((leg) => leg.direction === "IN")?.treasuryId ?? null;
       return {
         ...s,
+        treasuryId: receiptTreasuryFor(s),
         isIntercompany: Boolean(invoice),
         ...(invoice ? {
           interCompanyFromCompanyId: invoice.fromCompanyId,

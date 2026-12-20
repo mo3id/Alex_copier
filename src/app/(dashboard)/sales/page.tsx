@@ -74,7 +74,7 @@ interface Product { id: string; name: string; companyId?: string; productType?: 
  */
 interface SalesItem { id: string; productId: string; quantity: number; unitPrice: number; discount: number; product: Product; tradeInProduct?: Product | null; tradeInValue: number; }
 interface SalesOrder {
-  id: string; invoiceNumber?: string | null; companyId: string; customerId: string; engineerId?: string | null; orderType: string; status: string; total: number; discount: number;
+  id: string; invoiceNumber?: string | null; treasuryId?: string | null; companyId: string; customerId: string; engineerId?: string | null; orderType: string; status: string; total: number; discount: number;
   discountType: string; taxRate: number; paymentMethod: string; paymentStatus: string;
   notes: string | null; orderDate: string; createdAt: string; customer: Customer; company?: Company; engineer?: Engineer | null; items: SalesItem[];
   salesCategory?: SalesCategory | null;
@@ -845,7 +845,9 @@ export default function SalesPage() {
       taxRate: String(order.taxRate),
       notes: order.notes || "",
       paidAmount: String(order.paidAmount ?? ""),
-      treasuryId: "",
+      // Keep the cash where it landed: an edit reverses the old receipt and
+      // posts a new one, so an empty picker would move the money elsewhere.
+      treasuryId: order.treasuryId || "",
     });
     setItemRows(
       order.items.length > 0

@@ -48,7 +48,15 @@ export async function postSaleReceiptToTreasury(
 
 export async function reverseSaleTreasuryReceipts(
   tx: PrismaTx,
-  input: { companyId: string; customerId: string; orderId: string; actorId: string; reason: string },
+  input: {
+    companyId: string;
+    customerId: string;
+    orderId: string;
+    /** The sequential invoice number the receipts were written with. */
+    invoiceNumber?: string | null;
+    actorId: string;
+    reason: string;
+  },
 ) {
   if (typeof tx.treasuryTransaction?.findMany !== "function") return;
   const linked = await tx.treasuryTransaction.findMany({
@@ -62,6 +70,8 @@ export async function reverseSaleTreasuryReceipts(
       reversedTransactionId: null,
       OR: [
         { description: { contains: displayOrderReference(input.orderId, "SO") } },
+        // Receipts written after invoices got numbers name the invoice.
+        ...(input.invoiceNumber ? [{ description: { contains: input.invoiceNumber } }] : []),
         // Older receipts stored the raw sale id in their description.
         { description: { contains: `[${input.orderId}]` } },
       ],

@@ -443,6 +443,7 @@ async function PUT__raw(
         companyId: existing.companyId,
         customerId: existing.customerId,
         orderId: id,
+        invoiceNumber: existing.invoiceNumber,
         actorId: actor.id,
         reason: `تعديل فاتورة مبيعات ${existing.invoiceNumber || displayOrderReference(id, "SO")}`,
       });
@@ -522,6 +523,7 @@ async function DELETE__raw(
       where: { id },
       select: {
         id: true,
+        invoiceNumber: true,
         customerId: true,
         companyId: true,
         paymentMethod: true,
@@ -648,6 +650,7 @@ async function DELETE__raw(
         companyId: existing.companyId,
         customerId: existing.customerId,
         orderId: existing.id,
+        invoiceNumber: existing.invoiceNumber,
         actorId: actor.id,
         reason: `حذف فاتورة مبيعات ${displayOrderReference(existing.id, "SO")}`,
       });
