@@ -4,7 +4,8 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   db: {
     role: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue({ id: "r1", key: "CUSTOM", name: "Custom", description: null, isSystem: false, pages: [], actionPermissions: [], _count: { users: 0 } }) },
-    page: { findMany: vi.fn().mockResolvedValue([]) },
+    page: { findMany: vi.fn().mockResolvedValue([]), count: vi.fn().mockResolvedValue(1) },
+    action: { count: vi.fn().mockResolvedValue(1) },
     user: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn() },
   },
 }));

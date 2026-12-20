@@ -377,12 +377,19 @@ describe("PUT /api/users/[id] (update account)", () => {
     expect(bad.status).toBe(400);
   });
 
-  it("blocks editing another GENERAL_MANAGER account", async () => {
+  it("blocks disabling the last active GENERAL_MANAGER and blocks non-GM from editing GM", async () => {
     mocks.prisma.user.findUnique.mockResolvedValue({
-      id: "other_gm", name: "أحمد", email: "gm2@x.com", passwordHash: "h", role: "GENERAL_MANAGER", companyId: null, isActive: true,
+      id: "other_gm", name: "أحمد", email: "gm2@x.com", passwordHash: "h", role: "GENERAL_MANAGER", companyId: "c1", isActive: true,
     });
-    const byRole = await callPut("other_gm", { name: "تعديل" });
-    expect(byRole.status).toBe(403);
+    mocks.prisma.user.count = vi.fn().mockResolvedValue(0);
+    const lastGm = await callPut("other_gm", { isActive: false });
+    expect(lastGm.status).toBe(409);
+    expect((await lastGm.json()).code).toBe("LAST_GENERAL_MANAGER");
+    expect(mocks.prisma.user.update).not.toHaveBeenCalled();
+
+    mocks.requireRole.mockResolvedValueOnce({ id: "cm1", role: "COMPANY_MANAGER", companyId: "c1" });
+    const crossRole = await callPut("other_gm", { role: "GENERAL_MANAGER" });
+    expect(crossRole.status).toBe(403);
     expect(mocks.prisma.user.update).not.toHaveBeenCalled();
   });
 });
@@ -407,12 +414,14 @@ describe("DELETE /api/users/[id] (delete account)", () => {
     expect(res.status).toBe(400);
   });
 
-  it("blocks deleting another GENERAL_MANAGER", async () => {
+  it("blocks deleting the last active GENERAL_MANAGER", async () => {
     mocks.prisma.user.findUnique.mockResolvedValue({
       id: "other_gm", name: "أحمد", email: "gm2@x.com", passwordHash: "h", role: "GENERAL_MANAGER", companyId: null, isActive: true,
     });
+    mocks.prisma.user.count = vi.fn().mockResolvedValue(0);
     const res = await callDelete("other_gm");
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("LAST_GENERAL_MANAGER");
     expect(mocks.prisma.user.delete).not.toHaveBeenCalled();
   });
 });

@@ -9,7 +9,7 @@ describe("route access matrix (T42)", () => {
     expect(requiredPageForPath("/hr/payroll")).toBe("hrPayroll");
     expect(requiredPageForPath("/settings/roles")).toBe("ADMIN");
     expect(requiredPageForPath("/guides")).toBeNull();
-    expect(requiredPageForPath("/")).toBeNull();
+    expect(requiredPageForPath("/")).toBe("dashboard");
   });
 
   it("blocks sales employees from the five owner-decided pages", () => {

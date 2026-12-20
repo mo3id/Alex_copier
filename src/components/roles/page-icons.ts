@@ -52,6 +52,7 @@ export const PAGE_ICONS: Record<string, LucideIcon> = {
   Cog,
   DollarSign,
   FileText,
+  History,
   LayoutDashboard,
   Landmark,
   Package,

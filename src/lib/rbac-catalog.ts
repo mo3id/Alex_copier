@@ -129,6 +129,13 @@ export const EXACT_ROUTE_PAGE: Record<string, Page> = {
   "error-reports": "settings",
   "settings/system": "settings",
   "settings/vat": "sales",
+  "accounting/journal": "companies",
+  "accounting/trial-balance": "companies",
+  "accounting/mapping": "settings",
+  accounts: "companies",
+  "audit-log": "auditLog",
+  "opening-balances": "companies",
+  "opening-balances/reverse": "companies",
 };
 
 /** Longest-prefix wins, so `customers/import` resolves before `customers`. */
@@ -136,6 +143,9 @@ export const ROUTE_PREFIX_PAGE: Array<[string, Page]> = [
   ["customers", "customers"],
   ["contracts", "contracts"],
   ["companies", "companies"],
+  ["accounts", "companies"],
+  ["opening-balances", "companies"],
+  ["audit-log", "auditLog"],
   ["machines", "machines"],
   ["engineers", "engineers"],
   ["service-requests", "serviceRequests"],
@@ -318,6 +328,8 @@ const SUB_ACTION_BY_SEGMENT: Record<string, ActionKey> = {
   scrap: "scrap",
   "reset-transactions": "reset",
   "statement-token": "share",
+  archive: "delete",
+  readings: "edit",
 };
 
 /** GET routes that are really a side-effecting share-link generator. */
@@ -333,6 +345,8 @@ function actionForGet(route: string): ActionKey {
 function actionForVerb(verb: string, route: string): ActionKey | null {
   const segments = route.split("/").filter(Boolean);
   const last = segments[segments.length - 1] ?? "";
+
+  if (route === "opening-balances" || route === "opening-balances/reverse") return "edit";
 
   // A trailing sub-resource name wins over the generic verb mapping.
   if (SUB_ACTION_BY_SEGMENT[last]) return SUB_ACTION_BY_SEGMENT[last];

@@ -30,7 +30,7 @@ vi.mock("@/lib/engineer-statement", () => ({ buildEngineerStatement: vi.fn() }))
  * from CODE-AUDIT 1.7: an ordinary EMPLOYEE must not be able to read money.
  */
 const ROUTES: Array<[string, () => Promise<Response>, string[]]> = [
-  ["reports", async () => (await import("@/app/api/reports/route")).GET(), ["reports"]],
+  ["reports", async () => (await import("@/app/api/reports/route")).GET(new Request("http://x")), ["reports"]],
   [
     "companies/[id]/report",
     async () => (await import("@/app/api/companies/[id]/report/route")).GET(new Request("http://x"), { params: Promise.resolve({ id: "c1" }) }),

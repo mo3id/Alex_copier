@@ -57,17 +57,15 @@ async function GET__raw(request: Request) {
 }
 
 async function POST__raw(request: Request) {
+  // Creating the standard set is the one action a new company needs; adding a
+  // single account is the same permission.
+  const actor = await requireAction("companies", "add");
+  if (!actor) return authFailure(await requireAuth());
+
   const body = await request.json().catch(() => ({}));
   const companyId = typeof body?.companyId === "string" ? body.companyId : "";
   if (!companyId) {
     return NextResponse.json({ error: "اختر الشركة أولاً.", code: "VALIDATION_FAILED" }, { status: 400 });
-  }
-
-  // Creating the standard set is the one action a new company needs; adding a
-  // single account is the same permission.
-  const actor = await requireAction("companies", "add");
-  if (!actor) {
-    return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
   }
   // Same check on the way in: a company-scoped user may only add accounts to
   // their own company, whatever companyId the body carries.

@@ -16,12 +16,15 @@ const mocks = vi.hoisted(() => ({
   db: {
     role: {
       findMany: vi.fn(),
+      findFirst: vi.fn().mockResolvedValue(null),
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
-    page: { findMany: vi.fn(), findFirst: vi.fn() },
+    page: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn().mockResolvedValue(1) },
+    action: { count: vi.fn().mockResolvedValue(1) },
+    auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
     rolePage: { findMany: vi.fn(), create: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() },
     roleActionPermission: { findMany: vi.fn(), createMany: vi.fn(), updateMany: vi.fn() },
     user: { updateMany: vi.fn() },
@@ -265,8 +268,8 @@ describe("GET /api/roles/[id]/permissions", () => {
   it("returns the catalogue with this role's current grants", async () => {
     mocks.db.role.findUnique.mockResolvedValue({
       id: "r1",
-      key: "ACCOUNTANT",
-      name: "المحاسب",
+      key: "SALES_EMPLOYEE",
+      name: "موظف مبيعات",
       description: null,
       isSystem: false,
       _count: { users: 3 },

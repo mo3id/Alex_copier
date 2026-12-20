@@ -58,7 +58,7 @@ describe("access contracts", () => {
     expect(mapContractType("زيارة").type).toBe("VISIT");
     expect(mapContractType("ايجار").type).toBe("RENTAL");
     expect(mapContractType("ارشيف").type).toBe("ARCHIVE");
-    expect(mapContractType("صيانة").type).toBe("MAINTENANCE");
+    expect(mapContractType("صيانة").type).toBe("MAINTENANCE_ONLY");
     expect(mapContractType("ضمان").type).toBe("WARRANTY");
     expect(mapContractType("مطلوب عقد").type).toBe("CONTRACT_REQUIRED");
   });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
-import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
+import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
 
@@ -49,7 +49,7 @@ async function GET__raw(request: Request) {
 }
 
 async function PATCH__raw(request: Request) {
-  const user = await requirePageAccess("settings");
+  const user = await requireAction("settings", "edit");
   if (!user) return authFailure(await requireAuth());
 
   const body = await request.json().catch(() => ({}));
