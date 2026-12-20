@@ -57,6 +57,7 @@ async function GET__raw(request: Request) {
         // 2.6 KB and the list 286 KB.
         select: {
           id: true,
+          invoiceNumber: true,
           companyId: true,
           customerId: true,
           engineerId: true,
