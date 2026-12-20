@@ -530,11 +530,15 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "اكتب العميل والماكينة ووصف المشكلة ودرجة الاستعجال.",
           "عيّن المهندس المسؤول من الطلب.",
           "بعد الزيارة: سجّل ما تم وأغلق الطلب.",
+          "بعد الإغلاق اضغط «تقييم» جنب الطلب: اختار من ١ لـ٥ نجوم واكتب ملاحظة لو محتاج، واحفظ.",
         ],
         effects: [
-          "الطلب المغلق بيخرج من قائمة المفتوح وبيظهر في تقرير الرضا لو اتربط بتقييم.",
+          "الطلب المغلق بيخرج من قائمة المفتوح، والتقييم بيظهر نجومه في عمود «التقييم» وفي تقرير رضا العملاء.",
           "تعيين مهندس بيظهر الطلب في قائمته.",
+          "التقييم بيتسجل باسم اللي قيّم ووقته في سجل التغييرات.",
         ],
+        note:
+          "التقييم بعد إنهاء الطلب بس، والمهندس اللي عمل الشغل مش هو اللي يقيّم نفسه — التقييم بيتسجل من موظف الخدمة أو المدير.",
       },
       {
         id: "engineers",
@@ -2286,11 +2290,15 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Enter the customer, the machine, the fault description and the urgency.",
           "Assign the engineer responsible from the request.",
           "After the visit: record what was done and close the request.",
+          "Once it is closed press Rate beside the request: pick 1 to 5 stars, add a note if you need one, and save.",
         ],
         effects: [
-          "A closed request leaves the open list and appears in the satisfaction report when it is linked to a rating.",
+          "A closed request leaves the open list; its rating shows as stars in the rating column and in the customer satisfaction report.",
           "Assigning an engineer puts the request in that engineer's list.",
+          "The rating is recorded with who rated it and when, in the change log.",
         ],
+        note:
+          "A request can only be rated once it is finished, and the engineer who did the work does not rate it: the service employee or the manager records the customer's rating.",
       },
       {
         id: "engineers",

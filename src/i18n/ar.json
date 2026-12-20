@@ -691,7 +691,15 @@
       "urgent": "عاجلة / طارئة",
       "resolved": "تم حلها"
     },
-    "assignPickEngineer": "اختر المهندس الأول"
+    "assignPickEngineer": "اختر المهندس الأول",
+    "rateAction": "تقييم",
+    "rateTitle": "تقييم العميل بعد إنهاء الطلب",
+    "rateHint": "اختر من ١ إلى ٥ نجوم — التقييم يظهر في تقرير رضا العملاء.",
+    "rateNoteLabel": "ملاحظة (اختياري)",
+    "rateNotePlaceholder": "مثال: العميل راضٍ عن سرعة الاستجابة",
+    "rateSave": "حفظ التقييم",
+    "rateSaved": "تم حفظ التقييم",
+    "rateClear": "مسح التقييم"
   },
   "contracts": {
     "title": "العقود",

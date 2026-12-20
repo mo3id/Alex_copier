@@ -698,7 +698,15 @@
       "urgent": "Urgent / Emergency",
       "resolved": "Resolved"
     },
-    "assignPickEngineer": "Choose an engineer first"
+    "assignPickEngineer": "Choose an engineer first",
+    "rateAction": "Rate",
+    "rateTitle": "Customer rating after the request is finished",
+    "rateHint": "Pick 1 to 5 stars — the rating shows in the customer satisfaction report.",
+    "rateNoteLabel": "Note (optional)",
+    "rateNotePlaceholder": "e.g. the customer was happy with the response time",
+    "rateSave": "Save rating",
+    "rateSaved": "Rating saved",
+    "rateClear": "Clear rating"
   },
   "contracts": {
     "title": "Contracts",

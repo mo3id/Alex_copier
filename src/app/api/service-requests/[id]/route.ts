@@ -134,6 +134,51 @@ async function PUT__raw(
     } else if (existing.status === "RESOLVED" && "status" in body && body.status !== "RESOLVED") {
       data.resolutionNote = null;
     }
+    // The customer's rating of the finished visit. It used to exist only as a
+    // column the screen printed and the satisfaction report summed: nothing in
+    // the app ever wrote it, so the report could never leave zero. Only a
+    // finished request can be rated — rating an open one would score work that
+    // has not happened — and the engineer who did the work does not rate it.
+    if ("customerRating" in body || "ratingNotes" in body) {
+      const finishedStatus = (body.status as string | undefined) ?? existing.status;
+      if (finishedStatus !== "RESOLVED" && finishedStatus !== "CLOSED") {
+        return NextResponse.json(
+          { error: "التقييم بعد إنهاء الطلب فقط — أنهِ الطلب أولًا ثم قيّمه.", code: "RATING_REQUIRES_FINISHED_REQUEST" },
+          { status: 409 },
+        );
+      }
+      if (actorRole === "ENGINEER") {
+        return NextResponse.json(
+          { error: "تقييم العميل يسجّله موظف الخدمة أو المدير، مش المهندس اللي عمل الشغل.", code: "ENGINEER_CANNOT_RATE" },
+          { status: 403 },
+        );
+      }
+      if ("customerRating" in body) {
+        const raw = body.customerRating;
+        if (raw === null || raw === "") {
+          data.customerRating = null;
+        } else {
+          const rating = Number(raw);
+          if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+            return NextResponse.json(
+              { error: "التقييم من ١ إلى ٥ نجوم.", code: "INVALID_RATING", fieldErrors: { customerRating: "من ١ إلى ٥" } },
+              { status: 400 },
+            );
+          }
+          data.customerRating = rating;
+        }
+      }
+      if ("ratingNotes" in body) {
+        const note = typeof body.ratingNotes === "string" ? body.ratingNotes.trim() : "";
+        if (note.length > 500) {
+          return NextResponse.json(
+            { error: "ملاحظة التقييم طويلة — ٥٠٠ حرف كحد أقصى.", code: "RATING_NOTE_TOO_LONG" },
+            { status: 400 },
+          );
+        }
+        data.ratingNotes = note || null;
+      }
+    }
     if ("status" in body) data.status = body.status;
     if ("engineerId" in body) data.engineerId = body.engineerId || null;
     if ("description" in body) data.description = body.description;

@@ -253,6 +253,9 @@ export default function ServiceRequestsPage() {
 
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [resolutionNote, setResolutionNote] = useState("");
+  const [ratingId, setRatingId] = useState<string | null>(null);
+  const [ratingValue, setRatingValue] = useState(0);
+  const [ratingNote, setRatingNote] = useState("");
 
   const handleStatus = async (id: string, status: string, note?: string) => {
     if (status === "RESOLVED" && note === undefined) {
@@ -273,6 +276,27 @@ export default function ServiceRequestsPage() {
     setResolvingId(null);
     refresh();
     notifyDataChanged(["service-requests", "machines", "notifications"]);
+  };
+
+  // The customer's stars. The column and the satisfaction report existed with
+  // nothing able to fill them; this is the one place a rating is written.
+  const handleRate = async (id: string, rating: number | null) => {
+    const res = await fetch(`/api/service-requests/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ customerRating: rating, ratingNotes: ratingNote.trim() }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      toastError(apiErrorMessage(data, t));
+      return;
+    }
+    toastSuccess(t("serviceRequests.rateSaved"));
+    setRatingId(null);
+    setRatingValue(0);
+    setRatingNote("");
+    refresh();
+    notifyDataChanged(["service-requests"]);
   };
 
   const handleDelete = async (id: string) => {
@@ -582,6 +606,19 @@ export default function ServiceRequestsPage() {
                         {canManageRequests && (req.status === "RESOLVED" || req.status === "CLOSED") && (
                           <button onClick={() => handleStatus(req.id, req.engineerId ? "ASSIGNED" : "NEW")} className="text-sky-600 hover:underline text-xs">{t("ui.reopen")}</button>
                         )}
+                        {canManageRequests && (req.status === "RESOLVED" || req.status === "CLOSED") && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRatingId(ratingId === req.id ? null : req.id);
+                              setRatingValue(req.customerRating ?? 0);
+                              setRatingNote(req.ratingNotes ?? "");
+                            }}
+                            className="text-amber-600 hover:underline text-xs"
+                          >
+                            {t("serviceRequests.rateAction")}
+                          </button>
+                        )}
                         {canManageRequests && (
                           <>
                             <RowAction label={t("common.edit")} icon={<Pencil size={12} />} onClick={() => setEditingRequest({ id: req.id, priority: req.priority, description: req.description })} />
@@ -589,6 +626,56 @@ export default function ServiceRequestsPage() {
                           </>
                         )}
                       </div>
+                      {ratingId === req.id && canManageRequests && (
+                        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2">
+                          <div className="text-xs font-medium text-amber-900">{t("serviceRequests.rateTitle")}</div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() => setRatingValue(star)}
+                                aria-label={`${star}`}
+                                className={`text-lg leading-none ${star <= ratingValue ? "text-yellow-500" : "text-gray-300"}`}
+                              >
+                                ★
+                              </button>
+                            ))}
+                            <span className="ms-2 text-xs text-amber-800">{t("serviceRequests.rateHint")}</span>
+                          </div>
+                          <input
+                            value={ratingNote}
+                            onChange={(e) => setRatingNote(e.target.value)}
+                            placeholder={t("serviceRequests.rateNotePlaceholder")}
+                            aria-label={t("serviceRequests.rateNoteLabel")}
+                            className="mt-2 w-full rounded border border-amber-300 px-2 py-1 text-xs"
+                          />
+                          <div className="mt-2 flex gap-2">
+                            <button
+                              type="button"
+                              disabled={ratingValue < 1}
+                              onClick={() => handleRate(req.id, ratingValue)}
+                              className="rounded bg-amber-600 px-2 py-1 text-xs text-white hover:bg-amber-700 disabled:opacity-50"
+                            >
+                              {t("serviceRequests.rateSave")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRate(req.id, null)}
+                              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                            >
+                              {t("serviceRequests.rateClear")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRatingId(null)}
+                              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                            >
+                              {t("serviceRequests.ok")}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                       {assigningId === req.id && canManageRequests && (
                         <div className="mt-2 flex gap-1">
                           <SearchableSelect value={assignEngineerId} onChange={setAssignEngineerId} options={engineers.map((eng) => ({ value: eng.id, label: eng.name }))} placeholder={t("serviceRequests.selectEngineer")} className="min-w-44 flex-1" />
