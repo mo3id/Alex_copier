@@ -16,9 +16,14 @@ const mocks = vi.hoisted(() => {
     warehouse: { findFirst: vi.fn() },
     warehouseInventory: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     stockMovement: { create: vi.fn() },
+    product: { findUnique: vi.fn(async () => ({ purchasePrice: 50 })) },
+    treasury: { findFirst: vi.fn(async () => ({ id: "tr1", companyId: "c1", isActive: true })) },
     customerLedger: { upsert: vi.fn() },
     customer: { findUnique: vi.fn(), update: vi.fn() },
     account: { findFirst: vi.fn(), update: vi.fn() },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    journalEntry: { create: vi.fn(async () => ({ id: "je-1" })), deleteMany: vi.fn(async () => ({ count: 0 })), findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
     settlement: { create: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() },
     $transaction: vi.fn(),
     documentSequence: { upsert: vi.fn() },
@@ -28,11 +33,16 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
-vi.mock("@/lib/treasury", () => ({
-  ensureDefaultTreasury: vi.fn(async () => ({ id: "tr1" })),
-  postTreasuryTransaction: vi.fn(async () => ({ id: "tt1" })),
-  reverseTreasuryTransaction: vi.fn(async () => ({ id: "tt2" })),
-}));
+vi.mock("@/lib/treasury", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/treasury")>();
+  return {
+    ...actual,
+    ensureDefaultTreasury: vi.fn(async () => ({ id: "tr1" })),
+    requireCompanyTreasury: vi.fn(async () => ({ id: "tr1" })),
+    postTreasuryTransaction: vi.fn(async () => ({ id: "tt1" })),
+    reverseTreasuryTransaction: vi.fn(async () => ({ id: "tt2" })),
+  };
+});
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
   requirePageAccess: mocks.requirePageAccess,
@@ -60,6 +70,7 @@ describe("returns negative-stock guards (Phase 1)", () => {
     mocks.db.returnTransaction.updateMany.mockResolvedValue({ count: 1 });
     mocks.db.returnTransaction.findUnique.mockResolvedValue({ id: "rt1", returnNumber: `RET-${new Date().getFullYear()}-000001` });
     mocks.db.warehouse.findFirst.mockResolvedValue({ id: "w1", companyId: "c1", isMain: true });
+    mocks.db.account.findFirst.mockResolvedValue({ id: "acc1" });
   });
 
   it("POST purchase-return waits for approval before checking or changing stock", async () => {

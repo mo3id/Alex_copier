@@ -5,11 +5,15 @@ const mocks = vi.hoisted(() => {
     company: { findUnique: vi.fn() },
     customer: { findUnique: vi.fn(), update: vi.fn(), findMany: vi.fn() },
     supplier: { findUnique: vi.fn(), findMany: vi.fn() },
-    product: { findMany: vi.fn() },
+    product: { findMany: vi.fn(), findUnique: vi.fn(async () => ({ purchasePrice: 50 })) },
+    treasury: { findFirst: vi.fn(async () => ({ id: "tr1", companyId: "c1", isActive: true })) },
     warehouse: { findFirst: vi.fn() },
     warehouseInventory: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     stockMovement: { create: vi.fn() },
     account: { findFirst: vi.fn(), update: vi.fn() },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    journalEntry: { create: vi.fn(async () => ({ id: "je-1" })), deleteMany: vi.fn(async () => ({ count: 0 })), findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
     settlement: { create: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
     treasuryTransaction: { findUnique: vi.fn(), findMany: vi.fn() },
     customerLedger: { upsert: vi.fn() },
@@ -32,11 +36,16 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
-vi.mock("@/lib/treasury", () => ({
-  ensureDefaultTreasury: vi.fn(async () => ({ id: "tr1" })),
-  postTreasuryTransaction: vi.fn(async () => ({ id: "tt1" })),
-  reverseTreasuryTransaction: vi.fn(async () => ({ id: "tt2" })),
-}));
+vi.mock("@/lib/treasury", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/treasury")>();
+  return {
+    ...actual,
+    ensureDefaultTreasury: vi.fn(async () => ({ id: "tr1" })),
+    requireCompanyTreasury: vi.fn(async () => ({ id: "tr1" })),
+    postTreasuryTransaction: vi.fn(async () => ({ id: "tt1" })),
+    reverseTreasuryTransaction: vi.fn(async () => ({ id: "tt2" })),
+  };
+});
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
   requirePageAccess: mocks.requirePageAccess,
@@ -300,6 +309,7 @@ describe("simplified returns", () => {
   });
 
   it("posts a pending simple return when it is approved", async () => {
+    mocks.db.customer.findUnique.mockResolvedValueOnce({ id: "cu1", remainingDebt: 0 });
     mocks.db.returnTransaction.findUnique.mockResolvedValue({
       id: "rt9",
       returnNumber: `RET-${new Date().getFullYear()}-000010`,
