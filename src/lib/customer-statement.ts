@@ -148,6 +148,15 @@ export async function buildCustomerStatement(
 
   const moves: Movement[] = [];
 
+  // Every reference an invoice can be named by, so a treasury receipt can be
+  // matched back to the invoice it settled.
+  const saleRefs = salesOrders.flatMap((o) => {
+    const refs = [o.invoiceNumber, displayOrderReference(o.id, "SO"), `[${o.id}]`].filter(
+      (ref): ref is string => Boolean(ref)
+    );
+    return refs.map((ref) => ({ ref, cash: o.paymentMethod === "CASH" }));
+  });
+
   for (const o of salesOrders) {
     // Every saved invoice already moved the customer's debt at creation
     // (the sales form has no confirm step) and is always stored as CONFIRMED.
@@ -284,6 +293,29 @@ export async function buildCustomerStatement(
     if (t.voucherType === "RECEIPT") {
       if (t.reversedTransactionId || reversedCustomerTxIds.has(t.id)) continue;
       const when = t.transactionDate ?? t.createdAt;
+      // A receipt that names one of this customer's invoices is that invoice's
+      // money, not a contract collection. A cash invoice already shows the same
+      // money on its own cash row, so only a credit invoice's receipt is new
+      // money here; otherwise the amount would be counted twice.
+      const named = saleRefs.find((ref) => (t.description ?? "").includes(ref.ref));
+      if (named && !named.cash) {
+        moves.push({
+          id: `treasury-${t.id}`,
+          type: "SALE_COLLECTION",
+          date: when.toISOString(),
+          ref: named.ref,
+          description: t.description ?? (isEn ? "Invoice collection" : "تحصيل فاتورة"),
+          debit: 0,
+          credit: t.amount,
+          amount: -t.amount,
+          balance: 0,
+          sort: when.getTime(),
+          finalized: true,
+          companyId: t.companyId ?? null,
+        });
+        continue;
+      }
+      if (named && named.cash) continue;
       moves.push({
         id: `treasury-${t.id}`,
         type: "CONTRACT_COLLECTION",
@@ -358,7 +390,7 @@ export async function buildCustomerStatement(
       ),
       totalPaid: round2(
         finalized
-          .filter((row) => row.type === "CASH_RECEIPT" || row.type === "PAYMENT")
+          .filter((row) => row.type === "CASH_RECEIPT" || row.type === "PAYMENT" || row.type === "SALE_COLLECTION")
           .reduce((sum, row) => sum + row.credit, 0)
       ),
       closingBalance,

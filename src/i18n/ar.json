@@ -1785,7 +1785,8 @@
     "tradeIn": "قيمة استبدال",
     "generatedFor": "كشف حساب خاص بـ",
     "cashReceipt": "تحصيل نقدي",
-    "contractCollection": "تحصيل عقد"
+    "contractCollection": "تحصيل عقد",
+    "saleCollection": "تحصيل فاتورة"
   },
   "payments": {
     "title": "الدفعات",

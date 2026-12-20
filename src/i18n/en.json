@@ -1785,7 +1785,8 @@
     "tradeIn": "Trade-in value",
     "generatedFor": "Statement for",
     "cashReceipt": "Cash receipt",
-    "contractCollection": "Contract collection"
+    "contractCollection": "Contract collection",
+    "saleCollection": "Invoice collection"
   },
   "payments": {
     "title": "Payments",

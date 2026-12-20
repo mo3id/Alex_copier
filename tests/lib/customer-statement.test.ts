@@ -455,8 +455,11 @@ describe("QA defect 16/18: statement totals and invoice numbers", () => {
       treasuryTxs: [
         // A sale-invoice collection, shown for information only (debit = credit).
         receipt("t-1", 300, "تحصيل من العميل — كاش"),
-        // A receipt written with the invoice number.
+        // A receipt written with the invoice number of a CASH invoice: the
+        // invoice's own cash row already shows this money.
         receipt("t-2", 150, "تحصيل فاتورة مبيعات SO-2026-000001"),
+        // A receipt that settled the CREDIT invoice: real money in.
+        receipt("t-3", 300, "تحصيل فاتورة مبيعات SO-2026-000002"),
       ],
     });
 
@@ -465,7 +468,12 @@ describe("QA defect 16/18: statement totals and invoice numbers", () => {
     expect(s?.totalBilled).toBe(921);
     // Collected = the two cash receipts plus the recorded payment. The neutral
     // receipt and the credit note are not "paid".
-    expect(s?.totalPaid).toBe(150 + 171 + 300);
+    // 150 + 171 from the cash invoices, 300 recorded payment, 300 collected
+    // against the credit invoice. The unmatched receipt is not collected money.
+    expect(s?.totalPaid).toBe(150 + 171 + 300 + 300);
+    const collection = s?.rows.find((row) => row.type === "SALE_COLLECTION");
+    expect(collection?.credit).toBe(300);
+    expect(collection?.ref).toBe("SO-2026-000002");
   });
 
   it("labels a numbered invoice by its invoice number, not the generated reference", async () => {
