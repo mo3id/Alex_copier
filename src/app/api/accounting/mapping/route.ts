@@ -65,6 +65,9 @@ async function PATCH__raw(request: Request) {
     if (!treasury?.companyId) {
       return NextResponse.json({ error: "الخزينة غير موجودة.", code: "NOT_FOUND" }, { status: 404 });
     }
+    if (!canActOnCompany(user as CompanyScopedActor, treasury.companyId)) {
+      return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
+    }
     if (accountId) {
       const account = await prisma.account.findFirst({
         where: { id: accountId, companyId: treasury.companyId },
@@ -79,6 +82,9 @@ async function PATCH__raw(request: Request) {
     const category = await prisma.expenseCategory.findUnique({ where: { id }, select: { companyId: true } });
     if (!category) {
       return NextResponse.json({ error: "تصنيف المصروف غير موجود.", code: "NOT_FOUND" }, { status: 404 });
+    }
+    if (!canActOnCompany(user as CompanyScopedActor, category.companyId)) {
+      return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة", code: "CROSS_COMPANY_FORBIDDEN" }, { status: 403 });
     }
     if (accountId) {
       const account = await prisma.account.findFirst({
