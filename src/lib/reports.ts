@@ -1,4 +1,4 @@
-import { differenceInDays } from "date-fns";
+import { differenceInDays, startOfDay } from "date-fns";
 import { NextResponse } from "next/server";
 import type { RequestStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -381,9 +381,14 @@ export interface ExpiringWarranty {
 export async function loadExpiringWarranties(withinDays = 60, companyId?: string | null): Promise<ExpiringWarranty[]> {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() + withinDays);
+  // The report answers "what ends soon", so it needs a floor as well as a
+  // ceiling: with only `lte: cutoff` every warranty that expired years ago was
+  // listed beside the ones about to lapse (measured: a warranty that ended 598
+  // days earlier sat in the list with daysLeft -598 and isExpiringSoon false).
+  const from = startOfDay(new Date());
 
   const machines = await prisma.machine.findMany({
-    where: { warranty: { endDate: { lte: cutoff } }, ...machineCompanyScope(companyId) },
+    where: { warranty: { endDate: { gte: from, lte: cutoff } }, ...machineCompanyScope(companyId) },
     select: {
       id: true,
       serialNumber: true,
