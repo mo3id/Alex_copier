@@ -398,6 +398,23 @@ async function DELETE__raw(request: Request) {
     if (!canActOnCompany(actor as CompanyScopedActor, row.warehouse.companyId)) {
       return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
+    // A balance is a running total, not a document: the movements that produced
+    // it stay in the ledger. Deleting the row alone left +N units in
+    // StockMovement with no balance behind them, so the ledger and the balances
+    // disagreed and any report built from movements brought the units back.
+    // Corrections go through an adjustment movement.
+    const movementCount = await prisma.stockMovement.count({
+      where: { productId: row.productId, warehouseId: row.warehouseId },
+    });
+    if (movementCount > 0) {
+      return NextResponse.json(
+        {
+          error: `لا يمكن حذف رصيد له ${movementCount} حركة مخزون مسجلة. صحّح الرصيد بحركة تسوية بدل حذف الصف.`,
+          code: "HAS_MOVEMENTS",
+        },
+        { status: 409 },
+      );
+    }
     await prisma.warehouseInventory.delete({ where: { id } });
     return NextResponse.json({ ok: true, deleted: true });
   } catch (error) {
