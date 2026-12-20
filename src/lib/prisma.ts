@@ -45,6 +45,11 @@ function changedFields(before: unknown, after: unknown): string[] | null {
 /** Models that are never logged: the log itself, and pure counters. */
 const AUDIT_SKIP = new Set(["AuditLog"]);
 
+/** The parts of the open transaction the audit hook needs. */
+type AuditTxClient = {
+  auditLog?: { create: (a: unknown) => Promise<unknown> };
+} & Record<string, { findFirst?: (a: unknown) => Promise<unknown> } | undefined>;
+
 function baseClient() {
   return globalForPrisma.prisma || createPrismaClient();
 }
@@ -116,13 +121,16 @@ async function runOperation(
         const isWrite = ["create", "createMany", "update", "updateMany", "delete", "deleteMany", "upsert"].includes(operation);
         const actor = currentAuditActor();
         if (!isWrite || AUDIT_SKIP.has(model)) return query(args);
-        // Inside an interactive transaction this row could outlive a rollback, and
-        // the log must never claim a change that did not happen. Money paths log
-        // themselves with recordAudit(tx, …) inside the transaction instead; a
-        // missing row is better than a false one.
-        if (currentAuditTx()) return query(args);
         // A money route already logs this entity inside its own transaction.
         if (isExplicitlyAudited(model)) return query(args);
+        // Inside an interactive transaction the row is written through that same
+        // transaction: it commits with the change and disappears with a rollback.
+        // Skipping the write there left whole routes unaudited — a user promoted
+        // to accountant, a workshop entry confirmed and a customer deleted all
+        // left no trace — because those routes wrap their writes in
+        // auditTransaction and only money paths call recordAudit themselves.
+        const auditTx = currentAuditTx<AuditTxClient>();
+        const auditReader = (auditTx ?? baseClient()) as unknown as Record<string, { findFirst?: (a: unknown) => Promise<unknown> }>;
 
         // The row as it stands before the change: the log's "before" side, and
         // for a delete the only copy left once the row is gone.
@@ -130,7 +138,7 @@ async function runOperation(
         let entityId: string | null = null;
         if (operation === "update" || operation === "delete") {
           try {
-            const delegate = (baseClient() as unknown as Record<string, { findFirst?: (a: unknown) => Promise<unknown> }>)[model];
+            const delegate = auditReader[model];
             const found = delegate?.findFirst ? await delegate.findFirst({ where: (args as { where?: unknown }).where }) : null;
             if (found) {
               before = found;
@@ -163,7 +171,8 @@ async function runOperation(
           const context = Prisma.getExtensionContext(this) as unknown as {
             auditLog?: { create: (a: unknown) => Promise<unknown> };
           };
-          const writer = (context?.auditLog
+          const writer = (auditTx?.auditLog
+            ?? context?.auditLog
             ?? (baseClient() as unknown as { auditLog: { create: (a: unknown) => Promise<unknown> } }).auditLog) as {
             create: (a: unknown) => Promise<unknown>;
           };
