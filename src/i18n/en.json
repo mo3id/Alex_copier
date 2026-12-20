@@ -4374,7 +4374,9 @@
     "monthCarriedOver": "Carried over from earlier months",
     "monthTotalDue": "Total owed",
     "chooseTheTreasuryToPayFrom": "Choose the treasury the payment comes out of",
-    "thePaymentIsRecordedAsACash": "The payment is recorded as a real cash-out movement from the treasury and on the supplier statement."
+    "thePaymentIsRecordedAsACash": "The payment is recorded as a real cash-out movement from the treasury and on the supplier statement.",
+    "theRefundGoesBackToThe": "The cash refund covers only what was actually paid on the purchase order; the rest clears the supplier balance. Choose the treasury that receives it:",
+    "cashComesBackOnlyUpToWhat": "An unpaid purchase order refunds no cash — only the supplier balance moves."
   },
   "guides": {
     "contentsNav": "Guides contents",

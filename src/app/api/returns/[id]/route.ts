@@ -12,7 +12,7 @@ import {
   reverseSimpleReturnEffects,
 } from "@/lib/returns-simple";
 import { splitReturnRefund } from "@/lib/return-refund";
-import { TreasuryError, postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
+import { TreasuryError, postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction, validateTreasuryForCompany } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { displayOrderReference } from "@/lib/order-reference";
 import type { ReturnStatus } from "@/generated/prisma/enums";
@@ -537,7 +537,16 @@ async function PUT__raw(
             });
 
             if (refundCash > 0) {
-              const treasury = await requireCompanyTreasury(tx, existing.companyId);
+              // The cash can come back into any of the company's boxes; the
+              // default is only the fallback when the screen did not say.
+              const requestedTreasuryId =
+                typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;
+              const validatedTreasuryId = requestedTreasuryId
+                ? await validateTreasuryForCompany(tx, requestedTreasuryId, existing.companyId)
+                : null;
+              const treasury = validatedTreasuryId
+                ? { id: validatedTreasuryId }
+                : await requireCompanyTreasury(tx, existing.companyId);
               const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
               const settlement = await tx.settlement.create({
                 data: {

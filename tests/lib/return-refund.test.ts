@@ -61,3 +61,19 @@ describe("the purchase-return approval uses the split", () => {
     expect(route).toMatch(/accountId: await resolveAccountId\(tx, existing\.companyId, "CASH"\), debit: refundCash/);
   });
 });
+
+describe("a purchase return asks which treasury receives the cash", () => {
+  const route = readFileSync(path.resolve(__dirname, "../../src/app/api/returns/[id]/route.ts"), "utf8");
+  const page = readFileSync(path.resolve(__dirname, "../../src/app/(dashboard)/returns/page.tsx"), "utf8");
+  it("honours a treasury the screen sends", () => {
+    expect(route).toMatch(/typeof body\.treasuryId === "string" && body\.treasuryId/);
+    expect(route).toMatch(/validateTreasuryForCompany\(tx, requestedTreasuryId, existing\.companyId\)/);
+  });
+  it("falls back to the company default when the screen sends none", () => {
+    expect(route).toMatch(/await requireCompanyTreasury\(tx, existing\.companyId\)/);
+  });
+  it("opens a picker before approving a purchase return", () => {
+    expect(page).toMatch(/target\?\.type === "PURCHASE_RETURN"/);
+    expect(page).toMatch(/treasuryId: approveTreasuryId/);
+  });
+});

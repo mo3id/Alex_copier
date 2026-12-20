@@ -161,6 +161,11 @@ export default function ReturnsPage() {
   const confirmAction = useConfirm();
   const askReason = useReasonConfirm();
   const [returns, setReturns] = useState<ReturnRecord[]>([]);
+  // Approving a purchase return brings cash back, so the screen asks which
+  // treasury receives it instead of letting the server pick the default.
+  const [approveTarget, setApproveTarget] = useState<{ id: string; companyId: string } | null>(null);
+  const [approveTreasuryId, setApproveTreasuryId] = useState("");
+  const [approveTreasuries, setApproveTreasuries] = useState<Array<{ id: string; name: string; companyId: string | null; isDefault?: boolean }>>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -558,6 +563,24 @@ export default function ReturnsPage() {
   };
 
   const handleApprove = async (id: string) => {
+    const target = returns.find((item) => item.id === id);
+    if (target?.type === "PURCHASE_RETURN") {
+      setApproveTarget({ id, companyId: target.companyId });
+      setApproveTreasuryId("");
+      fetch("/api/treasury?includeShared=true", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((rows) => {
+          if (!Array.isArray(rows)) return;
+          setApproveTreasuries(rows);
+          const usable = rows.filter(
+            (tr: { companyId: string | null }) => tr.companyId === target.companyId || tr.companyId === null,
+          );
+          const fallback = usable.find((tr: { isDefault?: boolean }) => tr.isDefault) ?? usable[0];
+          if (fallback) setApproveTreasuryId(fallback.id);
+        })
+        .catch(() => undefined);
+      return;
+    }
     if (
       !(await confirmAction({
         message: t("ui.approvingTheReturnPostsThe"),
@@ -586,12 +609,13 @@ export default function ReturnsPage() {
     id: string,
     status: string,
     overdraft: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {},
+    extra: { treasuryId?: string } = {},
   ) => {
     try {
       const res = await fetch(`/api/returns/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, ...overdraft }),
+        body: JSON.stringify({ status, ...extra, ...overdraft }),
       });
       if (res.status === 409) {
         const data = await res.json().catch(() => ({}));
@@ -1073,6 +1097,60 @@ export default function ReturnsPage() {
             </div>
           </div>
         )}
+      </FormModal>
+
+      <FormModal
+        open={Boolean(approveTarget)}
+        onClose={() => setApproveTarget(null)}
+        title={t("ui.approvingTheReturnPostsThe")}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">{t("ui.theRefundGoesBackToThe")}</p>
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-slate-700">{t("ui.treasury_2")}</label>
+            <select
+              value={approveTreasuryId}
+              onChange={(e) => setApproveTreasuryId(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">{t("ui.chooseTheTreasury")}</option>
+              {approveTreasuries
+                .filter(
+                  (tr) =>
+                    !approveTarget || tr.companyId === approveTarget.companyId || tr.companyId === null,
+                )
+                .map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.name}
+                  </option>
+                ))}
+            </select>
+            <p className="text-[11px] text-slate-500">{t("ui.cashComesBackOnlyUpToWhat")}</p>
+          </div>
+          <div className="flex justify-end gap-3 border-t border-slate-200 pt-3">
+            <button
+              onClick={() => setApproveTarget(null)}
+              className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              {t("common.cancel")}
+            </button>
+            <button
+              onClick={async () => {
+                if (!approveTarget) return;
+                if (!approveTreasuryId) {
+                  toastError(t("ui.chooseTheTreasury"));
+                  return;
+                }
+                const target = approveTarget;
+                setApproveTarget(null);
+                await handleStatusChange(target.id, "APPROVED", {}, { treasuryId: approveTreasuryId });
+              }}
+              className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              {t("common.confirm")}
+            </button>
+          </div>
+        </div>
       </FormModal>
     </div>
   );
