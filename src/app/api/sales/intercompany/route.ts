@@ -358,6 +358,20 @@ async function POST__raw(request: Request) {
 
       // القيود المحاسبية لشركة المصدر (البيع الداخلي)
       const srcAccounts = await getCompanyAccounts(tx, fromCompanyId);
+      // The credit part of an internal sale is a balance with a sister company,
+      // not with a customer: leaving it in 1100 «المدينون» mixed the two and made
+      // the customer statement disagree with the account.
+      const srcIntercompany = await tx.account.findFirst({
+        where: { companyId: fromCompanyId, code: "1400", isActive: true },
+        select: { id: true },
+      });
+      if (internalTotal > 0 && !srcIntercompany) {
+        throw new AccountingError(
+          "مش هنقدر نرحّل البيع الداخلي لأن دليل حسابات الشركة البائعة ناقص: حساب 1400 «جاري الشركات الشقيقة — مدين». ضيفه من دليل الحسابات ثم أعد البيع.",
+          "CHART_OF_ACCOUNTS_INCOMPLETE",
+          409,
+        );
+      }
       const suffix = uniqueSuffix();
       const srcEntryNumber = `JE-IC-${suffix}-1`;
       if (internalTotal > 0) {
@@ -375,7 +389,9 @@ async function POST__raw(request: Request) {
             items: {
               create: [
                 ...(srcCash > 0 ? [{ accountId: srcAccounts.cash, debit: srcCash, credit: 0 }] : []),
-                ...(srcReceivable > 0 ? [{ accountId: srcAccounts.receivables, debit: srcReceivable, credit: 0 }] : []),
+                ...(srcReceivable > 0 && srcIntercompany
+                  ? [{ accountId: srcIntercompany.id, debit: srcReceivable, credit: 0 }]
+                  : []),
                 { accountId: srcAccounts.revenue, debit: 0, credit: internalTotal },
                 ...(costTotal > 0 ? [
                   { accountId: srcAccounts.cogs, debit: costTotal, credit: 0 },
@@ -389,6 +405,20 @@ async function POST__raw(request: Request) {
 
       // القيود المحاسبية لشركة الوجهة (شراء + بيع للعميل)
       const tgtAccounts = await getCompanyAccounts(tx, toCompanyId);
+      // The destination buys the same goods it sells on: the purchase has to sit
+      // on its own books as inventory against the sister company, or the seller's
+      // receivable has no counterpart and the buyer's stock reads negative.
+      const tgtIntercompany = await tx.account.findFirst({
+        where: { companyId: toCompanyId, code: "2300", isActive: true },
+        select: { id: true },
+      });
+      if (internalTotal > 0 && !tgtIntercompany) {
+        throw new AccountingError(
+          "مش هنقدر نرحّل البيع الداخلي لأن دليل حسابات الشركة المشترية ناقص: حساب 2300 «جاري الشركات الشقيقة — دائن». ضيفه من دليل الحسابات ثم أعد البيع.",
+          "CHART_OF_ACCOUNTS_INCOMPLETE",
+          409,
+        );
+      }
       const tgtEntryNumber = `JE-IC-${suffix}-2`;
       const tgtCash = split.paidAmount;
       const tgtReceivable = total - tgtCash;
@@ -424,6 +454,12 @@ async function POST__raw(request: Request) {
               { accountId: tgtAccounts.revenue, debit: 0, credit: total },
               ...(internalTotal > 0 ? [{ accountId: tgtAccounts.cogs, debit: internalTotal, credit: 0 }] : []),
               { accountId: tgtAccounts.inventory, debit: 0, credit: internalTotal },
+              ...(internalTotal > 0 && tgtIntercompany
+                ? [
+                    { accountId: tgtAccounts.inventory, debit: internalTotal, credit: 0 },
+                    { accountId: tgtIntercompany.id, debit: 0, credit: internalTotal },
+                  ]
+                : []),
             ],
           },
         },

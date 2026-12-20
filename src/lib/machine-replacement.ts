@@ -195,8 +195,11 @@ export async function replaceMachine(
           tradeInValue: tradeInValue ?? undefined,
           isTradeIn: true,
           isActive: true,
-          purchasePrice: 0,
-          wholesalePrice: 0,
+          // The machine comes back at the agreed exchange value, not at zero:
+          // at zero the stock is understated and a later resale shows a margin
+          // that never happened.
+          purchasePrice: Math.max(0, Number(tradeInValue) || 0),
+          wholesalePrice: Math.max(0, Number(tradeInValue) || 0),
           retailPrice: 0,
         },
         update: {
@@ -205,6 +208,7 @@ export async function replaceMachine(
           tradeInValue: tradeInValue ?? undefined,
           isTradeIn: true,
           isActive: true,
+          ...(Number(tradeInValue) > 0 ? { purchasePrice: Number(tradeInValue) } : {}),
         },
         select: { id: true, name: true },
       });
@@ -313,6 +317,53 @@ export async function replaceMachine(
         },
         select: { id: true },
       });
+
+      // The value of a machine taken back is real: it is stock on one side and a
+      // credit to the customer who handed it over on the other. Without the entry
+      // the shelf held a machine the books valued at nothing.
+      const exchangeValue = Math.round((Number(tradeInValue) || 0) * 100) / 100;
+      if (exchangeValue > 0) {
+        const [inventoryAccount, receivableAccount] = await Promise.all([
+          tx.account.findFirst({ where: { companyId, code: "1200", isActive: true }, select: { id: true } }),
+          tx.account.findFirst({ where: { companyId, code: "1100", isActive: true }, select: { id: true } }),
+        ]);
+        if (!inventoryAccount || !receivableAccount) {
+          throw new ReplacementError(
+            "CHART_OF_ACCOUNTS_INCOMPLETE",
+            "مش هنقدر نقيّم الماكينة المستردة لأن دليل حسابات الشركة ناقص: لازم 1200 «المخزون» و1100 «المدينون». ضيف الحساب من دليل الحسابات ثم أعد الاستبدال.",
+            409,
+          );
+        }
+        await tx.journalEntry.create({
+          data: {
+            companyId,
+            entryNumber: `JE-TI-${replacement.id.slice(-8).toUpperCase()}`,
+            date: new Date(),
+            description: `قيمة ماكينة مستردة في استبدال — ${oldMachine.serialNumber}`,
+            referenceType: "MACHINE_REPLACEMENT",
+            referenceId: replacement.id,
+            isVerified: true,
+            items: {
+              create: [
+                { accountId: inventoryAccount.id, debit: exchangeValue, credit: 0 },
+                { accountId: receivableAccount.id, debit: 0, credit: exchangeValue },
+              ],
+            },
+          },
+        });
+        const creditCustomerId = targetLinks[0]?.contract.customerId ?? null;
+        if (creditCustomerId) {
+          await tx.customer.update({
+            where: { id: creditCustomerId },
+            data: { remainingDebt: { decrement: exchangeValue } },
+          });
+          await tx.customerLedger.upsert({
+            where: { customerId_companyId: { customerId: creditCustomerId, companyId } },
+            update: { balance: { decrement: exchangeValue } },
+            create: { customerId: creditCustomerId, companyId, balance: -exchangeValue },
+          });
+        }
+      }
 
       return {
         replacementId: replacement.id,
