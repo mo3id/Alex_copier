@@ -9,7 +9,7 @@ import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { postTreasuryTransaction, ensureDefaultTreasury } from "@/lib/treasury";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
-import { postJournalEntry, AccountingError } from "@/lib/accounting/journal";
+import { postJournalEntry, AccountingError, resolveAccountId } from "@/lib/accounting/journal";
 
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -158,6 +158,14 @@ async function POST__raw(request: Request) {
         );
       }
       const short = direction === "SUBTRACTION";
+      // Money collected from a named customer settles their receivable, so the
+      // entry credits the receivable, not the cash-difference account. Booking
+      // the whole amount as a difference both invented a 5900 balance and left
+      // the receivable untouched while the customer's card went down.
+      const receivableId = created.customerId
+        ? await resolveAccountId(tx as never, body.companyId, "CUSTOMER_RECEIVABLE")
+        : null;
+      const counterAccountId = receivableId ?? differenceAccount.id;
       await postJournalEntry(tx, {
         companyId: body.companyId,
         date: body.settlementDate ? new Date(String(body.settlementDate)) : new Date(),
@@ -166,12 +174,12 @@ async function POST__raw(request: Request) {
         referenceId: created.id,
         lines: short
           ? [
-              { accountId: differenceAccount.id, debit: amount },
+              { accountId: counterAccountId, debit: amount },
               { accountId: cashAccount.id, credit: amount },
             ]
           : [
               { accountId: cashAccount.id, debit: amount },
-              { accountId: differenceAccount.id, credit: amount },
+              { accountId: counterAccountId, credit: amount },
             ],
       });
 
