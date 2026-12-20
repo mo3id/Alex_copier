@@ -10,7 +10,7 @@ import { traceError } from "@/lib/prisma-errors";
 import { computePurchaseTotals, PurchasePricingError } from "@/lib/purchase-pricing";
 import { reversePurchaseShipping, syncPurchaseShipping } from "@/lib/purchase-shipping";
 import { reversePurchasePayment, syncPurchasePayment } from "@/lib/purchase-payment";
-import { deletePurchaseJournal, syncPurchaseJournal } from "@/lib/purchase-journal";
+import { deletePurchaseJournal, syncPurchaseJournal, unreceiveRemovesJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { canViewCompanyReport } from "@/lib/company-scope";
@@ -350,24 +350,29 @@ async function PUT__raw(
         });
       }
 
-      if (wasReceived && !becomesReceived) {
+      if (unreceiveRemovesJournal(wasReceived, becomesReceived)) {
         await reversePurchaseFromStock(tx, id, existing.orderNumber);
+        // Un-receiving takes the goods back out, so the invoice entry that
+        // booked them into inventory comes off the books with them: leaving it
+        // would show stock on the balance sheet that is not in the warehouse.
+        // Receiving the order again rebuilds it from the order's state.
+        await deletePurchaseJournal(tx, id);
+      } else {
+        warnings.push(
+          ...(await syncPurchaseJournal(tx, {
+            id: updated.id,
+            orderNumber: updated.orderNumber,
+            companyId: updated.companyId,
+            orderDate: updated.orderDate,
+            invoiceNumber: updated.invoiceNumber,
+            status: updated.status,
+            total: updated.total,
+            discountAmount: updated.discountAmount ?? 0,
+            shippingCost: updated.shippingCost ?? 0,
+            paidAmount: updated.paidAmount ?? 0,
+          })),
+        );
       }
-
-      warnings.push(
-        ...(await syncPurchaseJournal(tx, {
-          id: updated.id,
-          orderNumber: updated.orderNumber,
-          companyId: updated.companyId,
-          orderDate: updated.orderDate,
-          invoiceNumber: updated.invoiceNumber,
-          status: updated.status,
-          total: updated.total,
-          discountAmount: updated.discountAmount ?? 0,
-          shippingCost: updated.shippingCost ?? 0,
-          paidAmount: updated.paidAmount ?? 0,
-        })),
-      );
 
       const after = await tx.purchaseOrder.findUnique({
         where: { id },

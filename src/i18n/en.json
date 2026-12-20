@@ -1007,7 +1007,13 @@
     "reasonRequired": "Description is required",
     "leftOpenDays": "Days left open",
     "week": "Week",
-    "thisWeek": "This week"
+    "thisWeek": "This week",
+    "reverse": "Reverse",
+    "reverseTitle": "Reverse movement",
+    "reverseReason": "Reason for the reversal",
+    "reverseReasonPlaceholder": "e.g. recorded twice by mistake",
+    "reverseHint": "The original movement stays in the book exactly as it is; a movement of the same amount in the opposite direction is recorded beside it — nothing is erased.",
+    "reversed": "Reversal recorded"
   },
   "workshop": {
     "title": "Workshop",

@@ -38,6 +38,16 @@ export async function deletePurchaseJournal(tx: PrismaTx, purchaseOrderId: strin
  * The discount is already out of the net invoice, so it moves no cash. Returns
  * warnings instead of throwing: a missing chart of accounts never blocks the invoice.
  */
+/**
+ * Un-receiving an order takes the goods back out of the warehouse, so the
+ * invoice entry that booked them into inventory has to come off the books with
+ * them — otherwise the balance sheet carries stock that is not there. The entry
+ * is rebuilt from the order's state the moment the order is received again.
+ */
+export function unreceiveRemovesJournal(wasReceived: boolean, becomesReceived: boolean): boolean {
+  return wasReceived && !becomesReceived;
+}
+
 export async function syncPurchaseJournal(tx: PrismaTx, po: PurchaseJournalPo): Promise<string[]> {
   await deletePurchaseJournal(tx, po.id);
   // The supplier statement counts a confirmed order as payable the moment it is

@@ -149,6 +149,10 @@ export default function WorkshopDailyPage() {
   const [saving, setSaving] = useState(false);
 
   const [rejectTarget, setRejectTarget] = useState<Tx | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<Tx | null>(null);
+  const [reverseReason, setReverseReason] = useState("");
+  const [reverseError, setReverseError] = useState("");
+  const [reversing, setReversing] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState("");
   const [rejecting, setRejecting] = useState(false);
@@ -433,6 +437,37 @@ export default function WorkshopDailyPage() {
     }
   };
 
+  const handleReverse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reverseTarget) return;
+    setReverseError("");
+    if (!reverseReason.trim()) {
+      setReverseError(t("ui.p1Question", { p1: t("workshopDaily.reverseReason") }));
+      return;
+    }
+    setReversing(true);
+    try {
+      const res = await fetch(`/api/workshop-daily/${reverseTarget.id}/reverse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reverseReason.trim() }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setReverseError(apiErrorMessage(json, t));
+        return;
+      }
+      setReverseTarget(null);
+      setReverseReason("");
+      refresh();
+      reloadDay();
+      notifyDataChanged(["workshop"]);
+      toastSuccess(t("workshopDaily.reversed"));
+    } finally {
+      setReversing(false);
+    }
+  };
+
   /**
    * Opens the handover form for one day. The totals of that day are passed in
    * so the form shows the numbers of the day being closed, not the numbers of
@@ -573,9 +608,17 @@ export default function WorkshopDailyPage() {
     const showConfirm = isFinance && tx.status === "PENDING";
     const showEdit = canEdit && canModify(tx);
     const showDelete = canDelete && canModify(tx);
-    if (!showConfirm && !showEdit && !showDelete) return <span className="text-xs text-gray-400">—</span>;
+    // A confirmed movement is never deleted or edited: it is reversed, so the
+    // day's book still shows what went out and what came back.
+    const showReverse = isFinance && tx.status === "CONFIRMED" && !(tx as { reversesTransactionId?: string | null }).reversesTransactionId;
+    if (!showConfirm && !showEdit && !showDelete && !showReverse) return <span className="text-xs text-gray-400">—</span>;
     return (
       <div className="flex flex-wrap items-center gap-1">
+        {showReverse && (
+          <button onClick={() => { setReverseTarget(tx); setReverseReason(""); setReverseError(""); }} className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100">
+            {t("workshopDaily.reverse")}
+          </button>
+        )}
         {showConfirm && (
           <>
             <button onClick={() => handleConfirm(tx)} className="rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-xs font-medium text-green-700 transition hover:bg-green-100">
@@ -1200,6 +1243,23 @@ export default function WorkshopDailyPage() {
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={() => setRejectTarget(null)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
             <SubmitButton loading={rejecting} label={t("workshopDaily.reject")} loadingLabel={t("common.saving")} className="bg-red-600 text-white hover:bg-red-700" />
+          </div>
+        </form>
+      </FormModal>
+
+      <FormModal open={!!reverseTarget} onClose={() => setReverseTarget(null)} title={t("workshopDaily.reverseTitle")}>
+        <form noValidate onSubmit={handleReverse} className="space-y-3">
+          {reverseError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{reverseError}</div>
+          )}
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-800">{t("workshopDaily.reverseHint")}</p>
+          <div className="space-y-1.5">
+            <label className="mb-1 block text-sm font-medium">{t("workshopDaily.reverseReason")} <span className="text-red-500">*</span></label>
+            <input value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} placeholder={t("workshopDaily.reverseReasonPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" onClick={() => setReverseTarget(null)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
+            <SubmitButton loading={reversing} label={t("workshopDaily.reverse")} loadingLabel={t("common.saving")} className="bg-amber-600 text-white hover:bg-amber-700" />
           </div>
         </form>
       </FormModal>

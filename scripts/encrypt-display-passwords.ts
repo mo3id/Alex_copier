@@ -8,10 +8,12 @@
  *
  *   npx tsx scripts/encrypt-display-passwords.ts
  */
-import { PrismaClient } from "../src/generated/prisma/client";
 import { isSealedCredential, openCredential, sealCredential } from "../src/lib/credentials";
 
-const prisma = new PrismaClient();
+// The app's own client, so the script connects the way the app does (driver
+// adapter + DATABASE_URL). A bare `new PrismaClient()` cannot connect at all
+// under Prisma 7 and made this script impossible to run.
+import { prisma } from "../src/lib/prisma";
 
 async function main() {
   const users = await prisma.user.findMany({ select: { id: true, name: true, displayPassword: true } });

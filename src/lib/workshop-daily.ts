@@ -43,6 +43,15 @@ export function calcTotals(
   return { inTotal, outTotal, remaining: inTotal - outTotal, confirmedIn, confirmedOut, pendingCount, pendingAmount };
 }
 
+/**
+ * The direction a movement has to take to cancel another one. Reversing an
+ * outgoing movement puts the money back into the workshop cashbox, and the
+ * other way round.
+ */
+export function oppositeDirection(direction: "IN" | "OUT"): "IN" | "OUT" {
+  return direction === "IN" ? "OUT" : "IN";
+}
+
 export function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }

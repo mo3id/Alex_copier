@@ -1953,8 +1953,14 @@ model WorkshopTransaction {
   confirmedAt  DateTime?
   rejectReason String?
   expenseId    String?
+  /// Set on the row that cancels another one: the cancelled movement stays in
+  /// the book and this points at it, so nothing is deleted and no movement is
+  /// reversed twice.
+  reversesTransactionId String?
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
+
+  @@index([reversesTransactionId])
 
   book     WorkshopDailyBook @relation(fields: [bookId], references: [id], onDelete: Cascade)
   company  Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
