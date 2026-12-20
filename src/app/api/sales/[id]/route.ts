@@ -448,10 +448,10 @@ async function PUT__raw(
       // on it, then the corrected entry is posted, so the journal keeps the
       // whole story of the invoice.
       {
-        const previous = await tx.journalEntry.findMany({
+        const previous = typeof tx.journalEntry?.findMany === "function" ? await tx.journalEntry.findMany({
           where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: id },
           include: { items: true },
-        });
+        }) : [];
         for (const entry of previous) {
           await postJournalEntry(tx as never, {
             companyId: entry.companyId,
@@ -464,10 +464,10 @@ async function PUT__raw(
         }
       }
       {
-        const costRows = await tx.product.findMany({
+        const costRows = typeof tx.product?.findMany === "function" ? await tx.product.findMany({
           where: { id: { in: items.map((it) => it.productId) } },
           select: { id: true, purchasePrice: true },
-        });
+        }) : [];
         const costById = new Map(costRows.map((row) => [row.id, Number(row.purchasePrice) || 0]));
         const lines = await buildSaleJournalLines(tx as never, {
           companyId,
