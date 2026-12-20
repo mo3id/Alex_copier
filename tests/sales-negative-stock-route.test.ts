@@ -130,6 +130,8 @@ function fakeTx(): any {
     customerLedger: { upsert: async () => ({}) },
     customerPayment: { create: async () => ({}) },
     returnTransaction: { findMany: async () => [] },
+    journalEntry: { count: async () => 0 },
+    auditLog: { create: async () => ({}) },
     inventorySetting: {
       findUnique: async () =>
         store.policyRowExists ? { id: "s1", companyId: COMPANY, ...store.policy } : null,
@@ -156,7 +158,10 @@ const prismaMock = {
   company: { findUnique: async () => ({ id: COMPANY }) },
   customer: { findUnique: async () => ({ id: CUSTOMER, remainingDebt: 0 }) },
   engineer: { findUnique: async () => null },
-  product: { count: async () => 1 },
+  product: {
+    count: async () => 1,
+    findMany: async ({ where }: any) => (where?.id?.in ?? []).map((id: string) => ({ id, purchasePrice: 50 })),
+  },
   warehouse: { findFirst: async () => WAREHOUSE },
   $transaction: async (fn: (tx: unknown) => unknown) => {
     const { tx, commit } = fakeTx();
@@ -167,6 +172,14 @@ const prismaMock = {
 };
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/accounting/journal", () => ({
+  postJournalEntry: async () => undefined,
+  resolveAccountId: async () => "acc-1",
+  AccountingError: class extends Error {},
+}));
+vi.mock("@/lib/sales-treasury", () => ({
+  postSaleReceiptToTreasury: async () => undefined,
+}));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: async () => ({ id: "u1", companyId: COMPANY }),
   requirePageAccess: async () => ({ id: "u1", companyId: COMPANY }),

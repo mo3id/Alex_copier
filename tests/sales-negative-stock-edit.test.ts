@@ -102,8 +102,10 @@ function buildTx(work: { inventory: Row[]; movements: Movement[] }) {
     installment: { deleteMany: async () => ({ count: 0 }) },
     customer: { findUnique: async () => ({ totalDebt: 0, remainingDebt: 0, id: CUSTOMER }), update: async () => ({}) },
     customerLedger: { upsert: async () => ({}) },
-    customerPayment: { create: async () => ({}), deleteMany: async () => ({ count: 0 }) },
-    returnTransaction: { findMany: async () => [] },
+    customerPayment: { findMany: async () => [], create: async () => ({}), deleteMany: async () => ({ count: 0 }) },
+    returnTransaction: { findMany: async () => [], deleteMany: async () => ({ count: 0 }) },
+    auditLog: { create: async () => ({}) },
+    journalEntry: { deleteMany: async () => ({ count: 0 }) },
     inventorySetting: {
       findUnique: async () => ({ id: "s1", companyId: COMPANY, ...store.policy }),
       create: async ({ data }: any) => ({ id: "s-new", ...data }),
@@ -141,12 +143,24 @@ const prismaMock = {
   company: { findUnique: async () => ({ id: COMPANY }) },
   customer: { findUnique: async () => ({ id: CUSTOMER }) },
   engineer: { findUnique: async () => null },
-  product: { count: async () => 1 },
+  product: {
+    count: async () => 1,
+    findMany: async ({ where }: any) => (where?.id?.in ?? []).map((id: string) => ({ id, purchasePrice: 50 })),
+  },
   warehouse: { findFirst: async () => WAREHOUSE },
   $transaction: withTx,
 };
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/accounting/journal", () => ({
+  postJournalEntry: async () => undefined,
+  resolveAccountId: async () => "acc-1",
+  AccountingError: class extends Error {},
+}));
+vi.mock("@/lib/sales-treasury", () => ({
+  postSaleReceiptToTreasury: async () => undefined,
+  reverseSaleTreasuryReceipts: async () => undefined,
+}));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: async () => ({ id: "u1", companyId: COMPANY }),
   requirePageAccess: async () => ({ id: "u1", companyId: COMPANY }),

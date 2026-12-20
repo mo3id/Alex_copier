@@ -52,6 +52,7 @@ async function withTx(fn: (tx: unknown) => unknown) {
         return { ...data, product: { name: "منتج p1" }, warehouse: { name: "المخزن الرئيسي" } };
       },
     },
+    auditLog: { create: async () => ({}) },
   });
   Object.assign(store, work);
   return result;
@@ -72,12 +73,12 @@ vi.mock("@/lib/notifications", () => ({ notifyLowStockAfterMovement: async () =>
 
 const { POST } = await import("@/app/api/inventory/route");
 
-const move = (movementType: string, quantity: number) =>
+const move = (movementType: string, quantity: number, notes?: string) =>
   POST(
     new Request("http://localhost/api/inventory", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ warehouseId: WAREHOUSE, productId: "p1", quantity, movementType }),
+      body: JSON.stringify({ warehouseId: WAREHOUSE, productId: "p1", quantity, movementType, notes }),
     }),
   );
 
@@ -85,9 +86,10 @@ describe("POST /api/inventory — manual movement while the balance is negative"
   beforeEach(() => reset(-3));
 
   it("refuses to take more out, so the deficit cannot be widened by hand", async () => {
-    const res = await move("ADJUSTMENT", 1);
+    const res = await move("ADJUSTMENT", 1, "تسوية اختبار");
     expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("INSUFFICIENT_STOCK");
+    // P3-14: when available <= 0, the API returns ZERO_STOCK instead of INSUFFICIENT_STOCK.
+    expect((await res.json()).code).toBe("ZERO_STOCK");
     expect(balance()).toBe(-3);
     expect(store.movements).toHaveLength(0);
   });
@@ -103,7 +105,7 @@ describe("POST /api/inventory — manual movement while the balance is negative"
     reset(null);
     const res = await move("CONSUMED", 1);
     expect(res.status).toBe(409);
-    expect((await res.json()).code).toBe("INSUFFICIENT_STOCK");
+    expect((await res.json()).code).toBe("ZERO_STOCK");
     expect(balance()).toBeUndefined();
     expect(store.movements).toHaveLength(0);
   });

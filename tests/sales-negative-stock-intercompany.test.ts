@@ -114,11 +114,13 @@ function buildTx(work: { inventory: typeof store.inventory; movements: typeof st
       },
     },
     journalEntry: {
+      count: async () => 0,
       create: async ({ data }: any) => {
         work.journalEntries.push(data);
         return data;
       },
     },
+    auditLog: { create: async () => ({}) },
     account: { findFirst: async ({ where }: any) => ({ id: `acc-${where.companyId}-${where.code}` }) },
     customer: { findUnique: async () => ({ id: CUSTOMER, remainingDebt: 0 }), update: async () => ({}) },
     customerLedger: { upsert: async () => ({}) },
@@ -158,6 +160,15 @@ const prismaMock = {
 };
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/intercompany-treasury", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/intercompany-treasury")>();
+  return {
+    ...actual,
+    postInterCompanyCustomerCash: async () => undefined,
+    postInterCompanyTreasury: async () => undefined,
+    reverseInterCompanyTreasury: async () => undefined,
+  };
+});
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: async () => ({ id: "u1", companyId: FROM }),
   requireAction: async () => ({ id: "u1", companyId: FROM }),
