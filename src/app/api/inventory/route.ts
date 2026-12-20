@@ -206,6 +206,23 @@ async function GET__raw(request: Request) {
   }
 }
 
+/** The movement types the stock enum holds; anything else is refused by name. */
+const STOCK_MOVEMENT_TYPES = [
+  "OPENING_IN",
+  "PURCHASE_IN",
+  "INTER_COMPANY_IN",
+  "INTER_COMPANY_OUT",
+  "SALE_OUT",
+  "SALE_RETURN_IN",
+  "PURCHASE_RETURN_OUT",
+  "ENGINEER_CUSTODY_OUT",
+  "ENGINEER_RETURN",
+  "CONSUMED",
+  "SCRAP",
+  "ADJUSTMENT",
+  "ADJUSTMENT_IN",
+] as const;
+
 async function POST__raw(request: Request) {
   try {
     const actor = await requireAction("inventory", "add");
@@ -218,6 +235,20 @@ async function POST__raw(request: Request) {
 
     if (!warehouseId || !productId || !movementType || !Number.isInteger(quantity) || quantity <= 0) {
       return NextResponse.json({ error: "بيانات حركة المخزون غير صالحة", code: "INVALID_MOVEMENT_DATA" }, { status: 400 });
+    }
+    // A movement type the enum does not hold used to reach Prisma and come back
+    // as a 500 with a database error the storekeeper could not read (measured:
+    // "ADJUSTMENT_OUT" — the decrease is plain ADJUSTMENT). It is refused by
+    // name here, with the list, the same way purchase status is.
+    if (!(STOCK_MOVEMENT_TYPES as readonly string[]).includes(String(movementType))) {
+      return NextResponse.json(
+        {
+          error: "نوع حركة المخزون غير معروف — استخدم نوعًا من القائمة.",
+          code: "INVALID_MOVEMENT_TYPE",
+          fieldErrors: { movementType: `مطلوب: ${STOCK_MOVEMENT_TYPES.join(" / ")}` },
+        },
+        { status: 400 },
+      );
     }
 
     const incoming = ["OPENING_IN", "PURCHASE_IN", "INTER_COMPANY_IN", "ENGINEER_RETURN", "SALE_RETURN_IN", "ADJUSTMENT_IN"].includes(movementType);
