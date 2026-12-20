@@ -319,6 +319,14 @@ async function PUT__raw(
         );
       }
       data.role = body.role;
+      if (!("roleId" in body)) {
+        const matchedRole = await prisma.role
+          ?.findUnique?.({ where: { key: body.role }, select: { id: true } })
+          ?.catch(() => null);
+        if (matchedRole?.id) {
+          data.roleId = matchedRole.id;
+        }
+      }
     }
 
     if ("isActive" in body) {

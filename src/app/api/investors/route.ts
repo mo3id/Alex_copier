@@ -61,8 +61,10 @@ async function GET__raw() {
         inv.distributions,
         inv.treasuryTransactions,
       );
+      const cleanInv = { ...inv } as Record<string, unknown>;
+      delete cleanInv.ownershipPct;
       return {
-        ...inv,
+        ...cleanInv,
         totalProfits: statement.totalProfits,
         totalPaid: statement.totalPaid,
         profitBalance: statement.balance,

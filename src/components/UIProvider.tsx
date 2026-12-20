@@ -234,11 +234,7 @@ export default function UIProvider({ children }: { children: ReactNode }) {
   // One gate owns every confirmation in the app. It guarantees each request
   // settles exactly once (see lib/confirm-gate), so a submit handler awaiting
   // a confirmation can never be left waiting forever.
-  const gateRef = useRef<ConfirmGate<ConfirmRequest, ReasonConfirmResult> | null>(null);
-  if (!gateRef.current) {
-    gateRef.current = createConfirmGate<ConfirmRequest, ReasonConfirmResult>({ confirmed: false, reason: "" });
-  }
-  const gate = gateRef.current;
+  const [gate] = useState(() => createConfirmGate<ConfirmRequest, ReasonConfirmResult>({ confirmed: false, reason: "" }));
   const [reasonDraft, setReasonDraft] = useState("");
   const confirmState = useSyncExternalStore(gate.subscribe, gate.current, () => null);
   const confirmWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);

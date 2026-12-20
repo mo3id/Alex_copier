@@ -1195,11 +1195,11 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theInvestorWasAddedAnd"));
                 }}
               />
-              {/* The person writing the voucher is the one who needs to know
-                  this: the money enters the treasury under the investor's name,
-                  but it does not change the capital their share is based on. */}
+              {/* Clarify for the voucher author that cash receipts/payments under an
+                  investor's name are recorded on their statement without changing
+                  their recorded capital. */}
               <p className="mt-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs leading-5 text-purple-800">
-                {t("ui.thisVoucherRecordsMoneyComing")}
+                {t(isReceipt ? "ui.thisVoucherRecordsMoneyComing" : "ui.thisVoucherRecordsMoneyGoing")}
               </p>
             </div>
           )}

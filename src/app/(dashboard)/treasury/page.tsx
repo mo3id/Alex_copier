@@ -438,6 +438,11 @@ export default function TreasuryPage() {
     !activePartyBalance &&
     partyBalanceFetchingKey === currentPartyBalanceKey;
 
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const linkCustomer = searchParams.get("customer") ?? "";
+  const linkSupplier = searchParams.get("supplier") ?? "";
+
   const fetchData = useCallback(async () => {
     const seq = ++fetchSeqRef.current;
     try {
@@ -493,11 +498,6 @@ export default function TreasuryPage() {
       }
     }
   }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate, includeDeleted]);
-
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const linkCustomer = searchParams.get("customer") ?? "";
-  const linkSupplier = searchParams.get("supplier") ?? "";
 
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["treasury", "expenses", "settlements", "hr"]);
 

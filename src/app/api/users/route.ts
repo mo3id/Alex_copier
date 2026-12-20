@@ -174,6 +174,15 @@ async function POST__raw(request: Request) {
       }
     }
 
+    const resolvedRole = customRole
+      ? ((ROLES.includes(role) ? role : "EMPLOYEE") as typeof role)
+      : role;
+    const matchedRoleRecord =
+      customRole ??
+      (await prisma.role
+        ?.findUnique?.({ where: { key: resolvedRole }, select: { id: true } })
+        ?.catch(() => null));
+
     const passwordHash = await hash(password, 10);
     // Business rule: a user with the ENGINEER role always owns an engineer
     // profile (assignments, visits, custody). Create both atomically.
@@ -186,8 +195,8 @@ async function POST__raw(request: Request) {
           // Kept so the users screen can reveal it to the roles that manage
           // accounts; it is never returned by a list endpoint.
           displayPassword: password,
-          role: customRole ? ((ROLES.includes(role) ? role : "EMPLOYEE") as typeof role) : role,
-          roleId: customRole?.id ?? null,
+          role: resolvedRole,
+          roleId: matchedRoleRecord?.id ?? null,
           companyId: actorIsGeneralManager ? companyId : admin.companyId,
         },
         select: {

@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => {
     company: {
       findUnique: vi.fn(),
     },
+    role: {
+      findUnique: vi.fn(),
+      findMany: vi.fn(),
+    },
     engineer: {
       findUnique: vi.fn(),
       create: vi.fn(),
@@ -391,6 +395,84 @@ describe("PUT /api/users/[id] (update account)", () => {
     const crossRole = await callPut("other_gm", { role: "GENERAL_MANAGER" });
     expect(crossRole.status).toBe(403);
     expect(mocks.prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("assigns roleId from Role table when editing role by key, and keeps legacy null roleId users editable", async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue({
+      id: "u_legacy",
+      name: "علاء صبحي",
+      email: null,
+      passwordHash: "h",
+      role: "SALES_EMPLOYEE",
+      roleId: null,
+      companyId: "cmp_1",
+      isActive: true,
+    });
+    mocks.prisma.role.findUnique.mockResolvedValue({ id: "role_acc_id", key: "ACCOUNTANT" });
+    mocks.prisma.user.update.mockResolvedValue({
+      id: "u_legacy",
+      name: "علاء صبحي",
+      role: "ACCOUNTANT",
+      roleId: "role_acc_id",
+      companyId: "cmp_1",
+      isActive: true,
+    });
+
+    const roleChangeRes = await callPut("u_legacy", { role: "ACCOUNTANT" });
+    expect(roleChangeRes.status).toBe(200);
+    expect(mocks.prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          role: "ACCOUNTANT",
+          roleId: "role_acc_id",
+        }),
+      }),
+    );
+
+    mocks.prisma.user.update.mockClear();
+    const legacyNameRes = await callPut("u_legacy", { name: "علاء صبحي محدث" });
+    expect(legacyNameRes.status).toBe(200);
+    expect(mocks.prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: "علاء صبحي محدث",
+        }),
+      }),
+    );
+  });
+});
+
+describe("POST /api/users (roleId resolution)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireRole.mockResolvedValue(admin);
+    mockCompanies();
+  });
+
+  it("populates roleId from Role table when creating user with role string", async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue(null);
+    mocks.prisma.role.findUnique.mockResolvedValue({ id: "role_sales_id" });
+    mocks.prisma.user.create.mockResolvedValue({
+      id: "u_new",
+      name: withCompany.name,
+      phone: withCompany.phone,
+      role: "SALES_EMPLOYEE",
+      roleId: "role_sales_id",
+      companyId: "cmp_1",
+      isActive: true,
+      createdAt: new Date(),
+    });
+
+    const res = await POST(postRequest(withCompany));
+    expect(res.status).toBe(201);
+    expect(mocks.prisma.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          role: "SALES_EMPLOYEE",
+          roleId: "role_sales_id",
+        }),
+      }),
+    );
   });
 });
 

@@ -507,6 +507,8 @@ export default function ComprehensivePayrollPage() {
     if (tab === "settings") void fetchSettings();
   };
 
+  const [companyGaps, setCompanyGaps] = useState<Record<string, { name: string; missing: string[] }>>({});
+
   // The requests are issued inline and their results applied in `.then`
   // callbacks. Calling the fetchers themselves from the effect body is a
   // synchronous setState (the `setState`-in-effect rule); in a promise chain
@@ -850,7 +852,6 @@ export default function ComprehensivePayrollPage() {
   // The pre-check must ask about the same company the lock will ask about. The
   // settings-tab check answers for whichever company that tab is on, which is
   // how a run on a company without accounts used to fail with no warning.
-  const [companyGaps, setCompanyGaps] = useState<Record<string, { name: string; missing: string[] }>>({});
   const [lockBlockedMessage, setLockBlockedMessage] = useState<string | null>(null);
   const [printRunTarget, setPrintRunTarget] = useState<PayrollRun | null>(null);
   const [printRunScope, setPrintRunScope] = useState("__current__");
