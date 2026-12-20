@@ -288,9 +288,33 @@ async function POST__raw(request: Request) {
     }
     if (Array.isArray(machineIds) && machineIds.length > 0) {
       const distinctMachines = new Set(machineIds as string[]);
-      const foundMachines = await prisma.machine.count({ where: { id: { in: [...distinctMachines] } } });
-      if (foundMachines !== distinctMachines.size) {
+      const machines = await prisma.machine.findMany({
+        where: { id: { in: [...distinctMachines] } },
+        select: { id: true, serialNumber: true, companyId: true },
+      });
+      if (machines.length !== distinctMachines.size) {
         return NextResponse.json({ error: "جهاز غير موجود في سجل الأجهزة", code: "MACHINE_NOT_FOUND" }, { status: 400 });
+      }
+      // A machine already owned by another company cannot be put under this
+      // company's contract: the two companies' records would disagree about
+      // where the machine is, and nothing on either screen would say so.
+      const foreign = machines.filter((m) => m.companyId && m.companyId !== companyId);
+      if (foreign.length > 0) {
+        const numbers = foreign.map((m) => m.serialNumber).join("، ");
+        return NextResponse.json(
+          {
+            error: `الأجهزة (${numbers}) مسجلة على شركة أخرى، فمينفعش تتربط بعقد هذه الشركة. انقل الجهاز للشركة أولاً أو اختر جهاز من أجهزة الشركة.`,
+            code: "MACHINE_COMPANY_MISMATCH",
+            serialNumbers: foreign.map((m) => m.serialNumber),
+          },
+          { status: 400 },
+        );
+      }
+      // A machine with no company yet joins the contract's company, so it stops
+      // being an unowned machine the moment it is put under a contract.
+      const unowned = machines.filter((m) => !m.companyId).map((m) => m.id);
+      if (unowned.length > 0) {
+        await prisma.machine.updateMany({ where: { id: { in: unowned } }, data: { companyId } });
       }
     }
 
