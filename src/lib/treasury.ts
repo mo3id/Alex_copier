@@ -1506,6 +1506,21 @@ export async function reverseTreasuryTransaction(
         const legTreasury = legTreasuries.find((t) => t.id === leg.treasuryId);
         const skipLeg = postsPerCompanyLeg ? legTreasury?.companyId === null : true;
         const rev = await reverseSingleTreasuryTransaction(tx, leg.id, actorId, reason, undefined, skipLeg);
+        // A transfer voucher never posts its own entry (it is booked once at the
+        // transfer), so the reversal has to mirror the one entry the transfer
+        // did post: the company side of a transfer with the shared treasury.
+        if (postsPerCompanyLeg && !skipLeg && leg.companyId) {
+          await postSharedTreasuryTransferJournal(tx, {
+            companyId: leg.companyId,
+            companyTreasuryId: leg.treasuryId,
+            direction: leg.direction === "IN" ? "OUT" : "IN",
+            amount: leg.amount,
+            transactionDate: (rev as { transactionDate?: Date }).transactionDate ?? new Date(),
+            voucherNumber: (rev as { voucherNumber?: string }).voucherNumber ?? "",
+            description: `عكس ${leg.voucherNumber ?? ""}`.trim(),
+            voucherId: (rev as { id: string }).id,
+          });
+        }
         if (leg.id === transactionId) requestedReversal = rev;
       }
       if (requestedReversal) return requestedReversal;
