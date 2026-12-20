@@ -11,6 +11,7 @@ import {
   postSimpleReturnEffects,
   reverseSimpleReturnEffects,
 } from "@/lib/returns-simple";
+import { splitReturnRefund } from "@/lib/return-refund";
 import { TreasuryError, postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { displayOrderReference } from "@/lib/order-reference";
@@ -508,36 +509,71 @@ async function PUT__raw(
               },
             });
 
-            const treasury = await requireCompanyTreasury(tx, existing.companyId);
-            const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
-            const settlement = await tx.settlement.create({
-              data: {
+            // A purchase return only brings cash back for the part of the order
+            // the company actually paid. Returning goods on a credit invoice
+            // clears the payable; paying cash as well handed the company the
+            // money twice (payable down and cash in) with no entry behind it.
+            // The refund follows the same split the sales return already uses.
+            const purchaseOrder = existing.purchaseOrderId
+              ? await tx.purchaseOrder.findUnique({
+                  where: { id: existing.purchaseOrderId },
+                  select: { id: true, total: true, paidAmount: true, orderNumber: true },
+                })
+              : null;
+            const earlierReturns = purchaseOrder
+              ? await tx.returnTransaction.aggregate({
+                  where: {
+                    purchaseOrderId: purchaseOrder.id,
+                    id: { not: id },
+                    status: { in: ["APPROVED", "COMPLETED"] },
+                  },
+                  _sum: { total: true },
+                })
+              : null;
+            const { refundCash, refundToDebt } = splitReturnRefund({
+              total: existing.total,
+              cashPaid: Number(purchaseOrder?.paidAmount ?? 0),
+              earlierReturnsTotal: Number(earlierReturns?._sum.total ?? 0),
+            });
+
+            if (refundCash > 0) {
+              const treasury = await requireCompanyTreasury(tx, existing.companyId);
+              const settlementNumber = await nextDocumentNumber(tx, "SETTLEMENT");
+              const settlement = await tx.settlement.create({
+                data: {
+                  companyId: existing.companyId,
+                  treasuryId: treasury.id,
+                  amount: refundCash,
+                  paymentMethod: "CASH",
+                  reason: `مرتجع مشتريات ${existing.returnNumber ?? id}`,
+                  direction: "ADDITION",
+                  status: "VERIFIED",
+                  collectedBy: actor.id,
+                  settlementNumber,
+                  returnTransactionId: id,
+                },
+              });
+              await postTreasuryTransaction(tx, {
+                accounting: "skip",
                 companyId: existing.companyId,
                 treasuryId: treasury.id,
-                amount: existing.total,
-                paymentMethod: "CASH",
-                reason: `مرتجع مشتريات — ${id}`,
-                direction: "ADDITION",
-                status: "VERIFIED",
-                collectedBy: actor.id,
-                settlementNumber,
-                returnTransactionId: id,
-              },
-            });
-            await postTreasuryTransaction(tx, {
-              accounting: "skip",
-              companyId: existing.companyId,
-              treasuryId: treasury.id,
-              direction: "IN",
-              voucherType: "RECEIPT",
-              amount: existing.total,
-              description: `رد مبلغ مرتجع مشتريات (RET-${id.slice(-6).toUpperCase()})`,
-              partyType: "SETTLEMENT",
-              settlementId: settlement.id,
-              returnTransactionId: existing.id,
-              createdBy: actor.id,
-              skipSideEffects: true,
-            });
+                direction: "IN",
+                voucherType: "RECEIPT",
+                amount: refundCash,
+                description: `رد مبلغ مرتجع مشتريات ${existing.returnNumber ?? id}${
+                  purchaseOrder?.orderNumber ? ` — ${purchaseOrder.orderNumber}` : ""
+                }`,
+                // The money came from the supplier, so the receipt has to land on
+                // their account; otherwise the refund never nets against the
+                // payable it was meant to settle.
+                partyType: "SUPPLIER",
+                supplierId: existing.supplierId ?? undefined,
+                settlementId: settlement.id,
+                returnTransactionId: existing.id,
+                createdBy: actor.id,
+                skipSideEffects: true,
+              });
+            }
 
             // The goods left the warehouse and the supplier owes the money
             // back, so the return has to move the books too: the inventory
@@ -550,7 +586,17 @@ async function PUT__raw(
               referenceType: "RETURN",
               referenceId: existing.id,
               lines: [
-                { accountId: await resolveAccountId(tx, existing.companyId, "SUPPLIER_PAYABLE"), debit: existing.total },
+                ...(refundToDebt > 0
+                  ? [
+                      {
+                        accountId: await resolveAccountId(tx, existing.companyId, "SUPPLIER_PAYABLE"),
+                        debit: refundToDebt,
+                      },
+                    ]
+                  : []),
+                ...(refundCash > 0
+                  ? [{ accountId: await resolveAccountId(tx, existing.companyId, "CASH"), debit: refundCash }]
+                  : []),
                 { accountId: await resolveAccountId(tx, existing.companyId, "INVENTORY"), credit: existing.total },
               ],
             });
