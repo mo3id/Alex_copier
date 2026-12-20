@@ -323,14 +323,18 @@ export async function replaceMachine(
       // the shelf held a machine the books valued at nothing.
       const exchangeValue = Math.round((Number(tradeInValue) || 0) * 100) / 100;
       if (exchangeValue > 0) {
-        const [inventoryAccount, receivableAccount] = await Promise.all([
+        // The other side is the suspense account, not the customer's receivable:
+        // an exchange under a contract does not bill the customer, and putting it
+        // on 1100 would leave a balance with no statement row behind it. The
+        // accountant allocates it from 1900 when the exchange is settled.
+        const [inventoryAccount, clearingAccount] = await Promise.all([
           tx.account.findFirst({ where: { companyId, code: "1200", isActive: true }, select: { id: true } }),
-          tx.account.findFirst({ where: { companyId, code: "1100", isActive: true }, select: { id: true } }),
+          tx.account.findFirst({ where: { companyId, code: "1900", isActive: true }, select: { id: true } }),
         ]);
-        if (!inventoryAccount || !receivableAccount) {
+        if (!inventoryAccount || !clearingAccount) {
           throw new ReplacementError(
             "CHART_OF_ACCOUNTS_INCOMPLETE",
-            "مش هنقدر نقيّم الماكينة المستردة لأن دليل حسابات الشركة ناقص: لازم 1200 «المخزون» و1100 «المدينون». ضيف الحساب من دليل الحسابات ثم أعد الاستبدال.",
+            "مش هنقدر نقيّم الماكينة المستردة لأن دليل حسابات الشركة ناقص: لازم 1200 «المخزون» و1900 «حساب معلق». ضيف الحساب من دليل الحسابات ثم أعد الاستبدال.",
             409,
           );
         }
@@ -346,23 +350,11 @@ export async function replaceMachine(
             items: {
               create: [
                 { accountId: inventoryAccount.id, debit: exchangeValue, credit: 0 },
-                { accountId: receivableAccount.id, debit: 0, credit: exchangeValue },
+                { accountId: clearingAccount.id, debit: 0, credit: exchangeValue },
               ],
             },
           },
         });
-        const creditCustomerId = targetLinks[0]?.contract.customerId ?? null;
-        if (creditCustomerId) {
-          await tx.customer.update({
-            where: { id: creditCustomerId },
-            data: { remainingDebt: { decrement: exchangeValue } },
-          });
-          await tx.customerLedger.upsert({
-            where: { customerId_companyId: { customerId: creditCustomerId, companyId } },
-            update: { balance: { decrement: exchangeValue } },
-            create: { customerId: creditCustomerId, companyId, balance: -exchangeValue },
-          });
-        }
       }
 
       return {
