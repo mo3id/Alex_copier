@@ -7,6 +7,7 @@ import { writeDeleteAudit } from "./guarded-delete";
 import { auditEntryDeletion } from "@/lib/audit";
 import { syncExpenseJournal, deleteExpenseJournal, EXPENSE_JE_REF } from "./expense-journal";
 import { postTreasuryVoucherJournal, TREASURY_JE_REF } from "./treasury-journal";
+import { closeOutJournalEntries } from "./journal-reversal";
 import { postJournalEntry } from "@/lib/accounting/journal";
 import type {
   TreasuryEmployeePaymentKind,
@@ -2327,6 +2328,21 @@ export async function editTreasuryTransaction(
   await recomputeTreasuryBalanceAfter(tx, original.treasuryId);
   if (nextTreasuryId !== original.treasuryId) {
     await recomputeTreasuryBalanceAfter(tx, nextTreasuryId);
+  }
+
+  // The books follow the voucher. Without this an edited amount moved the box
+  // and left the ledger on the old figure, so cash in the books and cash in the
+  // treasury disagreed with nothing to explain it. The old entry is reversed
+  // with the reason on it, never deleted, then the corrected one is posted.
+  if (financialChange) {
+    await closeOutJournalEntries(tx as never, {
+      referenceTypes: [TREASURY_JE_REF],
+      referenceId: transactionId,
+      companyId: voucherEffectCompanyId(original),
+      reason: `عكس قيد تعديل السند ${original.voucherNumber} من ${Math.round((Number(original.amount) || 0) * 100) / 100} إلى ${nextAmount}`,
+      reversalReferenceType: "TREASURY_TX_REVERSAL",
+    });
+    await postTreasuryVoucherJournal(tx, updated as never, { keepExistingEntries: true });
   }
 
   await writeTreasuryAudit(tx, {

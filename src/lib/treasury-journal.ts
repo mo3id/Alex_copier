@@ -39,14 +39,20 @@ export type VoucherForJournal = {
  * voucher is refused with a message naming the account that is missing, the
  * same way payroll refuses, so the accountant adds it deliberately.
  */
-export async function postTreasuryVoucherJournal(tx: PrismaTx, v: VoucherForJournal): Promise<void> {
+export async function postTreasuryVoucherJournal(
+  tx: PrismaTx,
+  v: VoucherForJournal,
+  options: { keepExistingEntries?: boolean } = {},
+): Promise<void> {
   const amount = round2(Number(v.amount) || 0);
   if (amount <= 0) return;
   // A transfer moves cash between two boxes of the same company; it is booked
   // once, at the transfer, not per leg.
   if (v.voucherType === "TRANSFER") return;
 
-  await tx.journalEntry.deleteMany({ where: { referenceType: TREASURY_JE_REF, referenceId: v.id } });
+  if (!options.keepExistingEntries) {
+    await tx.journalEntry.deleteMany({ where: { referenceType: TREASURY_JE_REF, referenceId: v.id } });
+  }
 
   const treasury = await tx.treasury.findUnique({
     where: { id: v.treasuryId },

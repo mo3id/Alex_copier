@@ -42,8 +42,19 @@ function createMockTx() {
       findMany: vi.fn().mockResolvedValue([]),
       count: vi.fn().mockResolvedValue(0),
       deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      create: vi.fn().mockResolvedValue({ id: "je-1" }),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     auditLog: { create: vi.fn().mockResolvedValue({}) },
+    // The voucher's ledger entry is now rebuilt on every financial edit, so the
+    // fake has to answer the chart lookups the journal needs.
+    account: {
+      findFirst: vi.fn(async () => ({ id: "acc-1" })),
+      create: vi.fn(async () => ({ id: "acc-created" })),
+    },
+    accountingRoleMap: { findUnique: vi.fn().mockResolvedValue(null) },
+    journalEntryItem: { create: vi.fn() },
+    company: { findUnique: vi.fn().mockResolvedValue({ id: "c1" }) },
   };
   return tx;
 }
