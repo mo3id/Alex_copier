@@ -345,12 +345,14 @@ export default function MachinesPage() {
         if (code === "SERIAL_DUPLICATE" || code === "SERIAL_REQUIRED") {
           setSerialError(serverMessage || t("ui.theMachineNumberSerialIs"));
         }
-        // Only our own Arabic sentence reaches the toast; a raw server string
-        // could be English and would leave the accountant with nothing to act on.
+        // Our own sentence for the serial, and the server's own Arabic sentence
+        // for every other refusal: "حدث خطأ" alone told the accountant nothing
+        // about which field the server had refused.
+        const arabicServerMessage = /[\u0600-\u06FF]/.test(serverMessage) ? serverMessage : "";
         toastError(
           code === "SERIAL_DUPLICATE" || code === "SERIAL_REQUIRED"
             ? t("ui.checkTheMachineNumberSerial")
-            : t("common.error"),
+            : arabicServerMessage || t("common.error"),
         );
         return;
       }

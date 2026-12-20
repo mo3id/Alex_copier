@@ -226,6 +226,11 @@ async function POST__raw(request: Request) {
       "manufacturer",
       "model",
       "isColor",
+      // The form sends the paper size on every save, and the update route has
+      // always accepted it. Leaving it off this list made the create route
+      // refuse every machine the screen tried to add, with a message the toast
+      // threw away, so the accountant saw only "حدث خطأ".
+      "paperSize",
       "purchaseDate",
       "purchasePrice",
       "salePrice",
