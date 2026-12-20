@@ -11,8 +11,15 @@ const mocks = vi.hoisted(() => {
     stockMovement: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     supplierPayment: { findUnique: vi.fn(), create: vi.fn(async () => ({ id: "sp1" })), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
     purchaseOrder: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
-    account: { findFirst: vi.fn(async () => null) },
-    journalEntry: { create: vi.fn(), deleteMany: vi.fn() },
+    account: {
+      findFirst: vi.fn(async ({ where }: any) => ({
+        id: `acc-${where?.code ?? where?.id ?? "1200"}`,
+        code: String(where?.code ?? "1200"),
+      })),
+    },
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    journalEntry: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
     treasury: {
       findFirst: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 1000000, allowNegative: true, type: "CASH" })),
       findUnique: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 1000000, allowNegative: true, type: "CASH" })),
@@ -85,8 +92,9 @@ describe("purchase order stock integration flow", () => {
     const res = await createPurchase(jsonReq("http://localhost/api/purchases", "POST", payload));
     expect(res.status).toBe(201);
 
+    // Archive-aware main warehouse lookup filters by isActive: true.
     expect(mocks.db.warehouse.findFirst).toHaveBeenCalledWith({
-      where: { companyId: "co1", isMain: true },
+      where: { companyId: "co1", isMain: true, isActive: true },
       orderBy: { createdAt: "asc" },
     });
     expect(mocks.db.warehouseInventory.findMany).toHaveBeenCalledWith({

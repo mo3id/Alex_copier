@@ -11,8 +11,15 @@ const mocks = vi.hoisted(() => {
     warehouseInventory: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn(), update: vi.fn(), create: vi.fn() },
     stockMovement: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     supplierPayment: { findUnique: vi.fn(), create: vi.fn(async () => ({ id: "sp1" })), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
-    account: { findFirst: vi.fn(async () => null) },
-    journalEntry: { create: vi.fn(), deleteMany: vi.fn() },
+    account: {
+      findFirst: vi.fn(async ({ where }: any) => ({
+        id: `acc-${where?.code ?? where?.id ?? "1200"}`,
+        code: String(where?.code ?? "1200"),
+      })),
+    },
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    journalEntry: { create: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
     treasury: {
       findFirst: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 1000000, allowNegative: true, type: "CASH" })),
       findUnique: vi.fn(async () => ({ id: "t1", companyId: null, isActive: true, currency: "EGP", currentBalance: 1000000, allowNegative: true, type: "CASH" })),
@@ -74,6 +81,7 @@ describe("purchases stock receive (Phase 1)", () => {
       companyId: "c1",
       supplierId: "s1",
       status: "DRAFT",
+      orderDate: "2026-10-03",
       items: [{ productId: "p1", quantity: 2, unitPrice: 50 }],
     }));
 
@@ -100,6 +108,7 @@ describe("purchases stock receive (Phase 1)", () => {
       companyId: "c1",
       supplierId: "s1",
       status: "RECEIVED",
+      orderDate: "2026-10-03",
       items: [{ productId: "p1", quantity: 2, unitPrice: 50 }],
     }));
 

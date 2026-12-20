@@ -61,7 +61,17 @@ const mocks = vi.hoisted(() => {
             account: i.account ?? { code: String(i.accountId ?? "0000"), name: "حساب" },
           })),
         }))),
-      count: vi.fn(async ({ where }: any) => state.journals.filter((j) => !where?.referenceId || j.referenceId === where.referenceId).length),
+      count: vi.fn(async ({ where }: any) => {
+        if (Array.isArray(where?.OR)) {
+          return state.journals.filter((j) =>
+            where.OR.some((cond: any) =>
+              (!cond.referenceType || j.referenceType === cond.referenceType) &&
+              (!cond.referenceId || j.referenceId === cond.referenceId),
+            ),
+          ).length;
+        }
+        return state.journals.filter((j) => !where?.referenceId || j.referenceId === where.referenceId).length;
+      }),
     },
     purchaseOrder: {
       findFirst: vi.fn(async () => null),
@@ -123,7 +133,27 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     mocks.state.treasuries.set("t1", { id: "t1", companyId: "co1", isActive: true, isDefault: true, currency: "EGP", currentBalance: 10000, allowNegative: true, type: "CASH" });
     mocks.requirePageAccess.mockResolvedValue(gm);
     mocks.requireAction.mockResolvedValue(gm);
-    mocks.db.$transaction.mockImplementation(async (cb: any) => cb(mocks.db));
+    mocks.db.$transaction.mockImplementation(async (cb: any) => {
+      const snap = {
+        po: new Map(Array.from(mocks.state.po.entries()).map(([k, v]) => [k, { ...v }])),
+        payments: mocks.state.payments.map((p) => ({ ...p })),
+        journals: mocks.state.journals.map((j) => ({ ...j })),
+        treasuries: new Map(Array.from(mocks.state.treasuries.entries()).map(([k, v]) => [k, { ...v }])),
+        txs: mocks.state.txs.map((t) => ({ ...t })),
+        seq: mocks.state.seq,
+      };
+      try {
+        return await cb(mocks.db);
+      } catch (err) {
+        mocks.state.po = snap.po;
+        mocks.state.payments = snap.payments;
+        mocks.state.journals = snap.journals;
+        mocks.state.treasuries = snap.treasuries;
+        mocks.state.txs = snap.txs;
+        mocks.state.seq = snap.seq;
+        throw err;
+      }
+    });
   });
 
   const entry = () => mocks.state.journals[0];
