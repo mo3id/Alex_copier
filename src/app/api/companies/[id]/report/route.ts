@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAnyPage } from "@/lib/auth-helpers";
 import { canViewCompanyReport } from "@/lib/company-scope";
 import { purchaseCostOfGoodsSold } from "@/lib/purchase-pricing";
+import { computeGrossProfit } from "@/lib/report-profit";
 
 interface MonthlyData {
   month: string;
@@ -607,9 +608,17 @@ async function GET__raw(
         })
       : null;
     const cogsFromLedger = round2((cogsLedger?._sum.debit ?? 0) - (cogsLedger?._sum.credit ?? 0));
-    const costOfGoodsSold = cogsFromLedger > 0 ? cogsFromLedger : totalPurchases;
-
-    const grossProfit = round2(salesRevenueNet - costOfGoodsSold - purchaseShippingCost - salesReturns);
+    // Transport is already inside inventory, so it is only a separate cost when
+    // we fall back to the purchase totals (no ledger COGS).
+    const profitSplit = computeGrossProfit({
+      salesRevenueNet,
+      cogsFromLedger,
+      totalPurchases,
+      purchaseShippingCost,
+      salesReturns,
+    });
+    const costOfGoodsSold = profitSplit.costOfGoodsSold;
+    const grossProfit = profitSplit.grossProfit;
 
     const netProfit =
       grossProfit -
@@ -764,7 +773,7 @@ async function GET__raw(
         // expense, and stay on their own line for whoever wants the cash view.
         costOfGoodsSold,
         purchasesCost: totalPurchases,
-        purchaseShippingCost,
+        purchaseShippingCost: profitSplit.shippingSeparate,
         salesReturns,
         purchaseReturns,
         grossProfit,
