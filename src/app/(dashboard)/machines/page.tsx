@@ -15,6 +15,7 @@ import { Plus, Trash2, Upload, Save, Printer, Boxes, Hammer, BadgeCheck, Refresh
 import ExportButton from "@/components/ExportButton";
 import { buildExportPayload } from "@/lib/entity-columns";
 import FormModal from "@/components/FormModal";
+import ContractTypeChooser from "@/components/ContractTypeChooser";
 import StatsCards from "@/components/StatsCards";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import ImportDialog from "@/components/ImportDialog";
@@ -139,6 +140,9 @@ export default function MachinesPage() {
   // ever carries our own sentence, never a raw server string.
   const [serialError, setSerialError] = useState<string | null>(null);
   const [selected, setSelected] = useState<MachineDetails | null>(null);
+  // «اعمل عقد» on a machine: choose the type, then the contract form opens with
+  // this machine, its owner and its price already in it.
+  const [contractFor, setContractFor] = useState<MachineDetails | null>(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   // A refused delete, and the machine the replacement flow should open for.
   const [blockedMachine, setBlockedMachine] = useState<{
@@ -784,7 +788,18 @@ export default function MachinesPage() {
                 <p className="text-sm text-slate-500">{t("machines.title")}</p>
                 <h2 className="text-xl font-bold text-slate-900">{selected?.serialNumber || t("common.loading")}</h2>
               </div>
-              <button onClick={() => setSelected(null)} className="rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100">{t("common.close")}</button>
+              <div className="flex flex-col items-end gap-1">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setContractFor(selected)}
+                    className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-100"
+                  >
+                    {t("contracts.createContractButton")}
+                  </button>
+                  <button onClick={() => setSelected(null)} className="rounded-lg px-3 py-2 text-slate-600 hover:bg-slate-100">{t("common.close")}</button>
+                </div>
+                <p className="max-w-xs text-end text-[11px] leading-4 text-slate-500">{t("contracts.createContractHint")}</p>
+              </div>
             </div>
             {detailsLoading || !selected ? (
               <div className="flex items-center justify-center p-12">
@@ -875,6 +890,15 @@ export default function MachinesPage() {
           </div>
         </div>
       )}
+
+      <ContractTypeChooser
+        open={!!contractFor}
+        onClose={() => setContractFor(null)}
+        companyId={contractFor?.companyId}
+        customerId={contractFor?.currentOwnerId}
+        machineId={contractFor?.id}
+        value={contractFor?.purchasePrice}
+      />
 
       <ImportDialog
         open={showImport}

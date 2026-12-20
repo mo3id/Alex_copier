@@ -5,7 +5,6 @@ import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { canActInTreasuryCompany, resolveTreasuryListScope } from "@/lib/company-scope";
 
 const MAINTENANCE_TYPES = [
-  "MAINTENANCE",
   "MAINTENANCE_ONLY",
   "MAINTENANCE_AND_PARTS",
   "MAINTENANCE_AND_PRINTING",

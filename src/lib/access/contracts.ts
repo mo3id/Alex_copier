@@ -6,7 +6,7 @@ import { normalizeArabicName } from "./normalize";
 export type AccessContractType =
   | "ARCHIVE"
   | "RENTAL"
-  | "MAINTENANCE"
+  | "MAINTENANCE_ONLY"
   | "VISIT"
   | "WARRANTY"
   | "CONTRACT_REQUIRED";
@@ -16,8 +16,8 @@ const MAP: Record<string, AccessContractType> = {
   [normalizeArabicName("أرشيف")]: "ARCHIVE",
   [normalizeArabicName("ايجار")]: "RENTAL",
   [normalizeArabicName("إيجار")]: "RENTAL",
-  [normalizeArabicName("صيانه")]: "MAINTENANCE",
-  [normalizeArabicName("صيانة")]: "MAINTENANCE",
+  [normalizeArabicName("صيانه")]: "MAINTENANCE_ONLY",
+  [normalizeArabicName("صيانة")]: "MAINTENANCE_ONLY",
   [normalizeArabicName("زياره")]: "VISIT",
   [normalizeArabicName("زيارة")]: "VISIT",
   [normalizeArabicName("ضمان")]: "WARRANTY",
@@ -39,7 +39,7 @@ export function mapContractType(raw: string | null | undefined): {
 export const CONTRACT_TYPE_AR: Record<AccessContractType, string> = {
   ARCHIVE: "ارشيف",
   RENTAL: "ايجار",
-  MAINTENANCE: "صيانه",
+  MAINTENANCE_ONLY: "صيانه",
   VISIT: "زياره",
   WARRANTY: "ضمان",
   CONTRACT_REQUIRED: "مطلوب عقد",

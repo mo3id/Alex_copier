@@ -150,7 +150,6 @@ const PARTY_LABELS = (t: TFn): Record<string, string> => ({
 });
 
 const MAINTENANCE_CONTRACT_TYPES = new Set([
-  "MAINTENANCE",
   "MAINTENANCE_ONLY",
   "MAINTENANCE_AND_PARTS",
   "MAINTENANCE_AND_PRINTING",

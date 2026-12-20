@@ -290,7 +290,7 @@ async function GET__raw(request: Request) {
         VISIT: "زيارة",
         ARCHIVE: "ارشيف",
         WARRANTY: "ضمان",
-        PENDING: "مطلوب عقد",
+        CONTRACT_REQUIRED: "مطلوب عقد",
       };
 
       invoiceData = {

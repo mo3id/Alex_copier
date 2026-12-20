@@ -497,6 +497,28 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         note: "العقد بلا قيمة بيخلّي تقرير الربحية أصفاراً — اكتب القيمة وقت الإنشاء.",
       },
       {
+        id: "contract-from-invoice",
+        category: "العقود",
+        title: "زر «اعمل عقد» من الفاتورة ومن الماكينة",
+        summary:
+          "على فاتورة البيع وفي تفاصيل الماكينة فيه زر «اعمل عقد». الزر بيسألك نوع العقد الأول، وبعدها بيفتح نموذج عقد جديد معبّى بالعميل والماكينة والسعر اللي في المستند اللي كنت واقف عليه — وانت اللي بتراجعه وتعدّله وتأكده. مفيش عقد بيتعمل تلقائي، ومفيش أي حاجة بتتحفظ قبل ما تضغط حفظ.",
+        screens: ["المبيعات ← تفاصيل الفاتورة", "الماكينات ← تفاصيل الماكينة", "العقود"],
+        steps: [
+          "من فاتورة البيع: افتح الفاتورة، واضغط «اعمل عقد» تحت زر الطباعة.",
+          "من الماكينة: افتح تفاصيل الماكينة من «الماكينات»، واضغط «اعمل عقد» جنب زر الإغلاق.",
+          "اختار نوع العقد من القايمة — الأنواع الثمانية كلها موجودة، وكل واحد بلبل مختلف: صيانة فقط، صيانة وقطع غيار، صيانة وطباعة، إيجار، زيارة، ضمان، أرشيف، مطلوب عقد.",
+          "اضغط «افتح النموذج معبّى» — هيفتح على «العقود» بالنموذج جاهز بالعميل والماكينة والقيمة والنوع.",
+          "راجع التاريخ والمدة والقيمة والمبلغ المدفوع، وبعدها اضغط حفظ.",
+        ],
+        effects: [
+          "مفيش عقد بيتسجل قبل الحفظ — لو قفلت النموذج مفيش أي أثر في النظام.",
+          "بعد الحفظ بيظهر عقد واحد بس، وبياخد رقم عقد جديد من مسلسل الشركة.",
+          "لو كتبت مبلغ مدفوع، بيتعمل له سند قبض في الخزينة بنفس نوع العقد: «عقد إيجار» للإيجار، و«عقد صيانة» لباقي الأنواع — وده اللي يظهر في كشف حساب العميل وفي دفتر اليومية.",
+          "الجهاز بيتعبّى تلقائي مع عميله فقط، لأن قايمة الأجهزة في النموذج بتعرض أجهزة العميل المختار.",
+        ],
+        note: "النوع هو اللي بيحدد نوع التحصيل في الخزينة، فاختاره قبل الحفظ — تغييره بعد كده مش بيغيّر سند القبض اللي اتسجل.",
+      },
+      {
         id: "service-requests",
         category: "الصيانة",
         title: "طلبات الخدمة — من الاتصال لحد الإغلاق",
@@ -2083,6 +2105,28 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Renewing updates the end date and removes it from the expired list.",
         ],
         note: "A contract with no value makes the profitability report all zeros: enter the value when you create it.",
+      },
+      {
+        id: "contract-from-invoice",
+        category: "Contracts",
+        title: "The «Create a contract» button on an invoice and on a machine",
+        summary:
+          "The sales invoice and the machine details both carry a «Create a contract» button. It asks for the contract type first, then opens a new contract form already filled in with the customer, the machine and the price from the document you were looking at. You review it, change what you need and confirm it yourself. No contract is created automatically and nothing is saved before you press save.",
+        screens: ["Sales → invoice details", "Machines → machine details", "Contracts"],
+        steps: [
+          "From a sales invoice: open the invoice and press «Create a contract» under the print button.",
+          "From a machine: open the machine details and press the button next to Close.",
+          "Choose the contract type — all eight types are listed, each with its own label: maintenance only, maintenance and parts, maintenance and printing, rental, visit, warranty, archive, contract required.",
+          "Press «Open the filled-in form»: the contracts screen opens with the form ready, carrying the customer, the machine, the price and the type.",
+          "Check the dates, the term, the value and the paid amount, then save.",
+        ],
+        effects: [
+          "Nothing is recorded before you save — closing the form leaves no trace in the system.",
+          "Saving creates exactly one contract, with the company's next contract number.",
+          "A paid amount creates a receipt voucher in the treasury with the contract's own party type: «rental contract» for a rental and «maintenance contract» for the rest, which is what appears on the customer statement and in the journal.",
+          "The machine is filled in together with its owner only, because the form's machine picker lists the chosen customer's machines.",
+        ],
+        note: "The type decides the collection's party type, so choose it before saving — changing it afterwards does not change the receipt already recorded.",
       },
       {
         id: "service-requests",

@@ -203,7 +203,6 @@ const EMPTY_PARTY_OPTIONS: PartyOptions = {
 };
 
 const MAINTENANCE_CONTRACT_TYPES = new Set([
-  "MAINTENANCE",
   "MAINTENANCE_ONLY",
   "MAINTENANCE_AND_PARTS",
   "MAINTENANCE_AND_PRINTING",
@@ -2136,7 +2135,7 @@ export default function TreasuryPage() {
                         type: "select",
                         required: true,
                         options: [
-                          { value: "MAINTENANCE", label: t("ui.maintenance") },
+                          { value: "MAINTENANCE_ONLY", label: t("contracts.maintenanceOnly") },
                           { value: "MAINTENANCE_ONLY", label: t("ui.maintenanceOnly") },
                           { value: "MAINTENANCE_AND_PARTS", label: t("ui.maintenanceAndSpareParts") },
                           { value: "MAINTENANCE_AND_PRINTING", label: t("ui.maintenanceAndPrinting") },
@@ -2164,7 +2163,7 @@ export default function TreasuryPage() {
                       { key: "notes", label: t("ui.notes"), colSpan: 1 },
                     ]}
                     quickAddDefaults={{
-                      contractType: "MAINTENANCE",
+                      contractType: "MAINTENANCE_ONLY",
                       billingCycle: "MONTHLY",
                       startDate: formatEgyptDateISO(new Date()),
                       endDate: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().slice(0, 10),

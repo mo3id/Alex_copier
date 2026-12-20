@@ -30,25 +30,28 @@ import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/List
 import { usePermissions } from "@/components/PermissionsProvider";
 
 const CONTRACT_TYPE_OPTIONS = (t: TFn) => ([
-  { value: "ARCHIVE", label: t("ui.archive") },
-  { value: "RENTAL", label: t("ui.rental") },
-  { value: "MAINTENANCE", label: t("ui.maintenance_2") },
-  { value: "VISIT", label: t("ui.visit_2") },
-  { value: "WARRANTY", label: t("ui.warranty") },
-  { value: "CONTRACT_REQUIRED", label: t("ui.contractRequired") },
+  { value: "ARCHIVE", label: t("reports.contractTypes.ARCHIVE") },
+  { value: "RENTAL", label: t("reports.contractTypes.RENTAL") },
+  { value: "VISIT", label: t("reports.contractTypes.VISIT") },
+  { value: "WARRANTY", label: t("reports.contractTypes.WARRANTY") },
+  { value: "CONTRACT_REQUIRED", label: t("reports.contractTypes.CONTRACT_REQUIRED") },
+  { value: "MAINTENANCE_ONLY", label: t("reports.contractTypes.MAINTENANCE_ONLY") },
+  { value: "MAINTENANCE_AND_PARTS", label: t("reports.contractTypes.MAINTENANCE_AND_PARTS") },
+  { value: "MAINTENANCE_AND_PRINTING", label: t("reports.contractTypes.MAINTENANCE_AND_PRINTING") },
 ]);
 
+// One label per type, and no two types share a label: four of them used to read
+// «صيانه», so the list could not tell a maintenance-only contract from one that
+// includes parts or printing.
 const TYPE_LABELS = (t: TFn): Record<string, string> => ({
-  ARCHIVE: t("ui.archive"),
-  RENTAL: t("ui.rental"),
-  MAINTENANCE: t("ui.maintenance_2"),
-  VISIT: t("ui.visit_2"),
-  WARRANTY: t("ui.warranty"),
-  CONTRACT_REQUIRED: t("ui.contractRequired"),
-  MAINTENANCE_ONLY: t("ui.maintenance_2"),
-  MAINTENANCE_AND_PARTS: t("ui.maintenance_2"),
-  MAINTENANCE_AND_PRINTING: t("ui.maintenance_2"),
-  PENDING: t("ui.contractRequired"),
+  ARCHIVE: t("reports.contractTypes.ARCHIVE"),
+  RENTAL: t("reports.contractTypes.RENTAL"),
+  VISIT: t("reports.contractTypes.VISIT"),
+  WARRANTY: t("reports.contractTypes.WARRANTY"),
+  CONTRACT_REQUIRED: t("reports.contractTypes.CONTRACT_REQUIRED"),
+  MAINTENANCE_ONLY: t("reports.contractTypes.MAINTENANCE_ONLY"),
+  MAINTENANCE_AND_PARTS: t("reports.contractTypes.MAINTENANCE_AND_PARTS"),
+  MAINTENANCE_AND_PRINTING: t("reports.contractTypes.MAINTENANCE_AND_PRINTING"),
 });
 
 /** ACTIVE with a future start date is shown (and counted) as "not started". */
@@ -89,14 +92,13 @@ const PAYMENT_METHOD_OPTIONS = ["CASH", "CREDIT"] as const;
 const contractTypeColors: Record<string, string> = {
   ARCHIVE: "bg-slate-100 text-slate-800 border border-slate-300",
   RENTAL: "bg-blue-100 text-blue-800 border border-blue-300",
-  MAINTENANCE: "bg-emerald-100 text-emerald-800 border border-emerald-300",
+
   VISIT: "bg-amber-100 text-amber-800 border border-amber-300",
   WARRANTY: "bg-purple-100 text-purple-800 border border-purple-300",
   CONTRACT_REQUIRED: "bg-rose-100 text-rose-800 border border-rose-300",
   MAINTENANCE_ONLY: "bg-emerald-100 text-emerald-800 border border-emerald-300",
   MAINTENANCE_AND_PARTS: "bg-teal-100 text-teal-800 border border-teal-300",
   MAINTENANCE_AND_PRINTING: "bg-indigo-100 text-indigo-800 border border-indigo-300",
-  PENDING: "bg-rose-100 text-rose-800 border border-rose-300",
 };
 
 const statusColors: Record<string, string> = {
@@ -159,7 +161,7 @@ interface ContractTreasury {
 const makeBlankContractForm = () => ({
   customerId: "",
   companyId: "",
-  contractType: "MAINTENANCE",
+  contractType: "MAINTENANCE_ONLY",
   startDate: "",
   endDate: "",
   value: "",
@@ -206,6 +208,35 @@ export default function ContractsPage() {
   const searchParams = useSearchParams();
   const urlFilter = searchParams.get("filter") || "";
   const router = useRouter();
+
+  // A link from an invoice or a machine opens this form already filled in:
+  // the customer, the machine and the price come from the document the person
+  // was looking at, and they review the contract before it is saved. Nothing
+  // here creates a contract on its own.
+  const prefill = {
+    customerId: searchParams.get("customerId") || "",
+    machineId: searchParams.get("machineId") || "",
+    companyId: searchParams.get("companyId") || "",
+    value: searchParams.get("value") || "",
+    type: searchParams.get("type") || "",
+  };
+  const prefillApplied = useRef(false);
+  useEffect(() => {
+    if (prefillApplied.current) return;
+    if (!prefill.customerId && !prefill.machineId) return;
+    prefillApplied.current = true;
+    setForm((current) => ({
+      ...current,
+      contractType: prefill.type || "MAINTENANCE_ONLY",
+      ...(prefill.companyId ? { companyId: prefill.companyId } : {}),
+      ...(prefill.customerId ? { customerId: prefill.customerId } : {}),
+      ...(prefill.value ? { value: prefill.value } : {}),
+      // The machine picker only lists the chosen customer's machines, so the
+      // machine is pre-filled together with its owner and never on its own.
+      ...(prefill.machineId && prefill.customerId ? { machineIds: [prefill.machineId] } : {}),
+    }));
+    setShowForm(true);
+  }, [prefill.customerId, prefill.machineId, prefill.companyId, prefill.value, prefill.type]);
 
   // Filters and paging live on the server: the page only ever holds one page of
   // contracts, so the list opens in seconds whatever the book size.
@@ -578,10 +609,12 @@ export default function ContractsPage() {
                 <select value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="ARCHIVE">{TYPE_LABELS(t).ARCHIVE}</option>
                   <option value="RENTAL">{TYPE_LABELS(t).RENTAL}</option>
-                  <option value="MAINTENANCE">{TYPE_LABELS(t).MAINTENANCE}</option>
                   <option value="VISIT">{TYPE_LABELS(t).VISIT}</option>
                   <option value="WARRANTY">{TYPE_LABELS(t).WARRANTY}</option>
                   <option value="CONTRACT_REQUIRED">{TYPE_LABELS(t).CONTRACT_REQUIRED}</option>
+                  <option value="MAINTENANCE_ONLY">{TYPE_LABELS(t).MAINTENANCE_ONLY}</option>
+                  <option value="MAINTENANCE_AND_PARTS">{TYPE_LABELS(t).MAINTENANCE_AND_PARTS}</option>
+                  <option value="MAINTENANCE_AND_PRINTING">{TYPE_LABELS(t).MAINTENANCE_AND_PRINTING}</option>
                 </select>
               </div>
               <div className="space-y-1.5">

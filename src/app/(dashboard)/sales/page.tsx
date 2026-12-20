@@ -19,6 +19,7 @@ import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage, fill } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
+import ContractTypeChooser from "@/components/ContractTypeChooser";
 import ProductFormModal from "@/components/ProductFormModal";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
@@ -291,6 +292,9 @@ export default function SalesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const editingRef = editingId ? displayOrderReference(editingId, "SO") : "";
   const [viewingOrder, setViewingOrder] = useState<SalesOrder | null>(null);
+  // The contract button on an invoice asks for the type first, then opens the
+  // contract form pre-filled with this invoice's customer and total.
+  const [contractFor, setContractFor] = useState<SalesOrder | null>(null);
   const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "" });
   const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", discount: "", priceTier: "newCustomer" }]);
   const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
@@ -2142,7 +2146,7 @@ export default function SalesPage() {
                 </div>
               </div>
             )}
-            <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
               <button
                 type="button"
                 onClick={() => void printInvoiceDocument("sale", viewingOrder.id, "invoice", locale, t("common.print")).catch(() => toastError(t("common.printFailed")))}
@@ -2150,10 +2154,28 @@ export default function SalesPage() {
               >
                 <Printer size={14} /> {t("ui.printTheInvoiceAndThe")}
               </button>
+              <div className="flex flex-col items-end gap-1">
+                <button
+                  type="button"
+                  onClick={() => setContractFor(viewingOrder)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                >
+                  {t("contracts.createContractButton")}
+                </button>
+                <p className="max-w-xs text-end text-[11px] leading-4 text-slate-500">{t("contracts.createContractHint")}</p>
+              </div>
             </div>
           </div>
         </FormModal>
       )}
+
+      <ContractTypeChooser
+        open={!!contractFor}
+        onClose={() => setContractFor(null)}
+        companyId={contractFor?.companyId}
+        customerId={contractFor?.customerId}
+        value={contractFor?.total}
+      />
 
       <CompanyTabs
         companies={companies}
