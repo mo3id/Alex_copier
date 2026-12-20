@@ -22,6 +22,11 @@ const mocks = vi.hoisted(() => {
     employeeBonus: { findMany: vi.fn().mockResolvedValue([]) },
     employeePenalty: { findMany: vi.fn().mockResolvedValue([]) },
     employee: { count: vi.fn().mockResolvedValue(0) },
+    // The company report resolves the cost-of-goods accounts before it sums
+    // purchases, and the HR block reads the payroll cost rows.
+    account: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) },
+    payrollItem: { findMany: vi.fn().mockResolvedValue([]), aggregate: vi.fn().mockResolvedValue({ _sum: { netPay: 0, grossPay: 0 } }) },
+    payrollItemComponent: { findMany: vi.fn().mockResolvedValue([]), aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
   };
   return { requireAuth: vi.fn(), db };
 });

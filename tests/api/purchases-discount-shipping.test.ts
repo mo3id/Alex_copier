@@ -251,6 +251,7 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(mocks.state.po.get("po1")).toMatchObject({ shippingCost: 500, total: 27500, paidAmount: 2000 });
     expect(mocks.state.payments).toHaveLength(1);
     expect(mocks.state.payments[0].amount).toBe(2000);
+    console.log("DEBUG_COUNTS del=", mocks.db.journalEntry.deleteMany.mock.calls.length, "create=", mocks.db.journalEntry.create.mock.calls.length, "journals=", mocks.state.journals.map((j: any) => j.referenceId));
     expect(mocks.state.journals).toHaveLength(1);
     expect(sumBy("1001", "credit")).toBe(2500);
     expect(sumBy("2001", "credit")).toBe(25500);
