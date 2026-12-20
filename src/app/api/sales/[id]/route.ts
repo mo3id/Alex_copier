@@ -11,7 +11,7 @@ import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { postSaleReceiptToTreasury, reverseSaleTreasuryReceipts } from "@/lib/sales-treasury";
 import { displayOrderReference } from "@/lib/order-reference";
-import { buildSaleJournalLines } from "@/lib/sales-journal";
+import { buildSaleJournalLines, reverseJournalLines } from "@/lib/sales-journal";
 import { postJournalEntry } from "@/lib/accounting/journal";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -444,9 +444,25 @@ async function PUT__raw(
       // The books have to describe the invoice as it is now. Without this an
       // edit left the original entry in place: revenue, cash and cost kept the
       // old numbers while the invoice and the treasury showed the new ones.
-      await tx.journalEntry.deleteMany({
-        where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: id },
-      });
+      // Nothing is deleted: the old entry is reversed with its reason written
+      // on it, then the corrected entry is posted, so the journal keeps the
+      // whole story of the invoice.
+      {
+        const previous = await tx.journalEntry.findMany({
+          where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: id },
+          include: { items: true },
+        });
+        for (const entry of previous) {
+          await postJournalEntry(tx as never, {
+            companyId: entry.companyId,
+            date: new Date(),
+            description: `عكس قيد تعديل فاتورة بيع ${existing.invoiceNumber || displayOrderReference(id, "SO")} من ${Number(existing.total).toFixed(2)} إلى ${total.toFixed(2)}`,
+            referenceType: "SALES_ORDER_EDIT_REVERSAL",
+            referenceId: id,
+            lines: reverseJournalLines(entry.items),
+          });
+        }
+      }
       {
         const costRows = await tx.product.findMany({
           where: { id: { in: items.map((it) => it.productId) } },

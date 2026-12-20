@@ -66,3 +66,20 @@ export async function buildSaleJournalLines(
   }
   return lines;
 }
+
+/**
+ * The mirror of an existing entry: same accounts, debit and credit swapped.
+ *
+ * Correcting a posted entry is done by reversing it with its reason written on
+ * the reversal, never by deleting it — the journal has to keep showing what was
+ * booked before the correction and why it changed.
+ */
+export function reverseJournalLines(
+  items: { accountId: string; debit?: unknown; credit?: unknown }[]
+): JournalLine[] {
+  return items.map((line) => ({
+    accountId: line.accountId,
+    debit: Number(line.credit) || 0,
+    credit: Number(line.debit) || 0,
+  }));
+}
