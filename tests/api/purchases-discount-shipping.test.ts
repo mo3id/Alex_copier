@@ -22,6 +22,11 @@ const mocks = vi.hoisted(() => {
     warehouseInventory: { findUnique: vi.fn(), findMany: vi.fn(async () => []), update: vi.fn(), create: vi.fn(), upsert: vi.fn() },
     stockMovement: { create: vi.fn(), findMany: vi.fn(async () => []), deleteMany: vi.fn() },
     supplierPayment: {
+      // The order's paid figure is recomputed from its payments, so the fake
+      // answers the sum the same way the database would.
+      aggregate: vi.fn(async ({ where }: any) => ({
+        _sum: { amount: state.payments.filter((p) => p.purchaseOrderId === where.purchaseOrderId).reduce((sum, p) => sum + Number(p.amount || 0), 0) },
+      })),
       findUnique: vi.fn(async ({ where }: any) => state.payments.find((p) => p.purchaseOrderId === where.purchaseOrderId) ?? null),
       create: vi.fn(async ({ data }: any) => { const row = { id: `sp${state.payments.length + 1}-${Math.random()}`, ...data }; state.payments.push(row); return row; }),
       update: vi.fn(async ({ where, data }: any) => { const r = state.payments.find((p) => p.id === where.id); Object.assign(r, data); return r; }),
@@ -305,6 +310,12 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(mocks.state.treasuries.get("t1").currentBalance).toBe(1000000 - 27500);
 
     const res = await PUT(req("http://x/api/purchases/po1", "PUT", {
+      notes: "",
+      discountType: null,
+      discountValue: 0,
+      shippingCost: 0,
+      shippingTreasuryId: null,
+      paymentTreasuryId: "t1",
       paidAmount: 0,
       // A price-only edit moves the total without touching stock.
       items: [{ productId: "p1", quantity: 55, unitPrice: 400 }],

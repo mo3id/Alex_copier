@@ -1,6 +1,7 @@
 import {
   ensureDefaultTreasury,
   postTreasuryTransaction,
+  recomputePurchaseOrderPaid,
   reverseTreasuryTransaction,
   validateTreasuryForCompany,
   type PrismaTx,
@@ -79,6 +80,7 @@ export async function syncPurchasePayment(
   if (existingSp && !existingSp.treasuryId && !po.paymentTreasuryId && live.length === 0) {
     if (wanted <= 0) await tx.supplierPayment.delete({ where: { id: existingSp.id } });
     else await tx.supplierPayment.update({ where: { id: existingSp.id }, data: spData });
+    await recomputePurchaseOrderPaid(tx, po.id);
     return { treasuryId: null, warnings };
   }
 
@@ -96,7 +98,12 @@ export async function syncPurchasePayment(
     await reverseTreasuryTransaction(tx, row.id, actorId, "تعديل دفعة فاتورة الشراء");
   }
   await tx.supplierPayment.deleteMany({ where: { purchaseOrderId: po.id } });
-  if (wanted <= 0 || !treasuryId) return { treasuryId, warnings };
+  if (wanted <= 0 || !treasuryId) {
+    // Reversing the last payment leaves the order with no payments behind its
+    // paid figure; the reversal recomputed it mid-flight, so settle it here.
+    await recomputePurchaseOrderPaid(tx, po.id);
+    return { treasuryId, warnings };
+  }
 
   const sp = await tx.supplierPayment.create({ data: { ...spData, treasuryId } });
   const posted = await postTreasuryTransaction(tx, {
@@ -119,5 +126,10 @@ export async function syncPurchasePayment(
   if (typeof posted?.balanceAfter === "number" && posted.balanceAfter < 0) {
     warnings.push("تنبيه: رصيد الخزينة أصبح بالسالب بعد دفعة الفاتورة.");
   }
+  // The paid figure is the sum of the order's payments. Reversing the old
+  // voucher already recomputed it (to zero, while no payment existed), so the
+  // order is brought back in line with the payment just posted. Without this a
+  // cash order stayed PENDING while the treasury had already paid it.
+  await recomputePurchaseOrderPaid(tx, po.id);
   return { treasuryId, warnings };
 }

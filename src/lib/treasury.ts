@@ -1195,7 +1195,7 @@ async function postSharedTreasuryTransferJournal(
  * employee advance/loan disbursement, or contract collection).
  */
 /** The order's paid figure is the sum of its payments; taking one back moves it down. */
-async function recomputePurchaseOrderPaid(tx: PrismaTx, purchaseOrderId: string): Promise<void> {
+export async function recomputePurchaseOrderPaid(tx: PrismaTx, purchaseOrderId: string): Promise<void> {
   const [sum, order] = await Promise.all([
     tx.supplierPayment.aggregate({ where: { purchaseOrderId }, _sum: { amount: true } }),
     tx.purchaseOrder.findUnique({ where: { id: purchaseOrderId }, select: { total: true } }),

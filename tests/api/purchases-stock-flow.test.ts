@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
     warehouse: { findFirst: vi.fn(), create: vi.fn() },
     warehouseInventory: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), create: vi.fn(), upsert: vi.fn() },
     stockMovement: { create: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
-    supplierPayment: { findUnique: vi.fn(), create: vi.fn(async () => ({ id: "sp1" })), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
+    supplierPayment: { findUnique: vi.fn(), aggregate: vi.fn(async () => ({ _sum: { amount: 0 } })), create: vi.fn(async () => ({ id: "sp1" })), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
     purchaseOrder: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
     account: {
       findFirst: vi.fn(async ({ where }: any) => ({
