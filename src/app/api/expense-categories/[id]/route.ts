@@ -46,8 +46,29 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const existing = await prisma.expenseCategory.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.expenseCategory.findUnique({ where: { id }, select: { id: true, name: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+
+    // A category is the key every expense report groups by. Deleting one that
+    // already carries vouchers would silently drop them out of those reports
+    // (the FK is ON DELETE SET NULL), so refuse and say what to do instead.
+    const used = await prisma.expense.findMany({
+      where: { categoryId: id },
+      select: { amount: true },
+    });
+    if (used.length > 0) {
+      const total = used.reduce((sum, row) => sum + (row.amount || 0), 0);
+      const amountAr = new Intl.NumberFormat("en-US").format(Math.round(total));
+      return NextResponse.json(
+        {
+          error: `مش ممكن تحذف الفئة «${existing.name}» — عليها ${used.length} مصروف بإجمالي ${amountAr} ج.م. غيّر فئة المصروفات دي الأول أو سيبها.`,
+          code: "CATEGORY_IN_USE",
+          usage: { count: used.length, total },
+        },
+        { status: 409 }
+      );
+    }
+
     await prisma.expenseCategory.delete({ where: { id } });
     return NextResponse.json({ message: "تم الحذف" });
   } catch (error: unknown) {
