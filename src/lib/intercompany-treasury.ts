@@ -102,6 +102,46 @@ export async function postInterCompanyTreasury(
   });
 }
 
+/**
+ * The customer's cash on an internal sale lands in the destination company's
+ * treasury.
+ *
+ * The destination's entry debits cash for what the customer paid, so the box has
+ * to receive the same amount. Without this the company's books sat above its
+ * treasury by the cash of every internal sale, with no voucher to explain it.
+ * The entry is already posted by the sale, so the voucher posts no second one.
+ */
+export async function postInterCompanyCustomerCash(
+  tx: PrismaTx,
+  input: {
+    invoiceNumber: string;
+    toCompanyId: string;
+    customerId: string;
+    amount: number;
+    actorId: string;
+    date?: Date;
+    treasuryId?: string | null;
+  },
+) {
+  const amount = Math.round((Number(input.amount) || 0) * 100) / 100;
+  if (!(amount > 0)) return;
+  const treasuryId = await resolveTreasury(tx, input.treasuryId, input.toCompanyId);
+  await postTreasuryTransaction(tx, {
+    companyId: input.toCompanyId,
+    treasuryId,
+    direction: "IN",
+    voucherType: "RECEIPT",
+    amount,
+    transactionDate: input.date,
+    description: `${icTreasuryPrefix(input.invoiceNumber)} — تحصيل نقدي من العميل مع فاتورة البيع الداخلي`,
+    partyType: "CUSTOMER",
+    customerId: input.customerId,
+    createdBy: input.actorId,
+    skipSideEffects: true,
+    accounting: "skip",
+  });
+}
+
 /** Reverse every live voucher of this internal sale (both companies). */
 export async function reverseInterCompanyTreasury(tx: PrismaTx, invoiceNumber: string, actorId: string) {
   const prefix = icTreasuryMatch(invoiceNumber);

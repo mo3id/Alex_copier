@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
-import { internalCashAmount, postInterCompanyTreasury } from "@/lib/intercompany-treasury";
+import { internalCashAmount, postInterCompanyCustomerCash, postInterCompanyTreasury } from "@/lib/intercompany-treasury";
 import { TreasuryError } from "@/lib/treasury";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
 import {
@@ -427,6 +427,17 @@ async function POST__raw(request: Request) {
             ],
           },
         },
+      });
+
+      // نقدية العميل تدخل خزينة شركة الوجهة: القيد بيدين الصندوق، فلازم الخزينة
+      // تستلم نفس المبلغ وإلا دفاتر الشركة تفضل فوق خزينتها بمبلغ كل بيع نقدي.
+      await postInterCompanyCustomerCash(tx, {
+        invoiceNumber,
+        toCompanyId,
+        customerId,
+        amount: tgtCash,
+        actorId: actor.id,
+        treasuryId: typeof toTreasuryId === "string" && toTreasuryId ? toTreasuryId : null,
       });
 
       // الدفع الداخلي بين الشركتين يمر على الخزينة (صرف من الوجهة واستلام في المصدر)
