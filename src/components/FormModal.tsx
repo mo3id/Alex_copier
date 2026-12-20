@@ -24,6 +24,16 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  // The close handler is a new function identity on most screens, so the focus
+  // trap must not depend on it: an effect keyed on onClose re-ran on every
+  // keystroke (each render), and its first-focus step pulled the caret out of the
+  // field onto the close button after every character. The handler lives in a ref
+  // and the trap is keyed on `open` alone.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -31,9 +41,15 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
     const frame = requestAnimationFrame(() => {
       const container = dialogRef.current;
       if (!container) return;
-      const focusables = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      const first = focusables[0] ?? container;
-      first.focus();
+      const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+        (el) => el.offsetParent !== null || el.getClientRects().length > 0,
+      );
+      // Opening a form should put the caret in its first field, not on the close
+      // button; the close button is only the fallback.
+      const firstField = focusables.find((el) =>
+        ["INPUT", "SELECT", "TEXTAREA"].includes(el.tagName),
+      );
+      (firstField ?? focusables[0] ?? container).focus();
     });
 
     const onKey = (event: KeyboardEvent) => {
@@ -47,7 +63,7 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
 
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -82,7 +98,9 @@ export default function FormModal({ open, onClose, title, children, wide, xl, ma
         prev.focus();
       }
     };
-  }, [open, onClose]);
+    // Keyed on `open` only: the handler reads the latest onClose through the ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open) return null;
 
