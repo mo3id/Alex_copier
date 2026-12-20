@@ -40,7 +40,7 @@ describe("T3/T7/T8: Treasury voucher confirmation warnings & supplier statement 
     vi.clearAllMocks();
     mocks.requireAction.mockResolvedValue({ id: "u1", role: "ACCOUNTANT", companyId: "c1" });
     mocks.db.$transaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => {
-      await cb({});
+      await cb({ auditLog: { create: vi.fn(async () => ({})) } });
       return { id: "tx-new" };
     });
     mocks.postTreasuryTransaction.mockResolvedValue({ id: "tx-new" });

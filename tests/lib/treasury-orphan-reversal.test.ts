@@ -57,6 +57,12 @@ function makeTx(overrides: Record<string, unknown> = {}) {
       update: treasuryUpdate,
     },
     treasuryTransactionAudit: { create: auditCreate },
+    journalEntry: {
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
     ...overrides,
   };
   return { tx, treasuryUpdate, txUpdate, auditCreate };

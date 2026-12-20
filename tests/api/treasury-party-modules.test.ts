@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
-  const tx = {};
+  const tx = {
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+  };
   return {
     prisma: {
       $transaction: vi.fn(),
@@ -70,7 +72,7 @@ describe("treasury party module APIs", () => {
   it("scopes party options to the actor company and links contracts by customer ledger", async () => {
     mocks.requirePageAccess.mockResolvedValue({
       id: "user-1",
-      role: "ACCOUNTANT",
+      role: "COMPANY_MANAGER",
       companyId: "company-1",
     });
 

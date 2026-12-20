@@ -9,11 +9,21 @@ const mocks = vi.hoisted(() => {
       updateMany: vi.fn(),
       upsert: vi.fn(),
       create: vi.fn(),
+      delete: vi.fn(),
     },
     treasuryTransaction: {
       findFirst: vi.fn(),
       create: vi.fn(),
     },
+    account: { findFirst: vi.fn(async () => ({ id: "acc-1", code: "1001" })) },
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
+    journalEntry: {
+      create: vi.fn(async () => ({ id: "je-1" })),
+      count: vi.fn(async () => 0),
+      findMany: vi.fn(async () => []),
+      deleteMany: vi.fn(async () => ({ count: 0 })),
+    },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
     customer: { findUnique: vi.fn(), update: vi.fn() },
     customerLedger: { upsert: vi.fn() },
     customerPayment: { create: vi.fn() },
@@ -32,6 +42,7 @@ const mocks = vi.hoisted(() => {
         update: vi.fn(),
         delete: vi.fn(),
       },
+      auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
       $transaction: vi.fn(),
     },
     tx,
@@ -60,7 +71,7 @@ import { DELETE as deleteTreasury } from "@/app/api/treasury/[id]/route";
 import { postTreasuryTransaction, postTreasuryTransfer, validateTreasuryForCompany } from "@/lib/treasury";
 
 const gmUser = { id: "user-gm", role: "GENERAL_MANAGER", companyId: "company1" };
-const scopedUser = { id: "user-acc", role: "ACCOUNTANT", companyId: "company1" };
+const scopedUser = { id: "user-acc", role: "COMPANY_MANAGER", companyId: "company1" };
 
 describe("treasury company scoping, shared treasury, and deletion", () => {
   beforeEach(() => {
@@ -82,7 +93,14 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     const body = await res.json();
     expect(body).toHaveLength(2);
     expect(mocks.prisma.treasury.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { isActive: true } }),
+      expect.objectContaining({
+        where: {
+          AND: expect.arrayContaining([
+            {},
+            { isActive: true },
+          ]),
+        },
+      }),
     );
   });
 
@@ -92,15 +110,24 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
 
     await getTreasuries(new Request("http://localhost/api/treasury?companyId=company3"));
     expect(mocks.prisma.treasury.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { companyId: "company3", isActive: true } }),
+      expect.objectContaining({
+        where: {
+          AND: expect.arrayContaining([
+            { companyId: "company3" },
+            { isActive: true },
+          ]),
+        },
+      }),
     );
 
     await getTreasuries(new Request("http://localhost/api/treasury?companyId=company3&includeShared=true"));
     expect(mocks.prisma.treasury.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          OR: [{ companyId: "company3" }, { companyId: null }],
-          isActive: true,
+          AND: expect.arrayContaining([
+            { OR: [{ companyId: "company3" }, { companyId: null }] },
+            { isActive: true },
+          ]),
         },
       }),
     );
@@ -157,23 +184,23 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     );
   });
 
-  it("DELETE /api/treasury/[id] supports force=true during testing even when transactions exist", async () => {
+  it("DELETE /api/treasury/[id] refuses force=true with 409 TREASURY_HAS_LIVE_VOUCHERS when live transactions exist", async () => {
     mocks.requireAction.mockResolvedValue(gmUser);
     mocks.prisma.treasury.findUnique.mockResolvedValue({
       id: "tr-1",
       companyId: "company1",
       _count: { transactions: 3 },
     });
-    mocks.prisma.treasury.delete.mockResolvedValue({ id: "tr-1" });
 
     const res = await deleteTreasury(
       new Request("http://localhost/api/treasury/tr-1?force=true", { method: "DELETE" }),
       { params: Promise.resolve({ id: "tr-1" }) },
     );
 
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ deleted: true, deletedTransactions: 3 });
-    expect(mocks.prisma.treasury.delete).toHaveBeenCalledWith({ where: { id: "tr-1" } });
+    // Intentionally refused so live vouchers are never orphaned behind a deleted treasury.
+    expect(res.status).toBe(409);
+    expect((await res.json()).code).toBe("TREASURY_HAS_LIVE_VOUCHERS");
+    expect(mocks.prisma.treasury.delete).not.toHaveBeenCalled();
   });
 
   it("allows posting transactions and transfers against a shared (companyId=null) treasury", async () => {
@@ -245,14 +272,14 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     ).resolves.toEqual({ outTx: { id: "tx-out" }, inTx: { id: "tx-in" } });
   });
 
-  it("lets an accountant with explicit companyAccessIds see all granted companies plus shared treasuries", async () => {
-    const multiCompanyAccountant = {
+  it("lets a manager with explicit companyAccessIds see all granted companies plus shared treasuries", async () => {
+    const multiCompanyUser = {
       id: "user-hatem",
-      role: "ACCOUNTANT",
+      role: "COMPANY_MANAGER",
       companyId: "company1",
       companyAccessIds: ["company1", "company2", "company3"],
     };
-    mocks.requirePageAccess.mockResolvedValue(multiCompanyAccountant);
+    mocks.requirePageAccess.mockResolvedValue(multiCompanyUser);
     mocks.prisma.treasury.findMany.mockResolvedValue([]);
 
     const resAll = await getTreasuries(new Request("http://localhost/api/treasury"));
@@ -260,11 +287,15 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     expect(mocks.prisma.treasury.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          OR: [
-            { companyId: { in: ["company1", "company2", "company3"] } },
-            { companyId: null },
-          ],
-          isActive: true,
+          AND: expect.arrayContaining([
+            {
+              OR: [
+                { companyId: { in: ["company1", "company2", "company3"] } },
+                { companyId: null },
+              ],
+            },
+            { isActive: true },
+          ]),
         },
       }),
     );
@@ -274,13 +305,15 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     expect(mocks.prisma.treasury.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          companyId: "company3",
-          isActive: true,
+          AND: expect.arrayContaining([
+            { companyId: "company3" },
+            { isActive: true },
+          ]),
         },
       }),
     );
 
-    mocks.requireAction.mockResolvedValue(multiCompanyAccountant);
+    mocks.requireAction.mockResolvedValue(multiCompanyUser);
     mocks.prisma.company.findUnique.mockResolvedValue({ id: "company3" });
     mocks.prisma.treasury.findFirst.mockResolvedValue(null);
     mocks.tx.treasury.create.mockResolvedValue({ id: "tr-c3-new", companyId: "company3" });

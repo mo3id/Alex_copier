@@ -12,9 +12,11 @@ type Row = Record<string, any>;
 
 const mocks = vi.hoisted(() => {
   const db: Record<string, any> = {
-    treasury: { findUnique: vi.fn(), update: vi.fn() },
+    treasury: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     treasuryTransaction: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
     treasuryTransactionAudit: { create: vi.fn() },
+    journalEntry: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0), deleteMany: vi.fn(async () => ({ count: 0 })) },
+    auditLog: { create: vi.fn(async () => ({})) },
     documentSequence: { upsert: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
     payrollPeriod: { findFirst: vi.fn(async () => null) },
     $executeRaw: vi.fn(async () => 1),
@@ -58,6 +60,10 @@ describe("reversing a transfer between two treasuries", () => {
     for (const [id, row] of Object.entries(treasuries)) treasuries[id] = { ...row };
 
     db.treasury.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => treasuries[where.id] ?? null);
+    db.treasury.findMany.mockImplementation(async ({ where }: { where?: { id?: { in?: string[] } } }) => {
+      const ids = where?.id?.in ?? Object.keys(treasuries);
+      return ids.map((id) => treasuries[id]).filter(Boolean);
+    });
     db.treasury.update.mockImplementation(async ({ where, data }: { where: { id: string }; data: any }) => {
       const row = treasuries[where.id];
       if (data?.currentBalance?.increment !== undefined) row.currentBalance += data.currentBalance.increment;

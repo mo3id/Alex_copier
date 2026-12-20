@@ -215,6 +215,12 @@ describe("GET /api/treasury/party-balance", () => {
   });
 
   it("refuses cross-company requests outside UserCompanyAccess", async () => {
+    mocks.requirePageAccess.mockResolvedValueOnce({
+      id: "u1",
+      role: "COMPANY_MANAGER",
+      companyId: "c1",
+      companyAccessIds: ["c1", "c2"],
+    });
     const res = await GET(
       new Request(
         "http://localhost/api/treasury/party-balance?companyId=c9&partyType=CUSTOMER&partyId=cust-1",

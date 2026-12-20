@@ -33,7 +33,7 @@ describe("history-aware treasury delete", () => {
   });
 
   it("gives exactly one atomic delete enough time for a historical ledger", async () => {
-    const tx = { id: "transaction" };
+    const tx = { id: "transaction", auditLog: { create: vi.fn(async () => ({})) } };
     mocks.db.$transaction.mockImplementationOnce((run) => run(tx));
     mocks.deleteVoucher.mockResolvedValueOnce({ id: "example", isDeleted: true });
     const response = await callDelete();

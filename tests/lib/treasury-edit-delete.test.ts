@@ -18,6 +18,7 @@ function createMockTx() {
     },
     treasury: {
       findUnique: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
     },
     treasuryTransactionAudit: {
@@ -37,6 +38,12 @@ function createMockTx() {
     loanInstallment: { count: vi.fn().mockResolvedValue(0) },
     contract: { update: vi.fn(), findUnique: vi.fn() },
     payrollPeriod: { findFirst: vi.fn().mockResolvedValue(null) },
+    journalEntry: {
+      findMany: vi.fn().mockResolvedValue([]),
+      count: vi.fn().mockResolvedValue(0),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
   };
   return tx;
 }
