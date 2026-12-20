@@ -175,6 +175,24 @@ async function POST__raw(request: Request) {
             ],
       });
 
+      // A settlement created here is verified on the spot, so the customer side
+      // has to move with it — the same way it does when an «أولي» settlement is
+      // verified later. Without this, verifying moved the money and un-verifying
+      // moved the customer, so cancelling pushed their debt up by the full
+      // amount for money that had never been taken off it.
+      if (created.customerId) {
+        const effect = direction === "SUBTRACTION" ? amount : -amount;
+        await tx.customer.update({
+          where: { id: created.customerId },
+          data: { remainingDebt: { increment: effect } },
+        });
+        await tx.customerLedger.upsert({
+          where: { customerId_companyId: { customerId: created.customerId, companyId: body.companyId } },
+          update: { balance: { increment: effect } },
+          create: { customerId: created.customerId, companyId: body.companyId, balance: effect },
+        });
+      }
+
       const after = await tx.settlement.update({
         where: { id: created.id },
         data: { treasuryId },
