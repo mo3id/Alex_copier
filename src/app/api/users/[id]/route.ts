@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { isGroupLevelRole } from "@/lib/company-scope";
-import { ROLES } from "@/lib/permissions";
+import { ROLES, isGroupLevelAdminRole } from "@/lib/permissions";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
 async function DELETE__raw(
@@ -184,10 +184,10 @@ async function PUT__raw(
       return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
     }
 
-    // Same rule as create: a company manager or accountant only touches their
-    // own company's accounts, and only a general manager hands out a general
-    // manager or company manager role.
-    const actorIsGeneralManager = admin.role === "GENERAL_MANAGER";
+    // Same rule as create: the general manager and the accountant both run the
+    // whole book, so either may edit a user in any company and hand out any
+    // role. Every other role touches its own company's accounts only.
+    const actorIsGeneralManager = isGroupLevelAdminRole(admin.role);
     if (!actorIsGeneralManager) {
       if (!admin.companyId || target.companyId !== admin.companyId) {
         return NextResponse.json(

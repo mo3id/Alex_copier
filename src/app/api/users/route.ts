@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { companyScopeFilter, isGroupLevelRole, type CompanyScopedActor } from "@/lib/company-scope";
-import { ROLES } from "@/lib/permissions";
+import { ROLES, isGroupLevelAdminRole } from "@/lib/permissions";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
 async function GET__raw() {
@@ -122,11 +122,12 @@ async function POST__raw(request: Request) {
       );
     }
 
-    // A company manager or an accountant manages their own company's accounts
-    // only, and may not hand out a general-manager or company-manager role.
-    // Before this, a company manager could create a user inside another company
-    // and promote it to general manager.
-    const actorIsGeneralManager = admin.role === "GENERAL_MANAGER";
+    // The general manager and the accountant both run the whole book: either may
+    // place a user inside any company and hand out any role. Every other role
+    // manages its own company's accounts only and may not hand out a general
+    // manager or company manager role. Before this, a company manager could
+    // create a user inside another company and promote it to general manager.
+    const actorIsGeneralManager = isGroupLevelAdminRole(admin.role);
     const assignedRoleKey = customRole ? customRole.key : (role as string);
     if (!actorIsGeneralManager) {
       if (companyId && admin.companyId && companyId !== admin.companyId) {

@@ -91,6 +91,21 @@ export function isIrreducibleRole(role: string | null | undefined): boolean {
   return !!role && (IRREDUCIBLE_ROLES as string[]).includes(role);
 }
 
+/**
+ * Roles that run the whole book rather than one company: the general manager and
+ * the accountant. The owner's rule is that the two differ in nothing — the
+ * accountant creates users in any company and may hand out the top roles, while
+ * every other role stays inside its own company.
+ */
+export const GROUP_LEVEL_ADMIN_ROLES: Role[] = [
+  "GENERAL_MANAGER",
+  "ACCOUNTANT",
+];
+
+export function isGroupLevelAdminRole(role: string | null | undefined): boolean {
+  return !!role && (GROUP_LEVEL_ADMIN_ROLES as string[]).includes(role);
+}
+
 /** Roles allowed to read/edit roles, permissions, and user accounts. */
 export const ROLES_ADMIN_ROLES: Role[] = [
   "GENERAL_MANAGER",

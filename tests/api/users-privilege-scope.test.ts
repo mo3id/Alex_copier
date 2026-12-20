@@ -124,3 +124,73 @@ describe("user create and edit are scoped to the actor", () => {
     expect(body.code).toBe("ROLE_ASSIGN_FORBIDDEN");
   });
 });
+
+/**
+ * The owner's rule: the accountant runs the whole book exactly like the general
+ * manager, so both may place a user inside any company and hand out the top
+ * roles. Every other role stays where the tests above put it.
+ */
+describe("the accountant has the general manager's reach", () => {
+  const accountant = { id: "acc1", role: "ACCOUNTANT", companyId: null };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireSuperAdmin.mockResolvedValue(accountant);
+    mocks.db.user.findUnique.mockResolvedValue(null);
+    mocks.db.company.findUnique.mockResolvedValue({ id: "company1" });
+    mocks.db.role.findMany.mockResolvedValue([{ name: "موظف" }]);
+  });
+
+  it("creates a user inside a specific company", async () => {
+    const res = await create({
+      name: "تيست موظف",
+      phone: "01000000912",
+      password: "secret1",
+      role: "EMPLOYEE",
+      companyId: "company1",
+    });
+
+    expect(res.status).toBe(201);
+    const created = mocks.db.$transaction.mock.calls.at(-1)?.[0];
+    expect(created).toBeTypeOf("function");
+  });
+
+  it("creates a user with the company manager role", async () => {
+    const res = await create({
+      name: "تيست مدير شركة",
+      phone: "01000000913",
+      password: "secret1",
+      role: "COMPANY_MANAGER",
+      companyId: "company1",
+    });
+
+    expect(res.status).toBe(201);
+  });
+
+  it("edits a user who belongs to another company", async () => {
+    mocks.db.user.findUnique.mockResolvedValue({ id: "u9", role: "SALES_EMPLOYEE", companyId: "company2", isActive: true });
+    mocks.db.user.update.mockResolvedValue({ id: "u9", name: "y", role: "SALES_EMPLOYEE", companyId: "company2", isActive: true });
+
+    const res = await edit({ name: "y" });
+
+    // The scope guard no longer refuses the accountant; whatever the edit does
+    // after it is not this test's subject.
+    expect(res.status).not.toBe(403);
+    expect((await res.json()).code).not.toBe("COMPANY_SCOPE_FORBIDDEN");
+  });
+
+  it("still refuses the sales employee the same create", async () => {
+    mocks.requireSuperAdmin.mockResolvedValue({ id: "s1", role: "SALES_EMPLOYEE", companyId: "company1" });
+
+    const res = await create({
+      name: "x",
+      phone: "01000000914",
+      password: "secret1",
+      role: "EMPLOYEE",
+      companyId: "company2",
+    });
+
+    // A role outside the admin set never reaches this route at all.
+    expect([401, 403]).toContain(res.status);
+  });
+});
