@@ -5,10 +5,7 @@ import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatNumberAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
-<<<<<<< HEAD
 import { useI18n, type TFn } from "@/i18n/context";
-=======
->>>>>>> md/main
 
 interface AccountRow {
   id: string;

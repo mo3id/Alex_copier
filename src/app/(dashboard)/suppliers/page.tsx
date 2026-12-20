@@ -303,17 +303,10 @@ export default function SuppliersPage() {
     const record = suppliers.find((row) => row.id === id);
     const recordLabel = record?.name ? ` «${record.name}»` : "";
     if (!(await confirmAction({
-<<<<<<< HEAD
       title: dir === "rtl" ? t("ui.confirmDeletingTheSupplierP1", { p1: recordLabel }) : `Confirm supplier deletion${recordLabel}`,
       message:
         dir === "rtl"
           ? t("ui.supplierP1WillBeDeleted", { p1: recordLabel })
-=======
-      title: dir === "rtl" ? `تأكيد حذف المورد${recordLabel}` : `Confirm supplier deletion${recordLabel}`,
-      message:
-        dir === "rtl"
-          ? `سيتم حذف المورد${recordLabel} نهائياً مع رصيده وحركاته المرتبطة. الإجراء لا يمكن الرجوع فيه.`
->>>>>>> md/main
           : `Supplier${recordLabel} will be deleted permanently with its balance and linked records. This cannot be undone.`,
     }))) return;
     const res = await fetch(`/api/suppliers/${id}`, { method: "DELETE" });

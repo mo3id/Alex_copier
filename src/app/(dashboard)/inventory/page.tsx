@@ -43,7 +43,6 @@ interface StockMovementForm {
   notes: string;
 }
 
-<<<<<<< HEAD
 const MOVEMENT_LABELS = (t: TFn): Record<string, string> => ({
   OPENING_IN: t("ui.openingBalance_2"),
   PURCHASE_IN: t("ui.purchase"),
@@ -57,21 +56,6 @@ const MOVEMENT_LABELS = (t: TFn): Record<string, string> => ({
   ADJUSTMENT: t("ui.outAdjustmentShortage"),
   ADJUSTMENT_IN: t("ui.inAdjustmentSurplus"),
 });
-=======
-const MOVEMENT_LABELS: Record<string, string> = {
-  OPENING_IN: "رصيد افتتاحي",
-  PURCHASE_IN: "وارد شراء",
-  INTER_COMPANY_IN: "وارد بين الشركات",
-  INTER_COMPANY_OUT: "صادر بين الشركات",
-  SALE_OUT: "صادر مبيعات",
-  ENGINEER_CUSTODY_OUT: "عهدة مهندس (صادر)",
-  ENGINEER_RETURN: "مرتجع مهندس",
-  CONSUMED: "مستهلك",
-  SCRAP: "مهمل",
-  ADJUSTMENT: "تسوية صادر (نقص)",
-  ADJUSTMENT_IN: "تسوية وارد (زيادة)",
-};
->>>>>>> md/main
 
 export default function InventoryPage() {
   const { t, dir } = useI18n();

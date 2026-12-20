@@ -451,7 +451,6 @@ export default function FinancePage() {
     // Name the record: the dialog has to say which expense is going.
     const record = expenses.find((row) => row.id === id);
     const recordLabel = record
-<<<<<<< HEAD
       ? t("ui.p1ForP2", { p1: record.description || (typeof record.category === "string" ? record.category : ""), p2: formatNumberAr(record.amount) })
       : "";
     const confirmed = await confirmAction({
@@ -459,15 +458,6 @@ export default function FinancePage() {
       message:
         dir === "rtl"
           ? t("ui.expenseP1WillBeDeleted", { p1: recordLabel })
-=======
-      ? ` «${record.description || (typeof record.category === "string" ? record.category : "")}» بمبلغ ${formatNumberAr(record.amount)}`
-      : "";
-    const confirmed = await confirmAction({
-      title: dir === "rtl" ? `تأكيد حذف المصروف${recordLabel}` : `Confirm expense deletion${recordLabel}`,
-      message:
-        dir === "rtl"
-          ? `سيتم حذف المصروف${recordLabel} نهائياً، وعكس سند الخزينة المرتبط به تلقائياً، وتحديث رصيد الخزينة.`
->>>>>>> md/main
           : `Expense${recordLabel} will be deleted; its linked treasury voucher will be reversed and the treasury balance updated.`,
       confirmLabel: t("common.delete"),
     });

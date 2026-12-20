@@ -176,11 +176,7 @@ export async function buildCustomerStatement(
         type: "CASH_RECEIPT",
         date: o.createdAt.toISOString(),
         ref: displayOrderReference(o.id, "SO"),
-<<<<<<< HEAD
         description: isEn ? "Cash collected with the invoice" : "تحصيل نقدي مع الفاتورة",
-=======
-        description: "تحصيل نقدي مع الفاتورة",
->>>>>>> md/main
         debit: 0,
         credit: o.total,
         amount: -o.total,
