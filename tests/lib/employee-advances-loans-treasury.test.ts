@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
   const tx = {
+    // The posting path writes and re-writes the voucher's journal entry inside
+    // the same transaction, so these delegates have to exist on the mock.
+    account: { findFirst: vi.fn(), findUnique: vi.fn() },
+    company: { findUnique: vi.fn() },
     treasury: { findUnique: vi.fn(), findFirst: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     treasuryTransaction: {
       findFirst: vi.fn(),
@@ -49,7 +53,9 @@ const mocks = vi.hoisted(() => {
     payrollRun: { create: vi.fn(), update: vi.fn(), findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     payrollItem: { create: vi.fn(), deleteMany: vi.fn() },
     payrollItemComponent: { createMany: vi.fn(), deleteMany: vi.fn() },
-    journalEntry: { create: vi.fn() },
+    journalEntry: { create: vi.fn(), count: vi.fn(), findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
+    auditLog: { create: vi.fn() },
+    journalEntryItem: { create: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn() },
     approvalLog: { create: vi.fn() },
     expense: { deleteMany: vi.fn() },
     supplierPayment: { deleteMany: vi.fn() },
@@ -170,6 +176,10 @@ const TREASURY = {
 describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Every voucher resolves its treasury account, falling back to the
+    // company's cash account (1001); the journal row needs an id.
+    vi.mocked(mocks.tx.account.findFirst).mockResolvedValue({ id: "acc-cash", code: "1001", name: "الصندوق" });
+    vi.mocked(mocks.tx.journalEntry.create).mockImplementation(async (args: { data: object }) => ({ id: "je-1", ...args.data }));
     mocks.getCompanyHrSettings.mockResolvedValue({
       companyId: COMPANY,
       standardWorkingDays: 30,
