@@ -63,6 +63,10 @@ describe("a supplier payment records the treasury it left", () => {
     expect(modal).toContain('t("ui.chooseTheTreasuryToPayFrom")');
     expect(modal).toMatch(/\/api\/treasury\?includeShared=true/);
   });
+  it("scopes the treasury list to the supplier's own company", () => {
+    expect(modal).toMatch(/const effectiveCompanyId = companyId \|\| supplier\?\.companyId \|\| ""/);
+    expect(modal).toMatch(/tr\.companyId === effectiveCompanyId \|\| tr\.companyId === null/);
+  });
   it("sends the chosen treasury with the payment", () => {
     const sends = modal.match(/treasuryId: treasuryId \|\| undefined/g) ?? [];
     expect(sends.length).toBe(2); // first attempt + overdraft retry

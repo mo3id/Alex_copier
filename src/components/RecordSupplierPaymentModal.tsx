@@ -109,13 +109,20 @@ export default function RecordSupplierPaymentModal({
     };
   }, [open, supplier]);
 
+  // An empty company picker means "the supplier's own company", and the money
+  // must come out of that company's treasury — not the first default treasury in
+  // the list, which may belong to another company entirely.
+  const effectiveCompanyId = companyId || supplier?.companyId || "";
+
   useEffect(() => {
     if (!open) return;
-    const usable = treasuries.filter((tr) => !companyId || tr.companyId === companyId || tr.companyId === null);
+    const usable = treasuries.filter(
+      (tr) => !effectiveCompanyId || tr.companyId === effectiveCompanyId || tr.companyId === null,
+    );
     if (usable.some((tr) => tr.id === treasuryId)) return;
     const fallback = usable.find((tr) => tr.isDefault) ?? usable[0];
     setTreasuryId(fallback?.id ?? "");
-  }, [open, companyId, treasuries, treasuryId]);
+  }, [open, effectiveCompanyId, treasuries, treasuryId]);
 
   if (!open || !supplier) return null;
 
@@ -382,7 +389,10 @@ export default function RecordSupplierPaymentModal({
           >
             <option value="">{t("ui.chooseTheTreasury")}</option>
             {treasuries
-              .filter((tr) => !companyId || tr.companyId === companyId || tr.companyId === null)
+              .filter(
+                (tr) =>
+                  !effectiveCompanyId || tr.companyId === effectiveCompanyId || tr.companyId === null,
+              )
               .map((tr) => (
                 <option key={tr.id} value={tr.id}>
                   {tr.name}
