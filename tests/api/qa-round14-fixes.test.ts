@@ -55,13 +55,15 @@ describe("QA Round 14 fixes", () => {
     expect(rows[0].returns).toBe(100);
   });
 
-  it("Bug 21 (71): pickDefaultCompanyId skips test companies when real companies exist", () => {
+  it("Bug 21 (71): pickDefaultCompanyId requires explicit selection when multiple companies exist and defaults only for single-company scope", () => {
     const companies = [
       { id: "test1", name: "شركة تيست ٢" },
       { id: "test2", name: "شركة مؤمن تيست كيو إيه" },
       { id: "real1", name: "شركة القطاعي" },
     ];
-    expect(pickDefaultCompanyId(companies)).toBe("real1");
+    // By design in src/lib/default-company.ts: returns "" when >1 company so user picks explicitly.
+    expect(pickDefaultCompanyId(companies)).toBe("");
+    expect(pickDefaultCompanyId([{ id: "real1", name: "شركة القطاعي" }])).toBe("real1");
     expect(pickDefaultCompanyId(companies, "test1")).toBe("test1");
   });
 

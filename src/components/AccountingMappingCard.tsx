@@ -80,7 +80,7 @@ export default function AccountingMappingCard({ companies }: { companies: { id: 
         <select
           value={companyId}
           onChange={(e) => setCompanyId(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+          className="min-w-[180px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
         >
           {companies.map((c) => (
             <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>

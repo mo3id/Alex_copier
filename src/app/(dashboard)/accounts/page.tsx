@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatNumberAr } from "@/lib/format-number";
@@ -195,12 +196,12 @@ export default function AccountsPage() {
               {t("ui.createTheStandardAccounts")}
             </button>
             )}
-            <a
+            <Link
               href="/accounts/opening-balances"
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               {t("ui.openingBalances")}
-            </a>
+            </Link>
             {missingStandard && (
               <span className="text-xs text-amber-700">{t("ui.thisCompanyHasNoAccounts")}</span>
             )}
@@ -208,19 +209,19 @@ export default function AccountsPage() {
 
           <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[120px_1fr_160px_auto]">
             <input
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               placeholder={t("ui.code")}
               value={newCode}
               onChange={(event) => setNewCode(event.target.value)}
             />
             <input
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               placeholder={t("ui.accountName")}
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
             />
             <select
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
               value={newType}
               onChange={(event) => setNewType(event.target.value)}
             >

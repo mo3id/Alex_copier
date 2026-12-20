@@ -491,7 +491,7 @@ export default function WarehousesPage() {
             aria-label={t("ui.warehouseStatus")}
             value={archiveFilter}
             onChange={(e) => { setArchiveFilter(e.target.value as "active" | "archived" | "all"); setPage(1); }}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-slate-700"
+            className="min-w-[140px] rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-slate-700"
           >
             <option value="active">{t("ui.active_2")}</option>
             <option value="archived">{t("ui.archived_2")}</option>

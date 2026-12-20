@@ -55,10 +55,17 @@ describe("T6/T9/T10/T11: Bug report fixes verification", () => {
   });
 
   it("T9 (BUG-09): payrollStatusLabel keeps payroll statuses distinct and consistent across screen and print", () => {
-    expect(payrollStatusLabel("DRAFT")).toBe("مسودة");
-    expect(payrollStatusLabel("CALCULATED")).toBe("محسوب وجاهز للقفل");
-    expect(payrollStatusLabel("APPROVED")).toBe("معتمد");
-    expect(payrollStatusLabel("LOCKED")).toBe("مقفل");
+    const labels: Record<string, string> = {
+      "payrollStatus.draft": "مسودة",
+      "payrollStatus.calculated": "محسوب وجاهز للقفل",
+      "payrollStatus.approved": "معتمد",
+      "payrollStatus.locked": "مقفل",
+    };
+    const t = (key: string) => labels[key] ?? key;
+    expect(payrollStatusLabel(t, "DRAFT")).toBe("مسودة");
+    expect(payrollStatusLabel(t, "CALCULATED")).toBe("محسوب وجاهز للقفل");
+    expect(payrollStatusLabel(t, "APPROVED")).toBe("معتمد");
+    expect(payrollStatusLabel(t, "LOCKED")).toBe("مقفل");
   });
 
   it("T10 (BUG-10): recomputes balanceAfter on later rows after reversing an early voucher", async () => {
@@ -105,6 +112,12 @@ describe("T6/T9/T10/T11: Bug report fixes verification", () => {
         }),
         update: vi.fn().mockResolvedValue({ currentBalance: 130 }),
       },
+      journalEntry: {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+      auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
     };
 
     await reverseTreasuryTransaction(tx as never, "tx-1", "u1", "تصحيح");

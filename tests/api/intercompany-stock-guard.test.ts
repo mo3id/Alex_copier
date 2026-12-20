@@ -31,6 +31,15 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
+vi.mock("@/lib/intercompany-treasury", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/intercompany-treasury")>();
+  return {
+    ...actual,
+    postInterCompanyCustomerCash: async () => undefined,
+    postInterCompanyTreasury: async () => undefined,
+    reverseInterCompanyTreasury: async () => undefined,
+  };
+});
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
   requirePageAccess: mocks.requirePageAccess,
@@ -73,6 +82,14 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     });
     mocks.db.returnTransaction.findMany.mockResolvedValue([]);
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc" });
+    mocks.db.journalEntry = {
+      count: vi.fn().mockResolvedValue(0),
+      create: vi.fn().mockResolvedValue({ id: "je-1" }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      findMany: vi.fn().mockResolvedValue([]),
+    } as any;
+    mocks.db.auditLog = { create: vi.fn().mockResolvedValue({ id: "audit-1" }) } as any;
+    mocks.db.customerPayment.findMany.mockResolvedValue([]);
     // The source-side deduction reads balances in bulk; this file's guard being
     // tested is the TARGET side, so the source is stocked by default.
     mocks.db.product.findMany.mockResolvedValue([{ id: "p1", name: "صنف 1" }]);
@@ -164,6 +181,14 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     mocks.db.customerPayment.findMany.mockResolvedValue([]);
     mocks.db.customerPayment.deleteMany.mockResolvedValue({});
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc" });
+    mocks.db.journalEntry = {
+      count: vi.fn().mockResolvedValue(0),
+      create: vi.fn().mockResolvedValue({ id: "je-1" }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      findMany: vi.fn().mockResolvedValue([]),
+    } as any;
+    mocks.db.auditLog = { create: vi.fn().mockResolvedValue({ id: "audit-1" }) } as any;
+    mocks.db.customerPayment.findMany.mockResolvedValue([]);
 
     const res = await PUT(
       jsonReq("http://localhost/api/sales/intercompany/o1", "PUT", baseBody),
@@ -212,6 +237,14 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     mocks.db.customerPayment.findMany.mockResolvedValue([]);
     mocks.db.customerPayment.deleteMany.mockResolvedValue({});
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc" });
+    mocks.db.journalEntry = {
+      count: vi.fn().mockResolvedValue(0),
+      create: vi.fn().mockResolvedValue({ id: "je-1" }),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      findMany: vi.fn().mockResolvedValue([]),
+    } as any;
+    mocks.db.auditLog = { create: vi.fn().mockResolvedValue({ id: "audit-1" }) } as any;
+    mocks.db.customerPayment.findMany.mockResolvedValue([]);
 
     const res = await PUT(
       jsonReq("http://localhost/api/sales/intercompany/o1", "PUT", baseBody),

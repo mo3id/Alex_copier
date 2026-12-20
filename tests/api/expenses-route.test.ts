@@ -127,7 +127,7 @@ describe("GET /api/expenses", () => {
   it("returns expenses with payer and company for authenticated users", async () => {
     mocks.requireAuth.mockResolvedValue(gm);
     mocks.prisma.expense.findMany.mockResolvedValue([createdExpense]);
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/expenses"));
     expect(res.status).toBe(200);
     expect((await res.json())[0].payer.name).toBe("مدير");
     expect(mocks.prisma.expense.findMany.mock.calls[0][0].orderBy).toBeDefined();

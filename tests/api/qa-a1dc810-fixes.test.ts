@@ -74,6 +74,7 @@ describe("QA a1dc810 fixes", () => {
         supplierId: "sup_1",
         status: "DRAFT",
         paymentMethod: "CASH",
+        orderDate: "2026-10-03",
         items: [{ productId: "p1", quantity: 1, unitPrice: 100 }],
       }),
     });
@@ -94,6 +95,7 @@ describe("QA a1dc810 fixes", () => {
           productId: "p_1",
           quantity: 3,
           movementType: "ADJUSTMENT",
+          notes: "تسوية اختبار",
         }),
       }),
     );
@@ -110,6 +112,7 @@ describe("QA a1dc810 fixes", () => {
           productId: "p_1",
           quantity: 5,
           movementType: "ADJUSTMENT",
+          notes: "تسوية اختبار",
         }),
       }),
     );

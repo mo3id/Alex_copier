@@ -125,7 +125,7 @@ export default function ReportsPage() {
             id="reports-company"
             value={companyId}
             onChange={(e) => setCompanyId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+            className="min-w-[180px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
           >
             <option value="">{t("reports.allCompanies")}</option>
             {companies.map((company) => (

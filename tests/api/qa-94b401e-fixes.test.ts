@@ -86,12 +86,16 @@ describe("QA 94b401e fixes", () => {
     prismaMock.warehouse.findMany.mockResolvedValue([]);
     await getWarehouses(new Request("http://localhost/api/warehouses"));
     expect(prismaMock.warehouse.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { isActive: true } }),
+      expect.objectContaining({
+        where: { company: { archivedAt: null }, isActive: true },
+      }),
     );
 
     await getWarehouses(new Request("http://localhost/api/warehouses?includeInactive=true"));
     expect(prismaMock.warehouse.findMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ where: undefined }),
+      expect.objectContaining({
+        where: { company: { archivedAt: null } },
+      }),
     );
   });
 

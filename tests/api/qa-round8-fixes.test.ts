@@ -102,6 +102,12 @@ describe("QA Round 8 fixes", () => {
   });
 
   it("M4: GET /api/hr/leaves includes employees across all granted UserCompanyAccess companies", async () => {
+    mocks.actor.mockResolvedValueOnce({
+      id: "user_1",
+      role: "COMPANY_MANAGER",
+      companyId: "c1",
+      companyAccessIds: ["c1", "c2"],
+    });
     mocks.db.leaveRequest.findMany.mockResolvedValue([]);
     const res = await getLeaves(new Request("http://localhost/api/hr/leaves"));
     expect(res.status).toBe(200);
@@ -117,16 +123,16 @@ describe("QA Round 8 fixes", () => {
   it("T1: POST /api/contracts forwards selected treasuryId to postTreasuryTransaction", async () => {
     mocks.db.customer.findUnique.mockResolvedValue({ id: "cust_1" });
     mocks.db.contract.findFirst.mockResolvedValue({ contractNumber: "CTR-2026-0001" });
-    mocks.db.contract.create.mockResolvedValue({ id: "ctr_1", contractType: "MAINTENANCE" });
+    mocks.db.contract.create.mockResolvedValue({ id: "ctr_1", contractType: "MAINTENANCE_ONLY" });
 
     const res = await createContract(
-      new Request("http://localhost/api/contracts", {
+      new Request("http://api/contracts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyId: "c1",
           customerId: "cust_1",
-          contractType: "MAINTENANCE",
+          contractType: "MAINTENANCE_ONLY",
           billingCycle: "MONTHLY",
           startDate: "2026-01-01",
           endDate: "2027-01-01",

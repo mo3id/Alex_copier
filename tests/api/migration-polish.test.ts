@@ -3,7 +3,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const mocks = vi.hoisted(() => ({
   prisma: {
     engineer: { findMany: vi.fn() },
-    machine: { update: vi.fn() },
+    machine: {
+      findUnique: vi.fn(async () => ({ id: "m1", companyId: "c1" })),
+      update: vi.fn(),
+    },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    $transaction: vi.fn(),
   },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
@@ -29,6 +34,7 @@ describe("engineers assigned customers count", () => {
     vi.clearAllMocks();
     mocks.requireAuth.mockResolvedValue(manager);
     mocks.requirePageAccess.mockResolvedValue(manager);
+    mocks.prisma.$transaction.mockImplementation(async (cb: (tx: typeof mocks.prisma) => Promise<unknown>) => cb(mocks.prisma));
   });
 
   it("maps the customers count without leaking relations", async () => {
@@ -49,6 +55,7 @@ describe("machines delivery counters", () => {
     vi.clearAllMocks();
     mocks.requireAuth.mockResolvedValue(manager);
     mocks.requirePageAccess.mockResolvedValue(manager);
+    mocks.prisma.$transaction.mockImplementation(async (cb: (tx: typeof mocks.prisma) => Promise<unknown>) => cb(mocks.prisma));
   });
 
   it("PUT coerces delivery counters to numbers", async () => {

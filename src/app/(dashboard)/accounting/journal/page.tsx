@@ -89,7 +89,7 @@ export default function JournalPage() {
           <select
             value={companyId}
             onChange={(e) => { setCompanyId(e.target.value); setPage(1); }}
-            className="border rounded-lg p-2 text-sm"
+            className="min-w-[180px] border rounded-lg p-2 text-sm"
           >
             {companies.map((c) => (
               <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>

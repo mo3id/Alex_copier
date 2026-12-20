@@ -94,7 +94,6 @@ async function relatedCompanyId(
  * the handler. Every Prisma failure is reported here instead, so the error page
  * shows what actually broke whatever the route does with the error.
  */
-let reportingFailure = false;
 
 /**
  * Record what failed, and nothing else. Writing the report here made every

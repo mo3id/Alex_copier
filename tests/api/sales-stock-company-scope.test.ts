@@ -23,12 +23,22 @@ const mocks = vi.hoisted(() => {
       update: vi.fn(),
     },
     returnTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+    journalEntry: { count: vi.fn().mockResolvedValue(0) },
+    auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
     $transaction: vi.fn(),
   };
   return { db, requireAuth: vi.fn(), requirePageAccess: vi.fn() };
 });
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
+vi.mock("@/lib/accounting/journal", () => ({
+  postJournalEntry: async () => undefined,
+  resolveAccountId: async () => "acc-1",
+  AccountingError: class extends Error {},
+}));
+vi.mock("@/lib/sales-treasury", () => ({
+  postSaleReceiptToTreasury: async () => undefined,
+}));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
   requirePageAccess: mocks.requirePageAccess,

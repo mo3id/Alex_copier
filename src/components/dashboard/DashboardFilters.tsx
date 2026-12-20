@@ -50,7 +50,7 @@ export default function DashboardFilters({
           value={period}
           onChange={(event) => onPeriodChange(event.target.value as PeriodKey)}
           aria-label={labels.filters.period}
-          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 shadow-sm focus:border-blue-500 focus:outline-none"
+          className="min-w-[140px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 shadow-sm focus:border-blue-500 focus:outline-none"
         >
           {PERIODS.map((key) => (
             <option key={key} value={key}>

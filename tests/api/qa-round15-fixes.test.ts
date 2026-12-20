@@ -63,6 +63,7 @@ describe("QA Round 15 fixes", () => {
           serialNumber: true,
           model: true,
           currentStatus: true,
+          currentOwnerId: true,
         },
         where: expect.objectContaining({
           AND: expect.arrayContaining([
