@@ -33,6 +33,11 @@ export const ROUTE_RULES: RouteRule[] = [
   { prefix: "/workshop-daily", page: "workshopDaily" },
   { prefix: "/workshop", page: "workshop" },
   { prefix: "/expenses", page: "finance" },
+  // The ledger screens read the same permission as their endpoints
+  // ("companies"). Without a rule here the middleware let every signed-in role
+  // open them and the page showed an empty table instead of a refusal.
+  { prefix: "/accounting", page: "companies" },
+  { prefix: "/accounts", page: "companies" },
   { prefix: "/treasury", page: "treasury" },
   { prefix: "/companies", page: "companies" },
   { prefix: "/settlements", page: "settlements" },

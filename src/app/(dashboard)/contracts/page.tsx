@@ -27,6 +27,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 const CONTRACT_TYPE_OPTIONS = (t: TFn) => ([
   { value: "ARCHIVE", label: t("ui.archive") },
@@ -416,6 +417,12 @@ export default function ContractsPage() {
     }
   };
 
+  // Readable by roles that may not write to it: the buttons follow the matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("contracts", "add");
+  const canEdit = canAct("contracts", "edit");
+  const canDelete = canAct("contracts", "delete");
+
   const handleDelete = async (id: string) => {
     const contract = contracts.find((item) => item.id === id);
     if (!(await confirmAction({ title: `${t("common.delete")}: ${contract?.contractNumber || id}`, message: t("common.deleteConfirm") }))) return;
@@ -516,9 +523,11 @@ export default function ContractsPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("contracts.title")}</h1>
         </div>
+        {canAdd && (
         <button onClick={() => { void refresh(); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
           <Plus size={16} />{t("contracts.addContract")}
         </button>
+        )}
       </div>
 
       <StatsCards
@@ -797,14 +806,14 @@ export default function ContractsPage() {
                         <button onClick={() => openView(c)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
                           <Eye size={14} />{t("common.view")}
                         </button>
-                        <button onClick={() => openEdit(c)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
+                        {canEdit && <button onClick={() => openEdit(c)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
                           <Pencil size={14} />{t("common.edit")}
-                        </button>
+                        </button>}
                         <PrintMenu type="contract" id={c.id} />
-                        <button onClick={() => handleStatusToggle(c.id, c.status)} className={`text-xs hover:underline ${c.status === "ACTIVE" ? "text-red-600" : "text-green-600"}`}>
+                        {canEdit && <button onClick={() => handleStatusToggle(c.id, c.status)} className={`text-xs hover:underline ${c.status === "ACTIVE" ? "text-red-600" : "text-green-600"}`}>
                           {c.status === "ACTIVE" ? t("contracts.terminate") : t("contracts.activate")}
-                        </button>
-                        <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(c.id)} tone="danger" />
+                        </button>}
+                        {canDelete && <RowAction label={t("common.delete")} icon={<Trash2 size={14} />} onClick={() => handleDelete(c.id)} tone="danger" />}
                       </div>
                     </td>
                   </tr>

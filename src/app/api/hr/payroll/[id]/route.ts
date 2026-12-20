@@ -129,7 +129,7 @@ async function GET__raw(
     return NextResponse.json({ ...run, Items: itemsWithRemaining });
   } catch (error) {
     console.error("GET /api/hr/payroll/[id] error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to fetch payroll run details") }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تحميل تفاصيل كشف الرواتب. أعد المحاولة.") }, { status: 500 });
   }
 }
 

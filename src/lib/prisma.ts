@@ -2,6 +2,7 @@ import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { currentAuditActor, currentAuditTx, isExplicitlyAudited } from "@/lib/audit-context";
 import { shortCacheClear } from "@/lib/short-cache";
+import { captureDbFailure } from "@/lib/error-capture";
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
@@ -82,10 +83,36 @@ async function relatedCompanyId(
   return null;
 }
 
-const audited = baseClient().$extends({
-  query: {
-    $allModels: {
-      async $allOperations(this: unknown, { model, operation, args, query }) {
+/**
+ * A failed database call inside a route that catches its own errors never
+ * reached /error-reports: the shared wrapper only sees errors that bubble past
+ * the handler. Every Prisma failure is reported here instead, so the error page
+ * shows what actually broke whatever the route does with the error.
+ */
+let reportingFailure = false;
+
+/**
+ * Record what failed, and nothing else. Writing the report here made every
+ * handled refusal look like a broken server, because the database layer runs
+ * before the route decides how to answer. The API boundary reads this capture
+ * only when the request really fails.
+ */
+function captureFailure(model: string | undefined, operation: string, error: unknown): void {
+  const code = (error as { code?: unknown })?.code;
+  const name = (error as { name?: unknown })?.name;
+  const message = error instanceof Error ? error.message : String(error);
+  captureDbFailure({
+    path: `prisma.${model || "unknown"}.${operation}`,
+    code: typeof code === "string" && code.trim() ? code.trim() : typeof name === "string" ? name : "DB_ERROR",
+    details: message.slice(0, 1900),
+  });
+}
+
+async function runOperation(
+  this: unknown,
+  { model: rawModel, operation, args, query }: { model?: string; operation: string; args: unknown; query: (a: unknown) => Promise<unknown> },
+) {
+  const model = rawModel ?? "";
         const isWrite = ["create", "createMany", "update", "updateMany", "delete", "deleteMany", "upsert"].includes(operation);
         const actor = currentAuditActor();
         if (!isWrite || AUDIT_SKIP.has(model)) return query(args);
@@ -167,6 +194,18 @@ const audited = baseClient().$extends({
           console.error("[audit] failed to write audit row", model, operation, error);
         }
         return result;
+}
+
+const audited = baseClient().$extends({
+  query: {
+    $allModels: {
+      async $allOperations(this: unknown, params: { model?: string; operation: string; args: unknown; query: (a: unknown) => Promise<unknown> }) {
+        try {
+          return await runOperation.call(this, params);
+        } catch (error) {
+          captureFailure(params.model, params.operation, error);
+          throw error;
+        }
       },
     },
   },

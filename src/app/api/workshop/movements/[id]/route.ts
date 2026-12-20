@@ -70,7 +70,7 @@ async function PATCH__raw(
     const parsed = updateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Validation failed", code: "VALIDATION_ERROR" },
+        { error: parsed.error.issues[0]?.message || "بيانات غير صحيحة", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }

@@ -5,6 +5,7 @@ import { archivedBecauseUsedMessage, supplierUsage } from "@/lib/record-usage";
 import { requireAuth, requireAction, requirePageAccess } from "@/lib/auth-helpers";
 import { canViewCompanyReport } from "@/lib/company-scope";
 import { traceError } from "@/lib/prisma-errors";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 
 async function GET__raw(
   _request: Request,
@@ -141,9 +142,65 @@ async function PUT__raw(
       return NextResponse.json({ error: "هذا المورد يخص شركة أخرى", code: "CROSS_COMPANY" }, { status: 403 });
     }
 
+    // The edit used to hand the whole request body to Prisma, so any column of
+    // the supplier row could be written from the client — including companyId,
+    // which moved a supplier into another company without passing the scope
+    // check the create path makes. The writable fields are named here, and a
+    // field the screen does not own is refused by name instead of written.
+    const unknownField = rejectUnknownFields(body, [
+      "name",
+      "contactName",
+      "phone",
+      "email",
+      "address",
+      "taxNumber",
+      "companyId",
+    ]);
+    if (unknownField) {
+      return NextResponse.json(unknownField, { status: 400 });
+    }
+
+    const data: {
+      name?: string;
+      contactName?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      address?: string | null;
+      taxNumber?: string | null;
+      companyId?: string;
+    } = {};
+    if (body.name !== undefined) {
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      if (!name) {
+        return NextResponse.json({ error: "اسم المورد مطلوب", code: "NAME_REQUIRED", field: "name" }, { status: 400 });
+      }
+      data.name = name;
+    }
+    for (const key of ["contactName", "phone", "email", "address", "taxNumber"] as const) {
+      if (body[key] !== undefined) {
+        data[key] = typeof body[key] === "string" && body[key].trim() !== "" ? body[key].trim() : null;
+      }
+    }
+    // A company change is allowed only to a company the actor already works in,
+    // and only to one that exists — the same rule the create path applies.
+    if (body.companyId !== undefined && String(body.companyId) !== before.companyId) {
+      const targetCompanyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
+      if (!targetCompanyId) {
+        return NextResponse.json({ error: "الشركة مطلوبة", code: "VALIDATION_FAILED", field: "companyId" }, { status: 400 });
+      }
+      if (!canViewCompanyReport(actor, targetCompanyId)) {
+        return NextResponse.json({ error: "مش ممكن تحوّل المورد لشركة مش تابعة لك", code: "CROSS_COMPANY" }, { status: 403 });
+      }
+      const target = await prisma.company.findUnique({ where: { id: targetCompanyId }, select: { id: true } });
+      if (!target) {
+        return NextResponse.json({ error: "الشركة غير موجودة — اختر شركة من القائمة.", code: "COMPANY_NOT_FOUND", field: "companyId" }, { status: 400 });
+      }
+      data.companyId = targetCompanyId;
+    }
+
     const supplier = await prisma.supplier.update({
       where: { id },
-      data: body,
+      data,
       include: { company: true },
     });
 

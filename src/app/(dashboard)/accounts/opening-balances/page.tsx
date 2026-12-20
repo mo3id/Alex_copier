@@ -7,6 +7,7 @@ import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Suggestion {
   customersTotal: number;
@@ -66,6 +67,10 @@ export default function OpeningBalancesPage() {
   const toast = useToast();
 
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
+  // Reversing a posted opening entry is a write on the accounts page, so the
+  // button follows the matrix instead of showing for every reader.
+  const { canAct } = usePermissions();
+  const canReverse = canAct("companies", "edit");
   const [companyId, setCompanyId] = useState("");
   const [state, setState] = useState<OpeningState>({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
   const [loading, setLoading] = useState(false);
@@ -376,6 +381,7 @@ export default function OpeningBalancesPage() {
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-sm text-emerald-800">
           {t("openingBalances.alreadyPosted")}
           {done && <div className="mt-2 font-mono text-xs opacity-70">{done}</div>}
+          {canReverse && (
           <button
             type="button"
             onClick={reverseOpening}
@@ -384,6 +390,7 @@ export default function OpeningBalancesPage() {
           >
             {reversing ? t("common.loading") : reverseButton}
           </button>
+          )}
           <p className="mt-2 text-xs text-emerald-700">{reverseConfirm}</p>
         </div>
       ) : (

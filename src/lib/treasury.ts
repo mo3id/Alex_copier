@@ -6,6 +6,7 @@ import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage, readOverdraf
 import { writeDeleteAudit } from "./guarded-delete";
 import { auditEntryDeletion } from "@/lib/audit";
 import { syncExpenseJournal, deleteExpenseJournal } from "./expense-journal";
+import { postTreasuryVoucherJournal } from "./treasury-journal";
 import type {
   TreasuryEmployeePaymentKind,
   TreasuryPartyType,
@@ -368,6 +369,12 @@ export interface PostTreasuryTxInput {
   status?: TreasuryTxStatus;
   createdBy: string;
   skipSideEffects?: boolean;
+  /**
+   * "skip" is for callers that post their own entry for this voucher (a sale
+   * receipt, a customer or supplier payment, a payroll payout). Everything else
+   * leaves it out and the voucher posts its own entry here.
+   */
+  accounting?: "post" | "skip";
   allowNegativeOverride?: boolean;
   /** Set when the user accepted an overdraft for this payment. */
   confirmInsufficientBalance?: boolean;
@@ -997,17 +1004,23 @@ export async function postTreasuryTransaction(
     include: TREASURY_TX_INCLUDE,
   });
 
-  // An operating expense posts its own entry inside the same transaction:
-  // Dr 5002 مصاريف إدارية / Cr 1001 الصندوق. Without it the treasury moved and
-  // the ledger never saw the expense.
-  if (createdVoucher.voucherType === "PAYMENT" && (createdVoucher as { partyType?: string | null }).partyType === "EXPENSE") {
-    await syncExpenseJournal(tx, {
-      companyId: voucherEffectCompanyId(createdVoucher),
-      voucherId: createdVoucher.id,
-      date: (createdVoucher as { transactionDate?: Date | string }).transactionDate ?? createdVoucher.createdAt,
-      amount: createdVoucher.amount,
-      description: `مصروف — ${(createdVoucher as { description?: string | null }).description ?? createdVoucher.voucherNumber}`,
-    });
+  // Every voucher books itself inside the same transaction, unless the caller
+  // already posts its own entry for this document.
+  if (status === "POSTED" && input.accounting !== "skip") {
+    if ((createdVoucher as { partyType?: string | null }).partyType === "EXPENSE") {
+      // An operating expense keeps its own entry path: the expense screen and
+      // the voucher delete it through the same reference.
+      await syncExpenseJournal(tx, {
+        companyId: voucherEffectCompanyId(createdVoucher),
+        voucherId: createdVoucher.id,
+        date: (createdVoucher as { transactionDate?: Date | string }).transactionDate ?? createdVoucher.createdAt,
+        amount: createdVoucher.amount,
+        description: `مصروف — ${(createdVoucher as { description?: string | null }).description ?? createdVoucher.voucherNumber}`,
+        cashAccountId: treasury.accountId ?? null,
+      });
+    } else {
+      await postTreasuryVoucherJournal(tx, createdVoucher as never);
+    }
   }
 
   return createdVoucher;
@@ -1455,13 +1468,19 @@ async function assertTreasuryTxNotProcessed(tx: PrismaTx, txRow: { advanceId?: s
   // closed period - best effort: check PayrollPeriod LOCKED covering date
   try {
     const date = txRow.transactionDate ? new Date(txRow.transactionDate) : null;
-    if (date) {
+    // A voucher on the shared treasury carries no company, and PayrollPeriod.companyId
+    // is required: querying it with null threw a Prisma validation error, the catch
+    // below swallowed it, and the lock guard never ran on any treasury edit or delete.
+    if (date && txRow.companyId) {
       const locked = await (tx as unknown as { payrollPeriod: { findFirst: (args: unknown) => Promise<unknown> } }).payrollPeriod.findFirst({
         where: {
           companyId: txRow.companyId,
           startDate: { lte: date },
           endDate: { gte: date },
-          PayrollRuns: { some: { status: "LOCKED" } },
+          // The relation is PayrollRun (one period has many runs). It was written
+          // PayrollRuns, which Prisma rejects as an unknown argument, so the guard
+          // silently never matched and a locked period could be edited from treasury.
+          PayrollRun: { some: { status: "LOCKED" } },
         },
         select: { id: true },
       });
@@ -1470,6 +1489,25 @@ async function assertTreasuryTxNotProcessed(tx: PrismaTx, txRow: { advanceId?: s
   } catch (e: unknown) {
     if (e instanceof TreasuryError) throw e;
   }
+}
+
+/**
+ * A movement inside a payroll period that carries a locked run may not be
+ * edited or deleted, whichever screen asks. Exported so the payment editors,
+ * which reverse and repost a voucher rather than updating it in place, apply
+ * the same rule as the treasury screen itself.
+ */
+export async function assertTreasuryMovementPeriodOpen(
+  tx: PrismaTx,
+  transactionId: string,
+  action: "تعديل" | "حذف",
+) {
+  const row = await tx.treasuryTransaction.findUnique({
+    where: { id: transactionId },
+    select: { id: true, advanceId: true, loanId: true, transactionDate: true, companyId: true },
+  });
+  if (!row) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
+  await assertTreasuryTxNotProcessed(tx, row, action);
 }
 
 async function undoTreasuryTransactionEffects(tx: PrismaTx, original: { expenseId?: string | null; supplierPaymentId?: string | null; customerPaymentId?: string | null; customerId?: string | null; companyId: string | null; amount: number; voucherType: string; partyType: string; advanceId?: string | null; employeePaymentKind?: string | null; loanId?: string | null; contractId?: string | null; settlementId?: string | null; purchaseOrderId?: string | null }) {

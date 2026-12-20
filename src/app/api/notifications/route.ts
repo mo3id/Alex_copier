@@ -147,7 +147,7 @@ async function POST__raw(request: Request) {
     );
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: error.issues[0]?.message ?? "Invalid notification payload" }, { status: 400 });
+      return NextResponse.json({ error: error.issues[0]?.message ?? "بيانات الإشعار غير صحيحة" }, { status: 400 });
     }
 
     return NextResponse.json({ error: "تعذرت الإضافة. لم يتم حفظ أي بيانات.", code: "CREATE_FAILED" }, { status: 500 });

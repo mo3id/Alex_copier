@@ -5,6 +5,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
@@ -216,6 +217,29 @@ async function POST__raw(request: Request) {
     }
         const body = await request.json();
     const { currentOwnerId, companyId, ...data } = body;
+
+    // The whole body used to reach Prisma, so any column of the machine row
+    // could be written from the client. The writable fields are named here and
+    // anything else is refused by name.
+    const unknownMachineField = rejectUnknownFields(data, [
+      "serialNumber",
+      "manufacturer",
+      "model",
+      "isColor",
+      "purchaseDate",
+      "purchasePrice",
+      "salePrice",
+      "saleDate",
+      "notes",
+      "deliveryBlack",
+      "deliveryColor",
+      "isPrinter",
+      "productId",
+      "customerLocationId",
+    ]);
+    if (unknownMachineField) {
+      return NextResponse.json(unknownMachineField, { status: 400 });
+    }
 
     // The form marks the serial required, so the server has to hold the same
     // rule: a machine without a serial cannot be told apart from another one.

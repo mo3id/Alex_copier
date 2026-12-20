@@ -29,6 +29,7 @@ export async function postSaleReceiptToTreasury(
   if (!treasuryId) return null;
 
   return postTreasuryTransaction(tx, {
+    accounting: "skip",
     companyId: input.companyId,
     treasuryId,
     direction: "IN",
@@ -94,6 +95,7 @@ export async function postSaleReturnRefundToTreasury(
   if (!treasuryId) return null;
 
   return postTreasuryTransaction(tx, {
+    accounting: "skip",
     companyId: input.companyId,
     treasuryId,
     direction: "OUT",

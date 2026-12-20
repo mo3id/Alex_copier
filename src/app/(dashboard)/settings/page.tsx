@@ -10,6 +10,7 @@ import Pagination from "@/components/Pagination";
 import PrinterLoader from "@/components/PrinterLoader";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import AccountingMappingCard from "@/components/AccountingMappingCard";
 import { apiErrorMessage } from "@/lib/api-client";
 import { Plus, Pencil, Power, Eye, EyeOff, X, Trash2, Save, AlertTriangle, Users, UserCheck, Wrench, UserX, BellOff, Server, Percent, Loader2 } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
@@ -124,12 +125,6 @@ const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
-  const [resetOpen, setResetOpen] = useState(false);
-  const [resetText, setResetText] = useState("");
-  const [resetSaving, setResetSaving] = useState(false);
-  // The whole-database wipe is off in production unless the deployment opts in,
-  // so the button explains itself instead of failing with a 404.
-  const [resetEnabled, setResetEnabled] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notifEnvOverride, setNotifEnvOverride] = useState(false);
   const [notifLoading, setNotifLoading] = useState(true);
@@ -181,14 +176,6 @@ setUsersLoaded(true);
 
   useEffect(() => {
     let cancelled = false;
-    if (isGeneralManager) {
-      fetch("/api/data-reset", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!cancelled && typeof data?.enabled === "boolean") setResetEnabled(data.enabled);
-        })
-        .catch(() => {});
-    }
     fetch("/api/companies")
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
@@ -381,27 +368,6 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
     }
   };
 
-  const handleReset = async () => {
-    if (resetSaving) return;
-    if (resetText.trim().toUpperCase() !== "RESET") return;
-    setResetSaving(true);
-    try {
-      const res = await fetch("/api/dev/reset-transactions", { method: "POST" });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        setBanner({ type: "error", text: apiErrorMessage(data, t, "settings.resetData.failed") });
-        return;
-      }
-      setResetOpen(false);
-      setResetText("");
-      setBanner({ type: "success", text: t("settings.resetData.success") });
-    } catch {
-      setBanner({ type: "error", text: t("settings.resetData.failed") });
-    } finally {
-      setResetSaving(false);
-    }
-  };
-
   const handleBackgroundTasksToggle = async (next: boolean) => {
     setBackgroundTasksSaving(true);
     try {
@@ -545,8 +511,8 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             <div className="p-5 sm:p-6 border-b bg-slate-50/60">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Server size={18} /> {t("ui.backgroundTasksAndAutoRefresh")}</h2>
-                  <p className="mt-1 text-sm text-slate-600">{t("ui.turningOffAutoRefreshAnd")}</p>
+                  <h2 className="text-base font-bold text-slate-800 flex items-center gap-2"><Server size={18} /> مهام الخلفية والتحديث التلقائي</h2>
+                  <p className="mt-1 text-sm text-slate-600">إيقاف التحديث التلقائي والتحديث الدوري يقلل استهلاك السيرفر بشكل كبير. الوضع الافتراضي: متوقفة. شغّلها فقط بعد نقل السيرفر.</p>
                   {backgroundTasksEnvOverride && <p className="mt-1 text-xs text-amber-700">{t("ui.theBackgroundTasksEnabledEnvironment")}</p>}
                 </div>
                 <label className="inline-flex items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm font-medium">
@@ -563,7 +529,9 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             </div>
           </div>
 
-          <div className="bg-white rounded-xl shadow-md overflow-hidden">
+          <AccountingMappingCard companies={companies} />
+
+<div className="bg-white rounded-xl shadow-md overflow-hidden">
             <div className="p-5 sm:p-6 border-b bg-slate-50/60">
               <form onSubmit={handleVatSave} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -777,75 +745,8 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
             />
           </div>
 
-        {isGeneralManager && resetEnabled && (
-        <div className="bg-white rounded-xl shadow-md overflow-hidden">
-          <div className="p-5 sm:p-6 border-b bg-red-50/50">
-            <h2 className="text-base font-bold text-red-700 flex items-center gap-2">
-              <AlertTriangle size={18} className="shrink-0" />
-              {t("settings.resetData.title")}
-            </h2>
-            <p className="mt-1 text-sm text-gray-600 whitespace-pre-line">{t("settings.resetData.description")}</p>
-            <button
-              onClick={() => setResetOpen(true)}
-              className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
-            >
-              <Trash2 size={18} className="shrink-0" />
-              {t("settings.resetData.button")}
-            </button>
-          </div>
-        </div>
-        )}
         </div>
 
-      <FormModal
-        open={resetOpen}
-        onClose={() => { setResetOpen(false); setResetText(""); }}
-        title={t("settings.resetData.confirmTitle")}
-      >
-        <form noValidate onSubmit={(e) => { e.preventDefault(); handleReset(); }}>
-          <div className="flex items-start gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
-              <AlertTriangle size={20} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="mt-1 text-sm leading-6 text-gray-600 whitespace-pre-line">{t("settings.resetData.confirmMessage")}</p>
-            </div>
-          </div>
-
-            <div className="mt-5">
-              <label htmlFor="reset-confirm" className="mb-1 block text-sm font-medium text-red-700">
-                {t("settings.resetData.typeConfirm")}
-              </label>
-              <input
-                id="reset-confirm"
-                type="text"
-                dir="ltr"
-                autoComplete="off"
-                placeholder={t("settings.resetData.placeholder")}
-                value={resetText}
-                onChange={(e) => setResetText(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-red-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => { setResetOpen(false); setResetText(""); }}
-                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-              >
-                {t("common.cancel")}
-              </button>
-              <SubmitButton
-                loading={resetSaving}
-                label={t("settings.resetData.button")}
-                loadingLabel={t("settings.resetData.running")}
-                disabled={resetText.trim().toUpperCase() !== "RESET"}
-                className="bg-red-600 hover:bg-red-700 text-white"
-              ><Trash2 size={16} /></SubmitButton>
-            </div>
-          </form>
-      </FormModal>
 
       <FormModal
         open={modalOpen}

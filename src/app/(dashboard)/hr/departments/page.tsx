@@ -13,6 +13,7 @@ import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { dedupeJobTitles, summarizeDepartmentEmployeeCounts } from "@/lib/hr-department-summary";
 import { Building2, Plus, Briefcase, Users, Pencil, Trash2 } from "lucide-react";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Department {
   id: string;
@@ -53,6 +54,13 @@ export default function DepartmentsPage() {
   const [jobPage, setJobPage] = useState(1);
 
   const PAGE_SIZE = 10;
+
+  // The screen is readable by roles that may not write to it: adding and
+  // deleting departments and job titles follows the hrSettings matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("hrSettings", "add");
+  const canEdit = canAct("hrSettings", "edit");
+  const canDelete = canAct("hrSettings", "delete");
 
   const [showDeptModal, setShowDeptModal] = useState(false);
   const [showJobModal, setShowJobModal] = useState(false);
@@ -242,20 +250,20 @@ export default function DepartmentsPage() {
         </div>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
-          <button
+          {canAdd && <button
             onClick={() => { setFormError(""); setEditingDeptId(null); setDeptForm({ code: "", name: "", nameAr: "", companyId: "" }); setShowDeptModal(true); }}
             className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
           >
             <Plus size={18} className="shrink-0" />
             {t("hr.departments.addDept")}
-          </button>
-          <button
+          </button>}
+          {canAdd && <button
             onClick={() => { setFormError(""); setEditingJobId(null); setJobForm({ code: "", title: "", titleAr: "", departmentId: "" }); setShowJobModal(true); }}
             className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm"
           >
             <Plus size={18} className="shrink-0" />
             {t("hr.departments.addJobTitle")}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -312,7 +320,7 @@ export default function DepartmentsPage() {
                           </span>
                           {d.id !== "__no_department__" && (
                             <div className="flex items-center gap-1">
-                              <button
+                              {canEdit && <button
                                 type="button"
                                 aria-label={t("ui.editP1", { p1: d.nameAr || d.name })}
                                 onClick={() => {
@@ -324,15 +332,15 @@ export default function DepartmentsPage() {
                                 className="rounded p-1.5 text-gray-500 hover:bg-blue-50 hover:text-blue-600"
                               >
                                 <Pencil size={15} />
-                              </button>
-                              <button
+                              </button>}
+                              {canDelete && <button
                                 type="button"
                                 aria-label={t("ui.deleteP1", { p1: d.nameAr || d.name })}
                                 onClick={() => void handleDeleteDept(d)}
                                 className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
                               >
                                 <Trash2 size={15} />
-                              </button>
+                              </button>}
                             </div>
                           )}
                         </div>
@@ -385,7 +393,7 @@ export default function DepartmentsPage() {
                         <div className="flex items-center justify-between gap-2">
                           <span>{j.Department?.nameAr || j.Department?.name || t("hr.departments.general")}</span>
                           <div className="flex items-center gap-1">
-                            <button
+                            {canEdit && <button
                               type="button"
                               aria-label={t("ui.editP1", { p1: j.titleAr || j.title })}
                               onClick={() => {
@@ -402,15 +410,15 @@ export default function DepartmentsPage() {
                               className="rounded p-1.5 text-gray-500 hover:bg-blue-50 hover:text-blue-600"
                             >
                               <Pencil size={15} />
-                            </button>
-                            <button
+                            </button>}
+                            {canDelete && <button
                               type="button"
                               aria-label={t("ui.deleteP1", { p1: j.titleAr || j.title })}
                               onClick={() => void handleDeleteJob(j)}
                               className="rounded p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
                             >
                               <Trash2 size={15} />
-                            </button>
+                            </button>}
                           </div>
                         </div>
                       </td>

@@ -21,6 +21,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
+import { usePermissions } from "@/components/PermissionsProvider";
 
 interface Company {
   id: string;
@@ -93,6 +94,11 @@ export default function WarehousesPage() {
   const [companyFilter, setCompanyFilter] = useState("");
   const [archiveFilter, setArchiveFilter] = useState<"active" | "archived" | "all">("active");
   const [showForm, setShowForm] = useState(false);
+  // Readable by roles that may not write to it: the buttons follow the matrix.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("warehouses", "add");
+  const canEdit = canAct("warehouses", "edit");
+  const canDelete = canAct("warehouses", "delete");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [loading, setLoading] = useState(true);
@@ -263,12 +269,14 @@ export default function WarehousesPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("warehouses.title")}</h1>
         </div>
+        {canAdd && (
         <button
           onClick={openCreate}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
         >
 <Plus size={16} />{t("warehouses.addWarehouse")}
         </button>
+        )}
 
       </div>
 
@@ -552,13 +560,13 @@ export default function WarehousesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
-                        <button
+                        {canEdit && <button
                           onClick={() => openEdit(warehouse)}
                           className="text-blue-600 hover:text-blue-800 text-sm"
                         >
                           <Pencil size={14} className="inline-block me-1" />{t("common.edit")}
-                        </button>
-                        <button
+                        </button>}
+                        {canEdit && <button
                           onClick={() => handleToggleArchive(warehouse)}
                           className="text-amber-600 hover:text-amber-800 text-sm"
                         >
@@ -567,13 +575,13 @@ export default function WarehousesPage() {
                           ) : (
                             <><Archive size={14} className="inline-block me-1" />{t("ui.archive_2")}</>
                           )}
-                        </button>
-                        <button
+                        </button>}
+                        {canDelete && <button
                           onClick={() => handleDelete(warehouse.id)}
                           className="text-red-600 hover:text-red-800 text-sm"
                         >
                           <Trash2 size={14} className="inline-block me-1" />{t("common.delete")}
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>

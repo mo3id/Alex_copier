@@ -147,22 +147,22 @@ async function PUT__raw(
 
     const contract = await auditTransaction(async (tx) => {
       const original = await tx.contract.findUnique({ where: { id }, select: { id: true, companyId: true, contractType: true, contractNumber: true, amountPaid: true, value: true, status: true } });
-      if (!original) throw Object.assign(new Error("Contract not found"), { code: "P2025" });
+      if (!original) throw Object.assign(new Error("العقد غير موجود"), { code: "P2025" });
       const requestedPaid = amountPaid === undefined ? Number(original.amountPaid) : Number(amountPaid);
       if (!Number.isFinite(requestedPaid) || requestedPaid < 0 || requestedPaid > Number(value ?? original.value)) {
-        throw Object.assign(new Error("Invalid contract paid amount"), { code: "INVALID_CONTRACT_PAID_AMOUNT" });
+        throw Object.assign(new Error("المبلغ المدفوع غير صالح"), { code: "INVALID_CONTRACT_PAID_AMOUNT" });
       }
       if (requestedPaid < Number(original.amountPaid)) {
-        throw Object.assign(new Error("Contract collections cannot be reduced without a refund voucher"), { code: "CONTRACT_PAID_AMOUNT_DECREASE_NOT_ALLOWED" });
+        throw Object.assign(new Error("تحصيلات العقد لا تُقلَّل بدون إذن استرداد"), { code: "CONTRACT_PAID_AMOUNT_DECREASE_NOT_ALLOWED" });
       }
       if (requestedPaid > Number(original.amountPaid)) {
         if (status === "TERMINATED") {
-          throw Object.assign(new Error("Terminate the contract before recording additional collections"), { code: "COLLECTION_ON_TERMINATION" });
+          throw Object.assign(new Error("أنهِ العقد قبل تسجيل تحصيلات إضافية"), { code: "COLLECTION_ON_TERMINATION" });
         }
         const targetCompanyId = companyId !== undefined ? companyId : original.companyId;
-        if (!targetCompanyId) throw Object.assign(new Error("Company is required for contract collection"), { code: "COMPANY_REQUIRED" });
+        if (!targetCompanyId) throw Object.assign(new Error("الشركة مطلوبة لتحصيل العقد"), { code: "COMPANY_REQUIRED" });
         if (original.companyId && targetCompanyId !== original.companyId) {
-          throw Object.assign(new Error("Company cannot change after a contract collection"), { code: "COMPANY_LOCKED_BY_COLLECTION" });
+          throw Object.assign(new Error("الشركة لا تتغير بعد تحصيل على العقد"), { code: "COMPANY_LOCKED_BY_COLLECTION" });
         }
         await postTreasuryTransaction(tx, {
           companyId: targetCompanyId,
@@ -249,7 +249,7 @@ async function DELETE__raw(
     }
     await auditTransaction(async (tx) => {
       const original = await tx.contract.findUnique({ where: { id }, select: { contractNumber: true } });
-      if (!original) throw Object.assign(new Error("Contract not found"), { code: "P2025" });
+      if (!original) throw Object.assign(new Error("العقد غير موجود"), { code: "P2025" });
       const receipts = await tx.treasuryTransaction.findMany({
         where: { contractId: id, partyType: { in: ["MAINTENANCE_CONTRACT", "RENTAL"] }, voucherType: "RECEIPT", status: "POSTED", isDeleted: false, reversedTransactionId: null },
         select: { id: true },

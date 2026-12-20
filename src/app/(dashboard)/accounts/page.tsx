@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatNumberAr } from "@/lib/format-number";
+import { usePermissions } from "@/components/PermissionsProvider";
 import { useI18n, type TFn } from "@/i18n/context";
 
 interface AccountRow {
@@ -28,6 +29,12 @@ export default function AccountsPage() {
   const toast = useToast();
   const confirmAction = useConfirm();
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
+  // The chart of accounts is readable by roles that may not write to it, so
+  // creating the standard set, adding an account and renaming one follow the
+  // companies matrix the API already enforces.
+  const { canAct } = usePermissions();
+  const canAdd = canAct("companies", "add");
+  const canEdit = canAct("companies", "edit");
   const [companyId, setCompanyId] = useState("");
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -178,6 +185,7 @@ export default function AccountsPage() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
+            {canAdd && (
             <button
               type="button"
               onClick={() => void seed()}
@@ -186,6 +194,7 @@ export default function AccountsPage() {
             >
               {t("ui.createTheStandardAccounts")}
             </button>
+            )}
             <a
               href="/accounts/opening-balances"
               className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
@@ -219,6 +228,7 @@ export default function AccountsPage() {
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
+            {canAdd && (
             <button
               type="button"
               onClick={() => void addAccount()}
@@ -227,6 +237,7 @@ export default function AccountsPage() {
             >
               {t("ui.addAnAccount")}
             </button>
+            )}
           </div>
 
           {deleteBlock && (

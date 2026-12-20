@@ -129,6 +129,7 @@ async function POST__raw(request: Request) {
         : (await ensureDefaultTreasury(tx, body.companyId)).id;
 
       await postTreasuryTransaction(tx, {
+        accounting: "skip",
         companyId: body.companyId,
         treasuryId,
         direction: direction === "SUBTRACTION" ? "OUT" : "IN",

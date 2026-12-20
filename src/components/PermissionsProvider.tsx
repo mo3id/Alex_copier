@@ -260,7 +260,14 @@ export function PermissionsProvider({ children, initial }: { children: ReactNode
     return {
       ...state,
       ready,
-      can: (page) => fullAccess || state.pages.has(page),
+      // Same rule as the server's canViewPage: a page whose view action is
+      // withheld is not shown, so the sidebar and the screen agree.
+      can: (page) => {
+        if (fullAccess) return true;
+        if (!state.pages.has(page)) return false;
+        const hasActionsForPage = [...state.actions].some((key) => key.startsWith(`${page}:`));
+        return !hasActionsForPage || state.actions.has(`${page}:view`);
+      },
       canAct: (page, action) => {
         if (fullAccess) return true;
         // A control inside a hidden page is unreachable anyway.

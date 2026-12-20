@@ -207,7 +207,7 @@ async function POST__raw(request: Request) {
     return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
   } catch (error) {
     console.error("POST /api/hr/payroll error:", error);
-    return NextResponse.json({ error: errorMessage(error, "Failed to process payroll") }, { status: 400 });
+    return NextResponse.json({ error: errorMessage(error, "تعذر تنفيذ كشف الرواتب. أعد المحاولة.") }, { status: 400 });
   }
 }
 

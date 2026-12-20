@@ -285,7 +285,7 @@
     "reportFailed": "Could not send — copy the details and send them manually",
     "errorInbox": {
       "Title": "Error reports",
-      "Subtitle": "Everything users sent from the error details dialog — ready to fix",
+      "Subtitle": "Everything the system logged by itself or a user sent — real faults kept apart from expected refusals",
       "Filter": "Filter reports",
       "New": "New",
       "Resolved": "Resolved",
@@ -293,7 +293,16 @@
       "Message": "Message",
       "Resolve": "Resolve",
       "Reopen": "Reopen",
-      "NoReports": "No reports in this filter"
+      "NoReports": "No reports in this filter",
+      "KindFilter": "Record type",
+      "KindFault": "Real faults",
+      "KindRefusal": "Expected refusals",
+      "KindUser": "User reports",
+      "KindAll": "All",
+      "Kind": "Type",
+      "Clear": "Clear shown",
+      "ClearConfirm": "Delete every record in the current filter? This cannot be undone.",
+      "Cleared": "Records cleared"
     },
     "switchToEnglish": "Switch to English",
     "switchToArabic": "Switch to Arabic",

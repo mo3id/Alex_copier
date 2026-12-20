@@ -119,7 +119,13 @@ export function canViewCompanyReport(
   actor: CompanyScopedActor,
   companyId: string | null | undefined
 ): boolean {
-  if (!companyId) return false;
+  // A record that belongs to no company is not another company's record. It
+  // used to answer "no" for everyone, which left such a row impossible to
+  // edit or delete even for the general manager — the guard said "this belongs
+  // to another company" about a record that belongs to none. Unowned records
+  // are for the roles that sit outside company scoping (the general manager and
+  // the accountants); a company-scoped role is still kept out.
+  if (!companyId) return isGroupLevelRole(actor.role ?? "");
   const ids = reportCompanyIds(actor);
   return ids === null || ids.includes(companyId);
 }

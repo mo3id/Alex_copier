@@ -11,9 +11,10 @@
  * - Automatic Balanced Journal Entry generation
  * - Detailed Audit Trail (payrollItemId populated on all resolved records)
  */
-import { postPayrollRunJournal } from "@/lib/hr-payroll-journal";
+import { postPayrollRunJournal, PAYROLL_JE_REF } from "@/lib/hr-payroll-journal";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, auditEntryDeletion } from "@/lib/audit";
+import { postTreasuryTransaction, requireCompanyTreasury } from "@/lib/treasury";
 import { getCompanyHrSettings, validatePayrollAccountMapping, DEFAULT_TAX_BRACKETS } from "./hr-settings-service";
 import { PayrollItemFlag } from "@/generated/prisma/client";
 import { canLockPayrollRun } from "@/lib/payroll-status";
@@ -547,21 +548,8 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         },
       });
 
-      // The sheet just changed, so the accrual it posted has to change with it.
-      // Recalculating used to leave the first amount in the ledger while the
-      // screen showed the new one. postPayrollRunJournal deletes this run's
-      // previous entry by reference and posts the new totals.
-      await postPayrollRunJournal(tx, {
-        id: runId,
-        companyId,
-        date: new Date(),
-        totalGross,
-        totalAdvances,
-        totalLoanInstallments,
-        totalWithheld:
-          Number(totalPenalties || 0) + Number(totalAbsenceDeductions || 0) + Number(totalLateDeductions || 0),
-        label: payrollRunJournalLabel(period.month, period.year, scopeKey),
-      });
+      // Calculating only computes. The accrual is posted when the sheet is
+      // approved (approvePayrollRun), because a draft is not a liability yet.
     } else {
       const createdRun = await tx.payrollRun.create({
         data: {
@@ -610,19 +598,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
           employeeCount: calculatedItems.length,
         },
       });
-      // The run is salary expense and a debt to the employees; it posts with
-      // the run itself, in the same transaction.
-      await postPayrollRunJournal(tx, {
-        id: createdRun.id,
-        companyId,
-        date: createdRun.calculatedAt ?? new Date(),
-        totalGross,
-        totalAdvances,
-        totalLoanInstallments,
-        totalWithheld:
-          Number(totalPenalties || 0) + Number(totalAbsenceDeductions || 0) + Number(totalLateDeductions || 0),
-        label: payrollRunJournalLabel(period.month, period.year, scopeKey),
-      });
+      // Calculating only computes; the accrual posts on approval.
     }
 
     // Insert items
@@ -697,14 +673,32 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
     throw new Error("الكشف ليس في حالة انتظار الاعتماد");
   }
 
-  return prisma.payrollRun.update({
-    where: { id: runId },
-    data: {
-      status: "APPROVED",
-      approvedBy: actorId || null,
-      approvedAt: new Date(),
-    },
-    include: { Period: true },
+  // Approving is the moment the sheet becomes a liability, so this is where the
+  // accrual is posted. Calculating only computes: a draft sheet used to post an
+  // entry the moment it was calculated, so the ledger claimed payables for a
+  // payroll nobody had approved yet.
+  return prisma.$transaction(async (tx) => {
+    await postPayrollRunJournal(tx, {
+      id: run.id,
+      companyId: run.companyId,
+      date: run.calculatedAt ?? new Date(),
+      totalGross: run.totalGross,
+      totalAdvances: run.totalAdvances,
+      totalLoanInstallments: run.totalLoanInstallments,
+      totalWithheld:
+        Number(run.totalPenalties || 0) + Number(run.totalAbsenceDeductions || 0) + Number(run.totalLateDeductions || 0),
+      label: payrollRunJournalLabel(run.Period?.month ?? 0, run.Period?.year ?? 0, run.scopeKey ?? "MONTHLY"),
+    });
+
+    return tx.payrollRun.update({
+      where: { id: runId },
+      data: {
+        status: "APPROVED",
+        approvedBy: actorId || null,
+        approvedAt: new Date(),
+      },
+      include: { Period: true },
+    });
   });
 }
 
@@ -993,13 +987,27 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
       throw new Error(`القيد المحاسبي غير متوازن! إجمالي المدين (${totalDebit}) لا يتطابق مع إجمالي الدائن (${totalCredit})`);
     }
 
+    // Approval already posted this run's accrual under the shared payroll
+    // reference. Locking used to post a full entry of its own on top of it, so
+    // one sheet cost the company twice: double salary expense and double
+    // payables. Clear whatever is already there first, so a run keeps exactly
+    // one accrual entry whichever step posted it.
+    const existingAccrual = await tx.journalEntry.findMany({
+      where: { referenceId: run.id, referenceType: { in: [PAYROLL_JE_REF, "PayrollRun"] } },
+      select: { id: true },
+    });
+    if (existingAccrual.length > 0) {
+      await auditEntryDeletion(tx, { referenceId: run.id, referenceType: { in: [PAYROLL_JE_REF, "PayrollRun"] } }, "حذف قيد كشف رواتب سابق قبل إعادة ترحيله عند القفل");
+      await tx.journalEntry.deleteMany({ where: { id: { in: existingAccrual.map((e) => e.id) } } });
+    }
+
     const journalEntry = await tx.journalEntry.create({
       data: {
         companyId: run.companyId,
         entryNumber,
         date: new Date(),
         description,
-        referenceType: "PayrollRun",
+        referenceType: PAYROLL_JE_REF,
         referenceId: run.id,
         isVerified: true,
         items: {
@@ -1296,6 +1304,27 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
             ],
           },
         },
+      });
+
+      // The ledger recorded the cash leaving, but the treasury screen never
+      // moved: payroll posted only a journal entry, so the cash box and the cash
+      // account drifted apart with every salary run and no payment voucher
+      // existed for the money. Post the voucher the same way every other cash
+      // movement does, so the box, the voucher list and the ledger agree.
+      const payrollTreasury = await requireCompanyTreasury(tx, run.companyId);
+      await postTreasuryTransaction(tx, {
+        accounting: "skip",
+        companyId: run.companyId,
+        treasuryId: payrollTreasury.id,
+        direction: "OUT",
+        voucherType: "PAYMENT",
+        amount,
+        transactionDate: new Date(),
+        description: `صرف رواتب وأجور شهر ${run.Period.month}/${run.Period.year}`,
+        // One payout covers the whole sheet, so there is no single employee to
+        // name; the accrual it settles is already in the ledger.
+        partyType: "OTHER",
+        createdBy: actorId || "system",
       });
 
       const paidRun = await tx.payrollRun.update({

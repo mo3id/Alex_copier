@@ -7,12 +7,12 @@ import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope
 import { z } from "zod";
 
 const createSchema = z.object({
-  date: z.string().min(1, "Date is required"),
+  date: z.string().min(1, "التاريخ مطلوب"),
   engineerId: z.string().optional().nullable(),
   engineerName: z.string().optional().nullable(),
   customerId: z.string().optional().nullable(),
   customerName: z.string().optional().nullable(),
-  description: z.string().min(1, "Description is required"),
+  description: z.string().min(1, "البيان مطلوب"),
   requestedBy: z.string().optional().nullable(),
   movementType: z.enum(["REPLACEMENT", "RETURN"]),
   performedById: z.string().optional().nullable(),
@@ -106,7 +106,7 @@ async function POST__raw(request: Request) {
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Validation failed", code: "VALIDATION_ERROR" },
+        { error: parsed.error.issues[0]?.message || "بيانات غير صحيحة", code: "VALIDATION_ERROR" },
         { status: 400 }
       );
     }
