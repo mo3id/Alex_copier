@@ -453,10 +453,14 @@ async function PUT__raw(
           include: { items: true },
         }) : [];
         for (const entry of previous) {
+          // The reason names what the reversed entry actually booked, which is
+          // not always the order's current total: an earlier edit may have
+          // changed the order without touching the books.
+          const reversedTotal = entry.items.reduce((sum, line) => sum + (Number(line.debit) || 0), 0);
           await postJournalEntry(tx as never, {
             companyId: entry.companyId,
             date: new Date(),
-            description: `عكس قيد تعديل فاتورة بيع ${existing.invoiceNumber || displayOrderReference(id, "SO")} من ${Number(existing.total).toFixed(2)} إلى ${total.toFixed(2)}`,
+            description: `عكس قيد تعديل فاتورة بيع ${existing.invoiceNumber || displayOrderReference(id, "SO")} من ${reversedTotal.toFixed(2)} إلى ${total.toFixed(2)}`,
             referenceType: "SALES_ORDER_EDIT_REVERSAL",
             referenceId: id,
             lines: reverseJournalLines(entry.items),
