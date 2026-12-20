@@ -27,7 +27,10 @@ async function GET__raw(request: Request) {
     // specific one; everyone else is pinned to their own company.
     const companyId = actor.companyId ?? searchParams.get("companyId");
     if (!companyId) {
-      return NextResponse.json({ error: "بعض البيانات المدخلة غير صحيحة أو ناقصة. راجع الحقول المشار إليها.", code: "VALIDATION_FAILED" }, { status: 400 });
+      // The screen reads this exact sentence as "ask me which company" and shows
+      // a company picker. Answering the generic validation line instead made it
+      // paint a red error banner on a page the user had only opened.
+      return NextResponse.json({ error: "companyId is required", code: "COMPANY_REQUIRED" }, { status: 400 });
     }
 
     const settings = await getInventorySettings(companyId);

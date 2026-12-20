@@ -1124,6 +1124,7 @@ async function reverseSingleTreasuryTransaction(
   actorId: string,
   reason?: string,
   prefetchedOriginal?: Awaited<ReturnType<PrismaTx["treasuryTransaction"]["findUnique"]>>,
+  skipOwnEntry = false,
 ) {
   const original =
     prefetchedOriginal ??
@@ -1328,6 +1329,7 @@ async function reverseSingleTreasuryTransaction(
     createdBy: actorId,
     skipSideEffects: true,
     allowNegativeOverride: true,
+    accounting: skipOwnEntry ? "skip" : "post",
   });
   await recomputeTreasuryBalanceAfter(tx, original.treasuryId);
   return rev;
@@ -1347,7 +1349,10 @@ export async function reverseTreasuryTransaction(
   }
   // Reversing an expense voucher removes its entry; the reversal itself is a
   // treasury movement, not a second expense.
-  if (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE") {
+  if (
+    (original as { expenseId?: string | null }).expenseId ||
+    (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE")
+  ) {
     await deleteExpenseJournal(tx, original.id);
   }
   // Reversing a customer collection removes the collection's own entry too:
@@ -1368,6 +1373,14 @@ export async function reverseTreasuryTransaction(
       where: { referenceType: "SUPPLIER_PAYMENT", referenceId: supplierPaymentId },
     });
   }
+  // Every entry the original posted for itself is removed above. The reversal
+  // voucher must not post another one: posting both is what made a 500 payment
+  // come back as 1,000 of cash and left the books above the treasury.
+  const ownEntryRemoved = Boolean(
+    (original as { expenseId?: string | null }).expenseId ||
+      (original as { customerPaymentId?: string | null }).customerPaymentId ||
+      (original as { supplierPaymentId?: string | null }).supplierPaymentId,
+  );
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
       where: {
@@ -1386,7 +1399,7 @@ export async function reverseTreasuryTransaction(
       if (requestedReversal) return requestedReversal;
     }
   }
-  return reverseSingleTreasuryTransaction(tx, transactionId, actorId, reason, original);
+  return reverseSingleTreasuryTransaction(tx, transactionId, actorId, reason, original, ownEntryRemoved);
 }
 
 
@@ -1797,7 +1810,10 @@ export async function softDeleteTreasuryTransaction(
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
   if (!original) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
   if (original.isDeleted) throw new TreasuryError("السند ده معكوس أو محذوف بالفعل ومحفوظ في سجل الخزينة للمراجعة — مفيش حاجة محتاجة حذف. تقدر تشوف السند العكسي في سجل حركات الخزينة، ولو عايز تسجل حركة جديدة اعمل سند جديد.", "TX_DELETED", 409);
-  if (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE") {
+  if (
+    (original as { expenseId?: string | null }).expenseId ||
+    (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE")
+  ) {
     await deleteExpenseJournal(tx, original.id);
   }
   // Deleting a customer collection removes the collection's own entry, the

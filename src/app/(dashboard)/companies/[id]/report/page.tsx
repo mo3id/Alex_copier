@@ -299,9 +299,7 @@ const STATUS_BADGE: Record<string, string> = {
   CANCELLED: "bg-red-100 text-red-600",
   PARTIAL: "bg-yellow-100 text-yellow-700",
   CREDIT: "bg-purple-100 text-purple-700",
-  INSTALLMENT: "bg-blue-100 text-blue-700",
   CASH: "bg-emerald-100 text-emerald-700",
-  MIXED: "bg-orange-100 text-orange-700",
   APPROVED: "bg-blue-100 text-blue-700",
   DEDUCTING: "bg-purple-100 text-purple-700",
   COMPLETED: "bg-green-100 text-green-700",
@@ -329,9 +327,7 @@ const statusBadge = (status: string, t: TFn) => {
     CANCELLED: t("ui.cancelled_3"),
     PARTIAL: t("ui.partial"),
     CREDIT: t("ui.credit_2"),
-    INSTALLMENT: t("ui.credit_2"),
     CASH: t("ui.cash_4"),
-    MIXED: t("ui.credit_2"),
     APPROVED: t("ui.approved_2"),
     DEDUCTING: t("ui.beingDeducted_2"),
     COMPLETED: t("ui.completed"),
@@ -637,7 +633,7 @@ export default function CompanyReportPage() {
           </div>
         ) : report ? (
           activeTab === "ledger" ? (
-            <LedgerTable ledger={ledger} t={t} />
+            <LedgerTable ledger={ledger} t={t} cashIn={report.treasury?.totalIn ?? 0} cashOut={report.treasury?.totalOut ?? 0} />
           ) : activeTab === "hr" ? (
             <HrSection report={report} t={t} />
           ) : (
@@ -1157,16 +1153,27 @@ const LEDGER_BADGE: Record<LedgerEntry["kind"], { cls: string; labelKey: string 
   TREASURY: { cls: "bg-sky-100 text-sky-700", labelKey: "navigation.treasury" },
 };
 
-function LedgerTable({ ledger, t }: { ledger: LedgerEntry[]; t: (key: string) => string }) {
+function LedgerTable({
+  ledger,
+  t,
+  cashIn,
+  cashOut,
+}: {
+  ledger: LedgerEntry[];
+  t: (key: string) => string;
+  cashIn: number;
+  cashOut: number;
+}) {
   // The footer totals the activity list, so they include a credit sale and an
   // unpaid purchase. The flow cards are cash, so they count treasury vouchers
   // only: adding the two kinds together made «صافي التدفق» disagree with the
   // treasury screen (900 against 1,400 on the same day).
   const totalIn = ledger.filter((r) => r.direction === "IN").reduce((s, r) => s + r.amount, 0);
   const totalOut = ledger.filter((r) => r.direction === "OUT").reduce((s, r) => s + r.amount, 0);
-  const cash = ledger.filter((r) => r.kind === "TREASURY");
-  const cashIn = cash.filter((r) => r.direction === "IN").reduce((s, r) => s + r.amount, 0);
-  const cashOut = cash.filter((r) => r.direction === "OUT").reduce((s, r) => s + r.amount, 0);
+  // The flow cards are the treasury's own numbers, exactly as the treasury
+  // screen counts them. Recomputing them from the activity list missed every
+  // voucher whose row is listed as an expense or a sale (the 100 expense made
+  // the cards read 1,200 while the treasury said 1,100).
   const net = cashIn - cashOut;
 
   return (

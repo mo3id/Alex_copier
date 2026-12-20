@@ -72,7 +72,7 @@ export function salesPaymentWhere(orderId: string) {
  *
  * - CASH orders: the trade-in + credit + cash fully cover the total, so there
  *   is never any debt (paidAmount = total - tradeIn).
- * - CREDIT/INSTALLMENT/MIXED orders: trade-in and credit cover the first parts,
+ * - CREDIT orders: trade-in and credit cover the first parts,
  *   an optional `upfrontPaid` cash covers the next part, and anything left
  *   becomes debt (unpaid).
  *

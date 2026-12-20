@@ -25,7 +25,7 @@ function stockReversalRefusal(error: PurchaseStockReversalError) {
   }, { status: 409 });
 }
 
-const PAYMENT_METHOD_VALUES = new Set(["CASH", "CREDIT", "INSTALLMENT", "MIXED"]);
+const PAYMENT_METHOD_VALUES = new Set(["CASH", "CREDIT"]);
 
 function normalizePurchasePayment(input: {
   paymentMethod?: unknown;
@@ -33,9 +33,9 @@ function normalizePurchasePayment(input: {
   total: number;
   existingMethod?: string | null;
   existingPaid?: number | null;
-}): { paymentMethod: "CASH" | "CREDIT" | "INSTALLMENT" | "MIXED"; paymentStatus: "PENDING" | "PARTIAL" | "PAID"; paidAmount: number } {
+}): { paymentMethod: "CASH" | "CREDIT"; paymentStatus: "PENDING" | "PARTIAL" | "PAID"; paidAmount: number } {
   const rawMethod = typeof input.paymentMethod === "string" ? input.paymentMethod.trim().toUpperCase() : (input.existingMethod || "CASH");
-  const paymentMethod = (PAYMENT_METHOD_VALUES.has(rawMethod) ? rawMethod : "CASH") as "CASH" | "CREDIT" | "INSTALLMENT" | "MIXED";
+  const paymentMethod = (PAYMENT_METHOD_VALUES.has(rawMethod) ? rawMethod : "CASH") as "CASH" | "CREDIT";
   const total = Number.isFinite(input.total) && input.total >= 0 ? input.total : 0;
   const provided = input.paidAmount !== undefined && input.paidAmount !== null && input.paidAmount !== "";
   let paidAmountRaw = provided ? Number(input.paidAmount) : NaN;

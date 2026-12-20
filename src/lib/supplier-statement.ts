@@ -1,17 +1,18 @@
 /**
  * Supplier statement / balance engine — single source of truth.
  *
- * Data reality (no migration): suppliers have NO debt tracking — no
- * `remainingDebt` on Supplier and no `paidAmount` on PurchaseOrder
- * (see `prisma/schema.prisma`). The company report states the convention
- * explicitly: "purchases have no per-order payment tracking yet, so
- * received = paid" (`src/app/api/companies/[id]/report/route.ts`).
+ * Suppliers have no `remainingDebt` column: the balance is computed from the
+ * documents. Orders do carry `paidAmount` and `paymentStatus`
+ * (`prisma/schema.prisma`, PurchaseOrder), and the payments are what bring the
+ * balance down — the statement is not "received = paid" any more.
  *
  * Balance definition used everywhere (balances page + statement modal):
- *   balance(supplier) = Σ PurchaseOrder.total
+ *   balance(supplier) = Σ PurchaseOrder.total − Σ payments
  *     WHERE supplierId matches
  *     AND status NOT IN ('DRAFT', 'CANCELLED')
  *     (i.e. CONFIRMED + RECEIVED count as payable)
+ * The ledger agrees: a credit order posts its payable (2001) at CONFIRMED, and
+ * a cash order posts its payment in the same step, so the two never differ.
  *
  * Returns are NOT subtracted again: a PURCHASE_RETURN already decrements
  * `PurchaseOrder.total` at creation time (`src/app/api/returns/route.ts`

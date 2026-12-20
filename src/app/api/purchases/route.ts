@@ -38,16 +38,16 @@ async function GET__raw(request?: Request) {
   }
 }
 
-const PAYMENT_METHOD_VALUES = new Set(["CASH", "CREDIT", "INSTALLMENT", "MIXED"]);
+const PAYMENT_METHOD_VALUES = new Set(["CASH", "CREDIT"]);
 
 function normalizePurchasePayment(input: {
   paymentMethod?: unknown;
   paidAmount?: unknown;
   total: number;
   status?: unknown;
-}): { paymentMethod: "CASH" | "CREDIT" | "INSTALLMENT" | "MIXED"; paymentStatus: "PENDING" | "PARTIAL" | "PAID"; paidAmount: number } {
+}): { paymentMethod: "CASH" | "CREDIT"; paymentStatus: "PENDING" | "PARTIAL" | "PAID"; paidAmount: number } {
   const rawMethod = typeof input.paymentMethod === "string" ? input.paymentMethod.trim().toUpperCase() : "";
-  const paymentMethod = (PAYMENT_METHOD_VALUES.has(rawMethod) ? rawMethod : "CASH") as "CASH" | "CREDIT" | "INSTALLMENT" | "MIXED";
+  const paymentMethod = (PAYMENT_METHOD_VALUES.has(rawMethod) ? rawMethod : "CASH") as "CASH" | "CREDIT";
   const orderStatus = typeof input.status === "string" ? input.status.trim().toUpperCase() : "DRAFT";
   // Draft or cancelled orders have no posted treasury disbursement yet, so they must stay PENDING/0.
   if (orderStatus === "DRAFT" || orderStatus === "CANCELLED") {
@@ -83,6 +83,18 @@ async function POST__raw(request: Request) {
     const itemsProvided = Array.isArray(items);
     const normalizedItems = itemsProvided ? normalizePurchaseItems(items) : null;
     const invoiceNumber = typeof data.invoiceNumber === "string" ? data.invoiceNumber.trim().slice(0, 120) : "";
+    // A status the enum does not hold used to reach Prisma and come back as a
+    // 500 with a database error. It is refused by name here instead.
+    if (typeof data.status === "string" && data.status.trim() !== "") {
+      const wantedStatus = data.status.trim().toUpperCase();
+      if (!["DRAFT", "CONFIRMED", "RECEIVED", "CANCELLED"].includes(wantedStatus)) {
+        return NextResponse.json(
+          { error: "حالة أمر الشراء غير صالحة — المسموح: مسودة، مؤكد، مستلم، ملغي.", code: "INVALID_PURCHASE_STATUS" },
+          { status: 400 },
+        );
+      }
+      data.status = wantedStatus;
+    }
     if (!itemsProvided || !normalizedItems || normalizedItems.length === 0) {
       return NextResponse.json(
         { error: "أمر الشراء لازم يحتوي على بند واحد على الأقل — أضف منتجاً وكمية وسعراً", code: "ITEMS_REQUIRED" },

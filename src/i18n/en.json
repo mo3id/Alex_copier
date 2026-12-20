@@ -3923,7 +3923,7 @@
     "enterTheReasonForUnverifying": "Enter the reason for unverifying first",
     "theVerificationWasUndoneAnd": "The verification was undone and the settlement's effect returned as it was",
     "subtraction": "Subtraction",
-    "verifySomeoneOtherThanThe": "\"Verify\" = someone other than the person who collected it approves the settlement, and then it affects the customer account and the treasury · \"no treasury effect · post\" = the settlement is approved but has no treasury movement, and the button records the movement · \"unverify\" = puts the settlement back to unverified and returns the customer balance and treasury movement as they were.",
+    "verifySomeoneOtherThanThe": "The settlement is saved already approved by whoever recorded it — there is no second verification step and no second person — and it affects the customer account and the treasury immediately · \"no treasury effect · post\" = the settlement is approved but has no treasury movement, and the button records the movement · \"unverify\" = puts the settlement back to unverified and returns the customer balance and treasury movement as they were.",
     "theTerms": "The terms:",
     "p1P2Egp_6": "{p1}: {p2} EGP",
     "someoneElseVerifies": "Someone else verifies it",

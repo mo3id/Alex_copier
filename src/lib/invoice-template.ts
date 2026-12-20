@@ -129,8 +129,6 @@ const STR: Record<InvoiceLang, Labels> = {
 const PAYMENT_METHOD_KEY: Record<string, "payCash" | "payCredit"> = {
   CASH: "payCash",
   CREDIT: "payCredit",
-  INSTALLMENT: "payCredit",
-  MIXED: "payCredit",
 };
 
 const PAYMENT_STATUS_KEY: Record<string, "payCash" | "payCredit" | "payPartial" | "payOverdue"> = {

@@ -204,7 +204,7 @@ async function POST__raw(request: Request) {
         { status: 400 },
       );
     }
-    const SALE_PAYMENT_METHODS = ["CASH", "CREDIT", "INSTALLMENT", "MIXED"];
+    const SALE_PAYMENT_METHODS = ["CASH", "CREDIT"];
     if (!SALE_PAYMENT_METHODS.includes(String(raw.paymentMethod))) {
       return NextResponse.json(
         {

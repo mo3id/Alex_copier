@@ -77,6 +77,31 @@ async function POST__raw(
     const payDate = paymentDate ? new Date(paymentDate) : new Date();
     const method = typeof paymentMethod === "string" ? paymentMethod.trim() : "CASH";
 
+    // Paying an order that already carries its payment is the same payment
+    // arriving twice: the cash left once, so a retry lands on the existing row
+    // instead of failing on the order's unique link or paying again.
+    const requestedOrderId =
+      typeof body.purchaseOrderId === "string" && body.purchaseOrderId ? body.purchaseOrderId : null;
+    if (requestedOrderId) {
+      const existingPayment = await prisma.supplierPayment.findUnique({
+        where: { purchaseOrderId: requestedOrderId },
+        select: { id: true, amount: true, treasuryId: true, paymentDate: true, purchaseOrderId: true },
+      });
+      if (existingPayment && Math.abs(Number(existingPayment.amount) - paymentAmount) < 0.005) {
+        return NextResponse.json({ ...existingPayment, idempotent: true }, { status: 200 });
+      }
+      if (existingPayment) {
+        return NextResponse.json(
+          {
+            error: `الأمر ده عليه دفعة مسجلة بمبلغ ${existingPayment.amount} ج.م بالفعل. عدّل الدفعة من شاشة المشتريات بدل تسجيل دفعة تانية.`,
+            code: "ORDER_ALREADY_PAID",
+            existingPaymentId: existingPayment.id,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
     const payment = await auditTransaction(async (tx) => {
       let resolvedTreasuryId: string | null =
         typeof body.treasuryId === "string" && body.treasuryId ? body.treasuryId : null;

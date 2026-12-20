@@ -115,8 +115,6 @@ const statusColors: Record<string, string> = {
 const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({
   CASH: t("ui.cash_3"),
   CREDIT: t("ui.credit"),
-  INSTALLMENT: t("ui.instalments"),
-  MIXED: t("ui.mixed"),
 });
 
 export default function PurchasesPage() {

@@ -39,7 +39,14 @@ export async function deletePurchaseJournal(tx: PrismaTx, purchaseOrderId: strin
  */
 export async function syncPurchaseJournal(tx: PrismaTx, po: PurchaseJournalPo): Promise<string[]> {
   await deletePurchaseJournal(tx, po.id);
-  if (po.status !== "RECEIVED" || !po.companyId) return [];
+  // The supplier statement counts a confirmed order as payable the moment it is
+  // confirmed, so the ledger has to say the same thing at that same moment.
+  // A credit order therefore posts its payable at CONFIRMED; a cash order has
+  // already paid and owes nothing, so it posts nothing here. Receiving rebuilds
+  // the same entry (one per order), so the liability is never counted twice.
+  const owedAtCreation = round2((Number(po.total) || 0) - Math.min(Number(po.paidAmount) || 0, Number(po.total) || 0));
+  const postsNow = po.status === "RECEIVED" || (po.status === "CONFIRMED" && owedAtCreation > 0);
+  if (!postsNow || !po.companyId) return [];
 
   // Roles first, so a company whose chart uses different codes still posts to
   // the right accounts. The fixed codes remain the fallback inside

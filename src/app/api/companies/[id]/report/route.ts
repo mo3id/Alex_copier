@@ -203,8 +203,6 @@ async function GET__raw(
     const salesByPaymentMethod: Record<string, number> = {
       CASH: 0,
       CREDIT: 0,
-      INSTALLMENT: 0,
-      MIXED: 0,
     };
     for (const order of salesOrders) {
       salesByPaymentMethod[order.paymentMethod] =

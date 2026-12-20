@@ -62,15 +62,8 @@ export async function computePaymentStatus(
     return "PAID";
   }
 
-  // Check installment statuses for OVERDUE
-  if (order.paymentMethod === "INSTALLMENT" || order.paymentMethod === "MIXED") {
-    const hasOverdue = order.installments.some(
-      (inst) => inst.status === "OVERDUE" && !inst.paidDate
-    );
-    if (hasOverdue) {
-      return "OVERDUE";
-    }
-  }
+  // Payment methods are cash and credit only, so there is no installment plan
+  // to inspect here any more: the two methods above cover every order.
 
   // Partial payment
   if (covered > 0 && covered < effectiveTotal) {

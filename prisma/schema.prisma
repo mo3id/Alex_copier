@@ -1122,8 +1122,6 @@ enum SalesOrderStatus {
 enum PaymentMethod {
   CASH
   CREDIT
-  INSTALLMENT
-  MIXED
 }
 
 enum PaymentStatus {

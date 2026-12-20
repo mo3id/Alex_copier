@@ -38,8 +38,6 @@ import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/List
 const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({
   CASH: t("ui.cash_2"),
   CREDIT: t("ui.credit"),
-  INSTALLMENT: t("ui.credit_2"),
-  MIXED: t("ui.credit_2"),
 });
 
 const PAYMENT_STATUS_LABELS = (t: TFn): Record<string, string> => ({

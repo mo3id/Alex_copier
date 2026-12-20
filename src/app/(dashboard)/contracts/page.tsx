@@ -82,8 +82,6 @@ const BILLING_LABELS = (t: TFn): Record<string, string> => ({
 const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({
   CASH: t("ui.cash_4"),
   CREDIT: t("ui.credit_2"),
-  INSTALLMENT: t("ui.credit_2"),
-  MIXED: t("ui.credit_2"),
 });
 
 const PAYMENT_METHOD_OPTIONS = ["CASH", "CREDIT"] as const;

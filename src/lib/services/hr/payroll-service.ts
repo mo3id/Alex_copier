@@ -1092,6 +1092,15 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
     include: { Period: true, Items: { select: { id: true, employeeId: true } } },
   });
   if (!run) throw new Error("كشف الرواتب غير موجود");
+  // A paid run cannot be cancelled: cancelling deletes the disbursement entry,
+  // which puts the cash back in the books, but the money already left the
+  // treasury — so the two drift apart with no voucher to explain it. The
+  // payment is undone first, then the run is cancelled.
+  if (run.disbursedAt || run.disbursementJournalEntryId || Number(run.totalPaid ?? 0) > 0) {
+    throw new Error(
+      "الكشف ده اتصرف فعلًا والفلوس خرجت من الخزينة. اعمل سند عكسي لصرف الرواتب الأول، وبعدها الغِ الكشف — إلغاؤه دلوقتي بيمسح قيد الصرف من غير ما يرجّع النقد، فالدفاتر هتختلف عن الخزينة.",
+    );
+  }
 
   const nextMonth = run.Period.month === 12 ? 1 : run.Period.month + 1;
   const nextYear = run.Period.month === 12 ? run.Period.year + 1 : run.Period.year;
