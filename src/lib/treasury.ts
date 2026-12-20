@@ -1149,7 +1149,8 @@ async function postSharedTreasuryTransferJournal(
     where: { id: input.companyTreasuryId },
     select: { accountId: true, name: true },
   });
-  let cashAccountId = treasury?.accountId ?? null;
+  const linkedAccount = treasury?.accountId;
+  let cashAccountId: string | null = typeof linkedAccount === "string" ? linkedAccount : null;
   if (!cashAccountId) {
     const cash = await tx.account.findFirst({
       where: { companyId: input.companyId, code: "1001", isActive: true },
@@ -1161,7 +1162,8 @@ async function postSharedTreasuryTransferJournal(
     where: { companyId: input.companyId, code: "2400", isActive: true },
     select: { id: true },
   });
-  if (!cashAccountId || !managerAccount) {
+  const managerAccountId: string | null = managerAccount?.id ?? null;
+  if (!cashAccountId || !managerAccountId) {
     throw new TreasuryError(
       "مش هنقدر نرحّل التحويل مع خزينة المدير العام لأن دليل حسابات الشركة ناقص: لازم حساب «جاري المدير العام» بكود 2400، والخزينة مربوطة بحساب صندوق. ضيف الحساب من دليل الحسابات ثم أعد التحويل.",
       "CHART_OF_ACCOUNTS_INCOMPLETE",
@@ -1172,10 +1174,10 @@ async function postSharedTreasuryTransferJournal(
     input.direction === "IN"
       ? [
           { accountId: cashAccountId, debit: amount, credit: 0 },
-          { accountId: managerAccount, debit: 0, credit: amount },
+          { accountId: managerAccountId, debit: 0, credit: amount },
         ]
       : [
-          { accountId: managerAccount, debit: amount, credit: 0 },
+          { accountId: managerAccountId, debit: amount, credit: 0 },
           { accountId: cashAccountId, debit: 0, credit: amount },
         ];
   await postJournalEntry(tx, {
