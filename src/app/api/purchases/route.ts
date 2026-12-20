@@ -298,6 +298,7 @@ async function POST__raw(request: Request) {
         const warehouse = await findOrCreateMainWarehouse(tx, created.companyId);
         await receivePurchaseIntoStock(tx, {
           purchaseOrderId: created.id,
+          orderLabel: created.orderNumber,
           warehouseId: warehouse.id,
           items: (created.items as unknown as { productId: string; quantity: number; unitPrice: number }[]).map((it) => ({
             productId: it.productId,

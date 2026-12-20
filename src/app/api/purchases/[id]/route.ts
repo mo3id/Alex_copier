@@ -346,6 +346,7 @@ async function PUT__raw(
           purchaseOrderId: id,
           warehouseId: warehouse.id,
           items: normalizedItems ?? existing.items,
+          orderLabel: existing.orderNumber,
         });
       }
 

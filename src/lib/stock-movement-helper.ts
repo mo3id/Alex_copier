@@ -243,6 +243,8 @@ export async function receivePurchaseIntoStock(
     warehouseId: string;
     items: PurchaseStockItem[];
     notes?: string;
+    /** The number the accountant reads (PO-2026-000001); the id is the fallback. */
+    orderLabel?: string | null;
   }
 ): Promise<void> {
   const valid = args.items.filter((i) => Number.isInteger(i.quantity) && i.quantity > 0);
@@ -278,7 +280,7 @@ export async function receivePurchaseIntoStock(
     } else {
       await tx.warehouseInventory.create({ data: { ...key, quantity: agg.quantity } });
     }
-    const baseNote = args.notes ?? `استلام أمر شراء ${args.purchaseOrderId}`;
+    const baseNote = args.notes ?? `استلام أمر شراء ${args.orderLabel?.trim() || args.purchaseOrderId.slice(0, 8)}`;
     const hasNewPrice = typeof agg.unitPrice === "number" && agg.unitPrice > 0;
     const prevPrice = prevPriceByProduct.get(productId);
     const prevPriceTag = hasNewPrice ? ` [prevPrice:${prevPrice === undefined ? "null" : prevPrice}]` : "";
