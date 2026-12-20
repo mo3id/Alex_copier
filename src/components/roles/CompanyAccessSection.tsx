@@ -187,7 +187,7 @@ export default function CompanyAccessSection() {
           const company = companies.find((c) => c.id === id);
           return company ? companyLabel(company) : id;
         })
-        .join("، ");
+        .join(t("ui.listSeparator"));
       const ok = await confirmAction({
         title: t("ui.extendACompanyPermission"),
         message: t("ui.youWillGiveUserP1", { p1: user.name, p2: names }),

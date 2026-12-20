@@ -574,7 +574,7 @@ export default function WorkshopPage() {
                 <FilterSelect
                   value={movementTypeFilter}
                   onChange={(v) => { setMovementTypeFilter(v); setPage(1); }}
-                  options={Object.entries(MOVEMENT_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+                  options={Object.entries(MOVEMENT_TYPE_LABELS(t)).map(([value, label]) => ({ value, label }))}
                   allLabel={`${t("workshop.movements.movementType")} — ${t("common.all")}`}
                 />
                 <FilterSelect
@@ -889,7 +889,7 @@ export default function WorkshopPage() {
                 <FilterSelect
                   value={statusFilter}
                   onChange={(v) => { setStatusFilter(v); setMachinePage(1); }}
-                  options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+                  options={Object.entries(STATUS_LABELS(t)).map(([value, label]) => ({ value, label }))}
                   allLabel={`${t("machines.status")} — ${t("common.all")}`}
                 />
                 {machineSearch !== "" || statusFilter !== "" ? (

@@ -312,7 +312,7 @@ export default function WorkshopDailyPage() {
     setFormError("");
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
-      setFormError(t("workshopDaily.amount") + "؟");
+      setFormError(t("ui.p1Question", { p1: t("workshopDaily.amount") }));
       return;
     }
     if (!reason.trim()) {
@@ -406,7 +406,7 @@ export default function WorkshopDailyPage() {
     if (!rejectTarget) return;
     setRejectError("");
     if (!rejectReason.trim()) {
-      setRejectError(t("workshopDaily.rejectReason") + "؟");
+      setRejectError(t("ui.p1Question", { p1: t("workshopDaily.rejectReason") }));
       return;
     }
     setRejecting(true);
@@ -449,7 +449,7 @@ export default function WorkshopDailyPage() {
     e.preventDefault();
     setCloseError("");
     if (!handoverTo.trim()) {
-      setCloseError(t("workshopDaily.handoverTo") + "؟");
+      setCloseError(t("ui.p1Question", { p1: t("workshopDaily.handoverTo") }));
       return;
     }
     setClosing(true);

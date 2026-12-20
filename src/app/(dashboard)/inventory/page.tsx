@@ -384,7 +384,7 @@ export default function InventoryPage() {
                 onChange={(e) => setForm({ ...form, movementType: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-100"
               >
-                {Object.entries(MOVEMENT_LABELS).map(([key, label]) => (
+                {Object.entries(MOVEMENT_LABELS(t)).map(([key, label]) => (
                   <option key={key} value={key}>{label}</option>
                 ))}
               </select>

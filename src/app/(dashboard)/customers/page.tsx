@@ -337,7 +337,7 @@ export default function CustomersPage() {
       "customers",
       rows.map((c) => ({
         ...c,
-        __companies: customerCompanies(c).join("، "),
+        __companies: customerCompanies(c).join(t("ui.listSeparator")),
         __lastPayment: formatEgyptDateISO(c.lastPaymentDate),
       })) as unknown as Record<string, unknown>[],
       locale === "en" ? "en" : "ar",
@@ -469,7 +469,7 @@ export default function CustomersPage() {
         if (links.serviceRequests) parts.push(t("ui.p1ServiceRequests", { p1: links.serviceRequests }));
         if (links.salesOrders) parts.push(t("ui.p1SalesInvoices", { p1: links.salesOrders }));
         if (links.settlements) parts.push(t("ui.p1Settlements", { p1: links.settlements }));
-        if (parts.length) detail += t("ui.theCustomerIsLinkedTo", { p1: parts.join("، ") });
+        if (parts.length) detail += t("ui.theCustomerIsLinkedTo", { p1: parts.join(t("ui.listSeparator")) });
         if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += t("ui.theCustomerSCurrentBalance", { p1: Number(links.remainingDebt).toLocaleString("ar-EG") });
       }
     } catch {
@@ -849,7 +849,7 @@ export default function CustomersPage() {
                     <input type="checkbox" checked={checked} onChange={() => toggleCompany(company.id)} className="mt-0.5" />
                     <span>
                       <span className="block font-medium text-slate-800">{company.nameAr || company.name}</span>
-                      {editingId && <span className="block text-xs text-slate-500">{t("customers.balancePerCompany")}: {bal.toLocaleString("ar-EG")} ج.م</span>}
+                      {editingId && <span className="block text-xs text-slate-500">{t("ui.p1P2Egp_4", { p1: t("customers.balancePerCompany"), p2: bal.toLocaleString("ar-EG") })}</span>}
                     </span>
                   </label>
                 );

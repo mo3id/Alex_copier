@@ -58,11 +58,11 @@ function effectiveStatus(c: { status: string; startDate: string }): string {
 }
 
 /** The quick filters a link can carry, in the words the tile uses. */
-const QUICK_FILTER_LABELS: Record<string, string> = {
-  active: "العقود النشطة",
-  expired: "منتهي ولسه نشط",
-  expiring: "تنتهي خلال ٣٠ يوم",
-};
+const QUICK_FILTER_LABELS = (t: TFn): Record<string, string> => ({
+  active: t("ui.activeContracts"),
+  expired: t("ui.expiredButStillActive"),
+  expiring: t("ui.expiringWithin30Days"),
+});
 
 const STATUS_LABELS = (t: TFn): Record<string, string> => ({
   ACTIVE: t("ui.active"),
@@ -726,8 +726,8 @@ export default function ContractsPage() {
               setPage(1);
             }}
             options={[
-              ...Object.entries(QUICK_FILTER_LABELS).map(([value, label]) => ({ value: `quick:${value}`, label })),
-              ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
+              ...Object.entries(QUICK_FILTER_LABELS(t)).map(([value, label]) => ({ value: `quick:${value}`, label })),
+              ...Object.entries(STATUS_LABELS(t)).map(([value, label]) => ({ value, label })),
             ]}
             allLabel={`${t("common.status")} — ${t("common.all")}`}
             className="md:w-44"
@@ -737,7 +737,7 @@ export default function ContractsPage() {
               otherwise the status box reads «الكل» while the list is filtered. */}
           {urlFilter && (
             <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
-              {t("ui.filterAppliedP1", { p1: QUICK_FILTER_LABELS[urlFilter] || urlFilter })}
+              {t("ui.filterAppliedP1", { p1: QUICK_FILTER_LABELS(t)[urlFilter] || urlFilter })}
               <button
                 type="button"
                 onClick={() => router.replace("/contracts")}

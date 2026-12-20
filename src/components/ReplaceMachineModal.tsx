@@ -84,7 +84,7 @@ export function DeleteBlockedModal({
   if (blockers.contracts.length > 0) {
     rows.push({
       label: t("replacement.blockers.contracts"),
-      value: blockers.contracts.map((c) => c.contractNumber).join("، "),
+      value: blockers.contracts.map((c) => c.contractNumber).join(t("ui.listSeparator")),
     });
   }
   if (blockers.serviceRequests > 0)

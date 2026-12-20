@@ -358,7 +358,7 @@ export default function SuppliersPage() {
         stats={[
           { label: t("suppliers.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Truck size={18} />, tone: "sky" },
           { label: t("suppliers.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "green" },
-          { label: t("suppliers.balanceDue"), value: stats.totalBalance.toLocaleString("ar-EG") + " ج.م", icon: <Wallet size={18} />, tone: "amber" },
+          { label: t("suppliers.balanceDue"), value: t("ui.p1Egp", { p1: stats.totalBalance.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: "amber" },
           { label: t("suppliers.stats.companies"), value: stats.companiesCount.toLocaleString("ar-EG"), icon: <Building2 size={18} />, tone: "purple" },
         ]}
       />

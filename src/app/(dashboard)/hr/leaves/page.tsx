@@ -484,7 +484,7 @@ export default function LeavesPage() {
                             className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50"
                             title={t("ui.cancelTheLeaveAndReturn")}
                           >
-                            <Trash2 size={13} />إلغاء الإجازة
+                            <Trash2 size={13} />{t("ui.cancelTheLeave")}
                           </button>
                         ) : null
                       ) : canDelete ? (

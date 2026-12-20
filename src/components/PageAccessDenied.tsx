@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/i18n/context";
+
 /**
  * One refusal, the same words and the same shape on every guarded screen.
  *
@@ -8,12 +10,13 @@
  * not have access.
  */
 export default function PageAccessDenied({ page }: { page: string }) {
+  const { t } = useI18n();
   return (
     <div className="p-6" dir="rtl">
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-        <p className="text-lg font-bold text-amber-800">غير مصرح بالدخول</p>
+        <p className="text-lg font-bold text-amber-800">{t("ui.accessNotAllowed")}</p>
         <p className="mt-2 text-sm text-amber-700">
-          لا تملك صلاحية الوصول إلى {page}. راجع مدير النظام لتعديل صلاحيات حسابك.
+          {t("ui.youDoNotHaveAccessP1", { p1: page })}
         </p>
       </div>
     </div>

@@ -533,7 +533,7 @@ export default function MachinesPage() {
             <label className="block text-sm font-medium text-slate-700">{t("ui.colour")}</label>
             <label className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5">
               <input type="checkbox" checked={form.isColor} onChange={(e) => setField("isColor", e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
-              <span className="text-sm">نعم</span>
+              <span className="text-sm">{t("ui.yes")}</span>
             </label>
           </div>
           <div className="space-y-1.5">
@@ -637,7 +637,7 @@ export default function MachinesPage() {
           <FilterSelect
             value={statusFilter}
             onChange={(v) => { setStatusFilter(v); setPage(1); }}
-            options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+            options={Object.entries(STATUS_LABELS(t)).map(([value, label]) => ({ value, label }))}
             allLabel={`${t("machines.status")} — ${t("common.all")}`}
             className="md:w-44"
           />
