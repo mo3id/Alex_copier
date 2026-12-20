@@ -116,6 +116,7 @@ async function PUT__raw(
       where: { id },
       select: {
         id: true,
+        invoiceNumber: true,
         customerId: true,
         companyId: true,
         paymentMethod: true,
@@ -443,13 +444,14 @@ async function PUT__raw(
         customerId: existing.customerId,
         orderId: id,
         actorId: actor.id,
-        reason: `تعديل فاتورة مبيعات ${displayOrderReference(id, "SO")}`,
+        reason: `تعديل فاتورة مبيعات ${existing.invoiceNumber || displayOrderReference(id, "SO")}`,
       });
       if (creditSplit.cashUpfront > 0) {
         await postSaleReceiptToTreasury(tx as never, {
           companyId,
           customerId,
           orderId: id,
+          invoiceNumber: existing.invoiceNumber,
           amount: creditSplit.cashUpfront,
           transactionDate: new Date(raw.orderDate),
           actorId: actor.id,

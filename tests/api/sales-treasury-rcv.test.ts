@@ -142,3 +142,51 @@ describe("T1 (QA-01): Paid/cash sale posts RCV to treasury and reverses on edit/
     expect(balance).toBe(700);
   });
 });
+
+describe("QA defect 13: the sale receipt names the invoice number, not the cuid", () => {
+  it("uses the sequential invoice number in the voucher description", async () => {
+    let balance = 0;
+    const tx = {
+      treasury: {
+        findFirst: vi.fn().mockResolvedValue({ id: "tr-1" }),
+        findUnique: vi.fn().mockResolvedValue({
+          id: "tr-1",
+          companyId: "c1",
+          isActive: true,
+          allowNegative: true,
+          currentBalance: 0,
+        }),
+        update: vi.fn().mockImplementation(async ({ data }: { data: { currentBalance: { increment: number } } }) => {
+          balance += Number(data.currentBalance.increment || 0);
+          return { currentBalance: balance };
+        }),
+      },
+      treasuryTransaction: {
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+          id: "rcv-9",
+          ...data,
+        })),
+      },
+      journalEntry: {
+        count: vi.fn().mockResolvedValue(0),
+        findMany: vi.fn().mockResolvedValue([]),
+        deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+      auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
+    };
+
+    const created = await postSaleReceiptToTreasury(tx as never, {
+      companyId: "c1",
+      customerId: "cust-1",
+      orderId: "cmx7qg45abcdefgh",
+      invoiceNumber: "SO-2026-000001",
+      amount: 150,
+      transactionDate: new Date("2026-12-20"),
+      actorId: "u1",
+    });
+
+    expect((created as { description: string }).description).toContain("SO-2026-000001");
+    expect((created as { description: string }).description).not.toContain("SO-ABCDEFGH");
+  });
+});

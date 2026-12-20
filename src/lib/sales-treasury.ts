@@ -18,6 +18,8 @@ export async function postSaleReceiptToTreasury(
     companyId: string;
     customerId: string;
     orderId: string;
+  /** The sequential invoice number, when the order has one. */
+  invoiceNumber?: string | null;
     amount: number;
     transactionDate: Date;
     actorId: string;
@@ -36,7 +38,7 @@ export async function postSaleReceiptToTreasury(
     voucherType: "RECEIPT",
     amount: input.amount,
     transactionDate: input.transactionDate,
-    description: `تحصيل فاتورة مبيعات ${displayOrderReference(input.orderId, "SO")}`,
+    description: `تحصيل فاتورة مبيعات ${input.invoiceNumber || displayOrderReference(input.orderId, "SO")}`,
     partyType: "CUSTOMER",
     customerId: input.customerId,
     createdBy: input.actorId,

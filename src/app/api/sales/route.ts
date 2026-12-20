@@ -496,6 +496,7 @@ async function POST__raw(request: Request) {
           companyId,
           customerId,
           orderId: order.id,
+          invoiceNumber: order.invoiceNumber,
           amount: creditSplit.cashUpfront,
           transactionDate: new Date(raw.orderDate),
           actorId: actor.id,

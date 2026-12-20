@@ -773,6 +773,18 @@ export default function SalesPage() {
   };
 
   const openEdit = (order: SalesOrder) => {
+    // The picker searches on the server, so the invoice's own customer is not in
+    // the list yet: without this the edit dialog shows «اختر العميل» even though
+    // the invoice belongs to someone.
+    if (order.customerId) {
+      const id = order.customerId;
+      const name = order.customer?.name ?? "";
+      setCustomers((current) =>
+        current.some((row) => row.id === id)
+          ? current
+          : [...current, { id, name } as (typeof current)[number]]
+      );
+    }
     const kind = orderKind(order);
     if (kind === "inter") {
       const inter = order;
