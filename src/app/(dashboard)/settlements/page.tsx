@@ -74,6 +74,8 @@ export default function SettlementsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  // A settlement moves real cash, so it names the box the money is in.
+  const [treasuries, setTreasuries] = useState<{ id: string; name: string; companyId?: string | null; currentBalance?: number }[]>([]);
   const urlParams = useUrlParams(["focus"]);
   const focusedSettlement = urlParams.focus ? settlements.find((s) => s.id === urlParams.focus) : undefined;
   const [search, setSearchInput] = useSearchWithDefault(focusedSettlement?.settlementNumber ?? "");
@@ -96,13 +98,13 @@ export default function SettlementsPage() {
   const [companyFilter, setCompanyFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION" });
+  const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION", treasuryId: "" });
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
   const fetchData = async () => {
     try {
-      const [sRes, coRes, cuRes, eRes] = await Promise.all([fetch("/api/settlements", { cache: "no-store" }), fetch("/api/companies"), fetch("/api/customers?fields=id,name"), fetch("/api/engineers/options")]);
+      const [sRes, coRes, cuRes, eRes, trRes] = await Promise.all([fetch("/api/settlements", { cache: "no-store" }), fetch("/api/companies"), fetch("/api/customers?fields=id,name"), fetch("/api/engineers/options"), fetch("/api/treasury", { cache: "no-store" })]);
       const sData = await sRes.json().catch(() => []);
       const cData = await coRes.json().catch(() => []);
       const cuData = await cuRes.json().catch(() => []);
@@ -111,6 +113,8 @@ export default function SettlementsPage() {
       setCompanies(Array.isArray(cData) ? cData : []);
       setCustomers(Array.isArray(cuData) ? cuData : []);
       setEngineers(Array.isArray(eData) ? eData : []);
+      const trData = await trRes.json().catch(() => []);
+      setTreasuries(Array.isArray(trData) ? trData : []);
     } finally {
       setLoading(false);
     }
@@ -131,7 +135,7 @@ export default function SettlementsPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
-      setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION" });
+      setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION", treasuryId: "" });
       setShowForm(false);
       await refresh({ force: true });
       notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
@@ -464,6 +468,24 @@ export default function SettlementsPage() {
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.amount")}</label>
             <input type="number" placeholder={t("settlements.amount")} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={INPUT} required min="0" step="0.01" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t("ui.treasury")}</label>
+            <select
+              value={form.treasuryId}
+              onChange={(e) => setForm({ ...form, treasuryId: e.target.value })}
+              className={INPUT}
+            >
+              <option value="">{t("ui.defaultTreasury")}</option>
+              {treasuries
+                .filter((tr) => !form.companyId || tr.companyId === form.companyId)
+                .map((tr) => (
+                  <option key={tr.id} value={tr.id}>
+                    {tr.name}
+                    {typeof tr.currentBalance === "number" ? ` (${tr.currentBalance.toLocaleString("ar-EG")} ج.م)` : ""}
+                  </option>
+                ))}
+            </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.paymentMethod")}</label>
