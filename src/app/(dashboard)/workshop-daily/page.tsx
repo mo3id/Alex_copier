@@ -604,13 +604,21 @@ export default function WorkshopDailyPage() {
   const totals = data?.book?.totals;
   const closeTotals = closeTotalsOverride ?? totals;
 
+  // A movement that already has a reversal row next to it cannot be reversed
+  // again; the server refuses it too, but the button should not invite it.
+  const reversedIds = new Set(
+    (data?.book?.transactions ?? [])
+      .map((row) => (row as { reversesTransactionId?: string | null }).reversesTransactionId)
+      .filter((id): id is string => Boolean(id)),
+  );
+
   const renderTxActions = (tx: Tx) => {
     const showConfirm = isFinance && tx.status === "PENDING";
     const showEdit = canEdit && canModify(tx);
     const showDelete = canDelete && canModify(tx);
     // A confirmed movement is never deleted or edited: it is reversed, so the
     // day's book still shows what went out and what came back.
-    const showReverse = isFinance && tx.status === "CONFIRMED" && !(tx as { reversesTransactionId?: string | null }).reversesTransactionId;
+    const showReverse = isFinance && tx.status === "CONFIRMED" && !reversedIds.has(tx.id);
     if (!showConfirm && !showEdit && !showDelete && !showReverse) return <span className="text-xs text-gray-400">—</span>;
     return (
       <div className="flex flex-wrap items-center gap-1">
