@@ -248,7 +248,7 @@ async function PUT__raw(
             update: { quantity: { increment: movement.quantity } },
             create: { warehouseId: movement.warehouseId, productId: movement.productId, quantity: movement.quantity },
           });
-        } else if (movement.movementType === "PURCHASE_IN") {
+        } else if (movement.movementType === "PURCHASE_IN" || movement.movementType === "SALE_RETURN_IN") {
           const inv = await tx.warehouseInventory.findUnique({
             where: { warehouseId_productId: { warehouseId: movement.warehouseId, productId: movement.productId } },
           });
@@ -652,7 +652,7 @@ async function DELETE__raw(
 
       // Reverse stock movements for this order FIRST. Trade-in products must
       // not be deleted before this: deleting a Product cascades its movements
-      // away, which would silently skip the PURCHASE_IN reversal.
+      // away, which would silently skip the trade-in reversal.
       const stockMovements = await tx.stockMovement.findMany({
         where: { referenceId: id },
       });
@@ -665,7 +665,7 @@ async function DELETE__raw(
             update: { quantity: { increment: movement.quantity } },
             create: { warehouseId: movement.warehouseId, productId: movement.productId, quantity: movement.quantity },
           });
-        } else if (movement.movementType === "PURCHASE_IN") {
+        } else if (movement.movementType === "PURCHASE_IN" || movement.movementType === "SALE_RETURN_IN") {
           // Reverse trade-in: decrement available stock down to zero without blocking
           // invoice deletion if some trade-in units were already consumed.
           const inv = await tx.warehouseInventory.findUnique({

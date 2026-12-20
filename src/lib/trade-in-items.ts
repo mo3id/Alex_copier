@@ -97,7 +97,7 @@ interface CreateArgs {
 
 /**
  * Create one real Product per returned line, receive its quantity into stock,
- * record a PURCHASE_IN movement tied to the invoice, and save the line on the
+ * record a SALE_RETURN_IN movement tied to the invoice, and save the line on the
  * order. Returns the total credit so the caller can store `tradeInTotal`.
  */
 export async function createTradeInItems({
@@ -145,7 +145,7 @@ export async function createTradeInItems({
         warehouseId,
         productId: targetProductId,
         quantity: item.quantity,
-        movementType: "PURCHASE_IN",
+        movementType: "SALE_RETURN_IN",
         referenceId: orderId,
         notes: `استبدال — ${targetName}${item.serialNumber ? ` — S/N: ${item.serialNumber}` : ""}`,
       },
