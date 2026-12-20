@@ -35,7 +35,8 @@ const run = {
   companyId: "c1",
   status: "LOCKED",
   journalEntryId: "je-accrual",
-  disbursementJournalEntryId: "je-payment",
+  // Disbursed runs are intentionally blocked from cancellation until the payout is reversed first.
+  disbursementJournalEntryId: null as string | null,
   Period: { month: 12, year: 2026, startDate: new Date("2026-12-01"), endDate: new Date("2026-12-31") },
   Items: [{ id: "item1", employeeId: "e1" }],
 };
@@ -67,10 +68,14 @@ describe("cancelPayrollRun", () => {
     db.employeePenalty.updateMany.mockResolvedValue({ count: 1 });
   });
 
-  it("deletes both journal entries the run posted", async () => {
+  it("deletes the accrual journal entry and refuses cancelling a disbursed run", async () => {
     await cancelPayrollRun("run1", "u1", "اتعمل بالغلط");
     expect(db.journalEntry.delete).toHaveBeenCalledWith({ where: { id: "je-accrual" } });
-    expect(db.journalEntry.delete).toHaveBeenCalledWith({ where: { id: "je-payment" } });
+
+    db.payrollRun.findUnique.mockResolvedValueOnce({ ...run, disbursementJournalEntryId: "je-payment" });
+    await expect(cancelPayrollRun("run1", "u1", "اتعمل بالغلط")).rejects.toMatchObject({
+      code: "PAYROLL_ALREADY_PAID",
+    });
   });
 
   it("gives an advance back whole: folds the deferred remainder into the deducted schedule", async () => {

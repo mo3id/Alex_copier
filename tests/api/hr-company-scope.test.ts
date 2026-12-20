@@ -22,10 +22,11 @@ const mocks = vi.hoisted(() => {
     approvalLog: { create: vi.fn() },
     employeeSalaryHistory: { create: vi.fn() },
     payrollRun: { findUnique: vi.fn(), findMany: vi.fn() },
-    employeeAdvance: { findUnique: vi.fn(), findMany: vi.fn() },
-    employeeBonus: { findUnique: vi.fn(), findMany: vi.fn() },
-    employeePenalty: { findUnique: vi.fn(), findMany: vi.fn() },
-    employeeLoan: { findUnique: vi.fn(), findMany: vi.fn() },
+    payrollItem: { count: vi.fn(async () => 0) },
+    employeeAdvance: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(async () => 0) },
+    employeeBonus: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(async () => 0) },
+    employeePenalty: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(async () => 0) },
+    employeeLoan: { findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(async () => 0) },
     loanInstallment: { findUnique: vi.fn() },
   };
   return {
@@ -561,14 +562,14 @@ describe("HR API — company scoping", () => {
   });
 
   it("refuses editing an employee outside the actor's UserCompanyAccess companies", async () => {
-    const scopedAccountant = {
+    const scopedManager = {
       id: "user-limited",
-      role: "ACCOUNTANT",
+      role: "COMPANY_MANAGER",
       companyId: "c1",
       companyAccessIds: ["c1", "c2"],
     };
-    mocks.requireAuth.mockResolvedValue(scopedAccountant);
-    mocks.requireAction.mockResolvedValue(scopedAccountant);
+    mocks.requireAuth.mockResolvedValue(scopedManager);
+    mocks.requireAction.mockResolvedValue(scopedManager);
     mocks.db.employee.findUnique.mockResolvedValue({
       id: "emp-c3",
       companyId: "c3",
@@ -617,14 +618,14 @@ describe("HR API — company scoping", () => {
   });
 
   it("refuses creating an employee in a company outside UserCompanyAccess", async () => {
-    const scopedAccountant = {
+    const scopedManager = {
       id: "user-hatem",
-      role: "ACCOUNTANT",
+      role: "COMPANY_MANAGER",
       companyId: "c1",
       companyAccessIds: ["c1", "c2"],
     };
-    mocks.requireAuth.mockResolvedValue(scopedAccountant);
-    mocks.requireAction.mockResolvedValue(scopedAccountant);
+    mocks.requireAuth.mockResolvedValue(scopedManager);
+    mocks.requireAction.mockResolvedValue(scopedManager);
 
     const res = await employees.POST(
       POST({

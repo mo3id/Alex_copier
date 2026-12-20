@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
     loanInstallment: { count: vi.fn() },
     employeeBonus: { count: vi.fn() },
     employeePenalty: { count: vi.fn() },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+    journalEntry: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
     $transaction: vi.fn(),
   },
   requireAction: vi.fn(),

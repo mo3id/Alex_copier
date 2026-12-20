@@ -27,6 +27,14 @@ vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
 vi.mock("@/lib/services/hr/hr-settings-service", () => ({
   validatePayrollAccountMapping: mocks.validatePayrollAccountMapping,
 }));
+vi.mock("@/lib/treasury", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/treasury")>();
+  return {
+    ...actual,
+    requireCompanyTreasury: vi.fn(async () => ({ id: "tr-1", companyId: "c1" })),
+    postTreasuryTransaction: vi.fn(async () => ({ id: "tx-1" })),
+  };
+});
 
 import { disbursePayrollRun } from "@/lib/services/hr/payroll-service";
 

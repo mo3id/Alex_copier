@@ -9,9 +9,11 @@ import { canApprovePayrollRun,
 } from "@/lib/payroll-status";
 
 describe("payroll status labels", () => {
+  const t = (key: string) => key;
+
   it("uses distinct labels for calculated, approved, and locked runs", () => {
-    expect(payrollStatusLabel("CALCULATED")).not.toBe(payrollStatusLabel("APPROVED"));
-    expect(payrollStatusLabel("APPROVED")).not.toBe(payrollStatusLabel("LOCKED"));
+    expect(payrollStatusLabel(t, "CALCULATED")).not.toBe(payrollStatusLabel(t, "APPROVED"));
+    expect(payrollStatusLabel(t, "APPROVED")).not.toBe(payrollStatusLabel(t, "LOCKED"));
   });
 
   it("locks only a run that has been approved", () => {

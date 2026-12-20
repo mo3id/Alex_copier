@@ -25,6 +25,7 @@ vi.mock("@/lib/prisma", () => {
     payrollItemComponent: { deleteMany: vi.fn(), createMany: vi.fn() },
     payrollItem: { deleteMany: vi.fn(), create: m.itemCreate },
     payrollRun: { create: m.runCreate, update: m.runUpdate, findUnique: vi.fn(async () => ({ id: "r1" })) },
+    auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
   };
   return {
     prisma: {

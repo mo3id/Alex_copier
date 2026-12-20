@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => {
     payrollItemComponent: { createMany: vi.fn().mockResolvedValue({ count: 0 }), deleteMany: vi.fn() },
     hrSetting: { findUnique: vi.fn().mockResolvedValue({ companyId: "c1", maxAdvancePercentOfSalary: 50, taxEnabled: false, taxPersonalExemption: 0, standardWorkingDays: 30, dailyWorkingHours: 8, overtimeWeekdayRate: 1.5, absenceDeductionMultiplier: 1, lateGraceMinutes: 15, lateDeductionEnabled: false }) },
     taxBracket: { findMany: vi.fn().mockResolvedValue([]) },
+    auditLog: { create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
     $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(db)),
   };
   return { aggregate, db };
