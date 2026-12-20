@@ -19,7 +19,7 @@ async function GET__raw() {
       }),
     );
     return NextResponse.json(categories, {
-      headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=60" },
+      headers: { "Cache-Control": "private, max-age=0, must-revalidate" },
     });
   } catch (error) {
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });

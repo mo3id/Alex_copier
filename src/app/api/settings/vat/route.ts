@@ -11,6 +11,6 @@ export async function GET() {
   // the copy stays private to the browser and is dropped by the write that
   // changes it.
   return NextResponse.json({ defaultVatRate }, {
-    headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=120" },
+    headers: { "Cache-Control": "private, max-age=0, must-revalidate" },
   });
 }

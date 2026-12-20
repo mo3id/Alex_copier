@@ -49,7 +49,7 @@ async function GET__raw(request: Request) {
       // saved read was invisible from outside. Private: the list depends on the
       // reader's scope, so it must never be shared by an edge cache.
       return NextResponse.json(companies, {
-        headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=60" },
+        headers: { "Cache-Control": "private, max-age=0, must-revalidate" },
       });
     }
 
