@@ -135,6 +135,17 @@ describe("PUT /api/settlements/[id] unverify, against the real treasury reversal
     );
   });
 
+  it("removes the settlement's own journal entry, so the ledger matches the treasury", async () => {
+    const res = await call({ unverify: true, reason: "اتعملت غلط" });
+    expect(res.status).toBe(200);
+    // The voucher is cancelled and the cash is back; the entry that debited
+    // cash for that receipt has to go with it or the books keep a receipt the
+    // treasury no longer holds.
+    expect(db.journalEntry.deleteMany).toHaveBeenCalledWith({
+      where: { referenceType: "SETTLEMENT", referenceId: "s1" },
+    });
+  });
+
   it("gives the transaction more than Prisma's five-second default, which is what used to time out", async () => {
     await call({ unverify: true, reason: "اتعملت غلط" });
     const options = db.$transaction.mock.calls[0]?.[1] as { timeout?: number } | undefined;

@@ -1971,6 +1971,17 @@ export async function softDeleteTreasuryTransaction(
       where: { referenceType: "SUPPLIER_PAYMENT", referenceId: deletedSupplierPaymentId },
     });
   }
+  // A settlement's voucher and its entry are one fact. Unverifying a
+  // settlement cancels the voucher and puts the cash back, but the entry used
+  // to stay in the ledger: the books showed a receipt the treasury no longer
+  // held, and the cash account disagreed with the treasury balance.
+  const deletedSettlementId = (original as { settlementId?: string | null }).settlementId;
+  if (deletedSettlementId) {
+    await auditEntryDeletion(tx, { referenceType: "SETTLEMENT", referenceId: deletedSettlementId }, "حذف قيد تسوية مع سند الخزينة");
+    await tx.journalEntry.deleteMany({
+      where: { referenceType: "SETTLEMENT", referenceId: deletedSettlementId },
+    });
+  }
 
   // A transfer is two legs in two treasuries, and either leg may itself have
   // been reversed. Handle the whole group first, so deleting one leg can never
