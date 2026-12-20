@@ -6,8 +6,7 @@ import { INSUFFICIENT_FUNDS_CONFIRM_CODE, insufficientFundsMessage, readOverdraf
 import { writeDeleteAudit } from "./guarded-delete";
 import { auditEntryDeletion } from "@/lib/audit";
 import { syncExpenseJournal, deleteExpenseJournal, EXPENSE_JE_REF } from "./expense-journal";
-import { postTreasuryVoucherJournal, TREASURY_JE_REF } from "./treasury-journal";
-import { postJournalEntry } from "@/lib/accounting/journal";
+import { postTreasuryVoucherJournal } from "./treasury-journal";
 import type {
   TreasuryEmployeePaymentKind,
   TreasuryPartyType,
@@ -1098,94 +1097,7 @@ export async function postTreasuryTransfer(
     skipSideEffects: true,
   });
 
-  // A transfer inside one company is a move between two of its own boxes, so it
-  // is booked once at the transfer and not per leg. A transfer that crosses into
-  // the shared (general-manager) treasury is different: the company's cash
-  // really leaves or arrives, and the other side is a running account with the
-  // general manager. Without this entry the company's box moved and its books
-  // did not, and the two drifted by the amount of every funding transfer.
-  const fromShared = fromT.companyId === null;
-  const toShared = toT.companyId === null;
-  if (fromShared !== toShared) {
-    await postSharedTreasuryTransferJournal(tx, {
-      companyId: input.companyId,
-      companyTreasuryId: fromShared ? toT.id : fromT.id,
-      direction: fromShared ? "IN" : "OUT",
-      amount: input.amount,
-      transactionDate: input.transactionDate ?? new Date(),
-      voucherNumber: (fromShared ? inTx.voucherNumber : outTx.voucherNumber) ?? "",
-      description: baseDesc,
-      voucherId: (fromShared ? inTx.id : outTx.id) as string,
-    });
-  }
-
   return { outTx, inTx };
-}
-
-/**
- * The company side of a transfer with the shared treasury:
- *   company → general manager: Dr جاري المدير العام / Cr cash
- *   general manager → company: Dr cash / Cr جاري المدير العام
- *
- * The account is never guessed. A chart without 2400 refuses the transfer with
- * the account named, the same way a voucher refuses a missing cash account.
- */
-async function postSharedTreasuryTransferJournal(
-  tx: PrismaTx,
-  input: {
-    companyId: string;
-    companyTreasuryId: string;
-    direction: "IN" | "OUT";
-    amount: number;
-    transactionDate: Date;
-    voucherNumber: string;
-    description: string;
-    voucherId: string;
-  },
-) {
-  const amount = Math.round((Number(input.amount) || 0) * 100) / 100;
-  if (!(amount > 0)) return;
-  const treasury = await tx.treasury.findUnique({
-    where: { id: input.companyTreasuryId },
-    select: { accountId: true, name: true },
-  });
-  let cashAccountId = treasury?.accountId ?? null;
-  if (!cashAccountId) {
-    const cash = await tx.account.findFirst({
-      where: { companyId: input.companyId, code: "1001", isActive: true },
-      select: { id: true },
-    });
-    cashAccountId = cash?.id ?? null;
-  }
-  const managerAccount = await tx.account.findFirst({
-    where: { companyId: input.companyId, code: "2400", isActive: true },
-    select: { id: true },
-  });
-  if (!cashAccountId || !managerAccount) {
-    throw new TreasuryError(
-      "مش هنقدر نرحّل التحويل مع خزينة المدير العام لأن دليل حسابات الشركة ناقص: لازم حساب «جاري المدير العام» بكود 2400، والخزينة مربوطة بحساب صندوق. ضيف الحساب من دليل الحسابات ثم أعد التحويل.",
-      "CHART_OF_ACCOUNTS_INCOMPLETE",
-      409,
-    );
-  }
-  const lines =
-    input.direction === "IN"
-      ? [
-          { accountId: cashAccountId, debit: amount, credit: 0 },
-          { accountId: managerAccount, debit: 0, credit: amount },
-        ]
-      : [
-          { accountId: managerAccount, debit: amount, credit: 0 },
-          { accountId: cashAccountId, debit: 0, credit: amount },
-        ];
-  await postJournalEntry(tx, {
-    companyId: input.companyId,
-    date: input.transactionDate,
-    description: `${input.voucherNumber} — ${input.description}`.trim(),
-    referenceType: TREASURY_JE_REF,
-    referenceId: input.voucherId,
-    lines,
-  });
 }
 
 /**
@@ -1490,20 +1402,9 @@ export async function reverseTreasuryTransaction(
       orderBy: { createdAt: "asc" },
     });
     if (legs.length > 1) {
-      // A transfer inside one company carries no entries, so neither leg posts a
-      // reversal entry. A transfer with the shared treasury carries exactly one,
-      // on the company leg, so only that leg posts its mirror — otherwise the
-      // reversal would post an entry the original never had.
-      const legTreasuries = await tx.treasury.findMany({
-        where: { id: { in: Array.from(new Set(legs.map((leg) => leg.treasuryId))) } },
-        select: { id: true, companyId: true },
-      });
-      const postsPerCompanyLeg = legTreasuries.filter((t) => t.companyId === null).length === 1;
       let requestedReversal: Awaited<ReturnType<typeof reverseSingleTreasuryTransaction>> | null = null;
       for (const leg of legs) {
-        const legTreasury = legTreasuries.find((t) => t.id === leg.treasuryId);
-        const skipLeg = postsPerCompanyLeg ? legTreasury?.companyId === null : true;
-        const rev = await reverseSingleTreasuryTransaction(tx, leg.id, actorId, reason, undefined, skipLeg);
+        const rev = await reverseSingleTreasuryTransaction(tx, leg.id, actorId, reason);
         if (leg.id === transactionId) requestedReversal = rev;
       }
       if (requestedReversal) return requestedReversal;
