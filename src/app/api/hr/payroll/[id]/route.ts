@@ -6,7 +6,7 @@ import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { crossCompanyResponse } from "@/lib/services/hr/company-scope";
 import { errorMessage } from "@/lib/prisma-errors";
-import { cancelPayrollRun } from "@/lib/services/hr/payroll-service";
+import { cancelPayrollRun, PayrollRefusal } from "@/lib/services/hr/payroll-service";
 import { scopedRecord } from "@/lib/services/hr/company-scope";
 
 async function GET__raw(
@@ -213,6 +213,9 @@ async function DELETE__raw(
 
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof PayrollRefusal) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    }
     console.error("DELETE /api/hr/payroll/[id] error:", error);
     return NextResponse.json({ error: errorMessage(error, "فشل حذف كشف الرواتب") }, { status: 500 });
   }

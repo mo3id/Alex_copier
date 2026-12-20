@@ -1713,6 +1713,12 @@ async function softDeleteSingleTreasuryTransaction(
 
   await undoTreasuryTransactionEffects(tx, original);
   await adjustTreasuryBalanceForRemovedPostedTx(tx, original);
+  // A voucher raised straight from the treasury screen carries its entry keyed
+  // to its own id. Deleting the voucher has to delete that entry with it, or
+  // the cash leaves the treasury and stays in the books.
+  await tx.journalEntry.deleteMany({
+    where: { referenceType: "TREASURY_TX", referenceId: transactionId },
+  });
 
   const updated = await tx.treasuryTransaction.update({
     where: { id: transactionId },
@@ -1785,6 +1791,13 @@ async function softDeleteReversalPair(
         deleteReason: reason,
         status: "CANCELLED",
       },
+    });
+    // The entry the row posted leaves with it. It is keyed to this row, and
+    // leaving it behind is what kept the books below the treasury after a
+    // voucher and its reversal were deleted together: both rows went, the
+    // original's debit stayed.
+    await tx.journalEntry.deleteMany({
+      where: { referenceType: "TREASURY_TX", referenceId: row.id },
     });
     await writeTreasuryAudit(tx, {
       transactionId: row.id,

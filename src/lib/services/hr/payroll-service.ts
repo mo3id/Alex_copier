@@ -21,6 +21,22 @@ import { canLockPayrollRun } from "@/lib/payroll-status";
 import { formatNumberAr } from "@/lib/format-number";
 import { claimAudit, recordAudit } from "@/lib/audit";
 
+/**
+ * A refusal the person is meant to read, not a crash. Without a type of its own
+ * every refusal came back as 500 and the screen showed it as a server failure
+ * instead of the sentence that says what to do next.
+ */
+export class PayrollRefusal extends Error {
+  status: number;
+  code: string;
+  constructor(message: string, code: string, status = 409) {
+    super(message);
+    this.name = "PayrollRefusal";
+    this.code = code;
+    this.status = status;
+  }
+}
+
 export interface CalculatePayrollOptions {
   companyId: string;
   month: number;
@@ -1084,21 +1100,23 @@ export interface DisbursePayrollOptions {
 export async function cancelPayrollRun(runId: string, actorId: string, reason: string) {
   const trimmedReason = (reason || "").trim();
   if (trimmedReason.length < 3) {
-    throw new Error("سبب إلغاء كشف الرواتب مطلوب");
+    throw new PayrollRefusal("سبب إلغاء كشف الرواتب مطلوب", "CANCEL_REASON_REQUIRED", 400);
   }
 
   const run = await prisma.payrollRun.findUnique({
     where: { id: runId },
     include: { Period: true, Items: { select: { id: true, employeeId: true } } },
   });
-  if (!run) throw new Error("كشف الرواتب غير موجود");
+  if (!run) throw new PayrollRefusal("كشف الرواتب غير موجود", "PAYROLL_NOT_FOUND", 404);
   // A paid run cannot be cancelled: cancelling deletes the disbursement entry,
   // which puts the cash back in the books, but the money already left the
   // treasury — so the two drift apart with no voucher to explain it. The
   // payment is undone first, then the run is cancelled.
   if (run.disbursedAt || run.disbursementJournalEntryId || Number(run.totalPaid ?? 0) > 0) {
-    throw new Error(
+    throw new PayrollRefusal(
       "الكشف ده اتصرف فعلًا والفلوس خرجت من الخزينة. اعمل سند عكسي لصرف الرواتب الأول، وبعدها الغِ الكشف — إلغاؤه دلوقتي بيمسح قيد الصرف من غير ما يرجّع النقد، فالدفاتر هتختلف عن الخزينة.",
+      "PAYROLL_ALREADY_PAID",
+      409,
     );
   }
 
