@@ -48,6 +48,12 @@ const ROUTES = {
 
 const signedIn = { id: "gm_1", role: "GENERAL_MANAGER" };
 
+/** The handlers read the company filter off the URL, so they get a real request. */
+function reportRequest(companyId?: string) {
+  const qs = companyId ? `?companyId=${companyId}` : "";
+  return new Request(`http://localhost/api/reports${qs}`);
+}
+
 /** Every prisma method the report loaders can reach. */
 function allPrismaMocks() {
   return [
@@ -89,7 +95,7 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â auth", () => {
   it.each(Object.keys(ROUTES))("%s answers 401 to an anonymous caller", async (name) => {
     mocks.requirePageAccess.mockResolvedValue(null);
     mocks.requireAuth.mockResolvedValue(null);
-    const res = await ROUTES[name as keyof typeof ROUTES]();
+    const res = await ROUTES[name as keyof typeof ROUTES](reportRequest());
     expect(res.status).toBe(401);
     await expect(res.json()).resolves.toMatchObject({ code: "UNAUTHORIZED" });
   });
@@ -97,7 +103,7 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â auth", () => {
   it.each(Object.keys(ROUTES))("%s answers 403 when the reports page is denied", async (name) => {
     mocks.requirePageAccess.mockResolvedValue(null);
     mocks.requireAuth.mockResolvedValue(signedIn);
-    const res = await ROUTES[name as keyof typeof ROUTES]();
+    const res = await ROUTES[name as keyof typeof ROUTES](reportRequest());
     expect(res.status).toBe(403);
     await expect(res.json()).resolves.toMatchObject({ code: "FORBIDDEN" });
   });
@@ -105,14 +111,14 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â auth", () => {
   it.each(Object.keys(ROUTES))("%s queries nothing when access is denied", async (name) => {
     mocks.requirePageAccess.mockResolvedValue(null);
     mocks.requireAuth.mockResolvedValue(signedIn);
-    await ROUTES[name as keyof typeof ROUTES]();
+    await ROUTES[name as keyof typeof ROUTES](reportRequest());
     for (const mock of allPrismaMocks()) expect(mock).not.toHaveBeenCalled();
   });
 });
 
 describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â envelope", () => {
   it("wraps row reports in { rows }", async () => {
-    const res = await contracts();
+    const res = await contracts(reportRequest());
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ rows: [] });
   });
@@ -154,7 +160,7 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â envelope", () => 
     mocks.prisma.contract.count.mockImplementation(async (args?: { where?: unknown }) => args?.where ? 0 : 373);
     mocks.prisma.contract.aggregate.mockResolvedValue({ _sum: { value: 0 } });
 
-    const res = await overview();
+    const res = await overview(reportRequest());
     const body = await res.json();
 
     expect(body.summary).toMatchObject({ totalContracts: 373, totalContractValue: 0, contractsWithValue: 0 });
@@ -167,7 +173,7 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â envelope", () => 
       { id: "tr1", name: "Main", code: "MAIN", type: "CASH", currency: "EGP", currentBalance: -25030, companyId: "c1", company: null },
     ]);
 
-    const body = await (await overview()).json();
+    const body = await (await overview(reportRequest())).json();
 
     expect(body.summary.treasuryBalance).toBe(-25030);
     expect(body.summary.netCash).toBeUndefined();
@@ -176,7 +182,7 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â envelope", () => 
 
 describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â each report only loads its own tables", () => {
   it("the contracts report never touches settlements, expenses, machines or products", async () => {
-    await contracts();
+    await contracts(reportRequest());
     expect(mocks.prisma.contract.findMany).toHaveBeenCalled();
     for (const mock of [
       ...Object.values(mocks.prisma.settlement),
@@ -201,7 +207,7 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â each report only 
   });
 
   it("the spare parts report never touches contracts or settlements", async () => {
-    await spareParts();
+    await spareParts(reportRequest());
     expect(mocks.prisma.product.findMany).toHaveBeenCalled();
     for (const mock of [
       ...Object.values(mocks.prisma.contract),
@@ -213,7 +219,7 @@ describe("report routes ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â each report only 
   });
 
   it("the overview loads counts rather than full tables", async () => {
-    await overview();
+    await overview(reportRequest());
     expect(mocks.prisma.contract.count).toHaveBeenCalled();
     expect(mocks.prisma.contract.findMany).not.toHaveBeenCalled();
     expect(mocks.prisma.engineer.findMany).not.toHaveBeenCalled();
@@ -240,7 +246,7 @@ describe("contract profitability", () => {
       },
     ]);
 
-    const body = await (await contracts()).json();
+    const body = await (await contracts(reportRequest())).json();
     expect(body.rows).toEqual([
       { id: "c1", contractNumber: "C-1", customer: expect.any(String), company: null, contractType: "RENTAL", value: 1000, status: "ACTIVE", visitsCount: 3, estimatedProfit: 180 },
     ]);
@@ -258,7 +264,7 @@ describe("machines needing inspection", () => {
     };
     mocks.prisma.machine.findMany.mockResolvedValue([machine, machine]);
 
-    const body = await (await inspection()).json();
+    const body = await (await inspection(reportRequest())).json();
     expect(body.rows).toHaveLength(1);
     expect(body.rows[0].serialNumber).toBe("SN-1");
   });

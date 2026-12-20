@@ -505,13 +505,15 @@ export async function loadReportsOverview(companyId?: string | null): Promise<Re
   // sub-reports do; «كل الشركات» passes nothing and gets the group total.
   // Engineers carry no company of their own, so their count stays group-wide
   // and the screen says so.
-  const companyWhere = companyId ? { companyId } : {};
+  const scope = companyId ? { companyId } : {};
   const [contracts, contractsWithValue, contractValue, engineers, openRequests, cash, warranties] = await Promise.all([
-    prisma.contract.count({ where: companyWhere }),
-    prisma.contract.count({ where: { ...companyWhere, value: { gt: 0 } } }),
-    prisma.contract.aggregate({ _sum: { value: true }, where: companyWhere }),
+    // No company chosen means no filter at all: an empty `where` would still
+    // travel to the database and read as a filter that matches everything.
+    prisma.contract.count(companyId ? { where: scope } : undefined),
+    prisma.contract.count({ where: { ...scope, value: { gt: 0 } } }),
+    prisma.contract.aggregate({ _sum: { value: true }, ...(companyId ? { where: scope } : {}) }),
     prisma.engineer.count(),
-    prisma.serviceRequest.count({ where: { ...companyWhere, status: { in: OPEN_REQUEST_STATUSES } } }),
+    prisma.serviceRequest.count({ where: { ...scope, status: { in: OPEN_REQUEST_STATUSES } } }),
     loadCashPosition(companyId ?? null),
     loadExpiringWarranties(60, companyId ?? null),
   ]);

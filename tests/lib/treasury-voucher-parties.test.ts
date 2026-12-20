@@ -18,6 +18,15 @@ const mocks = vi.hoisted(() => {
     supplier: { findUnique: vi.fn() },
     supplierPayment: { create: vi.fn(), deleteMany: vi.fn() },
     salesOrder: { findMany: vi.fn(), update: vi.fn() },
+    // The journal is written inside the same transaction, so the mock carries
+    // the delegates the posting path reaches for.
+    journalEntry: { create: vi.fn(), count: vi.fn(), findMany: vi.fn(), findFirst: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
+    journalEntryItem: { create: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn() },
+    account: { findFirst: vi.fn(), findUnique: vi.fn() },
+    company: { findUnique: vi.fn() },
+    purchaseOrder: { findUnique: vi.fn(), update: vi.fn() },
+    customerPayment: { create: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+    expense: { create: vi.fn(), deleteMany: vi.fn(), update: vi.fn() },
   };
   return {
     prisma: { $transaction: vi.fn() },
@@ -63,6 +72,12 @@ function baseInput(overrides: Record<string, unknown> = {}) {
 describe("treasury voucher party modules", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // The posting path resolves the treasury's account, falling back to the
+    // company's cash account (1001). Without it the voucher is refused, which
+    // is the correct behaviour for an unlinked treasury but not what these
+    // tests are about.
+    vi.mocked(mocks.tx.account.findFirst).mockResolvedValue({ id: "acc-cash", code: "1001", name: "الصندوق" });
+    vi.mocked(mocks.tx.journalEntry.create).mockImplementation(async (args: { data: object }) => ({ id: "je-1", ...args.data }));
     vi.mocked(mocks.tx.treasury.findUnique).mockResolvedValue(TREASURY);
     vi.mocked(mocks.tx.treasury.update).mockResolvedValue({ currentBalance: 9500 });
     vi.mocked(mocks.tx.treasuryTransaction.findFirst).mockResolvedValue(null);
@@ -436,7 +451,9 @@ describe("treasury voucher party modules", () => {
     mocks.tx.contract.findUnique.mockResolvedValue({
       id: "contract-1",
       contractNumber: "MT-001",
-      contractType: "MAINTENANCE",
+      // The merged enum: MAINTENANCE was folded into MAINTENANCE_ONLY, and the
+      // receipt now checks the contract type against the collection type.
+      contractType: "MAINTENANCE_ONLY",
       value: 5000,
       amountPaid: 1000,
     });
@@ -461,7 +478,7 @@ describe("treasury voucher party modules", () => {
     mocks.tx.contract.findUnique.mockResolvedValue({
       id: "contract-1",
       contractNumber: "MT-001",
-      contractType: "MAINTENANCE",
+      contractType: "MAINTENANCE_ONLY",
       value: 5000,
       amountPaid: 1000,
     });
@@ -483,7 +500,7 @@ describe("treasury voucher party modules", () => {
     mocks.tx.contract.findUnique.mockResolvedValue({
       id: "contract-1",
       contractNumber: "MT-001",
-      contractType: "MAINTENANCE",
+      contractType: "MAINTENANCE_ONLY",
       value: 5000,
       amountPaid: 4800,
     });
