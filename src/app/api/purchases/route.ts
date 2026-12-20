@@ -318,6 +318,7 @@ async function POST__raw(request: Request) {
             status: created.status,
             orderDate: created.orderDate,
             invoiceNumber: created.invoiceNumber,
+            orderNumber: created.orderNumber,
             shippingCost: pricing.shippingCost,
             shippingTreasuryId,
           },

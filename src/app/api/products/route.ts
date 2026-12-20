@@ -192,15 +192,20 @@ async function POST__raw(request: Request) {
           create: { warehouseId: targetWarehouse.id, productId: created.id, quantity: quantityValue },
         });
 
-        await tx.stockMovement.create({
-          data: {
-            warehouseId: targetWarehouse.id,
-            productId: created.id,
-            quantity: quantityValue,
-            movementType: "PURCHASE_IN",
-            notes: "إدخال أولي من صفحة المنتجات",
-          },
-        });
+        // A product created with no opening quantity has nothing to move, and a
+        // zero line in the stock-movement log is noise the accountant has to
+        // read past every time. Only a real opening quantity writes a movement.
+        if (quantityValue > 0) {
+          await tx.stockMovement.create({
+            data: {
+              warehouseId: targetWarehouse.id,
+              productId: created.id,
+              quantity: quantityValue,
+              movementType: "PURCHASE_IN",
+              notes: "إدخال أولي من صفحة المنتجات",
+            },
+          });
+        }
       }
 
       return created;

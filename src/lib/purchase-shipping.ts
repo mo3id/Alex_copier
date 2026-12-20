@@ -19,6 +19,21 @@ export async function reversePurchaseShipping(tx: PrismaTx, purchaseOrderId: str
 }
 
 /**
+ * The voucher lands in the treasury list where the accountant reads it by
+ * number, so it must name the purchase order the way the screen does. An
+ * invoice number is only a supplier-side reference; the order number is what
+ * the list, the receipt and the statement all show.
+ */
+export function purchaseShippingDescription(po: {
+  id: string;
+  orderNumber?: string | null;
+  invoiceNumber?: string | null;
+}): string {
+  const reference = po.orderNumber || po.invoiceNumber || po.id.slice(0, 8);
+  return `مصاريف نقل فاتورة شراء #${reference}`;
+}
+
+/**
  * Make the treasury match the invoice shipping: one OUT payment of `shippingCost`
  * linked to the purchase order. Does nothing when the active payment already matches.
  * It never touches the supplier balance (the company pays the carrier, not the supplier).
@@ -78,7 +93,7 @@ export async function syncPurchaseShipping(
     voucherType: "PAYMENT",
     amount: wanted,
     transactionDate: po.orderDate ? new Date(po.orderDate) : new Date(),
-    description: `مصاريف نقل فاتورة شراء ${po.invoiceNumber ? `#${po.invoiceNumber}` : `#${po.orderNumber ?? po.id.slice(0, 8)}`}`,
+    description: purchaseShippingDescription(po),
     partyType: "OTHER",
     purchaseOrderId: po.id,
     createdBy: actorId,

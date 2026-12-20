@@ -751,7 +751,8 @@
       "activeValue": "Active Contracts Value",
       "totalValue": "Contract Value",
       "noValuesEntered": "No active contracts with a recorded value"
-    }
+    },
+    "deleteWithCollection": "Delete contract {p1}? It carries a recorded collection of {p2} EGP. Deleting reverses the receipt in the treasury and moves the customer balance back. Continue?"
   },
   "purchases": {
     "title": "Purchases",
@@ -4371,7 +4372,9 @@
     "afterThisPayment": "Left after this payment",
     "paymentAboveMonthRemaining": "The amount is above the total owed by {p1}. The excess becomes an advance on coming months — check before saving.",
     "monthCarriedOver": "Carried over from earlier months",
-    "monthTotalDue": "Total owed"
+    "monthTotalDue": "Total owed",
+    "chooseTheTreasuryToPayFrom": "Choose the treasury the payment comes out of",
+    "thePaymentIsRecordedAsACash": "The payment is recorded as a real cash-out movement from the treasury and on the supplier statement."
   },
   "guides": {
     "contentsNav": "Guides contents",

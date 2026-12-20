@@ -454,7 +454,19 @@ export default function ContractsPage() {
 
   const handleDelete = async (id: string) => {
     const contract = contracts.find((item) => item.id === id);
-    if (!(await confirmAction({ title: `${t("common.delete")}: ${contract?.contractNumber || id}`, message: t("common.deleteConfirm") }))) return;
+    // Deleting a contract that collected money reverses its receipt in the
+    // treasury and moves the customer's balance back. The cancel dialog says so;
+    // the delete dialog has to say it too, or the accountant confirms a money
+    // movement they were never told about.
+    const collected = Number(contract?.amountPaid ?? 0);
+    const message =
+      collected > 0
+        ? t("contracts.deleteWithCollection", {
+            p1: contract?.contractNumber || id,
+            p2: formatNumberByLocale(collected, locale),
+          })
+        : t("common.deleteConfirm");
+    if (!(await confirmAction({ title: `${t("common.delete")}: ${contract?.contractNumber || id}`, message }))) return;
     const res = await fetch(`/api/contracts/${id}`, { method: "DELETE" });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }

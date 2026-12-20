@@ -313,6 +313,7 @@ async function PUT__raw(
             status: updated.status,
             orderDate: updated.orderDate,
             invoiceNumber: updated.invoiceNumber,
+            orderNumber: updated.orderNumber,
             shippingCost: updated.shippingCost,
             shippingTreasuryId: updated.shippingTreasuryId,
           },

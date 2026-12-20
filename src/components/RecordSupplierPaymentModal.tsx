@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Save, Wallet, AlertCircle, Trash2, Link2 } from "lucide-react";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
@@ -19,6 +19,14 @@ export interface SupplierForPayment {
   balance?: number;
   totalPurchases?: number;
   totalPaid?: number;
+}
+
+export interface TreasuryOption {
+  id: string;
+  name: string;
+  companyId?: string | null;
+  isDefault?: boolean;
+  currentBalance?: number;
 }
 
 interface Props {
@@ -74,10 +82,40 @@ export default function RecordSupplierPaymentModal({
       ? payment.companyId || ""
       : supplier?.companyId || companies[0]?.id || "",
   );
+  const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
+  const [treasuryId, setTreasuryId] = useState(() => payment?.treasuryId || "");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState("");
   const [confirmOverpay, setConfirmOverpay] = useState(false);
+
+  // The voucher has to say which treasury paid: a company with a branch box and
+  // a bank account cannot book every supplier payment against one default box
+  // and still reconcile either of them. The list is loaded when the modal opens
+  // and defaults to the company's own default treasury.
+  useEffect(() => {
+    if (!open || !supplier) return;
+    let alive = true;
+    fetch("/api/treasury?includeShared=true", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!alive || !data) return;
+        const list: TreasuryOption[] = Array.isArray(data) ? data : data.treasuries ?? [];
+        setTreasuries(list);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [open, supplier]);
+
+  useEffect(() => {
+    if (!open) return;
+    const usable = treasuries.filter((tr) => !companyId || tr.companyId === companyId || tr.companyId === null);
+    if (usable.some((tr) => tr.id === treasuryId)) return;
+    const fallback = usable.find((tr) => tr.isDefault) ?? usable[0];
+    setTreasuryId(fallback?.id ?? "");
+  }, [open, companyId, treasuries, treasuryId]);
 
   if (!open || !supplier) return null;
 
@@ -92,6 +130,12 @@ export default function RecordSupplierPaymentModal({
 
     if (!numAmount || numAmount <= 0) {
       const msg = t("ui.theAmountMustBeGreater_2");
+      setFormError(msg);
+      toastError(msg);
+      return;
+    }
+    if (!treasuryId) {
+      const msg = t("ui.chooseTheTreasuryToPayFrom");
       setFormError(msg);
       toastError(msg);
       return;
@@ -118,6 +162,7 @@ export default function RecordSupplierPaymentModal({
           docNumber: docNumber.trim() || undefined,
           notes: notes.trim() || undefined,
           companyId: companyId || undefined,
+          treasuryId: treasuryId || undefined,
         }),
       });
 
@@ -138,6 +183,7 @@ export default function RecordSupplierPaymentModal({
             docNumber: docNumber.trim() || undefined,
             notes: notes.trim() || undefined,
             companyId: companyId || undefined,
+            treasuryId: treasuryId || undefined,
             ...acceptance,
           }),
         });
@@ -323,6 +369,28 @@ export default function RecordSupplierPaymentModal({
               )}
             </select>
           </div>
+        </div>
+
+        {/* Treasury that pays the voucher */}
+        <div className="space-y-1.5">
+          <label className="block font-medium text-slate-700">{t("ui.treasury_2")}</label>
+          <select
+            value={treasuryId}
+            onChange={(e) => setTreasuryId(e.target.value)}
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            required
+          >
+            <option value="">{t("ui.chooseTheTreasury")}</option>
+            {treasuries
+              .filter((tr) => !companyId || tr.companyId === companyId || tr.companyId === null)
+              .map((tr) => (
+                <option key={tr.id} value={tr.id}>
+                  {tr.name}
+                  {tr.isDefault ? ` — ${t("ui.theCompanySDefaultTreasury")}` : ""}
+                </option>
+              ))}
+          </select>
+          <p className="text-[11px] text-gray-500">{t("ui.thePaymentIsRecordedAsACash")}</p>
         </div>
 
         {/* Amount & Date */}

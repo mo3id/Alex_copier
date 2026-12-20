@@ -87,6 +87,8 @@ export interface SupplierPaymentLite {
   docNumber?: string | null;
   notes?: string | null;
   createdAt?: string | Date;
+  /** The treasury the voucher was paid out of. */
+  treasuryId?: string | null;
 }
 
 /** Orders that represent real payables — everything except drafts & cancellations. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, X, Loader2 } from "lucide-react";
 import SearchableSelect from "./SearchableSelect";
 import { useI18n } from "@/i18n/context";
@@ -75,6 +75,11 @@ export default function SelectWithAdd({
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickAddForm, setQuickAddForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  // The quick-add form lives inside the parent form, so its required fields used
+  // to stop the parent's save with the browser's own message. Picking an
+  // existing record from the list behind it must also close it, or the user is
+  // left staring at an add form they no longer want.
+  const valueAtOpen = useRef(value);
   const [error, setError] = useState("");
   const { t } = useI18n();
 
@@ -106,8 +111,14 @@ export default function SelectWithAdd({
     }
     setQuickAddForm(initial);
     setError("");
+    valueAtOpen.current = value;
     setShowQuickAdd(true);
   };
+
+  useEffect(() => {
+    if (!showQuickAdd) return;
+    if (value && value !== valueAtOpen.current) setShowQuickAdd(false);
+  }, [value, showQuickAdd]);
 
   const handleSubmit = async () => {
     // Client-side required validation
@@ -259,7 +270,6 @@ export default function SelectWithAdd({
                         }
                         options={field.options}
                         placeholder={field.placeholder || `${t("common.select")} ${field.label}`}
-                        required={field.required}
                       />
                     ) : field.type === "textarea" ? (
                       <textarea
@@ -270,7 +280,6 @@ export default function SelectWithAdd({
                         placeholder={field.placeholder}
                         className={inputClass}
                         rows={2}
-                        required={field.required}
                       />
                     ) : (
                       <input
@@ -287,7 +296,6 @@ export default function SelectWithAdd({
                         }}
                         placeholder={field.placeholder}
                         className={inputClass}
-                        required={field.required}
                         min={field.min ?? (field.type === "number" ? "0" : undefined)}
                         step={field.step ?? (field.type === "number" ? "0.01" : undefined)}
                       />
