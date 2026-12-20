@@ -32,7 +32,9 @@ export interface StandardAccount {
     | "VAT_INPUT"
     | "INVENTORY"
     | "COGS"
-    | "CASH";
+    | "CASH"
+    | "CUSTOMER_ADVANCE"
+    | "SUPPLIER_ADVANCE";
 }
 
 export const STANDARD_ACCOUNTS: StandardAccount[] = [
@@ -65,6 +67,11 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   // A cash settlement posts its difference here. Without it the settlement route
   // refused every new company with a chart seeded from this list.
   { code: "5900", name: "فروق التسويات النقدية", accountType: "EXPENSE" },
+  // Money taken from a customer before it is owed: a receipt bigger than the
+  // debt is a liability to them, not a negative receivable.
+  { code: "2102", name: "دفعات مقدمة من عملاء", accountType: "LIABILITY", accountingRole: "CUSTOMER_ADVANCE" },
+  // The mirror on the supplier side: paid before the invoice is due.
+  { code: "1103", name: "دفعات مقدمة لموردين", accountType: "ASSET", accountingRole: "SUPPLIER_ADVANCE" },
 ];
 
 export interface SeedResult {

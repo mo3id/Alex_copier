@@ -1,4 +1,4 @@
-import { postJournalEntry, AccountingError } from "@/lib/accounting/journal";
+import { postJournalEntry, AccountingError, resolveAccountId } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
 
 /**
@@ -24,6 +24,7 @@ export type VoucherForJournal = {
   employeePaymentKind?: string | null;
   advanceId?: string | null;
   loanId?: string | null;
+  customerId?: string | null;
 };
 
 /**
@@ -74,7 +75,7 @@ export async function postTreasuryVoucherJournal(tx: PrismaTx, v: VoucherForJour
   // Money in: cash is debited and the source is credited. Money out: the
   // destination is debited and cash is credited.
   const cashIsDebit = v.direction === "IN";
-  const lines = cashIsDebit
+  let lines = cashIsDebit
     ? [
         { accountId: cashAccountId, debit: amount, credit: 0 },
         { accountId: counterAccountId, debit: 0, credit: amount },
@@ -84,6 +85,25 @@ export async function postTreasuryVoucherJournal(tx: PrismaTx, v: VoucherForJour
         { accountId: cashAccountId, debit: 0, credit: amount },
       ];
 
+  // A customer who pays more than they owe is not a negative receivable: the
+  // excess is money we owe them, and it belongs on advances from customers.
+  if (cashIsDebit && (v.partyType ?? "") === "CUSTOMER" && v.customerId) {
+    const customer = await tx.customer.findUnique({
+      where: { id: v.customerId },
+      select: { remainingDebt: true },
+    });
+    const owed = Math.max(0, round2(Number(customer?.remainingDebt ?? 0)));
+    const excess = round2(amount - owed);
+    if (customer && excess > 0.005) {
+      const advancesId = await ensureCustomerAdvanceAccount(tx, v.companyId);
+      lines = [
+        { accountId: cashAccountId, debit: amount, credit: 0 },
+        ...(owed > 0 ? [{ accountId: counterAccountId, debit: 0, credit: owed }] : []),
+        { accountId: advancesId, debit: 0, credit: excess },
+      ];
+    }
+  }
+
   await postJournalEntry(tx, {
     companyId: v.companyId,
     date: new Date(v.transactionDate),
@@ -92,6 +112,41 @@ export async function postTreasuryVoucherJournal(tx: PrismaTx, v: VoucherForJour
     referenceId: v.id,
     lines,
   });
+}
+
+
+/**
+ * The account a customer's overpayment sits on, created on first use.
+ *
+ * A company whose chart predates this has no advances account, and refusing the
+ * receipt would leave the accountant unable to record money that was really
+ * taken. The code is matched by name first: in the live charts 2102 is customer
+ * advances, but a number alone is not proof of what an account means.
+ */
+async function ensureCustomerAdvanceAccount(tx: PrismaTx, companyId: string): Promise<string> {
+  const named = await tx.account.findFirst({
+    where: { companyId, isActive: true, name: { contains: "دفعات مقدمة من عملاء", mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (named) return named.id;
+
+  const byCode = await tx.account.findFirst({
+    where: { companyId, code: "2102", isActive: true },
+    select: { id: true, name: true },
+  });
+  if (byCode && /دفعات|مقدم/.test(byCode.name ?? "")) return byCode.id;
+
+  const created = await tx.account.create({
+    data: {
+      companyId,
+      code: "2102",
+      name: "دفعات مقدمة من عملاء",
+      accountType: "LIABILITY",
+      isActive: true,
+    },
+    select: { id: true },
+  });
+  return created.id;
 }
 
 async function resolveCounterAccount(tx: PrismaTx, v: VoucherForJournal): Promise<string> {

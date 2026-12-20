@@ -17,7 +17,9 @@ export type AccountingRole =
   | "VAT_INPUT"
   | "INVENTORY"
   | "COGS"
-  | "CASH";
+  | "CASH"
+  | "CUSTOMER_ADVANCE"
+  | "SUPPLIER_ADVANCE";
 
 /** Standard codes the app has always used, tried only when no mapping exists. */
 const STANDARD_CODES: Record<AccountingRole, string[]> = {
@@ -30,6 +32,8 @@ const STANDARD_CODES: Record<AccountingRole, string[]> = {
   INVENTORY: ["1200"],
   COGS: ["5001", "5002"],
   CASH: ["1001", "1002"],
+  CUSTOMER_ADVANCE: ["2102"],
+  SUPPLIER_ADVANCE: ["1103"],
 };
 
 /**
@@ -51,6 +55,8 @@ const ROLE_LABELS: Record<AccountingRole, string> = {
   INVENTORY: "حساب المخزون",
   COGS: "حساب تكلفة المبيعات",
   CASH: "حساب الخزينة النقدية",
+  CUSTOMER_ADVANCE: "حساب دفعات مقدمة من عملاء",
+  SUPPLIER_ADVANCE: "حساب دفعات مقدمة لموردين",
 };
 
 export class AccountingError extends Error {
