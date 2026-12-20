@@ -626,56 +626,6 @@ export default function ServiceRequestsPage() {
                           </>
                         )}
                       </div>
-                      {ratingId === req.id && canManageRequests && (
-                        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2">
-                          <div className="text-xs font-medium text-amber-900">{t("serviceRequests.rateTitle")}</div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <button
-                                key={star}
-                                type="button"
-                                onClick={() => setRatingValue(star)}
-                                aria-label={`${star}`}
-                                className={`text-lg leading-none ${star <= ratingValue ? "text-yellow-500" : "text-gray-300"}`}
-                              >
-                                ★
-                              </button>
-                            ))}
-                            <span className="ms-2 text-xs text-amber-800">{t("serviceRequests.rateHint")}</span>
-                          </div>
-                          <input
-                            value={ratingNote}
-                            onChange={(e) => setRatingNote(e.target.value)}
-                            placeholder={t("serviceRequests.rateNotePlaceholder")}
-                            aria-label={t("serviceRequests.rateNoteLabel")}
-                            className="mt-2 w-full rounded border border-amber-300 px-2 py-1 text-xs"
-                          />
-                          <div className="mt-2 flex gap-2">
-                            <button
-                              type="button"
-                              disabled={ratingValue < 1}
-                              onClick={() => handleRate(req.id, ratingValue)}
-                              className="rounded bg-amber-600 px-2 py-1 text-xs text-white hover:bg-amber-700 disabled:opacity-50"
-                            >
-                              {t("serviceRequests.rateSave")}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleRate(req.id, null)}
-                              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
-                            >
-                              {t("serviceRequests.rateClear")}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setRatingId(null)}
-                              className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
-                            >
-                              {t("serviceRequests.ok")}
-                            </button>
-                          </div>
-                        </div>
-                      )}
                       {assigningId === req.id && canManageRequests && (
                         <div className="mt-2 flex gap-1">
                           <SearchableSelect value={assignEngineerId} onChange={setAssignEngineerId} options={engineers.map((eng) => ({ value: eng.id, label: eng.name }))} placeholder={t("serviceRequests.selectEngineer")} className="min-w-44 flex-1" />
@@ -699,6 +649,54 @@ export default function ServiceRequestsPage() {
           </>
         )}
       </div>
+      <FormModal open={Boolean(ratingId)} onClose={() => { setRatingId(null); setRatingValue(0); setRatingNote(""); }} title={t("serviceRequests.rateTitle")}>
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600">{t("serviceRequests.rateHint")}</p>
+          <div className="flex items-center justify-center gap-2" dir="ltr">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                onClick={() => setRatingValue(star)}
+                aria-label={`${star}`}
+                aria-pressed={star <= ratingValue}
+                className={`text-4xl leading-none transition ${star <= ratingValue ? "text-yellow-500" : "text-gray-300 hover:text-yellow-300"}`}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="rating-note" className="block text-sm font-medium text-slate-700">{t("serviceRequests.rateNoteLabel")}</label>
+            <textarea
+              id="rating-note"
+              value={ratingNote}
+              onChange={(e) => setRatingNote(e.target.value)}
+              rows={3}
+              placeholder={t("serviceRequests.rateNotePlaceholder")}
+              className={inputClass}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => { setRatingId(null); setRatingValue(0); setRatingNote(""); }} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">{t("common.cancel")}</button>
+            <button
+              type="button"
+              disabled={ratingValue < 1}
+              onClick={() => ratingId && handleRate(ratingId, ratingValue)}
+              className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {t("serviceRequests.rateSave")}
+            </button>
+            <button
+              type="button"
+              onClick={() => ratingId && handleRate(ratingId, null)}
+              className="rounded-lg border border-gray-300 px-4 py-2 text-sm"
+            >
+              {t("serviceRequests.rateClear")}
+            </button>
+          </div>
+        </div>
+      </FormModal>
       <FormModal open={Boolean(editingRequest)} onClose={() => setEditingRequest(null)} title={t("common.edit")}>
         {editingRequest && (
           <div className="space-y-4">
