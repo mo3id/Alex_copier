@@ -43,7 +43,7 @@ async function GET__raw(request?: Request) {
         },
         returns: {
           where: { status: { in: ["APPROVED", "COMPLETED"] } },
-          select: { id: true, supplierId: true, purchaseOrderId: true, total: true, createdAt: true, status: true, product: { select: { name: true } } },
+          select: { id: true, supplierId: true, purchaseOrderId: true, returnNumber: true, total: true, createdAt: true, status: true, product: { select: { name: true } } },
           orderBy: { createdAt: "desc" },
         },
         payments: {

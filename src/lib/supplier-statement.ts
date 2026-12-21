@@ -67,6 +67,8 @@ export interface PurchaseOrderLite {
 
 export interface PurchaseReturnLite {
   id: string;
+  /** The number the return carries on paper; the id is only a fallback. */
+  returnNumber?: string | null;
   supplierId?: string | null;
   purchaseOrderId?: string | null;
   total: number;
@@ -302,7 +304,7 @@ export function buildSupplierStatement(
       kind: "RETURN" as const,
       id: r.id,
       date: r.createdAt,
-      docNumber: displayOrderReference(r.id, "PO"),
+      docNumber: r.returnNumber || displayOrderReference(r.id, "PO"),
       docType: "مرتجع مشتريات",
       label: r.product?.name ? `${r.product.name} ${isEn ? "(informational)" : "(معلوماتي)"}` : "",
       debit: 0,
