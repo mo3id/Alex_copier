@@ -121,7 +121,8 @@ export default function RecordSupplierPaymentModal({
     );
     if (usable.some((tr) => tr.id === treasuryId)) return;
     const fallback = usable.find((tr) => tr.isDefault) ?? usable[0];
-    setTreasuryId(fallback?.id ?? "");
+    const timer = setTimeout(() => setTreasuryId(fallback?.id ?? ""), 0);
+    return () => clearTimeout(timer);
   }, [open, effectiveCompanyId, treasuries, treasuryId]);
 
   if (!open || !supplier) return null;

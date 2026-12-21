@@ -132,6 +132,7 @@ export const EXACT_ROUTE_PAGE: Record<string, Page> = {
   "accounting/journal": "companies",
   "accounting/manual-entry": "companies",
   "accounting/trial-balance": "companies",
+  "accounting/ledger": "companies",
   "accounting/mapping": "settings",
   accounts: "companies",
   "audit-log": "auditLog",

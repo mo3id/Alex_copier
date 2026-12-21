@@ -60,7 +60,11 @@ export default function CompanyTreasuryReportPage() {
     }
   }, [preset]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    // Deferred a tick so the loader's state updates do not run inside the effect.
+    const timer = setTimeout(() => void load(), 0);
+    return () => clearTimeout(timer);
+  }, [load]);
 
   const print = async () => {
     const headers = ["الشركة", "رصيد أول المدة", "وارد", "صادر", "تحويلات للخزنة الرئيسية", "تحويلات منها", "رصيد آخر المدة", "أرباح مستثمرين", "رواتب", "مصروفات"];

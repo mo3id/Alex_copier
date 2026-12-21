@@ -301,7 +301,7 @@ export default function JournalPage() {
             <select
               value={groupBy}
               onChange={(e) => { setGroupBy(e.target.value); setPage(1); }}
-              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+              className="min-w-[130px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
             >
               <option value="">بدون تجميع</option>
               <option value="day">يومي</option>

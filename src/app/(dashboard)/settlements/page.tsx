@@ -137,7 +137,8 @@ export default function SettlementsPage() {
 
   useEffect(() => { fetchData(); }, []);
   useEffect(() => {
-    void loadSettlements();
+    const timer = setTimeout(() => void loadSettlements(), 0);
+    return () => clearTimeout(timer);
   }, [loadSettlements]);
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["settlements", "customers", "engineers", "sales"]);
 
