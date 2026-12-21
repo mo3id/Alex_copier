@@ -262,7 +262,7 @@ export default function TreasuryStatementPage() {
               <thead className="bg-slate-50 text-xs text-slate-600">
                 <tr>
                   {headers.map((header) => (
-                    <th key={header} className="whitespace-nowrap px-3 py-2 text-right font-medium">
+                    <th key={header} className="px-3 py-2 text-right font-medium" style={{ whiteSpace: "nowrap" }}>
                       {header}
                     </th>
                   ))}
@@ -278,7 +278,7 @@ export default function TreasuryStatementPage() {
                 ) : (
                   data.lines.map((line) => (
                     <tr key={line.id} className="border-t border-slate-100">
-                      <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-slate-700">
+                      <td className="px-3 py-1.5 tabular-nums text-slate-700" style={{ whiteSpace: "nowrap" }}>
                         {new Date(line.date).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" })}
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-slate-700">{line.kind}</td>
@@ -288,7 +288,7 @@ export default function TreasuryStatementPage() {
                         {line.reversed && <span className="ms-1 text-[10px] font-semibold text-rose-700">(معكوس)</span>}
                       </td>
                       <td className="px-3 py-1.5 text-slate-700">{line.party || "—"}</td>
-                      <td className="whitespace-nowrap px-3 py-1.5 font-mono text-xs text-slate-600" dir="ltr">{line.voucherNumber}</td>
+                      <td className="px-3 py-1.5 font-mono text-xs text-slate-600" style={{ whiteSpace: "nowrap" }} dir="ltr">{line.voucherNumber}</td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-left tabular-nums text-emerald-700">{line.in ? formatNumberAr(line.in) : "—"}</td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-left tabular-nums text-rose-700">{line.out ? formatNumberAr(line.out) : "—"}</td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-left font-semibold tabular-nums text-slate-800">{formatNumberAr(line.balance)}</td>
