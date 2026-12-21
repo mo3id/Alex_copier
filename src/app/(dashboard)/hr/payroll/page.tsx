@@ -1765,6 +1765,8 @@ export default function ComprehensivePayrollPage() {
                   currentPage={runsPage}
                   totalPages={Math.ceil(runs.length / PAGE_SIZE)}
                   onPageChange={setRunsPage}
+                  totalItems={runs.length}
+                  pageSize={PAGE_SIZE}
                 />
               </div>
             )}
@@ -2150,6 +2152,8 @@ export default function ComprehensivePayrollPage() {
                   currentPage={advPage}
                   totalPages={Math.ceil(filteredAdvances.length / PAGE_SIZE)}
                   onPageChange={setAdvPage}
+                  totalItems={filteredAdvances.length}
+                  pageSize={PAGE_SIZE}
                 />
               </div>
             )}
