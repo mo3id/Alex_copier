@@ -6,6 +6,8 @@ export interface InvoiceItem {
   quantity: number;
   unitPrice: number;
   discount: number;
+  /** The store this line moved its stock in, when the document names one. */
+  warehouseName?: string;
 }
 
 export type InvoiceLang = "ar" | "en";
@@ -242,12 +244,16 @@ export function generateInvoiceHtml(data: InvoiceData): string {
       ? `<div><h3>${L.paySummary}</h3><p>${esc([pm, ps].filter(Boolean).join(" · "))}</p></div>`
       : "";
 
+  // The warehouse column only appears when a line names one: an older invoice,
+  // or one written before lines carried a warehouse, keeps its six columns.
+  const showWarehouse = data.items.some((it) => Boolean(it.warehouseName));
   const itemRows = data.items
     .map(
       (it, i) => `
       <tr>
         <td class="c">${i + 1}</td>
         <td class="item">${esc(it.name)}</td>
+        ${showWarehouse ? `<td class="c">${esc(it.warehouseName ?? "–")}</td>` : ""}
         <td class="c">${num(it.quantity, locale)}</td>
         <td class="c">${num(it.unitPrice, locale)}</td>
         <td class="c">${it.discount > 0 ? num(it.discount, locale) : "–"}</td>
@@ -345,7 +351,7 @@ export function generateInvoiceHtml(data: InvoiceData): string {
   </div>
 
   <div class="tbl-wrap"><table>
-    <thead><tr><th>#</th><th class="item-h">${L.product}</th><th>${L.qty}</th><th>${L.price}</th><th>${L.discount}</th><th>${L.total}</th></tr></thead>
+    <thead><tr><th>#</th><th class="item-h">${L.product}</th>${showWarehouse ? `<th>${L.warehouse}</th>` : ""}<th>${L.qty}</th><th>${L.price}</th><th>${L.discount}</th><th>${L.total}</th></tr></thead>
     <tbody>${itemRows}</tbody>
   </table></div>
 
@@ -405,6 +411,7 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
       const lineTotal = it.quantity * it.unitPrice - it.discount;
       return `<div class="it">
         <div class="nm">${i + 1}. ${esc(it.name)}</div>
+        ${it.warehouseName ? `<div class="wh">${esc(it.warehouseName)}</div>` : ""}
         <div class="ln"><span>${num(it.quantity, locale)} × ${num(it.unitPrice, locale)}${it.discount > 0 ? ` (−${num(it.discount, locale)})` : ""}</span><b>${num(lineTotal, locale)}</b></div>
       </div>`;
     })
@@ -437,6 +444,7 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
   .it { padding:1mm 0; border-bottom:1px dotted #999; break-inside:avoid; }
   .it:last-child { border-bottom:none; }
   .it .nm { font-size:11px; font-weight:600; overflow-wrap:anywhere; }
+  .it .wh { font-size:9.5px; color:#333; }
   .it .ln { display:flex; justify-content:space-between; font-size:10.5px; margin-top:.3mm; }
   .tot { margin-top:1mm; break-inside:avoid; }
   .tot .r { display:flex; justify-content:space-between; font-size:11px; padding:.4mm 0; }

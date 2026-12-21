@@ -79,7 +79,7 @@ async function GET__raw(request: Request) {
           company: true,
           customer: true,
           engineer: true,
-          items: { include: { product: true, tradeInProduct: true } },
+          items: { include: { product: true, tradeInProduct: true, warehouse: { select: { name: true } } } },
           tradeInItems: { include: { product: true } },
         },
       });
@@ -92,6 +92,8 @@ async function GET__raw(request: Request) {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         discount: item.discount,
+        // Which store the line left from, so the paper answers "من أنهي مستودع".
+        warehouseName: item.warehouse?.name,
       }));
 
       const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
@@ -199,7 +201,7 @@ async function GET__raw(request: Request) {
         include: {
           company: true,
           supplier: true,
-          items: { include: { product: true } },
+          items: { include: { product: true, warehouse: { select: { name: true } } } },
         },
       });
       if (!order) {
@@ -211,6 +213,8 @@ async function GET__raw(request: Request) {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         discount: 0,
+        // Which store the line was received into.
+        warehouseName: (item as { warehouse?: { name?: string } | null }).warehouse?.name,
       }));
 
       const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
