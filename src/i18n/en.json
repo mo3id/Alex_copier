@@ -4402,7 +4402,11 @@
     "rowsPerPage": "Rows per page",
     "shownOfTotal": "Showing {p1} of {p2}",
     "warehouse": "Warehouse",
-    "availableInThisWarehouse": "Available in this warehouse"
+    "availableInThisWarehouse": "Available in this warehouse",
+    "entryNumber": "Entry number",
+    "rowsPrinted": "Rows printed",
+    "totalDebitCredit": "Total debit / credit",
+    "journal": "Journal"
   },
   "guides": {
     "contentsNav": "Guides contents",
@@ -4511,5 +4515,28 @@
   },
   "reports.investorsRegister": "Investors register",
   "reports.totalDistributed": "Total distributed",
-  "common.total": "Total"
+  "common.total": "Total",
+  "period": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "last7": "Last 7 days",
+    "thisMonth": "This month",
+    "lastMonth": "Last month",
+    "thisYear": "This year",
+    "all": "All periods",
+    "custom": "Custom range",
+    "period": "Period",
+    "from": "From",
+    "to": "To",
+    "opening": "Opening",
+    "movement": "Movement",
+    "closing": "Closing",
+    "openingDebit": "Debit",
+    "openingCredit": "Credit",
+    "movementDebit": "Debit",
+    "movementCredit": "Credit",
+    "closingDebit": "Debit",
+    "closingCredit": "Credit",
+    "movementOnly": "Movement only"
+  }
 }

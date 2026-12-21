@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Printer } from "lucide-react";
 import { formatNumberAr } from "@/lib/format-number";
+import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { useI18n } from "@/i18n/context";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
@@ -18,11 +20,26 @@ interface JournalEntryRow {
 }
 interface TrialRow {
   accountId: string; code: string; name: string; accountType: string;
+  openingDebit: number; openingCredit: number;
+  movementDebit: number; movementCredit: number;
+  closingDebit: number; closingCredit: number;
   debit: number; credit: number; balance: number;
 }
 
+type Preset = "today" | "yesterday" | "last7" | "thisMonth" | "lastMonth" | "thisYear" | "custom" | "all";
+
+const PRESETS: { key: Preset; labelKey: string }[] = [
+  { key: "today", labelKey: "period.today" },
+  { key: "yesterday", labelKey: "period.yesterday" },
+  { key: "last7", labelKey: "period.last7" },
+  { key: "thisMonth", labelKey: "period.thisMonth" },
+  { key: "lastMonth", labelKey: "period.lastMonth" },
+  { key: "thisYear", labelKey: "period.thisYear" },
+  { key: "all", labelKey: "period.all" },
+];
+
 export default function JournalPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [companyId, setCompanyId] = useState("");
   const [tab, setTab] = useState<"journal" | "trial">("journal");
@@ -31,11 +48,22 @@ export default function JournalPage() {
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
+  const [journalTotals, setJournalTotals] = useState({ debit: 0, credit: 0 });
+  const [periodLabel, setPeriodLabel] = useState("");
 
   const [rows, setRows] = useState<TrialRow[]>([]);
-  const [totals, setTotals] = useState({ debit: 0, credit: 0, balanced: true, difference: 0 });
+  const [trialTotals, setTrialTotals] = useState({
+    openingDebit: 0, openingCredit: 0, movementDebit: 0, movementCredit: 0, closingDebit: 0, closingCredit: 0,
+  });
+  const [movementOnly, setMovementOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // The period the reader picks is resolved on the server, so the rows, the
+  // totals and the printed sheet all describe the same dates.
+  const [preset, setPreset] = useState<Preset>("thisMonth");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
 
   useEffect(() => {
     fetch("/api/companies", { cache: "no-store" })
@@ -46,7 +74,19 @@ export default function JournalPage() {
         if (list.length > 0) setCompanyId(list[0].id);
       })
       .catch(() => setError(t("ui.couldNotLoadTheCompanies")));
-  }, []);
+  }, [t]);
+
+  const query = useMemo(() => {
+    const params = new URLSearchParams({ companyId });
+    if (preset === "custom") {
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+    } else if (preset !== "all") {
+      params.set("period", preset);
+    }
+    if (movementOnly) params.set("opening", "0");
+    return params.toString();
+  }, [companyId, preset, from, to, movementOnly]);
 
   const load = useCallback(async () => {
     if (!companyId) return;
@@ -54,151 +94,258 @@ export default function JournalPage() {
     setError("");
     try {
       if (tab === "journal") {
-        const res = await fetch(`/api/accounting/journal?companyId=${companyId}&page=${page}`, { cache: "no-store" });
+        const res = await fetch(`/api/accounting/journal?${query}&page=${page}`, { cache: "no-store" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || t("ui.couldNotLoadTheEntries"));
         setEntries(data.entries || []);
         setPages(data.pages || 1);
         setTotal(data.total || 0);
+        setJournalTotals({ debit: data.totals?.debit ?? 0, credit: data.totals?.credit ?? 0 });
+        setPeriodLabel(data.period?.label ?? "");
       } else {
-        const res = await fetch(`/api/accounting/trial-balance?companyId=${companyId}`, { cache: "no-store" });
+        const res = await fetch(`/api/accounting/trial-balance?${query}`, { cache: "no-store" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || t("ui.couldNotLoadTheTrial"));
         setRows(data.rows || []);
-        setTotals({
-          debit: data.totalDebit || 0,
-          credit: data.totalCredit || 0,
-          balanced: Boolean(data.balanced),
-          difference: data.difference || 0,
+        setTrialTotals({
+          openingDebit: data.totals?.openingDebit ?? 0,
+          openingCredit: data.totals?.openingCredit ?? 0,
+          movementDebit: data.totals?.movementDebit ?? 0,
+          movementCredit: data.totals?.movementCredit ?? 0,
+          closingDebit: data.totals?.closingDebit ?? 0,
+          closingCredit: data.totals?.closingCredit ?? 0,
         });
+        setPeriodLabel(data.period?.label ?? "");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : t("ui.anErrorOccurred"));
     } finally {
       setLoading(false);
     }
-  }, [companyId, tab, page]);
+  }, [companyId, tab, page, query, t]);
 
   useEffect(() => { void load(); }, [load]);
 
+  const companyName = companies.find((c) => c.id === companyId)?.nameAr || companies.find((c) => c.id === companyId)?.name || "";
+
+  const print = async () => {
+    const meta = [
+      { label: t("ui.company"), value: companyName },
+      { label: t("period.period"), value: periodLabel || t("period.all") },
+    ];
+    if (tab === "journal") {
+      const headers = [t("ui.entryNumber"), t("ui.date"), t("ui.account"), t("ui.debit"), t("ui.credit_3"), t("ui.description")];
+      const body: string[][] = [];
+      for (const entry of entries) {
+        entry.items.forEach((line, index) => {
+          body.push([
+            index === 0 ? entry.entryNumber : "",
+            index === 0 ? new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn") : "",
+            `${line.account.code} — ${line.account.name}`,
+            line.debit ? formatNumberAr(line.debit) : "",
+            line.credit ? formatNumberAr(line.credit) : "",
+            index === 0 ? entry.description : "",
+          ]);
+        });
+      }
+      meta.push({ label: t("ui.rowsPrinted"), value: String(entries.length) });
+      meta.push({ label: t("ui.totalDebitCredit"), value: `${formatNumberAr(journalTotals.debit)} / ${formatNumberAr(journalTotals.credit)}` });
+      await printHtmlDocument(buildPrintTable(t("ui.journal"), headers, body, locale, meta), t("ui.journal"));
+      return;
+    }
+    const headers = movementOnly
+      ? [t("ui.code"), t("ui.account"), t("period.movementDebit"), t("period.movementCredit")]
+      : [t("ui.code"), t("ui.account"), t("period.openingDebit"), t("period.openingCredit"), t("period.movementDebit"), t("period.movementCredit"), t("period.closingDebit"), t("period.closingCredit")];
+    const body = rows.map((row) =>
+      movementOnly
+        ? [row.code, row.name, row.movementDebit ? formatNumberAr(row.movementDebit) : "", row.movementCredit ? formatNumberAr(row.movementCredit) : ""]
+        : [
+            row.code, row.name,
+            row.openingDebit ? formatNumberAr(row.openingDebit) : "", row.openingCredit ? formatNumberAr(row.openingCredit) : "",
+            row.movementDebit ? formatNumberAr(row.movementDebit) : "", row.movementCredit ? formatNumberAr(row.movementCredit) : "",
+            row.closingDebit ? formatNumberAr(row.closingDebit) : "", row.closingCredit ? formatNumberAr(row.closingCredit) : "",
+          ],
+    );
+    meta.push({ label: t("ui.rowsPrinted"), value: String(rows.length) });
+    await printHtmlDocument(buildPrintTable(t("ui.trialBalance"), headers, body, locale, meta), t("ui.trialBalance"));
+  };
+
+  const balanced = Math.abs(trialTotals.movementDebit - trialTotals.movementCredit) < 0.005;
+  const difference = Math.round((trialTotals.movementDebit - trialTotals.movementCredit) * 100) / 100;
+
   return (
-    <div className="p-6 space-y-4" dir="rtl">
+    <div className="space-y-4 p-4 sm:p-6" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold text-slate-800">{t("ui.journalAndTrialBalance")}</h1>
-        <div className="flex items-center gap-2">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">{t("ui.journalAndTrialBalance")}</h1>
+          <p className="mt-1 text-xs text-slate-500">{periodLabel}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={companyId}
             onChange={(e) => { setCompanyId(e.target.value); setPage(1); }}
-            className="min-w-[180px] border rounded-lg p-2 text-sm"
+            className="min-w-[180px] rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-700"
           >
             {companies.map((c) => (
               <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
             ))}
           </select>
-          <div className="flex rounded-lg border overflow-hidden text-sm">
+          <div className="flex overflow-hidden rounded-lg border border-slate-200 text-sm">
             <button
               onClick={() => { setTab("journal"); setPage(1); }}
-              className={`px-3 py-2 ${tab === "journal" ? "bg-slate-800 text-white" : "bg-white text-slate-700"}`}
+              className={`px-3 py-2 ${tab === "journal" ? "bg-blue-600 text-white" : "bg-white text-slate-700"}`}
             >{t("ui.entries")}</button>
             <button
               onClick={() => setTab("trial")}
-              className={`px-3 py-2 ${tab === "trial" ? "bg-slate-800 text-white" : "bg-white text-slate-700"}`}
+              className={`px-3 py-2 ${tab === "trial" ? "bg-blue-600 text-white" : "bg-white text-slate-700"}`}
             >{t("ui.trialBalance")}</button>
           </div>
+          <button onClick={() => void print()} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
+            <Printer size={15} /> {t("ui.print")}
+          </button>
         </div>
       </div>
 
-      {error && <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+        {PRESETS.map((item) => (
+          <button
+            key={item.key}
+            onClick={() => { setPreset(item.key); setPage(1); }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              preset === item.key ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+            }`}
+          >{t(item.labelKey)}</button>
+        ))}
+        <span className="mx-1 text-xs text-slate-400">|</span>
+        <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
+        <span className="text-xs text-slate-400">{t("period.to")}</span>
+        <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
+        {tab === "trial" && (
+          <label className="ms-auto flex items-center gap-2 text-xs text-slate-600">
+            <input type="checkbox" checked={movementOnly} onChange={(e) => setMovementOnly(e.target.checked)} />
+            {t("period.movementOnly")}
+          </label>
+        )}
+      </div>
+
+      {error && <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
       {tab === "journal" && (
         <div className="space-y-3">
-          <p className="text-xs text-slate-500">{t("ui.p1EntriesPageP2Of", { p1: total, p2: page, p3: pages })}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">{t("ui.p1EntriesPageP2Of", { p1: total, p2: page, p3: pages })}</span>
+            <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
+              {t("ui.totalDebitCredit")}: <span className="font-bold tabular-nums">{formatNumberAr(journalTotals.debit)}</span> / <span className="font-bold tabular-nums">{formatNumberAr(journalTotals.credit)}</span>
+            </span>
+          </div>
           {loading && <p className="text-sm text-slate-500">{t("ui.loading_2")}</p>}
+          {entries.length === 0 && !loading && <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{t("common.noData")}</p>}
           {entries.map((entry) => (
-            <div key={entry.id} className="rounded-xl border bg-white p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-                <div>
+            <div key={entry.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/60 px-3 py-2">
+                <div className="min-w-0">
                   <span className="font-semibold text-slate-800">{entry.entryNumber}</span>
-                  <span className="mx-2 text-slate-400">·</span>
+                  <span className="mx-2 text-slate-300">·</span>
                   <span className="text-sm text-slate-700">{entry.description}</span>
                 </div>
-                <span className="text-xs text-slate-500">{new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn")}</span>
+                <span className="rounded-md bg-white px-2 py-0.5 text-xs text-slate-500 ring-1 ring-slate-200">
+                  {new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn")}
+                </span>
               </div>
-              <table className="w-full mt-2 text-sm">
+              <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-slate-500 text-xs">
-                    <th className="text-right font-medium">{t("ui.account")}</th>
-                    <th className="text-left font-medium">{t("ui.debit")}</th>
-                    <th className="text-left font-medium">{t("ui.credit_3")}</th>
+                  <tr className="text-xs text-slate-500">
+                    <th className="px-3 py-1.5 text-right font-medium">{t("ui.account")}</th>
+                    <th className="px-3 py-1.5 text-left font-medium text-emerald-700">{t("ui.debit")}</th>
+                    <th className="px-3 py-1.5 text-left font-medium text-rose-700">{t("ui.credit_3")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {entry.items.map((line, i) => (
-                    <tr key={i} className="border-t border-slate-100">
-                      <td className="py-1 text-right">{line.account.code} — {line.account.name}</td>
-                      <td className="py-1 text-left tabular-nums">{line.debit ? formatNumberAr(line.debit) : "—"}</td>
-                      <td className="py-1 text-left tabular-nums">{line.credit ? formatNumberAr(line.credit) : "—"}</td>
+                    <tr key={i} className={i % 2 === 1 ? "bg-slate-50/50" : ""}>
+                      <td className="px-3 py-1.5 text-right text-slate-700">{line.account.code} — {line.account.name}</td>
+                      <td className="px-3 py-1.5 text-left tabular-nums text-emerald-700">{line.debit ? formatNumberAr(line.debit) : "—"}</td>
+                      <td className="px-3 py-1.5 text-left tabular-nums text-rose-700">{line.credit ? formatNumberAr(line.credit) : "—"}</td>
                     </tr>
                   ))}
-                  <tr className="border-t font-semibold">
-                    <td className="py-1 text-right">{t("ui.total_3")}</td>
-                    <td className="py-1 text-left tabular-nums">{formatNumberAr(entry.totalDebit)}</td>
-                    <td className="py-1 text-left tabular-nums">{formatNumberAr(entry.totalCredit)}</td>
-                  </tr>
                 </tbody>
+                <tfoot>
+                  <tr className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-800">
+                    <td className="px-3 py-1.5 text-right">{t("ui.total_3")}</td>
+                    <td className="px-3 py-1.5 text-left tabular-nums">{formatNumberAr(entry.totalDebit)}</td>
+                    <td className="px-3 py-1.5 text-left tabular-nums">{formatNumberAr(entry.totalCredit)}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           ))}
           <div className="flex items-center justify-between">
-            <button
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
-            >{t("ui.previous")}</button>
-            <button
-              disabled={page >= pages}
-              onClick={() => setPage((p) => Math.min(pages, p + 1))}
-              className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40"
-            >{t("ui.next")}</button>
+            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40">{t("ui.previous")}</button>
+            <button disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40">{t("ui.next")}</button>
           </div>
         </div>
       )}
 
       {tab === "trial" && (
         <div className="space-y-3">
-          <div className={`rounded-lg border p-3 text-sm ${totals.balanced ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>
-            {totals.balanced
-              ? t("ui.theBalanceIsEvenDebit", { p1: formatNumberAr(totals.debit), p2: formatNumberAr(totals.credit) })
-              : t("ui.theBalanceIsNotEven", { p1: formatNumberAr(totals.difference) })}
+          <div className={`rounded-xl border px-3 py-2 text-sm font-semibold ${balanced ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>
+            {balanced
+              ? t("ui.theBalanceIsEvenDebit", { p1: formatNumberAr(trialTotals.movementDebit), p2: formatNumberAr(trialTotals.movementCredit) })
+              : t("ui.theBalanceIsNotEven", { p1: formatNumberAr(difference) })}
           </div>
-          <div className="overflow-x-auto rounded-xl border bg-white">
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-slate-600 text-xs">
-                <tr>
-                  <th className="p-2 text-right font-medium">{t("ui.code")}</th>
-                  <th className="p-2 text-right font-medium">{t("ui.account")}</th>
-                  <th className="p-2 text-left font-medium">{t("ui.debit")}</th>
-                  <th className="p-2 text-left font-medium">{t("ui.credit_3")}</th>
-                  <th className="p-2 text-left font-medium">{t("ui.balance")}</th>
+              <thead className="text-xs text-slate-600">
+                <tr className="bg-slate-50">
+                  <th rowSpan={2} className="border-b border-slate-200 px-2 py-1.5 text-right font-medium">{t("ui.code")}</th>
+                  <th rowSpan={2} className="border-b border-slate-200 px-2 py-1.5 text-right font-medium">{t("ui.account")}</th>
+                  {!movementOnly && <th colSpan={2} className="border-b border-s border-slate-200 bg-slate-100/70 px-2 py-1.5 text-center font-semibold">{t("period.opening")}</th>}
+                  <th colSpan={2} className="border-b border-s border-slate-200 bg-blue-50 px-2 py-1.5 text-center font-semibold text-blue-800">{t("period.movement")}</th>
+                  {!movementOnly && <th colSpan={2} className="border-b border-s border-slate-200 bg-slate-100/70 px-2 py-1.5 text-center font-semibold">{t("period.closing")}</th>}
+                </tr>
+                <tr className="bg-slate-50 text-[11px] text-slate-500">
+                  {!movementOnly && <><th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th><th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th></>}
+                  <th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th>
+                  <th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th>
+                  {!movementOnly && <><th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th><th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th></>}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={row.accountId} className="border-t border-slate-100">
-                    <td className="p-2 text-right">{row.code}</td>
-                    <td className="p-2 text-right">{row.name}</td>
-                    <td className="p-2 text-left tabular-nums">{row.debit ? formatNumberAr(row.debit) : "—"}</td>
-                    <td className="p-2 text-left tabular-nums">{row.credit ? formatNumberAr(row.credit) : "—"}</td>
-                    <td className="p-2 text-left tabular-nums">{formatNumberAr(row.balance)}</td>
+                {rows.length === 0 && !loading && (
+                  <tr><td colSpan={movementOnly ? 4 : 8} className="px-3 py-4 text-center text-slate-500">{t("common.noData")}</td></tr>
+                )}
+                {rows.map((row, index) => (
+                  <tr key={row.accountId} className={index % 2 === 1 ? "bg-slate-50/50" : ""}>
+                    <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{row.code}</td>
+                    <td className="px-2 py-1.5 text-right text-slate-800">{row.name}</td>
+                    {!movementOnly && <>
+                      <td className="px-2 py-1.5 text-left tabular-nums text-emerald-700">{row.openingDebit ? formatNumberAr(row.openingDebit) : "—"}</td>
+                      <td className="px-2 py-1.5 text-left tabular-nums text-rose-700">{row.openingCredit ? formatNumberAr(row.openingCredit) : "—"}</td>
+                    </>}
+                    <td className="px-2 py-1.5 text-left tabular-nums text-emerald-700">{row.movementDebit ? formatNumberAr(row.movementDebit) : "—"}</td>
+                    <td className="px-2 py-1.5 text-left tabular-nums text-rose-700">{row.movementCredit ? formatNumberAr(row.movementCredit) : "—"}</td>
+                    {!movementOnly && <>
+                      <td className="px-2 py-1.5 text-left tabular-nums font-medium text-emerald-800">{row.closingDebit ? formatNumberAr(row.closingDebit) : "—"}</td>
+                      <td className="px-2 py-1.5 text-left tabular-nums font-medium text-rose-800">{row.closingCredit ? formatNumberAr(row.closingCredit) : "—"}</td>
+                    </>}
                   </tr>
                 ))}
-                <tr className="border-t font-semibold bg-slate-50">
-                  <td className="p-2" colSpan={2}>{t("ui.total_3")}</td>
-                  <td className="p-2 text-left tabular-nums">{formatNumberAr(totals.debit)}</td>
-                  <td className="p-2 text-left tabular-nums">{formatNumberAr(totals.credit)}</td>
-                  <td className="p-2" />
-                </tr>
               </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-slate-300 bg-slate-100 font-bold text-slate-900">
+                  <td className="px-2 py-2" colSpan={2}>{t("ui.total_3")}</td>
+                  {!movementOnly && <>
+                    <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.openingDebit)}</td>
+                    <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.openingCredit)}</td>
+                  </>}
+                  <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.movementDebit)}</td>
+                  <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.movementCredit)}</td>
+                  {!movementOnly && <>
+                    <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.closingDebit)}</td>
+                    <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.closingCredit)}</td>
+                  </>}
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>

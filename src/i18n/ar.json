@@ -4402,7 +4402,11 @@
     "rowsPerPage": "عدد السطور في الصفحة",
     "shownOfTotal": "معروض {p1} من {p2}",
     "warehouse": "المستودع",
-    "availableInThisWarehouse": "المتاح في المستودع"
+    "availableInThisWarehouse": "المتاح في المستودع",
+    "entryNumber": "رقم القيد",
+    "rowsPrinted": "عدد الصفوف المطبوعة",
+    "totalDebitCredit": "إجمالي مدين / دائن",
+    "journal": "دفتر اليومية"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",
@@ -4511,5 +4515,28 @@
   },
   "reports.investorsRegister": "سجل المستثمرين",
   "reports.totalDistributed": "إجمالي الموزّع له",
-  "common.total": "الإجمالي"
+  "common.total": "الإجمالي",
+  "period": {
+    "today": "اليوم",
+    "yesterday": "أمس",
+    "last7": "آخر ٧ أيام",
+    "thisMonth": "هذا الشهر",
+    "lastMonth": "الشهر الماضي",
+    "thisYear": "هذه السنة",
+    "all": "كل الفترات",
+    "custom": "فترة مخصصة",
+    "period": "الفترة",
+    "from": "من",
+    "to": "إلى",
+    "opening": "أول المدة",
+    "movement": "حركة الفترة",
+    "closing": "آخر المدة",
+    "openingDebit": "مدين",
+    "openingCredit": "دائن",
+    "movementDebit": "مدين",
+    "movementCredit": "دائن",
+    "closingDebit": "مدين",
+    "closingCredit": "دائن",
+    "movementOnly": "حركة الفترة بس"
+  }
 }
