@@ -355,15 +355,10 @@ async function DELETE__raw(
           );
           await tx.treasuryTransaction.update({ where: { id: linked.id }, data: { settlementId: null } });
         }
-        // The settlement's entry is closed out with a reversal that carries the
-        // reason; it is never deleted, so the ledger keeps both sides of it.
-        await closeOutJournalEntries(tx, {
-          referenceTypes: ["SETTLEMENT", "Settlement"],
-          referenceId: id,
-          companyId: existing.companyId ?? "",
-          reason: `حذف التسوية ${existing.settlementNumber ?? ""}`.trim(),
-          reversalReferenceType: "SETTLEMENT_REVERSAL",
-        });
+        // The entry is not closed out here: softDeleteTreasuryTransaction above
+        // already posts the reversal for the settlement's entry, and closing it
+        // out twice cancelled the original twice — the ledger lost the receipt
+        // by its own amount. One document, one reversal.
         await tx.settlement.delete({ where: { id } });
       }, { timeout: 30_000, maxWait: 15_000 });
       return NextResponse.json({
