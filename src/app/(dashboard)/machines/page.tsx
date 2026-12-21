@@ -75,7 +75,7 @@ interface MachineDetails extends Machine {
   currentOwner: { id: string; name: string; phone?: string | null } | null;
   customerLocation: { name: string; address?: string | null; customer: { id: string; name: string } } | null;
   warranty: { startDate: string; endDate: string; isExpired: boolean } | null;
-  meterReadings: { id: string; reading: number; colorReading?: number | null; readingDate: string; source: string; notes?: string | null; enteredById?: string | null; isRestart?: boolean }[];
+  meterReadings: { id: string; reading: number; colorReading?: number | null; readingDate: string; source: string; notes?: string | null; enteredById?: string | null; isRestart?: boolean; unitPrice?: number | null; amount?: number | null; difference?: number | null }[];
   history: { id: string; transactionType: string; date: string; financialValue?: number | null; notes?: string | null; customer?: { name: string } | null }[];
   contracts: { id: string; contract: { id: string; contractNumber: string; status: string; endDate: string; contractType: string } }[];
   serviceRequests: { id: string; requestNumber: string; status: string; priority: string; createdAt: string; engineer?: { name: string } | null; visits: { id: string; visitedAt: string; resolved: boolean; engineer: { name: string } }[] }[];
@@ -404,7 +404,10 @@ export default function MachinesPage() {
 
   // Recording a counter is a machine action, not a side effect of a test: the
   // form posts to the machine's own counter log and the panel shows the answer.
-  const [counter, setCounter] = useState({ black: "", color: "", date: "", notes: "", restart: false });
+  const [counter, setCounter] = useState({ black: "", color: "", unitPrice: "", date: "", notes: "", restart: false });
+  // What the reading just saved comes to, shown back to the accountant so the
+  // figure is on screen next to the reading it belongs to.
+  const [counterResult, setCounterResult] = useState<{ difference: number | null; unitPrice: number | null; amount: number | null } | null>(null);
   const [counterState, setCounterState] = useState({ saving: false, error: "", ok: "" });
 
   const submitCounter = async (machineId: string) => {
@@ -416,6 +419,7 @@ export default function MachinesPage() {
         body: JSON.stringify({
           reading: counter.black === "" ? null : counter.black,
           colorReading: counter.color === "" ? null : counter.color,
+          unitPrice: counter.unitPrice === "" ? null : counter.unitPrice,
           readingDate: counter.date || undefined,
           notes: counter.notes,
           isRestart: counter.restart,
@@ -427,7 +431,12 @@ export default function MachinesPage() {
         return;
       }
       setCounterState({ saving: false, error: "", ok: data?.message || t("machineDetails.counterSaved") });
-      setCounter({ black: "", color: "", date: "", notes: "", restart: false });
+      setCounterResult({
+        difference: data?.difference ?? null,
+        unitPrice: data?.reading?.unitPrice ?? null,
+        amount: data?.amount ?? null,
+      });
+      setCounter({ black: "", color: "", unitPrice: "", date: "", notes: "", restart: false });
       await openDetails(machineId);
     } catch {
       setCounterState({ saving: false, error: t("common.error"), ok: "" });
@@ -849,7 +858,7 @@ export default function MachinesPage() {
                   </Panel>
                   <Panel title={t("machineDetails.meter")}>
                     <p className="mb-2 text-xs text-slate-500">{t("machineDetails.counterHint")}</p>
-                    {selected.meterReadings.length ? <div className="space-y-2">{selected.meterReadings.slice(0, 5).map(reading => <div key={reading.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium" dir="ltr">{formatNumberAr(reading.reading)}{reading.colorReading != null ? ` / ${formatNumberAr(reading.colorReading)}` : ""}{reading.isRestart ? " ↺" : ""}</span><span>{date(reading.readingDate)} · {reading.source}</span></div>)}</div> : <Empty text={t("machineDetails.noMeters")} />}
+                    {selected.meterReadings.length ? <div className="space-y-2">{selected.meterReadings.slice(0, 5).map(reading => <div key={reading.id} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium" dir="ltr">{formatNumberAr(reading.reading)}{reading.colorReading != null ? ` / ${formatNumberAr(reading.colorReading)}` : ""}{reading.isRestart ? " ↺" : ""}</span><span>{date(reading.readingDate)} · {reading.source}{reading.amount != null ? ` · ${formatNumberAr(reading.amount)} ${t("machineDetails.egp")}` : ""}</span></div>)}</div> : <Empty text={t("machineDetails.noMeters")} />}
                     <div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3">
                       <p className="text-sm font-semibold">{t("machineDetails.addReading")}</p>
                       <div className="grid grid-cols-2 gap-2">
@@ -860,6 +869,30 @@ export default function MachinesPage() {
                           <input type="number" min="0" step="1" dir="ltr" value={counter.color} onChange={(e) => setCounter((prev) => ({ ...prev, color: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
                         </label>
                       </div>
+                      <label className="block text-xs text-slate-600">{t("machineDetails.unitPrice")}
+                        <input type="number" min="0" step="0.01" dir="ltr" value={counter.unitPrice} onChange={(e) => setCounter((prev) => ({ ...prev, unitPrice: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder="0.30" />
+                      </label>
+                      {(() => {
+                        const previousReading = selected.meterReadings[0]?.reading ?? null;
+                        const current = counter.black === "" ? null : Number(counter.black);
+                        const price = counter.unitPrice === "" ? null : Number(counter.unitPrice);
+                        const difference = current != null && previousReading != null && !counter.restart ? current - previousReading : current;
+                        const amount = difference != null && price != null ? Math.round(difference * price * 100) / 100 : null;
+                        if (difference == null) return null;
+                        return (
+                          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                            {t("machineDetails.difference")}: <span className="font-bold" dir="ltr">{formatNumberAr(difference)}</span>
+                            {price != null && (
+                              <>
+                                {" × "}
+                                <span className="font-bold" dir="ltr">{formatNumberAr(price)}</span>
+                                {" = "}
+                                <span className="font-bold text-blue-700" dir="ltr">{formatNumberAr(amount ?? 0)}</span> {t("machineDetails.egp")}
+                              </>
+                            )}
+                          </p>
+                        );
+                      })()}
                       <label className="block text-xs text-slate-600">{t("machineDetails.readingDate")}
                         <input type="date" value={counter.date} onChange={(e) => setCounter((prev) => ({ ...prev, date: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
                       </label>
@@ -872,6 +905,17 @@ export default function MachinesPage() {
                       </label>
                       {counterState.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{counterState.error}</p>}
                       {counterState.ok && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{counterState.ok}</p>}
+                      {counterResult && counterResult.difference != null && (
+                        <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                          {t("machineDetails.readingAmount")}: <span className="font-bold" dir="ltr">{formatNumberAr(counterResult.difference)}</span>
+                          {counterResult.unitPrice != null && (
+                            <>
+                              {" × "}<span className="font-bold" dir="ltr">{formatNumberAr(counterResult.unitPrice)}</span>
+                              {" = "}<span className="font-bold" dir="ltr">{formatNumberAr(counterResult.amount ?? 0)}</span> {t("machineDetails.egp")}
+                            </>
+                          )}
+                        </p>
+                      )}
                       <button onClick={() => submitCounter(selected.id)} disabled={counterState.saving} className="w-full rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">{counterState.saving ? t("common.saving") : t("machineDetails.addReading")}</button>
                     </div>
                   </Panel>

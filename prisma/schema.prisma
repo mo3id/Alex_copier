@@ -885,6 +885,13 @@ model MeterReading {
   /// True when this reading starts the counter over on purpose (a machine
   /// replacement). Without it a lower reading is refused as a typo.
   isRestart    Boolean       @default(false)
+  /// What one printed copy costs on this meter, as the accountant enters it.
+  /// The price is per reading, not per machine: a renegotiated price must not
+  /// rewrite the bills of the readings that came before it.
+  unitPrice    Float?
+  /// The copies this reading billed for (reading minus the previous one) times
+  /// the unit price. Stored, not recomputed, for the same reason as the price.
+  amount       Float?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 

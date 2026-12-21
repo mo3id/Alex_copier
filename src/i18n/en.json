@@ -501,7 +501,11 @@
     "restartCounter": "Start a new counter (machine replaced, counter began again)",
     "restartReason": "Why the counter restarted",
     "counterSaved": "Counter recorded",
-    "counterHint": "Current counter = the latest reading. A reading lower than the last one is refused unless you start a new counter."
+    "counterHint": "Current counter = the latest reading. A reading lower than the last one is refused unless you start a new counter.",
+    "unitPrice": "Unit price (EGP per copy)",
+    "difference": "Difference",
+    "readingAmount": "Reading amount",
+    "egp": "EGP"
   },
   "customers": {
     "title": "Customers",

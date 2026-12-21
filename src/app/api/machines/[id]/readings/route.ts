@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { meterReadingAmount } from "@/lib/meter-reading-amount";
 
 /**
  * The machine's counter log.
@@ -54,9 +55,18 @@ async function GET__raw(
         notes: true,
         enteredById: true,
         isRestart: true,
+        unitPrice: true,
+        amount: true,
       },
     });
-    return NextResponse.json({ machine, readings, current: readings[0] ?? null });
+    // The difference belongs to the reading above it in the log: the newest
+    // reading is measured against the one before it, and so on down the list.
+    const withDifference = readings.map((reading, index) => {
+      const previous = readings[index + 1];
+      const difference = previous && !reading.isRestart ? reading.reading - previous.reading : null;
+      return { ...reading, difference };
+    });
+    return NextResponse.json({ machine, readings: withDifference, current: withDifference[0] ?? null });
   } catch (error) {
     return NextResponse.json(
       { error: "تعذر تحميل عدادات الماكينة. أعد المحاولة.", code: "FETCH_FAILED" },
@@ -108,6 +118,21 @@ async function POST__raw(
       return NextResponse.json({ error: "الماكينة غير موجودة", code: "MACHINE_NOT_FOUND" }, { status: 404 });
     }
 
+    // The accountant types the price of one copy for this reading. The amount is
+    // the copies this reading covers times that price; it is stored with the
+    // reading so a later price change never rewrites an old bill.
+    const unitPriceRaw = body.unitPrice;
+    const unitPrice =
+      unitPriceRaw === null || unitPriceRaw === undefined || unitPriceRaw === ""
+        ? null
+        : Number(unitPriceRaw);
+    if (unitPrice != null && (!Number.isFinite(unitPrice) || unitPrice < 0)) {
+      return NextResponse.json(
+        { error: "سعر الوحدة لازم يكون رقم صفر أو أكبر", code: "UNIT_PRICE_INVALID" },
+        { status: 400 },
+      );
+    }
+
     const isRestart = body.isRestart === true;
     const notes = typeof body.notes === "string" && body.notes.trim() !== "" ? body.notes.trim() : null;
     const readingDate = body.readingDate ? new Date(String(body.readingDate)) : new Date();
@@ -146,13 +171,25 @@ async function POST__raw(
       );
     }
 
+    const blackReading = black.value ?? previous?.reading ?? 0;
+    // Copies billed by this reading. A restart starts a new counter, so the
+    // difference is measured from zero, never from the old counter.
+    const { copies, amount } = meterReadingAmount({
+      reading: blackReading,
+      previousReading: previous?.reading ?? null,
+      unitPrice,
+      isRestart,
+    });
+
     const created = await prisma.meterReading.create({
       data: {
         machineId: id,
         // A colour-only reading still needs the black column, which is not
         // nullable: the last known black counter is the honest value.
-        reading: black.value ?? previous?.reading ?? 0,
+        reading: blackReading,
         colorReading: color.value,
+        unitPrice,
+        amount,
         readingDate,
         source: "MANUAL",
         notes,
@@ -165,6 +202,8 @@ async function POST__raw(
       {
         reading: created,
         previous,
+        difference: copies,
+        amount,
         message: isRestart
           ? `تم تسجيل بدء عداد جديد للماكينة ${machine.serialNumber}`
           : `تم تسجيل العدّاد للماكينة ${machine.serialNumber}`,
