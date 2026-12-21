@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { History, Search } from "lucide-react";
+import { actionLabel, entityLabel } from "@/lib/audit-readability";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 
@@ -18,6 +19,7 @@ interface AuditRow {
   screen: string | null;
   before: unknown;
   after: unknown;
+  changes?: Array<{ field: string; label: string; from: string; to: string }>;
   changedFields: string[] | null;
   createdAt: string;
 }
@@ -148,7 +150,7 @@ export default function AuditLogPage() {
             <option value="">{t("auditLog.allEntities")}</option>
             {data.entities.map((row) => (
               <option key={row.entity} value={row.entity}>
-                {row.entity} ({formatNumberByLocale(row.count, locale)})
+                {entityLabel(row.entity, locale)} ({formatNumberByLocale(row.count, locale)})
               </option>
             ))}
           </select>
@@ -229,16 +231,16 @@ export default function AuditLogPage() {
                                   : "rounded-full bg-amber-50 px-2 py-0.5 text-amber-700"
                             }
                           >
-                            {ACTION_LABEL[row.action]?.[isArabic ? "ar" : "en"] ?? row.action}
+                            {actionLabel(row.action, locale)}
                           </span>
                         </td>
                         <td className="py-2 text-xs">
                           {route ? (
                             <Link href={route} className="text-sky-700 hover:underline" onClick={(event) => event.stopPropagation()}>
-                              {row.entity}
+                              {entityLabel(row.entity, locale)}
                             </Link>
                           ) : (
-                            row.entity
+                            entityLabel(row.entity, locale)
                           )}
                           {row.entityId && (
                             <span className="ms-1 font-mono text-[10px] text-slate-400">
@@ -251,27 +253,35 @@ export default function AuditLogPage() {
                           {row.screen ? <bdi dir="ltr">{row.screen}</bdi> : "—"}
                         </td>
                         <td className="py-2 text-xs text-slate-600">
-                          {Array.isArray(row.changedFields) && row.changedFields.length
-                            ? row.changedFields.slice(0, 5).join(", ")
+                          {Array.isArray(row.changes) && row.changes.length
+                            ? row.changes.slice(0, 5).map((change) => change.label).join("، ")
                             : "—"}
                         </td>
                       </tr>
                       {openRow === row.id && (
                         <tr className="border-b border-slate-100 bg-slate-50">
                           <td colSpan={6} className="p-3">
-                            <div className="space-y-3">
-                              <div>
-                                <div className="mb-1 text-xs font-semibold text-slate-700">{t("auditLog.before")}</div>
-                                <pre className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-left text-[11px] leading-relaxed" dir="ltr">
-                                  {json(row.before)}
-                                </pre>
-                              </div>
-                              <div>
-                                <div className="mb-1 text-xs font-semibold text-slate-700">{t("auditLog.after")}</div>
-                                <pre className="max-h-64 overflow-auto rounded-xl bg-white p-2 text-left text-[11px] leading-relaxed" dir="ltr">
-                                  {json(row.after)}
-                                </pre>
-                              </div>
+                            <div className="space-y-1.5 rounded-xl bg-white p-3">
+                              {Array.isArray(row.changes) && row.changes.length ? (
+                                row.changes.map((change) => (
+                                  <div key={change.field} className="text-xs leading-6 text-slate-700">
+                                    <span className="font-semibold">{change.label}</span>
+                                    {": "}
+                                    {row.action === "CREATE" ? (
+                                      <span>{change.to}</span>
+                                    ) : row.action === "DELETE" ? (
+                                      <span>{change.from}</span>
+                                    ) : (
+                                      <span>
+                                        من <span className="font-medium">{change.from}</span> إلى{" "}
+                                        <span className="font-medium">{change.to}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="text-xs text-slate-500">{t("auditLog.empty")}</div>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -305,7 +315,7 @@ export default function AuditLogPage() {
                               : "rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700"
                         }
                       >
-                        {ACTION_LABEL[row.action]?.[isArabic ? "ar" : "en"] ?? row.action}
+                        {actionLabel(row.action, locale)}
                       </span>
                     </div>
                     <div className="mt-1 text-sm font-medium text-slate-800">

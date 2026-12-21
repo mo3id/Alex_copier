@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { authFailure } from "@/lib/api-errors";
+import { describeAuditRow } from "@/lib/audit-readability";
 
 /**
  * The change log, read-only.
@@ -10,6 +11,61 @@ import { authFailure } from "@/lib/api-errors";
  * database layer for every write in the system, and nothing in the app can edit
  * or erase a row — not even an administrator.
  */
+
+type AuditRowLike = { before: unknown; after: unknown };
+
+function idsIn(rows: AuditRowLike[], fields: string[]): string[] {
+  const found = new Set<string>();
+  for (const row of rows) {
+    for (const snapshot of [row.before, row.after]) {
+      if (!snapshot || typeof snapshot !== "object") continue;
+      for (const field of fields) {
+        const value = (snapshot as Record<string, unknown>)[field];
+        if (typeof value === "string" && value.length >= 6) found.add(value);
+      }
+    }
+  }
+  return [...found];
+}
+
+/** Turn the internal ids that appear in a row into the names the screens show. */
+async function resolveRowNames(rows: AuditRowLike[]): Promise<Record<string, string>> {
+  const names: Record<string, string> = {};
+  const [treasuryIds, customerIds, supplierIds, productIds, employeeIds, userLabels, orderIds, voucherIds] = [
+    idsIn(rows, ["treasuryId", "paymentTreasuryId", "shippingTreasuryId", "fromTreasuryId", "toTreasuryId"]),
+    idsIn(rows, ["customerId"]),
+    idsIn(rows, ["supplierId"]),
+    idsIn(rows, ["productId"]),
+    idsIn(rows, ["employeeId"]),
+    idsIn(rows, ["userId", "actorId", "createdBy", "approvedBy", "verifiedBy", "deletedBy"]),
+    idsIn(rows, ["salesOrderId", "purchaseOrderId"]),
+    idsIn(rows, ["journalEntryId", "disbursementJournalEntryId"]),
+  ];
+
+  const [treasuries, customers, suppliers, products, employees, users, salesOrders, purchaseOrders, vouchers] = await Promise.all([
+    treasuryIds.length ? prisma.treasury.findMany({ where: { id: { in: treasuryIds } }, select: { id: true, name: true } }) : [],
+    customerIds.length ? prisma.customer.findMany({ where: { id: { in: customerIds } }, select: { id: true, name: true } }) : [],
+    supplierIds.length ? prisma.supplier.findMany({ where: { id: { in: supplierIds } }, select: { id: true, name: true } }) : [],
+    productIds.length ? prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, name: true } }) : [],
+    employeeIds.length ? prisma.employee.findMany({ where: { id: { in: employeeIds } }, select: { id: true, fullNameAr: true, fullName: true } }) : [],
+    userLabels.length ? prisma.user.findMany({ where: { id: { in: userLabels } }, select: { id: true, name: true } }) : [],
+    orderIds.length ? prisma.salesOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, invoiceNumber: true } }) : [],
+    orderIds.length ? prisma.purchaseOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, orderNumber: true } }) : [],
+    voucherIds.length ? prisma.treasuryTransaction.findMany({ where: { id: { in: voucherIds } }, select: { id: true, voucherNumber: true } }) : [],
+  ]);
+
+  for (const row of treasuries) names[row.id] = row.name;
+  for (const row of customers) names[row.id] = row.name;
+  for (const row of suppliers) names[row.id] = row.name;
+  for (const row of products) names[row.id] = row.name;
+  for (const row of employees) names[row.id] = row.fullNameAr || row.fullName || row.id;
+  for (const row of users) names[row.id] = row.name || row.id;
+  for (const row of salesOrders) if (row.invoiceNumber) names[row.id] = row.invoiceNumber;
+  for (const row of purchaseOrders) if (row.orderNumber) names[row.id] = row.orderNumber;
+  for (const row of vouchers) if (row.voucherNumber) names[row.id] = row.voucherNumber;
+  return names;
+}
+
 export async function GET(request: Request) {
   const user = await requirePageAccess("auditLog");
   if (!user) return authFailure(await requireAuth());
@@ -50,10 +106,20 @@ export async function GET(request: Request) {
     prisma.auditLog.groupBy({ by: ["actorId", "actorName"], _count: { _all: true }, orderBy: { actorId: "asc" }, take: 200 }),
   ]);
 
+  // A row says «treasuryId: cmxw8x0ui…»; a person needs «خزينة تيست ١». The ids
+  // that appear in the before/after snapshots are resolved in one pass per
+  // table, and the sentence list is built once here so every screen shows the
+  // same words.
+  const names = await resolveRowNames(rows);
+  const readable = rows.map((row) => ({
+    ...row,
+    changes: describeAuditRow(row as never, { locale: "ar", names }),
+  }));
+
   return NextResponse.json({
     total,
     limit,
-    rows,
+    rows: readable,
     entities: entities.map((row) => ({ entity: row.entity, count: row._count._all })),
     actors: actors
       .filter((row) => row.actorId)

@@ -1,0 +1,277 @@
+/**
+ * What the change log says, in the reader's language.
+ *
+ * The log stores what the database saw: `TreasuryTransaction`, `CREATE`,
+ * `currentBalance`, `cmxw8x0ui…`. That is right for the record and useless to
+ * an accountant, so this module turns a row into sentences a person can read —
+ * «عدّل رصيد الخزينة من ١٠٠ إلى ١٥٠» — without touching the stored row.
+ */
+
+export const ACTION_LABELS: Record<string, { ar: string; en: string }> = {
+  CREATE: { ar: "أضاف", en: "Added" },
+  UPDATE: { ar: "عدّل", en: "Changed" },
+  DELETE: { ar: "حذف", en: "Deleted" },
+  APPROVE: { ar: "اعتمد", en: "Approved" },
+  UNAPPROVE: { ar: "ألغى الاعتماد", en: "Un-approved" },
+  VERIFY: { ar: "تحقّق من", en: "Verified" },
+  UNVERIFY: { ar: "ألغى التحقق من", en: "Un-verified" },
+  REVERSE: { ar: "عكس", en: "Reversed" },
+  LOCK: { ar: "قفل", en: "Locked" },
+  UNLOCK: { ar: "فتح", en: "Unlocked" },
+  DISBURSE: { ar: "صرف", en: "Paid out" },
+  CANCEL: { ar: "ألغى", en: "Cancelled" },
+  LOGIN: { ar: "دخل", en: "Signed in" },
+  LOGOUT: { ar: "خرج", en: "Signed out" },
+  PRINT: { ar: "طبع", en: "Printed" },
+  EXPORT: { ar: "صدّر", en: "Exported" },
+};
+
+export const ENTITY_LABELS: Record<string, { ar: string; en: string }> = {
+  Customer: { ar: "عميل", en: "Customer" },
+  CustomerPayment: { ar: "دفعة عميل", en: "Customer payment" },
+  CustomerLedger: { ar: "دفتر العميل", en: "Customer ledger" },
+  Supplier: { ar: "مورد", en: "Supplier" },
+  SupplierPayment: { ar: "دفعة مورد", en: "Supplier payment" },
+  Product: { ar: "صنف", en: "Item" },
+  Machine: { ar: "ماكينة", en: "Machine" },
+  MachineOwnerHistory: { ar: "سجل ملكية ماكينة", en: "Machine owner history" },
+  MachineReplacement: { ar: "استبدال ماكينة", en: "Machine replacement" },
+  Contract: { ar: "عقد", en: "Contract" },
+  SalesOrder: { ar: "فاتورة بيع", en: "Sales invoice" },
+  PurchaseOrder: { ar: "أمر شراء", en: "Purchase order" },
+  ReturnTransaction: { ar: "مرتجع", en: "Return" },
+  TreasuryTransaction: { ar: "سند خزينة", en: "Treasury voucher" },
+  Treasury: { ar: "خزينة", en: "Treasury" },
+  Expense: { ar: "مصروف", en: "Expense" },
+  ExpenseCategory: { ar: "فئة مصروف", en: "Expense category" },
+  Settlement: { ar: "تسوية", en: "Settlement" },
+  Employee: { ar: "موظف", en: "Employee" },
+  EmployeeAdvance: { ar: "سلفة", en: "Advance" },
+  EmployeeLoan: { ar: "قرض موظف", en: "Employee loan" },
+  PayrollRun: { ar: "كشف رواتب", en: "Payroll sheet" },
+  DailyAttendanceRecord: { ar: "حضور", en: "Attendance" },
+  LeaveRequest: { ar: "إجازة", en: "Leave" },
+  Investor: { ar: "مستثمر", en: "Investor" },
+  InvestorDistributionCycle: { ar: "توزيع أرباح", en: "Profit distribution" },
+  JournalEntry: { ar: "قيد يومية", en: "Journal entry" },
+  User: { ar: "مستخدم", en: "User" },
+  Role: { ar: "دور", en: "Role" },
+  Warehouse: { ar: "مستودع", en: "Warehouse" },
+  WarehouseInventory: { ar: "رصيد مخزون", en: "Stock balance" },
+  StockMovement: { ar: "حركة مخزون", en: "Stock movement" },
+  Company: { ar: "شركة", en: "Company" },
+  Account: { ar: "حساب", en: "Account" },
+  ServiceRequest: { ar: "طلب خدمة", en: "Service request" },
+  WorkshopTransaction: { ar: "حركة ورشة", en: "Workshop movement" },
+  WorkshopPartMovement: { ar: "حركة قطع ورشة", en: "Workshop part movement" },
+};
+
+export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
+  name: { ar: "الاسم", en: "Name" },
+  nameAr: { ar: "الاسم العربي", en: "Arabic name" },
+  phone: { ar: "التليفون", en: "Phone" },
+  email: { ar: "البريد", en: "Email" },
+  address: { ar: "العنوان", en: "Address" },
+  notes: { ar: "ملاحظات", en: "Notes" },
+  status: { ar: "الحالة", en: "Status" },
+  amount: { ar: "المبلغ", en: "Amount" },
+  total: { ar: "الإجمالي", en: "Total" },
+  subtotal: { ar: "قبل الضريبة", en: "Subtotal" },
+  taxAmount: { ar: "الضريبة", en: "Tax" },
+  taxRate: { ar: "نسبة الضريبة", en: "Tax rate" },
+  discount: { ar: "الخصم", en: "Discount" },
+  paidAmount: { ar: "المدفوع", en: "Paid" },
+  remainingAmount: { ar: "المتبقي", en: "Remaining" },
+  paymentMethod: { ar: "طريقة الدفع", en: "Payment method" },
+  paymentStatus: { ar: "حالة الدفع", en: "Payment status" },
+  purchasePrice: { ar: "سعر الشراء", en: "Purchase price" },
+  salePrice: { ar: "سعر البيع", en: "Sale price" },
+  wholesalePrice: { ar: "سعر الجملة", en: "Wholesale price" },
+  quantity: { ar: "الكمية", en: "Quantity" },
+  stockQty: { ar: "المخزون", en: "Stock" },
+  unitPrice: { ar: "سعر الوحدة", en: "Unit price" },
+  currentBalance: { ar: "رصيد الخزينة", en: "Treasury balance" },
+  openingBalance: { ar: "الرصيد الافتتاحي", en: "Opening balance" },
+  balance: { ar: "الرصيد", en: "Balance" },
+  remainingDebt: { ar: "المديونية", en: "Outstanding debt" },
+  treasuryId: { ar: "الخزينة", en: "Treasury" },
+  customerId: { ar: "العميل", en: "Customer" },
+  supplierId: { ar: "المورد", en: "Supplier" },
+  productId: { ar: "الصنف", en: "Item" },
+  employeeId: { ar: "الموظف", en: "Employee" },
+  salesOrderId: { ar: "فاتورة البيع", en: "Sales invoice" },
+  purchaseOrderId: { ar: "أمر الشراء", en: "Purchase order" },
+  invoiceNumber: { ar: "رقم الفاتورة", en: "Invoice number" },
+  orderNumber: { ar: "رقم الأمر", en: "Order number" },
+  voucherNumber: { ar: "رقم السند", en: "Voucher number" },
+  contractNumber: { ar: "رقم العقد", en: "Contract number" },
+  returnNumber: { ar: "رقم المرتجع", en: "Return number" },
+  settlementNumber: { ar: "رقم التسوية", en: "Settlement number" },
+  description: { ar: "الوصف", en: "Description" },
+  date: { ar: "التاريخ", en: "Date" },
+  orderDate: { ar: "تاريخ الأمر", en: "Order date" },
+  startDate: { ar: "تاريخ البداية", en: "Start date" },
+  endDate: { ar: "تاريخ النهاية", en: "End date" },
+  reason: { ar: "السبب", en: "Reason" },
+  isActive: { ar: "نشط", en: "Active" },
+  isDeleted: { ar: "محذوف", en: "Deleted" },
+  deleteReason: { ar: "سبب الحذف", en: "Delete reason" },
+  companyId: { ar: "الشركة", en: "Company" },
+  value: { ar: "القيمة", en: "Value" },
+  contractType: { ar: "نوع العقد", en: "Contract type" },
+  billingCycle: { ar: "دورة الفوترة", en: "Billing cycle" },
+  orderType: { ar: "نوع الفاتورة", en: "Invoice type" },
+  employeeCount: { ar: "عدد الموظفين", en: "Employees" },
+  totalNet: { ar: "صافي الرواتب", en: "Net payroll" },
+  totalGross: { ar: "إجمالي الرواتب", en: "Gross payroll" },
+  departmentId: { ar: "القسم", en: "Department" },
+  jobTitleId: { ar: "المسمى الوظيفي", en: "Job title" },
+  baseSalary: { ar: "الراتب الأساسي", en: "Base salary" },
+};
+
+export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
+  CASH: { ar: "كاش", en: "Cash" },
+  CREDIT: { ar: "آجل", en: "Credit" },
+  BANK: { ar: "تحويل بنكي", en: "Bank transfer" },
+  CHECK: { ar: "شيك", en: "Cheque" },
+  CARD: { ar: "بطاقة", en: "Card" },
+  PAID: { ar: "مدفوع", en: "Paid" },
+  PARTIAL: { ar: "مدفوع جزئياً", en: "Partly paid" },
+  PENDING: { ar: "منتظر", en: "Pending" },
+  APPROVED: { ar: "معتمد", en: "Approved" },
+  REJECTED: { ar: "مرفوض", en: "Rejected" },
+  COMPLETED: { ar: "مكتمل", en: "Completed" },
+  CANCELLED: { ar: "ملغي", en: "Cancelled" },
+  DRAFT: { ar: "مسودة", en: "Draft" },
+  LOCKED: { ar: "مقفول", en: "Locked" },
+  INITIAL: { ar: "أولي", en: "Initial" },
+  VERIFIED: { ar: "متحقق", en: "Verified" },
+  ACTIVE: { ar: "نشط", en: "Active" },
+  INACTIVE: { ar: "موقوف", en: "Inactive" },
+  RECEIPT: { ar: "قبض", en: "Receipt" },
+  PAYMENT: { ar: "صرف", en: "Payment" },
+  TRANSFER: { ar: "تحويل", en: "Transfer" },
+  IN: { ar: "داخل", en: "In" },
+  OUT: { ar: "خارج", en: "Out" },
+  SALE: { ar: "بيع", en: "Sale" },
+  PURCHASE: { ar: "شراء", en: "Purchase" },
+  SALE_RETURN: { ar: "مرتجع مبيعات", en: "Sales return" },
+  PURCHASE_RETURN: { ar: "مرتجع مشتريات", en: "Purchase return" },
+  MACHINE_SALE: { ar: "بيع ماكينة", en: "Machine sale" },
+  SPARE_PART_SALE: { ar: "بيع قطع غيار", en: "Parts sale" },
+  VISIT: { ar: "زيارة", en: "Visit" },
+  RENTAL: { ar: "إيجار", en: "Rental" },
+  WARRANTY: { ar: "ضمان", en: "Warranty" },
+  MONTHLY: { ar: "شهري", en: "Monthly" },
+  QUARTERLY: { ar: "ربع سنوي", en: "Quarterly" },
+  SEMI_ANNUAL: { ar: "نصف سنوي", en: "Half-yearly" },
+  YEARLY: { ar: "سنوي", en: "Yearly" },
+  FULL_TIME: { ar: "دوام كامل", en: "Full time" },
+  PART_TIME: { ar: "دوام جزئي", en: "Part time" },
+  PRESENT: { ar: "حاضر", en: "Present" },
+  ABSENT: { ar: "غائب", en: "Absent" },
+  LATE: { ar: "متأخر", en: "Late" },
+  ANNUAL: { ar: "سنوية", en: "Annual" },
+  SICK: { ar: "مرضية", en: "Sick" },
+  UNPAID_LEAVE: { ar: "بدون أجر", en: "Unpaid leave" },
+};
+
+export type ReadableChange = { field: string; label: string; from: string; to: string };
+
+const MONEY_FIELDS = new Set([
+  "amount", "total", "subtotal", "taxAmount", "discount", "paidAmount", "remainingAmount",
+  "purchasePrice", "salePrice", "wholesalePrice", "unitPrice", "currentBalance", "openingBalance",
+  "balance", "remainingDebt", "value", "totalNet", "totalGross", "baseSalary",
+]);
+
+/** Dates and ids are unreadable in a JSON dump; both get a plain form here. */
+const DATE_FIELDS = new Set(["date", "orderDate", "startDate", "endDate", "paymentDate", "hireDate", "createdAt", "updatedAt", "dueDate"]);
+
+function formatNumber(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", { maximumFractionDigits: 2 }).format(value);
+}
+
+export function formatAuditValue(
+  field: string,
+  value: unknown,
+  options: { locale?: string; names?: Record<string, string> } = {},
+): string {
+  const locale = options.locale ?? "ar";
+  const empty = locale === "ar" ? "فاضي" : "empty";
+  if (value === null || value === undefined || value === "") return empty;
+  if (typeof value === "boolean") return value ? (locale === "ar" ? "نعم" : "Yes") : (locale === "ar" ? "لا" : "No");
+  if (typeof value === "string") {
+    if (options.names && options.names[value]) return options.names[value];
+    const word = VALUE_LABELS[value.toUpperCase()];
+    if (word) return word[locale === "ar" ? "ar" : "en"];
+    if (DATE_FIELDS.has(field)) {
+      const parsed = new Date(value);
+      if (!Number.isNaN(parsed.getTime())) {
+        return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "short" }).format(parsed);
+      }
+    }
+    // A raw row id has no meaning outside the database.
+    if (/^(cm|acc|user-|mach-|wh-|company)/i.test(value) && value.length >= 8) {
+      return locale === "ar" ? "سجل داخلي" : "internal record";
+    }
+    return value;
+  }
+  if (typeof value === "number") {
+    const text = formatNumber(value, locale);
+    return MONEY_FIELDS.has(field) ? `${text} ${locale === "ar" ? "ج.م." : "EGP"}` : text;
+  }
+  if (Array.isArray(value)) return value.length ? value.map((item) => formatAuditValue(field, item, options)).join("، ") : empty;
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length === 0) return empty;
+    return entries
+      .map(([key, inner]) => `${fieldLabel(key, locale)}: ${formatAuditValue(key, inner, options)}`)
+      .join(" · ");
+  }
+  return String(value);
+}
+
+export function fieldLabel(field: string, locale = "ar"): string {
+  const hit = FIELD_LABELS[field];
+  if (hit) return hit[locale === "ar" ? "ar" : "en"];
+  // camelCase → words, so an unmapped field still reads as words not code.
+  const words = field.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ");
+  return words;
+}
+
+export function actionLabel(action: string, locale = "ar"): string {
+  const hit = ACTION_LABELS[action];
+  return hit ? hit[locale === "ar" ? "ar" : "en"] : action;
+}
+
+export function entityLabel(entity: string, locale = "ar"): string {
+  const hit = ENTITY_LABELS[entity];
+  return hit ? hit[locale === "ar" ? "ar" : "en"] : entity;
+}
+
+/**
+ * The sentences shown when a row is opened: what changed, from what, to what.
+ * Only the fields that actually moved are listed, so a row reads as a short
+ * list of edits rather than a dump of the whole record.
+ */
+export function describeAuditRow(
+  row: { action: string; before: unknown; after: unknown; changedFields?: unknown },
+  options: { locale?: string; names?: Record<string, string> } = {},
+): ReadableChange[] {
+  const locale = options.locale ?? "ar";
+  const before = (row.before && typeof row.before === "object" ? row.before : {}) as Record<string, unknown>;
+  const after = (row.after && typeof row.after === "object" ? row.after : {}) as Record<string, unknown>;
+  const changed = Array.isArray(row.changedFields) ? row.changedFields.filter((f): f is string => typeof f === "string") : [];
+  const keys = changed.length
+    ? changed
+    : Array.from(new Set([...Object.keys(before), ...Object.keys(after)])).filter(
+        (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+      );
+
+  return keys.map((field) => ({
+    field,
+    label: fieldLabel(field, locale),
+    from: formatAuditValue(field, before[field], options),
+    to: formatAuditValue(field, after[field], options),
+  }));
+}
