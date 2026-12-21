@@ -876,7 +876,14 @@ export default function MachinesPage() {
                         const previousReading = selected.meterReadings[0]?.reading ?? null;
                         const current = counter.black === "" ? null : Number(counter.black);
                         const price = counter.unitPrice === "" ? null : Number(counter.unitPrice);
-                        const difference = current != null && previousReading != null && !counter.restart ? current - previousReading : current;
+                        // The first reading starts the counter; there is no
+                        // distance to bill until there is a reading before it.
+                        const difference =
+                          current == null || (previousReading == null && !counter.restart)
+                            ? null
+                            : counter.restart
+                              ? current
+                              : current - previousReading;
                         const amount = difference != null && price != null ? Math.round(difference * price * 100) / 100 : null;
                         if (difference == null) return null;
                         return (

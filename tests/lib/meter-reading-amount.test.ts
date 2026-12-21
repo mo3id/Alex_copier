@@ -20,6 +20,13 @@ describe("meter reading amount", () => {
     });
   });
 
+  it("treats a first reading as the starting point, not a bill", () => {
+    expect(meterReadingAmount({ reading: 5000, previousReading: null, unitPrice: 0.3 })).toEqual({
+      copies: null,
+      amount: null,
+    });
+  });
+
   it("bills nothing when no price was entered, and never a negative amount", () => {
     expect(meterReadingAmount({ reading: 7000, previousReading: 6000, unitPrice: null }).amount).toBeNull();
     expect(meterReadingAmount({ reading: 5900, previousReading: 6000, unitPrice: 0.3 })).toEqual({

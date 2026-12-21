@@ -11,12 +11,14 @@ export function meterReadingAmount(input: {
   previousReading: number | null;
   unitPrice: number | null;
   isRestart?: boolean;
-}): { copies: number; amount: number | null } {
+}): { copies: number | null; amount: number | null } {
   const { reading, previousReading, unitPrice, isRestart } = input;
-  const copies =
-    previousReading != null && !isRestart ? Math.max(0, reading - previousReading) : Math.max(0, reading);
+  // A first reading is the starting point of the counter, not a bill: with
+  // nothing before it there is no distance to charge for.
+  if (previousReading == null && !isRestart) return { copies: null, amount: null };
+  const copies = isRestart ? Math.max(0, reading) : Math.max(0, reading - (previousReading ?? 0));
   const amount =
-    unitPrice != null && Number.isFinite(unitPrice)
+    copies != null && unitPrice != null && Number.isFinite(unitPrice)
       ? Math.round(copies * unitPrice * 100) / 100
       : null;
   return { copies, amount };
