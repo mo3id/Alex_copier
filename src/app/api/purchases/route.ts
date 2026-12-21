@@ -28,7 +28,19 @@ async function GET__raw(request?: Request) {
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
     const params = new URL(request?.url ?? "http://localhost/api/purchases").searchParams;
     const supplierFilter = (params.get("supplier") ?? "").trim();
-    const feed = await getPurchasesFeed(scopeCompanyId, supplierFilter || null);
+    // The list is filtered and paged in the database. It used to arrive whole
+    // and get filtered on screen, so the cards above the table counted only the
+    // rows the browser had downloaded.
+    const pageParam = params.get("page");
+    const feed = await getPurchasesFeed(scopeCompanyId, supplierFilter || null, {
+      q: params.get("q"),
+      status: params.get("status"),
+      companyId: params.get("company"),
+      from: params.get("from"),
+      to: params.get("to"),
+      page: pageParam ? Math.max(1, Number(pageParam) || 1) : null,
+      pageSize: Number(params.get("pageSize") ?? 25) || 25,
+    });
     return NextResponse.json(feed);
   } catch (error) {
     return NextResponse.json(

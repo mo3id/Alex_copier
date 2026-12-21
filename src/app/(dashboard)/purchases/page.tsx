@@ -1,7 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useI18n, type TFn } from "@/i18n/context";
@@ -68,6 +68,14 @@ interface InterCompanyInvoice {
   orderType?: string; paymentMethod?: string; paidAmount?: number; taxRate?: number; discount?: number; discountType?: string;
 }
 interface InterRow { productId: string; quantity: string; internalPrice: string; customerPrice: string; costPrice: string; }
+interface PurchasesListResponse {
+  orders: PurchaseOrder[];
+  total: number;
+  stats: { totalOrders: number; totalValue: number; received: number; pending: number };
+  page: number;
+  pageSize: number;
+}
+
 interface PurchasesBootstrap {
   orders: PurchaseOrder[];
   intercompany: InterCompanyInvoice[];
@@ -149,7 +157,9 @@ export default function PurchasesPage() {
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
+  const [total, setTotal] = useState(0);
+  const [serverStats, setServerStats] = useState({ totalOrders: 0, totalValue: 0, received: 0, pending: 0 });
   const [icPage, setIcPage] = useState(1);
   const IC_PAGE_SIZE = 10;
   const [tab, setTab] = useState<"external" | "inter">("external");
@@ -214,6 +224,32 @@ export default function PurchasesPage() {
     }
   };
 
+  // The order list is its own request: the bootstrap above fills the pickers
+  // once, and this one re-runs whenever a filter or the page changes, so the
+  // filtering and the totals happen in the database.
+  const loadOrders = useCallback(async () => {
+    const query = new URLSearchParams();
+    query.set("page", String(page));
+    query.set("pageSize", String(PAGE_SIZE));
+    if (supplierFilter) query.set("supplier", supplierFilter);
+    if (statusFilter) query.set("status", statusFilter);
+    if (companyFilter) query.set("company", companyFilter);
+    if (dateFrom) query.set("from", dateFrom);
+    if (dateTo) query.set("to", dateTo);
+    if (search.trim()) query.set("q", search.trim());
+    const res = await fetch(`/api/purchases?${query.toString()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const body = (await res.json().catch(() => null)) as PurchasesListResponse | null;
+    if (!body) return;
+    setOrders(Array.isArray(body.orders) ? body.orders : []);
+    setTotal(Number(body.total ?? 0));
+    if (body.stats) setServerStats(body.stats);
+  }, [page, statusFilter, companyFilter, dateFrom, dateTo, search, supplierFilter]);
+
+  useEffect(() => {
+    void loadOrders();
+  }, [loadOrders]);
+
   const { refresh, refreshing } = useAutoRefresh(
     fetchData,
     ["purchases", "products", "inventory", "warehouses", "suppliers", "returns"],
@@ -231,19 +267,7 @@ export default function PurchasesPage() {
 
   useAutoAddForm(() => openCreateOrder());
 
-  const filtered = orders.filter(order =>
-    (!statusFilter || order.status === statusFilter) &&
-    (!companyFilter || order.companyId === companyFilter) &&
-    (!supplierFilter || order.supplierId === supplierFilter) &&
-    inDateRange(order.orderDate || order.createdAt, dateFrom, dateTo) &&
-    (matchesQuery(order.orderNumber, search) ||
-      matchesQuery(order.invoiceNumber, search) ||
-      matchesQuery(order.id, search) ||
-      matchesQuery(order.supplier?.name, search) ||
-      matchesQuery(order.company?.name, search) ||
-      matchesQuery(STATUS_LABELS(t)[order.status], search) ||
-      matchesQuery(order.items.map(i => i.product?.name).join(" "), search))
-  );
+  const filtered = orders;
   const hasActiveFilters = statusFilter !== "" || companyFilter !== "" || supplierFilter !== "" || dateFrom !== "" || dateTo !== "" || search !== "";
   const icFiltered = intercompanyInvoices.filter(ic =>
     (!icCompanyFilter || ic.toCompany.id === icCompanyFilter) &&
@@ -253,9 +277,9 @@ export default function PurchasesPage() {
       matchesQuery(ic.invoiceNumber, icSearch))
   );
   const icHasActiveFilters = icSearch !== "" || icCompanyFilter !== "" || icDateFrom !== "" || icDateTo !== "";
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const paged = filtered;
   const icTotalPages = Math.max(1, Math.ceil(icFiltered.length / IC_PAGE_SIZE));
   const icSafePage = Math.min(icPage, icTotalPages);
   const icPaged = icFiltered.slice((icSafePage - 1) * IC_PAGE_SIZE, icSafePage * IC_PAGE_SIZE);
@@ -264,18 +288,36 @@ export default function PurchasesPage() {
   // apart on the record. The dashboard already adds the two, so the list has to
   // as well, or the same order shows a different number on each screen.
   const payableOf = (order: PurchaseOrder) => (Number(order.total) || 0) + (Number(order.shippingCost) || 0);
-  const totalValue = filtered.reduce((sum, o) => sum + payableOf(o), 0);
-  const received = filtered.filter((o) => o.status === "RECEIVED").length;
-  const pending = filtered.filter((o) => o.status !== "RECEIVED" && o.status !== "CANCELLED").length;
+  const totalValue = serverStats.totalValue;
+  const received = serverStats.received;
+  const pending = serverStats.pending;
   const stats = {
-    totalOrders: filtered.length,
+    totalOrders: serverStats.totalOrders || total,
     totalValue,
     received,
     pending,
     icTotal: intercompanyInvoices.length,
   };
 
-  const exportPurchases = () => ({
+  // Every order that matches the filter, not the page on screen.
+  const exportPurchases = async () => {
+    const all: PurchaseOrder[] = [];
+    for (let p = 1; ; p += 1) {
+      const query = new URLSearchParams({ page: String(p), pageSize: "200" });
+      if (supplierFilter) query.set("supplier", supplierFilter);
+      if (statusFilter) query.set("status", statusFilter);
+      if (companyFilter) query.set("company", companyFilter);
+      if (dateFrom) query.set("from", dateFrom);
+      if (dateTo) query.set("to", dateTo);
+      if (search.trim()) query.set("q", search.trim());
+      const res = await fetch(`/api/purchases?${query.toString()}`, { cache: "no-store" });
+      if (!res.ok) break;
+      const body = (await res.json().catch(() => null)) as PurchasesListResponse | null;
+      const rows = Array.isArray(body?.orders) ? body.orders : [];
+      all.push(...rows);
+      if (rows.length === 0 || all.length >= Number(body?.total ?? all.length)) break;
+    }
+    return {
     headers: [
       t("purchases.orderNumber"),
       t("common.company"),
@@ -287,7 +329,7 @@ export default function PurchasesPage() {
       t("purchases.remaining"),
       t("common.date"),
     ],
-    rows: filtered.map((order) => [
+    rows: all.map((order) => [
       order.orderNumber || order.invoiceNumber || displayOrderReference(order.id, "PO"),
       order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
       order.supplier.name,
@@ -298,7 +340,8 @@ export default function PurchasesPage() {
       String(Math.round((payableOf(order) - Number(order.paidAmount || 0)) * 100) / 100),
       formatEgyptDateISO(order.orderDate || order.createdAt),
     ]),
-  });
+    };
+  };
 
   const addRow = () => {
     pendingRowFocus.current = itemRows.length;
@@ -1183,7 +1226,7 @@ export default function PurchasesPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <ExportButton filename="purchase-orders" columnTypes={["text", "text", "text", "text", "number", "number", "number", "number", "date"]} getExport={exportPurchases} disabled={filtered.length === 0} />
+            <ExportButton filename="purchase-orders" columnTypes={["text", "text", "text", "text", "number", "number", "number", "number", "date"]} getExport={exportPurchases} disabled={total === 0} />
           </div>
         </div>
         {loading ? (
@@ -1337,7 +1380,7 @@ export default function PurchasesPage() {
             </table>
           </div>
         )}
-        <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
+        <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={total} pageSize={PAGE_SIZE} />
       </div>
       </>
       ) : (

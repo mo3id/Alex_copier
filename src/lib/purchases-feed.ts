@@ -5,14 +5,57 @@ import { prisma } from "./prisma";
  * plus the intercompany invoices joined to their originating sales order.
  * Shared by `/api/purchases` and the batched bootstrap route so both stay in sync.
  */
-export async function getPurchasesFeed(scopeCompanyId?: string | null, supplierId?: string | null) {
-  const [purchases, intercompanyRows] = await Promise.all([
+export type PurchasesFeedFilters = {
+  q?: string | null;
+  status?: string | null;
+  companyId?: string | null;
+  supplierId?: string | null;
+  from?: string | null;
+  to?: string | null;
+  /** When set, only this window of orders comes back, with the filtered total. */
+  page?: number | null;
+  pageSize?: number | null;
+};
+
+/** The orders filter, shared by the page window and by the totals above it. */
+function ordersWhere(scopeCompanyId: string | null | undefined, filters: PurchasesFeedFilters) {
+  const q = (filters.q ?? "").trim();
+  const from = filters.from ? new Date(`${filters.from}T00:00:00.000Z`) : null;
+  const to = filters.to ? new Date(`${filters.to}T23:59:59.999Z`) : null;
+  return {
+    ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
+    // A supplier's record links here with ?supplier=<id>.
+    ...(filters.supplierId ? { supplierId: filters.supplierId } : {}),
+    ...(filters.companyId ? { companyId: filters.companyId } : {}),
+    ...(filters.status ? { status: filters.status as never } : {}),
+    ...(from || to
+      ? { orderDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
+      : {}),
+    ...(q
+      ? {
+          OR: [
+            { orderNumber: { contains: q, mode: "insensitive" as const } },
+            { invoiceNumber: { contains: q, mode: "insensitive" as const } },
+            { supplier: { name: { contains: q, mode: "insensitive" as const } } },
+            { company: { name: { contains: q, mode: "insensitive" as const } } },
+            { items: { some: { product: { name: { contains: q, mode: "insensitive" as const } } } } },
+          ],
+        }
+      : {}),
+  };
+}
+
+export async function getPurchasesFeed(
+  scopeCompanyId?: string | null,
+  supplierId?: string | null,
+  filters: PurchasesFeedFilters = {},
+) {
+  const where = ordersWhere(scopeCompanyId, { ...filters, supplierId: supplierId ?? filters.supplierId });
+  const paged = typeof filters.page === "number" && filters.page > 0;
+  const pageSize = Math.min(Math.max(filters.pageSize ?? 25, 5), 200);
+  const [purchases, total, totals, byStatus, intercompanyRows] = await Promise.all([
     prisma.purchaseOrder.findMany({
-      where: {
-        ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
-        // A supplier's record links here with ?supplier=<id>.
-        ...(supplierId ? { supplierId } : {}),
-      },
+      where,
       include: {
         supplier: true,
         company: true,
@@ -20,7 +63,11 @@ export async function getPurchasesFeed(scopeCompanyId?: string | null, supplierI
         invoices: true,
       },
       orderBy: { createdAt: "desc" },
+      ...(paged ? { skip: (Number(filters.page) - 1) * pageSize, take: pageSize } : {}),
     }),
+    prisma.purchaseOrder.count({ where }),
+    prisma.purchaseOrder.aggregate({ where, _sum: { total: true, shippingCost: true } }),
+    prisma.purchaseOrder.groupBy({ by: ["status"], where, _count: { _all: true } }),
     prisma.interCompanyInvoice.findMany({
       where: scopeCompanyId
         ? { OR: [{ fromCompanyId: scopeCompanyId }, { toCompanyId: scopeCompanyId }] }
@@ -78,5 +125,20 @@ export async function getPurchasesFeed(scopeCompanyId?: string | null, supplierI
     };
   });
 
-  return { orders: purchases, intercompany };
+  const statusCounts = Object.fromEntries(byStatus.map((row) => [row.status, row._count._all]));
+  return {
+    orders: purchases,
+    intercompany,
+    // The cards above the table describe everything that matched the filter,
+    // not the rows that happened to arrive on this page.
+    total,
+    stats: {
+      totalOrders: total,
+      totalValue: Number(totals._sum.total ?? 0) + Number(totals._sum.shippingCost ?? 0),
+      received: statusCounts.RECEIVED ?? 0,
+      pending: total - (statusCounts.RECEIVED ?? 0) - (statusCounts.CANCELLED ?? 0),
+    },
+    page: paged ? Number(filters.page) : 1,
+    pageSize: paged ? pageSize : total,
+  };
 }
