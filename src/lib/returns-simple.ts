@@ -7,6 +7,7 @@ import type { prisma } from "@/lib/prisma";
 import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -218,10 +219,16 @@ export async function reverseSimpleReturnEffects(
   ret: SimpleReturnEffects,
   actorId: string,
 ): Promise<void> {
-  // The return's ledger entry goes with the return. A rejected or deleted
-  // return used to leave its entry posted, so the credit note stayed on the
-  // books after the goods came back in.
-  await tx.journalEntry.deleteMany({ where: { referenceType: "RETURN", referenceId: ret.id } });
+  // The return's ledger entry is reversed, never deleted. Deleting it erased
+  // the credit note from the books as if it had never been posted; reversing it
+  // with a written reason keeps the story and still nets every account to zero.
+  await closeOutJournalEntries(tx as never, {
+    referenceTypes: ["RETURN"],
+    referenceId: ret.id,
+    companyId: ret.companyId,
+    reason: `عكس قيد ${ret.type === "SALE_RETURN" ? "مرتجع مبيعات" : "مرتجع مشتريات"} ${ret.returnNumber ?? ret.id} — إلغاء أو حذف المرتجع`,
+    reversalReferenceType: "RETURN_REVERSAL",
+  });
 
   if (!ret.warehouseId) return;
   const isSale = ret.type === "SALE_RETURN";
