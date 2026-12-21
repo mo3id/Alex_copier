@@ -65,7 +65,11 @@ export async function postPayrollRunJournal(
   const [expense, liability, advances, withheldAccount] = await Promise.all([
     pick(["مصروف الرواتب", "الرواتب والأجور"], ["5101"]),
     pick(["أجور مستحقة", "الرواتب الدائنة", "مستحقات العاملين"], ["2002", "2101"]),
-    pick(["سلف"], ["1201", "1300"]),
+    // One advance account, not two. The treasury voucher books an advance on
+    // 1300 «سلف وعهد الموظفين» and the payroll deduction has to close that same
+    // account; reading 1201 first left the advance sitting on 1300 and a
+    // matching credit on 1201, so neither account ever reached zero.
+    pick(["سلف وعهد الموظفين"], ["1300", "1201"]),
     pick(["جزاءات وخصومات العاملين", "جزاءات العاملين"], ["2005"]),
   ]);
   const missing = [
