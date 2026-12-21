@@ -93,7 +93,7 @@ export async function postPayrollRunJournal(
   // change. The old entry is reversed with a written reason and the corrected
   // one is posted on top.
   const reversed = await closeOutJournalEntries(tx, {
-    referenceTypes: [PAYROLL_JE_REF],
+    referenceTypes: [PAYROLL_JE_REF, "PAYROLL_RUN_REVERSAL"],
     referenceId: run.id,
     companyId: run.companyId,
     reason: `عكس قيد كشف رواتب ${run.label ?? run.id} — إعادة التصنيف`,
@@ -128,7 +128,9 @@ export async function deletePayrollRunJournal(tx: PrismaTx, runId: string, compa
   // Same rule as everywhere else: the entry is closed out with a reversal that
   // carries the reason, never deleted.
   const closed = await closeOutJournalEntries(tx, {
-    referenceTypes: [PAYROLL_JE_REF],
+    // The reversal is part of the net, so cancelling then deleting does not
+    // reverse the same accrual twice and flip the expense into a credit.
+    referenceTypes: [PAYROLL_JE_REF, "PAYROLL_RUN_REVERSAL"],
     referenceId: runId,
     companyId: companyId ?? "",
     reason: "عكس قيد كشف رواتب محذوف",

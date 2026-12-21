@@ -1135,7 +1135,11 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
     // a reasoned entry instead of deleting: the ledger keeps the accrual and the
     // payout it once claimed, next to the entry that cancelled them.
     await closeOutJournalEntries(tx, {
-      referenceTypes: [PAYROLL_JE_REF, "PayrollDisbursement"],
+      // The reversal entry has to be inside the net. Closing out only the
+      // original type meant a second cancel — or a delete after a cancel — read
+      // the original again and reversed it a second time, which turned the
+      // salary expense into a credit balance.
+      referenceTypes: [PAYROLL_JE_REF, "PayrollDisbursement", "PAYROLL_RUN_REVERSAL"],
       referenceId: run.id,
       companyId: run.companyId,
       reason: `عكس قيد كشف رواتب ملغي — ${reason}`,
