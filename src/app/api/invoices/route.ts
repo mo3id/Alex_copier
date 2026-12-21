@@ -149,7 +149,9 @@ async function GET__raw(request: Request) {
         type: "sale",
         subType,
         id: order.id,
-        referenceNumber: displayOrderReference(order.id, "SO"),
+        // The invoice number is what the customer reads on the paper. The
+        // internal reference is only a fallback for a row that has no number.
+        referenceNumber: order.invoiceNumber || displayOrderReference(order.id, "SO"),
         date: order.orderDate?.toISOString() || order.createdAt.toISOString(),
         companyName: order.company?.name || "الشركة",
         companyAddress: order.company?.address || undefined,
@@ -365,7 +367,7 @@ async function GET__raw(request: Request) {
           { label: "النوع", value: ret.type === "SALE_RETURN" ? "مرتجع مبيعات" : "مرتجع مشتريات" },
           { label: "المستودع", value: ret.warehouse?.name || "—" },
           { label: "الحالة", value: ({ PENDING: lang === "en" ? "Pending" : "معلق", APPROVED: lang === "en" ? "Approved" : "معتمد", REJECTED: lang === "en" ? "Rejected" : "مرفوض", COMPLETED: lang === "en" ? "Completed" : "مكتمل" } as Record<string, string>)[ret.status] || ret.status },
-          ...(ret.salesOrder ? [{ label: "فاتورة البيع", value: displayOrderReference(ret.salesOrder.id, "SO") }] : []),
+          ...(ret.salesOrder ? [{ label: "فاتورة البيع", value: ret.salesOrder.invoiceNumber || displayOrderReference(ret.salesOrder.id, "SO") }] : []),
           ...(ret.purchaseOrder ? [{ label: "فاتورة الشراء", value: displayOrderReference(ret.purchaseOrder.id, "PO") }] : []),
         ],
       };
