@@ -11,6 +11,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { requiredPageForPath } from "@/lib/route-access";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import ExportButton from "@/components/ExportButton";
+import Pagination from "@/components/Pagination";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
 const PAGE_LABELS_AR: Record<string, string> = {
@@ -75,10 +76,13 @@ export default function ErrorReportsPage() {
   const { canAct } = usePermissions();
   const canEditReports = canAct("settings", "edit");
   const [reports, setReports] = useState<ErrorReport[]>([]);
-  const [filter, setFilter] = useState("NEW");
-  // Faults first: a refusal the system answered on purpose is not something to
-  // act on, so it is one click away instead of mixed into the same list.
-  const [kindFilter, setKindFilter] = useState("FAULT");
+  // Both filters open on «الكل»: an inbox that hides reports by default is an
+  // inbox nobody trusts. Narrowing it is the reader's choice, one click away.
+  const [filter, setFilter] = useState("ALL");
+  const [kindFilter, setKindFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   // One report opens at a time, in place: the payload and the request id are the
   // only things that let someone act on a report, and they were never shown.
@@ -87,7 +91,7 @@ export default function ErrorReportsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}`);
+      const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}&page=${page}&pageSize=${pageSize}`);
       const data = await res.json();
       if (res.status === 403) {
         setReports([]);
@@ -97,13 +101,14 @@ export default function ErrorReportsPage() {
         toastError(apiErrorMessage(data, t));
         return;
       }
-      setReports(Array.isArray(data) ? data : []);
+      setReports(Array.isArray(data?.reports) ? data.reports : []);
+      setTotal(Number(data?.total ?? 0));
     } catch {
       toastError(t("common.connectionError"));
     } finally {
       setLoading(false);
     }
-  }, [filter, kindFilter, t, toastError]);
+  }, [filter, kindFilter, page, pageSize, t, toastError]);
 
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
@@ -132,7 +137,7 @@ export default function ErrorReportsPage() {
         <div className="flex items-center gap-2">
           <select
             value={kindFilter}
-            onChange={(e) => setKindFilter(e.target.value)}
+            onChange={(e) => { setKindFilter(e.target.value); setPage(1); }}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-44"
             aria-label={t("common.errorInbox.KindFilter")}
           >
@@ -143,7 +148,7 @@ export default function ErrorReportsPage() {
           </select>
           <select
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => { setFilter(e.target.value); setPage(1); }}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-44"
             aria-label={t("common.errorInbox.Filter")}
           >
@@ -174,22 +179,35 @@ export default function ErrorReportsPage() {
           <ExportButton
             filename="error-reports"
             disabled={reports.length === 0}
-            getExport={() => ({
-              headers: [
-                t("common.errorInbox.Code"),
-                t("common.errorInbox.Message"),
-                t("common.page"),
-                t("common.time"),
-                t("common.status"),
-              ],
-              rows: reports.map((report) => [
-                errorCodeLabel(report.code, locale),
-                locale === "en" ? report.messageEn || report.messageAr : report.messageAr,
-                report.path || "",
-                formatEgyptDateISO(report.createdAt),
-                report.status === "RESOLVED" ? t("common.errorInbox.Resolved") : t("common.errorInbox.New"),
-              ]),
-            })}
+            getExport={async () => {
+              // Every filtered report, not just the page on screen.
+              const collected: ErrorReport[] = [];
+              for (let p = 1; ; p += 1) {
+                const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}&page=${p}&pageSize=200`);
+                if (!res.ok) break;
+                const body = await res.json().catch(() => null);
+                const rows = Array.isArray(body?.reports) ? (body.reports as ErrorReport[]) : [];
+                collected.push(...rows);
+                const count = Number(body?.total ?? collected.length);
+                if (rows.length === 0 || collected.length >= count) break;
+              }
+              return {
+                headers: [
+                  t("common.errorInbox.Code"),
+                  t("common.errorInbox.Message"),
+                  t("common.page"),
+                  t("common.time"),
+                  t("common.status"),
+                ],
+                rows: collected.map((report) => [
+                  errorCodeLabel(report.code, locale),
+                  locale === "en" ? report.messageEn || report.messageAr : report.messageAr,
+                  report.path || "",
+                  formatEgyptDateISO(report.createdAt),
+                  report.status === "RESOLVED" ? t("common.errorInbox.Resolved") : t("common.errorInbox.New"),
+                ]),
+              };
+            }}
           />
           <RefreshButton onRefresh={load} refreshing={loading} />
         </div>
@@ -327,6 +345,22 @@ export default function ErrorReportsPage() {
           <p className="p-8 text-center text-sm text-slate-400">{t("common.errorInbox.NoReports")}</p>
         )}
       </div>
+
+      {!loading && (
+        <div>
+          <p className="mb-1 text-xs text-slate-500">
+            {t("common.resultsCount")}: {total.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")}
+          </p>
+          <Pagination
+            currentPage={page}
+            totalPages={Math.max(1, Math.ceil(total / pageSize))}
+            onPageChange={setPage}
+            totalItems={total}
+            pageSize={pageSize}
+            showSummaryWhenSinglePage
+          />
+        </div>
+      )}
     </div>
   );
 }

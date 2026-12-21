@@ -71,18 +71,33 @@ async function GET__raw(request: Request) {
     const actor = await requireAction("settings", "view");
     if (!actor) return apiError("FORBIDDEN");
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get("status") || "NEW";
-    const kind = searchParams.get("kind") || "FAULT";
+    // No filter means no filter: the inbox used to open on «new faults only»,
+    // so a resolved refusal was invisible until someone guessed the right
+    // combination of two dropdowns.
+    const status = searchParams.get("status") || "ALL";
+    const kind = searchParams.get("kind") || "ALL";
     const where = {
       ...(status === "ALL" ? {} : { status }),
       ...(kind === "ALL" ? {} : { kind }),
     };
-    const reports = await prisma.errorReport.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 200,
+    const pageSize = Math.min(Math.max(Number(searchParams.get("pageSize") ?? 25) || 25, 10), 200);
+    const page = Math.max(1, Number(searchParams.get("page") ?? 1) || 1);
+    const [reports, total] = await Promise.all([
+      prisma.errorReport.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.errorReport.count({ where }),
+    ]);
+    return NextResponse.json({
+      reports,
+      total,
+      page,
+      pageSize,
+      pages: Math.max(1, Math.ceil(total / pageSize)),
     });
-    return NextResponse.json(reports);
   } catch (error) {
     console.error("[error-reports:GET]", error);
     return apiError("FETCH_FAILED");

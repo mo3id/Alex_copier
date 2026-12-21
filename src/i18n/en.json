@@ -327,7 +327,8 @@
     "confirmUnavailable": "The confirmation dialog could not be shown, so nothing was sent. Please try again.",
     "cancelledNotice": "Cancelled. Nothing was sent.",
     "reasonLabel": "Reason (required, recorded in the approval log)",
-    "loadFailed": "Could not load the data. Check the connection and try again."
+    "loadFailed": "Could not load the data. Check the connection and try again.",
+    "resultsCount": "Results"
   },
   "pagination": {
     "showing": "Showing",
