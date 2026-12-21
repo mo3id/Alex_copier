@@ -192,7 +192,9 @@ async function resolveCounterAccount(tx: PrismaTx, v: VoucherForJournal): Promis
     }
     case "EMPLOYEE": {
       if (v.employeePaymentKind === "LOAN" || v.loanId) return byCode(["1300", "1201"], "حساب قروض / سلف الموظفين");
-      if (v.employeePaymentKind === "ADVANCE" || v.advanceId) return byCode(["1201", "1300"], "حساب سلف الموظفين");
+      // «سلف وعهد الموظفين» is the account the HR advance journal uses; the
+      // voucher has to land on the same one so the two can never double up.
+      if (v.employeePaymentKind === "ADVANCE" || v.advanceId) return byCode(["1300", "1201"], "حساب سلف وعهد الموظفين");
       return byCode(["2002"], "حساب مستحقات العاملين / الرواتب الدائنة");
     }
     case "INVESTOR":

@@ -296,12 +296,16 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
 
       // Defect 35: the voucher posted its own Dr 1201 / Cr 1001 while the HR
       // journal posted Dr 1300 / Cr 1001, so one payout credited the cash box
-      // twice and the advance sat on two accounts. Exactly one entry now, and
-      // it is the 1300 one.
+      // twice and the advance sat on two accounts. Exactly one entry now: the
+      // voucher's, and it must land on 1300 like the HR journal used to.
       const createdEntries = mocks.tx.journalEntry.create.mock.calls.map(
         (call) => (call[0] as { data: { description?: string } }).data,
       );
       expect(createdEntries).toHaveLength(1);
+      expect(mocks.tx.account.findFirst).toHaveBeenCalled();
+      const lookups = mocks.tx.account.findFirst.mock.calls.map((c) => JSON.stringify((c[0] as { where?: unknown }).where));
+      expect(lookups.some((w) => w.includes("1300"))).toBe(true);
+      expect(lookups.some((w) => w.includes("1201"))).toBe(false);
     });
 
     it("prevents duplicate advance creation on idempotent clientRequestId replay", async () => {

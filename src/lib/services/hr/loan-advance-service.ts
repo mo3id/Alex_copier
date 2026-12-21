@@ -21,7 +21,7 @@ import {
   reverseTreasuryTransaction,
 } from "@/lib/treasury";
 import { formatNumberAr } from "@/lib/format-number";
-import { postEmployeeAdvanceJournal, deleteEmployeeAdvanceJournal } from "@/lib/hr-advance-journal";
+import { deleteEmployeeAdvanceJournal } from "@/lib/hr-advance-journal";
 
 export { calculateInstallments };
 
@@ -324,24 +324,13 @@ export async function requestAdvance(input: RequestAdvanceInput) {
           createdBy: input.actorId,
           allowNegativeOverride: true,
           clientRequestId: clientRequestId ? `hr-adv:${clientRequestId}` : null,
-          // One entry per advance, not two. The voucher used to post its own
-          // Dr 1201 / Cr 1001 while the HR journal posted Dr 1300 / Cr 1001, so
-          // the cash box was credited twice for a single payout and the advance
-          // landed on two different accounts. The HR journal below is the one
-          // that stays: it carries the advance reference and the employee name.
-          accounting: "skip",
         });
 
-        // The advance is cash out and a claim on the employee, so it belongs in
-        // the books: Dr سلف وعهد الموظفين 1300 / Cr الصندوق 1001.
-        await postEmployeeAdvanceJournal(tx, {
-          companyId: input.companyId,
-          advanceId: created.id,
-          amount: input.amount,
-          date: txDate,
-          employeeName: employee.fullNameAr || employee.fullName || "",
-          description: finalReason,
-        });
+        // One entry per advance, not two. The voucher posts Dr سلف وعهد الموظفين
+        // 1300 / Cr الصندوق 1001 (see treasury-journal's ADVANCE mapping), and
+        // the HR journal no longer posts a second one: it used to credit the
+        // cash box again and put the same advance on two accounts, and a cancel
+        // only reversed the voucher half, leaving 1300 stranded.
       }
 
       return tx.employeeAdvance.findUniqueOrThrow({
