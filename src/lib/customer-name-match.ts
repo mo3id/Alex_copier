@@ -28,7 +28,18 @@ export function normalizeCustomerName(name: string | null | undefined): string {
     .join(" ");
 }
 
-/** Group id per row for rows whose normalized name appears more than once. */
+/**
+ * Group id per row for rows whose names are similar, and no id for a row that
+ * stands alone.
+ *
+ * Two rows are similar when their normalized names are equal, or when the
+ * shorter one (two words or more) appears as whole words inside the longer one —
+ * «مكتبة المصطفى» inside «مكتبة المصطفى الشرقاوى سابقًا». A single word never
+ * matches, or «مكتبة» would colour two hundred rows. A group larger than
+ * MAX_GROUP is left uncoloured: a colour that covers half the page says nothing.
+ */
+const MAX_GROUP = 15;
+
 export function similarNameGroups(rows: Array<{ id: string; name: string }>): Map<string, number> {
   const byName = new Map<string, string[]>();
   for (const row of rows) {
@@ -38,14 +49,26 @@ export function similarNameGroups(rows: Array<{ id: string; name: string }>): Ma
     if (list) list.push(row.id);
     else byName.set(key, [row.id]);
   }
+
   const groups = new Map<string, number>();
-  let index = 0;
-  for (const ids of byName.values()) {
-    if (ids.length < 2) continue;
-    const color = index % 8;
-    index += 1;
-    for (const id of ids) groups.set(id, color);
+  let color = 0;
+  const keys = [...byName.keys()];
+
+  for (const key of keys) {
+    if (key.split(" ").length < 2) continue;
+    const members = new Set<string>();
+    for (const other of keys) {
+      if (other === key || ` ${other} `.includes(` ${key} `)) {
+        for (const id of byName.get(other) ?? []) members.add(id);
+      }
+    }
+    if (members.size < 2 || members.size > MAX_GROUP) continue;
+    // A row already coloured by a tighter group keeps that group.
+    if ([...members].every((id) => groups.has(id))) continue;
+    for (const id of members) if (!groups.has(id)) groups.set(id, color % 8);
+    color += 1;
   }
+
   return groups;
 }
 

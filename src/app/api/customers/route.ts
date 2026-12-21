@@ -114,7 +114,9 @@ async function GET__raw(request?: Request) {
           name: true,
           ledgers: { select: { companyId: true } },
         },
-        orderBy: { name: "asc" },
+        // The cash-sale customer (CASH-000) leads every picker; the rest follow
+        // by name.
+        orderBy: [{ code: { sort: "asc", nulls: "last" } }, { name: "asc" }],
         ...(take ? { take } : {}),
       });
       return NextResponse.json(

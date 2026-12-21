@@ -364,6 +364,9 @@ model Company {
 
 model Customer {
   id                      String       @id @default(cuid())
+  /// A fixed code for the rows the system owns (CASH-000 is the cash-sale
+  /// customer). Ordinary customers have no code.
+  code                    String?      @unique
   name                    String
   companyName             String?
   contactPerson           String?

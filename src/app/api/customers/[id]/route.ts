@@ -114,6 +114,19 @@ async function PUT__raw(
     if (!actor && response) return response;
     const body = await request.json();
 
+    // The rows the system owns — the cash-sale customer CASH-000 — keep their
+    // name: invoices, statements and reports identify them by it.
+    const systemRow = await prisma.customer.findUnique({ where: { id }, select: { code: true } });
+    if (systemRow?.code && typeof body.name === "string" && body.name.trim() !== "") {
+      const current = await prisma.customer.findUnique({ where: { id }, select: { name: true } });
+      if (current && body.name.trim() !== current.name) {
+        return NextResponse.json(
+          { error: "كارت النظام محمي — الاسم ما يتغيرش", code: "SYSTEM_CUSTOMER_PROTECTED" },
+          { status: 409 },
+        );
+      }
+    }
+
     if ("name" in body && (typeof body.name !== "string" || body.name.trim() === "")) {
       return NextResponse.json({ error: "اسم العميل مطلوب", code: "NAME_REQUIRED" }, { status: 400 });
     }
@@ -240,6 +253,14 @@ async function DELETE__raw(
     const { id } = await params;
     const { actor, response } = await guardMutations("delete", id);
     if (!actor && response) return response;
+
+    const systemCustomer = await prisma.customer.findUnique({ where: { id }, select: { code: true } });
+    if (systemCustomer?.code) {
+      return NextResponse.json(
+        { error: "كارت النظام محمي — ما يتشالش", code: "SYSTEM_CUSTOMER_PROTECTED" },
+        { status: 409 },
+      );
+    }
 
     const [machinesCount, requestsCount, contractsCount, salesOrdersCount, settlementsCount, allVouchers] = await Promise.all([
       prisma.machine.count({ where: { currentOwnerId: id } }),
