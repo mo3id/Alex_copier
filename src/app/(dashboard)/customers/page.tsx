@@ -30,6 +30,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, UNALLOCATED_TAB, balanceForCompanyTab, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
+import { SIMILAR_NAME_STYLES, similarNameGroups } from "@/lib/customer-name-match";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { formatNumberAr } from "@/lib/format-number";
 
@@ -312,6 +313,13 @@ export default function CustomersPage() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paged = customers;
+  // Rows whose names collapse to the same normalized form share one highlight
+  // colour, so a duplicate is visible without opening the row. Computed on the
+  // rows on screen; the colours repeat after eight groups.
+  const similarGroups = useMemo(
+    () => similarNameGroups(paged.map((customer) => ({ id: customer.id, name: customer.name }))),
+    [paged],
+  );
 
   const exportCustomers = async () => {
     const rows: Customer[] = [];
@@ -1285,7 +1293,13 @@ export default function CustomersPage() {
                         {customer.name}
                       </button>
                     </td>
-                    <td className="px-4 py-3 text-sm">{customer.phone || "—"}</td>
+                    <td className="px-4 py-3 text-sm">
+                      {(() => {
+                        const group = similarGroups.get(customer.id);
+                        const style = group === undefined ? "" : `rounded border-s-4 px-1.5 py-0.5 ${SIMILAR_NAME_STYLES[group]}`;
+                        return <span dir="ltr" className={style}>{customer.phone || "—"}</span>;
+                      })()}
+                    </td>
                     <td className="px-4 py-3 text-sm">
                       {(() => {
                         const comps = customerCompanies(customer);
