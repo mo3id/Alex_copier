@@ -783,9 +783,17 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
     }
   };
 
+  // A voucher that has been reversed is still in the list (the ledger keeps
+  // it), but its money never left or entered the treasury. Summing every row
+  // made the headline read 25,003,202 paid out when the real figure was 2,202 —
+  // the cancelled capital voucher was being counted as cash. The total and the
+  // count now cover the vouchers that still stand.
+  const isActiveVoucher = (tx: VoucherTx) =>
+    !tx.isReversed && !tx.reversedTransactionId && (!tx.status || tx.status === "POSTED");
+  const activeRecentVouchers = useMemo(() => recentVouchers.filter(isActiveVoucher), [recentVouchers]);
   const recentTotal = useMemo(
-    () => recentVouchers.reduce((sum, item) => sum + Number(item.amount || 0), 0),
-    [recentVouchers],
+    () => activeRecentVouchers.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    [activeRecentVouchers],
   );
 
   const partyNameOf = (tx: VoucherTx) =>
@@ -1534,7 +1542,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 <p className={`mt-1 text-lg font-black ${isReceipt ? "text-emerald-700" : "text-rose-700"}`}>
                   {moneyFormatter(recentTotal, locale)}{" "}
                   <span className="text-xs font-medium text-slate-400">
-                    {t("ui.p1Vouchers", { p1: formatNumberByLocale(recentVouchers.length, locale) })}
+                    {t("ui.p1Vouchers", { p1: formatNumberByLocale(activeRecentVouchers.length, locale) })}
                   </span>
                 </p>
               </div>
