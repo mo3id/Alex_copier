@@ -3572,7 +3572,7 @@
     "couldNotLoadTheEntries": "تعذر تحميل القيود.",
     "couldNotLoadTheTrial": "تعذر تحميل ميزان المراجعة.",
     "anErrorOccurred": "حدث خطأ.",
-    "journalAndTrialBalance": "دفتر اليومية وميزان المراجعة",
+    "journalAndTrialBalance": "الدفاتر — اليومية والميزان والأستاذ",
     "entries": "القيود",
     "trialBalance": "ميزان المراجعة",
     "p1EntriesPageP2Of": "{p1}قيد — صفحة {p2}من {p3}",
@@ -4407,7 +4407,7 @@
     "entryNumber": "رقم القيد",
     "rowsPrinted": "عدد الصفوف المطبوعة",
     "totalDebitCredit": "إجمالي مدين / دائن",
-    "journal": "دفتر اليومية",
+    "journal": "الدفاتر",
     "sectoriTreasury": "خزنة شركة القطاعي",
     "balanceWithinCompany": "الرصيد داخل الشركة"
   },

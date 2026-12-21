@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Printer } from "lucide-react";
+import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { useI18n } from "@/i18n/context";
@@ -42,7 +43,17 @@ export default function JournalPage() {
   const { t, locale } = useI18n();
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [companyId, setCompanyId] = useState("");
-  const [tab, setTab] = useState<"journal" | "trial">("journal");
+  const [tab, setTab] = useState<"journal" | "trial" | "ledger">("journal");
+  // دفتر الأستاذ: حركة حساب واحد بالتفصيل لنفس الفترة.
+  const [ledgerAccounts, setLedgerAccounts] = useState<Array<{ id: string; code: string; name: string }>>([]);
+  const [ledgerAccountId, setLedgerAccountId] = useState("");
+  const [ledger, setLedger] = useState<{
+    account: { code: string; name: string } | null;
+    openingBalance: number;
+    rows: Array<{ date: string; entryNumber: string; description: string; debit: number; credit: number; balance: number }>;
+    totals: { debit: number; credit: number; closing: number };
+  } | null>(null);
+  const [ledgerPage, setLedgerPage] = useState(1);
 
   const [entries, setEntries] = useState<JournalEntryRow[]>([]);
   const [page, setPage] = useState(1);
@@ -76,6 +87,18 @@ export default function JournalPage() {
       .catch(() => setError(t("ui.couldNotLoadTheCompanies")));
   }, [t]);
 
+  useEffect(() => {
+    if (!companyId) return;
+    fetch(`/api/accounts?companyId=${companyId}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        const list = (data.accounts || []).filter((a: { isActive: boolean }) => a.isActive);
+        setLedgerAccounts(list);
+        setLedgerAccountId((current) => (list.some((a: { id: string }) => a.id === current) ? current : list[0]?.id ?? ""));
+      })
+      .catch(() => setLedgerAccounts([]));
+  }, [companyId]);
+
   const query = useMemo(() => {
     const params = new URLSearchParams({ companyId });
     if (preset === "custom") {
@@ -102,6 +125,13 @@ export default function JournalPage() {
         setTotal(data.total || 0);
         setJournalTotals({ debit: data.totals?.debit ?? 0, credit: data.totals?.credit ?? 0 });
         setPeriodLabel(data.period?.label ?? "");
+      } else if (tab === "ledger") {
+        if (!ledgerAccountId) { setLedger(null); return; }
+        const res = await fetch(`/api/accounting/ledger?${query}&accountId=${ledgerAccountId}`, { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || t("ui.couldNotLoadTheEntries"));
+        setLedger({ account: data.account, openingBalance: data.openingBalance ?? 0, rows: data.rows || [], totals: data.totals });
+        setPeriodLabel(data.period?.label ?? "");
       } else {
         const res = await fetch(`/api/accounting/trial-balance?${query}`, { cache: "no-store" });
         const data = await res.json();
@@ -122,7 +152,7 @@ export default function JournalPage() {
     } finally {
       setLoading(false);
     }
-  }, [companyId, tab, page, query, t]);
+  }, [companyId, tab, page, query, t, ledgerAccountId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -199,6 +229,10 @@ export default function JournalPage() {
               onClick={() => setTab("trial")}
               className={`px-3 py-2 ${tab === "trial" ? "bg-blue-600 text-white" : "bg-white text-slate-700"}`}
             >{t("ui.trialBalance")}</button>
+            <button
+              onClick={() => { setTab("ledger"); setLedgerPage(1); }}
+              className={`px-3 py-2 ${tab === "ledger" ? "bg-blue-600 text-white" : "bg-white text-slate-700"}`}
+            >دفتر الأستاذ</button>
           </div>
           <button onClick={() => void print()} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
             <Printer size={15} /> {t("ui.print")}
@@ -283,6 +317,73 @@ export default function JournalPage() {
             <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40">{t("ui.previous")}</button>
             <button disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40">{t("ui.next")}</button>
           </div>
+        </div>
+      )}
+
+      {tab === "ledger" && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+            <label className="text-xs text-slate-500">الحساب</label>
+            <select
+              value={ledgerAccountId}
+              onChange={(event) => { setLedgerAccountId(event.target.value); setLedgerPage(1); }}
+              className="min-w-[240px] rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-700"
+            >
+              {ledgerAccounts.map((account) => (
+                <option key={account.id} value={account.id}>{account.code} — {account.name}</option>
+              ))}
+            </select>
+            {ledger && (
+              <span className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+                رصيد أول المدة: <span className="font-bold tabular-nums">{formatNumberAr(ledger.openingBalance)}</span>
+                {" · "}مدين <span className="font-bold tabular-nums">{formatNumberAr(ledger.totals.debit)}</span>
+                {" · "}دائن <span className="font-bold tabular-nums">{formatNumberAr(ledger.totals.credit)}</span>
+                {" · "}رصيد آخر المدة: <span className="font-bold tabular-nums">{formatNumberAr(ledger.totals.closing)}</span>
+              </span>
+            )}
+          </div>
+          {loading && <p className="text-sm text-slate-500">{t("ui.loading_2")}</p>}
+          {!loading && ledger && ledger.rows.length === 0 && (
+            <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{t("common.noData")}</p>
+          )}
+          {ledger && ledger.rows.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <table className="w-full text-sm">
+                <thead className="text-xs text-slate-600">
+                  <tr className="bg-slate-50">
+                    <th className="px-2 py-2 text-start font-medium">{t("ui.date")}</th>
+                    <th className="px-2 py-2 text-start font-medium">{t("ui.entryNumber")}</th>
+                    <th className="px-2 py-2 text-start font-medium">{t("ui.description")}</th>
+                    <th className="px-2 py-2 text-start font-medium">{t("ui.debit")}</th>
+                    <th className="px-2 py-2 text-start font-medium">{t("ui.credit_3")}</th>
+                    <th className="px-2 py-2 text-start font-medium">الرصيد</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ledger.rows
+                    .slice((Math.min(ledgerPage, Math.max(1, Math.ceil(ledger.rows.length / 10))) - 1) * 10, Math.min(ledgerPage, Math.max(1, Math.ceil(ledger.rows.length / 10))) * 10)
+                    .map((row, index) => (
+                    <tr key={`${row.entryNumber}-${index}`} className="border-t border-slate-100">
+                      <td className="px-2 py-1.5 tabular-nums">{new Date(row.date).toLocaleDateString("en-GB")}</td>
+                      <td className="px-2 py-1.5 font-mono text-xs">{row.entryNumber}</td>
+                      <td className="max-w-[280px] truncate px-2 py-1.5" title={row.description}>{row.description}</td>
+                      <td className="px-2 py-1.5 tabular-nums">{row.debit ? formatNumberAr(row.debit) : "—"}</td>
+                      <td className="px-2 py-1.5 tabular-nums">{row.credit ? formatNumberAr(row.credit) : "—"}</td>
+                      <td className="px-2 py-1.5 font-semibold tabular-nums">{formatNumberAr(row.balance)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pagination
+                currentPage={Math.min(ledgerPage, Math.max(1, Math.ceil(ledger.rows.length / 10)))}
+                totalPages={Math.max(1, Math.ceil(ledger.rows.length / 10))}
+                onPageChange={setLedgerPage}
+                totalItems={ledger.rows.length}
+                pageSize={10}
+                showSummaryWhenSinglePage
+              />
+            </div>
+          )}
         </div>
       )}
 
