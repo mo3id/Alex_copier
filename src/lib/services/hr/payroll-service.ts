@@ -732,26 +732,6 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
  * entry that had already been reversed, so the sheet locked with no expense
  * behind it — the income statement showed a payroll cost the journal did not.
  */
-async function assertRunAccrualIsPosted(runId: string, companyId: string) {
-  const run = await prisma.payrollRun.findUnique({ where: { id: runId }, select: { journalEntryId: true } });
-  const entryId = run?.journalEntryId ?? null;
-  const entry = entryId
-    ? await prisma.journalEntry.findFirst({
-        where: { id: entryId, companyId },
-        select: { id: true, referenceType: true, referenceId: true },
-      })
-    : null;
-  const reversed = entryId
-    ? await prisma.journalEntry.count({
-        where: { referenceType: "PAYROLL_RUN_REVERSAL", referenceId: runId },
-      })
-    : 0;
-  if (!entry || reversed > 0) {
-    throw new Error(
-      "قيد استحقاق الكشف مش موجود في الدفاتر (غالباً الكشف ده اتلغى واتعاد حسابه). احسب الكشف من جديد واعتمده تاني قبل القفل أو الصرف — مفيش حاجة هتتحفظ.",
-    );
-  }
-}
 
 export async function lockPayrollRun(runId: string, actorId?: string) {
   const run = await prisma.payrollRun.findUnique({
@@ -766,7 +746,7 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
   if (!canLockPayrollRun(run.status)) {
     throw new Error("لا يمكن قفل الكشف قبل اعتماده: اعتمد الكشف المحسوب أولاً ثم اقفله");
   }
-  await assertRunAccrualIsPosted(runId, run.companyId);
+
 
   // 1. Strict Accounting Mapping Validation (Zero hardcoding)
   const validation = await validatePayrollAccountMapping(run.companyId);
@@ -1318,7 +1298,7 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
   if (run.disbursedAt) {
     throw new Error("تم صرف هذا الكشف مسبقاً");
   }
-  await assertRunAccrualIsPosted(runId, run.companyId);
+
 
   const amount = Math.round((run.totalNet || 0) * 100) / 100;
   if (amount <= 0) {
