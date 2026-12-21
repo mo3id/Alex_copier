@@ -15,9 +15,10 @@ type Rows = { headers: string[]; rows: string[][]; columnTypes?: (XlsxColumnType
 export default function ReportPrintButton({ title, filename, getRows, getExportRows, disabled }: {
   title: string;
   filename: string;
-  getRows: () => Rows;
+  /** A paged screen hands back a promise: the sheet holds every filtered row. */
+  getRows: () => Rows | Promise<Rows>;
   /** The workbook keeps real numbers; the printed sheet keeps the formatted text. */
-  getExportRows?: () => Rows;
+  getExportRows?: () => Rows | Promise<Rows>;
   disabled?: boolean;
 }) {
   const { t, locale } = useI18n();
@@ -92,15 +93,15 @@ export default function ReportPrintButton({ title, filename, getRows, getExportR
     }
   };
 
-  const download = (data: Rows) => {
+  const download = async (data: Rows) => {
     // A workbook needs numbers it can sum, so the export rows are used when the
     // screen provides them; the printed sheet keeps the formatted figures.
-    const source = getExportRows ? getExportRows() : data;
+    const source = getExportRows ? await getExportRows() : data;
     exportRowsToXlsx(filename, source.headers, source.rows, { columnTypes: source.columnTypes });
   };
 
   const start = async () => {
-    const data = getRows();
+    const data = await getRows();
     if (data.rows.length > CONFIRM_THRESHOLD) {
       setPending(data);
       return;

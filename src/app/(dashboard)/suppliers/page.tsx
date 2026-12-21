@@ -105,11 +105,21 @@ export default function SuppliersPage() {
   const [statementId, setStatementId] = useState<string | null>(null);
   const [paymentSupplier, setPaymentSupplier] = useState<SupplierForPayment | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
+  const [total, setTotal] = useState(0);
+  const [serverStats, setServerStats] = useState({ total: 0, active: 0, companiesCount: 0, totalBalance: 0 });
 
   const fetchSuppliers = async () => {
     try {
-      const [res, companyRes] = await Promise.all([fetch("/api/suppliers", { cache: "no-store" }), fetch("/api/companies", { cache: "no-store" })]);
+      // Filtering and paging happen in the database: the search box used to
+      // filter rows the browser had already downloaded, so the totals above the
+      // table only ever described the rows that happened to be loaded.
+      const query = new URLSearchParams();
+      query.set("page", String(page));
+      query.set("pageSize", String(PAGE_SIZE));
+      if (search.trim()) query.set("q", search.trim());
+      if (companyFilter) query.set("companyId", companyFilter);
+      const [res, companyRes] = await Promise.all([fetch(`/api/suppliers?${query.toString()}`, { cache: "no-store" }), fetch("/api/companies", { cache: "no-store" })]);
       if (!res.ok) {
         const failure = await res.json().catch(() => null);
         setLoadError(apiErrorMessage(failure, t));
@@ -117,8 +127,10 @@ export default function SuppliersPage() {
         return;
       }
       const data = await res.json();
-      const list = Array.isArray(data) ? data : [];
+      const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
       setSuppliers(list);
+      setTotal(Array.isArray(data) ? data.length : Number(data?.total ?? list.length));
+      if (!Array.isArray(data) && data?.stats) setServerStats(data.stats);
 
       // Collect all orders, returns, and payments across suppliers for instant statement modal
       const allOrders: PurchaseOrderLite[] = [];
@@ -145,38 +157,43 @@ export default function SuppliersPage() {
 
   useEffect(() => {
     fetchSuppliers();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search, companyFilter]);
   const { refresh, refreshing } = useAutoRefresh(fetchSuppliers, ["suppliers", "purchases", "returns", "payments"]);
 
-  const filtered = suppliers.filter(
-    (s) =>
-      (matchesQuery(s.name, search) ||
-        matchesQuery(s.contactName || "", search) ||
-        matchesQuery(s.email || "", search) ||
-        matchesQuery(s.company?.name || "", search) ||
-        (Boolean(s.phone) && s.phone!.includes(search))) &&
-      (!companyFilter || s.companyId === companyFilter)
-  );
+  // The server already applied the filter and the page window; these are the
+  // rows on screen and the totals for everything that matched.
+  const filtered = suppliers;
   const hasActiveFilters = companyFilter !== "" || search !== "";
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  const active = filtered.filter((s) => s.isActive).length;
-  const companiesCount = new Set(filtered.filter((s) => s.companyId).map((s) => s.companyId)).size;
-  const totalBalance = filtered.reduce((s, x) => s + (x.balance || 0), 0);
-  const stats = { total: filtered.length, active, companiesCount, totalBalance };
+  const paged = filtered;
+  const stats = serverStats.total || total ? serverStats : { total: total || filtered.length, active: 0, companiesCount: 0, totalBalance: 0 };
 
   // One payload for the workbook, the print button and the importer, built from
   // the shared column registry: whatever this page exports, it can read back.
-  const exportSuppliers = () =>
-    buildExportPayload(
+  // The workbook holds every supplier that matches the filter, not the page.
+  const exportSuppliers = async () => {
+    const all: unknown[] = [];
+    for (let p = 1; ; p += 1) {
+      const query = new URLSearchParams({ page: String(p), pageSize: "200" });
+      if (search.trim()) query.set("q", search.trim());
+      if (companyFilter) query.set("companyId", companyFilter);
+      const res = await fetch(`/api/suppliers?${query.toString()}`, { cache: "no-store" });
+      if (!res.ok) break;
+      const body = await res.json().catch(() => null);
+      const rows = Array.isArray(body?.items) ? body.items : [];
+      all.push(...rows);
+      if (rows.length === 0 || all.length >= Number(body?.total ?? all.length)) break;
+    }
+    return buildExportPayload(
       "suppliers",
-      filtered as unknown as Record<string, unknown>[],
+      all as Record<string, unknown>[],
       locale === "en" ? "en" : "ar",
       { machine: t("products.machine"), sparePart: t("products.sparePart") },
       "suppliers",
     );
+  };
 
   // Readable by roles that may not write to it: the buttons follow the matrix.
   const { canAct } = usePermissions();
@@ -713,7 +730,7 @@ export default function SuppliersPage() {
         <div className="w-full md:w-80 md:flex-none">
           <SearchInput
             value={search}
-            onChange={setSearch}
+            onChange={(value) => { setSearch(value); setPage(1); }}
             placeholder={t("suppliers.searchPlaceholder")}
           />
         </div>
@@ -724,8 +741,8 @@ export default function SuppliersPage() {
         )}
         <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-          <ExportButton filename="suppliers" getExport={exportSuppliers} disabled={filtered.length === 0} />
-          <ReportPrintButton title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} disabled={filtered.length === 0} />
+          <ExportButton filename="suppliers" getExport={exportSuppliers} disabled={total === 0} />
+          <ReportPrintButton title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} disabled={total === 0} />
           <button
             onClick={() => setShowImport(true)}
             className="border border-blue-600 text-blue-700 hover:bg-blue-50 px-3 py-2 rounded-lg text-sm font-medium"
@@ -823,7 +840,7 @@ export default function SuppliersPage() {
           currentPage={safePage}
           totalPages={totalPages}
           onPageChange={setPage}
-          totalItems={filtered.length}
+          totalItems={total}
           pageSize={PAGE_SIZE}
         />
       </div>

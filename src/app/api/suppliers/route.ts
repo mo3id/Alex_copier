@@ -11,10 +11,29 @@ async function GET__raw(request?: Request) {
       const authed = await requireAuth();
       return authFailure(authed);
     }
-    const requestedCompanyId = request ? new URL(request.url).searchParams.get("companyId") : null;
+    const params = request ? new URL(request.url).searchParams : new URLSearchParams();
+    const requestedCompanyId = params.get("companyId");
     const scopedCompanyId = companyScopeFilter(user as CompanyScopedActor, requestedCompanyId);
+    // Search and company filter run in the database, not in the browser: the
+    // list used to arrive whole and get filtered on screen, so the counts above
+    // the table described the rows that happened to be loaded.
+    const q = (params.get("q") ?? "").trim();
+    const pageParam = params.get("page");
+    const pageSize = Math.min(Math.max(Number(params.get("pageSize") ?? 25) || 25, 5), 200);
+    const page = Math.max(1, Math.floor(Number(pageParam ?? 1)) || 1);
+    const searchWhere = q
+      ? {
+          OR: [
+            { name: { contains: q, mode: "insensitive" as const } },
+            { contactName: { contains: q, mode: "insensitive" as const } },
+            { email: { contains: q, mode: "insensitive" as const } },
+            { phone: { contains: q } },
+            { company: { name: { contains: q, mode: "insensitive" as const } } },
+          ],
+        }
+      : {};
     const suppliers = await prisma.supplier.findMany({
-      ...(scopedCompanyId ? { where: { companyId: scopedCompanyId } } : {}),
+      ...(scopedCompanyId || q ? { where: { ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}), ...searchWhere } } : {}),
       include: {
         company: true,
         purchaseOrders: {
@@ -103,7 +122,26 @@ async function GET__raw(request?: Request) {
       };
     }).sort((a, b) => (b.balance || 0) - (a.balance || 0));
 
-    return NextResponse.json(enriched);
+    // The cards above the table describe every supplier that matches the
+    // filter, not just the rows on this page.
+    const stats = {
+      total: enriched.length,
+      active: enriched.filter((s) => s.isActive).length,
+      companiesCount: new Set(enriched.filter((s) => s.companyId).map((s) => s.companyId)).size,
+      totalBalance: enriched.reduce((sum, s) => sum + (s.balance || 0), 0),
+    };
+    // No page parameter keeps the old array shape: the treasury screens and the
+    // quick-add dialogs read this endpoint as a plain list of suppliers.
+    if (!pageParam) return NextResponse.json(enriched);
+    const skip = (page - 1) * pageSize;
+    return NextResponse.json({
+      items: enriched.slice(skip, skip + pageSize),
+      total: enriched.length,
+      stats,
+      page,
+      pageSize,
+      pages: Math.max(1, Math.ceil(enriched.length / pageSize)),
+    });
   } catch (error) {
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
