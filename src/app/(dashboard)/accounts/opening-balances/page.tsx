@@ -8,6 +8,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
+import Pagination from "@/components/Pagination";
 
 interface Suggestion {
   customersTotal: number;
@@ -81,6 +82,12 @@ export default function OpeningBalancesPage() {
   // and the customer ledger can never equal 1100.
   const [customerLines, setCustomerLines] = useState<Record<string, string>>({});
   const [customerQuery, setCustomerQuery] = useState("");
+  // The opening-balance form lists every customer in the company (2,400+), so the
+  // two long lists page like every other table. The typed values live in their own
+  // maps, so paging never loses an entry.
+  const [customerPage, setCustomerPage] = useState(1);
+  const [supplierPage, setSupplierPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [supplierLines, setSupplierLines] = useState<Record<string, string>>({});
   const [supplierQuery, setSupplierQuery] = useState("");
   const [reversing, setReversing] = useState(false);
@@ -160,6 +167,21 @@ export default function OpeningBalancesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = customerQuery.trim().toLowerCase();
+    return (state.suggested?.customers ?? []).filter((customer) => customer.name.toLowerCase().includes(q));
+  }, [state.suggested, customerQuery]);
+  const filteredSuppliers = useMemo(() => {
+    const q = supplierQuery.trim().toLowerCase();
+    return (state.suggested?.suppliers ?? []).filter((supplier) => supplier.name.toLowerCase().includes(q));
+  }, [state.suggested, supplierQuery]);
+  const customersTotalPages = Math.max(1, Math.ceil(filteredCustomers.length / PAGE_SIZE));
+  const safeCustomerPage = Math.min(customerPage, customersTotalPages);
+  const pagedCustomers = filteredCustomers.slice((safeCustomerPage - 1) * PAGE_SIZE, safeCustomerPage * PAGE_SIZE);
+  const suppliersTotalPages = Math.max(1, Math.ceil(filteredSuppliers.length / PAGE_SIZE));
+  const safeSupplierPage = Math.min(supplierPage, suppliersTotalPages);
+  const pagedSuppliers = filteredSuppliers.slice((safeSupplierPage - 1) * PAGE_SIZE, safeSupplierPage * PAGE_SIZE);
 
   const priceById = useMemo(() => {
     const map = new Map<string, number>();
@@ -457,9 +479,7 @@ export default function OpeningBalancesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(state.suggested?.suppliers ?? [])
-                        .filter((supplier) => supplier.name.toLowerCase().includes(supplierQuery.trim().toLowerCase()))
-                        .map((supplier) => (
+                      {pagedSuppliers.map((supplier) => (
                           <tr key={supplier.id} className="border-b border-slate-100">
                             <td className="w-full py-2 pe-2">
                               <div className="truncate text-slate-700" title={supplier.name}>
@@ -487,6 +507,14 @@ export default function OpeningBalancesPage() {
                     </tbody>
                   </table>
                 </div>
+                <Pagination
+                  currentPage={safeSupplierPage}
+                  totalPages={suppliersTotalPages}
+                  onPageChange={setSupplierPage}
+                  totalItems={filteredSuppliers.length}
+                  pageSize={PAGE_SIZE}
+                  showSummaryWhenSinglePage
+                />
               </>
             )}
           </div>
@@ -513,9 +541,7 @@ export default function OpeningBalancesPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(state.suggested?.customers ?? [])
-                        .filter((customer) => customer.name.toLowerCase().includes(customerQuery.trim().toLowerCase()))
-                        .map((customer) => (
+                      {pagedCustomers.map((customer) => (
                           <tr key={customer.id} className="border-b border-slate-100">
                             <td className="w-full py-2 pe-2">
                               <div className="truncate text-slate-700" title={customer.name}>
@@ -543,6 +569,14 @@ export default function OpeningBalancesPage() {
                     </tbody>
                   </table>
                 </div>
+                <Pagination
+                  currentPage={safeCustomerPage}
+                  totalPages={customersTotalPages}
+                  onPageChange={setCustomerPage}
+                  totalItems={filteredCustomers.length}
+                  pageSize={PAGE_SIZE}
+                  showSummaryWhenSinglePage
+                />
               </>
             )}
           </div>

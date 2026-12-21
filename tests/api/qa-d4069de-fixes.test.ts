@@ -96,13 +96,16 @@ describe("QA d4069de fixes", () => {
     );
   });
 
-  it("Item 2: GET /api/customers excludes no-company fallback for company-scoped users and includes Customer.companyId", async () => {
+  it("Item 2: GET /api/customers no longer narrows the list by the reader's company", async () => {
+    // Superseded by the client's decision of 21/12: customers are one shared list
+    // across the group, so a company-scoped reader sees every customer and the
+    // company lives on the movement instead.
     requirePageAccessMock.mockResolvedValueOnce({ id: "cm_1", role: "COMPANY_MANAGER", companyId: "co_a" });
     const res = await getCustomers(new Request("http://localhost/api/customers?light=1"));
     expect(res.status).toBe(200);
     const callArg = prismaMock.customer.findMany.mock.calls[0]?.[0];
     const serialized = JSON.stringify(callArg?.where ?? {});
-    expect(serialized).toContain('"companyId":"co_a"');
+    expect(serialized).not.toContain('"companyId":"co_a"');
     expect(serialized).not.toContain('"none"');
   });
 

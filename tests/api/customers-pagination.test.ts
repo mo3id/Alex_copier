@@ -106,7 +106,9 @@ describe("customers list — server-side paging", () => {
     expect(args.select).not.toHaveProperty("notes");
     expect(db.customer.aggregate).not.toHaveBeenCalled();
     expect(db.customerLedger.groupBy).not.toHaveBeenCalled();
-    expect(JSON.stringify(args.where)).toContain("co1");
+    // Customers are one shared list (client decision, 21/12): the reader's company
+    // no longer narrows the list, only the engineer assignment does.
+    expect(JSON.stringify(args.where ?? {})).not.toContain("companyId");
   });
 
   it("keeps ordinary and payment-enriched paging capped at 100", async () => {
@@ -122,20 +124,20 @@ describe("customers list — server-side paging", () => {
     expect("statementToken" in body.items[0]).toBe(false);
   });
 
-  it("narrows to a company tab through the ledger", async () => {
+  it("ignores the old company tab and returns the whole shared list", async () => {
     await call("?page=1&company=co1");
     const args = db.customer.findMany.mock.calls[0][0];
-    expect(JSON.stringify(args.where)).toContain("co1");
-    expect(JSON.stringify(args.where)).toContain("some");
-    // ... and by the company on the row itself.
-    expect(JSON.stringify(args.where)).toContain("companyId");
+    // The tab is gone: a customer is not owned by a company, so the parameter is
+    // accepted and ignored instead of narrowing the list.
+    expect(JSON.stringify(args.where ?? {})).not.toContain("co1");
+    expect(JSON.stringify(args.where ?? {})).not.toContain("companyId");
   });
 
-  it("treats the empty tab as customers with no ledger at all", async () => {
+  it("ignores the retired no-company tab too", async () => {
     await call("?page=1&company=__no_company__");
     const args = db.customer.findMany.mock.calls[0][0];
-    expect(JSON.stringify(args.where)).toContain("none");
-    expect(JSON.stringify(args.where)).toContain("companyId");
+    expect(JSON.stringify(args.where ?? {})).not.toContain("none");
+    expect(JSON.stringify(args.where ?? {})).not.toContain("companyId");
   });
 
   it("searches name, email and phone", async () => {

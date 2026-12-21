@@ -1207,48 +1207,10 @@ export default function CustomersPage() {
       </FormModal>
 
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {/* Inner tabs: all customers + one tab per company + no-company. */}
-        {loading ? (
-          <div role="tablist" aria-busy="true" aria-label={t("customers.companyTabsLabel")} className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 p-3">
-            {[0, 1, 2, 3].map((i) => <span key={i} className="h-9 min-w-24 flex-1 animate-pulse rounded-xl bg-slate-100" />)}
-            <span className="sr-only">{t("common.loading")}</span>
-          </div>
-        ) : (
-          <div role="tablist" aria-label={t("customers.companyTabsLabel")} className="no-print flex flex-wrap items-center gap-1.5 border-b border-slate-200 p-3">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={companyTab === ""}
-            onClick={() => selectCompanyTab("")}
-            className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === "" ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
-          >
-            {t("customers.allCustomers")} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabsAll)})</span>
-          </button>
-          {activeCompanies.map((company) => (
-            <button
-              key={company.id}
-              type="button"
-              role="tab"
-              aria-selected={companyTab === company.id}
-              onClick={() => selectCompanyTab(company.id)}
-              className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === company.id ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
-            >
-              {company.nameAr || company.name} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[company.id] ?? 0)})</span>
-            </button>
-          ))}
-          {(tabCounts[NO_COMPANY_TAB] ?? 0) > 0 || companyTab === NO_COMPANY_TAB ? (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={companyTab === NO_COMPANY_TAB}
-              onClick={() => selectCompanyTab(NO_COMPANY_TAB)}
-              className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${companyTab === NO_COMPANY_TAB ? "bg-sky-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}
-            >
-              {t("customers.noCompany")} <span className="ms-1 text-xs opacity-80">({formatNumberAr(tabCounts[NO_COMPANY_TAB] ?? 0)})</span>
-            </button>
-          ) : null}
-          </div>
-        )}
+        {/* Customers are one shared list across the three companies (client
+            decision, 21/12): the company is recorded on the movement, not on the
+            customer, so there are no company tabs and no «بدون شركة» bucket. The
+            statement still splits by company. */}
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row md:items-center md:flex-wrap">
           <div className="w-full md:w-80 md:flex-none">
             <SearchInput

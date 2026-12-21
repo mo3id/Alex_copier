@@ -78,9 +78,11 @@ async function GET__raw(request?: Request) {
         { status: 403 },
       );
     }
-    const companyFilter = scopeCompanyId
-      ? { OR: [{ companyId: scopeCompanyId }, { ledgers: { some: { companyId: scopeCompanyId } } }] }
-      : undefined;
+    // One shared customer list across the whole group (client decision, 21/12):
+    // a customer is not owned by a company, the company is recorded on the
+    // movement. Filtering the list by the reader's company hid two thirds of the
+    // customers from anyone scoped to one company.
+    const companyFilter = undefined;
     const where = engineerFilter && companyFilter
       ? { AND: [engineerFilter, companyFilter] }
       : engineerFilter ?? companyFilter;
@@ -89,18 +91,16 @@ async function GET__raw(request?: Request) {
     // they can ask for the light shape instead.
     const requestUrl = new URL(request?.url ?? "http://localhost/api/customers");
     const params = requestUrl.searchParams;
-    const companyTab = (params.get("company") ?? "").trim();
+    // The tab parameter is still accepted so an old link does not break, but the
+    // list is never split by company any more.
+    const companyTab = "";
     const wantsLightShape = params.get("fields") === "id,name";
     if (wantsLightShape) {
       const q = (params.get("q") ?? "").trim();
       const rawLimit = Number(params.get("limit"));
       const take = Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 500) : undefined;
       const baseWhere =
-        companyTab === "__no_company__"
-          ? { ...(where ?? {}), companyId: null, ledgers: { none: {} } }
-          : companyTab
-            ? { ...(where ?? {}), OR: [{ companyId: companyTab }, { ledgers: { some: { companyId: companyTab } } }] }
-            : where;
+        where;
       const lightWhere = q
         ? {
             ...(baseWhere ? { AND: [baseWhere] } : {}),
@@ -165,10 +165,7 @@ async function GET__raw(request?: Request) {
           ],
         });
       }
-      // The list has to filter by the same rule the tab counts by: the company
-      // on the row counts as membership, not only the movements posted to it.
-      if (companyTab === "__no_company__") clauses.push(noCompanyTabWhere());
-      else if (companyTab) clauses.push(customerCompanyTabWhere(companyTab));
+      // No company clause: every customer belongs to the one shared list.
       const listWhere = clauses.length > 0 ? { AND: clauses } : {};
 
       const requestedPage = Number(params.get("page"));
