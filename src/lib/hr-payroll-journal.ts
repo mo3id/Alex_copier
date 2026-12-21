@@ -1,6 +1,7 @@
 import { postJournalEntry, AccountingError } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
 import { auditEntryDeletion } from "@/lib/audit";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 
 export const PAYROLL_JE_REF = "PAYROLL_RUN";
 
@@ -81,7 +82,21 @@ export async function postPayrollRunJournal(
     );
   }
 
-  await tx.journalEntry.deleteMany({ where: { referenceType: PAYROLL_JE_REF, referenceId: run.id } });
+  // A rebuild never deletes what the ledger already said. Locking a run after
+  // the mapping or the numbers moved used to delete the approval entry and post
+  // a new one in its place, so the same entry number showed 2101 + 2005 before
+  // the lock and 2002 + a net expense after it, with nothing to explain the
+  // change. The old entry is reversed with a written reason and the corrected
+  // one is posted on top.
+  const reversed = await closeOutJournalEntries(tx, {
+    referenceTypes: [PAYROLL_JE_REF],
+    referenceId: run.id,
+    companyId: run.companyId,
+    reason: `عكس قيد كشف رواتب ${run.label ?? run.id} — إعادة التصنيف`,
+    reversalReferenceType: "PAYROLL_RUN_REVERSAL",
+  });
+  void reversed;
+
   const lines = [
     { accountId: expense!.id, debit: gross },
     { accountId: liability!.id, credit: payable > 0 ? payable : gross },
@@ -105,7 +120,17 @@ export async function postPayrollRunJournal(
 }
 
 /** Deleting a payroll run removes its entry. */
-export async function deletePayrollRunJournal(tx: PrismaTx, runId: string): Promise<void> {
-  await auditEntryDeletion(tx, { referenceType: PAYROLL_JE_REF, referenceId: runId }, "حذف قيد كشف رواتب");
-  await tx.journalEntry.deleteMany({ where: { referenceType: PAYROLL_JE_REF, referenceId: runId } });
+export async function deletePayrollRunJournal(tx: PrismaTx, runId: string, companyId?: string): Promise<void> {
+  // Same rule as everywhere else: the entry is closed out with a reversal that
+  // carries the reason, never deleted.
+  const closed = await closeOutJournalEntries(tx, {
+    referenceTypes: [PAYROLL_JE_REF],
+    referenceId: runId,
+    companyId: companyId ?? "",
+    reason: "عكس قيد كشف رواتب محذوف",
+    reversalReferenceType: "PAYROLL_RUN_REVERSAL",
+  });
+  if (!closed) {
+    await auditEntryDeletion(tx, { referenceType: PAYROLL_JE_REF, referenceId: runId }, "حذف قيد كشف رواتب");
+  }
 }
