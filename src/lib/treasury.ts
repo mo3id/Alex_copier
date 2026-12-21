@@ -1501,7 +1501,10 @@ export async function reverseTreasuryTransaction(
       ],
     },
   });
-  const ownEntryRemoved = remainingOwnEntry === 0 && !closedOut;
+  // The reversal voucher posts a mirror entry only when nothing else has
+  // cancelled the original: a close-out above already posted that mirror, and
+  // posting a second one doubled the expense when this was first written.
+  const ownEntryRemoved = remainingOwnEntry === 0 || closedOut;
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
       where: {
