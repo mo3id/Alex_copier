@@ -115,14 +115,14 @@ async function GET__raw(request: Request) {
     const [weekDays, openDays, categories] = await Promise.all([
       prisma.workshopDailyBook.findMany({
         where: { companyId: company.id, bookDate: { gte: targetWeekStart, lt: targetWeekEnd } },
-        include: { transactions: { select: { direction: true, amount: true, status: true } } },
+        include: { transactions: { select: { id: true, direction: true, amount: true, status: true, reversesTransactionId: true } } },
         orderBy: { bookDate: "desc" },
       }),
       // Every day that is still open, so a day left behind by a forgotten close
       // can be closed from the page instead of hiding in the log.
       prisma.workshopDailyBook.findMany({
         where: { companyId: company.id, status: "OPEN" },
-        include: { transactions: { select: { direction: true, amount: true, status: true } } },
+        include: { transactions: { select: { id: true, direction: true, amount: true, status: true, reversesTransactionId: true } } },
         orderBy: { bookDate: "desc" },
       }),
       prisma.expenseCategory.findMany({
