@@ -51,6 +51,7 @@ import {
   CheckCircle2,
   Sparkles,
   Pencil,
+  FileText,
 } from "lucide-react";
 
 interface TreasuryItem {
@@ -1375,6 +1376,15 @@ export default function TreasuryPage() {
           <p className="text-sm text-slate-500">{t("treasury.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Momen asked for a statement per treasury: what came in, what went
+              out, the transfers both ways and the balance after each movement. */}
+          <IntentLink
+            href="/treasury/statement"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
+          >
+            <FileText className="h-4 w-4" />
+            كشف حساب الخزنة
+          </IntentLink>
           {canAdd && (
             <>
               <IntentLink
