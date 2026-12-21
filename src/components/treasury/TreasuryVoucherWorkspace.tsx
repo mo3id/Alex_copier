@@ -894,6 +894,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   setFormContractId("");
                   setFormExpenseCategoryId("");
                   setPartyBalanceFetchingKey(null);
+                  setCustomerSearchCount(null);
                 }}
                 required
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
@@ -1063,11 +1064,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theCustomerWasAddedAnd"));
                 }}
               />
-              {!formCompanyId && (
-                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
-                  {t("ui.chooseTheCompanyFirst")}
-                </p>
-              )}
               {formCompanyId && customerSearchCount === 0 && (
                 <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
                   {t("ui.thisCompanyHasNoCustomers")}
@@ -1111,11 +1107,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theSupplierWasAddedAnd"));
                 }}
               />
-              {!formCompanyId && (
-                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
-                  {t("ui.chooseTheCompanyFirst")}
-                </p>
-              )}
               {formCompanyId && formSuppliers.length === 0 && (
                 <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
                   {t("ui.thisCompanyHasNoSuppliers")}
@@ -1176,11 +1167,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                     toastSuccess(t("ui.theEmployeeWasAddedAnd"));
                   }}
                 />
-                {!formCompanyId && (
-                  <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
-                    {t("ui.chooseTheCompanyFirst")}
-                  </p>
-                )}
                 {formCompanyId && partyOptions.employees.length === 0 && (
                   <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
                     {t("ui.thisCompanyHasNoEmployees")}
@@ -1281,11 +1267,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theInvestorWasAddedAnd"));
                 }}
               />
-              {!formCompanyId && (
-                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
-                  {t("ui.chooseTheCompanyFirst")}
-                </p>
-              )}
               {formCompanyId && partyOptions.investors.length === 0 && (
                 <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
                   {t("ui.thisCompanyHasNoInvestors")}
@@ -1324,11 +1305,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 disabled={!formCompanyId}
                 required
               />
-              {!formCompanyId && (
-                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
-                  {t("ui.chooseTheCompanyFirst")}
-                </p>
-              )}
               {formCompanyId &&
                 (formPartyType === "MAINTENANCE_CONTRACT" ? maintenanceContracts : rentalContracts).length === 0 && (
                   <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
@@ -1367,11 +1343,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theExpenseCategoryWasAdded"));
                 }}
               />
-              {!formCompanyId && (
-                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
-                  {t("ui.chooseTheCompanyFirst")}
-                </p>
-              )}
               {formCompanyId && formExpenseCategories.length === 0 && (
                 <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
                   {t("ui.thisCompanyHasNoExpenseCategories")}

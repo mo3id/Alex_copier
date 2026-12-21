@@ -55,8 +55,12 @@ export default function InventorySettingsPage() {
     }
 
     const data = await readApiError(res);
-    // 400 with companyId is the server asking WHICH company — not a failure.
-    if (res.status === 400 && (data as { error?: string } | null)?.error === "companyId is required") {
+    // A 400 COMPANY_REQUIRED is the server asking WHICH company — not a failure.
+    // The route answers in Arabic and marks it with `code: "COMPANY_REQUIRED"`;
+    // this used to match the old English sentence "companyId is required", so
+    // the branch never ran and a general manager got a red error banner over an
+    // empty page instead of the company picker.
+    if (res.status === 400 && data?.code === "COMPANY_REQUIRED") {
       const companiesRes = await fetch("/api/companies");
       const list: Company[] = companiesRes.ok ? await companiesRes.json() : [];
       return { kind: "pick" as const, companies: list };
