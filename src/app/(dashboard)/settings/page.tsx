@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import { useSessionUser } from "@/components/SessionUserProvider";
@@ -136,9 +136,18 @@ const [modalOpen, setModalOpen] = useState(false);
   const [vatSaving, setVatSaving] = useState(false);
   const setProviderBackgroundTasksEnabled = useSetBackgroundTasksEnabled();
 
+  // The user list is filtered on the server: the search box and the role
+  // filter used to work on rows the browser had already downloaded.
+  const usersQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("q", search.trim());
+    if (roleFilter) params.set("role", roleFilter);
+    return params.toString();
+  }, [search, roleFilter]);
+
   const fetchUsers = async () => {
     try {
-      const res = await fetch("/api/users");
+      const res = await fetch(`/api/users?${usersQuery}`);
       const data = await res.json();
       if (res.ok) setUsers(Array.isArray(data) ? data : []);
     } finally {
@@ -147,6 +156,11 @@ setUsersLoaded(true);
   };
 
   const { refresh, refreshing } = useAutoRefresh(fetchUsers, ["users", "engineers"]);
+
+  useEffect(() => {
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usersQuery]);
 
   useEffect(() => {
     if (usersLoaded) return;
@@ -197,13 +211,9 @@ setUsersLoaded(true);
     return () => { cancelled = true; };
   }, [isGeneralManager]);
 
-  const filteredUsers = users.filter(
-    (user) =>
-      (!roleFilter || user.role === roleFilter) &&
-      (matchesQuery(user.name, search) ||
-        matchesQuery(user.phone, search) ||
-        matchesQuery(roleLabel(user.role), search))
-  );
+  // The server already applied the search and the role; these are the rows it
+  // returned for the current filter.
+  const filteredUsers = users;
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);

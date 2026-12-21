@@ -159,11 +159,20 @@ export default function InvestorsPage() {
   // and put the row back to its previous figures until a reload.
   const fetchSeqRef = useRef(0);
 
+  // The investor list carries its filters to the server, so the count above the
+  // table describes every match rather than the rows already downloaded.
+  const investorsQuery = useMemo(() => {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("q", search.trim());
+    if (companyTab && companyTab !== NO_COMPANY_TAB) params.set("companyId", companyTab);
+    return params.toString();
+  }, [search, companyTab]);
+
   const fetchAll = async () => {
     const ticket = ++fetchSeqRef.current;
     try {
       const [invRes, compRes, trRes] = await Promise.all([
-        fetch("/api/investors", { cache: "no-store" }),
+        fetch(`/api/investors?${investorsQuery}`, { cache: "no-store" }),
         fetch("/api/companies"),
         fetch("/api/treasury?includeShared=true", { cache: "no-store" }),
       ]);
@@ -201,8 +210,9 @@ export default function InvestorsPage() {
   };
 
   useEffect(() => {
-    fetchAll();
-  }, []);
+    void fetchAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [investorsQuery]);
   const { refresh, refreshing } = useAutoRefresh(fetchAll, ["investors", "treasury"]);
 
   const openAddForm = () => {
@@ -381,9 +391,8 @@ export default function InvestorsPage() {
     return c ? c.nameAr || c.name : id;
   };
 
-  const baseFiltered = investors.filter(
-    (i) => matchesQuery(i.name, search) || (Boolean(i.phone) && (i.phone ?? "").includes(search)),
-  );
+  // The server applied the search and the company tab; these are its rows.
+  const baseFiltered = investors;
 
   const tabCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -395,11 +404,7 @@ export default function InvestorsPage() {
     return counts;
   }, [baseFiltered]);
 
-  const filtered = baseFiltered.filter((i) => {
-    if (!companyTab) return true;
-    if (companyTab === NO_COMPANY_TAB) return !i.companyId;
-    return i.companyId === companyTab;
-  });
+  const filtered = baseFiltered;
 
   const hasActiveFilters = search !== "" || companyTab !== "";
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));

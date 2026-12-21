@@ -15,7 +15,7 @@ function num(value: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-async function GET__raw() {
+async function GET__raw(request: Request) {
   try {
     const user = await requirePageAccess("investors");
     if (!user) {
@@ -23,8 +23,24 @@ async function GET__raw() {
       return authFailure(authed);
     }
     const allowedCompanyIds = reportCompanyIds(user as CompanyScopedActor);
+    // Search and company filter run in the database: the list used to arrive
+    // whole and get filtered in the browser.
+    const params = request ? new URL(request.url).searchParams : new URLSearchParams();
+    const q = (params.get("q") ?? "").trim();
+    const companyId = (params.get("companyId") ?? "").trim();
     const investors = await prisma.investor.findMany({
-      where: allowedCompanyIds === null ? undefined : { companyId: { in: allowedCompanyIds } },
+      where: {
+        ...(allowedCompanyIds === null ? {} : { companyId: { in: allowedCompanyIds } }),
+        ...(companyId ? { companyId } : {}),
+        ...(q
+          ? {
+              OR: [
+                { name: { contains: q, mode: "insensitive" as const } },
+                { phone: { contains: q } },
+              ],
+            }
+          : {}),
+      },
       include: {
         distributions: {
           include: { cycle: { select: { id: true, cycleDate: true, notes: true } } },

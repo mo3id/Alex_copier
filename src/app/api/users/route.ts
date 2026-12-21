@@ -10,7 +10,7 @@ import { ROLES, isGroupLevelAdminRole } from "@/lib/permissions";
 import { sealCredential } from "@/lib/credentials";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 
-async function GET__raw() {
+async function GET__raw(request?: Request) {
   try {
     const admin = await requireSuperAdmin();
     if (!admin) {
@@ -21,8 +21,27 @@ async function GET__raw() {
     // The list never carries a password. It carries `hasPassword`, and the
     // password itself is read one account at a time from
     // GET /api/users/[id]/password by a role that may manage users.
+    // The screen's search and role filter belong in the query: the list used to
+    // arrive whole and get filtered in the browser.
+    const params = request ? new URL(request.url).searchParams : new URLSearchParams();
+    const q = (params.get("q") ?? "").trim();
+    const role = (params.get("role") ?? "").trim();
+    const where = {
+      ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
+      ...(role ? { role: role as never } : {}),
+      ...(q
+        ? {
+            OR: [
+              { name: { contains: q, mode: "insensitive" as const } },
+              { phone: { contains: q } },
+            ],
+          }
+        : {}),
+    };
     const users = await prisma.user.findMany({
-      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
+      // No filter and no company scope means "every user", which the query
+      // expresses as an absent where clause, not an empty one.
+      where: Object.keys(where).length ? where : undefined,
       select: {
         id: true,
         name: true,
