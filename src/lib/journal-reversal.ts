@@ -33,32 +33,45 @@ export async function closeOutJournalEntries(
   })) ?? [];
   if (entries.length === 0) return false;
 
-  const net = new Map<string, number>();
+  // A document can be booked in more than one company — an inter-company sale
+  // posts the seller's invoice here and the buyer's order there — so each
+  // company's share is reversed inside its own books. Posting every line under
+  // the caller's company put a reversal where no entry existed and left the
+  // other company's entry standing.
+  const byCompany = new Map<string, Map<string, number>>();
   for (const entry of entries) {
+    const company = entry.companyId || input.companyId;
+    const net = byCompany.get(company) ?? new Map<string, number>();
     for (const line of entry.items) {
       const amount = (Number(line.debit) || 0) - (Number(line.credit) || 0);
       net.set(line.accountId, (net.get(line.accountId) ?? 0) + amount);
     }
+    byCompany.set(company, net);
   }
-  const lines = [...net.entries()]
-    .map(([accountId, amount]) => ({ accountId, amount: Math.round(amount * 100) / 100 }))
-    .filter((line) => line.amount !== 0)
-    .map((line) =>
-      line.amount > 0
-        ? { accountId: line.accountId, debit: 0, credit: line.amount }
-        : { accountId: line.accountId, debit: -line.amount, credit: 0 }
-    );
-  if (lines.length === 0) return false;
 
-  await postJournalEntry(tx, {
-    companyId: input.companyId,
-    date: new Date(),
-    description: input.reason,
-    referenceType: input.reversalReferenceType,
-    referenceId: input.referenceId,
-    lines,
-  });
-  return true;
+  let posted = false;
+  for (const [companyId, net] of byCompany) {
+    if (!companyId) continue;
+    const lines = [...net.entries()]
+      .map(([accountId, amount]) => ({ accountId, amount: Math.round(amount * 100) / 100 }))
+      .filter((line) => line.amount !== 0)
+      .map((line) =>
+        line.amount > 0
+          ? { accountId: line.accountId, debit: 0, credit: line.amount }
+          : { accountId: line.accountId, debit: -line.amount, credit: 0 }
+      );
+    if (lines.length === 0) continue;
+    await postJournalEntry(tx, {
+      companyId,
+      date: new Date(),
+      description: input.reason,
+      referenceType: input.reversalReferenceType,
+      referenceId: input.referenceId,
+      lines,
+    });
+    posted = true;
+  }
+  return posted;
 }
 
 /**
