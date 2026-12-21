@@ -979,6 +979,7 @@
     "rejectedNext": "Rejected and removed from cashbox balance",
     "closedNext": "Day closed and handed over — the new day starts from zero",
     "confirmPrompt": "Confirm this entry? Outgoing will post as an expense",
+    "confirmPromptIn": "Confirm this entry? Incoming will post as revenue",
     "closeBlockedPending": "Cannot close — confirm or reject pending entries first",
     "exportFilename": "workshop-daily",
     "editTransaction": "Edit entry",

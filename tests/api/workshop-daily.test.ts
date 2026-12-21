@@ -88,7 +88,7 @@ const pendingTx = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("workshop daily totals", () => {
-  it("computes cashbox balance excluding rejected entries", () => {
+  it("computes cashbox balance excluding rejected and unconfirmed entries", () => {
     const totals = calcTotals([
       { direction: "IN", amount: 1000, status: "CONFIRMED" },
       { direction: "OUT", amount: 200, status: "CONFIRMED" },
@@ -97,7 +97,9 @@ describe("workshop daily totals", () => {
     ]);
     expect(totals.inTotal).toBe(1000);
     expect(totals.outTotal).toBe(350);
-    expect(totals.remaining).toBe(650);
+    // The cashbox holds confirmed money only: the 150 still pending has not left
+    // the box yet, so the balance is 1000 - 200, not 1000 - 350.
+    expect(totals.remaining).toBe(800);
     expect(totals.pendingCount).toBe(1);
     expect(totals.pendingAmount).toBe(150);
   });

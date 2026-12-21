@@ -40,7 +40,18 @@ export function calcTotals(
       pendingAmount += amount;
     }
   }
-  return { inTotal, outTotal, remaining: inTotal - outTotal, confirmedIn, confirmedOut, pendingCount, pendingAmount };
+  // The cashbox holds money that is actually in it: a movement still waiting for
+  // confirmation has not moved a pound yet, so counting it made the box read 60
+  // when nothing had been confirmed.
+  return {
+    inTotal,
+    outTotal,
+    remaining: confirmedIn - confirmedOut,
+    confirmedIn,
+    confirmedOut,
+    pendingCount,
+    pendingAmount,
+  };
 }
 
 /**

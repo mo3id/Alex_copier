@@ -388,7 +388,13 @@ export default function WorkshopDailyPage() {
   };
 
   const handleConfirm = async (tx: Tx) => {
-    if (!(await confirmAction({ message: t("workshopDaily.confirmPrompt") }))) return;
+    // The prompt has to name what this movement will actually post: an incoming
+    // movement is workshop revenue, an outgoing one is workshop expense. One
+    // fixed sentence told the accountant an incoming 100 would be booked as an
+    // expense.
+    const prompt =
+      tx.direction === "IN" ? t("workshopDaily.confirmPromptIn") : t("workshopDaily.confirmPrompt");
+    if (!(await confirmAction({ message: prompt }))) return;
     try {
       const res = await fetch(`/api/workshop-daily/${tx.id}/confirm`, { method: "POST" });
       const json = await res.json().catch(() => null);
