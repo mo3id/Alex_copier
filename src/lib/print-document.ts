@@ -165,39 +165,6 @@ function splitConstantColumns(
   };
 }
 
-/**
- * A column that is empty on almost every row costs paper width and shows
- * nothing: a customer list prints six mostly-blank columns (email, address,
- * city, tax number) and the name that matters is squeezed to one word. Below a
- * tenth of the rows filled, the column leaves the sheet.
- */
-function splitSparseColumns(headers: string[], rows: string[][]): { headers: string[]; rows: string[][] } {
-  if (rows.length < 10 || headers.length <= 6) return { headers, rows };
-  const filled = headers.map((_, column) =>
-    rows.filter((row) => {
-      const value = (row[column] ?? "").trim();
-      return value !== "" && value !== "—" && value !== "-";
-    }).length,
-  );
-  const ratios = filled.map((count) => count / rows.length);
-  const keep = ratios.map((ratio) => ratio >= 0.05);
-  // A sheet of three columns throws away columns the reader needs; the emptiest
-  // columns leave, but the six most-filled always stay.
-  const kept = keep.filter(Boolean).length;
-  if (kept < 6) {
-    const order = ratios
-      .map((ratio, column) => ({ ratio, column }))
-      .filter((entry) => !keep[entry.column])
-      .sort((a, b) => b.ratio - a.ratio);
-    for (const entry of order.slice(0, 6 - kept)) keep[entry.column] = true;
-  }
-  if (keep.filter(Boolean).length < 4) return { headers, rows };
-  return {
-    headers: headers.filter((_, column) => keep[column]),
-    rows: rows.map((row) => row.filter((_, column) => keep[column])),
-  };
-}
-
 export function buildPrintTable(
   title: string,
   rawHeaders: string[],
@@ -205,8 +172,7 @@ export function buildPrintTable(
   locale: string,
   rawMeta?: PrintMetaField[],
 ): string {
-  const sparse = splitSparseColumns(rawHeaders, rawRows);
-  const { headers, rows, constants } = splitConstantColumns(sparse.headers, sparse.rows);
+  const { headers, rows, constants } = splitConstantColumns(rawHeaders, rawRows);
   const meta = [...(rawMeta ?? []), ...constants];
   const lang = locale === "en" ? "en" : "ar";
   const dir = lang === "ar" ? "rtl" : "ltr";

@@ -48,27 +48,6 @@ describe("print documents", () => {
     expect(wide).toContain("size: A4 landscape");
   });
 
-  it("drops a column that is empty on almost every row so the filled ones keep the paper", () => {
-    const headers = ["الاسم", "الهاتف", "النوع", "الحالة", "الشركات", "المدينة", "المحافظة", "البريد الإلكتروني", "العنوان", "الرقم الضريبي"];
-    const rows = Array.from({ length: 20 }, (_, index) => [
-      `عميل ${index + 1}`,
-      `0100000000${index}`,
-      index % 2 === 0 ? "فرد" : "شركة",
-      "نشط",
-      index % 3 === 0 ? "شركة القطاعي" : "شركة جملة آلات",
-      index % 4 === 0 ? "الإسكندرية" : "القاهرة",
-      index % 5 === 0 ? "المنتزه" : "سموحة",
-      "",
-      "",
-      "",
-    ]);
-    const html = buildPrintTable("العملاء", headers, rows, "ar");
-    expect(html).toContain('<th scope="col">الاسم</th>');
-    expect(html).toContain('<th scope="col">الهاتف</th>');
-    expect(html).not.toContain('<th scope="col">البريد الإلكتروني</th>');
-    expect(html).not.toContain('<th scope="col">الرقم الضريبي</th>');
-  });
-
   it("moves a column that never changes into the header block instead of printing it on every row", () => {
     const headers = ["الصنف", "الشركة", "الكمية", "السعر", "المخزن"];
     const rows = [
