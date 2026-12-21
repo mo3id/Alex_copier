@@ -20,6 +20,7 @@ import type {
 } from "@/generated/prisma/client";
 import { formatEgyptDateISO, parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { formatNumberAr } from "@/lib/format-number";
+import { isPartyOfAnotherCompany, type PartyScopeClient } from "@/lib/treasury-party-scope";
 
 const PARTY_TYPES = [
   "CUSTOMER",
@@ -460,6 +461,19 @@ async function POST__raw(request: Request) {
     }
     const partyType = requestedPartyType as TreasuryPartyType;
     const status = body.status === "PENDING" ? "PENDING" : "POSTED";
+
+    // The picker only offers this company's parties. The endpoint is reachable
+    // without it, so a party of another company is refused here instead of
+    // posting the movement to the wrong company's books.
+    if (await isPartyOfAnotherCompany(prisma as unknown as PartyScopeClient, companyId, partyType, body)) {
+      return NextResponse.json(
+        {
+          error: "الجهة المختارة لا تنتمي إلى الشركة المحددة. اختر جهة من نفس الشركة أو غيّر الشركة.",
+          code: "PARTY_COMPANY_MISMATCH",
+        },
+        { status: 400 },
+      );
+    }
 
     const rawEmployeePaymentKind = body.employeePaymentKind;
     if (

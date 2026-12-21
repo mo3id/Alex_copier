@@ -175,6 +175,8 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [allTreasuries, setAllTreasuries] = useState<Treasury[]>([]);
   const [customers, setCustomers] = useState<SimpleParty[]>([]);
+  /** How many customers the last company-scoped search returned (null = not searched yet). */
+  const [customerSearchCount, setCustomerSearchCount] = useState<number | null>(null);
   const [suppliers, setSuppliers] = useState<SimpleParty[]>([]);
   const [expenseCategories, setExpenseCategories] = useState<ExpenseCategory[]>([]);
   const [partyOptions, setPartyOptions] = useState<PartyOptionsState>(EMPTY_PARTY_OPTIONS);
@@ -236,19 +238,21 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       ];
 
       if (!staticLoadedRef.current) {
-        const [trRes, txRes, coRes, cuRes, suRes, catRes] = await Promise.all([
+        // The customer list is not loaded here: it is searched on the server,
+        // scoped to the voucher's company, by `searchCustomers` when the picker
+        // opens. Loading it up front pulled every customer of every company
+        // (2,494 on this group) and offered them on a voucher for one company.
+        const [trRes, txRes, coRes, suRes, catRes] = await Promise.all([
           ...dynamicRequests,
           fetch("/api/companies", { cache: "no-store" }),
-          fetch("/api/customers?fields=id,name", { cache: "no-store" }),
           fetch("/api/suppliers", { cache: "no-store" }),
           fetch("/api/expense-categories", { cache: "no-store" }),
         ]);
 
-        const [trData, txData, coData, cuData, suData, catData] = await Promise.all([
+        const [trData, txData, coData, suData, catData] = await Promise.all([
           trRes.ok ? trRes.json().catch(() => []) : [],
           txRes.ok ? txRes.json().catch(() => ({ transactions: [] })) : Promise.resolve({ transactions: [] }),
           coRes.ok ? coRes.json().catch(() => []) : [],
-          cuRes.ok ? cuRes.json().catch(() => []) : [],
           suRes.ok ? suRes.json().catch(() => []) : [],
           catRes.ok ? catRes.json().catch(() => []) : [],
         ]);
@@ -258,7 +262,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         setAllTreasuries(treasuriesList);
         setRecentVouchers(Array.isArray(txData?.transactions) ? txData.transactions : []);
         setCompanies(companiesList);
-        setCustomers(Array.isArray(cuData) ? cuData : []);
         setSuppliers(Array.isArray(suData) ? suData : []);
         setExpenseCategories(Array.isArray(catData) ? catData : []);
         staticLoadedRef.current = true;
@@ -312,6 +315,37 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       cancelled = true;
     };
   }, [formCompanyId]);
+
+  /**
+   * One page of the chosen company's customers, searched on the server. The
+   * picker only knows names, so every row it returns is merged into `customers`
+   * for the label of the row that ends up selected.
+   */
+  const searchCustomers = useCallback(
+    async (query: string) => {
+      if (!formCompanyId) return [];
+      const params = new URLSearchParams({ fields: "id,name", limit: "50", company: formCompanyId });
+      if (query.trim()) params.set("q", query.trim());
+      const res = await fetch(`/api/customers?${params.toString()}`, { cache: "no-store" });
+      if (!res.ok) return [];
+      const rows = (await res.json().catch(() => [])) as { id?: string; name?: string; companyIds?: string[] }[];
+      if (!Array.isArray(rows)) return [];
+      const options = rows
+        .filter((row): row is { id: string; name: string; companyIds?: string[] } => Boolean(row?.id && row?.name))
+        .map((row) => ({ value: row.id, label: row.name }));
+      setCustomers((current) => {
+        const byId = new Map(current.map((row) => [row.id, row]));
+        for (const row of rows) {
+          if (!row?.id || !row?.name) continue;
+          byId.set(row.id, { id: row.id, name: row.name, companyIds: row.companyIds ?? byId.get(row.id)?.companyIds });
+        }
+        return [...byId.values()];
+      });
+      setCustomerSearchCount(options.length);
+      return options;
+    },
+    [formCompanyId],
+  );
 
   const selectedPartyId = useMemo(() => {
     if (formPartyType === "CUSTOMER") return formCustomerId;
@@ -385,13 +419,24 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
     [allTreasuries, formTreasuryId],
   );
 
-  const formCustomers = useMemo(() => {
-    if (!formCompanyId) return customers;
-    const scoped = customers.filter(
-      (c) => !Array.isArray(c.companyIds) || c.companyIds.length === 0 || c.companyIds.includes(formCompanyId),
-    );
-    return scoped.length > 0 ? scoped : customers;
-  }, [customers, formCompanyId]);
+  /**
+   * Only what the server returned for the chosen company, plus the customer
+   * already selected. It used to fall back to the whole table whenever the
+   * filtered list came back empty, which is how a voucher for a company with
+   * no customers of its own offered the other companies' customers.
+   */
+  const formCustomers = useMemo(
+    () =>
+      customers.filter(
+        (c) =>
+          c.id === formCustomerId ||
+          !formCompanyId ||
+          !Array.isArray(c.companyIds) ||
+          c.companyIds.length === 0 ||
+          c.companyIds.includes(formCompanyId),
+      ),
+    [customers, formCompanyId, formCustomerId],
+  );
 
   const formSuppliers = useMemo(
     () => suppliers.filter((s) => !formCompanyId || !s.companyId || s.companyId === formCompanyId),
@@ -964,6 +1009,11 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 );
               })}
             </div>
+            {!formCompanyId && (
+              <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium leading-relaxed text-amber-800">
+                {t("ui.chooseTheCompanyFirst")}
+              </p>
+            )}
           </div>
 
           {/* Dynamic Party Selectors */}
@@ -977,6 +1027,9 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   markPartyLoading("CUSTOMER", val);
                 }}
                 options={formCustomers.map((c) => ({ value: c.id, label: c.name }))}
+                remoteSearch={formCompanyId ? searchCustomers : undefined}
+                valueLabel={customers.find((c) => c.id === formCustomerId)?.name}
+                disabled={!formCompanyId}
                 placeholder={t("ui.chooseTheCustomer")}
                 required
                 quickAddTitle={t("ui.addANewCustomer")}
@@ -1010,6 +1063,16 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theCustomerWasAddedAnd"));
                 }}
               />
+              {!formCompanyId && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.chooseTheCompanyFirst")}
+                </p>
+              )}
+              {formCompanyId && customerSearchCount === 0 && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.thisCompanyHasNoCustomers")}
+                </p>
+              )}
             </div>
           )}
 
@@ -1024,6 +1087,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 }}
                 options={formSuppliers.map((s) => ({ value: s.id, label: s.name }))}
                 placeholder={t("ui.chooseTheSupplier")}
+                disabled={!formCompanyId}
                 required
                 quickAddTitle={t("ui.addANewSupplier")}
                 quickAddFields={[
@@ -1047,6 +1111,16 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theSupplierWasAddedAnd"));
                 }}
               />
+              {!formCompanyId && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.chooseTheCompanyFirst")}
+                </p>
+              )}
+              {formCompanyId && formSuppliers.length === 0 && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.thisCompanyHasNoSuppliers")}
+                </p>
+              )}
             </div>
           )}
 
@@ -1066,6 +1140,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                     label: `${emp.fullNameAr || emp.fullName}${emp.code ? ` (${emp.code})` : ""}`,
                   }))}
                   placeholder={t("ui.chooseTheEmployee_2")}
+                  disabled={!formCompanyId}
                   required
                   quickAddTitle={t("ui.addANewEmployee")}
                   quickAddFields={[
@@ -1101,6 +1176,16 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                     toastSuccess(t("ui.theEmployeeWasAddedAnd"));
                   }}
                 />
+                {!formCompanyId && (
+                  <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                    {t("ui.chooseTheCompanyFirst")}
+                  </p>
+                )}
+                {formCompanyId && partyOptions.employees.length === 0 && (
+                  <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                    {t("ui.thisCompanyHasNoEmployees")}
+                  </p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -1172,6 +1257,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 }}
                 options={partyOptions.investors.map((inv) => ({ value: inv.id, label: inv.name }))}
                 placeholder={t("ui.chooseTheInvestor")}
+                disabled={!formCompanyId}
                 required
                 quickAddTitle={t("ui.addANewInvestor")}
                 quickAddFields={[
@@ -1195,6 +1281,16 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theInvestorWasAddedAnd"));
                 }}
               />
+              {!formCompanyId && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.chooseTheCompanyFirst")}
+                </p>
+              )}
+              {formCompanyId && partyOptions.investors.length === 0 && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.thisCompanyHasNoInvestors")}
+                </p>
+              )}
               {/* Clarify for the voucher author that cash receipts/payments under an
                   investor's name are recorded on their statement without changing
                   their recorded capital. */}
@@ -1225,8 +1321,22 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 }))}
                 placeholder={t("ui.chooseTheContract")}
                 searchPlaceholder={t("ui.searchByContractNumberOr")}
+                disabled={!formCompanyId}
                 required
               />
+              {!formCompanyId && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.chooseTheCompanyFirst")}
+                </p>
+              )}
+              {formCompanyId &&
+                (formPartyType === "MAINTENANCE_CONTRACT" ? maintenanceContracts : rentalContracts).length === 0 && (
+                  <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                    {formPartyType === "MAINTENANCE_CONTRACT"
+                      ? t("ui.thisCompanyHasNoMaintenanceContracts")
+                      : t("ui.thisCompanyHasNoRentalContracts")}
+                  </p>
+                )}
             </div>
           )}
 
@@ -1238,6 +1348,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                 onChange={setFormExpenseCategoryId}
                 options={formExpenseCategories.map((cat) => ({ value: cat.id, label: cat.name }))}
                 placeholder={t("ui.generalTreasuryExpenses")}
+                disabled={!formCompanyId}
                 quickAddTitle={t("ui.addANewExpenseCategory")}
                 quickAddFields={[
                   { key: "companyId", label: t("ui.company_3"), type: "hidden" },
@@ -1256,6 +1367,16 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                   toastSuccess(t("ui.theExpenseCategoryWasAdded"));
                 }}
               />
+              {!formCompanyId && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.chooseTheCompanyFirst")}
+                </p>
+              )}
+              {formCompanyId && formExpenseCategories.length === 0 && (
+                <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
+                  {t("ui.thisCompanyHasNoExpenseCategories")}
+                </p>
+              )}
             </div>
           )}
 
