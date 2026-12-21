@@ -93,6 +93,10 @@ async function GET__raw(request?: Request) {
     const now = new Date();
     const and: Prisma.ContractWhereInput[] = [];
     if (typeFilter) and.push({ contractType: typeFilter as ContractType });
+    // One company at a time, on top of whatever scope the reader already has:
+    // an AND with a foreign company returns nothing rather than leaking it.
+    const companyFilter = (params.get("companyId") ?? "").trim();
+    if (companyFilter) and.push({ companyId: companyFilter });
     // "لم يبدأ" is not a stored status: it is an active contract whose start date
     // is still in the future, the same rule the screen applies.
     if (statusFilter === "NOT_STARTED") and.push({ status: "ACTIVE", startDate: { gt: now } });

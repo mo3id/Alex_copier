@@ -53,6 +53,11 @@ export default function AccountsPage() {
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("ASSET");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  // Searching a chart of 30+ accounts by code or name is how an accountant
+  // finds one while a customer is on the phone; the type filter narrows a
+  // whole statement section.
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
 
   useEffect(() => {
     fetch("/api/companies")
@@ -178,13 +183,25 @@ export default function AccountsPage() {
     }
   };
 
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return accounts.filter((account) => {
+      if (typeFilter && account.accountType !== typeFilter) return false;
+      if (!needle) return true;
+      return (
+        account.code.toLowerCase().includes(needle) ||
+        account.name.toLowerCase().includes(needle)
+      );
+    });
+  }, [accounts, search, typeFilter]);
+
   // Momen's rule: every page with a table prints and exports. The chart of
   // accounts had neither — the only way to hand an auditor the accounts was a
   // screenshot.
   const printAccounts = async () => {
     const types = TYPE_LABELS(t);
     const headers = [t("ui.code"), t("ui.accountName"), t("ui.type"), t("ui.balance"), t("ui.status")];
-    const body = accounts.map((account) => [
+    const body = filtered.map((account) => [
       account.code,
       account.name,
       types[account.accountType] ?? account.accountType,
@@ -195,7 +212,7 @@ export default function AccountsPage() {
     await printHtmlDocument(
       buildPrintTable(t("ui.chartOfAccounts"), headers, body, locale, [
         { label: t("ui.company"), value: companyName },
-        { label: t("ui.rowsPrinted"), value: String(accounts.length) },
+        { label: t("ui.rowsPrinted"), value: String(filtered.length) },
       ]),
       t("ui.chartOfAccounts"),
     );
@@ -205,7 +222,7 @@ export default function AccountsPage() {
     const types = TYPE_LABELS(t);
     return {
       headers: [t("ui.code"), t("ui.accountName"), t("ui.type"), t("ui.balance"), t("ui.status")],
-      rows: accounts.map((account) => [
+      rows: filtered.map((account) => [
         account.code,
         account.name,
         types[account.accountType] ?? account.accountType,
@@ -215,9 +232,9 @@ export default function AccountsPage() {
     };
   };
 
-  const totalPages = Math.max(1, Math.ceil(accounts.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pagedAccounts = accounts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pagedAccounts = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -228,7 +245,7 @@ export default function AccountsPage() {
         </p>
       </div>
 
-      {companies.length > 0 && <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} />}
+      {companies.length > 0 && <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} showAll={false} />}
 
       {!companyId ? (
         <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">{t("ui.chooseTheCompanyToSee")}</p>
@@ -258,12 +275,12 @@ export default function AccountsPage() {
               <button
                 type="button"
                 onClick={() => void printAccounts()}
-                disabled={accounts.length === 0}
+                disabled={filtered.length === 0}
                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
               >
                 <Printer size={15} /> {t("ui.print")}
               </button>
-              <ExportButton filename="chart-of-accounts" getExport={exportAccounts} disabled={accounts.length === 0} />
+              <ExportButton filename="chart-of-accounts" getExport={exportAccounts} disabled={filtered.length === 0} />
             </div>
           </div>
 
@@ -298,6 +315,33 @@ export default function AccountsPage() {
             >
               {t("ui.addAnAccount")}
             </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+            <input
+              className="min-w-[220px] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              placeholder="ابحث بالكود أو اسم الحساب..."
+              value={search}
+              onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+            />
+            <select
+              className="min-w-[150px] rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              value={typeFilter}
+              onChange={(event) => { setTypeFilter(event.target.value); setPage(1); }}
+            >
+              <option value="">كل الأنواع</option>
+              {Object.entries(TYPE_LABELS(t)).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+            <span className="text-xs text-slate-500">عرض {filtered.length} من {accounts.length}</span>
+            {(search || typeFilter) && (
+              <button
+                type="button"
+                onClick={() => { setSearch(""); setTypeFilter(""); setPage(1); }}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              >مسح الفلاتر</button>
             )}
           </div>
 

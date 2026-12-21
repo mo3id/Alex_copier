@@ -200,6 +200,7 @@ export default function ContractsPage() {
   const editingContract = editingId ? contracts.find((c) => c.id === editingId) : undefined;
   const [search, setSearchInput] = useSearchWithDefault(focusedContract?.contractNumber ?? "");
   const [statusFilter, setStatusFilter] = useState("");
+  const [companyFilter, setCompanyFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [form, setForm] = useState(makeBlankContractForm);
   const [page, setPage] = useState(1);
@@ -249,6 +250,7 @@ export default function ContractsPage() {
     if (search) params.set("q", search);
     if (statusFilter) params.set("status", statusFilter);
     if (typeFilter) params.set("type", typeFilter);
+    if (companyFilter) params.set("companyId", companyFilter);
     if (urlFilter) params.set("filter", urlFilter);
     return `/api/contracts?${params.toString()}`;
   };
@@ -387,7 +389,7 @@ export default function ContractsPage() {
       return;
     }
     void refresh();
-  }, [search, statusFilter, typeFilter, urlFilter, page, refresh]);
+  }, [search, statusFilter, typeFilter, urlFilter, companyFilter, page, refresh]);
 
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
@@ -510,7 +512,7 @@ export default function ContractsPage() {
   };
 
   // The server already applied the filters, so what it returned is the page.
-  const hasActiveFilters = statusFilter !== "" || typeFilter !== "" || search !== "" || urlFilter !== "";
+  const hasActiveFilters = statusFilter !== "" || typeFilter !== "" || companyFilter !== "" || search !== "" || urlFilter !== "";
   const filtered = contracts;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -777,6 +779,15 @@ export default function ContractsPage() {
             className="md:w-44"
           />
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={CONTRACT_TYPE_OPTIONS(t)} allLabel={`${t("contracts.typeFilter")} — ${t("common.all")}`} className="md:w-44" />
+          {companies.length > 1 && (
+            <FilterSelect
+              value={companyFilter}
+              onChange={(v) => { setCompanyFilter(v); setPage(1); }}
+              options={companies.map((company) => ({ value: company.id, label: company.nameAr || company.name }))}
+              allLabel={`${t("ui.company")} — ${t("common.all")}`}
+              className="md:w-44"
+            />
+          )}
           {/* A filter that arrived from a link has to be visible in the controls:
               otherwise the status box reads «الكل» while the list is filtered. */}
           {urlFilter && (
