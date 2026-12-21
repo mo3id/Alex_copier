@@ -4383,7 +4383,8 @@
     "thePaymentIsRecordedAsACash": "The payment is recorded as a real cash-out movement from the treasury and on the supplier statement.",
     "theRefundGoesBackToThe": "The cash refund covers only what was actually paid on the purchase order; the rest clears the supplier balance. Choose the treasury that receives it:",
     "cashComesBackOnlyUpToWhat": "An unpaid purchase order refunds no cash — only the supplier balance moves.",
-    "defaultTreasury": "The company's default treasury"
+    "defaultTreasury": "The company's default treasury",
+    "rowsPerPage": "Rows per page"
   },
   "guides": {
     "contentsNav": "Guides contents",

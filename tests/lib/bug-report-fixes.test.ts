@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
       findMany: vi.fn(),
       aggregate: vi.fn(),
       groupBy: vi.fn(),
+      // The list is paged now, so the endpoint counts the filtered rows too.
+      count: vi.fn().mockResolvedValue(0),
     },
   },
 }));

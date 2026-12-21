@@ -81,7 +81,6 @@ export const ENTITY_LABELS: Record<string, { ar: string; en: string }> = {
   Department: { ar: "قسم", en: "Department" },
   ExpenseCategory: { ar: "فئة مصروف", en: "Expense category" },
   JobTitle: { ar: "مسمى وظيفي", en: "Job title" },
-  ExpenseCategory: { ar: "فئة مصروف", en: "Expense category" },
 };
 
 export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {

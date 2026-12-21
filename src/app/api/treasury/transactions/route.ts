@@ -69,8 +69,9 @@ async function GET__raw(request: Request) {
   // Links from a customer or a supplier land here with their id.
   const customerFilter = (searchParams.get("customer") ?? "").trim();
   const supplierFilter = (searchParams.get("supplier") ?? "").trim();
-  const requestedLimit = Number(searchParams.get("pageSize") ?? searchParams.get("limit") ?? 100);
-  const limit = Math.min(Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.floor(requestedLimit) : 100, 500);
+  const requestedLimit = Number(searchParams.get("pageSize") ?? searchParams.get("limit") ?? 50);
+  const limit = Math.min(Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.floor(requestedLimit) : 50, 500);
+  const page = Math.max(1, Math.floor(Number(searchParams.get("page") ?? 1)) || 1);
 
   // UTC, like the report: one timezone for every period boundary so a list does
   // not change shape when the app runs on a host in another offset.
@@ -196,11 +197,14 @@ async function GET__raw(request: Request) {
   // rows: same filter, same rows, summed by direction instead of twice over the
   // whole set. The figures are the same by construction — every row has exactly
   // one direction, so the IN and OUT sums are the same two sums as before.
-  const [transactions, byDirection] = await Promise.all([
+  // The list is one page at a time: the table used to load the first 100 rows
+  // and call that the ledger, with no way to reach the rest.
+  const [transactions, byDirection, total] = await Promise.all([
     prisma.treasuryTransaction.findMany({
       where,
       select: rowSelect,
       orderBy: [{ createdAt: "desc" }],
+      skip: (page - 1) * limit,
       take: limit,
     }),
     prisma.treasuryTransaction.groupBy({
@@ -208,6 +212,7 @@ async function GET__raw(request: Request) {
       where: summaryWhere,
       _sum: { amount: true },
     }),
+    prisma.treasuryTransaction.count({ where }),
   ]);
 
   const txIds = transactions.map((t) => t.id);
@@ -327,6 +332,10 @@ async function GET__raw(request: Request) {
 
   return NextResponse.json({
     transactions: enrichedTransactions,
+    page,
+    pageSize: limit,
+    total,
+    pages: Math.max(1, Math.ceil(total / limit)),
     summary: {
       totalIn,
       totalOut,

@@ -14,6 +14,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
+import Pagination from "@/components/Pagination";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
@@ -253,6 +254,9 @@ export default function TreasuryPage() {
   const isGroupManager = roleKey === "GENERAL_MANAGER" || allTreasuries.some((tr) => tr.companyId === null);
   const [transactions, setTransactions] = useState<TreasuryTxItem[]>([]);
   const [summary, setSummary] = useState({ totalIn: 0, totalOut: 0, netFlow: 0 });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [totalRows, setTotalRows] = useState(0);
   const [beneficiary, setBeneficiary] = useState<BeneficiaryBlock | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -460,6 +464,8 @@ export default function TreasuryPage() {
       if (fromDate) txParams.set("from", fromDate);
       if (toDate) txParams.set("to", toDate);
       if (includeDeleted) txParams.set("includeDeleted", "true");
+      txParams.set("page", String(page));
+      txParams.set("pageSize", String(pageSize));
 
       // Fetch all accessible treasuries once per refresh so switching tabs or
       // picking a different company inside Voucher/Transfer modals always has
@@ -486,6 +492,7 @@ export default function TreasuryPage() {
         const txData = await txRes.json();
         setTransactions(Array.isArray(txData?.transactions) ? txData.transactions : []);
         setSummary(txData?.summary ?? { totalIn: 0, totalOut: 0, netFlow: 0 });
+        setTotalRows(Number(txData?.total ?? 0));
         setBeneficiary(txData?.beneficiary ?? null);
       }
       setLoadError("");
@@ -497,7 +504,7 @@ export default function TreasuryPage() {
         setLoading(false);
       }
     }
-  }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate, includeDeleted]);
+  }, [companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate, includeDeleted, page, pageSize]);
 
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["treasury", "expenses", "settlements", "hr"]);
 
@@ -1173,30 +1180,60 @@ export default function TreasuryPage() {
     }
   };
 
+  // The export walks every matching page: the table shows one page at a time,
+  // but the file has to hold the whole filtered ledger.
   const getExport = useCallback(
-    () => ({
-      headers: [
-        t("treasury.voucherNumber"),
-        t("treasury.date"),
-        t("common.company"),
-        t("treasury.type"),
-        t("treasury.party"),
-        t("treasury.description"),
-        t("treasury.amount"),
-        t("treasury.balanceAfter"),
-      ],
-      rows: transactions.map((tx) => [
-        tx.voucherNumber,
-        formatEgyptDateISO(tx.transactionDate),
-        tx.company?.nameAr || tx.company?.name || "",
-        tx.direction === "IN" ? t("ui.in") : t("ui.out"),
-        PARTY_LABELS(t)[tx.partyType] || tx.partyType,
-        localizeJournalDescription(tx.description),
-        String(tx.direction === "IN" ? tx.amount : -tx.amount),
-        tx.balanceAfter !== null ? String(tx.balanceAfter) : "",
-      ]),
-    }),
-    [transactions, t],
+    async () => {
+      const collected: TreasuryTxItem[] = [];
+      const batch = 500;
+      for (let p = 1; ; p += 1) {
+        const params = new URLSearchParams();
+        if (linkCustomer) params.set("customer", linkCustomer);
+        if (linkSupplier) params.set("supplier", linkSupplier);
+        if (companyId) {
+          params.set("companyId", companyId);
+          params.set("beneficiaryOf", companyId);
+        }
+        if (selectedTreasuryId) params.set("treasuryId", selectedTreasuryId);
+        if (voucherTypeFilter) params.set("voucherType", voucherTypeFilter);
+        if (search.trim()) params.set("search", search.trim());
+        if (fromDate) params.set("from", fromDate);
+        if (toDate) params.set("to", toDate);
+        if (includeDeleted) params.set("includeDeleted", "true");
+        params.set("page", String(p));
+        params.set("pageSize", String(batch));
+        const res = await fetch(`/api/treasury/transactions?${params.toString()}`, { cache: "no-store" });
+        if (!res.ok) break;
+        const body = await res.json().catch(() => null);
+        const rows = Array.isArray(body?.transactions) ? (body.transactions as TreasuryTxItem[]) : [];
+        collected.push(...rows);
+        const total = Number(body?.total ?? collected.length);
+        if (rows.length === 0 || collected.length >= total) break;
+      }
+      return {
+        headers: [
+          t("treasury.voucherNumber"),
+          t("treasury.date"),
+          t("common.company"),
+          t("treasury.type"),
+          t("treasury.party"),
+          t("treasury.description"),
+          t("treasury.amount"),
+          t("treasury.balanceAfter"),
+        ],
+        rows: collected.map((tx) => [
+          tx.voucherNumber,
+          formatEgyptDateISO(tx.transactionDate),
+          tx.company?.nameAr || tx.company?.name || "",
+          tx.direction === "IN" ? t("ui.in") : t("ui.out"),
+          PARTY_LABELS(t)[tx.partyType] || tx.partyType,
+          localizeJournalDescription(tx.description),
+          String(tx.direction === "IN" ? tx.amount : -tx.amount),
+          tx.balanceAfter !== null ? String(tx.balanceAfter) : "",
+        ]),
+      };
+    },
+    [t, linkCustomer, linkSupplier, companyId, selectedTreasuryId, voucherTypeFilter, search, fromDate, toDate, includeDeleted],
   );
 
   const amountNum = Number(formAmount || 0);
@@ -1400,6 +1437,7 @@ export default function TreasuryPage() {
           onChange={(val) => {
             setCompanyId(val);
             setSelectedTreasuryId("");
+            setPage(1);
           }}
         />
       )}
@@ -1442,7 +1480,7 @@ export default function TreasuryPage() {
                 key={tr.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => setSelectedTreasuryId(active ? "" : tr.id)}
+                onClick={() => { setSelectedTreasuryId(active ? "" : tr.id); setPage(1); }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
@@ -1525,13 +1563,13 @@ export default function TreasuryPage() {
         <input
           type="text"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           placeholder={t("ui.searchByVoucherNumberDescription")}
           className="min-w-56 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
         />
         <select
           value={voucherTypeFilter}
-          onChange={(e) => setVoucherTypeFilter(e.target.value)}
+          onChange={(e) => { setVoucherTypeFilter(e.target.value); setPage(1); }}
           className="w-40 rounded-xl border border-slate-200 px-3 py-2 text-sm"
         >
           <option value="">{t("ui.allMovements")}</option>
@@ -1542,20 +1580,20 @@ export default function TreasuryPage() {
         <input
           type="date"
           value={fromDate}
-          onChange={(e) => setFromDate(e.target.value)}
+          onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
           className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         />
         <input
           type="date"
           value={toDate}
-          onChange={(e) => setToDate(e.target.value)}
+          onChange={(e) => { setToDate(e.target.value); setPage(1); }}
           className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         />
         <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600">
           <input
             type="checkbox"
             checked={includeDeleted}
-            onChange={(e) => setIncludeDeleted(e.target.checked)}
+            onChange={(e) => { setIncludeDeleted(e.target.checked); setPage(1); }}
             className="h-4 w-4 rounded border-slate-300"
           />
           {t("ui.showDeleted")}
@@ -1744,6 +1782,31 @@ export default function TreasuryPage() {
           </div>
         )}
       </div>
+
+      {!loading && !loadError && (
+        <div className="no-print">
+          <Pagination
+            currentPage={page}
+            totalPages={Math.max(1, Math.ceil(totalRows / pageSize))}
+            onPageChange={setPage}
+            totalItems={totalRows}
+            pageSize={pageSize}
+            showSummaryWhenSinglePage
+          />
+          <div className="mt-2 flex items-center justify-end gap-2 text-xs text-slate-500">
+            <span>{t("ui.rowsPerPage")}</span>
+            <select
+              value={pageSize}
+              onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}
+              className="w-20 rounded-lg border border-slate-300 px-2 py-1"
+            >
+              {[25, 50, 100].map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
 
       {/* Receipt / Payment Modal */}
       {voucherModal && (
