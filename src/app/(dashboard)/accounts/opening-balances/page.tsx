@@ -9,6 +9,8 @@ import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import Pagination from "@/components/Pagination";
+import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { Printer } from "lucide-react";
 
 interface Suggestion {
   customersTotal: number;
@@ -378,6 +380,52 @@ export default function OpeningBalancesPage() {
     </label>
   );
 
+  // ورقة مراجعة قبل الترحيل: الأرصدة المقترحة لكل بند زي ما هي على الشاشة،
+  // بتوقيع المراجع — عشان تتعتمد على ورق قبل ما تتسجل في الدفاتر.
+  const printProposed = async () => {
+    const rows: string[][] = [];
+    const push = (label: string, value: number) => rows.push([label, formatNumberByLocale(value, locale)]);
+    const section = (title: string) => rows.push([`— ${title} —`, ""]);
+
+    const customers = state.suggested?.customers ?? [];
+    if (customers.length) {
+      section("العملاء");
+      for (const customer of customers) push(customer.name, Number(customerLines[customer.id] ?? 0) || 0);
+    }
+    const suppliers = state.suggested?.suppliers ?? [];
+    if (suppliers.length) {
+      section("الموردون");
+      for (const supplier of suppliers) push(supplier.name, Number(supplierLines[supplier.id] ?? 0) || 0);
+    }
+    const stock = stockRows ?? [];
+    if (stock.length) {
+      section("المخزون");
+      for (const row of stock) {
+        const product = state.products.find((item) => item.id === row.productId);
+        const warehouse = state.warehouses.find((item) => item.id === row.warehouseId);
+        push(`${product?.name ?? row.productId} — ${warehouse?.name ?? ""}`, Number(row.quantity) || 0);
+      }
+    }
+    const treasuries = state.suggested?.treasuries ?? [];
+    if (treasuries.length) {
+      section("النقدية والخزائن");
+      for (const treasury of treasuries) push(treasury.name, Number(cashLines[treasury.id] ?? 0) || 0);
+    }
+
+    const companyName = companies.find((company) => company.id === companyId)?.nameAr
+      || companies.find((company) => company.id === companyId)?.name
+      || "";
+    await printHtmlDocument(
+      buildPrintTable("ورقة مراجعة الأرصدة الافتتاحية", ["البيان", "الرصيد المقترح"], rows, locale, [
+        { label: t("ui.company"), value: companyName },
+        { label: "تاريخ الترحيل", value: date },
+        { label: "قيمة المخزون", value: formatNumberByLocale(stockValue, locale) },
+        { label: "توقيع المراجع", value: "____________________" },
+      ]),
+      "الأرصدة الافتتاحية",
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -391,7 +439,17 @@ export default function OpeningBalancesPage() {
         </Link>
       </div>
 
-      <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} showAll={false} />
+      <div className="flex flex-wrap items-center gap-2">
+        <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} showAll={false} />
+        <button
+          type="button"
+          onClick={() => void printProposed()}
+          disabled={!companyId}
+          className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+        >
+          <Printer size={15} /> طباعة الأرصدة المقترحة
+        </button>
+      </div>
 
       {!companyId ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
