@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { oppositeDirection } from "@/lib/workshop-daily";
+import { postWorkshopMovementEntry } from "@/lib/workshop-ledger";
 
 const FINANCE_ROLES = ["ACCOUNTANT", "GENERAL_MANAGER", "COMPANY_MANAGER"] as const;
 
@@ -90,6 +91,18 @@ async function POST__raw(
           reversesTransactionId: tx.id,
         },
         include: { category: { select: { id: true, name: true } } },
+      });
+
+      // The cancelling row is a real movement of the opposite direction, so it
+      // posts its own entry and the two net to zero on 1003/4101/5101.
+      await postWorkshopMovementEntry(db as never, {
+        companyId: tx.companyId,
+        movementId: reversal.id,
+        direction: reversal.direction === "IN" ? "IN" : "OUT",
+        amount: Number(reversal.amount),
+        reason: reversal.reason,
+        date: tx.book.bookDate,
+        categoryName: tx.category?.name ?? null,
       });
 
       await db.approvalLog.create({

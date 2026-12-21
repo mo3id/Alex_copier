@@ -13,11 +13,23 @@ const mocks = vi.hoisted(() => ({
     // The close posts the handover into the company treasury; the route asks for
     // it inside the same transaction that closes the day.
     treasury: { findFirst: vi.fn(async () => ({ id: "tr_co3", companyId: "company3" })), findUnique: vi.fn(async () => ({ id: "tr_co3", companyId: "company3" })) },
+    // The close resolves the company's cash account for the transfer entry.
+    accountingRoleMap: { findUnique: vi.fn(async () => null) },
+    account: { findFirst: vi.fn(async ({ where }: { where?: { code?: string } }) => ({ id: `acc-${where?.code ?? "x"}` })) },
   },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
   requireRole: vi.fn(),
 }));
+
+const workshopLedger = vi.hoisted(() => ({
+  postWorkshopMovementEntry: vi.fn(async () => {}),
+  reverseWorkshopMovementEntry: vi.fn(async () => true),
+  postWorkshopHandoverEntry: vi.fn(async () => {}),
+  reverseWorkshopHandoverEntry: vi.fn(async () => true),
+  workshopAccountIds: vi.fn(async () => ({ cash: "acc-1003", revenue: "acc-4101", expense: "acc-5101" })),
+}));
+vi.mock("@/lib/workshop-ledger", () => workshopLedger);
 
 const treasuryLib = vi.hoisted(() => ({ postTreasuryTransaction: vi.fn(async () => ({ id: "trx_handover", voucherNumber: "RCV-TEST" })) }));
 vi.mock("@/lib/treasury", async (importOriginal) => ({

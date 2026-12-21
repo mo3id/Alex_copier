@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { WORKSHOP_SOURCE_LABEL, WORKSHOP_UNCATEGORIZED } from "@/lib/workshop-daily";
+import { postWorkshopMovementEntry } from "@/lib/workshop-ledger";
 
 const FINANCE_ROLES = ["ACCOUNTANT", "GENERAL_MANAGER", "COMPANY_MANAGER"] as const;
 
@@ -67,6 +68,18 @@ async function POST__raw(
         });
         expenseId = expense.id;
       }
+
+      // Momen's rule: the entry posts at the moment of confirmation, gross —
+      // income on 4101 and expense on 5101 — never netted at closing time.
+      await postWorkshopMovementEntry(db as never, {
+        companyId: tx.companyId,
+        movementId: tx.id,
+        direction: tx.direction === "IN" ? "IN" : "OUT",
+        amount: Number(tx.amount),
+        reason: tx.reason,
+        date: tx.book.bookDate,
+        categoryName: tx.category?.name ?? null,
+      });
 
       const updated = await db.workshopTransaction.update({
         where: { id },

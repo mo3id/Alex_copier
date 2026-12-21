@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { calcTotals, getWorkshopCompany, startOfDay } from "@/lib/workshop-daily";
 import { postTreasuryTransaction } from "@/lib/treasury";
+import { postWorkshopHandoverEntry } from "@/lib/workshop-ledger";
+import { resolveAccountId } from "@/lib/accounting/journal";
 
 async function POST__raw(request: Request) {
   try {
@@ -99,6 +101,10 @@ async function POST__raw(request: Request) {
           throw new Error("HANDOVER_TREASURY_NOT_FOUND");
         }
         receivingTreasuryId = receiving.id;
+        const handoverDescription = `تسليم خزنة الورشة${bookDateLabel ? ` — ${bookDateLabel}` : ""} — إلى ${handoverTo}`;
+        // The voucher itself must not post revenue: the income and expense were
+        // booked when each movement was confirmed. The entry below is the plain
+        // transfer Dr treasury cash / Cr workshop cash.
         await postTreasuryTransaction(tx, {
           companyId: company.id,
           treasuryId: receiving.id,
@@ -106,10 +112,20 @@ async function POST__raw(request: Request) {
           voucherType: "RECEIPT",
           amount: bookBalance,
           transactionDate: new Date(),
-          description: `تسليم خزنة الورشة${bookDateLabel ? ` — ${bookDateLabel}` : ""} — إلى ${handoverTo}`,
+          description: handoverDescription,
           partyType: "WORKSHOP",
           workshopBookId: book.id,
           createdBy: actorId,
+          accounting: "skip",
+        });
+        const cashAccountId = await resolveAccountId(tx as never, company.id, "CASH");
+        await postWorkshopHandoverEntry(tx as never, {
+          companyId: company.id,
+          bookId: book.id,
+          amount: bookBalance,
+          description: handoverDescription,
+          date: new Date(),
+          cashAccountId,
         });
       }
       return tx.workshopDailyBook.update({
