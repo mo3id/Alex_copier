@@ -1,4 +1,5 @@
 import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
@@ -280,9 +281,19 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
 
       // حذف القيود المحاسبية للشركتين
       await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
-      await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
-      await tx.journalEntry.deleteMany({
-        where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: orderId },
+      await closeOutJournalEntries(tx, {
+        referenceTypes: ["InterCompanyInvoice"],
+        referenceId: invoice.id,
+        companyId: invoice.fromCompanyId ?? "",
+        reason: `إلغاء فاتورة بين الشركات ${invoice.invoiceNumber ?? invoice.id}`,
+        reversalReferenceType: "INTERCOMPANY_REVERSAL",
+      });
+      await closeOutJournalEntries(tx, {
+        referenceTypes: ["SALES_ORDER", "SalesOrder"],
+        referenceId: orderId,
+        companyId: invoice.fromCompanyId ?? "",
+        reason: `إلغاء أمر البيع ${orderId}`,
+        reversalReferenceType: "SALES_ORDER_REVERSAL",
       });
 
       // عكس حركات المخزون المرتبطة بالأمر
@@ -711,9 +722,19 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
       await tx.customerPayment.deleteMany({ where: icPaymentWhere });
 
       await reverseInterCompanyTreasury(tx, invoice.invoiceNumber, actor.id);
-      await tx.journalEntry.deleteMany({ where: { referenceType: "InterCompanyInvoice", referenceId: invoice.id } });
-      await tx.journalEntry.deleteMany({
-        where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: orderId },
+      await closeOutJournalEntries(tx, {
+        referenceTypes: ["InterCompanyInvoice"],
+        referenceId: invoice.id,
+        companyId: invoice.fromCompanyId ?? "",
+        reason: `إلغاء فاتورة بين الشركات ${invoice.invoiceNumber ?? invoice.id}`,
+        reversalReferenceType: "INTERCOMPANY_REVERSAL",
+      });
+      await closeOutJournalEntries(tx, {
+        referenceTypes: ["SALES_ORDER", "SalesOrder"],
+        referenceId: orderId,
+        companyId: invoice.fromCompanyId ?? "",
+        reason: `إلغاء أمر البيع ${orderId}`,
+        reversalReferenceType: "SALES_ORDER_REVERSAL",
       });
 
       // Give back first (source OUT, destination SALE_OUT), then take away the

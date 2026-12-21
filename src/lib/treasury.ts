@@ -1940,8 +1940,12 @@ async function softDeleteReversalPair(
     // leaving it behind is what kept the books below the treasury after a
     // voucher and its reversal were deleted together: both rows went, the
     // original's debit stayed.
-    await tx.journalEntry.deleteMany({
-      where: { referenceType: "TREASURY_TX", referenceId: row.id },
+    await closeOutJournalEntries(tx as never, {
+      referenceTypes: ["TREASURY_TX"],
+      referenceId: row.id,
+      companyId: voucherEffectCompanyId(row),
+      reason: reason?.trim() || `إلغاء سند ${row.voucherNumber ?? ""}`.trim(),
+      reversalReferenceType: "TREASURY_TX_REVERSAL",
     });
     await writeTreasuryAudit(tx, {
       transactionId: row.id,

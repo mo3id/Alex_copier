@@ -17,6 +17,7 @@ import { nextDocumentNumber } from "@/lib/document-number";
 import { displayOrderReference } from "@/lib/order-reference";
 import type { ReturnStatus } from "@/generated/prisma/enums";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 
 async function claimStatusTransition(
   tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
@@ -236,8 +237,14 @@ async function PUT__raw(
           const { cashRefunded } = await reverseLegacyReturnTreasury(tx, existing, actor.id);
           // The credit note's ledger entry goes with it: an undone return used
           // to leave its entry posted after the goods and the cash came back.
-          await auditEntryDeletion(tx, { referenceType: "RETURN", referenceId: id }, "حذف قيد مرتجع");
-          await tx.journalEntry.deleteMany({ where: { referenceType: "RETURN", referenceId: id } });
+          await auditEntryDeletion(tx, { referenceType: "RETURN", referenceId: id }, "عكس قيد مرتجع");
+          await closeOutJournalEntries(tx, {
+            referenceTypes: ["RETURN"],
+            referenceId: id,
+            companyId: existing.companyId ?? "",
+            reason: `إلغاء المرتجع ${existing.returnNumber ?? id}`,
+            reversalReferenceType: "RETURN_REVERSAL",
+          });
           const debtRestore = existing.type === "SALE_RETURN" ? Math.max(0, existing.total - cashRefunded) : existing.total;
 
           if (existing.warehouseId) {
@@ -708,8 +715,14 @@ async function DELETE__raw(
         const { cashRefunded } = await reverseLegacyReturnTreasury(tx, existing, actor.id);
           // The credit note's ledger entry goes with it: an undone return used
           // to leave its entry posted after the goods and the cash came back.
-          await auditEntryDeletion(tx, { referenceType: "RETURN", referenceId: id }, "حذف قيد مرتجع");
-          await tx.journalEntry.deleteMany({ where: { referenceType: "RETURN", referenceId: id } });
+          await auditEntryDeletion(tx, { referenceType: "RETURN", referenceId: id }, "عكس قيد مرتجع");
+          await closeOutJournalEntries(tx, {
+            referenceTypes: ["RETURN"],
+            referenceId: id,
+            companyId: existing.companyId ?? "",
+            reason: `إلغاء المرتجع ${existing.returnNumber ?? id}`,
+            reversalReferenceType: "RETURN_REVERSAL",
+          });
         const debtRestore = existing.type === "SALE_RETURN" ? Math.max(0, existing.total - cashRefunded) : existing.total;
 
         if (existing.warehouseId) {

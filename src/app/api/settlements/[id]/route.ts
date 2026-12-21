@@ -1,4 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -354,8 +355,14 @@ async function DELETE__raw(
           );
           await tx.treasuryTransaction.update({ where: { id: linked.id }, data: { settlementId: null } });
         }
-        await tx.journalEntry.deleteMany({
-          where: { referenceType: { in: ["SETTLEMENT", "Settlement"] }, referenceId: id },
+        // The settlement's entry is closed out with a reversal that carries the
+        // reason; it is never deleted, so the ledger keeps both sides of it.
+        await closeOutJournalEntries(tx, {
+          referenceTypes: ["SETTLEMENT", "Settlement"],
+          referenceId: id,
+          companyId: existing.companyId ?? "",
+          reason: `حذف التسوية ${existing.settlementNumber ?? ""}`.trim(),
+          reversalReferenceType: "SETTLEMENT_REVERSAL",
         });
         await tx.settlement.delete({ where: { id } });
       }, { timeout: 30_000, maxWait: 15_000 });

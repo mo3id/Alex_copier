@@ -117,6 +117,22 @@ async function POST__raw(
 
     const before = await preview(id);
 
+    // The books are not erased. A journal entry records something that happened
+    // in the company's ledger, and the rule here is that a correction is a new
+    // entry carrying its reason — so a company that has entries cannot be
+    // "reset"; it is corrected. The refusal comes before anything is deleted.
+    const postedEntries = await prisma.journalEntry.count({ where: { companyId: id } });
+    if (postedEntries > 0) {
+      return NextResponse.json(
+        {
+          error: `الشركة عندها ${postedEntries} قيد مرحّل، ومفيش تصفير بيقفل الدفتر. لو فيه حركة غلط، اعمل قيد تصحيح بالسبب — القيد الأصلي بيفضل في الدفتر.`,
+          code: "COMPANY_HAS_JOURNAL_ENTRIES",
+          entries: postedEntries,
+        },
+        { status: 409 },
+      );
+    }
+
     await auditTransaction(async (tx) => {
 
       // Vouchers first: they point at the documents below.

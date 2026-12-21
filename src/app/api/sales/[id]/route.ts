@@ -1,4 +1,5 @@
 import { apiError, errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { TreasuryError } from "@/lib/treasury";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
@@ -692,9 +693,17 @@ async function DELETE__raw(
         select: { id: true },
       });
       if (linkedPayments.length > 0) {
-        await tx.journalEntry.deleteMany({
-          where: { referenceType: "CUSTOMER_PAYMENT", referenceId: { in: linkedPayments.map((p) => p.id) } },
-        });
+        // Each collection's entry is closed out, not deleted: the cash comes out
+        // of the treasury and the ledger keeps the collection and its reversal.
+        for (const payment of linkedPayments) {
+          await closeOutJournalEntries(tx, {
+            referenceTypes: ["CUSTOMER_PAYMENT"],
+            referenceId: payment.id,
+            companyId: existing.companyId ?? "",
+            reason: `حذف أمر البيع ${existing.invoiceNumber ?? existing.id}`,
+            reversalReferenceType: "CUSTOMER_PAYMENT_REVERSAL",
+          });
+        }
       }
       await tx.customerPayment.deleteMany({
         where: { customerId: existing.customerId, ...salesPaymentWhere(existing.id) },
@@ -759,7 +768,13 @@ async function DELETE__raw(
       // The invoice's own ledger entry goes with it. Deleting the sale used to
       // reverse the treasury and the stock but leave the revenue entry posted,
       // so every deleted invoice kept inflating sales in the trial balance.
-      await tx.journalEntry.deleteMany({ where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: id } });
+      await closeOutJournalEntries(tx, {
+        referenceTypes: ["SALES_ORDER", "SalesOrder"],
+        referenceId: id,
+        companyId: existing.companyId ?? "",
+        reason: `حذف أمر البيع ${existing.invoiceNumber ?? id}`,
+        reversalReferenceType: "SALES_ORDER_REVERSAL",
+      });
 
       // The delete is logged inside the transaction, before the row goes, with
       // the whole order as it was.
