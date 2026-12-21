@@ -179,7 +179,18 @@ function splitSparseColumns(headers: string[], rows: string[][]): { headers: str
       return value !== "" && value !== "—" && value !== "-";
     }).length,
   );
-  const keep = headers.map((_, column) => filled[column] / rows.length >= 0.1);
+  const ratios = filled.map((count) => count / rows.length);
+  const keep = ratios.map((ratio) => ratio >= 0.05);
+  // A sheet of three columns throws away columns the reader needs; the emptiest
+  // columns leave, but the six most-filled always stay.
+  const kept = keep.filter(Boolean).length;
+  if (kept < 6) {
+    const order = ratios
+      .map((ratio, column) => ({ ratio, column }))
+      .filter((entry) => !keep[entry.column])
+      .sort((a, b) => b.ratio - a.ratio);
+    for (const entry of order.slice(0, 6 - kept)) keep[entry.column] = true;
+  }
   if (keep.filter(Boolean).length < 4) return { headers, rows };
   return {
     headers: headers.filter((_, column) => keep[column]),
