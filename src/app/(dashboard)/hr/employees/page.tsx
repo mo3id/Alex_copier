@@ -365,7 +365,20 @@ function EmployeesContent() {
         </div>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={refreshAll} refreshing={loading || fetchingEmployees} />
-          <TablePrintButton page="hrEmployees" title={"الموظفون"} filename="hr-employees" />
+          <TablePrintButton page="hrEmployees" title={"الموظفون"} filename="hr-employees" getRows={() => ({
+              headers: [t("hr.employees.exportCode"), t("hr.employees.exportName"), t("hr.employees.exportFingerprint"), t("common.company"), t("hr.employees.exportJobTitle"), t("hr.employees.labelPhone"), t("hr.employees.labelNationalId"), t("hr.employees.exportBaseSalary"), t("hr.employees.exportStatus")],
+              rows: filtered.map((e) => [
+                e.code,
+                e.fullNameAr || e.fullName,
+                e.fingerprintId || "",
+                companyNameMap.get(e.companyId) || "",
+                e.JobTitle?.titleAr || e.JobTitle?.title || "",
+                e.phone || "",
+                e.nationalId || "",
+                e.baseSalary == null ? "" : String(e.baseSalary),
+                employeeStatusLabel(t, e.status),
+              ]),
+            })} />
           <ExportButton
             filename="employees_export"
             columnTypes={["text", "text", "text", "text", "text", "text", "text", "number", "text"]}

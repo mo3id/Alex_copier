@@ -177,7 +177,35 @@ export default function ErrorReportsPage() {
           >
             {t("common.errorInbox.Clear")}
           </button>
-          <TablePrintButton page="settings" title={"تقارير الأخطاء"} filename="error-reports" />
+          <TablePrintButton page="settings" title={"تقارير الأخطاء"} filename="error-reports" getRows={async () => {
+              // Every filtered report, not just the page on screen.
+              const collected: ErrorReport[] = [];
+              for (let p = 1; ; p += 1) {
+                const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}&page=${p}&pageSize=200`);
+                if (!res.ok) break;
+                const body = await res.json().catch(() => null);
+                const rows = Array.isArray(body?.reports) ? (body.reports as ErrorReport[]) : [];
+                collected.push(...rows);
+                const count = Number(body?.total ?? collected.length);
+                if (rows.length === 0 || collected.length >= count) break;
+              }
+              return {
+                headers: [
+                  t("common.errorInbox.Code"),
+                  t("common.errorInbox.Message"),
+                  t("common.page"),
+                  t("common.time"),
+                  t("common.status"),
+                ],
+                rows: collected.map((report) => [
+                  errorCodeLabel(report.code, locale),
+                  locale === "en" ? report.messageEn || report.messageAr : report.messageAr,
+                  report.path || "",
+                  formatEgyptDateISO(report.createdAt),
+                  report.status === "RESOLVED" ? t("common.errorInbox.Resolved") : t("common.errorInbox.New"),
+                ]),
+              };
+            }} />
           <ExportButton
             filename="error-reports"
             disabled={reports.length === 0}

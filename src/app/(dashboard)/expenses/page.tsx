@@ -777,7 +777,7 @@ export default function FinancePage() {
             )}
             <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
               <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-              <TablePrintButton page="finance" title={"المصروفات"} filename="expenses" />
+              <TablePrintButton page="finance" title={"المصروفات"} filename="expenses" getRows={exportExpenses} />
               <ExportButton filename="expenses" getExport={exportExpenses} columnTypes={["date", "text", "text", "text", "number", "text"]} disabled={filtered.length === 0} />
             </div>
           </div>

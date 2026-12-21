@@ -734,7 +734,7 @@ export default function ReturnsPage() {
               className="lg:w-56"
             />
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="returns" title={t("returns.title")} filename="returns" />
+            <TablePrintButton page="returns" title={t("returns.title")} filename="returns" getRows={exportReturns} />
             <ExportButton filename="returns" getExport={exportReturns} disabled={filteredReturns.length === 0} />
             <span className="text-[11px] leading-4 text-gray-500" title={t("ui.theExportBringsEveryReturn")}>
               {t("ui.theExportBringsEveryStatus")}

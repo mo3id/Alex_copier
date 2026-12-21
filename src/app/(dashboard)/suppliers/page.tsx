@@ -742,7 +742,7 @@ export default function SuppliersPage() {
         )}
         <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-          <TablePrintButton page="suppliers" title={t("suppliers.title")} filename="suppliers" />
+          <TablePrintButton page="suppliers" title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} />
           <ExportButton filename="suppliers" getExport={exportSuppliers} disabled={total === 0} />
           <ReportPrintButton title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} disabled={total === 0} />
           <button

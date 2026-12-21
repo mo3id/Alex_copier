@@ -681,7 +681,7 @@ export default function CopierTestsPage() {
           )}
           <div className="flex gap-2 md:ms-auto">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="copierTests" title={t("copierTests.title")} filename="tests" />
+            <TablePrintButton page="copierTests" title={t("copierTests.title")} filename="tests" getRows={exportTests} />
             <ExportButton
               filename={t("copierTests.exportFilename")}
               columnTypes={["datetime", "text", "text", "text", "number", "number", "text", "text", "number", "text", "text", "text"]}

@@ -799,7 +799,7 @@ export default function ContractsPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="contracts" title={t("contracts.title")} filename="contracts" />
+            <TablePrintButton page="contracts" title={t("contracts.title")} filename="contracts" getRows={exportContracts} />
             <ExportButton filename="contracts" columnTypes={["text", "text", "text", "text", "number", "date", "date", "number"]} getExport={exportContracts} disabled={total === 0} />
           </div>
         </div>

@@ -92,7 +92,7 @@ export default function CustomerSatisfactionPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="text-xl font-bold sm:text-2xl">{t("reports.customerSatisfaction")}</h1>
         <div className="flex items-center gap-2">
-          <TablePrintButton page="reports" title={t("reports.title")} filename="satisfaction" />
+          <TablePrintButton page="reports" title={t("reports.title")} filename="satisfaction" getRows={getExport} />
           <ExportButton filename="customer-satisfaction" getExport={getExport} disabled={loading} />
           <ReportPrintButton title={t("reports.customerSatisfaction")} filename="customer-satisfaction" getRows={getExport} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />

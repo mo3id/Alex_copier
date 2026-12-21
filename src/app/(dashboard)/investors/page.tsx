@@ -1061,7 +1061,7 @@ export default function InvestorsPage() {
             )}
             <div className="mt-2 flex flex-wrap gap-2 md:ms-auto md:mt-0">
               <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-              <TablePrintButton page="investors" title={t("investors.title")} filename="investors" />
+              <TablePrintButton page="investors" title={t("investors.title")} filename="investors" getRows={exportInvestors} />
               <ExportButton filename="investors" getExport={exportInvestors} disabled={filtered.length === 0} />
             </div>
           </div>

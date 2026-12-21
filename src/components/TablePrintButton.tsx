@@ -74,6 +74,7 @@ export default function TablePrintButton({
   page,
   title,
   filename,
+  getRows,
   tableSelector,
   count,
   disabled,
@@ -82,7 +83,13 @@ export default function TablePrintButton({
   page: Page;
   title: string;
   filename: string;
-  /** The table to print; the first table on the page by default. */
+  /**
+   * Every row the page's filter matches, walked from the server — the same
+   * function the Excel export uses. Without it the button can only print the
+   * page of rows on screen, which is why every list passes it.
+   */
+  getRows?: () => { headers: string[]; rows: string[][] } | Promise<{ headers: string[]; rows: string[][] }>;
+  /** The table to print when the page cannot hand over its full list. */
   tableSelector?: string;
   /** The page's own filtered total, when it is larger than the rows on screen. */
   count?: number;
@@ -90,7 +97,23 @@ export default function TablePrintButton({
 }) {
   const { t, locale } = useI18n();
 
-  const getRows = useCallback(() => {
+  const buildRows = useCallback(async () => {
+    if (getRows) {
+      const all = await getRows();
+      const meta: PrintMetaField[] = [
+        {
+          label: locale === "ar" ? "عدد الصفوف المطبوعة" : "Rows printed",
+          value: String(all.rows.length),
+        },
+      ];
+      if (count !== undefined && count > all.rows.length) {
+        meta.push({
+          label: locale === "ar" ? "إجمالي النتائج بعد الفلتر" : "Total after filters",
+          value: String(count),
+        });
+      }
+      return { headers: all.headers, rows: all.rows, meta };
+    }
     const { headers, rows } = readTableRows(tableSelector);
     const meta: PrintMetaField[] = [
       {
@@ -105,14 +128,14 @@ export default function TablePrintButton({
       });
     }
     return { headers, rows, meta };
-  }, [tableSelector, count, locale]);
+  }, [getRows, tableSelector, count, locale]);
 
   return (
     <ReportPrintButton
       page={page}
       title={title}
       filename={filename}
-      getRows={getRows}
+      getRows={buildRows}
       disabled={disabled}
     />
   );

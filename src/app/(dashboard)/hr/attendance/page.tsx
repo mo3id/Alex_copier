@@ -261,7 +261,17 @@ export default function AttendancePage() {
         </div>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
-          <TablePrintButton page="hrAttendance" title={"الحضور والانصراف"} filename="hr-attendance" />
+          <TablePrintButton page="hrAttendance" title={"الحضور والانصراف"} filename="hr-attendance" getRows={() => ({
+              headers: [t("hr.attendance.exportCode"), t("hr.attendance.exportName"), t("hr.attendance.exportIn"), t("hr.attendance.exportOut"), t("hr.attendance.exportLateMinutes"), t("hr.attendance.exportStatus")],
+              rows: filtered.map((r) => [
+                r.Employee?.code || "",
+                r.Employee?.fullNameAr || r.Employee?.fullName || "",
+                formatEgyptDateTimeISO(r.firstIn),
+                formatEgyptDateTimeISO(r.lastOut),
+                r.lateMinutes == null ? "" : String(r.lateMinutes),
+                statusLabel(r.status),
+              ]),
+            })} />
           <ExportButton
             filename={`attendance_${date}`}
             disabled={filtered.length === 0}

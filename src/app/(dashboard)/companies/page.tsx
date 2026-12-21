@@ -556,7 +556,7 @@ export default function CompaniesPage() {
           />
         </div>
         <div className="flex items-center gap-3">
-          <TablePrintButton page="companies" title={t("companies.title")} filename="companies" />
+          <TablePrintButton page="companies" title={t("companies.title")} filename="companies" getRows={getExport} />
           <ExportButton filename="companies" getExport={getExport} disabled={filtered.length === 0} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
           <p className="text-sm text-gray-500">

@@ -641,7 +641,7 @@ export default function EngineersPage() {
           )}
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="engineers" title={t("engineers.title")} filename="engineers" />
+            <TablePrintButton page="engineers" title={t("engineers.title")} filename="engineers" getRows={exportEngineers} />
             <ExportButton filename="engineers" columnTypes={["text", "text", "text", "number", "number", "number", "text", "text", "text", "number", "number", "text"]} getExport={exportEngineers} disabled={filtered.length === 0} />
           </div>
         </div>

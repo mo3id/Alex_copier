@@ -658,7 +658,7 @@ export default function MachinesPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="machines" title={t("machines.title")} filename="machines" />
+            <TablePrintButton page="machines" title={t("machines.title")} filename="machines" getRows={exportMachines} />
             <ExportButton filename="machines" getExport={exportMachines} disabled={total === 0} />
             <button
               onClick={() => setShowImport(true)}

@@ -501,7 +501,7 @@ export default function ServiceRequestsPage() {
           )}
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="serviceRequests" title={t("serviceRequests.title")} filename="service-requests" />
+            <TablePrintButton page="serviceRequests" title={t("serviceRequests.title")} filename="service-requests" getRows={exportRequests} />
             <ExportButton filename="service-requests" getExport={exportRequests} disabled={filtered.length === 0} />
           </div>
         </div>

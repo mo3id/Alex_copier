@@ -158,7 +158,7 @@ export default function CashPositionPage() {
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="text-xl font-bold sm:text-2xl">{t("reports.liveCashPosition")}</h1>
         <div className="flex items-center gap-2">
-          <TablePrintButton page="reports" title={t("reports.title")} filename="cash-report" />
+          <TablePrintButton page="reports" title={t("reports.title")} filename="cash-report" getRows={getExportRows} />
           <ExportButton filename="live-cash-position" getExport={getExportRows} columnTypes={["text", "number"]} disabled={loading} />
           <ReportPrintButton title={t("reports.liveCashPosition")} filename="live-cash-position" getRows={getExport} getExportRows={getExportRows} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />

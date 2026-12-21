@@ -330,7 +330,18 @@ export default function LeavesPage() {
         </div>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={fetchData} refreshing={loading} />
-          <TablePrintButton page="hrLeaves" title={"الإجازات"} filename="hr-leaves" />
+          <TablePrintButton page="hrLeaves" title={"الإجازات"} filename="hr-leaves" getRows={() => ({
+              headers: [t("hr.leaves.exportCode"), t("hr.leaves.exportName"), t("hr.leaves.exportType"), t("hr.leaves.exportFrom"), t("hr.leaves.exportTo"), t("hr.leaves.exportDays"), t("hr.leaves.exportStatus")],
+              rows: filtered.map((l) => [
+                l.Employee?.code || "",
+                l.Employee?.fullNameAr || l.Employee?.fullName || "",
+                getLeaveTypeLabel(l.category),
+                formatEgyptDateISO(l.startDate),
+                formatEgyptDateISO(l.endDate),
+                String(l.daysCount),
+                leaveStatusLabel(t, l.status),
+              ]),
+            })} />
           <ExportButton
             filename="leaves_export" columnTypes={["text", "text", "text", "date", "date", "number", "text"]}
             getExport={() => ({

@@ -242,7 +242,7 @@ export default function SupplierBalancesPage() {
           </div>
           <div className="flex items-center gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="suppliers" title={"أرصدة الموردين"} filename="supplier-balances" />
+            <TablePrintButton page="suppliers" title={"أرصدة الموردين"} filename="supplier-balances" getRows={getExport} />
             <ExportButton filename="supplier-balances" getExport={getExport} columnTypes={["text", "text", "text", "number", "number", "number", "number", "date"]} disabled={filtered.length === 0} />
             <button
               onClick={() => window.print()}

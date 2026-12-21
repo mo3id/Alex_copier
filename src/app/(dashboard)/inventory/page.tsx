@@ -475,7 +475,7 @@ export default function InventoryPage() {
               })}
             </span>
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="inventory" title={t("inventory.title")} filename="inventory" />
+            <TablePrintButton page="inventory" title={t("inventory.title")} filename="inventory" getRows={exportInventory} />
             <ExportButton filename="inventory" getExport={exportInventory} disabled={total === 0} />
           </div>
         </div>

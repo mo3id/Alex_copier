@@ -1425,7 +1425,7 @@ export default function TreasuryPage() {
               </button>
             </>
           )}
-          <TablePrintButton page="treasury" title={t("treasury.title")} filename="treasury" />
+          <TablePrintButton page="treasury" title={t("treasury.title")} filename="treasury" getRows={getExport} />
           <ExportButton filename="treasury-ledger" getExport={getExport} columnTypes={["text", "date", "text", "text", "text", "text", "number", "number"]} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>

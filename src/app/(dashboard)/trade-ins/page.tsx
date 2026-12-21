@@ -404,7 +404,7 @@ export default function TradeInsPage() {
           )}
           <div className="flex flex-wrap items-center gap-2 md:ms-auto">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="tradeIns" title={t("tradeIns.title")} filename="trade-ins" />
+            <TablePrintButton page="tradeIns" title={t("tradeIns.title")} filename="trade-ins" getRows={exportData} />
             <ExportButton filename="products-trade-in" columnTypes={["text", "text", "text", "number", "text", "number", "text", "text", "text", "text", "datetime"]} getExport={exportData} disabled={filtered.length === 0} />
           </div>
         </div>

@@ -284,7 +284,7 @@ export default function CustomerBalancesPage() {
           </div>
           <div className="flex items-center gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
-            <TablePrintButton page="customers" title={"أرصدة العملاء"} filename="customer-balances" />
+            <TablePrintButton page="customers" title={"أرصدة العملاء"} filename="customer-balances" getRows={getExport} />
             <ExportButton filename="customer-balances" getExport={getExport} columnTypes={["text", "text", "text", "number", "number", "date", "number"]} disabled={filtered.length === 0} />
             <button
               onClick={() => window.print()}

@@ -463,7 +463,7 @@ export default function CustomerTestsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <RefreshButton onRefresh={refresh} refreshing={false} />
-          <TablePrintButton page="copierTests" title={t("copierTests.title")} filename="customer-tests" />
+          <TablePrintButton page="copierTests" title={t("copierTests.title")} filename="customer-tests" getRows={exportRows} />
           <ExportButton filename={`tests-${customerId}`} getExport={exportRows} />
           {canWrite && (
             <button

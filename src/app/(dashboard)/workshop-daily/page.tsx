@@ -792,7 +792,18 @@ export default function WorkshopDailyPage() {
                 </button>
               )}
               <div className="ms-auto">
-                <TablePrintButton page="workshopDaily" title={t("workshopDaily.title")} filename="workshop-daily" />
+                <TablePrintButton page="workshopDaily" title={t("workshopDaily.title")} filename="workshop-daily" getRows={() => ({
+                    headers: [t("workshopDaily.time"), t("workshopDaily.direction"), t("workshopDaily.category"), t("workshopDaily.reason"), t("workshopDaily.amount"), t("workshopDaily.status"), t("workshopDaily.createdBy")],
+                    rows: filtered.map((tx) => [
+                      fmtTime(tx.createdAt),
+                      tx.direction === "IN" ? t("workshopDaily.in") : t("workshopDaily.out"),
+                      tx.category?.name || t("workshopDaily.noCategory"),
+                      tx.reason,
+                      String(tx.amount),
+                      tx.status === "PENDING" ? t("workshopDaily.pending") : tx.status === "CONFIRMED" ? t("workshopDaily.confirmed") : t("workshopDaily.rejected"),
+                      tx.createdByName || "",
+                    ]),
+                  })} />
                 <ExportButton
                   filename={t("workshopDaily.exportFilename")}
                   disabled={filtered.length === 0}

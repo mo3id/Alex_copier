@@ -507,7 +507,7 @@ export default function WarehousesPage() {
               {t("common.resetFilters")}
             </button>
           )}
-          <TablePrintButton page="warehouses" title={t("warehouses.title")} filename="warehouses" />
+          <TablePrintButton page="warehouses" title={t("warehouses.title")} filename="warehouses" getRows={exportWarehouses} />
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="warehouses" getExport={exportWarehouses} disabled={filtered.length === 0} /><ReportPrintButton title={t("warehouses.title")} filename="warehouses" getRows={exportWarehouses} disabled={filtered.length === 0} /></div>
         </div>
 
