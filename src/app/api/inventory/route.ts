@@ -305,7 +305,7 @@ async function POST__raw(request: Request) {
           let adjustmentAccount = await tx.account.findFirst({ where: { companyId, code: "5901" }, select: { id: true } });
           if (!adjustmentAccount) {
             adjustmentAccount = await tx.account.create({
-              data: { companyId, code: "5901", name: "تسويات المخزون", accountType: "EXPENSE", isActive: true },
+              data: { companyId, code: "5901", name: "أرباح/خسائر تسوية المخزون", accountType: "EXPENSE", isActive: true },
               select: { id: true },
             });
           }

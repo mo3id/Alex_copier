@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Save, Undo2 } from "lucide-react";
+import { ArrowRight, Printer, Save, Undo2 } from "lucide-react";
+import ExportButton from "@/components/ExportButton";
+import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { ACTION_LABELS, type ActionKey } from "@/lib/rbac-catalog";
 import { useI18n } from "@/i18n/context";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import RolesList, { type RoleRow } from "@/components/roles/RolesList";
@@ -384,6 +387,58 @@ export default function RolesPermissionsPage() {
     );
   }
 
+  /**
+   * Momen's sheet: the whole matrix on one landscape page, one column per role,
+   * because the screen shows a single role at a time and the question he asks
+   * is "who can do what", not "what can this role do". Rows are page + action;
+   * a cell is ✓ when that role holds it.
+   */
+  const buildMatrixSheet = async () => {
+    const roleColumns = roles;
+    const perRole = await Promise.all(
+      roleColumns.map(async (role) => {
+        const res = await fetch(`/api/roles/${role.id}/permissions`, { cache: "no-store" });
+        const body = await res.json().catch(() => ({}));
+        const pages: MatrixPage[] = Array.isArray(body?.pages) ? body.pages : [];
+        const allowed = new Set<string>();
+        for (const page of pages) {
+          if (page.canView) allowed.add(`${page.key}:view`);
+          for (const action of page.actions) {
+            if (action.isAllowed) allowed.add(`${page.key}:${action.key}`);
+          }
+        }
+        return { name: role.name, allowed, pages };
+      }),
+    );
+    const basePages: MatrixPage[] = [...(perRole[0]?.pages ?? [])].sort(
+      (a, b) => (a.group ?? "").localeCompare(b.group ?? "") || a.sortOrder - b.sortOrder,
+    );
+    const actionLabels = ACTION_LABELS[locale === "en" ? "en" : "ar"];
+    const headers = [t("ui.page"), ...perRole.map((role) => role.name)];
+    const rows: string[][] = [];
+    for (const page of basePages) {
+      const keys = page.actions.length > 0 ? page.actions.map((action) => action.key) : ["view"];
+      for (const key of keys) {
+        const label = key === "view" ? page.name : `‹ ${actionLabels[key as ActionKey] ?? key}`;
+        rows.push([
+          label,
+          ...perRole.map((role) => (role.allowed.has(`${page.key}:${key}`) ? "✓" : "—")),
+        ]);
+      }
+    }
+    return { headers, rows };
+  };
+
+  const printMatrix = async () => {
+    const sheet = await buildMatrixSheet();
+    await printHtmlDocument(
+      buildPrintTable(t("roles.title"), sheet.headers, sheet.rows, locale, [
+        { label: t("ui.rowsPrinted"), value: String(sheet.rows.length) },
+      ]),
+      t("roles.title"),
+    );
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -391,6 +446,17 @@ export default function RolesPermissionsPage() {
           <h1 className="text-lg font-bold text-slate-900 dark:text-slate-50">{t("roles.title")}</h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{t("roles.subtitle")}</p>
         </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void printMatrix()}
+              disabled={roles.length === 0}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+            >
+              <Printer size={15} /> {t("common.print")}
+            </button>
+            <ExportButton filename="roles-matrix" getExport={buildMatrixSheet} disabled={roles.length === 0} />
+          </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
