@@ -66,6 +66,94 @@ async function resolveRowNames(rows: AuditRowLike[]): Promise<Record<string, str
   return names;
 }
 
+
+/** The document number (or name) each audit row points at, keyed by record id. */
+async function resolveRecordRefs(rows: Array<{ entity: string; entityId: string | null }>): Promise<Map<string, string>> {
+  const idsOf = (entity: string) =>
+    Array.from(new Set(rows.filter((row) => row.entity === entity && row.entityId).map((row) => row.entityId as string)));
+  const map = new Map<string, string>();
+  const collect = (found: Array<{ id: string; label: string | null }>) => {
+    for (const row of found) if (row.label) map.set(row.id, row.label);
+  };
+  const tasks: Array<Promise<void>> = [];
+
+  const orderIds = idsOf("SalesOrder");
+  if (orderIds.length) {
+    tasks.push(
+      prisma.salesOrder
+        .findMany({ where: { id: { in: orderIds } }, select: { id: true, invoiceNumber: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.invoiceNumber })))),
+    );
+  }
+  const purchaseIds = idsOf("PurchaseOrder");
+  if (purchaseIds.length) {
+    tasks.push(
+      prisma.purchaseOrder
+        .findMany({ where: { id: { in: purchaseIds } }, select: { id: true, orderNumber: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.orderNumber })))),
+    );
+  }
+  const voucherIds = idsOf("TreasuryTransaction");
+  if (voucherIds.length) {
+    tasks.push(
+      prisma.treasuryTransaction
+        .findMany({ where: { id: { in: voucherIds } }, select: { id: true, voucherNumber: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.voucherNumber })))),
+    );
+  }
+  const entryIds = idsOf("JournalEntry");
+  if (entryIds.length) {
+    tasks.push(
+      prisma.journalEntry
+        .findMany({ where: { id: { in: entryIds } }, select: { id: true, entryNumber: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.entryNumber })))),
+    );
+  }
+  const returnIds = idsOf("ReturnTransaction");
+  if (returnIds.length) {
+    tasks.push(
+      prisma.returnTransaction
+        .findMany({ where: { id: { in: returnIds } }, select: { id: true, returnNumber: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.returnNumber })))),
+    );
+  }
+  const settlementIds = idsOf("Settlement");
+  if (settlementIds.length) {
+    tasks.push(
+      prisma.settlement
+        .findMany({ where: { id: { in: settlementIds } }, select: { id: true, settlementNumber: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.settlementNumber })))),
+    );
+  }
+  const customerIds = idsOf("Customer");
+  if (customerIds.length) {
+    tasks.push(
+      prisma.customer
+        .findMany({ where: { id: { in: customerIds } }, select: { id: true, name: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.name })))),
+    );
+  }
+  const supplierIds = idsOf("Supplier");
+  if (supplierIds.length) {
+    tasks.push(
+      prisma.supplier
+        .findMany({ where: { id: { in: supplierIds } }, select: { id: true, name: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.name })))),
+    );
+  }
+  const investorIds = idsOf("Investor");
+  if (investorIds.length) {
+    tasks.push(
+      prisma.investor
+        .findMany({ where: { id: { in: investorIds } }, select: { id: true, name: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.name })))),
+    );
+  }
+
+  await Promise.all(tasks);
+  return map;
+}
+
 export async function GET(request: Request) {
   const user = await requirePageAccess("auditLog");
   if (!user) return authFailure(await requireAuth());
@@ -112,8 +200,13 @@ export async function GET(request: Request) {
   // table, and the sentence list is built once here so every screen shows the
   // same words.
   const names = await resolveRowNames(rows);
+  // The office knows a record by its number (SO-2026-000012, PAY-2026-0003) or
+  // its name, never by the id stored on the row. Resolve the page's ids in one
+  // pass per table so the reader sees the number they can search for.
+  const recordRefs = await resolveRecordRefs(rows);
   const readable = rows.map((row) => ({
     ...row,
+    recordRef: row.entityId ? recordRefs.get(row.entityId) ?? null : null,
     changes: describeAuditRow(row as never, { locale: "ar", names }),
   }));
 

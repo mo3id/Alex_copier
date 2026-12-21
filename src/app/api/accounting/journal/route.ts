@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { resolveCompanyId } from "@/lib/company-scope";
 import { periodLabel, periodWhere, resolvePeriod } from "@/lib/accounting/period-range";
@@ -57,10 +58,37 @@ async function GET__raw(request: Request) {
     }),
   ]);
 
+  // تجميع الحركة على يوم/أسبوع/شهر: نفس الفلترة بالظبط، مجموع واحد لكل فترة
+  // بدل صف لكل قيد، عشان الشغل اليومي يبان من غير ما تفتح كل قيد.
+  const groupBy = (searchParams.get("group") ?? "").trim();
+  let groups: Array<{ key: string; debit: number; credit: number; entries: number }> = [];
+  if (groupBy === "day" || groupBy === "week" || groupBy === "month") {
+    const dateFilter = range
+      ? Prisma.sql`AND j."date" >= ${range.gte ?? new Date(0)} AND j."date" <= ${range.lte ?? new Date("2999-12-31")}`
+      : Prisma.empty;
+    const grouped = await prisma.$queryRaw<Array<{ bucket: Date; debit: number; credit: number; entries: number }>>`
+      SELECT date_trunc(${groupBy}, j."date") AS bucket,
+             COALESCE(SUM(i."debit"), 0)::float8 AS debit,
+             COALESCE(SUM(i."credit"), 0)::float8 AS credit,
+             COUNT(DISTINCT j."id")::int AS entries
+      FROM "JournalEntry" j
+      LEFT JOIN "JournalEntryItem" i ON i."journalEntryId" = j."id"
+      WHERE j."companyId" = ${companyId} ${dateFilter}
+      GROUP BY 1
+      ORDER BY 1 DESC`;
+    groups = grouped.map((row) => ({
+      key: row.bucket instanceof Date ? row.bucket.toISOString() : String(row.bucket),
+      debit: Math.round(Number(row.debit) * 100) / 100,
+      credit: Math.round(Number(row.credit) * 100) / 100,
+      entries: Number(row.entries),
+    }));
+  }
+
   return NextResponse.json({
     page,
     pageSize,
     total,
+    groups,
     period: {
       preset: period.preset,
       from: period.from,

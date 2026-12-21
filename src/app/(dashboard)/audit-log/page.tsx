@@ -34,6 +34,7 @@ interface AuditRow {
   actorId: string | null;
   actorName: string | null;
   actorRole: string | null;
+  recordRef?: string | null;
   companyId: string | null;
   entity: string;
   entityId: string | null;
@@ -335,8 +336,8 @@ export default function AuditLogPage() {
                           ) : (
                             entityLabel(row.entity, locale)
                           )}
-                          {row.entityId && (
-                            <div className="text-[11px] text-slate-400">{row.entityId}</div>
+                          {row.recordRef && (
+                            <div className="text-[11px] text-slate-500">{row.recordRef}</div>
                           )}
                         </td>
                         <td className="py-2 text-xs text-slate-600">
@@ -356,6 +357,7 @@ export default function AuditLogPage() {
                                 {`${row.actorName || row.actorId || t("auditLog.system")}`}
                                 {row.actorRole ? ` (${roleLabel(row.actorRole, locale)})` : ""}
                                 {` — ${actionLabel(row.action, locale)} — ${entityLabel(row.entity, locale)}`}
+                                {row.recordRef ? ` ${row.recordRef}` : ""}
                                 {row.screen ? ` — ${screenLabel(row.screen, locale)}` : ""}
                                 {` — ${when(row.createdAt)}`}
                               </div>

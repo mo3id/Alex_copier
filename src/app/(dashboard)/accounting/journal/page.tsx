@@ -55,6 +55,9 @@ export default function JournalPage() {
     totals: { debit: number; credit: number; closing: number };
   } | null>(null);
   const [ledgerPage, setLedgerPage] = useState(1);
+  // تجميع حركة اليومية على يوم/أسبوع/شهر — نفس الفلترة، مجموع لكل فترة.
+  const [groupBy, setGroupBy] = useState("");
+  const [groups, setGroups] = useState<Array<{ key: string; debit: number; credit: number; entries: number }>>([]);
 
   const [entries, setEntries] = useState<JournalEntryRow[]>([]);
   const [page, setPage] = useState(1);
@@ -109,8 +112,9 @@ export default function JournalPage() {
       params.set("period", preset);
     }
     if (movementOnly) params.set("opening", "0");
+    if (groupBy) params.set("group", groupBy);
     return params.toString();
-  }, [companyId, preset, from, to, movementOnly]);
+  }, [companyId, preset, from, to, movementOnly, groupBy]);
 
   const load = useCallback(async () => {
     if (!companyId) return;
@@ -125,6 +129,7 @@ export default function JournalPage() {
         setPages(data.pages || 1);
         setTotal(data.total || 0);
         setJournalTotals({ debit: data.totals?.debit ?? 0, credit: data.totals?.credit ?? 0 });
+        setGroups(Array.isArray(data.groups) ? data.groups : []);
         setPeriodLabel(data.period?.label ?? "");
       } else if (tab === "ledger") {
         if (!ledgerAccountId) { setLedger(null); return; }
@@ -269,11 +274,50 @@ export default function JournalPage() {
 
   return (
     <div className="space-y-4 p-4 sm:p-6" dir="rtl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
         <div>
           <h1 className="text-xl font-bold text-slate-800">{t("ui.journalAndTrialBalance")}</h1>
           <p className="mt-1 text-xs text-slate-500">{periodLabel}</p>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+        {PRESETS.map((item) => (
+          <button
+            key={item.key}
+            onClick={() => { setPreset(item.key); setPage(1); }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              preset === item.key ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+            }`}
+          >{t(item.labelKey)}</button>
+        ))}
+        <span className="mx-1 text-xs text-slate-400">|</span>
+        <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
+        <span className="text-xs text-slate-400">{t("period.to")}</span>
+        <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
+        {tab === "journal" && (
+          <label className="ms-auto flex items-center gap-2 text-xs text-slate-600">
+            تجميع الحركة:
+            <select
+              value={groupBy}
+              onChange={(e) => { setGroupBy(e.target.value); setPage(1); }}
+              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+            >
+              <option value="">بدون تجميع</option>
+              <option value="day">يومي</option>
+              <option value="week">أسبوعي</option>
+              <option value="month">شهري</option>
+            </select>
+          </label>
+        )}
+        {tab === "trial" && (
+          <label className="ms-auto flex items-center gap-2 text-xs text-slate-600">
+            <input type="checkbox" checked={movementOnly} onChange={(e) => setMovementOnly(e.target.checked)} />
+            {t("period.movementOnly")}
+          </label>
+        )}
+      </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={companyId}
@@ -305,29 +349,6 @@ export default function JournalPage() {
             <FileSpreadsheet size={15} /> {t("ui.export")}
           </button>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
-        {PRESETS.map((item) => (
-          <button
-            key={item.key}
-            onClick={() => { setPreset(item.key); setPage(1); }}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              preset === item.key ? "bg-blue-600 text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"
-            }`}
-          >{t(item.labelKey)}</button>
-        ))}
-        <span className="mx-1 text-xs text-slate-400">|</span>
-        <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
-        <span className="text-xs text-slate-400">{t("period.to")}</span>
-        <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
-        {tab === "trial" && (
-          <label className="ms-auto flex items-center gap-2 text-xs text-slate-600">
-            <input type="checkbox" checked={movementOnly} onChange={(e) => setMovementOnly(e.target.checked)} />
-            {t("period.movementOnly")}
-          </label>
-        )}
-      </div>
 
       {error && <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
 
@@ -339,6 +360,39 @@ export default function JournalPage() {
               {t("ui.totalDebitCredit")}: <span className="font-bold tabular-nums">{formatNumberAr(journalTotals.debit)}</span> / <span className="font-bold tabular-nums">{formatNumberAr(journalTotals.credit)}</span>
             </span>
           </div>
+          {groupBy && groups.length > 0 && (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-100 bg-slate-50/60 px-3 py-2 text-sm font-semibold text-slate-700">
+                تجميع الحركة — {groupBy === "day" ? "يومي" : groupBy === "week" ? "أسبوعي" : "شهري"}
+              </div>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100 text-xs text-slate-500">
+                    <th className="px-3 py-2 text-start font-medium">الفترة</th>
+                    <th className="px-3 py-2 text-start font-medium">عدد القيود</th>
+                    <th className="px-3 py-2 text-start font-medium">{t("ui.debit")}</th>
+                    <th className="px-3 py-2 text-start font-medium">{t("ui.credit_3")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((group) => (
+                    <tr key={group.key} className="border-b border-slate-50">
+                      <td className="px-3 py-2 text-xs text-slate-700">
+                        {groupBy === "month"
+                          ? new Date(group.key).toLocaleDateString("ar-EG-u-nu-latn", { year: "numeric", month: "long" })
+                          : groupBy === "week"
+                            ? `أسبوع ${new Date(group.key).toLocaleDateString("ar-EG-u-nu-latn")}`
+                            : new Date(group.key).toLocaleDateString("ar-EG-u-nu-latn")}
+                      </td>
+                      <td className="px-3 py-2 text-xs tabular-nums text-slate-600">{group.entries}</td>
+                      <td className="px-3 py-2 text-xs font-medium tabular-nums text-slate-800">{formatNumberAr(group.debit)}</td>
+                      <td className="px-3 py-2 text-xs font-medium tabular-nums text-slate-800">{formatNumberAr(group.credit)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {loading && <p className="text-sm text-slate-500">{t("ui.loading_2")}</p>}
           {entries.length === 0 && !loading && <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">{t("common.noData")}</p>}
           {entries.map((entry) => (
