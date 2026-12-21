@@ -208,7 +208,7 @@ export default function PurchasesPage() {
         toastError(t("common.connectionError"));
         return;
       }
-      setOrders(Array.isArray(data.orders) ? data.orders : []);
+      // The orders arrive from /api/purchases through loadOrders below.
       setIntercompanyInvoices(Array.isArray(data.intercompany) ? data.intercompany : []);
       setSuppliers(Array.isArray(data.suppliers) ? data.suppliers : []);
       setCompanies(Array.isArray(data.companies) ? data.companies : []);

@@ -30,7 +30,7 @@ async function GET__raw(request: Request) {
       // The screen reads this exact sentence as "ask me which company" and shows
       // a company picker. Answering the generic validation line instead made it
       // paint a red error banner on a page the user had only opened.
-      return NextResponse.json({ error: "companyId is required", code: "COMPANY_REQUIRED" }, { status: 400 });
+      return NextResponse.json({ error: "اختار الشركة الأول", code: "COMPANY_REQUIRED" }, { status: 400 });
     }
 
     const settings = await getInventorySettings(companyId);

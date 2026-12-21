@@ -84,8 +84,12 @@ async function GET__raw(request?: Request) {
       : Promise.resolve([]),
   ]);
 
+  // The order list is not shipped here any more: it comes from /api/purchases,
+  // which filters and pages in the database. Sending it twice meant the screen
+  // downloaded every order before it could paint.
+  const { orders: _orders, ...rest } = feed;
   return NextResponse.json(
-    { ...feed, suppliers, companies, customers, engineers, products, treasuries },
+    { ...rest, suppliers, companies, customers, engineers, products, treasuries },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
