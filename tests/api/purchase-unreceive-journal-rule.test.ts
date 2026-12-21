@@ -19,11 +19,14 @@ describe("un-receiving an order removes its invoice entry", () => {
     expect(unreceiveRemovesJournal(false, false)).toBe(false);
   });
 
-  it("the route deletes the entry instead of re-posting it", () => {
+  it("the route reverses the entry instead of deleting or re-posting it", () => {
     const source = readFileSync(join(process.cwd(), "src/app/api/purchases/[id]/route.ts"), "utf8");
     const block = source.slice(source.indexOf("unreceiveRemovesJournal(wasReceived, becomesReceived)"));
     const branch = block.slice(0, block.indexOf("} else {"));
-    expect(branch).toContain("deletePurchaseJournal(tx, id)");
+    // Momen's rule: no entry leaves the ledger. The invoice's standing entry is
+    // reversed with its reason, and receiving again rebuilds it.
+    expect(branch).toContain("closeOutPurchaseJournal(tx, id");
     expect(branch).not.toContain("syncPurchaseJournal");
+    expect(branch).not.toContain("deletePurchaseJournal");
   });
 });

@@ -10,7 +10,7 @@ import { traceError } from "@/lib/prisma-errors";
 import { computePurchaseTotals, PurchasePricingError } from "@/lib/purchase-pricing";
 import { reversePurchaseShipping, syncPurchaseShipping } from "@/lib/purchase-shipping";
 import { reversePurchasePayment, syncPurchasePayment } from "@/lib/purchase-payment";
-import { deletePurchaseJournal, syncPurchaseJournal, unreceiveRemovesJournal } from "@/lib/purchase-journal";
+import { closeOutPurchaseJournal, syncPurchaseJournal, unreceiveRemovesJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { canViewCompanyReport } from "@/lib/company-scope";
@@ -357,7 +357,7 @@ async function PUT__raw(
         // booked them into inventory comes off the books with them: leaving it
         // would show stock on the balance sheet that is not in the warehouse.
         // Receiving the order again rebuilds it from the order's state.
-        await deletePurchaseJournal(tx, id);
+        await closeOutPurchaseJournal(tx, id, existing.companyId, `إلغاء استلام أمر الشراء ${existing.orderNumber}`);
       } else {
         warnings.push(
           ...(await syncPurchaseJournal(tx, {
@@ -432,7 +432,7 @@ async function DELETE__raw(
       await reversePurchasePayment(tx, id, actor.id, "حذف فاتورة الشراء");
       await tx.supplierPayment.deleteMany({ where: { purchaseOrderId: id } });
       await reversePurchaseShipping(tx, id, actor.id, "حذف فاتورة الشراء");
-      await deletePurchaseJournal(tx, id);
+      await closeOutPurchaseJournal(tx, id, existing.companyId, `حذف فاتورة الشراء ${existing.orderNumber}`);
 
       // Logged before the row goes, with the whole invoice as it was.
       const before = await tx.purchaseOrder.findUnique({

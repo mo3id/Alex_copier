@@ -1,9 +1,10 @@
 import { round2 } from "@/lib/purchase-pricing";
 import { AccountingError, resolveAccountId } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
-import { auditEntryDeletion } from "@/lib/audit";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 
 export const PURCHASE_JE_REF = "PurchaseOrder";
+export const PURCHASE_JE_REVERSAL = "PurchaseOrderReversal";
 
 export interface PurchaseJournalPo {
   id: string;
@@ -22,12 +23,31 @@ function suffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
 }
 
-/** Remove the journal entry of a purchase invoice (delete, cancel, un-receive). */
-export async function deletePurchaseJournal(tx: PrismaTx, purchaseOrderId: string) {
-  // The entry is logged with its number and every line before it goes: the log
-  // has to keep what the ledger is losing.
-  await auditEntryDeletion(tx, { referenceType: PURCHASE_JE_REF, referenceId: purchaseOrderId }, "حذف قيد فاتورة شراء");
-  await tx.journalEntry.deleteMany({ where: { referenceType: PURCHASE_JE_REF, referenceId: purchaseOrderId } });
+/**
+ * Close out the journal entry of a purchase invoice (delete, cancel, un-receive,
+ * or a rebuild after an edit) without deleting it.
+ *
+ * Momen's rule: no entry ever leaves the ledger. The entry that stands for this
+ * invoice is reversed with one entry carrying the reason and the order number,
+ * so the ledger keeps the story and the net on every account is zero. A rebuild
+ * then posts the corrected entry on top.
+ */
+export async function closeOutPurchaseJournal(
+  tx: PrismaTx,
+  purchaseOrderId: string,
+  companyId: string,
+  reason: string,
+): Promise<boolean> {
+  return closeOutJournalEntries(tx, {
+    // Both the standing entry and the reversals posted for it: the net of the
+    // pair is what the invoice still says, so a second rebuild reverses only the
+    // corrected entry and never the original twice.
+    referenceTypes: [PURCHASE_JE_REF, PURCHASE_JE_REVERSAL],
+    referenceId: purchaseOrderId,
+    companyId,
+    reason,
+    reversalReferenceType: PURCHASE_JE_REVERSAL,
+  });
 }
 
 /**
@@ -49,7 +69,14 @@ export function unreceiveRemovesJournal(wasReceived: boolean, becomesReceived: b
 }
 
 export async function syncPurchaseJournal(tx: PrismaTx, po: PurchaseJournalPo): Promise<string[]> {
-  await deletePurchaseJournal(tx, po.id);
+  // The invoice's standing entry is closed out with a reversal, never deleted:
+  // the corrected entry is posted on top of it below.
+  await closeOutPurchaseJournal(
+    tx,
+    po.id,
+    po.companyId,
+    `إعادة بناء قيد فاتورة شراء ${po.invoiceNumber ? `#${po.invoiceNumber}` : `#${po.orderNumber ?? po.id.slice(0, 8)}`}`,
+  );
   // The supplier statement counts a confirmed order as payable the moment it is
   // confirmed, so the ledger has to say the same thing at that same moment.
   // A credit order therefore posts its payable at CONFIRMED; a cash order has

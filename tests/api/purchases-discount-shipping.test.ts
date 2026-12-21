@@ -59,6 +59,13 @@ const mocks = vi.hoisted(() => {
       // auditEntryDeletion reads each line's account, so the rows carry one.
       findMany: vi.fn(async ({ where }: any) => state.journals
         .filter((j) => !where?.referenceId || j.referenceId === where.referenceId)
+        .filter((j) => {
+          const rt = where?.referenceType;
+          if (!rt) return true;
+          if (typeof rt === "string") return j.referenceType === rt;
+          const list = rt.in ?? rt.notIn ?? [];
+          return rt.in ? list.includes(j.referenceType) : !list.includes(j.referenceType);
+        })
         .map((j) => ({
           ...j,
           items: (j.items ?? []).map((i: any) => ({
@@ -162,8 +169,16 @@ describe("purchase invoice discount + shipping (test data only)", () => {
   });
 
   const entry = () => mocks.state.journals[0];
-  const sumBy = (code: string, side: "debit" | "credit") =>
-    (entry()?.items ?? []).filter((i: any) => i.accountId === `acc-${code}`).reduce((n: number, i: any) => n + i[side], 0);
+  // A rebuild no longer deletes the old entry: it reverses it and posts the
+  // corrected one. The standing figure on an account is therefore the net of
+  // every entry — a reversal carries the opposite side — so the helpers below
+  // read the net, not one entry's lines.
+  const netBy = (code: string, side: "debit" | "credit") =>
+    mocks.state.journals
+      .flatMap((j: any) => j.items ?? [])
+      .filter((i: any) => i.accountId === `acc-${code}`)
+      .reduce((n: number, i: any) => n + (side === "debit" ? i.debit - i.credit : i.credit - i.debit), 0);
+  const sumBy = netBy;
 
   it("amount discount + shipping + partial payment: payment and shipping are treasury OUT, discount is not", async () => {
     mocks.state.treasuries.get("t1").currentBalance = 20000;
@@ -288,15 +303,20 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(mocks.state.po.get("po1")).toMatchObject({ shippingCost: 500, total: 27500, paidAmount: 2000 });
     expect(mocks.state.payments).toHaveLength(1);
     expect(mocks.state.payments[0].amount).toBe(2000);
-    expect(mocks.state.journals).toHaveLength(1);
+    // the old entry is reversed, not deleted, so the ledger keeps both
+    expect(mocks.state.journals.length).toBeGreaterThan(1);
     expect(sumBy("1001", "credit")).toBe(2500);
     expect(sumBy("2001", "credit")).toBe(25500);
+    expect(sumBy("1200", "debit")).toBe(28000);
 
     const del = await DELETE(req("http://x/api/purchases/po1", "DELETE"), params);
     expect(del.status).toBe(200);
     expect(mocks.state.treasuries.get("t1").currentBalance).toBe(10000);
     expect(mocks.state.payments).toHaveLength(0);
-    expect(mocks.state.journals).toHaveLength(0);
+    // nothing deleted: every account nets to zero
+    expect(sumBy("1001", "credit")).toBe(0);
+    expect(sumBy("2001", "credit")).toBe(0);
+    expect(sumBy("1200", "debit")).toBe(0);
   });
 
   it("a cash order stays fully paid after an edit even when the form sends paidAmount 0", async () => {
@@ -325,12 +345,11 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(res.status).toBe(200);
     expect(mocks.state.po.get("po1")).toMatchObject({ total: 22000, paidAmount: 22000, paymentStatus: "PAID" });
     expect(mocks.state.treasuries.get("t1").currentBalance).toBe(1000000 - 22000);
-    expect(mocks.state.journals).toHaveLength(1);
     expect(sumBy("1001", "credit")).toBe(22000);
     expect(sumBy("2001", "credit")).toBe(0);
   });
 
-  it("cancelling an invoice reverses its payment and shipping vouchers and deletes the journal", async () => {
+  it("cancelling an invoice reverses its payment, shipping and journal entries", async () => {
     await POST(req("http://x/api/purchases", "POST", {
       ...base, paymentMethod: "CREDIT", paidAmount: 1000, shippingCost: 1200,
     }));
@@ -347,7 +366,11 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     );
     expect(activeOut).toHaveLength(0);
     expect(mocks.state.payments).toHaveLength(0);
-    expect(mocks.state.journals).toHaveLength(0);
+    // the entry is reversed, never deleted: the net on every account is zero
+    expect(mocks.state.journals.length).toBeGreaterThan(0);
+    expect(sumBy("1001", "credit")).toBe(0);
+    expect(sumBy("2001", "credit")).toBe(0);
+    expect(sumBy("1200", "debit")).toBe(0);
   });
 
   it("legacy payment (no treasury) keeps old behaviour on edit: no surprise treasury movement", async () => {
