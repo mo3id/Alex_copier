@@ -6,10 +6,10 @@ import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
 import { dateFormatter, moneyFormatter, numberFormatter } from "@/components/reports/format";
 import { usePermissions } from "@/components/PermissionsProvider";
-import { useToast } from "@/components/UIProvider";
+import { useConfirm, useToast } from "@/components/UIProvider";
 import { notifyDataChanged } from "@/lib/data-events";
 import { getEgyptDateTimeLocal } from "@/lib/datetime";
-import { Plus, Save, X } from "lucide-react";
+import { Plus, Save, Trash2, X } from "lucide-react";
 
 interface Row {
   id: string;
@@ -289,6 +289,8 @@ function DistributionForm() {
 
 export default function InvestorDistributionPage() {
   const { t, locale } = useI18n();
+  const confirmAction = useConfirm();
+  const { success: toastSuccess, error: toastError } = useToast();
   // The investors screen shows each investor's agreed monthly profit; this
   // report only lists distributions that were actually recorded. Both numbers
   // are right, so the screen has to say what each one is instead of leaving
@@ -341,8 +343,47 @@ export default function InvestorDistributionPage() {
             : "—",
         exportValue: (r) => r.distributions.map((d) => `${d.investor}:${d.amount}`).join(" | "),
       },
+      {
+        // A cycle that was recorded by mistake had no way out of this screen:
+        // the investor screen could delete one distribution at a time, but the
+        // report — where the mistake is seen — offered nothing. The cycle's own
+        // delete refuses once an investor has been paid out of it.
+        key: "deleteCycle",
+        header: t("ui.actions"),
+        render: (r) =>
+          r.distributions.length ? (
+            <button
+              type="button"
+              title={t("ui.deleteTheDistribution")}
+              aria-label={t("ui.deleteTheDistribution")}
+              onClick={async () => {
+                const ok = await confirmAction({
+                  title: t("ui.deleteTheProfitDistribution"),
+                  message: t("ui.areYouSureYouWant_13", { p1: moneyFormatter(r.totalProfit, locale) }),
+                  confirmLabel: t("common.delete"),
+                });
+                if (!ok) return;
+                const res = await fetch(`/api/investors/distributions/${r.id}`, { method: "DELETE" });
+                const data = await res.json().catch(() => null);
+                if (!res.ok) {
+                  toastError(data?.error || t("common.error"));
+                  return;
+                }
+                toastSuccess(t("ui.theDistributionWasDeleted"));
+                notifyDataChanged(["investors"]);
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100"
+            >
+              <Trash2 size={12} />
+              <span>{t("ui.deleteTheDistribution")}</span>
+            </button>
+          ) : (
+            "—"
+          ),
+        exportValue: () => "",
+      },
     ],
-    [t, locale],
+    [t, locale, confirmAction, toastSuccess, toastError],
   );
 
   const summary = useCallback(
