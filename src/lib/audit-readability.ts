@@ -238,6 +238,8 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   warehouseId: { ar: "المستودع", en: "Warehouse" },
   workshopBookId: { ar: "دفتر الورشة", en: "Workshop book" },
   totalGross: { ar: "إجمالي الرواتب", en: "Gross payroll" },
+  entityType: { ar: "نوع السجل", en: "Record type" },
+  netSalary: { ar: "صافي الراتب", en: "Net salary" },
 };
 
 export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
@@ -392,7 +394,7 @@ export function formatAuditValue(
 }
 
 export function fieldLabel(field: string, locale = "ar"): string {
-  const hit = FIELD_LABELS[field];
+  const hit = FIELD_LABELS[field] ?? FIELD_LABELS[field.charAt(0).toLowerCase() + field.slice(1)];
   if (hit) return hit[locale === "ar" ? "ar" : "en"];
   // camelCase → words, so an unmapped field still reads as words not code.
   const words = field.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ");
