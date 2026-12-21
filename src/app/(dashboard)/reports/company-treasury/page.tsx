@@ -103,7 +103,11 @@ export default function CompanyTreasuryReportPage() {
             {LABEL[key]}
           </button>
         ))}
-        {shared.length > 0 && <span className="ms-auto text-xs text-slate-500">الخزنة الرئيسية: {shared.map((s) => s.name).join("، ")}</span>}
+        {shared.length > 0 && (
+          <span className="ms-auto text-xs text-slate-500">
+            {shared.map((s) => (/^الخز/.test(s.name) ? s.name : `الخزنة الرئيسية: ${s.name}`)).join("، ")}
+          </span>
+        )}
       </div>
 
       {error && <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
