@@ -84,11 +84,23 @@ export function buildCustomerStatementPrintHtml(
   const companies = data.companies ?? [];
   const issuer = companies.length === 1 ? companies[0] : null;
 
+  /**
+   * A customer can run on several companies. On a consolidated statement the
+   * running balance is the total across all of them, so a line without its
+   * company is unreadable for whoever checks it later: the column appears as
+   * soon as more than one company has movements.
+   */
+  const statementCompanies = (data.parts ?? []).filter((part) => part.kind === "COMPANY");
+  const showCompanyColumn = statementCompanies.length > 1;
+  const companyNameOf = (id: string | null | undefined) =>
+    statementCompanies.find((part) => part.companyId === id)?.companyName ?? printText(lang, "ui.noCompany");
+
   const columns: PrintColumn[] = [
     { label: label("print.colIndex"), align: "center", width: "9mm", nowrap: true },
     { label: label("print.colDate"), align: "start", width: "20mm", nowrap: true },
     { label: label("print.colDocType"), align: "start", width: "26mm" },
     { label: label("print.colDocNumber"), align: "start", width: "27mm", nowrap: true },
+    ...(showCompanyColumn ? [{ label: label("print.companyLabel"), align: "start" as const, width: "28mm" }] : []),
     { label: label("print.colDetails"), align: "start" },
     { label: `${label("print.colDebit")} (${labels.egp})`, align: "end", width: "21mm" },
     { label: `${label("print.colCredit")} (${labels.egp})`, align: "end", width: "21mm" },
@@ -100,6 +112,7 @@ export function buildCustomerStatementPrintHtml(
     { text: printDate(row.date, lang), align: "start" },
     { text: typeLabel(row.type), align: "start" },
     { text: row.ref ?? "", align: "start" },
+    ...(showCompanyColumn ? [{ text: companyNameOf(row.companyId), align: "start" as const }] : []),
     { text: row.description ?? "", align: "start" },
     { text: row.debit > 0 ? printNumber(row.debit, lang) : "—", align: "end" },
     { text: row.credit > 0 ? printNumber(row.credit, lang) : "—", align: "end" },
@@ -109,7 +122,7 @@ export function buildCustomerStatementPrintHtml(
   const totalDebit = data.rows.reduce((sum, row) => sum + (Number(row.debit) || 0), 0);
   const totalCredit = data.rows.reduce((sum, row) => sum + (Number(row.credit) || 0), 0);
   const totals: PrintCell[] = [
-    { text: labels.total, align: "start", strong: true, span: 5 },
+    { text: labels.total, align: "start", strong: true, span: showCompanyColumn ? 6 : 5 },
     { text: printNumber(totalDebit, lang), align: "end", strong: true },
     { text: printNumber(totalCredit, lang), align: "end", strong: true },
     { text: printNumber(data.closingBalance, lang), align: "end", strong: true },
@@ -231,12 +244,19 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
     );
   };
 
+  // Same rule as the printed sheet: a line names its company whenever the
+  // customer runs on more than one.
+  const showCompanyColumn = companyOptions.length > 1;
+  const companyNameOf = (id: string | null | undefined) =>
+    companyOptions.find((part) => part.companyId === id)?.companyName ?? t("ui.noCompany");
+
   const exportCsv = () => {
     if (!data) return;
     const rows = data.rows.map((r) => [
       dateText(r.date),
       TYPE_AR(t)[r.type] ?? r.type,
       r.ref ?? "",
+      ...(showCompanyColumn ? [companyNameOf(r.companyId)] : []),
       r.description ?? "",
       String(r.debit),
       String(r.credit),
@@ -400,7 +420,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                   <table className="w-full min-w-[640px] text-sm">
                     <thead className="bg-gray-50">
                       <tr>
-                        {[t("ui.date"), t("ui.type"), t("ui.number"), t("ui.description"), t("ui.debit"), t("ui.credit_3"), t("ui.balance")].map((h) => (
+                        {[t("ui.date"), t("ui.type"), t("ui.number"), ...(showCompanyColumn ? [t("ui.company")] : []), t("ui.description"), t("ui.debit"), t("ui.credit_3"), t("ui.balance")].map((h) => (
                           <th key={h} className="px-3 py-2 text-start text-xs font-medium text-gray-500">{h}</th>
                         ))}
                       </tr>
@@ -411,6 +431,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                           <td className="px-3 py-2 whitespace-nowrap">{dateText(r.date)}</td>
                           <td className="px-3 py-2">{TYPE_AR(t)[r.type] ?? r.type}</td>
                           <td className="px-3 py-2" dir="ltr">{r.ref ?? "—"}</td>
+                          {showCompanyColumn && <td className="px-3 py-2 whitespace-nowrap text-xs text-gray-600">{companyNameOf(r.companyId)}</td>}
                           <td className="px-3 py-2 text-xs text-gray-600">{r.description ?? ""}</td>
                           <td className="px-3 py-2 text-blue-700">{r.debit > 0 ? money(r.debit) : "—"}</td>
                           <td className="px-3 py-2 text-green-700">{r.credit > 0 ? money(r.credit) : "—"}</td>
