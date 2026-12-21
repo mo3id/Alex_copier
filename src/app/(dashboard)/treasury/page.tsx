@@ -1718,7 +1718,7 @@ export default function TreasuryPage() {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                        {new Date(tx.transactionDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US")}
+                        {new Date(tx.transactionDate).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US")}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-slate-600">
                         {tx.treasury?.companyId === null

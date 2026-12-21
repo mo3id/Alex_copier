@@ -26,7 +26,7 @@ export default function DateRangeFilter({ from, to, onFromChange, onToChange }: 
   const { t, locale } = useI18n();
   // A bare <input type="date"> renders in the BROWSER's locale, so an Arabic
   // screen showed Month/Day/Year. `lang` is the only lever a page has.
-  const inputLang = locale === "ar" ? "ar-EG" : "en-GB";
+  const inputLang = locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB";
   return (
     <div className="flex items-center gap-1">
       <input

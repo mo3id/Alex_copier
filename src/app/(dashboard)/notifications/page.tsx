@@ -82,7 +82,7 @@ const NOTIFICATION_CATEGORIES = [
 
 function formatTimestamp(value: string, locale: string) {
   try {
-    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", {
+    return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(value));
@@ -94,7 +94,7 @@ function formatTimestamp(value: string, locale: string) {
 function relativeTime(value: string, locale: string) {
   try {
     const diffSeconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
-    const rtf = new Intl.RelativeTimeFormat(locale === "ar" ? "ar-EG" : "en", { numeric: "auto" });
+    const rtf = new Intl.RelativeTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en", { numeric: "auto" });
     const abs = Math.abs(diffSeconds);
     if (abs < 60) return rtf.format(diffSeconds, "second");
     if (abs < 3600) return rtf.format(Math.round(diffSeconds / 60), "minute");

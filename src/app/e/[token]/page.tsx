@@ -111,7 +111,7 @@ export default function EngineerStatementPage({ params }: { params: Promise<{ to
   const formatDate = useCallback(
     (value: string) => {
       const d = new Date(value);
-      return d.toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB");
+      return d.toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB");
     },
     [locale],
   );
@@ -119,13 +119,13 @@ export default function EngineerStatementPage({ params }: { params: Promise<{ to
   const formatTime = useCallback(
     (value: string) => {
       const d = new Date(value);
-      return d.toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+      return d.toLocaleTimeString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit" });
     },
     [locale],
   );
 
   const money = useCallback(
-    (n: number) => n.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB"),
+    (n: number) => n.toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB"),
     [locale],
   );
 

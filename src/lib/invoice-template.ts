@@ -144,7 +144,7 @@ function ctx(data: InvoiceData) {
   const lang: InvoiceLang = data.lang === "en" ? "en" : "ar";
   const dir: InvoiceDir = data.dir || (lang === "en" ? "ltr" : "rtl");
   const L = STR[lang];
-  const locale = lang === "en" ? "en-US" : "ar-EG";
+  const locale = lang === "en" ? "en-US" : "ar-EG-u-nu-latn";
   const theme = getTheme(data);
   const title = lang === "en" ? theme.labelEn : theme.labelAr;
   return { lang, dir, L, locale, theme, title };

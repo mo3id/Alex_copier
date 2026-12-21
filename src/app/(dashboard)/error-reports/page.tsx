@@ -379,7 +379,7 @@ export default function ErrorReportsPage() {
       {!loading && (
         <div>
           <p className="mb-1 text-xs text-slate-500">
-            {t("common.resultsCount")}: {total.toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")}
+            {t("common.resultsCount")}: {total.toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}
           </p>
           <Pagination
             currentPage={page}

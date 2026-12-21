@@ -72,7 +72,7 @@ export default function InvestorStatementModal({
 
   const dateFmt = (v: string) => {
     try {
-      return new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB");
+      return new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB");
     } catch {
       return v;
     }

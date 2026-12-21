@@ -140,7 +140,7 @@ export default function SupplierBalancesPage() {
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const dateFmt = (v: string | null | undefined) =>
-    v ? new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB") : "—";
+    v ? new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB") : "—";
 
   const canRecordPayment = canAct("suppliers", "add");
   const canEditPayment = canAct("suppliers", "edit");
@@ -199,7 +199,7 @@ export default function SupplierBalancesPage() {
     ]),
   });
 
-  const today = new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB");
+  const today = new Date().toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB");
   const statementSupplier = statementId ? suppliers.find((s) => s.id === statementId) || null : null;
 
   return (

@@ -168,7 +168,7 @@ export default function LeavesPage() {
       leave.Employee?.annualLeaveBalance ?? empFromList?.annualLeaveBalance ?? 0,
     );
     const afterBalance = currentBalance - Number(leave.daysCount || 0);
-    const dateFmt = locale === "ar" ? "ar-EG" : "en-GB";
+    const dateFmt = locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB";
     const fromStr = new Date(leave.startDate).toLocaleDateString(dateFmt);
     const toStr = new Date(leave.endDate).toLocaleDateString(dateFmt);
     const balanceLine =
@@ -431,8 +431,8 @@ export default function LeavesPage() {
                       {getLeaveTypeLabel(l.category)}
                     </td>
                     <td className="p-3 text-gray-700">
-                      <div>{t("hr.leaves.from")} <span dir="ltr">{new Date(l.startDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB")}</span></div>
-                      <div>{t("hr.leaves.to")} <span dir="ltr">{new Date(l.endDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB")}</span></div>
+                      <div>{t("hr.leaves.from")} <span dir="ltr">{new Date(l.startDate).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</span></div>
+                      <div>{t("hr.leaves.to")} <span dir="ltr">{new Date(l.endDate).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</span></div>
                     </td>
                     <td className="p-3">
                       <span className="font-extrabold text-blue-700 bg-blue-50 px-2.5 py-1 rounded whitespace-nowrap">

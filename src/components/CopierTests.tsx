@@ -165,12 +165,12 @@ export default function CopierTests({ customerId, machines = [], defaultEngineer
     if (!value) return "—";
     const d = new Date(value);
     if (Number.isNaN(d.getTime())) return "—";
-    const loc = locale === "ar" ? "ar-EG" : "en-GB";
+    const loc = locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB";
     return `${d.toLocaleDateString(loc)} ${d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}`;
   };
 
   const formatNum = (value: number | null | undefined) =>
-    value == null ? "—" : value.toLocaleString(locale === "ar" ? "ar-EG" : "en-US");
+    value == null ? "—" : value.toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US");
 
   const resetForm = () => {
     setEngineerId(defaultEngineerId ?? "");

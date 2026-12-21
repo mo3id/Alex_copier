@@ -111,7 +111,7 @@ export default function CashPositionPage() {
 
   const printDateLabel = useMemo(
     () =>
-      new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", {
+      new Date().toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
         timeZone: "Africa/Cairo",
         day: "numeric",
         month: "long",

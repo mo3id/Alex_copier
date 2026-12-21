@@ -61,7 +61,7 @@ export default function SupplierStatementModal({
   const dateFmt = (v: string) => {
     try {
       if (v.includes("/")) return v;
-      return new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB");
+      return new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB");
     } catch {
       return v;
     }

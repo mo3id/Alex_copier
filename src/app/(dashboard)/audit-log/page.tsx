@@ -121,7 +121,7 @@ export default function AuditLogPage() {
   const when = useMemo(
     () =>
       (value: string) =>
-        new Date(value).toLocaleString(isArabic ? "ar-EG" : "en-GB", {
+        new Date(value).toLocaleString(isArabic ? "ar-EG-u-nu-latn" : "en-GB", {
           dateStyle: "medium",
           timeStyle: "short",
         }),

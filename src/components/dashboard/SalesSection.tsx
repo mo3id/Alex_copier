@@ -122,7 +122,7 @@ export default function SalesSection({
               const peak = Math.max(1, ...trend.map((point) => point.revenue));
               return trend.map((point) => {
                 const monthLabel = new Date(`${point.month}-01T00:00:00Z`).toLocaleDateString(
-                  locale === "en" ? "en-GB" : "ar-EG",
+                  locale === "en" ? "en-GB" : "ar-EG-u-nu-latn",
                   { month: "short", timeZone: "UTC" },
                 );
                 return (

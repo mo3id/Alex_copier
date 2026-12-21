@@ -758,7 +758,7 @@ function EmployeesContent() {
               </div>
               <div>
                 <span className="text-xs text-gray-500 block">{t("hr.employees.detailHireDate")}</span>
-                <span className="font-bold text-gray-900">{new Date(selectedEmployee.hireDate).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB")}</span>
+                <span className="font-bold text-gray-900">{new Date(selectedEmployee.hireDate).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB")}</span>
               </div>
               <div>
                 <span className="text-xs text-gray-500 block">{t("hr.employees.detailBaseSalary")}</span>

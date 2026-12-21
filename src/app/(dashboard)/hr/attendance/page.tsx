@@ -241,7 +241,7 @@ export default function AttendancePage() {
   const formatTime = (isoStr?: string | null) => {
     if (!isoStr) return "--:--";
     const d = new Date(isoStr);
-    return d.toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit" });
   };
 
   if (loading) return <PrinterLoader label={t("hr.attendance.loading")} />;

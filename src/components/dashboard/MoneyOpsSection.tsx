@@ -127,7 +127,7 @@ export default function MoneyOpsSection({
               {labels.moneyOps.lastDistribution}:{" "}
               {investors.lastDistributionAt
                 ? new Date(investors.lastDistributionAt).toLocaleDateString(
-                    locale === "en" ? "en-GB" : "ar-EG",
+                    locale === "en" ? "en-GB" : "ar-EG-u-nu-latn",
                     { timeZone: "Africa/Cairo" },
                   )
                 : labels.moneyOps.noDistribution}

@@ -205,7 +205,7 @@ export default function CustomerBalancesPage() {
   );
 
   const dateFmt = (v: string | null | undefined) =>
-    v ? new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB") : "—";
+    v ? new Date(v).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB") : "—";
 
   const openStatement = async (customer: Customer) => {
     try {
@@ -242,7 +242,7 @@ export default function CustomerBalancesPage() {
     ]),
   });
 
-  const today = new Date().toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB");
+  const today = new Date().toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB");
 
   return (
     <>

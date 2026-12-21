@@ -350,7 +350,7 @@ const MONEY_FIELDS = new Set([
 const DATE_FIELDS = new Set(["date", "orderDate", "startDate", "endDate", "paymentDate", "hireDate", "createdAt", "updatedAt", "dueDate"]);
 
 function formatNumber(value: number, locale: string): string {
-  return new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-GB", { maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { maximumFractionDigits: 2 }).format(value);
 }
 
 export function formatAuditValue(
@@ -369,7 +369,7 @@ export function formatAuditValue(
     if (DATE_FIELDS.has(field)) {
       const parsed = new Date(value);
       if (!Number.isNaN(parsed.getTime())) {
-        return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { dateStyle: "short" }).format(parsed);
+        return new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { dateStyle: "short" }).format(parsed);
       }
     }
     // A raw row id has no meaning outside the database.

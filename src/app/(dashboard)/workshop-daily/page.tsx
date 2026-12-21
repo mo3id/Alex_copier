@@ -235,16 +235,16 @@ export default function WorkshopDailyPage() {
   // close the previous day" case.
   const leftOpenDays = openDays.filter((d) => d.id !== data?.book?.id);
 
-  const fmtMoney = (n: number) => t("ui.p1Egp", { p1: n.toLocaleString(locale === "ar" ? "ar-EG" : "en-US") });
+  const fmtMoney = (n: number) => t("ui.p1Egp", { p1: n.toLocaleString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US") });
   const fmtTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString(locale === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+    new Date(iso).toLocaleTimeString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit" });
   const fmtDate = (iso: string) => formatEgyptDateDDMMYYYY(iso);
   /**
    * The name of the day — "الاثنين". The timezone is fixed so the server and
    * the browser name the same day.
    */
   const fmtDayName = (iso: string) =>
-    new Date(iso).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB", {
+    new Date(iso).toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
       weekday: "long",
       timeZone: "Africa/Cairo",
     });

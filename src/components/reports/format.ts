@@ -4,7 +4,7 @@ const moneyFormatters = new Map<string, Intl.NumberFormat>();
 export function moneyFormatter(value: number, locale: string): string {
   let formatter = moneyFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
+    formatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
       style: "currency",
       currency: "EGP",
       maximumFractionDigits: 0,
@@ -23,7 +23,7 @@ export function treasuryMoneyFormatter(value: number, locale: string): string {
   const key = `${locale}:${hasFraction ? "2" : "0"}`;
   let formatter = treasuryMoneyFormatters.get(key);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US", {
+    formatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
       style: "currency",
       currency: "EGP",
       minimumFractionDigits: hasFraction ? 2 : 0,
@@ -39,7 +39,7 @@ const numberFormatters = new Map<string, Intl.NumberFormat>();
 export function numberFormatter(value: number, locale: string): string {
   let formatter = numberFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG" : "en-US");
+    formatter = new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US");
     numberFormatters.set(locale, formatter);
   }
   return formatter.format(value);
@@ -52,7 +52,7 @@ export function dateFormatter(iso: string | null | undefined, locale: string): s
   if (!iso) return "—";
   let formatter = dateFormatters.get(locale);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-US", {
+    formatter = new Intl.DateTimeFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-US", {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",

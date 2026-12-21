@@ -143,7 +143,7 @@ export default function Dashboard() {
     const from = new Date(data.period.from);
     const to = new Date(data.period.to);
     const format = (date: Date) =>
-      date.toLocaleDateString(locale === "en" ? "en-GB" : "ar-EG", {
+      date.toLocaleDateString(locale === "en" ? "en-GB" : "ar-EG-u-nu-latn", {
         timeZone: "Africa/Cairo",
         day: "numeric",
         month: "short",
@@ -193,7 +193,7 @@ export default function Dashboard() {
       <div className="flex items-center gap-2 flex-wrap">
         <span className="text-xs text-gray-400">
           {periodRangeLabel} · {t("dashboard.updatedAt")}:{" "}
-          {new Date(data.generatedAt).toLocaleString(locale === "en" ? "en-GB" : "ar-EG", {
+          {new Date(data.generatedAt).toLocaleString(locale === "en" ? "en-GB" : "ar-EG-u-nu-latn", {
             timeZone: "Africa/Cairo",
           })}
         </span>
