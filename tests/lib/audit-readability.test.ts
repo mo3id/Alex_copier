@@ -17,8 +17,9 @@ describe("the change log reads as Arabic sentences, not a JSON dump", () => {
     );
     expect(changes).toHaveLength(1);
     expect(changes[0].label).toBe("سعر البيع");
-    expect(changes[0].from).toBe("١٠٠ ج.م.");
-    expect(changes[0].to).toBe("١٥٠ ج.م.");
+    // Arabic words, Latin digits: the change log follows the house number style.
+    expect(changes[0].from).toBe("100 ج.م.");
+    expect(changes[0].to).toBe("150 ج.م.");
     expect(changes[0].to).toContain("ج.م.");
   });
 
