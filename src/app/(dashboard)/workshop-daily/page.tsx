@@ -654,6 +654,11 @@ export default function WorkshopDailyPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900">{t("workshopDaily.title")}</h1>
           <p className="text-sm text-gray-500">{t("workshopDaily.subtitle")}</p>
+          {/* Momen: the workshop is شركة القطاعي's, and its day is handed over to
+              that company's treasury — never to the shared group treasury. */}
+          <p className="mt-1 text-xs font-medium text-sky-700">
+            يوميات الورشة تخص شركة القطاعي — التسليم لخزنة شركة القطاعي عند إقفال اليوم.
+          </p>
         </div>
         <div className="ms-auto flex flex-wrap gap-2">
           {canManageCategories && (

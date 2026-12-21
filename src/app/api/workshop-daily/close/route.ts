@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { calcTotals, getWorkshopCompany, startOfDay } from "@/lib/workshop-daily";
+import { postTreasuryTransaction } from "@/lib/treasury";
 
 async function POST__raw(request: Request) {
   try {
@@ -74,22 +75,56 @@ async function POST__raw(request: Request) {
       );
     }
 
-    // الرصيد الافتتاحي ليوم الغد = رصيد هذا اليوم؛ يُقرأ لأجل التقارير المتراكمة بالفعل هنا
-    const closed = await prisma.workshopDailyBook.update({
-      where: { id: book.id },
-      data: {
-        status: "CLOSED",
-        closedBy: actorId,
-        closedAt: new Date(),
-        bookBalance,
-        actualBalance,
-        variance,
-        varianceType,
-        varianceNote: varianceType === "MATCH" ? null : varianceNoteRaw,
-        handoverAmount: bookBalance,
-        handoverTo,
-        handoverNote: handoverNote || null,
-      },
+    // المبلغ المسلّم لازم يظهر في خزنة فعلية: الإقفال كان بيكتب رقم التسليم على
+    // الدفتر وبس، فالفلوس تختفي من خزنة الورشة وما تدخلش أي خزينة (مقاس: 60 ج.م
+    // على دفتر 21/12 راحوا بلا سند ولا قيد). هنا الإقفال بيرحّل سند استلام في
+    // الخزينة المستلمة مربوط باليوم، والقيد بيطلع مع السند نفسه.
+    const handoverTreasuryId = typeof body.handoverTreasuryId === "string" ? body.handoverTreasuryId.trim() : "";
+    const closed = await prisma.$transaction(async (tx) => {
+      let receivingTreasuryId: string | null = null;
+      if (bookBalance > 0) {
+        const receiving = handoverTreasuryId
+          ? await tx.treasury.findUnique({ where: { id: handoverTreasuryId }, select: { id: true, companyId: true } })
+          : await tx.treasury.findFirst({
+              // The workshop belongs to شركة القطاعي, so its day is handed over
+              // to that company's treasury — not to the shared group treasury.
+              where: { companyId: company.id },
+              orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+              select: { id: true, companyId: true },
+            });
+        if (!receiving) {
+          throw new Error("HANDOVER_TREASURY_NOT_FOUND");
+        }
+        receivingTreasuryId = receiving.id;
+        await postTreasuryTransaction(tx, {
+          companyId: company.id,
+          treasuryId: receiving.id,
+          direction: "IN",
+          voucherType: "RECEIPT",
+          amount: bookBalance,
+          transactionDate: new Date(),
+          description: `تسليم خزنة الورشة — ${book.bookDate.toISOString().slice(0, 10)} — إلى ${handoverTo}`,
+          partyType: "WORKSHOP",
+          workshopBookId: book.id,
+          createdBy: actorId,
+        });
+      }
+      return tx.workshopDailyBook.update({
+        where: { id: book.id },
+        data: {
+          status: "CLOSED",
+          closedBy: actorId,
+          closedAt: new Date(),
+          bookBalance,
+          actualBalance,
+          variance,
+          varianceType,
+          varianceNote: varianceType === "MATCH" ? null : varianceNoteRaw,
+          handoverAmount: bookBalance,
+          handoverTo,
+          handoverNote: handoverNote || null,
+        },
+      });
     });
 
     return NextResponse.json({
