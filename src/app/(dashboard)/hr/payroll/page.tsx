@@ -1996,7 +1996,7 @@ export default function ComprehensivePayrollPage() {
                                   </span>
                                 )}
                                 <span className="block text-[11px] font-normal text-gray-500">
-                                  {t("ui.dateP1", { p1: new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG") })}
+                                  {t("ui.dateP1", { p1: new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG-u-nu-latn") })}
                                 </span>
                               </div>
                             </td>
@@ -2038,7 +2038,7 @@ export default function ComprehensivePayrollPage() {
                                 <div className="space-y-0.5">
                                   <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-flex items-center gap-1">
                                     <CheckCircle2 size={11} />
-                                    {t("ui.paidP1", { p1: new Date(adv.disbursedAt).toLocaleDateString("ar-EG") })}
+                                    {t("ui.paidP1", { p1: new Date(adv.disbursedAt).toLocaleDateString("ar-EG-u-nu-latn") })}
                                   </span>
                                   {activePayoutTx?.treasury?.name && (
                                     <span className="block text-[11px] text-gray-500">
@@ -3467,13 +3467,13 @@ export default function ComprehensivePayrollPage() {
                 <div>
                   <span className="text-gray-500 block">{t("ui.advanceDate")}</span>
                   <span className="font-semibold text-gray-800">
-                    {new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG")}
+                    {new Date(adv.requestDate || adv.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}
                   </span>
                 </div>
                 <div>
                   <span className="text-gray-500 block">{t("ui.paymentDate")}</span>
                   <span className="font-semibold text-gray-800">
-                    {adv.disbursedAt ? new Date(adv.disbursedAt).toLocaleDateString("ar-EG") : t("ui.notPaidYet")}
+                    {adv.disbursedAt ? new Date(adv.disbursedAt).toLocaleDateString("ar-EG-u-nu-latn") : t("ui.notPaidYet")}
                   </span>
                 </div>
                 {companyName && (
@@ -3531,7 +3531,7 @@ export default function ComprehensivePayrollPage() {
                               {t("ui.p1P2Egp_2", { p1: tx.direction === "OUT" ? "-" : "+", p2: formatNumberAr(tx.amount) })}
                             </td>
                             <td className="p-2 text-gray-600">
-                              {new Date(tx.transactionDate).toLocaleDateString("ar-EG")}
+                              {new Date(tx.transactionDate).toLocaleDateString("ar-EG-u-nu-latn")}
                             </td>
                           </tr>
                         ))}

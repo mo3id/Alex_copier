@@ -83,7 +83,7 @@ export function StatValue({ value, loading, format }: { value: number | string |
   if (loading || value === null || value === undefined) {
     return <span className="inline-block h-6 w-16 rounded bg-slate-200/70" aria-label="…" />;
   }
-  const text = typeof value === "number" ? (format ? format(value) : value.toLocaleString("ar-EG")) : value;
+  const text = typeof value === "number" ? (format ? format(value) : value.toLocaleString("en-US")) : value;
   return <>{text}</>;
 }
 

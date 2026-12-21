@@ -137,7 +137,7 @@ export function printText(lang: PrintLang, key: string, params?: Record<string, 
   return node.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] !== undefined ? String(params[name]) : match));
 }
 
-const intlLocale = (lang: PrintLang) => (lang === "en" ? "en-US" : "ar-EG");
+const intlLocale = (_lang: PrintLang) => "en-US";
 
 /** A figure in the reader's digits, with the grouping both languages use. */
 export function printNumber(value: number | string | null | undefined, lang: PrintLang, decimals = 2): string {

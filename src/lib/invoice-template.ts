@@ -163,7 +163,7 @@ function fdate(iso: string, c: ReturnType<typeof ctx>): string {
   if (isNaN(d.getTime())) return esc(iso);
   return c.lang === "en"
     ? d.toLocaleDateString("en-GB", { year: "numeric", month: "short", day: "numeric" })
-    : d.toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" });
+    : d.toLocaleDateString("ar-EG-u-nu-latn", { year: "numeric", month: "long", day: "numeric" });
 }
 
 function discountDisplay(data: InvoiceData): { label: string; amount: number } | null {

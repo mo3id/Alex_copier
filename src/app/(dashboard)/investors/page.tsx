@@ -356,7 +356,7 @@ export default function InvestorsPage() {
     if (!statementInvestorId) return;
     const confirmed = await confirmAction({
       title: t("ui.deleteAndReverseTheInvestor"),
-      message: t("ui.areYouSureYouWant_12", { p1: entry.docNumber || "", p2: entry.debit.toLocaleString("ar-EG") }),
+      message: t("ui.areYouSureYouWant_12", { p1: entry.docNumber || "", p2: entry.debit.toLocaleString("en-US") }),
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
@@ -589,7 +589,7 @@ export default function InvestorsPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const money = (n: number) => (n || 0).toLocaleString("ar-EG");
+  const money = (n: number) => (n || 0).toLocaleString("en-US");
   const inp =
     "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
@@ -616,8 +616,8 @@ export default function InvestorsPage() {
         <StatsCards
           columns={3}
           stats={[
-            { label: t("investors.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "sky" },
-            { label: t("investors.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <UserCheck size={18} />, tone: "green" },
+            { label: t("investors.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <Users size={18} />, tone: "sky" },
+            { label: t("investors.stats.active"), value: stats.active.toLocaleString("en-US"), icon: <UserCheck size={18} />, tone: "green" },
             { label: t("investors.totalInvested"), value: t("ui.p1Egp", { p1: money(stats.totalInvested) }), icon: <Wallet size={18} />, tone: "amber" },
             { label: t("investors.totalMonthlyProfit"), value: t("ui.p1Egp", { p1: money(stats.totalMonthlyProfit) }), icon: <TrendingUp size={18} />, tone: "green" },
             { label: t("ui.netProfitsDueToThe"), value: t("ui.p1Egp", { p1: money(stats.totalProfitDue) }), icon: <Receipt size={18} />, tone: "amber" },
@@ -823,7 +823,7 @@ export default function InvestorsPage() {
                 <div>
                   <span className="text-xs text-slate-500">{t("common.date")}</span>
                   <div className="text-slate-700">
-                    {new Date(viewingInvestor.createdAt).toLocaleDateString("ar-EG")}
+                    {new Date(viewingInvestor.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}
                   </div>
                 </div>
               </div>
@@ -839,7 +839,7 @@ export default function InvestorsPage() {
                     {viewingInvestor.distributions.map((d) => (
                       <div key={d.id} className="flex items-center justify-between px-3 py-2 text-xs">
                         <span>
-                          {new Date(d.cycle?.cycleDate || d.createdAt).toLocaleDateString("ar-EG")}
+                          {new Date(d.cycle?.cycleDate || d.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}
                           {d.cycle?.notes ? ` — ${d.cycle.notes}` : ""}
                         </span>
                         <span className="flex items-center gap-2">
@@ -903,7 +903,7 @@ export default function InvestorsPage() {
                           <div className="min-w-0">
                             <div className="font-medium text-slate-800 truncate">{tx.description}</div>
                             <div className="text-[11px] text-slate-500">
-                              <span dir="ltr">{tx.voucherNumber}</span> • {new Date(tx.transactionDate).toLocaleDateString("ar-EG")}
+                              <span dir="ltr">{tx.voucherNumber}</span> • {new Date(tx.transactionDate).toLocaleDateString("ar-EG-u-nu-latn")}
                               {tx.treasury?.name ? ` • ${tx.treasury.name}` : ""}
                             </div>
                           </div>
@@ -988,7 +988,7 @@ export default function InvestorsPage() {
           <GuardedDeleteDialog
         open={Boolean(deleteTarget)}
         title={t("ui.deleteTheInvestorP1", { p1: deleteTarget?.name || "" })}
-        subject={deleteTarget ? t("ui.postedTreasuryMovementsP1Totalling", { p1: deleteTarget.postedCount.toLocaleString("ar-EG"), p2: deleteTarget.postedTotal.toLocaleString("ar-EG") }) : undefined}
+        subject={deleteTarget ? t("ui.postedTreasuryMovementsP1Totalling", { p1: deleteTarget.postedCount.toLocaleString("en-US"), p2: deleteTarget.postedTotal.toLocaleString("en-US") }) : undefined}
         consequences={[
           t("ui.theInvestorWillBeRemoved"),
           t("ui.everyPostedTreasuryMovementIn"),

@@ -4,9 +4,14 @@
  * The screens had a mix of English digits (browser default) and Arabic-Indic
  * digits (ar-EG), so the same amount read differently on two pages. Everything
  * goes through here so a change of style is one edit, not a hunt.
+ *
+ * The house style is Arabic words with Latin digits (123, not ١٢٣): the words
+ * stay Arabic, every digit and separator is the one the reader's keyboard and
+ * bank statements use. `en-US` gives that grouping (1,234.56) with no Arabic-
+ * Indic substitution; the currency suffix stays Arabic.
  */
 
-const AR_LOCALE = "ar-EG";
+const AR_LOCALE = "en-US";
 
 export function formatNumberAr(
   value: number | string | null | undefined,

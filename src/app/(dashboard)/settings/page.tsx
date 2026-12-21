@@ -469,10 +469,10 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
           <StatsCards
             columns={4}
             stats={[
-              { label: t("settings.stats.totalUsers"), value: users.length.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "sky" },
-              { label: t("settings.stats.activeUsers"), value: users.filter((u) => u.isActive).length.toLocaleString("ar-EG"), icon: <UserCheck size={18} />, tone: "green" },
-              { label: t("settings.stats.engineers"), value: users.filter((u) => u.role === "ENGINEER").length.toLocaleString("ar-EG"), icon: <Wrench size={18} />, tone: "amber" },
-              { label: t("settings.stats.inactiveUsers"), value: users.filter((u) => !u.isActive).length.toLocaleString("ar-EG"), icon: <UserX size={18} />, tone: "rose" },
+              { label: t("settings.stats.totalUsers"), value: users.length.toLocaleString("en-US"), icon: <Users size={18} />, tone: "sky" },
+              { label: t("settings.stats.activeUsers"), value: users.filter((u) => u.isActive).length.toLocaleString("en-US"), icon: <UserCheck size={18} />, tone: "green" },
+              { label: t("settings.stats.engineers"), value: users.filter((u) => u.role === "ENGINEER").length.toLocaleString("en-US"), icon: <Wrench size={18} />, tone: "amber" },
+              { label: t("settings.stats.inactiveUsers"), value: users.filter((u) => !u.isActive).length.toLocaleString("en-US"), icon: <UserX size={18} />, tone: "rose" },
             ]}
           />
         </div>

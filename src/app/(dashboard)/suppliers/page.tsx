@@ -374,10 +374,10 @@ export default function SuppliersPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("suppliers.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Truck size={18} />, tone: "sky" },
-          { label: t("suppliers.stats.active"), value: stats.active.toLocaleString("ar-EG"), icon: <Users size={18} />, tone: "green" },
-          { label: t("suppliers.balanceDue"), value: t("ui.p1Egp", { p1: stats.totalBalance.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: "amber" },
-          { label: t("suppliers.stats.companies"), value: stats.companiesCount.toLocaleString("ar-EG"), icon: <Building2 size={18} />, tone: "purple" },
+          { label: t("suppliers.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <Truck size={18} />, tone: "sky" },
+          { label: t("suppliers.stats.active"), value: stats.active.toLocaleString("en-US"), icon: <Users size={18} />, tone: "green" },
+          { label: t("suppliers.balanceDue"), value: t("ui.p1Egp", { p1: stats.totalBalance.toLocaleString("en-US") }), icon: <Wallet size={18} />, tone: "amber" },
+          { label: t("suppliers.stats.companies"), value: stats.companiesCount.toLocaleString("en-US"), icon: <Building2 size={18} />, tone: "purple" },
         ]}
       />
 
@@ -442,7 +442,7 @@ export default function SuppliersPage() {
           const dateFmt = (v: string) => {
             try {
               if (v.includes("/")) return v;
-              return new Date(v).toLocaleDateString("ar-EG");
+              return new Date(v).toLocaleDateString("ar-EG-u-nu-latn");
             } catch {
               return v;
             }
@@ -482,7 +482,7 @@ export default function SuppliersPage() {
                   </button>
                   <div className="rounded-lg bg-amber-100 border border-amber-300 px-3 py-1.5 text-end">
                     <span className="block text-[10px] font-bold text-amber-800">{t("ui.netBalanceDueCredit")}</span>
-                    <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: st.balance.toLocaleString("ar-EG") })}</span>
+                    <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: st.balance.toLocaleString("en-US") })}</span>
                   </div>
                 </div>
               </div>
@@ -557,20 +557,20 @@ export default function SuppliersPage() {
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-2.5">
                       <span className="block text-[11px] font-semibold text-blue-700">{t("ui.totalInvoicesCredit")}</span>
-                      <span className="text-base font-black text-blue-900">{t("ui.p1Egp_2", { p1: st.totalPurchases.toLocaleString("ar-EG") })}</span>
+                      <span className="text-base font-black text-blue-900">{t("ui.p1Egp_2", { p1: st.totalPurchases.toLocaleString("en-US") })}</span>
                     </div>
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5">
                       <span className="block text-[11px] font-semibold text-emerald-700">{t("ui.paidInCashAndPayments")}</span>
-                      <span className="text-base font-black text-emerald-900">{t("ui.p1Egp_2", { p1: st.totalPaid.toLocaleString("ar-EG") })}</span>
+                      <span className="text-base font-black text-emerald-900">{t("ui.p1Egp_2", { p1: st.totalPaid.toLocaleString("en-US") })}</span>
                     </div>
                     <div className="rounded-lg border border-amber-300 bg-amber-50 p-2.5">
                       <span className="block text-[11px] font-semibold text-amber-700">{t("ui.netDueCredit")}</span>
-                      <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: st.balance.toLocaleString("ar-EG") })}</span>
+                      <span className="text-base font-black text-amber-900">{t("ui.p1Egp_2", { p1: st.balance.toLocaleString("en-US") })}</span>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
                       <span className="block text-[11px] font-semibold text-slate-500">{t("ui.lastCashPayment")}</span>
                       <span className="text-sm font-bold text-slate-800">
-                        {st.lastPaymentAmount ? t("ui.p1Egp", { p1: st.lastPaymentAmount.toLocaleString("ar-EG") }) : "—"}
+                        {st.lastPaymentAmount ? t("ui.p1Egp", { p1: st.lastPaymentAmount.toLocaleString("en-US") }) : "—"}
                       </span>
                       <span className="block text-[10px] text-slate-500">{st.lastPaymentDate || ""}</span>
                     </div>
@@ -603,13 +603,13 @@ export default function SuppliersPage() {
                             </td>
                             <td className="px-3 py-2 text-slate-700 max-w-xs">{e.label}</td>
                             <td className="whitespace-nowrap px-3 py-2 text-end font-bold text-emerald-700">
-                              {e.debit > 0 ? t("ui.p1Egp", { p1: e.debit.toLocaleString("ar-EG") }) : "—"}
+                              {e.debit > 0 ? t("ui.p1Egp", { p1: e.debit.toLocaleString("en-US") }) : "—"}
                             </td>
                             <td className="whitespace-nowrap px-3 py-2 text-end font-bold text-blue-700">
-                              {e.credit > 0 ? t("ui.p1Egp", { p1: e.credit.toLocaleString("ar-EG") }) : "—"}
+                              {e.credit > 0 ? t("ui.p1Egp", { p1: e.credit.toLocaleString("en-US") }) : "—"}
                             </td>
                             <td className="whitespace-nowrap px-3 py-2 text-end font-black text-amber-800">
-                              {t("ui.p1Egp_2", { p1: e.runningBalance.toLocaleString("ar-EG") })}
+                              {t("ui.p1Egp_2", { p1: e.runningBalance.toLocaleString("en-US") })}
                             </td>
                           </tr>
                         ))}
@@ -631,13 +631,13 @@ export default function SuppliersPage() {
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                            {t("ui.totalP1Egp", { p1: inv.total.toLocaleString("ar-EG") })}
+                            {t("ui.totalP1Egp", { p1: inv.total.toLocaleString("en-US") })}
                           </span>
                           <span className="rounded bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">
-                            {t("ui.paidP1Egp_3", { p1: inv.cashPaid.toLocaleString("ar-EG") })}
+                            {t("ui.paidP1Egp_3", { p1: inv.cashPaid.toLocaleString("en-US") })}
                           </span>
                           <span className="rounded bg-amber-100 px-2 py-0.5 font-black text-amber-900">
-                            {t("ui.creditP1Egp", { p1: inv.remainingDue.toLocaleString("ar-EG") })}
+                            {t("ui.creditP1Egp", { p1: inv.remainingDue.toLocaleString("en-US") })}
                           </span>
                         </div>
                       </div>
@@ -660,8 +660,8 @@ export default function SuppliersPage() {
                                 <td className="py-1.5 px-2 font-mono text-gray-600">{item.code}</td>
                                 <td className="py-1.5 px-2 font-bold text-slate-800">{item.name}</td>
                                 <td className="py-1.5 px-2 text-center font-semibold">{item.quantity}</td>
-                                <td className="py-1.5 px-2 text-end text-slate-600">{t("ui.p1Egp_2", { p1: item.unitPrice.toLocaleString("ar-EG") })}</td>
-                                <td className="py-1.5 px-2 text-end font-bold text-slate-900">{t("ui.p1Egp_2", { p1: item.total.toLocaleString("ar-EG") })}</td>
+                                <td className="py-1.5 px-2 text-end text-slate-600">{t("ui.p1Egp_2", { p1: item.unitPrice.toLocaleString("en-US") })}</td>
+                                <td className="py-1.5 px-2 text-end font-bold text-slate-900">{t("ui.p1Egp_2", { p1: item.total.toLocaleString("en-US") })}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -804,7 +804,7 @@ export default function SuppliersPage() {
                       <span className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-bold ${
                         (supplier.balance || 0) > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"
                       }`}>
-                        {t("ui.p1Egp_2", { p1: (supplier.balance || 0).toLocaleString("ar-EG") })}
+                        {t("ui.p1Egp_2", { p1: (supplier.balance || 0).toLocaleString("en-US") })}
                       </span>
                     </td>
                     <td className="px-4 py-3">

@@ -281,7 +281,7 @@ async function DELETE__raw(
       const postedTotal = postedMovements.reduce((sum, row) => sum + Number(row.amount || 0), 0);
       return NextResponse.json(
         {
-          error: `المستثمر "${existing.name}" عليه ${postedMovements.length} حركة خزينة مرحّلة بإجمالي ${postedTotal.toLocaleString("ar-EG")} ج.م. الحذف هيعكس الحركات كلها ويسيب سند عكسي لكل واحدة. اكتب سبب الحذف الأول.`,
+          error: `المستثمر "${existing.name}" عليه ${postedMovements.length} حركة خزينة مرحّلة بإجمالي ${postedTotal.toLocaleString("en-US")} ج.م. الحذف هيعكس الحركات كلها ويسيب سند عكسي لكل واحدة. اكتب سبب الحذف الأول.`,
           code: "DELETE_REASON_REQUIRED",
           postedCount: postedMovements.length,
           postedTotal,

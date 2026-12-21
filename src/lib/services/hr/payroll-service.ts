@@ -492,7 +492,7 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
         throw new Error(`الموظف (${label}) حالته غير نشط (${targetEmp.status}) — لم يتم إنشاء كشف`);
       }
       if (targetEmp.hireDate && new Date(targetEmp.hireDate) > periodEnd) {
-        const hireStr = new Date(targetEmp.hireDate).toLocaleDateString("ar-EG");
+        const hireStr = new Date(targetEmp.hireDate).toLocaleDateString("ar-EG-u-nu-latn");
         throw new Error(`الموظف (${label}) متعيّن في ${hireStr} بعد فترة هذا الشهر — لم يتم إنشاء كشف`);
       }
       throw new Error(`الموظف (${label}) غير مستحق لكشف هذا الشهر (قد يكون مصروفاً أو بدون بنود مستحقة) — لم يتم إنشاء كشف`);

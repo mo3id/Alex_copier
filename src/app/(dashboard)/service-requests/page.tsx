@@ -410,10 +410,10 @@ export default function ServiceRequestsPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("serviceRequests.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <ClipboardList size={18} />, tone: "sky" },
-          { label: t("serviceRequests.stats.open"), value: stats.open.toLocaleString("ar-EG"), icon: <ClipboardList size={18} />, tone: "blue" },
-          { label: t("serviceRequests.stats.urgent"), value: stats.urgent.toLocaleString("ar-EG"), icon: <TriangleAlert size={18} />, tone: "red" },
-          { label: t("serviceRequests.stats.resolved"), value: stats.resolved.toLocaleString("ar-EG"), icon: <CheckCircle2 size={18} />, tone: "green" },
+          { label: t("serviceRequests.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <ClipboardList size={18} />, tone: "sky" },
+          { label: t("serviceRequests.stats.open"), value: stats.open.toLocaleString("en-US"), icon: <ClipboardList size={18} />, tone: "blue" },
+          { label: t("serviceRequests.stats.urgent"), value: stats.urgent.toLocaleString("en-US"), icon: <TriangleAlert size={18} />, tone: "red" },
+          { label: t("serviceRequests.stats.resolved"), value: stats.resolved.toLocaleString("en-US"), icon: <CheckCircle2 size={18} />, tone: "green" },
         ]}
       />
 

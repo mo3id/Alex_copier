@@ -1354,7 +1354,7 @@ export default function TreasuryPage() {
     const rows = [
       [t("common.company"), tx.company?.nameAr || tx.company?.name || ""],
       [t("navigation.treasury"), tx.treasury?.name || ""],
-      [t("common.date"), new Date(tx.transactionDate).toLocaleDateString("ar-EG", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" })],
+      [t("common.date"), new Date(tx.transactionDate).toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "long", year: "numeric" })],
       [t("treasury.party"), partyDisplayName(tx)],
       [t("treasury.amount"), moneyFormatter(tx.amount, locale)],
       [t("treasury.description"), tx.description || ""],
@@ -2825,7 +2825,7 @@ export default function TreasuryPage() {
                 {editAudits.length === 0 ? <div className="text-xs text-slate-500">{t("ui.noPreviousEdits")}</div> : (
                   <div className="space-y-2 max-h-48 overflow-auto">{editAudits.map((a) => (
                     <div key={a.id} className="rounded-lg bg-slate-50 p-2 text-xs">
-                      <div className="font-semibold">{a.action} - {new Date(a.createdAt).toLocaleString("ar-EG")}</div>
+                      <div className="font-semibold">{a.action} - {new Date(a.createdAt).toLocaleString("en-US")}</div>
                       <div>{t("ui.byP1P2", { p1: a.actorName || a.actorId, p2: a.reason ? t("ui.reason") + a.reason : "" })}</div>
                       <div className="text-slate-500 break-all">{t("ui.beforeP1", { p1: JSON.stringify(a.oldValues || {}) })}</div>
                       <div className="text-slate-500 break-all">{t("ui.afterP1", { p1: JSON.stringify(a.newValues || {}) })}</div>

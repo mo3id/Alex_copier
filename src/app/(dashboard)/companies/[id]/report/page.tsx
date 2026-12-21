@@ -272,7 +272,7 @@ interface ReportData {
   }>;
 }
 
-const moneyFormatter = new Intl.NumberFormat("ar-EG", {
+const moneyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "EGP",
   maximumFractionDigits: 0,
@@ -1299,7 +1299,7 @@ function HrSection({ report, t }: { report: ReportData; t: (key: string) => stri
             <p className="text-xs font-medium text-gray-500">{card.label}</p>
             <p className={`mt-1 text-xl font-bold ${card.tone}`}>
               {card.label === t("reports.hr.headcount")
-                ? card.value.toLocaleString("ar-EG")
+                ? card.value.toLocaleString("en-US")
                 : moneyFormatter.format(card.value)}
             </p>
           </div>

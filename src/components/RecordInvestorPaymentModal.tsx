@@ -124,7 +124,7 @@ export default function RecordInvestorPaymentModal({
     if (newBalance < 0) {
       const proceed = await confirmAction({
         title: t("ui.continueAsADownPayment"),
-        message: t("ui.theAmountEnteredP1Egp", { p1: numAmount.toLocaleString("ar-EG"), p2: Math.max(0, balanceBeforeThisPayment).toLocaleString("ar-EG"), p3: Math.abs(newBalance).toLocaleString("ar-EG") }),
+        message: t("ui.theAmountEnteredP1Egp", { p1: numAmount.toLocaleString("en-US"), p2: Math.max(0, balanceBeforeThisPayment).toLocaleString("en-US"), p3: Math.abs(newBalance).toLocaleString("en-US") }),
         confirmLabel: t("ui.continueAsADownPayment"),
       });
       if (!proceed) {
@@ -221,7 +221,7 @@ export default function RecordInvestorPaymentModal({
       toastSuccess(
         payment
           ? t("ui.theInvestorPaymentWasUpdated")
-          : t("ui.aProfitPaymentOfP1", { p1: numAmount.toLocaleString("ar-EG"), p2: investor.name }),
+          : t("ui.aProfitPaymentOfP1", { p1: numAmount.toLocaleString("en-US"), p2: investor.name }),
       );
       notifyDataChanged(["investors", "treasury"]);
       await Promise.resolve(onSuccess());
@@ -239,7 +239,7 @@ export default function RecordInvestorPaymentModal({
     if (!payment || saving || deleting) return;
     const confirmed = await confirmAction({
       title: t("ui.deleteAndReverseTheInvestor"),
-      message: t("ui.areYouSureYouWant_15", { p1: payment.docNumber || "", p2: payment.amount.toLocaleString("ar-EG") }),
+      message: t("ui.areYouSureYouWant_15", { p1: payment.docNumber || "", p2: payment.amount.toLocaleString("en-US") }),
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
@@ -290,7 +290,7 @@ export default function RecordInvestorPaymentModal({
                 className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-amber-800 border border-amber-300 shadow-2xs hover:bg-amber-100"
               >
                 <Sparkles size={12} className="text-amber-600" />
-                {t("ui.fillInTheRemainingP1", { p1: currentBalance.toLocaleString("ar-EG") })}
+                {t("ui.fillInTheRemainingP1", { p1: currentBalance.toLocaleString("en-US") })}
               </button>
             )}
           </div>
@@ -299,34 +299,34 @@ export default function RecordInvestorPaymentModal({
             <div className="rounded-lg bg-white p-2 border border-amber-100">
               <span className="block text-[11px] text-gray-500">{t("ui.theCurrentProfitDue")}</span>
               <span className="text-sm font-black text-amber-900">
-                {t("ui.p1Egp_2", { p1: currentBalance.toLocaleString("ar-EG") })}
+                {t("ui.p1Egp_2", { p1: currentBalance.toLocaleString("en-US") })}
               </span>
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100">
               <span className="block text-[11px] text-gray-500">{t("ui.theAmountEnteredForPayment")}</span>
               <span className="text-sm font-bold text-emerald-700">
-                {Number.isFinite(numAmount) && numAmount > 0 ? t("ui.p1Egp", { p1: numAmount.toLocaleString("ar-EG") }) : "—"}
+                {Number.isFinite(numAmount) && numAmount > 0 ? t("ui.p1Egp", { p1: numAmount.toLocaleString("en-US") }) : "—"}
               </span>
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100 col-span-2 sm:col-span-1">
               <span className="block text-[11px] text-gray-500">{newBalance < 0 ? t("ui.aDownPaymentAfterThe") : t("ui.remainingAfterThePayment")}</span>
               <span className={`text-sm font-black ${newBalance < 0 ? "text-sky-700" : newBalance === 0 ? "text-emerald-700" : "text-amber-900"}`}>
-                {t("ui.p1Egp_2", { p1: Math.abs(newBalance).toLocaleString("ar-EG") })}
+                {t("ui.p1Egp_2", { p1: Math.abs(newBalance).toLocaleString("en-US") })}
               </span>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-3 text-[11px] text-slate-600 pt-0.5">
-            <span>{t("ui.totalProfits_2")} <b>{t("ui.p1Egp_2", { p1: totalProfits.toLocaleString("ar-EG") })}</b></span>
-            <span>{t("ui.totalPaid_2")} <b>{t("ui.p1Egp_2", { p1: totalPaid.toLocaleString("ar-EG") })}</b></span>
-            <span>{t("ui.monthlyProfit_2")} <b>{t("ui.p1Egp_2", { p1: (investor.monthlyProfit || 0).toLocaleString("ar-EG") })}</b></span>
+            <span>{t("ui.totalProfits_2")} <b>{t("ui.p1Egp_2", { p1: totalProfits.toLocaleString("en-US") })}</b></span>
+            <span>{t("ui.totalPaid_2")} <b>{t("ui.p1Egp_2", { p1: totalPaid.toLocaleString("en-US") })}</b></span>
+            <span>{t("ui.monthlyProfit_2")} <b>{t("ui.p1Egp_2", { p1: (investor.monthlyProfit || 0).toLocaleString("en-US") })}</b></span>
           </div>
 
           {newBalance < 0 && (
             <p className="text-[11px] text-sky-800 font-medium">
-              {t("ui.noteTheAmountIsMore", { p1: Math.abs(newBalance).toLocaleString("ar-EG") })}
+              {t("ui.noteTheAmountIsMore", { p1: Math.abs(newBalance).toLocaleString("en-US") })}
             </p>
           )}
         </div>
@@ -350,7 +350,7 @@ export default function RecordInvestorPaymentModal({
               <option value="">{t("ui.theCompanySDefaultTreasury")}</option>
               {matchingTreasuries.map((tr) => (
                 <option key={tr.id} value={tr.id}>
-                  {t("ui.p1P2Egp", { p1: treasuryOptionLabel(tr), p2: tr.currentBalance.toLocaleString("ar-EG") })}
+                  {t("ui.p1P2Egp", { p1: treasuryOptionLabel(tr), p2: tr.currentBalance.toLocaleString("en-US") })}
                 </option>
               ))}
             </select>

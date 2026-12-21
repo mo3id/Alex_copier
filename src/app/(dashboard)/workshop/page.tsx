@@ -554,10 +554,10 @@ export default function WorkshopPage() {
           <StatsCards
             columns={4}
             stats={[
-              { label: t("workshop.movements.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <ClipboardList size={18} />, tone: "sky" },
-              { label: t("workshop.movements.stats.sales"), value: stats.sales.toLocaleString("ar-EG"), icon: <CircleCheckBig size={18} />, tone: "green" },
-              { label: t("workshop.movements.stats.replacements"), value: stats.replacements.toLocaleString("ar-EG"), icon: <Wrench size={18} />, tone: "orange" },
-              { label: t("workshop.movements.stats.returns"), value: stats.returns.toLocaleString("ar-EG"), icon: <SearchCheck size={18} />, tone: "amber" },
+              { label: t("workshop.movements.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <ClipboardList size={18} />, tone: "sky" },
+              { label: t("workshop.movements.stats.sales"), value: stats.sales.toLocaleString("en-US"), icon: <CircleCheckBig size={18} />, tone: "green" },
+              { label: t("workshop.movements.stats.replacements"), value: stats.replacements.toLocaleString("en-US"), icon: <Wrench size={18} />, tone: "orange" },
+              { label: t("workshop.movements.stats.returns"), value: stats.returns.toLocaleString("en-US"), icon: <SearchCheck size={18} />, tone: "amber" },
             ]}
           />
 
@@ -871,10 +871,10 @@ export default function WorkshopPage() {
           <StatsCards
             columns={4}
             stats={[
-              { label: t("workshop.stats.total"), value: machineStats.total.toLocaleString("ar-EG"), icon: <Hammer size={18} />, tone: "sky" },
-              { label: t("workshop.stats.inspecting"), value: machineStats.inspecting.toLocaleString("ar-EG"), icon: <SearchCheck size={18} />, tone: "amber" },
-              { label: t("workshop.stats.maintaining"), value: machineStats.maintaining.toLocaleString("ar-EG"), icon: <Wrench size={18} />, tone: "orange" },
-              { label: t("workshop.stats.ready"), value: machineStats.ready.toLocaleString("ar-EG"), icon: <CircleCheckBig size={18} />, tone: "green" },
+              { label: t("workshop.stats.total"), value: machineStats.total.toLocaleString("en-US"), icon: <Hammer size={18} />, tone: "sky" },
+              { label: t("workshop.stats.inspecting"), value: machineStats.inspecting.toLocaleString("en-US"), icon: <SearchCheck size={18} />, tone: "amber" },
+              { label: t("workshop.stats.maintaining"), value: machineStats.maintaining.toLocaleString("en-US"), icon: <Wrench size={18} />, tone: "orange" },
+              { label: t("workshop.stats.ready"), value: machineStats.ready.toLocaleString("en-US"), icon: <CircleCheckBig size={18} />, tone: "green" },
             ]}
           />
 

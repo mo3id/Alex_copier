@@ -409,10 +409,10 @@ export default function SettlementsPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("settlements.stats.total"), value: loading ? "…" : stats.total.toLocaleString("ar-EG"), icon: <CheckCircle2 size={18} />, tone: "sky" },
-          { label: t("settlements.stats.netAmount"), value: loading ? "…" : t("ui.p1Egp", { p1: stats.netAmount.toLocaleString("ar-EG") }), icon: <Wallet size={18} />, tone: stats.netAmount >= 0 ? "emerald" : "rose" },
-          { label: t("settlements.stats.pending"), value: loading ? "…" : stats.pending.toLocaleString("ar-EG"), icon: <Clock3 size={18} />, tone: "amber" },
-          { label: t("settlements.stats.collected"), value: loading ? "…" : t("ui.p1Egp", { p1: stats.collected.toLocaleString("ar-EG") }), icon: <BadgeCheck size={18} />, tone: "green" },
+          { label: t("settlements.stats.total"), value: loading ? "…" : stats.total.toLocaleString("en-US"), icon: <CheckCircle2 size={18} />, tone: "sky" },
+          { label: t("settlements.stats.netAmount"), value: loading ? "…" : t("ui.p1Egp", { p1: stats.netAmount.toLocaleString("en-US") }), icon: <Wallet size={18} />, tone: stats.netAmount >= 0 ? "emerald" : "rose" },
+          { label: t("settlements.stats.pending"), value: loading ? "…" : stats.pending.toLocaleString("en-US"), icon: <Clock3 size={18} />, tone: "amber" },
+          { label: t("settlements.stats.collected"), value: loading ? "…" : t("ui.p1Egp", { p1: stats.collected.toLocaleString("en-US") }), icon: <BadgeCheck size={18} />, tone: "green" },
         ]}
       />
 
@@ -469,8 +469,8 @@ export default function SettlementsPage() {
               return (
                 <div className={`rounded-lg border px-3 py-2 text-xs font-semibold md:col-span-2 ${debt > 0 ? "border-amber-200 bg-amber-50 text-amber-700" : "border-green-200 bg-green-50 text-green-700"}`}>
                   {debt > 0
-                    ? t("ui.p1P2Egp_6", { p1: t("settlements.debtPreview"), p2: debt.toLocaleString("ar-EG") })
-                    : t("ui.p1P2Egp_6", { p1: t("customers.underAccount"), p2: Math.abs(debt).toLocaleString("ar-EG") })}
+                    ? t("ui.p1P2Egp_6", { p1: t("settlements.debtPreview"), p2: debt.toLocaleString("en-US") })
+                    : t("ui.p1P2Egp_6", { p1: t("customers.underAccount"), p2: Math.abs(debt).toLocaleString("en-US") })}
                   {isAddition && (
                     <span className="mt-0.5 block text-xs font-normal text-gray-500">{t("settlements.creditHint")}</span>
                   )}
@@ -500,7 +500,7 @@ export default function SettlementsPage() {
                 .map((tr) => (
                   <option key={tr.id} value={tr.id}>
                     {tr.name}
-                    {typeof tr.currentBalance === "number" ? ` (${tr.currentBalance.toLocaleString("ar-EG")} ج.م)` : ""}
+                    {typeof tr.currentBalance === "number" ? ` (${tr.currentBalance.toLocaleString("en-US")} ج.م)` : ""}
                   </option>
                 ))}
             </select>

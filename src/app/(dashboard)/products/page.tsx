@@ -384,10 +384,10 @@ export default function ProductsPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("products.stats.total"), value: stats.total.toLocaleString("ar-EG"), icon: <Package size={18} />, tone: "sky" },
-          { label: t("products.stats.machines"), value: stats.machines.toLocaleString("ar-EG"), icon: <Printer size={18} />, tone: "blue" },
-          { label: t("products.stats.spareParts"), value: stats.spareParts.toLocaleString("ar-EG"), icon: <Wrench size={18} />, tone: "orange" },
-          { label: t("products.stats.stockQty"), value: stats.stockQty.toLocaleString("ar-EG"), icon: <Package size={18} />, tone: "green" },
+          { label: t("products.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <Package size={18} />, tone: "sky" },
+          { label: t("products.stats.machines"), value: stats.machines.toLocaleString("en-US"), icon: <Printer size={18} />, tone: "blue" },
+          { label: t("products.stats.spareParts"), value: stats.spareParts.toLocaleString("en-US"), icon: <Wrench size={18} />, tone: "orange" },
+          { label: t("products.stats.stockQty"), value: stats.stockQty.toLocaleString("en-US"), icon: <Package size={18} />, tone: "green" },
         ]}
       />
 

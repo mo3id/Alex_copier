@@ -214,7 +214,7 @@ async function POST__raw(
     if (overage > 0.005 && body.confirmAdvance !== true) {
       return NextResponse.json(
         {
-          error: `المبلغ (${paymentAmount.toLocaleString("ar-EG")} ج.م) أكبر من المستحق للمستثمر (${dueBalance.toLocaleString("ar-EG")} ج.م). الفرق ${overage.toLocaleString("ar-EG")} ج.م هيتحسب دفعة مقدمة — أكّد المتابعة كدفعة مقدمة.`,
+          error: `المبلغ (${paymentAmount.toLocaleString("en-US")} ج.م) أكبر من المستحق للمستثمر (${dueBalance.toLocaleString("en-US")} ج.م). الفرق ${overage.toLocaleString("en-US")} ج.م هيتحسب دفعة مقدمة — أكّد المتابعة كدفعة مقدمة.`,
           code: "ADVANCE_CONFIRMATION_REQUIRED",
           dueBalance,
           overage,

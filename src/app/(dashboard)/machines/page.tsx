@@ -474,12 +474,12 @@ export default function MachinesPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("machines.stats.total"), value: loadError ? "—" : stats.total.toLocaleString("ar-EG"), icon: <Printer size={18} />, tone: "sky" },
-          { label: t("machines.stats.sold"), value: loadError ? "—" : stats.sold.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "green" },
-          { label: t("machines.stats.rented"), value: loadError ? "—" : stats.rented.toLocaleString("ar-EG"), icon: <BadgeCheck size={18} />, tone: "sky" },
-          { label: t("machines.stats.inWarehouse"), value: loadError ? "—" : stats.inWarehouse.toLocaleString("ar-EG"), icon: <Boxes size={18} />, tone: "slate" },
-          { label: t("machines.stats.underMaintenance"), value: loadError ? "—" : stats.underMaintenance.toLocaleString("ar-EG"), icon: <Hammer size={18} />, tone: "amber" },
-          { label: t("machines.stats.scrapped"), value: loadError ? "—" : stats.scrapped.toLocaleString("ar-EG"), icon: <Hammer size={18} />, tone: "rose" },
+          { label: t("machines.stats.total"), value: loadError ? "—" : stats.total.toLocaleString("en-US"), icon: <Printer size={18} />, tone: "sky" },
+          { label: t("machines.stats.sold"), value: loadError ? "—" : stats.sold.toLocaleString("en-US"), icon: <BadgeCheck size={18} />, tone: "green" },
+          { label: t("machines.stats.rented"), value: loadError ? "—" : stats.rented.toLocaleString("en-US"), icon: <BadgeCheck size={18} />, tone: "sky" },
+          { label: t("machines.stats.inWarehouse"), value: loadError ? "—" : stats.inWarehouse.toLocaleString("en-US"), icon: <Boxes size={18} />, tone: "slate" },
+          { label: t("machines.stats.underMaintenance"), value: loadError ? "—" : stats.underMaintenance.toLocaleString("en-US"), icon: <Hammer size={18} />, tone: "amber" },
+          { label: t("machines.stats.scrapped"), value: loadError ? "—" : stats.scrapped.toLocaleString("en-US"), icon: <Hammer size={18} />, tone: "rose" },
         ]}
       />
 

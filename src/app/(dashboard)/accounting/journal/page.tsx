@@ -122,7 +122,7 @@ export default function JournalPage() {
                   <span className="mx-2 text-slate-400">·</span>
                   <span className="text-sm text-slate-700">{entry.description}</span>
                 </div>
-                <span className="text-xs text-slate-500">{new Date(entry.date).toLocaleDateString("ar-EG")}</span>
+                <span className="text-xs text-slate-500">{new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn")}</span>
               </div>
               <table className="w-full mt-2 text-sm">
                 <thead>

@@ -250,7 +250,9 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(blocked.status).toBe(409);
     const blockedBody = await blocked.json();
     expect(blockedBody.code).toBe("INSUFFICIENT_TREASURY_BALANCE_CONFIRM_REQUIRED");
-    expect(blockedBody.error).toContain("١٥٬٠٠٠");
+    // Digits are Latin by house style (Arabic words, 123), so the message says
+    // 15,000 even though it is written in Arabic.
+    expect(blockedBody.error).toContain("15,000");
     expect(treasuryOut()).toHaveLength(0);
 
     const res = await POST(req("http://x/api/purchases", "POST", {

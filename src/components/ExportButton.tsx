@@ -57,7 +57,7 @@ export default function ExportButton({ filename, getExport, disabled, columnType
       });
       toast.success(
         locale === "ar"
-          ? `تم تصدير ${payload.rows.length.toLocaleString("ar-EG")} صف إلى الملف`
+          ? `تم تصدير ${payload.rows.length.toLocaleString("en-US")} صف إلى الملف`
           : `Exported ${payload.rows.length.toLocaleString("en-US")} rows`,
       );
     } catch {

@@ -108,10 +108,10 @@ async function GET__raw(request: Request) {
 
       // Show every item the customer handed over on the printed invoice.
       const tradeInLines = order.tradeInItems.map((line) =>
-        `${line.product?.name || "صنف مستبدل"} × ${line.quantity} — ${(line.quantity * line.unitValue).toLocaleString("ar-EG")} ج.م`
+        `${line.product?.name || "صنف مستبدل"} × ${line.quantity} — ${(line.quantity * line.unitValue).toLocaleString("en-US")} ج.م`
       );
       for (const legacy of order.items.filter((it) => it.tradeInProduct)) {
-        tradeInLines.push(`${legacy.tradeInProduct!.name} × 1 — ${Number(legacy.tradeInValue || 0).toLocaleString("ar-EG")} ج.م`);
+        tradeInLines.push(`${legacy.tradeInProduct!.name} × 1 — ${Number(legacy.tradeInValue || 0).toLocaleString("en-US")} ج.م`);
       }
 
       // T1/T2/T3: payment split, customer account, source warehouse
@@ -318,9 +318,9 @@ async function GET__raw(request: Request) {
         extraFields: [
           { label: "رقم العقد", value: contract.contractNumber },
           { label: "الفترة", value: CYCLE_LABELS[contract.billingCycle] || contract.billingCycle },
-          { label: "تاريخ البداية", value: new Date(contract.startDate).toLocaleDateString("ar-EG") },
-          { label: "تاريخ النهاية", value: new Date(contract.endDate).toLocaleDateString("ar-EG") },
-          { label: "المبلغ المدفوع", value: `${contract.amountPaid.toLocaleString("ar-EG")} ج.م` },
+          { label: "تاريخ البداية", value: new Date(contract.startDate).toLocaleDateString("ar-EG-u-nu-latn") },
+          { label: "تاريخ النهاية", value: new Date(contract.endDate).toLocaleDateString("ar-EG-u-nu-latn") },
+          { label: "المبلغ المدفوع", value: `${contract.amountPaid.toLocaleString("en-US")} ج.م` },
           ...(machineNames ? [{ label: "الأجهزة", value: machineNames }] : []),
         ],
         notes: contract.notes || undefined,
