@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     company: { findUnique: vi.fn() },
     investor: { create: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+    treasury: { findFirst: vi.fn(async () => ({ id: "tr-1" })) },
     investorDistributionCycle: { create: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
     auditLog: { create: vi.fn() },
     $transaction: vi.fn(),
@@ -59,6 +60,8 @@ describe("monthly profit drives investor profit sharing", () => {
     mocks.prisma.investorDistributionCycle.findFirst.mockResolvedValue(null);
     mocks.prisma.$transaction.mockImplementation(async (fn: (tx: typeof mocks.prisma) => unknown) => fn(mocks.prisma));
     treasuryMocks.ensureDefaultTreasury.mockResolvedValue({ id: "tr-1" });
+    // Defect 32: capital with a receipt now needs an explicit treasury.
+    if (mocks.prisma.treasury) mocks.prisma.treasury.findFirst.mockResolvedValue({ id: "tr-1" });
     treasuryMocks.postTreasuryTransaction.mockResolvedValue({ id: "tx-1" });
   });
 
@@ -79,6 +82,7 @@ describe("monthly profit drives investor profit sharing", () => {
         companyId: "co1",
         investedAmount: 5000,
         monthlyProfit: 0,
+        treasuryId: "tr-1",
       }),
     );
     expect(res.status).toBe(201);
@@ -100,6 +104,7 @@ describe("monthly profit drives investor profit sharing", () => {
         companyId: "co1",
         investedAmount: 100000,
         monthlyProfit: 40000,
+        treasuryId: "tr-1",
       }),
     );
     expect(res.status).toBe(201);
