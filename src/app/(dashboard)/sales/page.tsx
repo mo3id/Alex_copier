@@ -434,27 +434,46 @@ export default function SalesPage() {
   const [dateFrom, setDateFrom] = useState(() => (customerFilter ? "" : `${formatEgyptDateISO(new Date()).slice(0, 8)}01`));
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
+  const [total, setTotal] = useState(0);
+  const [serverStats, setServerStats] = useState({ totalOrders: 0, totalValue: 0, paid: 0, unpaid: 0 });
 
-  const filtered = orders.filter(order =>
-    (!paymentFilter || order.paymentStatus === paymentFilter) &&
-    (!typeFilter || order.orderType === typeFilter) &&
-    (!companyFilter || order.companyId === companyFilter) &&
-    inDateRange(order.orderDate || order.createdAt, dateFrom, dateTo) &&
-    (matchesQuery(order.customer?.name, search) ||
-      matchesQuery(order.id, search) ||
-      matchesQuery(ORDER_TYPE_LABELS(t)[order.orderType], search) ||
-      matchesQuery(order.items.map(i => i.product?.name).join(" "), search))
-  );
+  // The list request carries the filters and the page: the server decides which
+  // orders come back and how many match, so the cards and the table agree.
+  const loadOrders = useCallback(async () => {
+    const query = new URLSearchParams();
+    query.set("page", String(page));
+    query.set("pageSize", String(PAGE_SIZE));
+    if (customerFilter) query.set("customer", customerFilter);
+    if (paymentFilter) query.set("paymentStatus", paymentFilter);
+    if (typeFilter) query.set("orderType", typeFilter);
+    if (companyFilter) query.set("company", companyFilter);
+    if (dateFrom) query.set("from", dateFrom);
+    if (dateTo) query.set("to", dateTo);
+    if (search.trim()) query.set("q", search.trim());
+    const res = await fetch(`/api/sales?${query.toString()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const body = await res.json().catch(() => null);
+    if (!body) return;
+    const rows = Array.isArray(body.orders) ? body.orders : Array.isArray(body) ? body : [];
+    setOrders(rows);
+    setTotal(Number(body.total ?? rows.length));
+    if (body.stats) setServerStats(body.stats);
+  }, [page, customerFilter, paymentFilter, typeFilter, companyFilter, dateFrom, dateTo, search]);
+
+  useEffect(() => {
+    void loadOrders();
+  }, [loadOrders]);
+
   const hasActiveFilters = paymentFilter !== "" || typeFilter !== "" || companyFilter !== "" || dateFrom !== "" || dateTo !== "" || search !== "";
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const filtered = orders;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  const totalValue = filtered.reduce((sum, o) => sum + Math.max(0, (o.total || 0) - (o.tradeInTotal || 0)), 0);
-  const paid = filtered.filter((o) => o.paymentStatus === "PAID").length;
-  const unpaid = filtered.filter((o) => o.paymentStatus !== "PAID").length;
-  const stats = { totalOrders: filtered.length, totalValue, paid, unpaid };
+  const paged = orders;
+  const totalValue = serverStats.totalValue;
+  const paid = serverStats.paid;
+  const unpaid = serverStats.unpaid;
+  const stats = { totalOrders: serverStats.totalOrders || total, totalValue, paid, unpaid };
 
   const companyProducts = (companyId: string) => {
     if (!companyId) return [];
@@ -493,7 +512,26 @@ export default function SalesPage() {
       });
   }, [products, form.companyId, itemRows]);
 
-  const exportSales = () => ({
+  // Every order that matches the filter, not the page on screen.
+  const exportSales = async () => {
+    const all: typeof orders = [];
+    for (let p = 1; ; p += 1) {
+      const query = new URLSearchParams({ page: String(p), pageSize: "200" });
+      if (customerFilter) query.set("customer", customerFilter);
+      if (paymentFilter) query.set("paymentStatus", paymentFilter);
+      if (typeFilter) query.set("orderType", typeFilter);
+      if (companyFilter) query.set("company", companyFilter);
+      if (dateFrom) query.set("from", dateFrom);
+      if (dateTo) query.set("to", dateTo);
+      if (search.trim()) query.set("q", search.trim());
+      const res = await fetch(`/api/sales?${query.toString()}`, { cache: "no-store" });
+      if (!res.ok) break;
+      const body = await res.json().catch(() => null);
+      const rows = Array.isArray(body?.orders) ? body.orders : [];
+      all.push(...rows);
+      if (rows.length === 0 || all.length >= Number(body?.total ?? all.length)) break;
+    }
+    return {
     headers: [
       t("sales.orderNumber"),
       t("common.company"),
@@ -511,7 +549,7 @@ export default function SalesPage() {
       t("sales.paymentStatus"),
       t("common.date"),
     ],
-    rows: filtered.map((order) => {
+    rows: all.map((order) => {
       const tradeIn = Number(order.tradeInTotal) || 0;
       const total = Number(order.total) || 0;
       const taxRate = Number(order.taxRate) || 0;
@@ -539,7 +577,8 @@ export default function SalesPage() {
         formatEgyptDateISO(order.orderDate || order.createdAt),
       ];
     }),
-  });
+    };
+  };
 
   /**
    * One page of customers for the picker, searched on the server and scoped to
@@ -2251,7 +2290,7 @@ export default function SalesPage() {
           <FilterSelect value={typeFilter} onChange={(v) => { setTypeFilter(v); setPage(1); }} options={Object.entries(ORDER_TYPE_LABELS(t)).map(([value, label]) => ({ value, label }))} allLabel={`${t("sales.typeFilter")} — ${t("common.all")}`} className="md:w-40" />
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setPaymentFilter(""); setTypeFilter(""); setCompanyFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 underline transition hover:text-gray-700">{t("common.resetFilters")}</button>)}
-          <div className="md:ms-auto mt-2 md:mt-0 flex gap-2"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="sales-orders" getExport={exportSales} columnTypes={["text", "text", "text", "text", "text", "number", "number", "number", "number", "number", "number", "number", "text", "text", "date"]} disabled={filtered.length === 0} /></div>
+          <div className="md:ms-auto mt-2 md:mt-0 flex gap-2"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="sales-orders" getExport={exportSales} columnTypes={["text", "text", "text", "text", "text", "number", "number", "number", "number", "number", "number", "number", "text", "text", "date"]} disabled={total === 0} /></div>
         </div>
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
@@ -2424,7 +2463,7 @@ export default function SalesPage() {
               </tbody>
             </table>
           </div>
-          <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
+          <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={total} pageSize={PAGE_SIZE} />
           </>
         )}
       </div>

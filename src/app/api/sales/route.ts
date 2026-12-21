@@ -45,13 +45,44 @@ async function GET__raw(request: Request) {
     // A customer's card links here with ?customer=<id>; the filter belongs in the
     // query so the rows and the count under them come from the same read.
     const customerFilter = (searchParams.get("customer") ?? "").trim();
+    // The list is filtered and paged in the database: the page used to download
+    // every order and filter it on screen, so the cards above the table counted
+    // only the rows the browser had already loaded.
+    const q = (searchParams.get("q") ?? "").trim();
+    const paymentFilter = (searchParams.get("paymentStatus") ?? "").trim();
+    const orderTypeFilter = (searchParams.get("orderType") ?? "").trim();
+    const companyFilter = (searchParams.get("company") ?? "").trim();
+    const fromParam = searchParams.get("from");
+    const toParam = searchParams.get("to");
+    const pageParam = searchParams.get("page");
+    const pageSize = Math.min(Math.max(Number(searchParams.get("pageSize") ?? 25) || 25, 5), 200);
+    const from = fromParam ? new Date(`${fromParam}T00:00:00.000Z`) : null;
+    const to = toParam ? new Date(`${toParam}T23:59:59.999Z`) : null;
+    const listWhere = {
+      ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
+      ...(customerFilter ? { customerId: customerFilter } : {}),
+      ...(companyFilter ? { companyId: companyFilter } : {}),
+      ...(paymentFilter ? { paymentStatus: paymentFilter as never } : {}),
+      ...(orderTypeFilter ? { orderType: orderTypeFilter as never } : {}),
+      ...(from || to ? { orderDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
+      ...(q
+        ? {
+            OR: [
+              { invoiceNumber: { contains: q, mode: "insensitive" as const } },
+              { id: { contains: q, mode: "insensitive" as const } },
+              { customer: { name: { contains: q, mode: "insensitive" as const } } },
+              { items: { some: { product: { name: { contains: q, mode: "insensitive" as const } } } } },
+            ],
+          }
+        : {}),
+    };
+    const paged = Boolean(pageParam);
+    const page = Math.max(1, Number(pageParam ?? 1) || 1);
 
     const [sales, invoices, liveSaleReceipts, liveIcTreasuryLegs] = await Promise.all([
       prisma.salesOrder.findMany({
-        where: {
-          ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
-          ...(customerFilter ? { customerId: customerFilter } : {}),
-        },
+        where: listWhere,
+        ...(paged ? { skip: (page - 1) * pageSize, take: pageSize } : {}),
         // Only what the table and the edit dialog read. The rows used to carry
         // the whole customer, company, engineer, product and trade-in records —
         // including every product's pricing tiers — which is what made a row
@@ -176,7 +207,25 @@ async function GET__raw(request: Request) {
         } : {}),
       };
     });
-    return NextResponse.json(data);
+    // Without a page parameter the old array shape stays: several screens read
+    // this endpoint as a plain list.
+    if (!paged) return NextResponse.json(data);
+    // The cards describe every order that matches the filter. Summed from the
+    // lean columns of the filtered set, not from the page.
+    const [total, lean] = await Promise.all([
+      prisma.salesOrder.count({ where: listWhere }),
+      prisma.salesOrder.findMany({ where: listWhere, select: { total: true, tradeInTotal: true, paymentStatus: true } }),
+    ]);
+    const totalValue = lean.reduce((sum, row) => sum + Math.max(0, (row.total || 0) - (row.tradeInTotal || 0)), 0);
+    const paidCount = lean.filter((row) => row.paymentStatus === "PAID").length;
+    return NextResponse.json({
+      orders: data,
+      total,
+      stats: { totalOrders: total, totalValue, paid: paidCount, unpaid: total - paidCount },
+      page,
+      pageSize,
+      pages: Math.max(1, Math.ceil(total / pageSize)),
+    });
   } catch (error) {
     console.error("Sales GET error:", error);
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
