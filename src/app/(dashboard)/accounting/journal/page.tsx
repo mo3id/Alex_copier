@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Printer } from "lucide-react";
+import { Printer, FileSpreadsheet } from "lucide-react";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
@@ -183,6 +184,24 @@ export default function JournalPage() {
       await printHtmlDocument(buildPrintTable(t("ui.journal"), headers, body, locale, meta), t("ui.journal"));
       return;
     }
+    if (tab === "ledger") {
+      const headers = [t("ui.date"), t("ui.entryNumber"), t("ui.description"), t("ui.debit"), t("ui.credit_3"), t("ui.balance")];
+      const body = (ledger?.rows ?? []).map((row) => [
+        new Date(row.date).toLocaleDateString("ar-EG-u-nu-latn"),
+        row.entryNumber,
+        row.description || "",
+        row.debit ? formatNumberAr(row.debit) : "",
+        row.credit ? formatNumberAr(row.credit) : "",
+        formatNumberAr(row.balance),
+      ]);
+      meta.push({ label: t("ui.account"), value: ledger?.account ? `${ledger.account.code} — ${ledger.account.name}` : "" });
+      meta.push({ label: t("ui.openingBalance"), value: formatNumberAr(ledger?.openingBalance ?? 0) });
+      meta.push({ label: t("ui.rowsPrinted"), value: String(body.length) });
+      meta.push({ label: t("ui.totalDebitCredit"), value: `${formatNumberAr(ledger?.totals.debit ?? 0)} / ${formatNumberAr(ledger?.totals.credit ?? 0)}` });
+      meta.push({ label: t("ui.balance"), value: formatNumberAr(ledger?.totals.closing ?? 0) });
+      await printHtmlDocument(buildPrintTable(t("ui.journal"), headers, body, locale, meta), t("ui.journal"));
+      return;
+    }
     const headers = movementOnly
       ? [t("ui.code"), t("ui.account"), t("period.movementDebit"), t("period.movementCredit")]
       : [t("ui.code"), t("ui.account"), t("period.openingDebit"), t("period.openingCredit"), t("period.movementDebit"), t("period.movementCredit"), t("period.closingDebit"), t("period.closingCredit")];
@@ -198,6 +217,51 @@ export default function JournalPage() {
     );
     meta.push({ label: t("ui.rowsPrinted"), value: String(rows.length) });
     await printHtmlDocument(buildPrintTable(t("ui.trialBalance"), headers, body, locale, meta), t("ui.trialBalance"));
+  };
+
+  // التصدير بيطلّع كل الصفوف المفلترة، مش الصفحة اللي على الشاشة بس.
+  const exportCsv = () => {
+    const name = companyName ? `${companyName} - ` : "";
+    if (tab === "journal") {
+      const headers = [t("ui.entryNumber"), t("ui.date"), t("ui.account"), t("ui.debit"), t("ui.credit_3"), t("ui.description")];
+      const body: string[][] = [];
+      for (const entry of entries) {
+        entry.items.forEach((line, index) => {
+          body.push([
+            index === 0 ? entry.entryNumber : "",
+            index === 0 ? new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn") : "",
+            `${line.account.code} — ${line.account.name}`,
+            String(line.debit ?? 0),
+            String(line.credit ?? 0),
+            index === 0 ? entry.description || "" : "",
+          ]);
+        });
+      }
+      exportRowsToCsv(`${name}${t("ui.journal")}`, headers, body);
+      return;
+    }
+    if (tab === "ledger") {
+      const headers = [t("ui.date"), t("ui.entryNumber"), t("ui.description"), t("ui.debit"), t("ui.credit_3"), t("ui.balance")];
+      const body = (ledger?.rows ?? []).map((row) => [
+        new Date(row.date).toLocaleDateString("ar-EG-u-nu-latn"),
+        row.entryNumber,
+        row.description || "",
+        String(row.debit),
+        String(row.credit),
+        String(row.balance),
+      ]);
+      exportRowsToCsv(`${name}${ledger?.account?.name ?? ""}`, headers, body);
+      return;
+    }
+    const headers = movementOnly
+      ? [t("ui.code"), t("ui.account"), t("period.movementDebit"), t("period.movementCredit")]
+      : [t("ui.code"), t("ui.account"), t("period.openingDebit"), t("period.openingCredit"), t("period.movementDebit"), t("period.movementCredit"), t("period.closingDebit"), t("period.closingCredit")];
+    const body = rows.map((row) =>
+      movementOnly
+        ? [row.code, row.name, String(row.movementDebit ?? 0), String(row.movementCredit ?? 0)]
+        : [row.code, row.name, String(row.openingDebit ?? 0), String(row.openingCredit ?? 0), String(row.movementDebit ?? 0), String(row.movementCredit ?? 0), String(row.closingDebit ?? 0), String(row.closingCredit ?? 0)],
+    );
+    exportRowsToCsv(`${name}${t("ui.trialBalance")}`, headers, body);
   };
 
   const balanced = Math.abs(trialTotals.movementDebit - trialTotals.movementCredit) < 0.005;
@@ -236,6 +300,9 @@ export default function JournalPage() {
           </div>
           <button onClick={() => void print()} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
             <Printer size={15} /> {t("ui.print")}
+          </button>
+          <button onClick={() => exportCsv()} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <FileSpreadsheet size={15} /> {t("ui.export")}
           </button>
         </div>
       </div>
