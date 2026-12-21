@@ -49,15 +49,18 @@ describe("print documents", () => {
   });
 
   it("drops a column that is empty on almost every row so the filled ones keep the paper", () => {
-    const headers = ["الاسم", "الهاتف", "البريد الإلكتروني", "العنوان", "المدينة", "الرقم الضريبي", "الشركة"];
+    const headers = ["الاسم", "الهاتف", "النوع", "الحالة", "الشركات", "البريد الإلكتروني", "العنوان", "المدينة", "الرقم الضريبي", "الملاحظات"];
     const rows = Array.from({ length: 20 }, (_, index) => [
       `عميل ${index + 1}`,
-      "01000000000",
+      `0100000000${index}`,
+      index % 2 === 0 ? "فرد" : "شركة",
+      "نشط",
+      index % 3 === 0 ? "شركة القطاعي" : "شركة جملة آلات",
       index === 0 ? "a@b.c" : "",
+      index === 1 ? "شارع 1" : "",
       "",
       "",
-      "",
-      "شركة القطاعي",
+      index === 2 ? "ملاحظة" : "",
     ]);
     const html = buildPrintTable("العملاء", headers, rows, "ar");
     expect(html).toContain('<th scope="col">الاسم</th>');
