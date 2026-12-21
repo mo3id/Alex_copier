@@ -1444,7 +1444,7 @@ export async function reverseTreasuryTransaction(
       (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE"),
   );
   if (expenseVoucher) {
-    await deleteExpenseJournal(tx, original.id);
+    await deleteExpenseJournal(tx, original.id, voucherEffectCompanyId(original), `عكس قيد مصروف — ${original.voucherNumber} (${reason})`);
   }
   // Reversing a customer collection removes the collection's own entry too:
   // the cash went back out, so the debit to the treasury and the credit to the
@@ -1959,7 +1959,7 @@ export async function softDeleteTreasuryTransaction(
     (original as { expenseId?: string | null }).expenseId ||
     (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE")
   ) {
-    await deleteExpenseJournal(tx, original.id);
+    await deleteExpenseJournal(tx, original.id, voucherEffectCompanyId(original), `عكس قيد مصروف — ${original.voucherNumber} (${reason})`);
   }
   // Deleting a customer collection removes the collection's own entry, the
   // same way reversing it does: the cash is gone from the treasury, so the
