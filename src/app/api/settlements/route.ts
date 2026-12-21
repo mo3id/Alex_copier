@@ -24,8 +24,35 @@ async function GET__raw(request: Request) {
     const { searchParams } = new URL(request.url);
     const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor, searchParams.get("companyId"));
 
+    // The screen's filters belong in the query: the list used to arrive whole
+    // and get filtered in the browser, so the count above it described the rows
+    // that happened to be loaded.
+    const q = (searchParams.get("q") ?? "").trim();
+    const status = (searchParams.get("status") ?? "").trim();
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
     const settlements = await prisma.settlement.findMany({
-      where: scopeCompanyId ? { companyId: scopeCompanyId } : undefined,
+      where: {
+        ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
+        ...(status ? { status: status as never } : {}),
+        ...(from || to
+          ? {
+              createdAt: {
+                ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
+                ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+              },
+            }
+          : {}),
+        ...(q
+          ? {
+              OR: [
+                { settlementNumber: { contains: q, mode: "insensitive" as const } },
+                { reason: { contains: q, mode: "insensitive" as const } },
+                { customer: { name: { contains: q, mode: "insensitive" as const } } },
+              ],
+            }
+          : {}),
+      },
       include: {
         company: true,
         customer: true,

@@ -2,7 +2,7 @@
 
 import { formatEgyptDateISO } from "@/lib/datetime";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import { useI18n, type TFn } from "@/i18n/context";
@@ -102,6 +102,20 @@ export default function SettlementsPage() {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
+  // The settlement list carries its filters to the server; the pickers are
+  // loaded once, because they do not depend on the filter.
+  const loadSettlements = useCallback(async () => {
+    const query = new URLSearchParams();
+    if (statusFilter) query.set("status", statusFilter);
+    if (companyFilter) query.set("companyId", companyFilter);
+    if (dateFrom) query.set("from", dateFrom);
+    if (dateTo) query.set("to", dateTo);
+    if (search.trim()) query.set("q", search.trim());
+    const res = await fetch(`/api/settlements?${query.toString()}`, { cache: "no-store" });
+    const data = await res.json().catch(() => []);
+    setSettlements(Array.isArray(data) ? data : []);
+  }, [statusFilter, companyFilter, dateFrom, dateTo, search]);
+
   const fetchData = async () => {
     try {
       const [sRes, coRes, cuRes, eRes, trRes] = await Promise.all([fetch("/api/settlements", { cache: "no-store" }), fetch("/api/companies"), fetch("/api/customers?fields=id,name"), fetch("/api/engineers/options"), fetch("/api/treasury", { cache: "no-store" })]);
@@ -121,6 +135,9 @@ export default function SettlementsPage() {
   };
 
   useEffect(() => { fetchData(); }, []);
+  useEffect(() => {
+    void loadSettlements();
+  }, [loadSettlements]);
   const { refresh, refreshing } = useAutoRefresh(fetchData, ["settlements", "customers", "engineers", "sales"]);
 
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
