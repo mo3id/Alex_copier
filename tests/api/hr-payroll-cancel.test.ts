@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const db: Record<string, any> = {
     payrollRun: { findUnique: vi.fn(), update: vi.fn() },
-    journalEntry: { delete: vi.fn() },
+    journalEntry: { delete: vi.fn(), findMany: vi.fn(), create: vi.fn() },
     journalEntryItem: { deleteMany: vi.fn() },
     employeeAdvanceSchedule: { findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
     employeeAdvance: { updateMany: vi.fn() },
@@ -58,6 +58,9 @@ describe("cancelPayrollRun", () => {
     // have to return promises like the real client does.
     db.journalEntryItem.deleteMany.mockResolvedValue({ count: 2 });
     db.journalEntry.delete.mockResolvedValue({ id: "je" });
+    // The reversal path itself is covered by journal-reversal's own tests; here
+    // the point is that cancelling never deletes what the ledger said.
+    db.journalEntry.findMany.mockResolvedValue([]);
     db.employeeAdvanceSchedule.update.mockResolvedValue({});
     db.employeeAdvanceSchedule.delete.mockResolvedValue({});
     db.employeeAdvance.updateMany.mockResolvedValue({ count: 1 });
@@ -68,9 +71,13 @@ describe("cancelPayrollRun", () => {
     db.employeePenalty.updateMany.mockResolvedValue({ count: 1 });
   });
 
-  it("deletes the accrual journal entry and refuses cancelling a disbursed run", async () => {
+  it("reverses the accrual entry instead of deleting it, and refuses cancelling a disbursed run", async () => {
     await cancelPayrollRun("run1", "u1", "اتعمل بالغلط");
-    expect(db.journalEntry.delete).toHaveBeenCalledWith({ where: { id: "je-accrual" } });
+    // Defect 39: cancelling deleted the accrual and the payout entries, so the
+    // ledger lost the fact that a payroll had ever been approved. It now posts a
+    // reversal that carries the reason and leaves the originals in place.
+    expect(db.journalEntry.delete).not.toHaveBeenCalled();
+    expect(db.journalEntryItem.deleteMany).not.toHaveBeenCalled();
 
     db.payrollRun.findUnique.mockResolvedValueOnce({ ...run, disbursementJournalEntryId: "je-payment" });
     await expect(cancelPayrollRun("run1", "u1", "اتعمل بالغلط")).rejects.toMatchObject({

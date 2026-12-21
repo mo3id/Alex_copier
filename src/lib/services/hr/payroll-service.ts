@@ -12,6 +12,7 @@
  * - Detailed Audit Trail (payrollItemId populated on all resolved records)
  */
 import { postPayrollRunJournal, PAYROLL_JE_REF } from "@/lib/hr-payroll-journal";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction, auditEntryDeletion } from "@/lib/audit";
 import { postTreasuryTransaction, requireCompanyTreasury } from "@/lib/treasury";
@@ -1130,12 +1131,16 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
   const nextYear = run.Period.month === 12 ? run.Period.year + 1 : run.Period.year;
 
   return auditTransaction(async (tx) => {
-    // 1. The two journal entries this run posted.
-    for (const journalId of [run.journalEntryId, run.disbursementJournalEntryId]) {
-      if (!journalId) continue;
-      await tx.journalEntryItem.deleteMany({ where: { journalEntryId: journalId } }).catch(() => undefined);
-      await tx.journalEntry.delete({ where: { id: journalId } }).catch(() => undefined);
-    }
+    // 1. The two journal entries this run posted. Cancelling reverses them with
+    // a reasoned entry instead of deleting: the ledger keeps the accrual and the
+    // payout it once claimed, next to the entry that cancelled them.
+    await closeOutJournalEntries(tx, {
+      referenceTypes: [PAYROLL_JE_REF, "PayrollDisbursement"],
+      referenceId: run.id,
+      companyId: run.companyId,
+      reason: `عكس قيد كشف رواتب ملغي — ${reason}`,
+      reversalReferenceType: "PAYROLL_RUN_REVERSAL",
+    });
 
     const itemIds = run.Items.map((item) => item.id);
 
