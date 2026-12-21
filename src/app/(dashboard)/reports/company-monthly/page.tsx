@@ -185,7 +185,6 @@ export default function CompanyMonthlyReportPage() {
 
   const exportCsv = () => {
     const rows: string[][] = [
-      ["القسم", "البند", "المبلغ"],
       ...cashRows.map(([label, value]) => ["حركة الخزينة", label, String(Math.round(value * 100) / 100)]),
       ...profitRows.map(([label, value]) => ["قائمة الدخل", label, String(Math.round(value * 100) / 100)]),
       ...expenseLines.map((line) => ["المصروفات", line.category, String(Math.round(line.amount * 100) / 100)]),
