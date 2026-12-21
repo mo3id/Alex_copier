@@ -8,6 +8,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useI18n, type TFn } from "@/i18n/context";
 import ExportButton from "@/components/ExportButton";
+import Pagination from "@/components/Pagination";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 
@@ -41,6 +42,10 @@ export default function AccountsPage() {
   const canEdit = canAct("companies", "edit");
   const [companyId, setCompanyId] = useState("");
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
+  // The chart is the longest table in the app (500+ accounts), so it pages like
+  // every other table; print and export still take the whole chart.
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleteBlock, setDeleteBlock] = useState<{ code: string; name: string; message: string } | null>(null);
@@ -210,6 +215,10 @@ export default function AccountsPage() {
     };
   };
 
+  const totalPages = Math.max(1, Math.ceil(accounts.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedAccounts = accounts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   return (
     <div className="space-y-6">
       <div>
@@ -318,7 +327,7 @@ export default function AccountsPage() {
                 {!loading && accounts.length === 0 && (
                   <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-500">{t("ui.thisCompanyHasNoAccounts_2")}</td></tr>
                 )}
-                {accounts.map((account) => (
+                {pagedAccounts.map((account) => (
                   <tr key={account.id} className="border-t border-slate-100">
                     <td className="px-3 py-2 font-mono">{account.code}</td>
                     <td className="px-3 py-2">
@@ -378,6 +387,14 @@ export default function AccountsPage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            totalItems={accounts.length}
+            pageSize={PAGE_SIZE}
+            showSummaryWhenSinglePage
+          />
         </>
       )}
     </div>
