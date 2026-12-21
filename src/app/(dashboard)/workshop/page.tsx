@@ -140,7 +140,7 @@ export default function WorkshopPage() {
   const [dateTo, setDateTo] = useState("");
   const [receiptFilter, setReceiptFilter] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 15;
+  const PAGE_SIZE = 10;
 
   // Machines state (old tab)
   const [machines, setMachines] = useState<Machine[]>([]);

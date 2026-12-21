@@ -159,7 +159,7 @@ export default function MachinesPage() {
   const [showImport, setShowImport] = useState(false);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<MachineStats>(EMPTY_MACHINE_STATS);
-  const PAGE_SIZE = 25;
+  const PAGE_SIZE = 10;
 
   // The list is filtered and paged on the server; the page only holds one page.
   const buildMachinesUrl = (pageNumber: number, pageSize: number, forExport = false) => {

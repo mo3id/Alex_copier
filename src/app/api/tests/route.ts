@@ -20,7 +20,7 @@ import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope
  *   image      "with" | "without"
  *   collected  "with" | "without"
  *   page       1-based page number (default 1)
- *   pageSize   rows per page (default 15, max 100)
+ *   pageSize   rows per page (default 10, max 100)
  */
 async function GET__raw(request: Request) {
   try {
@@ -43,7 +43,7 @@ async function GET__raw(request: Request) {
     // The list caps at 100 rows a page. An export has to walk the whole filter
     // result, so it may ask for bigger pages instead of making 170 round trips.
     const exportMode = params.get("export") === "1";
-    const requestedPageSize = Number(params.get("pageSize")) || 15;
+    const requestedPageSize = Number(params.get("pageSize")) || 10;
     const pageSize = exportMode
       ? Math.min(1000, Math.max(5, requestedPageSize))
       : Math.min(100, Math.max(5, requestedPageSize));

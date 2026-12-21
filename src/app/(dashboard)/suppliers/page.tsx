@@ -106,7 +106,7 @@ export default function SuppliersPage() {
   const [statementId, setStatementId] = useState<string | null>(null);
   const [paymentSupplier, setPaymentSupplier] = useState<SupplierForPayment | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const PAGE_SIZE = 25;
+  const PAGE_SIZE = 10;
   const [total, setTotal] = useState(0);
   const [serverStats, setServerStats] = useState({ total: 0, active: 0, companiesCount: 0, totalBalance: 0 });
 

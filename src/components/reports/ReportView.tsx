@@ -17,7 +17,7 @@ import type { DataEntity } from "@/lib/data-events";
 import type { ReactNode } from "react";
 import type { XlsxColumnType } from "@/lib/xlsx";
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 10;
 
 export interface ReportColumn<T> {
   key: string;

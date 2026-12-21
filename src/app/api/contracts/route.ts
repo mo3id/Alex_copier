@@ -26,7 +26,7 @@ const SEARCHABLE_TYPE_LABELS: Record<string, string> = {
   CONTRACT_REQUIRED: "مطلوب عقد",
 };
 
-const DEFAULT_PAGE_SIZE = 25;
+const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
 const MAX_EXPORT_PAGE_SIZE = 1_000;
 

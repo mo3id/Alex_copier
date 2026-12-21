@@ -330,18 +330,20 @@ describe("copier tests API", () => {
       _sum: { collectedAmount: 300, blackCounter: 1500, colorCounter: 20 },
     });
     const res = await listAllTests(
-      new Request("http://localhost/api/tests?customerId=c1&page=2&pageSize=15"),
+      new Request("http://localhost/api/tests?customerId=c1&page=2&pageSize=10"),
     );
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.total).toBe(42);
-    expect(body.totalPages).toBe(3);
+    // 42 rows at 10 per page is 5 pages.
+    expect(body.totalPages).toBe(5);
     expect(body.summary.collectedTotal).toBe(300);
     const where = mocks.prisma.copierTest.findMany.mock.calls[0][0].where;
     expect(where.customerId).toBe("c1");
     const findArgs = mocks.prisma.copierTest.findMany.mock.calls[0][0];
-    expect(findArgs.skip).toBe(15);
-    expect(findArgs.take).toBe(15);
+    // Every table shows 10 rows; the API default follows it.
+    expect(findArgs.skip).toBe(10);
+    expect(findArgs.take).toBe(10);
     expect(findArgs.include.customer.select.name).toBe(true);
   });
 

@@ -205,7 +205,7 @@ export default function ContractsPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<ContractStats>(EMPTY_STATS);
-  const PAGE_SIZE = 25;
+  const PAGE_SIZE = 10;
   const searchParams = useSearchParams();
   const urlFilter = searchParams.get("filter") || "";
   const router = useRouter();

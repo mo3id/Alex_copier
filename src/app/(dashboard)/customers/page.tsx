@@ -182,7 +182,7 @@ export default function CustomersPage() {
   const [editingPayment, setEditingPayment] = useState<CustomerPayment | null>(null);
   const [savingPayment, setSavingPayment] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
-  const PAGE_SIZE = 25;
+  const PAGE_SIZE = 10;
 
   // The list is filtered, counted and paged on the server; a customer's ledgers
   // and payments load from /api/customers/[id] when one is opened.

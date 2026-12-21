@@ -7,7 +7,7 @@ import { traceError } from "@/lib/prisma-errors";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 
-const DEFAULT_PAGE_SIZE = 25;
+const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
 const MAX_EXPORT_PAGE_SIZE = 1_000;
 

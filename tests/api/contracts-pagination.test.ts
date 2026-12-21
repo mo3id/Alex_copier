@@ -121,7 +121,8 @@ describe("contracts list — server-side paging", () => {
     const body = (await res.json()) as { items: unknown[]; total: number };
     expect(Array.isArray(body.items)).toBe(true);
     const args = db.contract.findMany.mock.calls[0][0];
-    expect(args.take).toBe(25);
+    // Every table shows 10 rows; the API default follows it.
+    expect(args.take).toBe(10);
     const or = args.where.AND[0].OR;
     expect(JSON.stringify(or)).toContain("مؤمن");
   });

@@ -22,7 +22,7 @@ import TablePrintButton from "@/components/TablePrintButton";
 import RefreshButton from "@/components/RefreshButton";
 import PrinterLoader from "@/components/PrinterLoader";
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 10;
 
 /** Sentinel for "recorded without a machine" — see the machineId handling. */
 const NO_MACHINE = "__none__";

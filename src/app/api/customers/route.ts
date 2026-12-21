@@ -9,7 +9,7 @@ import { canViewCompanyReport, companyScopeFilter, isGroupLevelRole, resolveComp
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
 import { customerCompanyTabWhere, noCompanyTabWhere } from "@/lib/customer-company-tabs";
 
-const DEFAULT_PAGE_SIZE = 25;
+const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
 const MAX_EXPORT_PAGE_SIZE = 1_000;
 
