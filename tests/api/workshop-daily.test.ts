@@ -4,16 +4,25 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     company: { findFirst: vi.fn() },
     workshopDailyBook: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn() },
-    $transaction: vi.fn(),
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(mocks.prisma)),
     workshopTransaction: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
     expenseCategory: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
     expense: { create: vi.fn(), findMany: vi.fn() },
     settlement: { create: vi.fn() },
     user: { findMany: vi.fn() },
+    // The close posts the handover into the company treasury; the route asks for
+    // it inside the same transaction that closes the day.
+    treasury: { findFirst: vi.fn(async () => ({ id: "tr_co3", companyId: "company3" })), findUnique: vi.fn(async () => ({ id: "tr_co3", companyId: "company3" })) },
   },
   requireAuth: vi.fn(),
   requirePageAccess: vi.fn(),
   requireRole: vi.fn(),
+}));
+
+const treasuryLib = vi.hoisted(() => ({ postTreasuryTransaction: vi.fn(async () => ({ id: "trx_handover", voucherNumber: "RCV-TEST" })) }));
+vi.mock("@/lib/treasury", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  postTreasuryTransaction: treasuryLib.postTreasuryTransaction,
 }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));

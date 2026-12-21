@@ -80,6 +80,9 @@ async function POST__raw(request: Request) {
     // على دفتر 21/12 راحوا بلا سند ولا قيد). هنا الإقفال بيرحّل سند استلام في
     // الخزينة المستلمة مربوط باليوم، والقيد بيطلع مع السند نفسه.
     const handoverTreasuryId = typeof body.handoverTreasuryId === "string" ? body.handoverTreasuryId.trim() : "";
+    const bookDateValue = book.bookDate ? new Date(book.bookDate) : null;
+    const bookDateLabel =
+      bookDateValue && !Number.isNaN(bookDateValue.getTime()) ? bookDateValue.toISOString().slice(0, 10) : "";
     const closed = await prisma.$transaction(async (tx) => {
       let receivingTreasuryId: string | null = null;
       if (bookBalance > 0) {
@@ -103,7 +106,7 @@ async function POST__raw(request: Request) {
           voucherType: "RECEIPT",
           amount: bookBalance,
           transactionDate: new Date(),
-          description: `تسليم خزنة الورشة — ${book.bookDate.toISOString().slice(0, 10)} — إلى ${handoverTo}`,
+          description: `تسليم خزنة الورشة${bookDateLabel ? ` — ${bookDateLabel}` : ""} — إلى ${handoverTo}`,
           partyType: "WORKSHOP",
           workshopBookId: book.id,
           createdBy: actorId,
@@ -132,7 +135,8 @@ async function POST__raw(request: Request) {
       totals: { ...totals, bookBalance, actualBalance, variance, varianceType },
       openingBalanceForNextDay: bookBalance,
     });
-  } catch {
+  } catch (error) {
+    if (process.env.NODE_ENV !== "production") console.error("workshop close failed", error);
     return NextResponse.json({ error: "تعذر تنفيذ العملية. أعد المحاولة.", code: "FAILED" }, { status: 500 });
   }
 }
