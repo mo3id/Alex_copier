@@ -4393,7 +4393,9 @@
     "cashComesBackOnlyUpToWhat": "An unpaid purchase order refunds no cash — only the supplier balance moves.",
     "defaultTreasury": "The company's default treasury",
     "rowsPerPage": "Rows per page",
-    "shownOfTotal": "Showing {p1} of {p2}"
+    "shownOfTotal": "Showing {p1} of {p2}",
+    "warehouse": "Warehouse",
+    "availableInThisWarehouse": "Available in this warehouse"
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -110,6 +110,8 @@ interface ItemRow {
   unitPrice: string;
   discount: string;
   priceTier: string;
+  /** The store this line ships from; empty means the company's main warehouse. */
+  warehouseId: string;
 }
 
 const makeBlankInterForm = () => ({
@@ -297,7 +299,11 @@ export default function SalesPage() {
   // contract form pre-filled with this invoice's customer and total.
   const [contractFor, setContractFor] = useState<SalesOrder | null>(null);
   const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "", treasuryId: "" });
-  const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", discount: "", priceTier: "newCustomer" }]);
+  const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", discount: "", priceTier: "newCustomer", warehouseId: "" }]);
+  /** The stores the invoice can ship from, for the chosen company. */
+  const [warehouses, setWarehouses] = useState<{ id: string; name: string; companyId: string; isMain: boolean }[]>([]);
+  /** Quantity on hand per warehouse per product, so the line can show its own store's figure. */
+  const [stockByWarehouse, setStockByWarehouse] = useState<Record<string, Record<string, number>>>({});
   const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
@@ -696,8 +702,15 @@ export default function SalesPage() {
       setProducts(catalogProducts);
       const perCompanyStock: Record<string, Record<string, number>> = {};
       const allWarehousesStock: Record<string, number> = {};
+      const byWarehouse: Record<string, Record<string, number>> = {};
       for (const entry of Array.isArray(inventoryData.inventory) ? inventoryData.inventory : []) {
         allWarehousesStock[entry.productId] = (allWarehousesStock[entry.productId] ?? 0) + Number(entry.quantity || 0);
+        const entryWarehouseId = entry.warehouse?.id;
+        if (entryWarehouseId) {
+          byWarehouse[entryWarehouseId] = byWarehouse[entryWarehouseId] ?? {};
+          byWarehouse[entryWarehouseId][entry.productId] =
+            (byWarehouse[entryWarehouseId][entry.productId] ?? 0) + Number(entry.quantity || 0);
+        }
         if (entry.warehouse && entry.warehouse.isMain === false) continue;
         const companyId = entry.warehouse?.companyId;
         if (!companyId) continue;
@@ -705,6 +718,7 @@ export default function SalesPage() {
         perCompanyStock[companyId][entry.productId] = (perCompanyStock[companyId][entry.productId] ?? 0) + Number(entry.quantity || 0);
       }
       setInventoryByProductPerCompany(perCompanyStock);
+      setStockByWarehouse(byWarehouse);
       setTotalStockByProduct(allWarehousesStock);
       setInventoryReady(true);
       setLoadError("");
@@ -723,7 +737,36 @@ export default function SalesPage() {
   useAutoAddForm(() => { void refresh(); setShowForm(true); });
 
   const defaultTier = COMPANY_ORDER_TIERS[form.companyId] || "newCustomer";
-  const makeBlankItemRow = (priceTier: string): ItemRow => ({ productId: "", quantity: "", unitPrice: "", discount: "", priceTier });
+  // The stores this invoice can ship from. The list follows the chosen company,
+  // and a line that has not picked one yet follows the company's main store.
+  useEffect(() => {
+    if (!form.companyId) {
+      setWarehouses([]);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/warehouses", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows: { id: string; name: string; companyId: string; isMain: boolean; isActive?: boolean }[]) => {
+        if (cancelled || !Array.isArray(rows)) return;
+        setWarehouses(rows.filter((row) => row.companyId === form.companyId && row.isActive !== false));
+      })
+      .catch(() => { });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.companyId]);
+
+  const mainWarehouseId = warehouses.find((w) => w.isMain)?.id ?? warehouses[0]?.id ?? "";
+
+  const makeBlankItemRow = (priceTier: string): ItemRow => ({
+    productId: "",
+    quantity: "",
+    unitPrice: "",
+    discount: "",
+    priceTier,
+    warehouseId: "",
+  });
 
   const addItemRow = () => {
     // A new line follows the tier of the invoice's last priced line, so adding
@@ -899,6 +942,9 @@ export default function SalesPage() {
               unitPrice: String(item.unitPrice),
               discount: String(item.discount),
               priceTier: matchPriceTier(product, item.unitPrice),
+              // Keep the invoice's own store on an edit: reposting it to the
+              // main warehouse would move the goods between stores silently.
+              warehouseId: (item as { warehouseId?: string | null }).warehouseId ?? "",
             };
           })
         : [makeBlankItemRow(COMPANY_ORDER_TIERS[order.companyId] || "newCustomer")]
@@ -1025,6 +1071,9 @@ export default function SalesPage() {
       unitPrice: Number(row.unitPrice),
       discount: Number(row.discount) || 0,
       priceTier: row.priceTier,
+      // Absent means the company's main warehouse, which is what the server
+      // falls back to — so an untouched row keeps the old behaviour.
+      warehouseId: row.warehouseId || undefined,
     }));
     // A zero price is a decision, and it is asked exactly once: the answer
     // travels to the API as confirmZeroPrice so the server does not ask the
@@ -1697,7 +1746,13 @@ export default function SalesPage() {
               // The API deducts from the SELECTED company's main warehouse, so the
               // number shown here must be that company's stock — not the global
               // total, which would let the user enter a qty the sale then rejects.
-              const availableQty = row.productId ? (inventoryByProductPerCompany[form.companyId]?.[row.productId] ?? 0) : 0;
+              // The figure belongs to the store this line ships from: the same
+              // product can be short in one warehouse and plentiful in another.
+              const rowWarehouseId = row.warehouseId || mainWarehouseId;
+              const warehouseStock = row.productId ? stockByWarehouse[rowWarehouseId]?.[row.productId] : undefined;
+              const availableQty = row.productId
+                ? (warehouseStock ?? inventoryByProductPerCompany[form.companyId]?.[row.productId] ?? 0)
+                : 0;
               const totalAllWarehouses = row.productId ? (totalStockByProduct[row.productId] ?? 0) : 0;
               const rowPrice = selectedProduct
                 ? row.priceTier === "custom"
@@ -1710,7 +1765,7 @@ export default function SalesPage() {
               return (
                 <div key={index} data-sales-item-row={index}>
                   <div className="rounded-lg border border-gray-200 bg-white p-4">
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr_auto]">
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr_1fr_auto]">
                       <div>
                         <SelectWithAdd
                           label={t("sales.product")}
@@ -1784,6 +1839,28 @@ export default function SalesPage() {
                               <span>{t("ui.lastSale")} <span className="font-semibold text-slate-700">{formatNumberAr(ph.lastSalePrice)}</span> · <span className="font-medium text-blue-600">{lastSaleTierLabel}</span></span>
                             )}
                           </div>
+                        )}
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.warehouse")}</label>
+                        <select
+                          aria-label={t("ui.warehouse")}
+                          value={rowWarehouseId}
+                          onChange={(e) => updateItemRow(index, { warehouseId: e.target.value })}
+                          disabled={!form.companyId || warehouses.length === 0}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        >
+                          {warehouses.length === 0 && <option value="">{t("ui.chooseTheCompanyFirst")}</option>}
+                          {warehouses.map((warehouse) => (
+                            <option key={warehouse.id} value={warehouse.id}>
+                              {warehouse.name}
+                            </option>
+                          ))}
+                        </select>
+                        {row.productId && form.companyId && warehouses.length > 0 && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            {t("ui.availableInThisWarehouse")}: <span className="font-semibold text-slate-700">{availableQty}</span>
+                          </p>
                         )}
                       </div>
                       <div>

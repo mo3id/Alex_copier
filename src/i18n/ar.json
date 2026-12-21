@@ -4393,7 +4393,9 @@
     "cashComesBackOnlyUpToWhat": "لو أمر الشراء مش مدفوع، مفيش كاش هيرجع — التعديل على رصيد المورد بس.",
     "defaultTreasury": "الخزينة الافتراضية للشركة",
     "rowsPerPage": "عدد السطور في الصفحة",
-    "shownOfTotal": "معروض {p1} من {p2}"
+    "shownOfTotal": "معروض {p1} من {p2}",
+    "warehouse": "المستودع",
+    "availableInThisWarehouse": "المتاح في المستودع"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

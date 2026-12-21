@@ -50,7 +50,13 @@ interface PurchaseOrder {
   paymentMethod?: string; paymentStatus?: string; paidAmount?: number; invoiceNumber?: string | null; orderNumber?: string | null;
   discountType?: string | null; discountValue?: number; discountAmount?: number; shippingCost?: number; shippingTreasuryId?: string | null; paymentTreasuryId?: string | null;
 }
-interface ItemRow { productId: string; quantity: string; unitPrice: string; }
+interface ItemRow {
+  productId: string;
+  quantity: string;
+  unitPrice: string;
+  /** The store this line is received into; empty means the company's main one. */
+  warehouseId: string;
+}
 
 interface PriceHistory {
   lastSalePrice: number | null;
@@ -154,7 +160,9 @@ export default function PurchasesPage() {
   const [dateTo, setDateTo] = useState("");
   const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CREDIT", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
   const [treasuries, setTreasuries] = useState<{ id: string; name: string; companyId: string | null }[]>([]);
-  const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "" }]);
+  const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", warehouseId: "" }]);
+  /** The stores the receipt can be received into, for the chosen company. */
+  const [warehouses, setWarehouses] = useState<{ id: string; name: string; companyId: string; isMain: boolean }[]>([]);
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
   const [page, setPage] = useState(1);
@@ -260,7 +268,7 @@ export default function PurchasesPage() {
   const openCreateOrder = () => {
     setEditingId(null);
     setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CREDIT", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
-    setItemRows([{ productId: "", quantity: "", unitPrice: "" }]);
+    setItemRows([{ productId: "", quantity: "", unitPrice: "", warehouseId: "" }]);
     setPriceHistory({});
     setPriceHistoryLoading({});
     setShowForm(true);
@@ -346,7 +354,7 @@ export default function PurchasesPage() {
 
   const addRow = () => {
     pendingRowFocus.current = itemRows.length;
-    setItemRows([...itemRows, { productId: "", quantity: "", unitPrice: "" }]);
+    setItemRows([...itemRows, { productId: "", quantity: "", unitPrice: "", warehouseId: "" }]);
   };
   const removeRow = (index: number) => { if (itemRows.length > 1) setItemRows(itemRows.filter((_, i) => i !== index)); };
 
@@ -360,6 +368,28 @@ export default function PurchasesPage() {
     rowEl?.scrollIntoView({ behavior: "smooth", block: "center" });
     rowEl?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
   }, [itemRows.length]);
+
+  // The stores this receipt can land in, for the chosen company. A line that
+  // has not picked one follows the company's main store.
+  useEffect(() => {
+    if (!form.companyId) {
+      setWarehouses([]);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/warehouses", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows: { id: string; name: string; companyId: string; isMain: boolean; isActive?: boolean }[]) => {
+        if (cancelled || !Array.isArray(rows)) return;
+        setWarehouses(rows.filter((row) => row.companyId === form.companyId && row.isActive !== false));
+      })
+      .catch(() => { });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.companyId]);
+
+  const mainWarehouseId = warehouses.find((w) => w.isMain)?.id ?? warehouses[0]?.id ?? "";
 
   const updateRow = (index: number, field: keyof ItemRow, value: string) => {
     const updated = [...itemRows];
@@ -448,7 +478,8 @@ export default function PurchasesPage() {
         toastError(`${t("purchases.incompleteRow")} ${index + 1}`);
         return;
       }
-      items.push({ productId: row.productId, quantity, unitPrice });
+      // A line that names no warehouse is received into the company's main one.
+      items.push({ productId: row.productId, quantity, unitPrice, ...(row.warehouseId ? { warehouseId: row.warehouseId } : {}) });
     }
     if (items.length === 0) { toastError(t("purchases.addItemsFirst")); return; }
     if (invoicePricing.error) { toastError(invoicePricing.error); return; }
@@ -516,7 +547,7 @@ export default function PurchasesPage() {
   const resetOrderForm = () => {
     submitIdempotencyRef.current = null;
     setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CREDIT", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
-    setItemRows([{ productId: "", quantity: "", unitPrice: "" }]);
+    setItemRows([{ productId: "", quantity: "", unitPrice: "", warehouseId: "" }]);
     setEditingId(null);
     setShowForm(false);
     setPriceHistory({});
@@ -651,8 +682,8 @@ export default function PurchasesPage() {
     });
     setItemRows(
       order.items.length > 0
-        ? order.items.map((it) => ({ productId: it.productId, quantity: String(it.quantity), unitPrice: String(it.unitPrice) }))
-        : [{ productId: "", quantity: "", unitPrice: "" }]
+        ? order.items.map((it) => ({ productId: it.productId, quantity: String(it.quantity), unitPrice: String(it.unitPrice), warehouseId: (it as { warehouseId?: string | null }).warehouseId ?? "" }))
+        : [{ productId: "", quantity: "", unitPrice: "", warehouseId: "" }]
     );
     setShowForm(true);
     loadPriceHistory(
@@ -892,7 +923,7 @@ export default function PurchasesPage() {
                 const lineTotal = Number.isFinite(qty) && Number.isFinite(price) && qty > 0 && price >= 0 ? qty * price : 0;
                 return (
                   <div key={idx} data-purchase-item-row={idx} className="rounded-lg border border-gray-200 bg-white p-4">
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_110px_140px_140px_auto]">
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_140px_110px_140px_140px_auto]">
                       <div>
                         <SelectWithAdd
                           label={t("sales.product")}
@@ -948,6 +979,23 @@ export default function PurchasesPage() {
                             toastSuccess(t("ui.theProductWasAddedAnd"));
                           }}
                         />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.warehouse")}</label>
+                        <select
+                          aria-label={t("ui.warehouse")}
+                          value={row.warehouseId || mainWarehouseId}
+                          onChange={(e) => updateRow(idx, "warehouseId", e.target.value)}
+                          disabled={!form.companyId || warehouses.length === 0}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        >
+                          {warehouses.length === 0 && <option value="">{t("ui.chooseTheCompanyFirst")}</option>}
+                          {warehouses.map((warehouse) => (
+                            <option key={warehouse.id} value={warehouse.id}>
+                              {warehouse.name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.quantity")}</label>

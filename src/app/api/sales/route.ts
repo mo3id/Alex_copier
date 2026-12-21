@@ -463,7 +463,24 @@ async function POST__raw(request: Request) {
       });
       const shortfalls: StockShortfall[] = [];
       for (const [warehouseId, lines] of linesByWarehouse) {
-        shortfalls.push(...(await deductStockForSale(tx, { warehouseId, lines, policy, confirmed })));
+        try {
+          shortfalls.push(...(await deductStockForSale(tx, { warehouseId, lines, policy, confirmed })));
+        } catch (error) {
+          // The refusal has to name the store: with more than one warehouse the
+          // same product can be short in one and plentiful in another.
+          if (error instanceof StockShortfallError && error.code === STOCK_BLOCKED) {
+            const store =
+              typeof tx.warehouse?.findUnique === "function"
+                ? await tx.warehouse.findUnique({ where: { id: warehouseId }, select: { name: true } })
+                : null;
+            const first = error.shortfalls[0];
+            const detail = first
+              ? `«${store?.name ?? ""}»: ${first.productName} — المطلوب ${first.requested} والمتاح ${first.available}`
+              : `«${store?.name ?? ""}»`;
+            throw new Error(`${STOCK_BLOCKED}::${detail}`);
+          }
+          throw error;
+        }
       }
       acceptedShortfalls = shortfalls;
       const shortfallNote =
@@ -706,6 +723,13 @@ async function POST__raw(request: Request) {
       }
       return NextResponse.json(
         { error: "الكمية المتاحة في المخزون لا تكفي لهذه الحركة", code: STOCK_BLOCKED },
+        { status: 409 },
+      );
+    }
+    if (error instanceof Error && error.message.startsWith(`${STOCK_BLOCKED}::`)) {
+      const detail = error.message.slice(`${STOCK_BLOCKED}::`.length);
+      return NextResponse.json(
+        { error: `الكمية المتاحة في المستودع لا تكفي — ${detail}`, code: STOCK_BLOCKED },
         { status: 409 },
       );
     }

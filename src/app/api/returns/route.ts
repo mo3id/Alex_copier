@@ -461,10 +461,15 @@ async function POST__raw(request: Request) {
         );
       }
 
-      const warehouse = await prisma.warehouse.findFirst({
-        where: { companyId: salesOrder.companyId, isMain: true },
-        select: { id: true },
-      });
+      // The goods go back to the store the sold line left from. Only a line
+      // written before lines carried a warehouse falls back to the main one.
+      const soldLineWarehouseId = (salesItem as { warehouseId?: string | null }).warehouseId ?? null;
+      const warehouse = soldLineWarehouseId
+        ? { id: soldLineWarehouseId }
+        : await prisma.warehouse.findFirst({
+            where: { companyId: salesOrder.companyId, isMain: true },
+            select: { id: true },
+          });
 
       if (!warehouse) {
         return NextResponse.json(
@@ -593,10 +598,15 @@ async function POST__raw(request: Request) {
         );
       }
 
-      const warehouse = await prisma.warehouse.findFirst({
-        where: { companyId: purchaseOrder.companyId, isMain: true },
-        select: { id: true },
-      });
+      // The goods leave the store the purchase line was received into; a line
+      // written before lines carried a warehouse falls back to the main one.
+      const receivedLineWarehouseId = (purchaseItem as { warehouseId?: string | null }).warehouseId ?? null;
+      const warehouse = receivedLineWarehouseId
+        ? { id: receivedLineWarehouseId }
+        : await prisma.warehouse.findFirst({
+            where: { companyId: purchaseOrder.companyId, isMain: true },
+            select: { id: true },
+          });
 
       if (!warehouse) {
         return NextResponse.json(
