@@ -35,6 +35,43 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     empty: "لا توجد نتيجة مطابقة. جرّب كلمة أخرى.",
     sections: [
       {
+        id: "payroll-accounts",
+        category: "الموارد البشرية",
+        title: "ربط حسابات الرواتب — الشرط اللي بيقفل الكشف",
+        summary: "كشف الرواتب بيتعتمد ويتعمل له قيد، لكن القفل والصرف بيرفضوا لو حسابات الرواتب مش مربوطة في الإعدادات. الربط ده أهم إعداد في الشركة لأنه بيحدد الحساب اللي المرتبات بتتصرف منه.",
+        screens: ["كشوف الرواتب ← سياسات الموارد البشرية والحسابات", "كشوف الرواتب"],
+        steps: [
+          "افتح «كشوف الرواتب» ثم تبويب «سياسات الموارد البشرية والحسابات».",
+          "اختار الشركة من القائمة فوق — الإعدادات لكل شركة لوحدها.",
+          "اربط: مصروف الرواتب، أجور مستحقة، سلف الموظفين، جزاءات وخصومات، التأمينات، مصلحة الضرائب، وحساب الخزينة/البنك.",
+          "احفظ، وبعدها اعتمد الكشف واقفله واصرفه.",
+        ],
+        effects: [
+          "حساب الخزينة/البنك هو اللي بيحدد منين الفلوس بتطلع — في جملة قطع غيار مربوط على 1001 الصندوق.",
+          "لو الشركة بتدفع المرتبات من البنك، لازم الحساب ده يتغيّر من هنا قبل أول صرف.",
+          "القفل بيقفل الكشف، والصرف بيعمل قيد تاني (أجور مستحقة مدين / خزينة دائن).",
+        ],
+        note: "الاعتماد بيرحّل قيد واحد. لو الأرقام أو التصنيف اتغيروا بعد كده، النظام بيعمل قيد عكسي بسبب مكتوب قبل القيد الجديد — مفيش قيد بيتمسح.",
+      },
+      {
+        id: "no-deleting-entries",
+        category: "المحاسبة",
+        title: "قاعدة القيود: مفيش قيد بيتمسح — التصحيح بعكس بسبب",
+        summary: "أي تعديل أو حذف لمستند مالي بعد الترحيل بيتعمل بقيد عكسي مكتوب فيه السبب ورقم المستند، والقيد الأصلي بيفضل في الدفاتر. كده المحاسب يقدر يقرأ قصة كل رقم.",
+        screens: ["الخزينة", "المبيعات", "المصروفات", "التسويات", "كشوف الرواتب", "دفتر اليومية"],
+        steps: [
+          "عدّل أو امسح المستند من شاشته.",
+          "النظام بيسأل عن سبب التعديل/الحذف — اكتب سبب واضح.",
+          "راجع دفتر اليومية: هتلاقي القيد الأصلي وقيد العكس جنبه بالسبب.",
+        ],
+        effects: [
+          "الرصيد الصافي على كل حساب بيساوي القيد الصح، والقصة كاملة محفوظة.",
+          "سجل التغييرات بيسجل العملية باسم المستخدم ووقتها.",
+          "ميزان المراجعة بيفضل متوازن بعد كل عملية.",
+        ],
+        note: "مطبقة على: تعديل/حذف سند خزينة، تعديل/حذف فاتورة، إعادة بناء قيد رواتب، حذف سلفة، وإلغاء تسوية.",
+      },
+      {
         id: "employees",
         category: "الموارد البشرية",
         title: "الموظفون — الأساسي والبصمة والحالة",
@@ -1866,6 +1903,43 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     noteLabel: "Important note",
     empty: "No match found. Try another word.",
     sections: [
+      {
+        id: "payroll-accounts",
+        category: "HR",
+        title: "Payroll account mapping — what blocks locking a run",
+        summary: "A payroll run can be approved and posted, but locking and paying it are refused until the payroll accounts are mapped. This mapping decides which account salaries are paid from, so it matters more than any other setting.",
+        screens: ["Payroll → HR policies and accounts", "Payroll runs"],
+        steps: [
+          "Open Payroll, then the «HR policies and accounts» tab.",
+          "Pick the company from the list above (settings are per company).",
+          "Map: salary expense, salaries payable, employee advances, penalties and deductions, social insurance, tax authority, and the treasury/bank account.",
+          "Save, then approve, lock and pay the run.",
+        ],
+        effects: [
+          "The treasury/bank account is where the money leaves from — in this company it is mapped to 1001 Cash.",
+          "If a company pays salaries from a bank, change that account here before the first payout.",
+          "Locking closes the run; paying posts a second entry (salaries payable debit / treasury credit).",
+        ],
+        note: "Approving posts one entry. If the numbers or the mapping change afterwards, the system posts a reversal with a written reason before the corrected entry — no entry is ever deleted.",
+      },
+      {
+        id: "no-deleting-entries",
+        category: "Accounting",
+        title: "The rule: no entry is deleted, corrections are reversals with a reason",
+        summary: "Editing or deleting a financial document after posting produces a reversal entry that names the reason and the document number. The original entry stays in the books, so every figure keeps its story.",
+        screens: ["Treasury", "Sales", "Expenses", "Settlements", "Payroll runs", "Journal"],
+        steps: [
+          "Edit or delete the document from its own screen.",
+          "The system asks for a reason — write a clear one.",
+          "Open the journal: the original entry and its reversal sit side by side with the reason.",
+        ],
+        effects: [
+          "Every account's net equals the corrected entry, and the full story is kept.",
+          "The change log records who did it and when.",
+          "The trial balance stays balanced after every operation.",
+        ],
+        note: "Applied to: editing or deleting a treasury voucher, editing or deleting an invoice, rebuilding a payroll entry, cancelling an advance, and un-verifying a settlement.",
+      },
       {
         id: "employees",
         category: "HR",
