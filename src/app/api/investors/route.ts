@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { buildInvestorStatement } from "@/lib/investor-statement";
-import { ensureDefaultTreasury, postTreasuryTransaction } from "@/lib/treasury";
+import { postTreasuryTransaction } from "@/lib/treasury";
 import { canActInTreasuryCompany, reportCompanyIds, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
@@ -111,6 +111,35 @@ async function POST__raw(request: Request) {
     // percentage). Zero is allowed — capital-only investor — and answered with a
     // warning instead of an error, because the record itself is valid.
     const monthlyProfit = Math.max(0, num(body.monthlyProfit, 0));
+
+    // The capital receipt moves real money, so the treasury it lands in is the
+    // accountant's choice, never a silent default: recording 10,000 of capital
+    // into the company's own cash box is a mistake nobody sees until the
+    // reconciliation. Asked for before the transaction so the answer is a
+    // plain 400 instead of a rollback.
+    const postCapitalReceipt = body.postCapitalReceipt !== false;
+    let capitalTreasuryId: string | null = null;
+    if (investedAmount > 0 && postCapitalReceipt) {
+      const requestedTreasuryId = typeof body.treasuryId === "string" ? body.treasuryId.trim() : "";
+      if (!requestedTreasuryId) {
+        return NextResponse.json(
+          { error: "اختر الخزينة اللي رأس المال دخلها، أو شيل علامة سند القبض لو المبلغ قديم ومش داخل الخزينة.", code: "TREASURY_REQUIRED" },
+          { status: 400 }
+        );
+      }
+      const capitalTreasury = await prisma.treasury.findFirst({
+        where: { id: requestedTreasuryId, companyId },
+        select: { id: true },
+      });
+      if (!capitalTreasury) {
+        return NextResponse.json(
+          { error: "الخزينة المختارة مش تابعة للشركة دي.", code: "TREASURY_NOT_FOUND" },
+          { status: 400 }
+        );
+      }
+      capitalTreasuryId = capitalTreasury.id;
+    }
+
     const investor = await auditTransaction(async (tx) => {
       const created = await tx.investor.create({
         data: {
@@ -125,12 +154,10 @@ async function POST__raw(request: Request) {
       // Creating the record with capital posts a receipt voucher so the money
       // shows in the treasury. Historical capital that never passed through the
       // treasury can skip it explicitly.
-      const postCapitalReceipt = body.postCapitalReceipt !== false;
-      if (investedAmount > 0 && postCapitalReceipt) {
-        const treasury = await ensureDefaultTreasury(tx, companyId);
+      if (investedAmount > 0 && postCapitalReceipt && capitalTreasuryId) {
         await postTreasuryTransaction(tx, {
           companyId,
-          treasuryId: treasury.id,
+          treasuryId: capitalTreasuryId,
           direction: "IN",
           voucherType: "RECEIPT",
           amount: investedAmount,

@@ -110,6 +110,7 @@ const emptyForm = {
   monthlyProfit: "",
   isActive: true,
   postCapitalReceipt: true,
+  treasuryId: "",
 };
 
 const ALL_TAB = "";
@@ -226,6 +227,7 @@ export default function InvestorsPage() {
       monthlyProfit: String(investor.monthlyProfit ?? 0),
       isActive: investor.isActive,
       postCapitalReceipt: true,
+      treasuryId: "",
     });
     setShowForm(true);
   };
@@ -480,6 +482,7 @@ export default function InvestorsPage() {
         monthlyProfit: form.monthlyProfit.trim() !== "" ? parseFloat(form.monthlyProfit) : 0,
         ...(editingInvestor ? { isActive: form.isActive } : {}),
         postCapitalReceipt: form.postCapitalReceipt,
+        ...(form.postCapitalReceipt && !editingInvestor && form.treasuryId ? { treasuryId: form.treasuryId } : {}),
       };
 
       const url = editingInvestor ? `/api/investors/${editingInvestor.id}` : "/api/investors";
@@ -679,6 +682,28 @@ export default function InvestorsPage() {
                 />
                 <span>{t("ui.recordAReceiptVoucherFor")}</span>
               </label>
+              {/* Capital is real cash: the treasury it lands in is chosen here,
+                  never a silent default. The server refuses the save without it. */}
+              {form.postCapitalReceipt && !editingInvestor && (
+                <div className="space-y-1.5 pt-1">
+                  <label className="block text-sm font-medium text-slate-700">{t("investors.capitalTreasury")}</label>
+                  <select
+                    className={inp}
+                    value={form.treasuryId}
+                    onChange={(e) => setField("treasuryId", e.target.value)}
+                    required
+                  >
+                    <option value="">—</option>
+                    {treasuries
+                      .filter((tr) => !form.companyId || tr.companyId === form.companyId)
+                      .map((tr) => (
+                        <option key={tr.id} value={tr.id}>
+                          {tr.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <label className="block text-sm font-medium text-slate-700">

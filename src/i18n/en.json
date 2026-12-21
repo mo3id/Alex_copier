@@ -657,7 +657,8 @@
       "total": "Total Investors",
       "active": "Active",
       "ownership": "Total Ownership %"
-    }
+    },
+    "capitalTreasury": "Treasury the capital entered *"
   },
   "serviceRequests": {
     "title": "Service Requests",
