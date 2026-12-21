@@ -560,7 +560,10 @@ async function POST__raw(request: Request) {
           await postJournalEntry(tx, {
             companyId,
             date: new Date(raw.orderDate),
-            description: `فاتورة بيع ${displayOrderReference(order.id, "SO")}`,
+            // The ledger has to name the invoice the accountant can search for.
+            // The internal reference (SO-M90A6HIX) is a fallback for orders that
+            // predate invoice numbers, not the label every new entry carries.
+            description: `فاتورة بيع ${order.invoiceNumber || displayOrderReference(order.id, "SO")}`,
             referenceType: "SALES_ORDER",
             referenceId: order.id,
             lines,
