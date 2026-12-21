@@ -328,7 +328,8 @@
     "cancelledNotice": "تم إلغاء العملية، ولم يُرسل أي طلب.",
     "reasonLabel": "السبب (مطلوب ويُسجَّل في سجل الاعتمادات)",
     "loadFailed": "تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.",
-    "resultsCount": "عدد النتائج"
+    "resultsCount": "عدد النتائج",
+    "total": "الإجمالي"
   },
   "returns": {
     "title": "المرتجعات",
@@ -1310,7 +1311,9 @@
     "printDate": "تاريخ الطباعة",
     "allCompanies": "كل الشركات",
     "monthlyProfitTotal": "إجمالي الأرباح الشهرية",
-    "noMonthlyProfitToDistribute": "مفيش مستثمر نشط في الشركة له ربح شهري أكبر من صفر، فمفيش حصة تتوزع. حدد الربح الشهري للمستثمرين الأول."
+    "noMonthlyProfitToDistribute": "مفيش مستثمر نشط في الشركة له ربح شهري أكبر من صفر، فمفيش حصة تتوزع. حدد الربح الشهري للمستثمرين الأول.",
+    "investorsRegister": "سجل المستثمرين",
+    "totalDistributed": "إجمالي الموزّع له"
   },
   "users": {
     "title": "المستخدمون"
@@ -4501,5 +4504,8 @@
     "dashboardNotFoundBody": "المسار الذي طلبته غير متاح أو ربما تم نقله إلى صفحة أخرى داخل النظام.",
     "dashboardNotFoundBack": "الرجوع إلى لوحة التحكم",
     "loading": "جارٍ التحميل..."
-  }
+  },
+  "reports.investorsRegister": "سجل المستثمرين",
+  "reports.totalDistributed": "إجمالي الموزّع له",
+  "common.total": "الإجمالي"
 }

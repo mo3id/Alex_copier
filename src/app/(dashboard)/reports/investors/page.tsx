@@ -296,16 +296,70 @@ export default function InvestorDistributionPage() {
   // are right, so the screen has to say what each one is instead of leaving
   // the reader to guess why 40,000 here and 0 there.
   const [agreedMonthly, setAgreedMonthly] = useState<number | null>(null);
+  // Every investor, not only the ones a distribution cycle has touched: an
+  // investor with capital and no cycle yet was invisible on this screen.
+  const [register, setRegister] = useState<{
+    id: string;
+    name: string;
+    investedAmount: number;
+    monthlyProfit: number;
+    isActive: boolean;
+    company?: { name?: string | null; nameAr?: string | null } | null;
+  }[]>([]);
+  const [distributedByInvestor, setDistributedByInvestor] = useState<Record<string, { amount: number; cycles: number }>>({});
   useEffect(() => {
     let cancelled = false;
     fetch("/api/investors", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : []))
-      .then((data: { monthlyProfit?: number | null; isActive?: boolean }[]) => {
+      .then((data: {
+        id?: string;
+        name?: string;
+        investedAmount?: number | null;
+        monthlyProfit?: number | null;
+        isActive?: boolean;
+        company?: { name?: string | null; nameAr?: string | null } | null;
+      }[]) => {
         if (cancelled || !Array.isArray(data)) return;
         const total = data
           .filter((investor) => investor.isActive !== false)
           .reduce((sum, investor) => sum + Number(investor.monthlyProfit || 0), 0);
         setAgreedMonthly(Math.round(total * 100) / 100);
+        setRegister(
+          data
+            .filter((investor) => Boolean(investor?.id && investor?.name))
+            .map((investor) => ({
+              id: String(investor.id),
+              name: String(investor.name),
+              investedAmount: Number(investor.investedAmount || 0),
+              monthlyProfit: Number(investor.monthlyProfit || 0),
+              isActive: investor.isActive !== false,
+              company: investor.company ?? null,
+            })),
+        );
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  // What each investor has actually been paid, read from the same cycles the
+  // table below lists — summed by name because a distribution row carries the
+  // name, and an investor with no cycle simply stays at zero.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/reports/investors", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { rows?: { distributions?: { investor: string; amount: number }[] }[] } | null) => {
+        if (cancelled || !data || !Array.isArray(data.rows)) return;
+        const totals: Record<string, { amount: number; cycles: number }> = {};
+        for (const cycle of data.rows) {
+          for (const distribution of cycle.distributions ?? []) {
+            const key = String(distribution.investor ?? "").trim();
+            if (!key) continue;
+            const current = totals[key] ?? { amount: 0, cycles: 0 };
+            totals[key] = { amount: Math.round((current.amount + Number(distribution.amount || 0)) * 100) / 100, cycles: current.cycles + 1 };
+          }
+        }
+        setDistributedByInvestor(totals);
       })
       .catch(() => undefined);
     return () => { cancelled = true; };
@@ -402,6 +456,30 @@ export default function InvestorDistributionPage() {
     [t, locale],
   );
 
+  const registerRows = useMemo(() => {
+    const sorted = [...register].sort((a, b) => {
+      const companyA = a.company?.nameAr || a.company?.name || "";
+      const companyB = b.company?.nameAr || b.company?.name || "";
+      if (companyA !== companyB) return companyA.localeCompare(companyB, "ar");
+      return a.name.localeCompare(b.name, "ar");
+    });
+    return sorted;
+  }, [register]);
+
+  const registerTotals = useMemo(() => {
+    const capital = registerRows.reduce((sum, investor) => sum + investor.investedAmount, 0);
+    const monthly = registerRows.reduce((sum, investor) => sum + investor.monthlyProfit, 0);
+    const distributed = registerRows.reduce(
+      (sum, investor) => sum + (distributedByInvestor[investor.name]?.amount ?? 0),
+      0,
+    );
+    return {
+      capital: Math.round(capital * 100) / 100,
+      monthly: Math.round(monthly * 100) / 100,
+      distributed: Math.round(distributed * 100) / 100,
+    };
+  }, [registerRows, distributedByInvestor]);
+
   return (
     <div>
       <DistributionForm />
@@ -414,6 +492,69 @@ export default function InvestorDistributionPage() {
           </>
         )}
       </p>
+      <div className="mb-4 rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+          <h2 className="text-sm font-bold text-slate-800">{t("reports.investorsRegister")}</h2>
+          <span className="text-xs text-slate-500">
+            {numberFormatter(registerRows.length, locale)} {t("reports.investor")}
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500">
+              <tr>
+                <th className="px-3 py-2 text-start">{t("reports.investor")}</th>
+                <th className="px-3 py-2 text-start">{t("common.company")}</th>
+                <th className="px-3 py-2 text-end">{t("investors.investedAmount")}</th>
+                <th className="px-3 py-2 text-end">{t("ui.monthlyProfit")}</th>
+                <th className="px-3 py-2 text-end">{t("reports.totalDistributed")}</th>
+                <th className="px-3 py-2 text-end">{t("reports.distributionCycles")}</th>
+                <th className="px-3 py-2 text-center">{t("common.status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {registerRows.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-3 py-3 text-center text-slate-500">
+                    {t("common.noData")}
+                  </td>
+                </tr>
+              ) : (
+                registerRows.map((investor) => {
+                  const paid = distributedByInvestor[investor.name];
+                  return (
+                    <tr key={investor.id} className="border-t border-slate-100">
+                      <td className="px-3 py-2 font-medium text-slate-800">{investor.name}</td>
+                      <td className="px-3 py-2 text-slate-600">
+                        {investor.company?.nameAr || investor.company?.name || "—"}
+                      </td>
+                      <td className="px-3 py-2 text-end">{moneyFormatter(investor.investedAmount, locale)}</td>
+                      <td className="px-3 py-2 text-end">{moneyFormatter(investor.monthlyProfit, locale)}</td>
+                      <td className="px-3 py-2 text-end">{moneyFormatter(paid?.amount ?? 0, locale)}</td>
+                      <td className="px-3 py-2 text-end">{numberFormatter(paid?.cycles ?? 0, locale)}</td>
+                      <td className="px-3 py-2 text-center">
+                        {investor.isActive ? t("ui.active") : t("ui.inactive")}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+            {registerRows.length > 0 && (
+              <tfoot className="bg-slate-50 text-sm font-bold text-slate-800">
+                <tr className="border-t border-slate-200">
+                  <td className="px-3 py-2" colSpan={2}>{t("common.total")}</td>
+                  <td className="px-3 py-2 text-end">{moneyFormatter(registerTotals.capital, locale)}</td>
+                  <td className="px-3 py-2 text-end">{moneyFormatter(registerTotals.monthly, locale)}</td>
+                  <td className="px-3 py-2 text-end">{moneyFormatter(registerTotals.distributed, locale)}</td>
+                  <td className="px-3 py-2 text-end" />
+                  <td className="px-3 py-2" />
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
       <ReportView<Row>
         endpoint="/api/reports/investors"
         title={t("reports.investorDistribution")}

@@ -328,7 +328,8 @@
     "cancelledNotice": "Cancelled. Nothing was sent.",
     "reasonLabel": "Reason (required, recorded in the approval log)",
     "loadFailed": "Could not load the data. Check the connection and try again.",
-    "resultsCount": "Results"
+    "resultsCount": "Results",
+    "total": "Total"
   },
   "pagination": {
     "showing": "Showing",
@@ -1317,7 +1318,9 @@
     "printDate": "Printed on",
     "allCompanies": "All companies",
     "monthlyProfitTotal": "Total monthly profit",
-    "noMonthlyProfitToDistribute": "No active investor in this company has a monthly profit above zero, so there is nothing to split. Set the monthly profit first."
+    "noMonthlyProfitToDistribute": "No active investor in this company has a monthly profit above zero, so there is nothing to split. Set the monthly profit first.",
+    "investorsRegister": "Investors register",
+    "totalDistributed": "Total distributed"
   },
   "users": {
     "title": "Users"
@@ -4501,5 +4504,8 @@
     "dashboardNotFoundBody": "The path you asked for is not available, or it may have moved to another page in the system.",
     "dashboardNotFoundBack": "Back to the dashboard",
     "loading": "Loading..."
-  }
+  },
+  "reports.investorsRegister": "Investors register",
+  "reports.totalDistributed": "Total distributed",
+  "common.total": "Total"
 }
