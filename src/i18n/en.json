@@ -1325,7 +1325,9 @@
     "monthlyProfitTotal": "Total monthly profit",
     "noMonthlyProfitToDistribute": "No active investor in this company has a monthly profit above zero, so there is nothing to split. Set the monthly profit first.",
     "investorsRegister": "Investors register",
-    "totalDistributed": "Total distributed"
+    "totalDistributed": "Total distributed",
+    "companyMonthly": "Company monthly report",
+    "companyMonthlySubtitle": "Cash in and out, expenses by category, net profit and transfers to the shared treasury"
   },
   "users": {
     "title": "Users"

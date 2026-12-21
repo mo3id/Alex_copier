@@ -1318,7 +1318,9 @@
     "monthlyProfitTotal": "إجمالي الأرباح الشهرية",
     "noMonthlyProfitToDistribute": "مفيش مستثمر نشط في الشركة له ربح شهري أكبر من صفر، فمفيش حصة تتوزع. حدد الربح الشهري للمستثمرين الأول.",
     "investorsRegister": "سجل المستثمرين",
-    "totalDistributed": "إجمالي الموزّع له"
+    "totalDistributed": "إجمالي الموزّع له",
+    "companyMonthly": "التقرير الشهري للشركة",
+    "companyMonthlySubtitle": "داخل وخارج الخزينة والمصروفات بالتصنيف وصافي الربح والتحويلات للخزنة الرئيسية"
   },
   "users": {
     "title": "المستخدمون"

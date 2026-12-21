@@ -379,7 +379,7 @@ async function PUT__raw(
             const order = existing.salesOrderId
               ? await tx.salesOrder.findUnique({
                   where: { id: existing.salesOrderId },
-                  select: { id: true, total: true, paidAmount: true, creditUsed: true },
+                  select: { id: true, total: true, paidAmount: true, creditUsed: true, invoiceNumber: true },
                 })
               : null;
             // Split the return: the unpaid part of the invoice reduces the customer's
