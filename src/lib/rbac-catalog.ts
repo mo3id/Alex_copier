@@ -130,6 +130,7 @@ export const EXACT_ROUTE_PAGE: Record<string, Page> = {
   "settings/system": "settings",
   "settings/vat": "sales",
   "accounting/journal": "companies",
+  "accounting/manual-entry": "companies",
   "accounting/trial-balance": "companies",
   "accounting/mapping": "settings",
   accounts: "companies",

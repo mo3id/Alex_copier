@@ -862,7 +862,14 @@ export default function WorkshopDailyPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-sm">
-                          <span className="font-medium text-slate-700">{tx.category?.name || t("workshopDaily.noCategory")}</span>
+                          {/* An incoming movement has a revenue type, not an expense category,
+                              so printing «بدون تصنيف» next to the type said the row had no
+                              classification at all. */}
+                          {(tx.category?.name || tx.direction === "OUT") && (
+                            <span className="font-medium text-slate-700">
+                              {tx.category?.name || t("workshopDaily.noCategory")}
+                            </span>
+                          )}
                           {tx.direction === "IN" && tx.revenueType && (
                             <span className={`ms-1.5 inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${
                               tx.revenueType === "SERVICE_REVENUE" ? "bg-blue-50 text-blue-700" :

@@ -19,8 +19,42 @@ export interface WorkshopTotals {
 }
 
 export function calcTotals(
-  transactions: Array<{ direction: "IN" | "OUT"; amount: number; status: string }>,
+  transactions: Array<{
+    id?: string;
+    direction: "IN" | "OUT";
+    amount: number;
+    status: string;
+    reversesTransactionId?: string | null;
+  }>,
 ): WorkshopTotals {
+  // A cancelling row is not new business: it undoes a movement, and a row that
+  // cancels a cancelling row puts the original back. Reading each row on its own
+  // direction made a day of 100 in and 40 out whose movements were all cancelled
+  // still read "in 260 / out 260", so the accountant saw activity that never
+  // happened. Each row therefore counts on the side of the movement it ultimately
+  // comes from, with the sign flipped once per reversal level.
+  const byId = new Map<string, (typeof transactions)[number]>();
+  for (const row of transactions) {
+    if (row.id) byId.set(row.id, row);
+  }
+  const resolved = new Map<string, { direction: "IN" | "OUT"; depth: number }>();
+  const resolve = (row: (typeof transactions)[number], guard = 0): { direction: "IN" | "OUT"; depth: number } => {
+    if (row.id) {
+      const cached = resolved.get(row.id);
+      if (cached) return cached;
+    }
+    const original = row.reversesTransactionId ? byId.get(row.reversesTransactionId) : undefined;
+    const result =
+      original && guard < 32
+        ? (() => {
+            const parent = resolve(original, guard + 1);
+            return { direction: parent.direction, depth: parent.depth + 1 };
+          })()
+        : { direction: row.direction, depth: 0 };
+    if (row.id) resolved.set(row.id, result);
+    return result;
+  };
+
   let inTotal = 0;
   let outTotal = 0;
   let confirmedIn = 0;
@@ -30,11 +64,13 @@ export function calcTotals(
   for (const t of transactions) {
     if (t.status === "REJECTED") continue;
     const amount = Number(t.amount) || 0;
-    if (t.direction === "IN") inTotal += amount;
-    else outTotal += amount;
+    const { direction, depth } = resolve(t);
+    const signed = depth % 2 === 0 ? amount : -amount;
+    if (direction === "IN") inTotal += signed;
+    else outTotal += signed;
     if (t.status === "CONFIRMED") {
-      if (t.direction === "IN") confirmedIn += amount;
-      else confirmedOut += amount;
+      if (direction === "IN") confirmedIn += signed;
+      else confirmedOut += signed;
     } else if (t.status === "PENDING") {
       pendingCount++;
       pendingAmount += amount;

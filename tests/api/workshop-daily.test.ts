@@ -103,6 +103,20 @@ describe("workshop daily totals", () => {
     expect(totals.pendingCount).toBe(1);
     expect(totals.pendingAmount).toBe(150);
   });
+
+  it("nets a movement and its cancellation instead of counting both sides", () => {
+    const totals = calcTotals([
+      { id: "in1", direction: "IN", amount: 100, status: "CONFIRMED" },
+      { id: "out1", direction: "OUT", amount: 40, status: "CONFIRMED" },
+      { id: "rev1", direction: "IN", amount: 40, status: "CONFIRMED", reversesTransactionId: "out1" },
+      { id: "rev2", direction: "OUT", amount: 100, status: "CONFIRMED", reversesTransactionId: "in1" },
+    ]);
+    // Every movement is cancelled, so the day did no business: 60 in and 60 out
+    // would be activity the accountant never had.
+    expect(totals.inTotal).toBe(0);
+    expect(totals.outTotal).toBe(0);
+    expect(totals.remaining).toBe(0);
+  });
 });
 
 describe("workshop daily API", () => {
