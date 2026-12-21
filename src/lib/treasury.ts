@@ -1124,11 +1124,13 @@ export async function postTreasuryTransfer(
 
 /**
  * The company side of a transfer with the shared treasury:
- *   company → general manager: Dr جاري المدير العام / Cr cash
- *   general manager → company: Dr cash / Cr جاري المدير العام
+ *   company → shared box: Dr 1010 الخزنة الرئيسية المشتركة / Cr cash
+ *   shared box → company: Dr cash / Cr 1010 الخزنة الرئيسية المشتركة
  *
- * The account is never guessed. A chart without 2400 refuses the transfer with
- * the account named, the same way a voucher refuses a missing cash account.
+ * A transfer moves cash between two boxes, so both lines are cash accounts and
+ * no profit line is touched. 1010 is created once per company chart on the first
+ * such transfer. 2400 جاري المدير العام stays for money that left for the
+ * manager personally, never for a box-to-box transfer.
  */
 async function postSharedTreasuryTransferJournal(
   tx: PrismaTx,
@@ -1158,14 +1160,37 @@ async function postSharedTreasuryTransferJournal(
     });
     cashAccountId = cash?.id ?? null;
   }
-  const managerAccount = await tx.account.findFirst({
-    where: { companyId: input.companyId, code: "2400", isActive: true },
+  // A transfer to the shared box is a move between two cash boxes, not a loan to
+  // the owner: the client reads it as «فلوس نقلت من خزنة لخزنة», and the books
+  // must say the same. The shared box therefore gets its own cash account in the
+  // company's chart (1010 الخزنة الرئيسية المشتركة) so the entry debits one box
+  // and credits the other, and no profit line moves. 2400 جاري المدير العام is
+  // kept for the one case it describes: money that left for the manager himself.
+  const SHARED_BOX_CODE = "1010";
+  const SHARED_BOX_NAME = "الخزنة الرئيسية المشتركة";
+  let counterAccountId: string | null = null;
+  const existing = await tx.account.findFirst({
+    where: { companyId: input.companyId, code: SHARED_BOX_CODE },
     select: { id: true },
   });
-  const managerAccountId: string | null = managerAccount?.id ?? null;
-  if (!cashAccountId || !managerAccountId) {
+  if (existing) {
+    counterAccountId = existing.id;
+  } else {
+    const created = await tx.account.create({
+      data: {
+        companyId: input.companyId,
+        code: SHARED_BOX_CODE,
+        name: SHARED_BOX_NAME,
+        accountType: "ASSET",
+        isActive: true,
+      },
+      select: { id: true },
+    });
+    counterAccountId = created.id;
+  }
+  if (!cashAccountId) {
     throw new TreasuryError(
-      "مش هنقدر نرحّل التحويل مع خزينة المدير العام لأن دليل حسابات الشركة ناقص: لازم حساب «جاري المدير العام» بكود 2400، والخزينة مربوطة بحساب صندوق. ضيف الحساب من دليل الحسابات ثم أعد التحويل.",
+      "مش هنقدر نرحّل التحويل لأن دليل حسابات الشركة ناقص: الخزينة لازم تكون مربوطة بحساب صندوق. اربط الخزينة بحساب من إعدادات المخزون ثم أعد التحويل.",
       "CHART_OF_ACCOUNTS_INCOMPLETE",
       409,
     );
@@ -1174,10 +1199,10 @@ async function postSharedTreasuryTransferJournal(
     input.direction === "IN"
       ? [
           { accountId: cashAccountId, debit: amount, credit: 0 },
-          { accountId: managerAccountId, debit: 0, credit: amount },
+          { accountId: counterAccountId, debit: 0, credit: amount },
         ]
       : [
-          { accountId: managerAccountId, debit: amount, credit: 0 },
+          { accountId: counterAccountId, debit: amount, credit: 0 },
           { accountId: cashAccountId, debit: 0, credit: amount },
         ];
   await postJournalEntry(tx, {
