@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildPrintTable, printInvoiceDocument } from "@/lib/print-document";
+import { buildPrintTable, printColumnWidths, printInvoiceDocument } from "@/lib/print-document";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -12,6 +12,51 @@ describe("print documents", () => {
     expect(html).toContain("&lt;label&gt;قطعة&lt;/label&gt;");
     expect(html).toContain('<td dir="auto" class="n">0</td>');
     expect(html).not.toContain("<label>قطعة</label>");
+  });
+
+
+  it("gives the name column the paper and keeps figures on one line", () => {
+    const headers = ["اسم المنتج", "الشركة", "سعر الشراء", "الكمية"];
+    const rows = [
+      ["يونت درام كيوسيرا 60 أبيض", "شركة جملة قطع غيار", "1,000", "0"],
+      ["بند هوبر 2060", "شركة جملة قطع غيار", "1,000", "0"],
+    ];
+    const widths = printColumnWidths(headers, rows);
+    expect(widths).toHaveLength(4);
+    expect(Math.round(widths.reduce((sum, width) => sum + width, 0))).toBe(100);
+    expect(widths[0]).toBeGreaterThan(widths[2]);
+    expect(widths[2]).toBeLessThan(20);
+    expect(widths[3]).toBeLessThan(10);
+
+    const html = buildPrintTable("المنتجات", headers, rows, "ar");
+    // Four columns still fit the upright page.
+    expect(html).toContain("size: A4 portrait");
+    expect(html).toContain("<colgroup>");
+    expect(html).toContain("table-layout: fixed");
+
+    // From five columns on the sheet needs the wide side of the page.
+    const wide = buildPrintTable(
+      "المنتجات",
+      ["اسم المنتج", "الشركة", "النوع", "سعر الشراء", "الكمية"],
+      [["يونت درام كيوسيرا 60 أبيض", "شركة جملة قطع غيار", "قطعة غيار", "1,000", "0"]],
+      "ar",
+    );
+    expect(wide).toContain("size: A4 landscape");
+  });
+
+  it("moves a column that never changes into the header block instead of printing it on every row", () => {
+    const headers = ["الصنف", "الشركة", "الكمية", "السعر", "المخزن"];
+    const rows = [
+      ["قطعة أ", "شركة القطاعي", "2", "100", "المخزن الرئيسي"],
+      ["قطعة ب", "شركة القطاعي", "5", "250", "المخزن الرئيسي"],
+    ];
+    const html = buildPrintTable("المخزون", headers, rows, "ar");
+    expect(html).toContain('<th scope="col">الصنف</th>');
+    expect(html).not.toContain('<th scope="col">الشركة</th>');
+    expect(html).not.toContain('<th scope="col">المخزن</th>');
+    // The value is still on the sheet, once, above the table.
+    expect(html).toContain("شركة القطاعي");
+    expect(html).toContain("المخزن الرئيسي");
   });
 
   it("does not attempt to print an invoice error response or follow an auth redirect", async () => {

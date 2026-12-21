@@ -94,13 +94,75 @@ export interface PrintMetaField {
   value: string;
 }
 
-export function buildPrintTable(
-  title: string,
+/**
+ * Paper width is fixed, so the columns have to be shared out deliberately: a
+ * name column that wraps every product into four lines while a price column
+ * sits half empty is the difference between a readable sheet and a wall of
+ * text. Each column's share follows what it actually holds — the longest value
+ * it has to show, capped so one long description cannot push the rest off the
+ * page, and floored so a number never wraps mid-figure.
+ */
+export function printColumnWidths(headers: string[], rows: string[][]): number[] {
+  const numeric = /^-?\d[\d.,]*$/;
+  const weights = headers.map((header, index) => {
+    const values = rows.map((row) => (row[index] ?? "").trim()).filter(Boolean);
+    const isNumeric = values.length > 0 && values.every((value) => numeric.test(value));
+    if (isNumeric) {
+      // Numbers only need the room their widest figure takes, plus the header.
+      const widest = values.reduce((max, value) => Math.max(max, value.length), 0);
+      return Math.max(5, Math.min(11, Math.max(header.length * 0.8, widest)));
+    }
+    const longest = values.reduce((max, value) => Math.max(max, value.length), 0);
+    const average = values.length
+      ? values.reduce((sum, value) => sum + value.length, 0) / values.length
+      : 0;
+    // A single very long description should not own the page; the average is
+    // what most rows actually need.
+    const content = Math.max(header.length, Math.min(longest, average * 1.8));
+    return Math.max(8, Math.min(34, content));
+  });
+  const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
+  return weights.map((weight) => Math.round((weight / total) * 1000) / 10);
+}
+
+/**
+ * A column that says the same thing on every row is not information on paper —
+ * a report filtered to one company prints "الشركة: شركة القطاعي" on 500 rows and
+ * pushes everything else narrower. Such a column moves into the header block,
+ * once, and the table keeps the columns that actually vary.
+ */
+function splitConstantColumns(
   headers: string[],
   rows: string[][],
+): { headers: string[]; rows: string[][]; constants: PrintMetaField[] } {
+  if (rows.length < 2 || headers.length <= 4) return { headers, rows, constants: [] };
+  const keep: number[] = [];
+  const constants: PrintMetaField[] = [];
+  headers.forEach((header, column) => {
+    const values = rows.map((row) => (row[column] ?? "").trim());
+    const first = values[0];
+    const constant = first !== "" && values.every((value) => value === first);
+    if (constant) constants.push({ label: header, value: first });
+    else keep.push(column);
+  });
+  // Never trade a readable table for a header block: keep at least three columns.
+  if (keep.length < 3) return { headers, rows, constants: [] };
+  return {
+    headers: keep.map((column) => headers[column]),
+    rows: rows.map((row) => keep.map((column) => row[column] ?? "")),
+    constants,
+  };
+}
+
+export function buildPrintTable(
+  title: string,
+  rawHeaders: string[],
+  rawRows: string[][],
   locale: string,
-  meta?: PrintMetaField[],
+  rawMeta?: PrintMetaField[],
 ): string {
+  const { headers, rows, constants } = splitConstantColumns(rawHeaders, rawRows);
+  const meta = [...(rawMeta ?? []), ...constants];
   const lang = locale === "en" ? "en" : "ar";
   const dir = lang === "ar" ? "rtl" : "ltr";
   const header = headers.map((value) => `<th scope="col">${escapeHtml(value)}</th>`).join("");
@@ -110,19 +172,25 @@ export function buildPrintTable(
     return `<td dir="auto"${numeric ? ' class="n"' : ""}>${escapeHtml(text)}</td>`;
   };
   const body = rows.map((row) => `<tr>${headers.map((_, i) => cell(row[i])).join("")}</tr>`).join("");
+  // Five columns of names and figures already need the wide side of the page.
+  const landscape = headers.length >= 5;
+  const widths = printColumnWidths(headers, rows);
+  const colgroup = `<colgroup>${widths.map((width) => `<col style="width:${width}%">`).join("")}</colgroup>`;
+  // More columns on one sheet means a smaller body size; the header keeps its weight.
+  const bodySize = headers.length >= 9 ? "9pt" : headers.length >= 7 ? "9.5pt" : "10.5pt";
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
-@page { size: A4 ${headers.length > 5 ? "landscape" : "portrait"}; margin: 13mm; }
-body { color: #17283a; font: 11pt Tahoma, Arial, sans-serif; margin: 0; }
-h1 { font-size: 19pt; margin: 0 0 6mm; padding-block-end: 3mm; border-bottom: 2px solid #17476e; }
-table { width: 100%; border-collapse: collapse; }
-th, td { border: 1px solid #b9c7d1; padding: 2mm; text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-th { background: #dbe8f1; font-weight: 700; print-color-adjust: exact; }
+@page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 10mm; }
+body { color: #17283a; font: ${bodySize} Tahoma, Arial, sans-serif; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 5mm; padding-block-end: 2.5mm; border-bottom: 2px solid #17476e; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { border: 1px solid #b9c7d1; padding: 1.6mm; text-align: start; vertical-align: top; overflow-wrap: break-word; }
+th { background: #dbe8f1; font-weight: 700; print-color-adjust: exact; font-size: ${bodySize}; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
-td.n { text-align: end; font-variant-numeric: tabular-nums; }
-.meta { display: flex; flex-wrap: wrap; gap: 3mm 8mm; margin: 0 0 5mm; padding: 3mm; border: 1px solid #b9c7d1; background: #f5f8fa; print-color-adjust: exact; }
-.meta .m { display: flex; gap: 2mm; font-size: 10pt; }
+td.n { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meta { display: flex; flex-wrap: wrap; gap: 3mm 8mm; margin: 0 0 4mm; padding: 2.5mm; border: 1px solid #b9c7d1; background: #f5f8fa; print-color-adjust: exact; }
+.meta .m { display: flex; gap: 2mm; font-size: 9.5pt; }
 .meta .ml { color: #4a6076; }
 .meta .mv { font-weight: 700; }
-</style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(meta)}<table><thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
+</style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(meta)}<table>${colgroup}<thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
 }
