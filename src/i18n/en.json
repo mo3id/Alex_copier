@@ -2467,7 +2467,7 @@
   },
   "auditLog": {
     "title": "Change log",
-    "subtitle": "Every create, update and delete in the system: who did it, when, and from which screen. The log cannot be edited or erased.",
+    "subtitle": "Every create, update and delete in the system: who did it, when, and from which screen. Entries are recorded automatically; this screen is read-only.",
     "user": "User",
     "allUsers": "All users",
     "entity": "Entity",
