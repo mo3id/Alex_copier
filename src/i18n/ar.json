@@ -921,7 +921,8 @@
     "policyBlocked": "البيع يُرفض عند نقص الرصيد",
     "purchasePrice": "سعر الشراء",
     "stockValue": "قيمة المخزون بسعر الشراء",
-    "reorderLevel": "حد إعادة الطلب"
+    "reorderLevel": "حد إعادة الطلب",
+    "editingPolicyFor": "بتعدّل سياسة: {p1}"
   },
   "workshopDaily": {
     "title": "يومية الورشة",
@@ -3057,7 +3058,7 @@
     "contactPerson": "اسم المسؤول",
     "theSupplierWasAddedAnd": "تمت إضافة المورد واختياره بنجاح",
     "thisCompanyHasNoSuppliers": "لا يوجد موردون لهذه الشركة. اختر خزينة شركة أخرى أو أضف مورداً جديداً من الزر أعلاه.",
-    "chooseTheCompanyFirst": "اختر الشركة أولاً لعرض الجهات المتاحة لهذه الشركة.",
+    "chooseTheCompanyFirst": "اختر الشركة أولاً",
     "thisCompanyHasNoCustomers": "لا يوجد عملاء لهذه الشركة. اختر شركة أخرى أو أضف عميلاً جديداً من زر الإضافة.",
     "thisCompanyHasNoEmployees": "لا يوجد موظفون لهذه الشركة. أضف موظفاً من زر الإضافة أو اختر شركة أخرى.",
     "thisCompanyHasNoInvestors": "لا يوجد مستثمرون لهذه الشركة. أضف مستثمراً من زر الإضافة أو اختر شركة أخرى.",
@@ -3158,7 +3159,6 @@
     "engineer": "مهندس",
     "investor_2": "مستثمر",
     "contractP1": "عقد {p1}",
-    "chooseTheCompanyFirst": "اختر الشركة أولاً",
     "expenses": "مصروفات",
     "forAllCompanies_2": "لكل الشركات",
     "reversed": "معكوس",

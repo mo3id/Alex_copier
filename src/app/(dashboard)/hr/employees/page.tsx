@@ -14,6 +14,7 @@ import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -364,6 +365,7 @@ function EmployeesContent() {
         </div>
         <div className="flex items-center gap-2">
           <RefreshButton onRefresh={refreshAll} refreshing={loading || fetchingEmployees} />
+          <TablePrintButton page="hrEmployees" title={"الموظفون"} filename="hr-employees" />
           <ExportButton
             filename="employees_export"
             columnTypes={["text", "text", "text", "text", "text", "text", "text", "number", "text"]}

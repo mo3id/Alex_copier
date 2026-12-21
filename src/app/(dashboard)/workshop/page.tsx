@@ -6,6 +6,7 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -628,6 +629,7 @@ export default function WorkshopPage() {
                 )}
                 <div className="flex flex-wrap gap-2 ms-auto">
                   <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+                  <TablePrintButton page="workshop" title={t("workshop.title")} filename="workshop" />
                   <ExportButton filename="workshop-movements" getExport={exportMovements} columnTypes={["date", "text", "text", "text", "text", "number", "number", "number", "text", "text", "text"]} disabled={filteredMovements.length === 0} />
                 </div>
               </div>

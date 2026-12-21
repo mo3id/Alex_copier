@@ -131,6 +131,16 @@ export default function InventorySettingsPage() {
     [fetchSettings, resolve, toastError, t]
   );
 
+  // The company list is loaded for everyone: a general manager is not pinned to
+  // one company, so the screen has to say which policy is on screen and let them
+  // switch, not silently pick the first company and hide the choice.
+  useEffect(() => {
+    fetch("/api/companies")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list: Company[]) => setCompanies(Array.isArray(list) ? list : []))
+      .catch(() => { });
+  }, []);
+
   useEffect(() => {
     void fetchSettings()
       .then(resolve)
@@ -190,8 +200,15 @@ export default function InventorySettingsPage() {
         <RefreshButton onRefresh={() => reload(needsCompany ? undefined : companyId)} refreshing={loading} />
       </div>
 
-      {needsCompany && companies.length > 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
+      {companies.length > 1 && (
+        <div className={`rounded-2xl border p-4 shadow-sm ${needsCompany ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-white"}`}>
+          {companyId && (
+            <p className="mb-2 text-sm font-semibold text-slate-700">
+              {t("inventory.editingPolicyFor", {
+                p1: companies.find((c) => c.id === companyId)?.nameAr || companies.find((c) => c.id === companyId)?.name || "",
+              })}
+            </p>
+          )}
           <div className="max-w-sm">
             <FilterSelect
               value={companyId}

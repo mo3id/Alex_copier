@@ -10,6 +10,7 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import SupplierStatementModal from "@/components/SupplierStatementModal";
@@ -241,6 +242,7 @@ export default function SupplierBalancesPage() {
           </div>
           <div className="flex items-center gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="suppliers" title={"أرصدة الموردين"} filename="supplier-balances" />
             <ExportButton filename="supplier-balances" getExport={getExport} columnTypes={["text", "text", "text", "number", "number", "number", "number", "date"]} disabled={filtered.length === 0} />
             <button
               onClick={() => window.print()}

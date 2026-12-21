@@ -11,6 +11,7 @@ import CompanyTabs from "@/components/CompanyTabs";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import { Eye, Pencil, Plus, Receipt, Save, Tags, CalendarDays, Wallet, Trash2, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { usePermissions } from "@/components/PermissionsProvider";
@@ -776,6 +777,7 @@ export default function FinancePage() {
             )}
             <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
               <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+              <TablePrintButton page="finance" title={"المصروفات"} filename="expenses" />
               <ExportButton filename="expenses" getExport={exportExpenses} columnTypes={["date", "text", "text", "text", "number", "text"]} disabled={filtered.length === 0} />
             </div>
           </div>

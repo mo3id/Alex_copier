@@ -18,6 +18,7 @@ import DateRangeFilter from "@/components/DateRangeFilter";
 import Pagination from "@/components/Pagination";
 import SubmitButton from "@/components/SubmitButton";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import RefreshButton from "@/components/RefreshButton";
 import PrinterLoader from "@/components/PrinterLoader";
 
@@ -462,6 +463,7 @@ export default function CustomerTestsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <RefreshButton onRefresh={refresh} refreshing={false} />
+          <TablePrintButton page="copierTests" title={t("copierTests.title")} filename="customer-tests" />
           <ExportButton filename={`tests-${customerId}`} getExport={exportRows} />
           {canWrite && (
             <button

@@ -11,6 +11,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { requiredPageForPath } from "@/lib/route-access";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import Pagination from "@/components/Pagination";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
@@ -176,6 +177,7 @@ export default function ErrorReportsPage() {
           >
             {t("common.errorInbox.Clear")}
           </button>
+          <TablePrintButton page="settings" title={"تقارير الأخطاء"} filename="error-reports" />
           <ExportButton
             filename="error-reports"
             disabled={reports.length === 0}

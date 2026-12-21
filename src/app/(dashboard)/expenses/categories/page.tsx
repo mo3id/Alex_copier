@@ -16,6 +16,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
@@ -203,6 +204,7 @@ export default function ExpenseCategoriesPage() {
           <div className="w-full md:w-80 md:flex-none"><SearchInput value={search} onChange={setSearch} placeholder={t("finance.searchCategoryPlaceholder")} /></div>
           <div className="md:ms-auto flex items-center gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="finance" title={"فئات المصروفات"} filename="expense-categories" />
             <ExportButton filename="expense-categories" getExport={getExport} disabled={filtered.length === 0} />
           </div>
         </div>

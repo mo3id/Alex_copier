@@ -9,9 +9,16 @@ import type { Page } from "@/lib/permissions";
 /** Cells and rows the paper should never carry: action buttons, hidden ids. */
 const SKIP = "[data-print-skip], .no-print, [aria-hidden='true']";
 
+/** The words in a cell, without the controls a screen draws inside it. */
 function cellText(node: Element | null): string {
-  return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (!node) return "";
+  const copy = node.cloneNode(true) as Element;
+  copy.querySelectorAll("button, a, svg, input, select, [role='button']").forEach((el) => el.remove());
+  return (copy.textContent ?? "").replace(/\s+/g, " ").trim();
 }
+
+/** A column of row controls is a screen affordance, never a printed column. */
+const ACTION_COLUMN = /^(الإجراءات|العمليات|إجراءات|actions?|operations?)$/i;
 
 /**
  * The rows of the table on screen, as the printer wants them.
@@ -32,7 +39,7 @@ export function readTableRows(selector?: string): { headers: string[]; rows: str
   const headers: string[] = [];
   headCells.forEach((cell, index) => {
     const text = cellText(cell);
-    if (!text || cell.matches(SKIP)) return;
+    if (!text || cell.matches(SKIP) || ACTION_COLUMN.test(text)) return;
     keep.push(index);
     headers.push(text);
   });
@@ -47,7 +54,13 @@ export function readTableRows(selector?: string): { headers: string[]; rows: str
     if (row.some((value) => value !== "")) rows.push(row);
   }
 
-  return { headers, rows };
+  // A column that is blank on every row (a status chip, an icon) is dropped
+  // with its header, so the paper never carries an empty column.
+  const used = headers.map((_, column) => rows.some((row) => (row[column] ?? "") !== ""));
+  return {
+    headers: headers.filter((_, column) => used[column]),
+    rows: rows.map((row) => row.filter((_, column) => used[column])),
+  };
 }
 
 /**

@@ -928,7 +928,8 @@
     "policyBlocked": "Sales are refused when stock is short",
     "purchasePrice": "Purchase price",
     "stockValue": "Stock value at purchase price",
-    "reorderLevel": "Reorder level"
+    "reorderLevel": "Reorder level",
+    "editingPolicyFor": "Editing the policy for: {p1}"
   },
   "workshopDaily": {
     "title": "Workshop daily book",
@@ -3057,7 +3058,7 @@
     "contactPerson": "Contact person",
     "theSupplierWasAddedAnd": "The supplier was added and selected",
     "thisCompanyHasNoSuppliers": "This company has no suppliers. Choose another company's treasury or add a new supplier from the button above.",
-    "chooseTheCompanyFirst": "Choose the company first to see the parties available to it.",
+    "chooseTheCompanyFirst": "Choose the company first",
     "thisCompanyHasNoCustomers": "This company has no customers. Choose another company or add a new customer from the add button.",
     "thisCompanyHasNoEmployees": "This company has no employees. Add an employee from the add button or choose another company.",
     "thisCompanyHasNoInvestors": "This company has no investors. Add an investor from the add button or choose another company.",
@@ -3158,7 +3159,6 @@
     "engineer": "Engineer",
     "investor_2": "Investor",
     "contractP1": "Contract {p1}",
-    "chooseTheCompanyFirst": "Choose the company first",
     "expenses": "Expenses",
     "forAllCompanies_2": "For all companies",
     "reversed": "Reversed",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import TablePrintButton from "@/components/TablePrintButton";
 import {
   Camera,
   Eye,
@@ -680,6 +681,7 @@ export default function CopierTestsPage() {
           )}
           <div className="flex gap-2 md:ms-auto">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="copierTests" title={t("copierTests.title")} filename="tests" />
             <ExportButton
               filename={t("copierTests.exportFilename")}
               columnTypes={["datetime", "text", "text", "text", "number", "number", "text", "text", "number", "text", "text", "text"]}

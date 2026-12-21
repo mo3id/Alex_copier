@@ -10,6 +10,7 @@ import { notifyDataChanged } from "@/lib/data-events";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
@@ -791,6 +792,7 @@ export default function WorkshopDailyPage() {
                 </button>
               )}
               <div className="ms-auto">
+                <TablePrintButton page="workshopDaily" title={t("workshopDaily.title")} filename="workshop-daily" />
                 <ExportButton
                   filename={t("workshopDaily.exportFilename")}
                   disabled={filtered.length === 0}

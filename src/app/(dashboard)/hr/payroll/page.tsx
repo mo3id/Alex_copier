@@ -17,6 +17,7 @@ import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider"
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import { printHtmlDocument } from "@/lib/print-document";
 import {
   buildPayrollPrintHtml,
@@ -2974,6 +2975,7 @@ export default function ComprehensivePayrollPage() {
                   )}
                 </select>
               </div>
+              <TablePrintButton page="hrPayroll" title={"الرواتب"} filename="hr-payroll" />
               <ExportButton
                 filename={`payroll-${companyName || "run"}-${selectedRunDetails.Period?.month}-${selectedRunDetails.Period?.year}`}
                 disabled={!selectedRunDetails.Items || selectedRunDetails.Items.length === 0}
