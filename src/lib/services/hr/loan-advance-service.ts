@@ -324,6 +324,12 @@ export async function requestAdvance(input: RequestAdvanceInput) {
           createdBy: input.actorId,
           allowNegativeOverride: true,
           clientRequestId: clientRequestId ? `hr-adv:${clientRequestId}` : null,
+          // One entry per advance, not two. The voucher used to post its own
+          // Dr 1201 / Cr 1001 while the HR journal posted Dr 1300 / Cr 1001, so
+          // the cash box was credited twice for a single payout and the advance
+          // landed on two different accounts. The HR journal below is the one
+          // that stays: it carries the advance reference and the employee name.
+          accounting: "skip",
         });
 
         // The advance is cash out and a claim on the employee, so it belongs in

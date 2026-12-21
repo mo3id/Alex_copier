@@ -293,6 +293,15 @@ describe("Unified Employee Advances, Loans & Treasury Workflow", () => {
           }),
         }),
       );
+
+      // Defect 35: the voucher posted its own Dr 1201 / Cr 1001 while the HR
+      // journal posted Dr 1300 / Cr 1001, so one payout credited the cash box
+      // twice and the advance sat on two accounts. Exactly one entry now, and
+      // it is the 1300 one.
+      const createdEntries = mocks.tx.journalEntry.create.mock.calls.map(
+        (call) => (call[0] as { data: { description?: string } }).data,
+      );
+      expect(createdEntries).toHaveLength(1);
     });
 
     it("prevents duplicate advance creation on idempotent clientRequestId replay", async () => {
