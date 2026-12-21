@@ -10,6 +10,9 @@ import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
+import ExportButton from "@/components/ExportButton";
+import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { Printer } from "lucide-react";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { dedupeJobTitles, summarizeDepartmentEmployeeCounts } from "@/lib/hr-department-summary";
 import { Building2, Plus, Briefcase, Users, Pencil, Trash2 } from "lucide-react";
@@ -235,6 +238,42 @@ export default function DepartmentsPage() {
   const companyName = (companyId?: string | null) =>
     companies.find((c) => c.id === companyId)?.name ?? "";
 
+  const printDepartments = async () => {
+    const headers = [
+      t("hr.departments.deptCodeTh"),
+      t("hr.departments.deptNameTh"),
+      t("hr.departments.deptCompanyTh"),
+      t("hr.departments.deptCountTh"),
+    ];
+    const body = displayDepartments.map((d) => [
+      d.code,
+      dir === "rtl" ? d.nameAr || d.name : d.name,
+      companyName(d.companyId) || t("hr.departments.deptCompanyMissing"),
+      String(d._count?.Employees || 0),
+    ]);
+    await printHtmlDocument(
+      buildPrintTable(t("hr.departments.deptSection"), headers, body, locale, [
+        { label: t("ui.rowsPrinted"), value: String(body.length) },
+      ]),
+      t("hr.departments.deptSection"),
+    );
+  };
+
+  const exportDepartments = () => ({
+    headers: [
+      t("hr.departments.deptCodeTh"),
+      t("hr.departments.deptNameTh"),
+      t("hr.departments.deptCompanyTh"),
+      t("hr.departments.deptCountTh"),
+    ],
+    rows: displayDepartments.map((d) => [
+      d.code,
+      dir === "rtl" ? d.nameAr || d.name : d.name,
+      companyName(d.companyId) || t("hr.departments.deptCompanyMissing"),
+      String(d._count?.Employees || 0),
+    ]),
+  });
+
   return (
     <div dir={dir} className="space-y-6">
       {/* Header */}
@@ -285,6 +324,17 @@ export default function DepartmentsPage() {
           <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-3">
             <Building2 className="text-blue-600 shrink-0" size={20} />
             {t("hr.departments.deptSection")}
+            <span className="ms-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void printDepartments()}
+                disabled={displayDepartments.length === 0}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                <Printer size={14} /> {t("ui.print")}
+              </button>
+              <ExportButton filename="departments" getExport={exportDepartments} disabled={displayDepartments.length === 0} />
+            </span>
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-sm">

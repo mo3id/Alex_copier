@@ -629,6 +629,14 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                 {t("settings.addUser")}
               </button>
               <RefreshButton onRefresh={refresh} refreshing={refreshing} className="md:ms-2" />
+              <button
+                type="button"
+                onClick={() => void printUsers()}
+                disabled={users.length === 0}
+                className="md:ms-2 inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                <Printer size={15} /> {t("ui.print")}
+              </button>
               <ExportButton
                 filename="users"
                 disabled={users.length === 0}

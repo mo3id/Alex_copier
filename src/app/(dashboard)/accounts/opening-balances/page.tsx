@@ -391,7 +391,7 @@ export default function OpeningBalancesPage() {
         </Link>
       </div>
 
-      <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} />
+      <CompanyTabs companies={companies} value={companyId} onChange={setCompanyId} showAll={false} />
 
       {!companyId ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
