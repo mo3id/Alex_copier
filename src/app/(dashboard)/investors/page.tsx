@@ -570,6 +570,12 @@ export default function InvestorsPage() {
       toastSuccess(t("common.deletedSuccessfully"));
     } catch {
       toastError(t("common.error"));
+    } finally {
+      // Without this the dialog kept its «جارٍ الحذف…» state after a refused
+      // delete: the server's Arabic reason (an investor with distributions
+      // cannot go) was set on the dialog but the button stayed busy forever, so
+      // the screen looked hung and the message was never read.
+      setDeleteBusy(false);
     }
   };
 

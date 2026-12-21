@@ -243,7 +243,10 @@ async function DELETE__raw(
 
     if (distCount > 0) {
       return NextResponse.json(
-        { error: `لا يمكن حذف المستثمر لأنه مرتبط بـ ${distCount} توزيعة`, code: "HAS_DISTRIBUTIONS" },
+        {
+          error: `مش ممكن تحذف المستثمر — عليه ${distCount} توزيعة أرباح مسجلة. عطّله من «تعديل» (فعّال = لا) فيفضل في الكشوف والسجل بدل ما يختفي.`,
+          code: "HAS_DISTRIBUTIONS",
+        },
         { status: 400 }
       );
     }
