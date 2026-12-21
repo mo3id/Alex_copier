@@ -1383,7 +1383,7 @@ export default function TreasuryPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
           >
             <FileText className="h-4 w-4" />
-            كشف حساب الخزنة
+            كشف حساب الخزينة
           </IntentLink>
           {canAdd && (
             <>
@@ -1401,22 +1401,6 @@ export default function TreasuryPage() {
                 <ArrowUpRight className="h-4 w-4" />
                 {t("ui.cashPayment")}
               </IntentLink>
-              <button
-                type="button"
-                onClick={() => openVoucherModal("RECEIPT")}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
-              >
-                <ArrowDownLeft className="h-4 w-4" />
-                {t("treasury.receiptVoucher")}
-              </button>
-              <button
-                type="button"
-                onClick={() => openVoucherModal("PAYMENT")}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-rose-700"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-                {t("treasury.paymentVoucher")}
-              </button>
               <button
                 type="button"
                 onClick={openTransferModal}
