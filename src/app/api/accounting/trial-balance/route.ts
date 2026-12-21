@@ -82,8 +82,12 @@ async function GET__raw(request: Request) {
         accountType: account?.accountType ?? "",
         openingDebit: openingNet > 0 ? openingNet : 0,
         openingCredit: openingNet < 0 ? -openingNet : 0,
-        movementDebit: movementNet > 0 ? movementNet : 0,
-        movementCredit: movementNet < 0 ? -movementNet : 0,
+        // The movement columns are gross: what was actually debited and credited
+        // on the account during the period. That is what makes the trial balance
+        // add up to the journal's own totals; the closing columns carry the net
+        // balance the account stands at.
+        movementDebit: movement.debit,
+        movementCredit: movement.credit,
         closingDebit: closingNet > 0 ? closingNet : 0,
         closingCredit: closingNet < 0 ? -closingNet : 0,
         // Kept for the readers that still show one pair of columns.
