@@ -238,6 +238,38 @@ export default function DepartmentsPage() {
   const companyName = (companyId?: string | null) =>
     companies.find((c) => c.id === companyId)?.name ?? "";
 
+  const printJobTitles = async () => {
+    const headers = [
+      t("hr.departments.jobCodeTh"),
+      t("hr.departments.jobTitleTh"),
+      t("hr.departments.jobDeptTh"),
+    ];
+    const body = jobTitles.map((j) => [
+      j.code,
+      dir === "rtl" ? j.titleAr || j.title : j.title,
+      j.Department?.nameAr || j.Department?.name || t("hr.departments.general"),
+    ]);
+    await printHtmlDocument(
+      buildPrintTable(t("hr.departments.jobSection"), headers, body, locale, [
+        { label: t("ui.rowsPrinted"), value: String(body.length) },
+      ]),
+      t("hr.departments.jobSection"),
+    );
+  };
+
+  const exportJobTitles = () => ({
+    headers: [
+      t("hr.departments.jobCodeTh"),
+      t("hr.departments.jobTitleTh"),
+      t("hr.departments.jobDeptTh"),
+    ],
+    rows: jobTitles.map((j) => [
+      j.code,
+      dir === "rtl" ? j.titleAr || j.title : j.title,
+      j.Department?.nameAr || j.Department?.name || t("hr.departments.general"),
+    ]),
+  });
+
   const printDepartments = async () => {
     const headers = [
       t("hr.departments.deptCodeTh"),
@@ -415,6 +447,17 @@ export default function DepartmentsPage() {
           <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2 border-b border-gray-100 pb-3">
             <Briefcase className="text-emerald-600 shrink-0" size={20} />
             {t("hr.departments.jobSection")}
+            <span className="ms-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void printJobTitles()}
+                disabled={jobTitles.length === 0}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                <Printer size={14} /> {t("ui.print")}
+              </button>
+              <ExportButton filename="job-titles" getExport={exportJobTitles} disabled={jobTitles.length === 0} />
+            </span>
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-sm">
