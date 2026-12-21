@@ -511,7 +511,7 @@ async function POST__raw(request: Request) {
       if (error.code === STOCK_CONFIRM_REQUIRED) {
         return NextResponse.json(
           {
-            error: "الكمية المطلوبة أكبر من المتاح — التحويل سيُنفَّذ وسيصبح رصيد الصنف سالبًا",
+            error: "الكمية المطلوبة أكبر من المتاح — متأكد من التحويل برصيد سالب؟",
             code: STOCK_CONFIRM_REQUIRED,
             shortfalls: error.shortfalls,
           },

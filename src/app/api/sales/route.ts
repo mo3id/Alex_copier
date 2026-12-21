@@ -714,7 +714,10 @@ async function POST__raw(request: Request) {
       if (error.code === STOCK_CONFIRM_REQUIRED) {
         return NextResponse.json(
           {
-            error: "الكمية المطلوبة أكبر من المتاح — البيع سيُنفَّذ وسيصبح رصيد الصنف سالبًا",
+            // A question, not a statement: the sale is not saved yet. The client
+            // shows the per-item numbers and replays the same payload with
+            // allowNegativeStock once the user says yes.
+            error: "الكمية المطلوبة أكبر من المتاح — متأكد من البيع برصيد سالب؟",
             code: STOCK_CONFIRM_REQUIRED,
             shortfalls: error.shortfalls,
           },
