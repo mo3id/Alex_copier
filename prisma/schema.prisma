@@ -1559,6 +1559,10 @@ model JournalEntry {
   company Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   items   JournalEntryItem[]
   openingBalanceLines OpeningBalanceLine[]
+
+  // رقم القيد ما يتكررش جوه نفس الشركة: التسلسل بيضمنه، والقيد في قاعدة
+  // البيانات بيمنع أي مسار تاني يكتب رقم مكرر.
+  @@unique([companyId, entryNumber])
 }
 
 model JournalEntryItem {
