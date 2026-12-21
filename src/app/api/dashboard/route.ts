@@ -43,9 +43,9 @@ import {
  * cannot open the treasury does not receive the treasury's numbers either.
  */
 
-type PeriodKey = "month" | "last_month" | "last30" | "last90" | "today";
+type PeriodKey = "all" | "month" | "last_month" | "last30" | "last90" | "today";
 
-const PERIOD_KEYS: PeriodKey[] = ["month", "last_month", "last30", "last90", "today"];
+const PERIOD_KEYS: PeriodKey[] = ["all", "month", "last_month", "last30", "last90", "today"];
 
 const DEAD_STOCK_DAYS = 90;
 
@@ -77,6 +77,18 @@ function resolvePeriod(key: PeriodKey, now: Date): PeriodRange {
   const day = 86_400_000;
 
   switch (key) {
+    // Every period the system has ever recorded. A filter that hides older
+    // months by default makes the reader think the book starts this month.
+    case "all":
+      return {
+        key,
+        from: parseEgyptDateTimeLocal("2000-01-01T00:00"),
+        to: new Date(now.getTime() + 1),
+        // Nothing to compare against: the whole book is the window.
+        previousFrom: parseEgyptDateTimeLocal("2000-01-01T00:00"),
+        previousTo: parseEgyptDateTimeLocal("2000-01-01T00:00"),
+        previousIsMonth: false,
+      };
     case "last_month":
       return {
         key,

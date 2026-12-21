@@ -6,7 +6,7 @@
  * `undefined` on the screen.
  */
 
-export type PeriodKey = "month" | "last_month" | "last30" | "last90" | "today";
+export type PeriodKey = "all" | "month" | "last_month" | "last30" | "last90" | "today";
 
 export type AgeBucketKey = "0-30" | "31-60" | "61-90" | "90+" | "no_invoice";
 

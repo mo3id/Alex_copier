@@ -15,6 +15,7 @@ const AR = {
     allCompanies: "كل الشركات",
   },
   periods: {
+    all: "كل الفترات",
     month: "هذا الشهر",
     last_month: "الشهر الماضي",
     last30: "آخر 30 يومًا",
@@ -169,6 +170,7 @@ const AR = {
 const EN: { [K in keyof typeof AR]: unknown } = {
   filters: { company: "Company", period: "Period", allCompanies: "All companies" },
   periods: {
+    all: "All time",
     month: "This month",
     last_month: "Last month",
     last30: "Last 30 days",
@@ -316,7 +318,7 @@ const EN: { [K in keyof typeof AR]: unknown } = {
 
 export type DashboardLabels = {
   filters: { company: string; period: string; allCompanies: string };
-  periods: Record<"month" | "last_month" | "last30" | "last90" | "today", string>;
+  periods: Record<"all" | "month" | "last_month" | "last30" | "last90" | "today", string>;
   cash: Record<
     | "title" | "subtitle" | "total" | "in" | "out" | "net" | "movements" | "today" | "todayEmpty"
     | "treasury" | "company" | "shared" | "negativeTitle" | "negativeBody" | "empty" | "details"

@@ -99,7 +99,7 @@ export default function Dashboard() {
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [failed, setFailed] = useState(false);
   const [companyId, setCompanyId] = useState("");
-  const [period, setPeriod] = useState<PeriodKey>("month");
+  const [period, setPeriod] = useState<PeriodKey>("all");
 
   const canOpen = (href: string): boolean => {
     const path = href.split("?")[0];
@@ -128,9 +128,13 @@ export default function Dashboard() {
   ]);
 
   // The first paint and every filter change go through the same deduped path.
+  // `refresh` is deliberately referentially stable, so it cannot be the thing
+  // that notices a filter change: with only [refresh] here the labels switched
+  // to «الشهر الماضي» while the cards kept the numbers of the previous fetch.
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [period, companyId]);
 
   const periodLabel = labels.periods[period];
 

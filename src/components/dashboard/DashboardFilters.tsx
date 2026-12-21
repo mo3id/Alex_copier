@@ -4,7 +4,7 @@ import CompanyTabs from "@/components/CompanyTabs";
 import type { DashboardLabels } from "./labels";
 import type { CompanyOption, PeriodKey } from "./types";
 
-const PERIODS: PeriodKey[] = ["month", "last_month", "last30", "last90", "today"];
+const PERIODS: PeriodKey[] = ["all", "month", "last_month", "last30", "last90", "today"];
 
 /**
  * Company and period, the two controls every number on the page depends on.
