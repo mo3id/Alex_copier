@@ -350,7 +350,7 @@ async function GET__raw(request: Request) {
       invoiceData = {
         type: "return",
         id: ret.id,
-        referenceNumber: `RET-${ret.id.slice(-8).toUpperCase()}`,
+        referenceNumber: ret.returnNumber?.trim() || `RET-${ret.id.slice(-8).toUpperCase()}`,
         date: ret.createdAt.toISOString(),
         companyName: ret.company?.name || "الشركة",
         companyAddress: ret.company?.address || undefined,

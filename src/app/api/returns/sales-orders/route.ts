@@ -57,6 +57,9 @@ async function GET__raw(request: Request) {
 
     const data = salesOrders.map((order) => ({
       id: order.id,
+      // The picker must show the number the accountant quotes (SO-2026-000029),
+      // not a slice of the internal id.
+      invoiceNumber: order.invoiceNumber,
       orderDate: order.orderDate,
       createdAt: order.createdAt,
       status: order.status,

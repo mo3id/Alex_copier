@@ -402,7 +402,7 @@ async function PUT__raw(
             refundToDebt = Math.round(refundToDebt * 100) / 100;
             if (refundCash > 0) {
               const treasury = await requireCompanyTreasury(tx, existing.companyId);
-              const orderRef = order ? ` — فاتورة ${displayOrderReference(order.id, "SO")}` : "";
+              const orderRef = order ? ` — فاتورة ${order.invoiceNumber || displayOrderReference(order.id, "SO")}` : "";
               await postTreasuryTransaction(tx, {
                 accounting: "skip",
                 companyId: existing.companyId,
