@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildPrintTable, printColumnWidths, printInvoiceDocument } from "@/lib/print-document";
+import { buildPrintTable, printColumnKinds, printColumnWidths, printInvoiceDocument } from "@/lib/print-document";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,16 +23,20 @@ describe("print documents", () => {
     ];
     const widths = printColumnWidths(headers, rows);
     expect(widths).toHaveLength(4);
-    expect(Math.round(widths.reduce((sum, width) => sum + width, 0))).toBe(100);
+    // Measured from the content: the long product name asks for far more room
+    // than the figure next to it.
     expect(widths[0]).toBeGreaterThan(widths[2]);
-    expect(widths[2]).toBeLessThan(20);
-    expect(widths[3]).toBeLessThan(10);
+    expect(widths[2]).toBeLessThanOrEqual(16);
+    const kinds = printColumnKinds(headers, rows);
+    expect(kinds.numeric).toEqual([false, false, true, true]);
 
     const html = buildPrintTable("المنتجات", headers, rows, "ar");
     // Four columns still fit the upright page.
     expect(html).toContain("size: A4 portrait");
     expect(html).toContain("<colgroup>");
-    expect(html).toContain("table-layout: fixed");
+    expect(html).toContain("table-layout: auto");
+    expect(html).toMatch(/<col style="width:\d+ch">/);
+    expect(html).toContain("text-overflow: ellipsis");
 
     // From five columns on the sheet needs the wide side of the page.
     const wide = buildPrintTable(

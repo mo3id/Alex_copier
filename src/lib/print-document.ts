@@ -94,35 +94,46 @@ export interface PrintMetaField {
   value: string;
 }
 
+const NUMERIC_CELL = /^-?\d[\d.,]*$/;
+
 /**
- * Paper width is fixed, so the columns have to be shared out deliberately: a
- * name column that wraps every product into four lines while a price column
- * sits half empty is the difference between a readable sheet and a wall of
- * text. Each column's share follows what it actually holds — the longest value
- * it has to show, capped so one long description cannot push the rest off the
- * page, and floored so a number never wraps mid-figure.
+ * Paper width is fixed, so every column has to be measured against what it
+ * actually holds. A share of the page says nothing about content: ten columns
+ * at 10% each wrapped a product name into four lines while a price column sat
+ * half empty. These are the widths the content asks for, in `ch` — the widest
+ * value in the column, with the header counted too — and the browser spreads
+ * any space left over.
  */
 export function printColumnWidths(headers: string[], rows: string[][]): number[] {
-  const numeric = /^-?\d[\d.,]*$/;
-  const weights = headers.map((header, index) => {
+  return headers.map((header, index) => {
     const values = rows.map((row) => (row[index] ?? "").trim()).filter(Boolean);
-    const isNumeric = values.length > 0 && values.every((value) => numeric.test(value));
-    if (isNumeric) {
-      // Numbers only need the room their widest figure takes, plus the header.
-      const widest = values.reduce((max, value) => Math.max(max, value.length), 0);
-      return Math.max(5, Math.min(11, Math.max(header.length * 0.8, widest)));
-    }
     const longest = values.reduce((max, value) => Math.max(max, value.length), 0);
-    const average = values.length
-      ? values.reduce((sum, value) => sum + value.length, 0) / values.length
-      : 0;
-    // A single very long description should not own the page; the average is
-    // what most rows actually need.
-    const content = Math.max(header.length, Math.min(longest, average * 1.8));
-    return Math.max(8, Math.min(34, content));
+    const headerNeed = Math.ceil(header.length * 1.1);
+    if (values.length > 0 && values.every((value) => NUMERIC_CELL.test(value))) {
+      // A figure never wraps, so it needs exactly the room it takes.
+      return Math.max(4, Math.min(16, Math.max(headerNeed, longest)));
+    }
+    // A name or a description that runs past the page gets one line and an
+    // ellipsis instead of pushing every other column narrow.
+    return Math.max(6, Math.min(42, Math.max(headerNeed, longest)));
   });
-  const total = weights.reduce((sum, weight) => sum + weight, 0) || 1;
-  return weights.map((weight) => Math.round((weight / total) * 1000) / 10);
+}
+
+/** How a column has to be drawn: a figure on one line, or long text cut short. */
+export function printColumnKinds(
+  headers: string[],
+  rows: string[][],
+): { numeric: boolean[]; cut: boolean[] } {
+  const numeric: boolean[] = [];
+  const cut: boolean[] = [];
+  headers.forEach((_, index) => {
+    const values = rows.map((row) => (row[index] ?? "").trim()).filter(Boolean);
+    const isNumeric = values.length > 0 && values.every((value) => NUMERIC_CELL.test(value));
+    const longest = values.reduce((max, value) => Math.max(max, value.length), 0);
+    numeric.push(isNumeric);
+    cut.push(!isNumeric && longest > 42);
+  });
+  return { numeric, cut };
 }
 
 /**
@@ -166,16 +177,18 @@ export function buildPrintTable(
   const lang = locale === "en" ? "en" : "ar";
   const dir = lang === "ar" ? "rtl" : "ltr";
   const header = headers.map((value) => `<th scope="col">${escapeHtml(value)}</th>`).join("");
-  const cell = (value: string) => {
+  const kinds = printColumnKinds(headers, rows);
+  const cell = (value: string, index: number) => {
     const text = value ?? "";
-    const numeric = /^-?\d[\d.,]*$/.test(text.trim());
-    return `<td dir="auto"${numeric ? ' class="n"' : ""}>${escapeHtml(text)}</td>`;
+    const className = kinds.numeric[index] ? "n" : kinds.cut[index] ? "cut" : "";
+    return `<td dir="auto"${className ? ` class="${className}"` : ""}>${escapeHtml(text)}</td>`;
   };
-  const body = rows.map((row) => `<tr>${headers.map((_, i) => cell(row[i])).join("")}</tr>`).join("");
-  // Five columns of names and figures already need the wide side of the page.
-  const landscape = headers.length >= 5;
+  const body = rows.map((row) => `<tr>${headers.map((_, i) => cell(row[i], i)).join("")}</tr>`).join("");
   const widths = printColumnWidths(headers, rows);
-  const colgroup = `<colgroup>${widths.map((width) => `<col style="width:${width}%">`).join("")}</colgroup>`;
+  const needed = widths.reduce((sum, width) => sum + width, 0);
+  // Wide content needs the wide side of the page, whatever the column count is.
+  const landscape = headers.length >= 5 || needed > 95;
+  const colgroup = `<colgroup>${widths.map((width) => `<col style="width:${width}ch">`).join("")}</colgroup>`;
   // More columns on one sheet means a smaller body size; the header keeps its weight.
   const bodySize = headers.length >= 9 ? "9pt" : headers.length >= 7 ? "9.5pt" : "10.5pt";
   // The sheet is its own document, so it cannot inherit the app's font: without
@@ -193,12 +206,14 @@ export function buildPrintTable(
 @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 10mm; }
 ${fontFace}body { color: #17283a; font: ${bodySize} ${fontStack}; margin: 0; }
 h1 { font-size: 17pt; margin: 0 0 5mm; padding-block-end: 2.5mm; border-bottom: 2px solid #17476e; }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-th, td { border: 1px solid #b9c7d1; padding: 1.6mm; text-align: start; vertical-align: top; overflow-wrap: break-word; }
+table { width: 100%; border-collapse: collapse; table-layout: auto; }
+th, td { border: 1px solid #b9c7d1; padding: 1.6mm; text-align: start; vertical-align: top; }
+th { overflow-wrap: normal; }
 th { background: #dbe8f1; font-weight: 700; print-color-adjust: exact; font-size: ${bodySize}; }
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
 td.n { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { display: flex; flex-wrap: wrap; gap: 3mm 8mm; margin: 0 0 4mm; padding: 2.5mm; border: 1px solid #b9c7d1; background: #f5f8fa; print-color-adjust: exact; }
 .meta .m { display: flex; gap: 2mm; font-size: 9.5pt; }
 .meta .ml { color: #4a6076; }
