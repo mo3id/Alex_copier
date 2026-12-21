@@ -7,6 +7,9 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatNumberAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useI18n, type TFn } from "@/i18n/context";
+import ExportButton from "@/components/ExportButton";
+import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { Printer } from "lucide-react";
 
 interface AccountRow {
   id: string;
@@ -26,7 +29,7 @@ const TYPE_LABELS = (t: TFn): Record<string, string> => ({
 });
 
 export default function AccountsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const toast = useToast();
   const confirmAction = useConfirm();
   const [companies, setCompanies] = useState<CompanyTabOption[]>([]);
@@ -170,6 +173,43 @@ export default function AccountsPage() {
     }
   };
 
+  // Momen's rule: every page with a table prints and exports. The chart of
+  // accounts had neither — the only way to hand an auditor the accounts was a
+  // screenshot.
+  const printAccounts = async () => {
+    const types = TYPE_LABELS(t);
+    const headers = [t("ui.code"), t("ui.accountName"), t("ui.type"), t("ui.balance"), t("ui.status")];
+    const body = accounts.map((account) => [
+      account.code,
+      account.name,
+      types[account.accountType] ?? account.accountType,
+      formatNumberAr(account.balance),
+      account.isActive ? t("ui.active") : t("ui.paused"),
+    ]);
+    const companyName = companies.find((company) => company.id === companyId)?.name ?? "";
+    await printHtmlDocument(
+      buildPrintTable(t("ui.chartOfAccounts"), headers, body, locale, [
+        { label: t("ui.company"), value: companyName },
+        { label: t("ui.rowsPrinted"), value: String(accounts.length) },
+      ]),
+      t("ui.chartOfAccounts"),
+    );
+  };
+
+  const exportAccounts = () => {
+    const types = TYPE_LABELS(t);
+    return {
+      headers: [t("ui.code"), t("ui.accountName"), t("ui.type"), t("ui.balance"), t("ui.status")],
+      rows: accounts.map((account) => [
+        account.code,
+        account.name,
+        types[account.accountType] ?? account.accountType,
+        formatNumberAr(account.balance),
+        account.isActive ? t("ui.active") : t("ui.paused"),
+      ]),
+    };
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -205,6 +245,17 @@ export default function AccountsPage() {
             {missingStandard && (
               <span className="text-xs text-amber-700">{t("ui.thisCompanyHasNoAccounts")}</span>
             )}
+            <div className="ms-auto flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void printAccounts()}
+                disabled={accounts.length === 0}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                <Printer size={15} /> {t("ui.print")}
+              </button>
+              <ExportButton filename="chart-of-accounts" getExport={exportAccounts} disabled={accounts.length === 0} />
+            </div>
           </div>
 
           <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[120px_1fr_160px_auto]">
