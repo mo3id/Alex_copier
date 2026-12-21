@@ -68,7 +68,7 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   // its own entry, and closing the day only transfers the cash to the company.
   { code: "1003", name: "خزنة الورشة", accountType: "ASSET" },
   { code: "4101", name: "إيرادات الورشة", accountType: "REVENUE" },
-  { code: "5101", name: "مصروفات الورشة", accountType: "EXPENSE" },
+  { code: "5102", name: "مصروفات الورشة", accountType: "EXPENSE" },
   // A cash settlement posts its difference here. Without it the settlement route
   // refused every new company with a chart seeded from this list.
   { code: "5900", name: "فروق التسويات النقدية", accountType: "EXPENSE" },

@@ -13,11 +13,11 @@ import type { PrismaTx } from "@/lib/treasury";
  *
  *   1003 خزنة الورشة          (asset)
  *   4101 إيرادات الورشة       (revenue)
- *   5101 مصروفات الورشة       (expense)
+ *   5102 مصروفات الورشة       (expense)   — 5101 is already the payroll expense
  */
 export const WORKSHOP_CASH_CODE = "1003";
 export const WORKSHOP_REVENUE_CODE = "4101";
-export const WORKSHOP_EXPENSE_CODE = "5101";
+export const WORKSHOP_EXPENSE_CODE = "5102";
 export const WORKSHOP_JE_REF = "WORKSHOP_TX";
 export const WORKSHOP_JE_REVERSAL = "WORKSHOP_TX_REVERSAL";
 export const WORKSHOP_HANDOVER_REF = "WORKSHOP_HANDOVER";
