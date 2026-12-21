@@ -334,9 +334,9 @@ async function DELETE__raw(
           reason || `حذف دفعة المورد ${payment.amount}`,
         );
       }
-      await tx.journalEntry.deleteMany({
-        where: { referenceType: "SUPPLIER_PAYMENT", referenceId: paymentId },
-      });
+      // The entry is not deleted: softDeleteTreasuryTransaction above closes it
+      // out with a reversal entry that carries the reason, so the ledger keeps
+      // the payment and its reversal side by side.
       // softDeleteTreasuryTransaction already removes the payment row it is
       // linked to, so a plain delete here threw P2025, the catch turned it into
       // «الدفعة غير موجودة», and the whole transaction rolled back: the delete

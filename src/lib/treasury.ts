@@ -1443,26 +1443,46 @@ export async function reverseTreasuryTransaction(
     (original as { expenseId?: string | null }).expenseId ||
       (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE"),
   );
+  // A journal entry is never deleted, here or anywhere else: a correction is a
+  // new entry carrying its reason, and the entry it corrects stays in the
+  // ledger. Reversing the voucher therefore closes out what the document posted
+  // with a reversal entry, and the reversal voucher below posts no mirror of its
+  // own — the close-out already did it.
+  let closedOut = false;
   if (expenseVoucher) {
-    await deleteExpenseJournal(tx, original.id);
+    closedOut = (await closeOutJournalEntries(tx as never, {
+      referenceTypes: [EXPENSE_JE_REF],
+      referenceId: original.id,
+      companyId: original.companyId ?? "",
+      reason: reason?.trim() || `عكس سند مصروف ${original.voucherNumber}`,
+      reversalReferenceType: "EXPENSE_VOUCHER_REVERSAL",
+    })) || closedOut;
   }
-  // Reversing a customer collection removes the collection's own entry too:
-  // the cash went back out, so the debit to the treasury and the credit to the
-  // receivable have to come off the ledger with it.
+  // Reversing a customer collection takes the collection's own entry out of the
+  // net: the cash went back out, so the debit to the treasury and the credit to
+  // the receivable come off the balances with it.
   const collectionPaymentId = (original as { customerPaymentId?: string | null }).customerPaymentId;
   if (collectionPaymentId) {
-    await tx.journalEntry.deleteMany({
-      where: { referenceType: "CUSTOMER_PAYMENT", referenceId: collectionPaymentId },
-    });
+    closedOut = (await closeOutJournalEntries(tx as never, {
+      referenceTypes: ["CUSTOMER_PAYMENT"],
+      referenceId: collectionPaymentId,
+      companyId: original.companyId ?? "",
+      reason: reason?.trim() || `عكس تحصيل من عميل ${original.voucherNumber}`,
+      reversalReferenceType: "CUSTOMER_PAYMENT_REVERSAL",
+    })) || closedOut;
   }
-  // A supplier payment carries its own entry; reversing or deleting the
-  // voucher removes it, so the payable does not come back while the entry
-  // still shows it as paid.
+  // A supplier payment carries its own entry; reversing the voucher closes it
+  // out, so the payable comes back while the ledger keeps the entry and its
+  // reversal side by side.
   const supplierPaymentId = (original as { supplierPaymentId?: string | null }).supplierPaymentId;
   if (supplierPaymentId) {
-    await tx.journalEntry.deleteMany({
-      where: { referenceType: "SUPPLIER_PAYMENT", referenceId: supplierPaymentId },
-    });
+    closedOut = (await closeOutJournalEntries(tx as never, {
+      referenceTypes: ["SUPPLIER_PAYMENT"],
+      referenceId: supplierPaymentId,
+      companyId: original.companyId ?? "",
+      reason: reason?.trim() || `عكس دفعة مورد ${original.voucherNumber}`,
+      reversalReferenceType: "SUPPLIER_PAYMENT_REVERSAL",
+    })) || closedOut;
   }
   // The reversal voucher posts its mirror entry only when the original's entry
   // is still in the ledger. Posting both is what made a 500 payment come back as
@@ -1481,7 +1501,7 @@ export async function reverseTreasuryTransaction(
       ],
     },
   });
-  const ownEntryRemoved = remainingOwnEntry === 0;
+  const ownEntryRemoved = remainingOwnEntry === 0 && !closedOut;
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
       where: {
@@ -1955,38 +1975,60 @@ export async function softDeleteTreasuryTransaction(
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
   if (!original) throw new TreasuryError("الحركة غير موجودة", "TREASURY_TX_NOT_FOUND", 404);
   if (original.isDeleted) throw new TreasuryError("السند ده معكوس أو محذوف بالفعل ومحفوظ في سجل الخزينة للمراجعة — مفيش حاجة محتاجة حذف. تقدر تشوف السند العكسي في سجل حركات الخزينة، ولو عايز تسجل حركة جديدة اعمل سند جديد.", "TX_DELETED", 409);
+  // Nothing here deletes a journal entry: deleting or reversing a document
+  // closes out what it posted with a reversal entry that carries the reason,
+  // and the original stays in the ledger for whoever reads it next.
+  let closedOut = false;
   if (
     (original as { expenseId?: string | null }).expenseId ||
     (original.voucherType === "PAYMENT" && (original as { partyType?: string | null }).partyType === "EXPENSE")
   ) {
-    await deleteExpenseJournal(tx, original.id);
+    closedOut = (await closeOutJournalEntries(tx as never, {
+      referenceTypes: [EXPENSE_JE_REF],
+      referenceId: original.id,
+      companyId: original.companyId ?? "",
+      reason: trimmedReason,
+      reversalReferenceType: "EXPENSE_VOUCHER_REVERSAL",
+    })) || closedOut;
   }
-  // Deleting a customer collection removes the collection's own entry, the
-  // same way reversing it does: the cash is gone from the treasury, so the
-  // debit to cash and the credit to the receivable must go with it.
+  // Deleting a customer collection takes the collection's own entry out of the
+  // net, the same way reversing it does: the cash is gone from the treasury, so
+  // the debit to cash and the credit to the receivable go with it — as a
+  // reversal entry, never as a deletion.
   const deletedCollectionId = (original as { customerPaymentId?: string | null }).customerPaymentId;
   if (deletedCollectionId) {
-    await auditEntryDeletion(tx, { referenceType: "CUSTOMER_PAYMENT", referenceId: deletedCollectionId }, "حذف قيد تحصيل مع سند الخزينة");
-    await tx.journalEntry.deleteMany({
-      where: { referenceType: "CUSTOMER_PAYMENT", referenceId: deletedCollectionId },
-    });
+    await auditEntryDeletion(tx, { referenceType: "CUSTOMER_PAYMENT", referenceId: deletedCollectionId }, "عكس قيد تحصيل مع سند الخزينة");
+    closedOut = (await closeOutJournalEntries(tx as never, {
+      referenceTypes: ["CUSTOMER_PAYMENT"],
+      referenceId: deletedCollectionId,
+      companyId: original.companyId ?? "",
+      reason: trimmedReason,
+      reversalReferenceType: "CUSTOMER_PAYMENT_REVERSAL",
+    })) || closedOut;
   }
   const deletedSupplierPaymentId = (original as { supplierPaymentId?: string | null }).supplierPaymentId;
   if (deletedSupplierPaymentId) {
-    await tx.journalEntry.deleteMany({
-      where: { referenceType: "SUPPLIER_PAYMENT", referenceId: deletedSupplierPaymentId },
-    });
+    closedOut = (await closeOutJournalEntries(tx as never, {
+      referenceTypes: ["SUPPLIER_PAYMENT"],
+      referenceId: deletedSupplierPaymentId,
+      companyId: original.companyId ?? "",
+      reason: trimmedReason,
+      reversalReferenceType: "SUPPLIER_PAYMENT_REVERSAL",
+    })) || closedOut;
   }
-  // A settlement's voucher and its entry are one fact. Unverifying a
-  // settlement cancels the voucher and puts the cash back, but the entry used
-  // to stay in the ledger: the books showed a receipt the treasury no longer
-  // held, and the cash account disagreed with the treasury balance.
+  // A settlement's voucher and its entry are one fact. Unverifying a settlement
+  // cancels the voucher and puts the cash back, so the entry comes out of the
+  // net with it — as a reversal, not a deletion.
   const deletedSettlementId = (original as { settlementId?: string | null }).settlementId;
   if (deletedSettlementId) {
-    await auditEntryDeletion(tx, { referenceType: "SETTLEMENT", referenceId: deletedSettlementId }, "حذف قيد تسوية مع سند الخزينة");
-    await tx.journalEntry.deleteMany({
-      where: { referenceType: "SETTLEMENT", referenceId: deletedSettlementId },
-    });
+    await auditEntryDeletion(tx, { referenceType: "SETTLEMENT", referenceId: deletedSettlementId }, "عكس قيد تسوية مع سند الخزينة");
+    closedOut = (await closeOutJournalEntries(tx as never, {
+      referenceTypes: ["SETTLEMENT"],
+      referenceId: deletedSettlementId,
+      companyId: original.companyId ?? "",
+      reason: trimmedReason,
+      reversalReferenceType: "SETTLEMENT_REVERSAL",
+    })) || closedOut;
   }
 
   // A transfer is two legs in two treasuries, and either leg may itself have

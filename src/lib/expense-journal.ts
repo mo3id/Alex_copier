@@ -1,4 +1,5 @@
 import type { PrismaTx } from "@/lib/treasury";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { AccountingError } from "@/lib/accounting/journal";
 import { round2 } from "@/lib/purchase-pricing";
 
@@ -8,9 +9,27 @@ function suffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
 }
 
-/** Remove the entry of an expense voucher (reverse, delete, or re-post). */
-export async function deleteExpenseJournal(tx: PrismaTx, voucherId: string) {
-  await tx.journalEntry.deleteMany({ where: { referenceType: EXPENSE_JE_REF, referenceId: voucherId } });
+/**
+ * Close out the entry of an expense voucher — never delete it.
+ *
+ * An entry is a fact that happened: the voucher was posted. Editing, reversing
+ * or deleting the voucher puts a reversal entry beside it carrying the reason,
+ * and the original stays in the ledger. Returns true when a reversal was
+ * posted, which tells the caller not to post a mirror entry of its own.
+ */
+export async function deleteExpenseJournal(
+  tx: PrismaTx,
+  voucherId: string,
+  companyId = "",
+  reason = "عكس قيد سند مصروف",
+): Promise<boolean> {
+  return closeOutJournalEntries(tx as never, {
+    referenceTypes: [EXPENSE_JE_REF],
+    referenceId: voucherId,
+    companyId,
+    reason,
+    reversalReferenceType: "EXPENSE_VOUCHER_REVERSAL",
+  });
 }
 
 /**
@@ -26,7 +45,7 @@ export async function syncExpenseJournal(
   tx: PrismaTx,
   input: { companyId: string; voucherId: string; date: Date | string; amount: number; description: string; cashAccountId?: string | null },
 ): Promise<void> {
-  await deleteExpenseJournal(tx, input.voucherId);
+  await deleteExpenseJournal(tx, input.voucherId, input.companyId, input.description ? `تعديل سند مصروف: ${input.description}` : "تعديل سند مصروف");
   const amount = round2(Number(input.amount) || 0);
   if (amount <= 0) return;
 

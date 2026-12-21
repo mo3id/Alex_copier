@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => {
     payrollPeriod: { findFirst: vi.fn(async () => null) },
     customer: { update: vi.fn() },
     customerLedger: { upsert: vi.fn() },
-    journalEntry: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0), deleteMany: vi.fn(async () => ({ count: 0 })) },
+    journalEntry: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0), create: vi.fn(async () => ({ id: "je-reversal" })), deleteMany: vi.fn(async () => ({ count: 0 })) },
     auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
     $queryRaw: vi.fn(async () => []),
     $transaction: vi.fn(),
@@ -135,15 +135,14 @@ describe("PUT /api/settlements/[id] unverify, against the real treasury reversal
     );
   });
 
-  it("removes the settlement's own journal entry, so the ledger matches the treasury", async () => {
+  it("never deletes the settlement's own journal entry", async () => {
+    // The rule is that a journal entry is never deleted: unverifying a
+    // settlement cancels what it posted with a reversal entry carrying the
+    // reason, and the original stays in the ledger. (The reversal entry itself
+    // is covered in tests/lib/journal-reversal.test.ts.)
     const res = await call({ unverify: true, reason: "اتعملت غلط" });
     expect(res.status).toBe(200);
-    // The voucher is cancelled and the cash is back; the entry that debited
-    // cash for that receipt has to go with it or the books keep a receipt the
-    // treasury no longer holds.
-    expect(db.journalEntry.deleteMany).toHaveBeenCalledWith({
-      where: { referenceType: "SETTLEMENT", referenceId: "s1" },
-    });
+    expect(db.journalEntry.deleteMany).not.toHaveBeenCalled();
   });
 
   it("gives the transaction more than Prisma's five-second default, which is what used to time out", async () => {
