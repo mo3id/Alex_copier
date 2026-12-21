@@ -115,14 +115,16 @@ interface ReturnRecord {
   supplier?: Supplier | null;
   product?: Product | null;
   warehouse?: Warehouse | null;
-  salesOrder?: { id: string } | null;
+  salesOrder?: { id: string; invoiceNumber?: string | null } | null;
   salesOrderItem?: { id: string; unitPrice: number; quantity: number } | null;
   purchaseOrder?: { id: string; orderNumber?: string | null } | null;
   purchaseOrderItem?: { id: string; unitPrice: number; quantity: number } | null;
 }
 
 function displayReturnOrderRef(item: Pick<ReturnRecord, "salesOrder" | "purchaseOrder">): string {
-  if (item.salesOrder?.id) return displayOrderReference(item.salesOrder.id, "SO");
+  // The invoice number is what the customer's paper says; the id-derived
+  // reference is only a fallback for a row that has no number.
+  if (item.salesOrder?.id) return item.salesOrder.invoiceNumber || displayOrderReference(item.salesOrder.id, "SO");
   if (item.purchaseOrder?.id) {
     return item.purchaseOrder.orderNumber || displayOrderReference(item.purchaseOrder.id, "PO");
   }
@@ -381,7 +383,7 @@ export default function ReturnsPage() {
       const supplierName = item.supplier?.name ?? "";
       const productName = item.product?.name ?? "";
       const orderNum = item.salesOrder?.id
-        ? `${displayOrderReference(item.salesOrder.id, "SO")} ${item.salesOrder.id}`
+        ? `${item.salesOrder.invoiceNumber || displayOrderReference(item.salesOrder.id, "SO")} ${item.salesOrder.id}`
         : "";
       const purchaseOrderNum = item.purchaseOrder?.id
         ? `${item.purchaseOrder.orderNumber ?? ""} ${displayOrderReference(item.purchaseOrder.id, "PO")} ${item.purchaseOrder.id}`
