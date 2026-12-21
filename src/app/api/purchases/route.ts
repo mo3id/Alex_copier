@@ -186,6 +186,27 @@ async function POST__raw(request: Request) {
       if (companyMismatch > 0) {
         return NextResponse.json({ error: "بعض المنتجات لا تنتمي للشركة المختارة", code: "PRODUCT_COMPANY_MISMATCH" }, { status: 400 });
       }
+
+      // A line may name the warehouse it is received into. It has to be one of
+      // this company's own active warehouses; a line that names none is received
+      // into the company's main warehouse, as every line was before.
+      const requestedWarehouses = [
+        ...new Set(normalizedItems.map((item) => item.warehouseId ?? "").filter(Boolean)),
+      ];
+      if (requestedWarehouses.length > 0) {
+        const owned = await prisma.warehouse.count({
+          where: { id: { in: requestedWarehouses }, companyId, isActive: true },
+        });
+        if (owned !== requestedWarehouses.length) {
+          return NextResponse.json(
+            {
+              error: "المستودع المختار لا يتبع هذه الشركة أو غير نشط — اختر مستودعاً من نفس الشركة.",
+              code: "WAREHOUSE_NOT_IN_COMPANY",
+            },
+            { status: 400 },
+          );
+        }
+      }
     }
     if (invoiceNumber) {
       const duplicate = await prisma.purchaseOrder.findFirst({
@@ -265,6 +286,7 @@ async function POST__raw(request: Request) {
                 productId: item.productId,
                 quantity: item.quantity,
                 unitPrice: item.unitPrice,
+                warehouseId: item.warehouseId ?? null,
               })),
             },
           }),
@@ -307,17 +329,30 @@ async function POST__raw(request: Request) {
 
       // استلام فوري عند الإنشاء: أدخل البضاعة للمخزون مرتبطة بأمر الشراء الحقيقي.
       if (created.status === "RECEIVED") {
-        const warehouse = await findOrCreateMainWarehouse(tx, created.companyId);
-        await receivePurchaseIntoStock(tx, {
-          purchaseOrderId: created.id,
-          orderLabel: created.orderNumber,
-          warehouseId: warehouse.id,
-          items: (created.items as unknown as { productId: string; quantity: number; unitPrice: number }[]).map((it) => ({
-            productId: it.productId,
-            quantity: it.quantity,
-            unitPrice: it.unitPrice,
-          })),
-        });
+        // Received warehouse by warehouse: a line that names none lands in the
+        // company's main warehouse, which is where receipts went before.
+        const mainWarehouse = await findOrCreateMainWarehouse(tx, created.companyId);
+        const lines = created.items as unknown as {
+          productId: string;
+          quantity: number;
+          unitPrice: number;
+          warehouseId: string | null;
+        }[];
+        const byWarehouse = new Map<string, { productId: string; quantity: number; unitPrice: number }[]>();
+        for (const line of lines) {
+          const warehouseId = line.warehouseId ?? mainWarehouse.id;
+          const list = byWarehouse.get(warehouseId) ?? [];
+          list.push({ productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice });
+          byWarehouse.set(warehouseId, list);
+        }
+        for (const [warehouseId, items] of byWarehouse) {
+          await receivePurchaseIntoStock(tx, {
+            purchaseOrderId: created.id,
+            orderLabel: created.orderNumber,
+            warehouseId,
+            items,
+          });
+        }
       }
 
       // مصاريف النقل: تدفعها الشركة من الخزينة، ولا تمس رصيد المورد.

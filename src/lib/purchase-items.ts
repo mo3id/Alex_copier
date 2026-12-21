@@ -2,6 +2,8 @@ export interface PurchaseItemInput {
   productId: string;
   quantity: number;
   unitPrice: number;
+  /** The warehouse this line is received into; absent means the company's main one. */
+  warehouseId?: string;
 }
 
 /**
@@ -27,7 +29,10 @@ export function normalizePurchaseItems(value: unknown): PurchaseItemInput[] | nu
     ) {
       return null;
     }
-    items.push({ productId, quantity, unitPrice });
+    // The line may name the warehouse it is received into; a line that does not
+    // belongs to the company's main warehouse (see the purchases route).
+    const warehouseId = typeof row.warehouseId === "string" && row.warehouseId.trim() ? row.warehouseId.trim() : undefined;
+    items.push({ productId, quantity, unitPrice, ...(warehouseId ? { warehouseId } : {}) });
   }
   return items;
 }

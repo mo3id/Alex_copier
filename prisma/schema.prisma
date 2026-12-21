@@ -917,6 +917,8 @@ model Warehouse {
   company            Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   inventory          WarehouseInventory[]
   stockMovements     StockMovement[]
+  salesOrderItems    SalesOrderItem[]     @relation("SalesItemWarehouse")
+  purchaseOrderItems PurchaseOrderItem[]  @relation("PurchaseItemWarehouse")
   returnTransactions ReturnTransaction[]
   machineReplacements MachineReplacement[]
 }
@@ -1067,11 +1069,15 @@ model PurchaseOrderItem {
   productId       String
   quantity        Int
   unitPrice       Float
+  /// The warehouse this line's stock is received into. Null on rows written
+  /// before the field existed: those belong to the company's main warehouse.
+  warehouseId     String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
   purchaseOrder PurchaseOrder       @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
   product       Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse     Warehouse?          @relation("PurchaseItemWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   returns       ReturnTransaction[]
 }
 
@@ -1252,11 +1258,15 @@ model SalesOrderItem {
   discount         Float    @default(0)
   tradeInProductId String?
   tradeInValue     Float    @default(0)
+  /// The warehouse this line's stock leaves from. Null on rows written before
+  /// the field existed: those belong to the company's main warehouse.
+  warehouseId      String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   salesOrder     SalesOrder          @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
   product        Product             @relation("OrderItems", fields: [productId], references: [id], onDelete: Cascade)
+  warehouse      Warehouse?          @relation("SalesItemWarehouse", fields: [warehouseId], references: [id], onDelete: SetNull)
   tradeInProduct Product?            @relation("TradeInItems", fields: [tradeInProductId], references: [id])
   returns        ReturnTransaction[]
 }

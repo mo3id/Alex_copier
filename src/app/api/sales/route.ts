@@ -400,6 +400,35 @@ async function POST__raw(request: Request) {
       );
     }
 
+    // Each line may name its own warehouse: one invoice can ship from more than
+    // one store. A line that names none goes to the company's main warehouse,
+    // which is where every line was posted before lines carried a warehouse.
+    const requestedWarehouseIds = [
+      ...new Set(
+        (items as { warehouseId?: string | null }[])
+          .map((item) => (typeof item.warehouseId === "string" && item.warehouseId ? item.warehouseId : ""))
+          .filter(Boolean),
+      ),
+    ];
+    if (requestedWarehouseIds.length > 0) {
+      const owned = await prisma.warehouse.findMany({
+        where: { id: { in: requestedWarehouseIds }, companyId, isActive: true },
+        select: { id: true },
+      });
+      if (owned.length !== requestedWarehouseIds.length) {
+        return NextResponse.json(
+          {
+            error: "المستودع المختار لا يتبع هذه الشركة أو غير نشط — اختر مستودعاً من نفس الشركة.",
+            code: "WAREHOUSE_NOT_IN_COMPANY",
+          },
+          { status: 400 },
+        );
+      }
+    }
+    const lineWarehouseIds = (items as { warehouseId?: string | null }[]).map((item) =>
+      typeof item.warehouseId === "string" && item.warehouseId ? item.warehouseId : warehouse.id,
+    );
+
     // Read once, before the transaction: the sale's cost of goods sold comes
     // from these purchase prices.
     const costRows = await prisma.product.findMany({
@@ -422,12 +451,20 @@ async function POST__raw(request: Request) {
       // against it — a browser cannot opt the company in on its own.
       const policy = await getInventoryPolicy(companyId, tx);
       const confirmed = raw.allowNegativeStock === true;
-      const shortfalls = await deductStockForSale(tx, {
-        warehouseId: warehouse.id,
-        lines: items as { productId: string; quantity: number }[],
-        policy,
-        confirmed,
+      // One deduction per warehouse, so the guard reads the balance of the store
+      // the line actually names — a sale is refused when that store is short
+      // even if another one is full.
+      const linesByWarehouse = new Map<string, { productId: string; quantity: number }[]>();
+      (items as { productId: string; quantity: number }[]).forEach((item, index) => {
+        const warehouseId = lineWarehouseIds[index];
+        const list = linesByWarehouse.get(warehouseId) ?? [];
+        list.push({ productId: item.productId, quantity: item.quantity });
+        linesByWarehouse.set(warehouseId, list);
       });
+      const shortfalls: StockShortfall[] = [];
+      for (const [warehouseId, lines] of linesByWarehouse) {
+        shortfalls.push(...(await deductStockForSale(tx, { warehouseId, lines, policy, confirmed })));
+      }
       acceptedShortfalls = shortfalls;
       const shortfallNote =
         shortfalls.length > 0
@@ -500,12 +537,14 @@ async function POST__raw(request: Request) {
         items: tradeIns,
       });
 
-      for (const item of items as {
+      const orderLines = items as {
         productId: string;
         quantity: number;
         unitPrice: number;
         discount?: number;
-      }[]) {
+      }[];
+      for (const [index, item] of orderLines.entries()) {
+        const lineWarehouseId = lineWarehouseIds[index];
         await tx.salesOrderItem.create({
           data: {
             salesOrderId: order.id,
@@ -513,21 +552,20 @@ async function POST__raw(request: Request) {
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             discount: Math.min(item.discount ?? 0, item.quantity * item.unitPrice),
+            warehouseId: lineWarehouseId,
           },
         });
 
-        if (warehouse) {
-          await tx.stockMovement.create({
-            data: {
-              warehouseId: warehouse.id,
-              productId: item.productId,
-              quantity: item.quantity,
-              movementType: "SALE_OUT",
-              referenceId: order.id,
-              notes: `بيع — ${orderType} — ${order.id}${shortfallNote}`,
-            },
-          });
-        }
+        await tx.stockMovement.create({
+          data: {
+            warehouseId: lineWarehouseId,
+            productId: item.productId,
+            quantity: item.quantity,
+            movementType: "SALE_OUT",
+            referenceId: order.id,
+            notes: `بيع — ${orderType} — ${order.id}${shortfallNote}`,
+          },
+        });
       }
 
       if (tradeInTotal > 0) {
