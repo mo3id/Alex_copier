@@ -87,6 +87,18 @@ export const IRREDUCIBLE_ROLES: Role[] = [
   "COMPANY_MANAGER",
 ];
 
+/**
+ * The two roles the permission matrix can never touch, whoever is editing.
+ *
+ * Momen's rule: the accountant runs the matrix and may hand out any other role's
+ * powers, but he cannot trim the general manager's role or his own — that is how
+ * the last admin locks everybody out, himself included. Every other built-in
+ * role (company manager, sales, engineer…) is editable from the matrix.
+ */
+export function isMatrixLockedRole(role: string | null | undefined): boolean {
+  return role === "GENERAL_MANAGER" || role === "ACCOUNTANT";
+}
+
 export function isIrreducibleRole(role: string | null | undefined): boolean {
   return !!role && (IRREDUCIBLE_ROLES as string[]).includes(role);
 }

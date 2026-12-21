@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
-import { isBuiltinRole, isIrreducibleRole } from "@/lib/permissions";
+import { isIrreducibleRole, isMatrixLockedRole } from "@/lib/permissions";
 import { invalidatePermissionCache } from "@/lib/permissions-server";
 import { isActionKey } from "@/lib/rbac-catalog";
 
@@ -58,7 +58,7 @@ async function GET__raw(_request: Request, { params }: Params) {
         name: role.name,
         description: role.description,
         isSystem: role.isSystem,
-        protected: role.isSystem || isBuiltinRole(role.key),
+        protected: isMatrixLockedRole(role.key),
         userCount: role._count.users,
       },
       pages: pages.map((page) => ({
@@ -103,9 +103,12 @@ async function PUT__raw(request: Request, { params }: Params) {
     if (!role) {
       return NextResponse.json({ error: "الدور غير موجود — حدّث الصفحة.", code: "ROLE_NOT_FOUND" }, { status: 404 });
     }
-    if (role.isSystem || isBuiltinRole(role.key)) {
+    // Only the general manager and the accountant stay out of reach: those two
+    // are the roles that can undo any change, and trimming them is how an admin
+    // locks everyone out. Every other built-in role is editable from here.
+    if (isMatrixLockedRole(role.key)) {
       return NextResponse.json(
-        { error: "الدور محمي ولا يمكن تعديله.", code: "SYSTEM_ROLE_PROTECTED" },
+        { error: "دور المدير العام ودور المحاسب محميان ولا يمكن تعديل صلاحياتهما.", code: "SYSTEM_ROLE_PROTECTED" },
         { status: 403 }
       );
     }
