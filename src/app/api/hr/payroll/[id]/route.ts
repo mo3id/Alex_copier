@@ -207,7 +207,7 @@ async function DELETE__raw(
       await recordAudit(tx, { entity: "PayrollRun", entityId: id, action: "DELETE", before: runBefore });
       await tx.payrollItemComponent.deleteMany({ where: { PayrollItem: { payrollRunId: id } } });
       await tx.payrollItem.deleteMany({ where: { payrollRunId: id } });
-      await deletePayrollRunJournal(tx, id);
+      await deletePayrollRunJournal(tx, id, runBefore?.companyId ?? undefined);
       await tx.payrollRun.delete({ where: { id } });
     });
 
