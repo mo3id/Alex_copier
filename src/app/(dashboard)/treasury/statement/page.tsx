@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Printer } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import { useI18n } from "@/i18n/context";
+import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 
@@ -93,6 +94,10 @@ export default function TreasuryStatementPage() {
   const { t, locale } = useI18n();
   const [treasuries, setTreasuries] = useState<TreasuryOption[]>([]);
   const [treasuryId, setTreasuryId] = useState("");
+  // The statement can run to hundreds of lines; the table pages at 10 like
+  // every other table, while print and export still take the whole period.
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [preset, setPreset] = useState<Preset>("thisMonth");
   const [customFrom, setCustomFrom] = useState(cairoToday());
   const [customTo, setCustomTo] = useState(cairoToday());
@@ -172,6 +177,10 @@ export default function TreasuryStatementPage() {
       "كشف حساب الخزنة",
     );
   };
+
+  const totalLines = data?.lines.length ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalLines / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
 
   return (
     <div className="space-y-4 p-4 sm:p-6" dir="rtl">
@@ -276,7 +285,7 @@ export default function TreasuryStatementPage() {
                     </td>
                   </tr>
                 ) : (
-                  data.lines.map((line) => (
+                  data.lines.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE).map((line) => (
                     <tr key={line.id} className="border-t border-slate-100">
                       <td className="px-3 py-1.5 tabular-nums text-slate-700" style={{ whiteSpace: "nowrap" }}>
                         {new Date(line.date).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" })}
@@ -298,6 +307,14 @@ export default function TreasuryStatementPage() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            totalItems={totalLines}
+            pageSize={PAGE_SIZE}
+            showSummaryWhenSinglePage
+          />
         </>
       )}
     </div>
