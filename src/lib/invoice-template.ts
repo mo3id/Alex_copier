@@ -273,10 +273,11 @@ export function generateInvoiceHtml(data: InvoiceData): string {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title} — ${esc(data.referenceNumber || data.id.slice(0, 8))}</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap');
+  @font-face { font-family:'Cairo Print'; src:url('/fonts/cairo-arabic.woff2') format('woff2'); font-weight:400 700; font-display:block; unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC,U+200C-200E,U+2010-2011; }
+  @font-face { font-family:'Cairo Print'; src:url('/fonts/cairo-latin.woff2') format('woff2'); font-weight:400 700; font-display:block; unicode-range:U+0000-00FF,U+2000-206F,U+20AC; }
   * { margin:0; padding:0; box-sizing:border-box; }
   @page { size:A4; margin:9mm 8mm 10mm; }
-  body { font-family:'Cairo',sans-serif; font-size:12.5px; color:#111827; background:#e5e7eb; }
+  body { font-family:'Cairo Print','Cairo',sans-serif; font-size:12.5px; color:#111827; background:#e5e7eb; }
   .inv { max-width:190mm; margin:0 auto; background:#fff; }
   .screen-pad { padding:14px; }
   /* header: one compact band */
@@ -428,10 +429,11 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title} — ${esc(data.referenceNumber || data.id.slice(0, 8))}</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap');
+  @font-face { font-family:'Cairo Print'; src:url('/fonts/cairo-arabic.woff2') format('woff2'); font-weight:400 700; font-display:block; unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC,U+200C-200E,U+2010-2011; }
+  @font-face { font-family:'Cairo Print'; src:url('/fonts/cairo-latin.woff2') format('woff2'); font-weight:400 700; font-display:block; unicode-range:U+0000-00FF,U+2000-206F,U+20AC; }
   * { margin:0; padding:0; box-sizing:border-box; }
   @page { size:${mm}mm auto; margin:2mm; }
-  body { font-family:'Cairo',sans-serif; font-size:11px; color:#000; background:#e5e7eb; display:flex; justify-content:center; }
+  body { font-family:'Cairo Print','Cairo',sans-serif; font-size:11px; color:#000; background:#e5e7eb; display:flex; justify-content:center; }
   .rc { width:${mm}mm; max-width:100%; background:#fff; padding:2mm 2.5mm 3mm; }
   .ch { text-align:center; padding-bottom:2mm; }
   .ch h1 { font-size:13px; font-weight:700; }

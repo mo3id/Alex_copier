@@ -19,7 +19,7 @@ export function printHtmlDocument(html: string, title: string): Promise<void> {
       if (!printWindow) return;
       void Promise.race([
         printWindow.document.fonts.ready,
-        new Promise((ready) => window.setTimeout(ready, 1_500)),
+        new Promise((ready) => window.setTimeout(ready, 3_000)),
       ]).then(() => {
         if (!frame.isConnected) return;
         window.clearTimeout(abandon);
@@ -178,9 +178,20 @@ export function buildPrintTable(
   const colgroup = `<colgroup>${widths.map((width) => `<col style="width:${width}%">`).join("")}</colgroup>`;
   // More columns on one sheet means a smaller body size; the header keeps its weight.
   const bodySize = headers.length >= 9 ? "9pt" : headers.length >= 7 ? "9.5pt" : "10.5pt";
+  // The sheet is its own document, so it cannot inherit the app's font: without
+  // this the Arabic falls back to whatever the machine has, and a machine with
+  // no Arabic font prints boxes. Cairo is served by the app itself, so the
+  // paper does not depend on the internet either.
+  const origin = typeof window !== "undefined" && window.location ? window.location.origin : "";
+  const fontFace = origin
+    ? `@font-face { font-family: "Cairo Print"; src: url("${origin}/fonts/cairo-arabic.woff2") format("woff2"); font-weight: 400 700; font-display: block; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC, U+200C-200E, U+2010-2011; }
+@font-face { font-family: "Cairo Print"; src: url("${origin}/fonts/cairo-latin.woff2") format("woff2"); font-weight: 400 700; font-display: block; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
+`
+    : "";
+  const fontStack = `"Cairo Print", "Segoe UI", Tahoma, "Noto Naskh Arabic", "Noto Sans Arabic", "DejaVu Sans", Arial, sans-serif`;
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
 @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 10mm; }
-body { color: #17283a; font: ${bodySize} Tahoma, Arial, sans-serif; margin: 0; }
+${fontFace}body { color: #17283a; font: ${bodySize} ${fontStack}; margin: 0; }
 h1 { font-size: 17pt; margin: 0 0 5mm; padding-block-end: 2.5mm; border-bottom: 2px solid #17476e; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 th, td { border: 1px solid #b9c7d1; padding: 1.6mm; text-align: start; vertical-align: top; overflow-wrap: break-word; }

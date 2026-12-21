@@ -289,6 +289,11 @@ function totalsRow(columns: PrintColumn[], totals: PrintCell[] | undefined): str
 }
 
 const STYLE = `
+/* The document is printed on its own, so the app's font has to travel with it:
+   Cairo is served from this app, and a machine with no Arabic font would
+   otherwise print boxes instead of words. */
+@font-face { font-family: "Cairo Print"; src: url("/fonts/cairo-arabic.woff2") format("woff2"); font-weight: 400 700; font-display: block; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC, U+200C-200E, U+2010-2011; }
+@font-face { font-family: "Cairo Print"; src: url("/fonts/cairo-latin.woff2") format("woff2"); font-weight: 400 700; font-display: block; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; color: #000; }
 body { font-size: 10pt; line-height: 1.35; }
@@ -385,8 +390,8 @@ export function renderPrintDocuments(inputs: PrintDocumentInput[]): string {
   const labels = printLabels(first.lang);
   const dir = first.lang === "en" ? "ltr" : "rtl";
   const font = first.lang === "en"
-    ? '"Segoe UI", Arial, Tahoma, sans-serif'
-    : '"Segoe UI", Tahoma, Arial, sans-serif';
+    ? '"Cairo Print", "Segoe UI", Arial, Tahoma, sans-serif'
+    : '"Cairo Print", "Segoe UI", Tahoma, Arial, sans-serif';
   const pageSize = first.landscape ? "A4 landscape" : "A4 portrait";
   const note = (first.footerNote ?? "").replace(/"/g, '\\"');
   const pageWord = labels.page;
