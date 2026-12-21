@@ -13,6 +13,7 @@ import SearchInput from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import { Plus, Trash2, Upload, Save, Printer, Boxes, Hammer, BadgeCheck, RefreshCcw, Pencil } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import { buildExportPayload } from "@/lib/entity-columns";
 import FormModal from "@/components/FormModal";
 import ContractTypeChooser from "@/components/ContractTypeChooser";
@@ -657,6 +658,7 @@ export default function MachinesPage() {
           )}
           <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="machines" title={t("machines.title")} filename="machines" />
             <ExportButton filename="machines" getExport={exportMachines} disabled={total === 0} />
             <button
               onClick={() => setShowImport(true)}

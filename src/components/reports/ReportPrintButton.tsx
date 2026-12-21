@@ -6,13 +6,17 @@ import { useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
 import { buildPrintTable, estimatePrintPages, printHtmlDocument, type PrintMetaField } from "@/lib/print-document";
 import { exportRowsToXlsx, type XlsxColumnType } from "@/lib/xlsx";
+import { usePermissions } from "@/components/PermissionsProvider";
+import type { Page } from "@/lib/permissions";
 
 /** Above this many rows the print action asks first instead of sending a huge job. */
 const CONFIRM_THRESHOLD = 500;
 
 type Rows = { headers: string[]; rows: string[][]; columnTypes?: (XlsxColumnType | undefined)[]; meta?: PrintMetaField[] };
 
-export default function ReportPrintButton({ title, filename, getRows, getExportRows, disabled }: {
+export default function ReportPrintButton({ page, title, filename, getRows, getExportRows, disabled }: {
+  /** The RBAC page key whose `print` action gates this button. */
+  page?: Page;
   title: string;
   filename: string;
   /** A paged screen hands back a promise: the sheet holds every filtered row. */
@@ -23,6 +27,7 @@ export default function ReportPrintButton({ title, filename, getRows, getExportR
 }) {
   const { t, locale } = useI18n();
   const toast = useToast();
+  const { canAct } = usePermissions();
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Rows | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -99,6 +104,10 @@ export default function ReportPrintButton({ title, filename, getRows, getExportR
     const source = getExportRows ? await getExportRows() : data;
     exportRowsToXlsx(filename, source.headers, source.rows, { columnTypes: source.columnTypes });
   };
+
+  // Printing is a permission like any other document action: a role without it
+  // sees no button at all rather than a button that fails on click.
+  if (page && !canAct(page, "print")) return null;
 
   const start = async () => {
     const data = await getRows();

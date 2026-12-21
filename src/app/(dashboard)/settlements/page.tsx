@@ -16,6 +16,7 @@ import SearchableSelect from "@/components/SearchableSelect";
 import { CheckCircle2, Plus, Save, Trash2, Wallet, Clock3, BadgeCheck, Undo2 } from "lucide-react";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import PrinterLoader from "@/components/PrinterLoader";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
@@ -548,6 +549,7 @@ export default function SettlementsPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="settlements" title={t("settlements.title")} filename="settlements" />
             <ExportButton filename="settlements" getExport={exportSettlements} columnTypes={["text", "text", "text", "number", "text", "text", "text", "text", "date"]} disabled={filtered.length === 0} />
           </div>
         </div>

@@ -6,6 +6,7 @@ import { ListErrorState } from "@/components/ListSkeleton";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { Pencil, Plus, Trash2, Package, Eye, Save, ScrollText, Link2, Users, UserCheck, Wallet, ClipboardList } from "lucide-react";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -640,6 +641,7 @@ export default function EngineersPage() {
           )}
           <div className="md:ms-auto mt-2 md:mt-0 flex gap-2">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="engineers" title={t("engineers.title")} filename="engineers" />
             <ExportButton filename="engineers" columnTypes={["text", "text", "text", "number", "number", "number", "text", "text", "text", "number", "number", "text"]} getExport={exportEngineers} disabled={filtered.length === 0} />
           </div>
         </div>

@@ -15,6 +15,7 @@ import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import RowAction from "@/components/RowAction";
@@ -555,6 +556,7 @@ export default function CompaniesPage() {
           />
         </div>
         <div className="flex items-center gap-3">
+          <TablePrintButton page="companies" title={t("companies.title")} filename="companies" />
           <ExportButton filename="companies" getExport={getExport} disabled={filtered.length === 0} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
           <p className="text-sm text-gray-500">

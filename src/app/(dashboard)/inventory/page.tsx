@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import TablePrintButton from "@/components/TablePrintButton";
 import Link from "next/link";
 import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -474,6 +475,7 @@ export default function InventoryPage() {
               })}
             </span>
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="inventory" title={t("inventory.title")} filename="inventory" />
             <ExportButton filename="inventory" getExport={exportInventory} disabled={total === 0} />
           </div>
         </div>

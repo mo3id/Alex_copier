@@ -6,6 +6,7 @@ import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
@@ -1060,6 +1061,7 @@ export default function InvestorsPage() {
             )}
             <div className="mt-2 flex flex-wrap gap-2 md:ms-auto md:mt-0">
               <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+              <TablePrintButton page="investors" title={t("investors.title")} filename="investors" />
               <ExportButton filename="investors" getExport={exportInvestors} disabled={filtered.length === 0} />
             </div>
           </div>

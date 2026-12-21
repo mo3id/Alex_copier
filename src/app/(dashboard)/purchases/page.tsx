@@ -12,6 +12,7 @@ import CompanyTabs from "@/components/CompanyTabs";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
 import { Eye, PackageCheck, Pencil, Plus, Printer, Save, ShoppingCart, Trash2, Truck, Wallet, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import FormModal from "@/components/FormModal";
 import ProductFormModal from "@/components/ProductFormModal";
 import StatsCards from "@/components/StatsCards";
@@ -1226,6 +1227,7 @@ export default function PurchasesPage() {
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="purchases" title={t("purchases.title")} filename="purchases" />
             <ExportButton filename="purchase-orders" columnTypes={["text", "text", "text", "text", "number", "number", "number", "number", "date"]} getExport={exportPurchases} disabled={total === 0} />
           </div>
         </div>

@@ -8,6 +8,7 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary } from "@/hooks/useAutoAddForm";
 import { useConfirm, useToast } from "@/components/UIProvider";
@@ -403,6 +404,7 @@ export default function TradeInsPage() {
           )}
           <div className="flex flex-wrap items-center gap-2 md:ms-auto">
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+            <TablePrintButton page="tradeIns" title={t("tradeIns.title")} filename="trade-ins" />
             <ExportButton filename="products-trade-in" columnTypes={["text", "text", "text", "number", "text", "number", "text", "text", "text", "text", "datetime"]} getExport={exportData} disabled={filtered.length === 0} />
           </div>
         </div>

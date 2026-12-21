@@ -7,6 +7,7 @@ import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import { buildExportPayload } from "@/lib/entity-columns";
 import { Eye, FileText, Pencil, Plus, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package } from "lucide-react";
@@ -741,6 +742,7 @@ export default function SuppliersPage() {
         )}
         <div className="flex gap-2 md:ms-auto mt-2 md:mt-0">
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
+          <TablePrintButton page="suppliers" title={t("suppliers.title")} filename="suppliers" />
           <ExportButton filename="suppliers" getExport={exportSuppliers} disabled={total === 0} />
           <ReportPrintButton title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} disabled={total === 0} />
           <button
