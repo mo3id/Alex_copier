@@ -4,6 +4,24 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { History, Search } from "lucide-react";
 import { actionLabel, entityLabel, screenLabel } from "@/lib/audit-readability";
+
+/** The role the actor was acting with, in the reader's language. */
+const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
+  ADMIN: { ar: "مدير النظام", en: "Admin" },
+  GENERAL_MANAGER: { ar: "مدير عام", en: "General manager" },
+  ACCOUNTANT: { ar: "محاسب", en: "Accountant" },
+  SALES: { ar: "مبيعات", en: "Sales" },
+  ENGINEER: { ar: "مهندس", en: "Engineer" },
+  WAREHOUSE: { ar: "مخازن", en: "Warehouse" },
+  HR: { ar: "موارد بشرية", en: "HR" },
+};
+
+function roleLabel(role: string | null | undefined, locale: string): string {
+  if (!role) return "";
+  const entry = ROLE_LABELS[role.toUpperCase()];
+  if (entry) return locale === "ar" ? entry.ar : entry.en;
+  return role;
+}
 import Pagination from "@/components/Pagination";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
@@ -290,7 +308,12 @@ export default function AuditLogPage() {
                         onClick={() => setOpenRow(openRow === row.id ? null : row.id)}
                       >
                         <td className="py-2 text-xs text-slate-600">{when(row.createdAt)}</td>
-                        <td className="py-2 text-xs">{row.actorName || row.actorId || t("auditLog.system")}</td>
+                        <td className="py-2 text-xs">
+                          <div>{row.actorName || row.actorId || t("auditLog.system")}</div>
+                          {row.actorRole && (
+                            <div className="text-[11px] text-slate-500">{roleLabel(row.actorRole, locale)}</div>
+                          )}
+                        </td>
                         <td className="py-2 text-xs">
                           <span
                             className={
@@ -312,6 +335,9 @@ export default function AuditLogPage() {
                           ) : (
                             entityLabel(row.entity, locale)
                           )}
+                          {row.entityId && (
+                            <div className="text-[11px] text-slate-400">{row.entityId}</div>
+                          )}
                         </td>
                         <td className="py-2 text-xs text-slate-600">
                           {screenLabel(row.screen, locale)}
@@ -326,6 +352,13 @@ export default function AuditLogPage() {
                         <tr className="border-b border-slate-100 bg-slate-50">
                           <td colSpan={6} className="p-3">
                             <div className="space-y-1.5 rounded-xl bg-white p-3">
+                              <div className="mb-2 border-b border-slate-100 pb-2 text-xs font-semibold text-slate-700">
+                                {`${row.actorName || row.actorId || t("auditLog.system")}`}
+                                {row.actorRole ? ` (${roleLabel(row.actorRole, locale)})` : ""}
+                                {` — ${actionLabel(row.action, locale)} — ${entityLabel(row.entity, locale)}`}
+                                {row.screen ? ` — ${screenLabel(row.screen, locale)}` : ""}
+                                {` — ${when(row.createdAt)}`}
+                              </div>
                               {Array.isArray(row.changes) && row.changes.length ? (
                                 row.changes.map((change) => (
                                   <div key={change.field} className="text-xs leading-6 text-slate-700">

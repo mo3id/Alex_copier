@@ -1387,20 +1387,6 @@ export default function TreasuryPage() {
           </IntentLink>
           {canAdd && (
             <>
-              <IntentLink
-                href="/treasury/receipt"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100"
-              >
-                <ArrowDownLeft className="h-4 w-4" />
-                {t("ui.cashReceipt")}
-              </IntentLink>
-              <IntentLink
-                href="/treasury/payment"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-                {t("ui.cashPayment")}
-              </IntentLink>
               <button
                 type="button"
                 onClick={openTransferModal}
