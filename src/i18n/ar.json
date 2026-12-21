@@ -4406,7 +4406,8 @@
     "entryNumber": "رقم القيد",
     "rowsPrinted": "عدد الصفوف المطبوعة",
     "totalDebitCredit": "إجمالي مدين / دائن",
-    "journal": "دفتر اليومية"
+    "journal": "دفتر اليومية",
+    "sectoriTreasury": "خزنة شركة القطاعي"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

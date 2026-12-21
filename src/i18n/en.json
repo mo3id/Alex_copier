@@ -4406,7 +4406,8 @@
     "entryNumber": "Entry number",
     "rowsPrinted": "Rows printed",
     "totalDebitCredit": "Total debit / credit",
-    "journal": "Journal"
+    "journal": "Journal",
+    "sectoriTreasury": "Sectori company treasury"
   },
   "guides": {
     "contentsNav": "Guides contents",

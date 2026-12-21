@@ -161,7 +161,7 @@ export default function WorkshopDailyPage() {
   const [showClose, setShowClose] = useState(false);
   const [closeBookId, setCloseBookId] = useState("");
   const [closeTotalsOverride, setCloseTotalsOverride] = useState<Totals | null>(null);
-  const [handoverTo, setHandoverTo] = useState(t("ui.mainTreasury"));
+  const [handoverTo, setHandoverTo] = useState(t("ui.sectoriTreasury"));
   const [handoverNote, setHandoverNote] = useState("");
   const [closeError, setCloseError] = useState("");
   const [closing, setClosing] = useState(false);
