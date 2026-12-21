@@ -1484,6 +1484,21 @@ export async function reverseTreasuryTransaction(
       reversalReferenceType: "SUPPLIER_PAYMENT_REVERSAL",
     })) || closedOut;
   }
+  // Closing a workshop day hands the workshop cash to the company treasury with
+  // its own entry keyed WORKSHOP_HANDOVER (referenceId = the day book), and the
+  // voucher posts no entry of its own. Reversing the voucher therefore has to
+  // close that handover entry out, or the treasury drops 60 while the ledger
+  // keeps 60 of cash that is no longer there.
+  const workshopBookId = (original as { workshopBookId?: string | null }).workshopBookId;
+  if (workshopBookId) {
+    closedOut = (await closeOutJournalEntries(tx as never, {
+      referenceTypes: ["WORKSHOP_HANDOVER"],
+      referenceId: workshopBookId,
+      companyId: original.companyId ?? "",
+      reason: reason?.trim() || `عكس تسليم يوم الورشة ${original.voucherNumber}`,
+      reversalReferenceType: "WORKSHOP_HANDOVER_REVERSAL",
+    })) || closedOut;
+  }
   // The reversal voucher posts its mirror entry only when the original's entry
   // is still in the ledger. Posting both is what made a 500 payment come back as
   // 1,000 of cash; posting neither is what left the books 500 below the treasury
