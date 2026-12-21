@@ -18,6 +18,8 @@ import FormModal from "@/components/FormModal";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
+import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { Printer } from "lucide-react";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { useSetBackgroundTasksEnabled } from "@/components/BackgroundTasksProvider";
@@ -73,7 +75,7 @@ const emptyForm = {
 };
 
 export default function SettingsPage() {
-  const { t, dir } = useI18n();
+  const { t, dir, locale } = useI18n();
   const router = useRouter();
   const confirmAction = useConfirm();
   const { error: toastError } = useToast();
@@ -459,6 +461,33 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
   if (status === "loading" || !canAccessUsers) {
     return <PrinterLoader fullScreen label="" />;
   }
+
+  // The users table exported but never printed. Both read the same columns so
+  // the sheet and the file cannot drift apart.
+  const printUsers = async () => {
+    const headers = [
+      t("settings.fullName"),
+      t("settings.colUser"),
+      t("settings.colRole"),
+      t("settings.colCompany"),
+      t("settings.colStatus"),
+    ];
+    const rows = users.map((u) => [
+      u.name,
+      u.phone,
+      u.roleRef?.name || ROLE_LABELS_AR[u.role as keyof typeof ROLE_LABELS_AR] || u.role,
+      companies.find((c) => c.id === u.companyId)?.nameAr
+        || companies.find((c) => c.id === u.companyId)?.name
+        || t("settings.noCompany"),
+      u.isActive ? t("settings.active") : t("settings.inactive"),
+    ]);
+    await printHtmlDocument(
+      buildPrintTable(t("users.title"), headers, rows, locale, [
+        { label: t("ui.rowsPrinted"), value: String(rows.length) },
+      ]),
+      t("users.title"),
+    );
+  };
 
   return (
     <div dir={dir}>

@@ -7,6 +7,9 @@ import { actionLabel, entityLabel, screenLabel } from "@/lib/audit-readability";
 import Pagination from "@/components/Pagination";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
+import ExportButton from "@/components/ExportButton";
+import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { Printer } from "lucide-react";
 
 interface AuditRow {
   id: string;
@@ -128,6 +131,57 @@ export default function AuditLogPage() {
     [isArabic],
   );
 
+  // The log is the one table an auditor asks to take away: it had no print and
+  // no export, so the only way out of it was a screenshot. Both walk every
+  // matching row with the filters that are on screen, not just the page shown.
+  const fetchAllRows = async (): Promise<AuditRow[]> => {
+    const params = new URLSearchParams();
+    if (actorId) params.set("actorId", actorId);
+    if (entity) params.set("entity", entity);
+    if (action) params.set("action", action);
+    if (screen) params.set("screen", screen);
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    if (search) params.set("q", search);
+    params.set("page", "1");
+    params.set("pageSize", "5000");
+    const res = await fetch(`/api/audit-log?${params.toString()}`, { cache: "no-store" });
+    const body = await res.json().catch(() => ({}));
+    return Array.isArray(body?.rows) ? (body.rows as AuditRow[]) : [];
+  };
+
+  const logTable = (rows: AuditRow[]) => ({
+    headers: [
+      t("auditLog.when"),
+      t("auditLog.user"),
+      t("auditLog.action"),
+      t("auditLog.entity"),
+      t("auditLog.screen"),
+      t("auditLog.changed"),
+    ],
+    rows: rows.map((row) => [
+      when(row.createdAt),
+      row.actorName || row.actorId || t("auditLog.system"),
+      actionLabel(row.action, locale),
+      entityLabel(row.entity, locale),
+      row.screen ? screenLabel(row.screen, locale) : "—",
+      (row.changedFields ?? []).join("، "),
+    ]),
+  });
+
+  const printLog = async () => {
+    const rows = await fetchAllRows();
+    const table = logTable(rows);
+    await printHtmlDocument(
+      buildPrintTable(t("auditLog.title"), table.headers, table.rows, locale, [
+        { label: t("ui.rowsPrinted"), value: String(rows.length) },
+      ]),
+      t("auditLog.title"),
+    );
+  };
+
+  const exportLog = async () => logTable(await fetchAllRows());
+
   return (
     <div className="space-y-6">
       <div>
@@ -191,9 +245,19 @@ export default function AuditLogPage() {
       {error && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700">
           <History size={16} />
           {t("auditLog.total")}: {formatNumberByLocale(data.total, locale)}
+          <div className="ms-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void printLog()}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
+            >
+              <Printer size={15} /> {t("common.print")}
+            </button>
+            <ExportButton filename="audit-log" getExport={exportLog} />
+          </div>
         </div>
         {!loading && data.rows.length > 0 && (
           <p className="mb-2 text-xs text-slate-500">{t("auditLog.openHint")}</p>
