@@ -1,5 +1,6 @@
 import { postJournalEntry, AccountingError, resolveAccountId } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 
 /**
  * One voucher, one entry. The reference is the voucher id, so a retried or
@@ -51,7 +52,14 @@ export async function postTreasuryVoucherJournal(
   if (v.voucherType === "TRANSFER") return;
 
   if (!options.keepExistingEntries) {
-    await tx.journalEntry.deleteMany({ where: { referenceType: TREASURY_JE_REF, referenceId: v.id } });
+    // An edit closes out what the voucher already posted instead of erasing it.
+    await closeOutJournalEntries(tx as never, {
+      referenceTypes: [TREASURY_JE_REF],
+      referenceId: v.id,
+      companyId: (v as { companyId?: string | null }).companyId ?? "",
+      reason: `تعديل سند ${v.voucherNumber ?? ""}`.trim(),
+      reversalReferenceType: "TREASURY_TX_REVERSAL",
+    });
   }
 
   const treasury = await tx.treasury.findUnique({

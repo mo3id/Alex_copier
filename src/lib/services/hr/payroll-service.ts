@@ -21,6 +21,7 @@ import { PayrollItemFlag } from "@/generated/prisma/client";
 import { canLockPayrollRun } from "@/lib/payroll-status";
 import { formatNumberAr } from "@/lib/format-number";
 import { claimAudit, recordAudit } from "@/lib/audit";
+import { reverseJournalEntryById } from "@/lib/journal-reversal";
 
 /**
  * A refusal the person is meant to read, not a crash. Without a type of its own
@@ -1030,7 +1031,14 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
     });
     if (existingAccrual.length > 0) {
       await auditEntryDeletion(tx, { referenceId: run.id, referenceType: { in: [PAYROLL_JE_REF, "PayrollRun"] } }, "حذف قيد كشف رواتب سابق قبل إعادة ترحيله عند القفل");
-      await tx.journalEntry.deleteMany({ where: { id: { in: existingAccrual.map((e) => e.id) } } });
+      // The accrual entries are closed out with reversals, never deleted: the
+      // ledger keeps what was accrued and what cancelled it.
+      for (const entry of existingAccrual) {
+        await reverseJournalEntryById(tx as never, entry.id, {
+          reason: "إعادة حساب استحقاق الرواتب",
+          reversalReferenceType: "PAYROLL_ACCRUAL_REVERSAL",
+        });
+      }
     }
 
     const journalEntry = await tx.journalEntry.create({

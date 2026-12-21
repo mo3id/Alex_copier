@@ -27,10 +27,10 @@ export async function closeOutJournalEntries(
   },
 ): Promise<boolean> {
   if (typeof tx.journalEntry?.findMany !== "function") return false;
-  const entries = await tx.journalEntry.findMany({
+  const entries = (await tx.journalEntry.findMany({
     where: { referenceType: { in: input.referenceTypes }, referenceId: input.referenceId },
     include: { items: true },
-  });
+  })) ?? [];
   if (entries.length === 0) return false;
 
   const net = new Map<string, number>();
@@ -56,6 +56,46 @@ export async function closeOutJournalEntries(
     description: input.reason,
     referenceType: input.reversalReferenceType,
     referenceId: input.referenceId,
+    lines,
+  });
+  return true;
+}
+
+/**
+ * Reverse one entry by its id, keeping the entry.
+ *
+ * Some callers hold entry ids rather than a document reference (payroll keeps
+ * the accrual entries it posted). This closes such an entry out the same way the
+ * reference-based helper does: one reversal entry carrying the reason, and the
+ * original stays in the ledger.
+ */
+export async function reverseJournalEntryById(
+  tx: PrismaTx,
+  entryId: string,
+  input: { reason: string; reversalReferenceType: string },
+): Promise<boolean> {
+  if (typeof tx.journalEntry?.findMany !== "function") return false;
+  const entry = await tx.journalEntry.findFirst({ where: { id: entryId }, include: { items: true } });
+  if (!entry?.items) return false;
+  if (!entry) return false;
+  const lines = entry.items
+    .map((line) => ({
+      accountId: line.accountId,
+      amount: Math.round(((Number(line.debit) || 0) - (Number(line.credit) || 0)) * 100) / 100,
+    }))
+    .filter((line) => line.amount !== 0)
+    .map((line) =>
+      line.amount > 0
+        ? { accountId: line.accountId, debit: 0, credit: line.amount }
+        : { accountId: line.accountId, debit: -line.amount, credit: 0 },
+    );
+  if (lines.length === 0) return false;
+  await postJournalEntry(tx, {
+    companyId: entry.companyId,
+    date: new Date(),
+    description: input.reason,
+    referenceType: input.reversalReferenceType,
+    referenceId: entryId,
     lines,
   });
   return true;

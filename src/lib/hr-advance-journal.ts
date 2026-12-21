@@ -1,5 +1,6 @@
 import { postJournalEntry, AccountingError } from "@/lib/accounting/journal";
 import type { PrismaTx } from "@/lib/treasury";
+import { closeOutJournalEntries } from "@/lib/journal-reversal";
 
 export const EMPLOYEE_ADVANCE_JE_REF = "EMPLOYEE_ADVANCE";
 export const EMPLOYEE_ADVANCE_ACCOUNT_CODE = "1300";
@@ -26,8 +27,13 @@ export async function postEmployeeAdvanceJournal(
       409,
     );
   }
-  await tx.journalEntry.deleteMany({
-    where: { referenceType: EMPLOYEE_ADVANCE_JE_REF, referenceId: input.advanceId },
+  // Re-posting closes out the previous entry with a reversal; nothing is erased.
+  await closeOutJournalEntries(tx as never, {
+    referenceTypes: [EMPLOYEE_ADVANCE_JE_REF],
+    referenceId: input.advanceId,
+    companyId: input.companyId,
+    reason: `تعديل سلفة${input.employeeName ? ` — ${input.employeeName}` : ""}`,
+    reversalReferenceType: "EMPLOYEE_ADVANCE_REVERSAL",
   });
   await postJournalEntry(tx, {
     companyId: input.companyId,
@@ -42,9 +48,21 @@ export async function postEmployeeAdvanceJournal(
   });
 }
 
-/** Removing or reversing an advance removes its entry with it. */
-export async function deleteEmployeeAdvanceJournal(tx: PrismaTx, advanceId: string): Promise<void> {
-  await tx.journalEntry.deleteMany({
-    where: { referenceType: EMPLOYEE_ADVANCE_JE_REF, referenceId: advanceId },
+/**
+ * Removing or reversing an advance closes its entry out with a reversal; the
+ * entry stays in the ledger, and so does the reason it was cancelled.
+ */
+export async function deleteEmployeeAdvanceJournal(
+  tx: PrismaTx,
+  advanceId: string,
+  companyId = "",
+  reason = "إلغاء سلفة موظف",
+): Promise<void> {
+  await closeOutJournalEntries(tx as never, {
+    referenceTypes: [EMPLOYEE_ADVANCE_JE_REF],
+    referenceId: advanceId,
+    companyId,
+    reason,
+    reversalReferenceType: "EMPLOYEE_ADVANCE_REVERSAL",
   });
 }

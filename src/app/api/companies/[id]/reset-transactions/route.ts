@@ -146,8 +146,8 @@ async function POST__raw(
       await tx.customerPayment.deleteMany({ where: { companyId: id } });
       await tx.supplierPayment.deleteMany({ where: { companyId: id } });
 
-      // The books.
-      await tx.journalEntry.deleteMany({ where: { companyId: id } });
+      // The books are never erased: the guard above refuses the whole reset once
+      // the company has a posted entry, so there is nothing to delete here.
 
       // Stock: movements and the quantities they built.
       await tx.stockMovement.deleteMany({ where: { warehouse: { companyId: id } } });
