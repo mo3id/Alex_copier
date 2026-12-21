@@ -17,7 +17,7 @@ interface Suggestion {
   suppliersCount: number;
   stockValue: number;
   treasuries: Array<{ id: string; name: string; balance: number }>;
-  customers: Array<{ id: string; name: string; balance: number; ledger?: number }>;
+  customers: Array<{ id: string; name: string; code?: string | null; balance: number; ledger?: number }>;
   suppliers?: Array<{ id: string; name: string; ledger?: number }>;
 }
 
@@ -172,7 +172,10 @@ export default function OpeningBalancesPage() {
 
   const filteredCustomers = useMemo(() => {
     const q = customerQuery.trim().toLowerCase();
-    return (state.suggested?.customers ?? []).filter((customer) => customer.name.toLowerCase().includes(q));
+    return (state.suggested?.customers ?? []).filter(
+      (customer) =>
+        customer.name.toLowerCase().includes(q) || (customer.code ?? "").toLowerCase().includes(q),
+    );
   }, [state.suggested, customerQuery]);
   const filteredSuppliers = useMemo(() => {
     const q = supplierQuery.trim().toLowerCase();

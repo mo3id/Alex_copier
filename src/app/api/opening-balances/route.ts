@@ -53,17 +53,21 @@ export async function GET(request: Request) {
     // Every customer of the company, with what his card says and what his
     // ledger row says. A go-live company types his balance here even though
     // both are still zero, so filtering on a debt would leave him no rows.
+    // كل عملاء الشركة، مش اللي عليهم مديونية بس: الأرصدة الافتتاحية بتتكتب من
+    // الدفتر الورقي وقت الترحيل، فعميل رصيده صفر في السيستم لسه محتاج سطر
+    // يكتب فيه رقمه. الكروت المشتركة (بلا شركة) بتظهر كمان، والرصيد اللي
+    // بيتسجل بيتحط على دفتر الشركة المختارة.
     prisma.customer.findMany({
-      where: { companyId, isActive: true },
-      select: { id: true, name: true, remainingDebt: true },
-      orderBy: [{ remainingDebt: "desc" }, { name: "asc" }],
-      take: 500,
+      where: { isActive: true, OR: [{ companyId }, { companyId: null }] },
+      select: { id: true, name: true, code: true, remainingDebt: true },
+      orderBy: [{ name: "asc" }],
+      take: 5000,
     }),
     prisma.supplier.findMany({
-      where: { companyId, isActive: true },
+      where: { isActive: true, companyId },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
-      take: 500,
+      take: 5000,
     }),
     prisma.supplierLedger.findMany({ where: { companyId }, select: { supplierId: true, balance: true } }),
     prisma.warehouseInventory.findMany({
