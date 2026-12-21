@@ -372,6 +372,11 @@ export default function ComprehensivePayrollPage() {
   const [accounts, setAccounts] = useState<AccountRef[]>([]);
   const [mappingValidation, setMappingValidation] = useState<MappingValidation | null>(null);
   const [loadingSettings, setLoadingSettings] = useState(false);
+  // HR settings are per company, and the API refuses a call without one. The
+  // tab used to fetch without it, get a 400, and sit on its loader forever — so
+  // the account mapping could never be set from the screen at all.
+  const [settingsCompanyId, setSettingsCompanyId] = useState("");
+  const [settingsCompanies, setSettingsCompanies] = useState<Array<{ id: string; nameAr?: string | null; name?: string }>>([]);
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Common: Employees & Treasuries for Dropdowns
@@ -480,10 +485,26 @@ export default function ComprehensivePayrollPage() {
     }
   };
 
-  const fetchSettings = async () => {
+  const fetchSettings = async (companyIdArg?: string) => {
     try {
       setLoadingSettings(true);
-      const res = await fetch("/api/hr/settings");
+      let cid = companyIdArg || settingsCompanyId;
+      if (!cid) {
+        const companiesRes = await fetch("/api/companies", { cache: "no-store" });
+        if (companiesRes.ok) {
+          const list = await companiesRes.json().catch(() => []);
+          if (Array.isArray(list)) {
+            setSettingsCompanies(list.filter((c) => c && c.id));
+            cid = String(list.find((c) => c && c.id)?.id ?? "");
+          }
+        }
+      }
+      if (!cid) {
+        toastError(t("ui.failedToLoadTheHr"));
+        return;
+      }
+      setSettingsCompanyId(cid);
+      const res = await fetch(`/api/hr/settings?companyId=${encodeURIComponent(cid)}`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json().catch(() => ({}));
         setSettings(data.settings);
@@ -2346,7 +2367,25 @@ export default function ComprehensivePayrollPage() {
                 {t("ui.everyRateAndValueIs")}
               </p>
             </div>
-            <RefreshButton onRefresh={fetchSettings} refreshing={loadingSettings} />
+            <div className="flex items-center gap-2">
+              {settingsCompanies.length > 1 && (
+                <select
+                  className="min-w-48 rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  value={settingsCompanyId}
+                  onChange={(e) => {
+                    setSettingsCompanyId(e.target.value);
+                    void fetchSettings(e.target.value);
+                  }}
+                >
+                  {settingsCompanies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nameAr || c.name || c.id}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <RefreshButton onRefresh={fetchSettings} refreshing={loadingSettings} />
+            </div>
           </div>
 
           {loadingSettings || !settings ? (

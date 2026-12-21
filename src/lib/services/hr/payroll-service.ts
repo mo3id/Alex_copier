@@ -1067,6 +1067,12 @@ export interface DisbursePayrollOptions {
   actorId?: string;
   /** Overrides the treasury account configured in the company HR settings. */
   treasuryAccountId?: string;
+  /**
+   * The cash box the money leaves. Without it the payout used the company's
+   * default treasury, so salaries could only ever be paid from the real cash
+   * box — there was no way to pay from a chosen one.
+   */
+  treasuryId?: string;
   disbursementMethod?: string;
 }
 
@@ -1338,7 +1344,15 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
       // account drifted apart with every salary run and no payment voucher
       // existed for the money. Post the voucher the same way every other cash
       // movement does, so the box, the voucher list and the ledger agree.
-      const payrollTreasury = await requireCompanyTreasury(tx, run.companyId);
+      const payrollTreasury = options.treasuryId
+        ? await tx.treasury.findFirst({
+            where: { id: options.treasuryId, companyId: run.companyId },
+            select: { id: true },
+          })
+        : await requireCompanyTreasury(tx, run.companyId);
+      if (!payrollTreasury) {
+        throw new Error("الخزينة المختارة للصرف مش تابعة لشركة الكشف");
+      }
       await postTreasuryTransaction(tx, {
         accounting: "skip",
         companyId: run.companyId,

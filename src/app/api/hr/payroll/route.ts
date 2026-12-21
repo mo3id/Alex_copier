@@ -199,6 +199,7 @@ async function POST__raw(request: Request) {
         runId,
         actorId,
         treasuryAccountId: body.treasuryAccountId || undefined,
+        treasuryId: body.treasuryId || undefined,
         disbursementMethod: body.disbursementMethod || undefined,
       });
       return NextResponse.json(result);
