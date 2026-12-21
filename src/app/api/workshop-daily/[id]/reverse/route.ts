@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { oppositeDirection } from "@/lib/workshop-daily";
-import { postWorkshopMovementEntry } from "@/lib/workshop-ledger";
+import { reverseWorkshopMovementEntry } from "@/lib/workshop-ledger";
 
 const FINANCE_ROLES = ["ACCOUNTANT", "GENERAL_MANAGER", "COMPANY_MANAGER"] as const;
 
@@ -93,16 +93,15 @@ async function POST__raw(
         include: { category: { select: { id: true, name: true } } },
       });
 
-      // The cancelling row is a real movement of the opposite direction, so it
-      // posts its own entry and the two net to zero on 1003/4101/5101.
-      await postWorkshopMovementEntry(db as never, {
+      // The cancelling row carries no entry of its own: the entry to undo is the
+      // one the confirmed movement posted, and undoing it means crediting back
+      // the very account that was debited. Posting the cancelling row as if it
+      // were a fresh movement turned a reversed expense into revenue — a
+      // cancelled 40 of workshop expense came back as 40 of workshop income.
+      await reverseWorkshopMovementEntry(db as never, {
         companyId: tx.companyId,
-        movementId: reversal.id,
-        direction: reversal.direction === "IN" ? "IN" : "OUT",
-        amount: Number(reversal.amount),
+        movementId: tx.id,
         reason: reversal.reason,
-        date: tx.book.bookDate,
-        categoryName: tx.category?.name ?? null,
       });
 
       await db.approvalLog.create({
