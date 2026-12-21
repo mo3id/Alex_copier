@@ -111,7 +111,10 @@ export default function DashboardShell({
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col min-h-0">
             <Header title={t(titleKey)} />
-            <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6">
+            {/* pb-24 keeps the last row of every table clear of the fixed page-guide
+                button: it sat on top of the pagination and swallowed the click on the
+                last page numbers. */}
+            <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 pb-24 sm:p-5 sm:pb-24 lg:p-6 lg:pb-24">
               <UIProvider><RouteGuard>{children}</RouteGuard><PageHelp /></UIProvider>
             </main>
           </div>
