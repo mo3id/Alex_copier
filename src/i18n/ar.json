@@ -4407,7 +4407,8 @@
     "rowsPrinted": "عدد الصفوف المطبوعة",
     "totalDebitCredit": "إجمالي مدين / دائن",
     "journal": "دفتر اليومية",
-    "sectoriTreasury": "خزنة شركة القطاعي"
+    "sectoriTreasury": "خزنة شركة القطاعي",
+    "balanceWithinCompany": "الرصيد داخل الشركة"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

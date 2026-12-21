@@ -4407,7 +4407,8 @@
     "rowsPrinted": "Rows printed",
     "totalDebitCredit": "Total debit / credit",
     "journal": "Journal",
-    "sectoriTreasury": "Sectori company treasury"
+    "sectoriTreasury": "Sectori company treasury",
+    "balanceWithinCompany": "Balance within company"
   },
   "guides": {
     "contentsNav": "Guides contents",

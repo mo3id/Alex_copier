@@ -105,7 +105,21 @@ export function buildCustomerStatementPrintHtml(
     { label: `${label("print.colDebit")} (${labels.egp})`, align: "end", width: "21mm" },
     { label: `${label("print.colCredit")} (${labels.egp})`, align: "end", width: "21mm" },
     { label: `${label("print.colRunning")} (${labels.egp})`, align: "end", width: "26mm" },
+    ...(showCompanyColumn
+      ? [{ label: `${label("print.colRunning")} — ${label("print.companyLabel")} (${labels.egp})`, align: "end" as const, width: "30mm" }]
+      : []),
   ];
+
+  // A consolidated statement mixes companies; the running balance on screen is
+  // the total across them, so the sheet carries the balance inside each company
+  // as well — otherwise "how much does he owe this company" is unanswerable.
+  const runningByCompany = new Map<string, number>();
+  const companyRunning = data.rows.map((row) => {
+    const key = row.companyId ?? "";
+    const next = (runningByCompany.get(key) ?? 0) + (Number(row.debit) || 0) - (Number(row.credit) || 0);
+    runningByCompany.set(key, next);
+    return next;
+  });
 
   const rows: PrintCell[][] = data.rows.map((row, index) => [
     { text: printInteger(index + 1, lang), align: "center", muted: true },
@@ -117,6 +131,7 @@ export function buildCustomerStatementPrintHtml(
     { text: row.debit > 0 ? printNumber(row.debit, lang) : "—", align: "end" },
     { text: row.credit > 0 ? printNumber(row.credit, lang) : "—", align: "end" },
     { text: printNumber(row.balance, lang), align: "end", strong: true },
+    ...(showCompanyColumn ? [{ text: printNumber(companyRunning[index] ?? 0, lang), align: "end" as const }] : []),
   ]);
 
   const totalDebit = data.rows.reduce((sum, row) => sum + (Number(row.debit) || 0), 0);
@@ -126,6 +141,7 @@ export function buildCustomerStatementPrintHtml(
     { text: printNumber(totalDebit, lang), align: "end", strong: true },
     { text: printNumber(totalCredit, lang), align: "end", strong: true },
     { text: printNumber(data.closingBalance, lang), align: "end", strong: true },
+    ...(showCompanyColumn ? [{ text: "", align: "end" as const }] : []),
   ];
 
   const meta: PrintMetaField[] = [{ label: label("print.issuedOn"), value: printDate(new Date(), lang) }];
@@ -243,6 +259,20 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
       current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
     );
   };
+
+  // The running balance inside each company, line by line, so a consolidated
+  // statement answers "how much on this company" without mental arithmetic.
+  const companyRunningById = useMemo(() => {
+    const map = new Map<string, number>();
+    const running = new Map<string, number>();
+    for (const row of data?.rows ?? []) {
+      const key = row.companyId ?? "";
+      const next = (running.get(key) ?? 0) + (Number(row.debit) || 0) - (Number(row.credit) || 0);
+      running.set(key, next);
+      map.set(row.id, next);
+    }
+    return map;
+  }, [data]);
 
   // Same rule as the printed sheet: a line names its company whenever the
   // customer runs on more than one.
@@ -420,7 +450,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                   <table className="w-full min-w-[640px] text-sm">
                     <thead className="bg-gray-50">
                       <tr>
-                        {[t("ui.date"), t("ui.type"), t("ui.number"), ...(showCompanyColumn ? [t("ui.company")] : []), t("ui.description"), t("ui.debit"), t("ui.credit_3"), t("ui.balance")].map((h) => (
+                        {[t("ui.date"), t("ui.type"), t("ui.number"), ...(showCompanyColumn ? [t("ui.company")] : []), t("ui.description"), t("ui.debit"), t("ui.credit_3"), t("ui.balance"), ...(showCompanyColumn ? [t("ui.balanceWithinCompany")] : [])].map((h) => (
                           <th key={h} className="px-3 py-2 text-start text-xs font-medium text-gray-500">{h}</th>
                         ))}
                       </tr>
@@ -436,6 +466,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                           <td className="px-3 py-2 text-blue-700">{r.debit > 0 ? money(r.debit) : "—"}</td>
                           <td className="px-3 py-2 text-green-700">{r.credit > 0 ? money(r.credit) : "—"}</td>
                           <td className="px-3 py-2 font-semibold">{money(r.balance)}</td>
+                          {showCompanyColumn && <td className="px-3 py-2 tabular-nums text-gray-700">{money(companyRunningById.get(r.id) ?? 0)}</td>}
                         </tr>
                       ))}
                     </tbody>
