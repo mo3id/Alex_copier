@@ -3,7 +3,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { History, Search } from "lucide-react";
-import { actionLabel, entityLabel } from "@/lib/audit-readability";
+import { actionLabel, entityLabel, screenLabel } from "@/lib/audit-readability";
+import Pagination from "@/components/Pagination";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 
@@ -68,6 +69,8 @@ export default function AuditLogPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   const [actorId, setActorId] = useState("");
   const [entity, setEntity] = useState("");
@@ -89,6 +92,8 @@ export default function AuditLogPage() {
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       if (search) params.set("q", search);
+      params.set("page", String(page));
+      params.set("pageSize", String(pageSize));
       const res = await fetch(`/api/audit-log?${params.toString()}`, { cache: "no-store" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -106,7 +111,7 @@ export default function AuditLogPage() {
     } finally {
       setLoading(false);
     }
-  }, [actorId, entity, action, screen, from, to, search, t]);
+  }, [actorId, entity, action, screen, from, to, search, page, pageSize, t]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -123,8 +128,6 @@ export default function AuditLogPage() {
     [isArabic],
   );
 
-  const json = (value: unknown) => (value ? JSON.stringify(value, null, 2) : "—");
-
   return (
     <div className="space-y-6">
       <div>
@@ -135,7 +138,7 @@ export default function AuditLogPage() {
       <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.user")}</span>
-          <select value={actorId} onChange={(event) => setActorId(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          <select value={actorId} onChange={(event) => { setActorId(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
             <option value="">{t("auditLog.allUsers")}</option>
             {data.actors.map((actor) => (
               <option key={actor.id} value={actor.id ?? ""}>
@@ -146,7 +149,7 @@ export default function AuditLogPage() {
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.entity")}</span>
-          <select value={entity} onChange={(event) => setEntity(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          <select value={entity} onChange={(event) => { setEntity(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
             <option value="">{t("auditLog.allEntities")}</option>
             {data.entities.map((row) => (
               <option key={row.entity} value={row.entity}>
@@ -157,7 +160,7 @@ export default function AuditLogPage() {
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.action")}</span>
-          <select value={action} onChange={(event) => setAction(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+          <select value={action} onChange={(event) => { setAction(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
             <option value="">{t("auditLog.allActions")}</option>
             <option value="CREATE">{t("auditLog.create")}</option>
             <option value="UPDATE">{t("auditLog.update")}</option>
@@ -166,21 +169,21 @@ export default function AuditLogPage() {
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.screen")}</span>
-          <input value={screen} onChange={(event) => setScreen(event.target.value)} placeholder="/sales" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <input value={screen} onChange={(event) => { setScreen(event.target.value); setPage(1); }} placeholder="/sales" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.from")}</span>
-          <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.to")}</span>
-          <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
         </label>
         <label className="block sm:col-span-2">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.search")}</span>
           <div className="flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-2">
             <Search size={15} className="text-slate-400" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} className="w-full text-sm outline-none" />
+            <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} className="w-full text-sm outline-none" />
           </div>
         </label>
       </div>
@@ -192,6 +195,9 @@ export default function AuditLogPage() {
           <History size={16} />
           {t("auditLog.total")}: {formatNumberByLocale(data.total, locale)}
         </div>
+        {!loading && data.rows.length > 0 && (
+          <p className="mb-2 text-xs text-slate-500">{t("auditLog.openHint")}</p>
+        )}
         {loading ? (
           <div className="py-6 text-center text-sm text-slate-500">{t("common.loading")}</div>
         ) : data.rows.length === 0 ? (
@@ -242,15 +248,9 @@ export default function AuditLogPage() {
                           ) : (
                             entityLabel(row.entity, locale)
                           )}
-                          {row.entityId && (
-                            <span className="ms-1 font-mono text-[10px] text-slate-400">
-                              <span className="text-slate-300"> · </span>
-                              {row.entityId.slice(0, 8)}
-                            </span>
-                          )}
                         </td>
                         <td className="py-2 text-xs text-slate-600">
-                          {row.screen ? <bdi dir="ltr">{row.screen}</bdi> : "—"}
+                          {screenLabel(row.screen, locale)}
                         </td>
                         <td className="py-2 text-xs text-slate-600">
                           {Array.isArray(row.changes) && row.changes.length
@@ -321,33 +321,41 @@ export default function AuditLogPage() {
                     <div className="mt-1 text-sm font-medium text-slate-800">
                       {route ? (
                         <Link href={route} className="text-sky-700 hover:underline" onClick={(event) => event.stopPropagation()}>
-                          {row.entity}
+                          {entityLabel(row.entity, locale)}
                         </Link>
                       ) : (
-                        row.entity
+                        entityLabel(row.entity, locale)
                       )}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-600">{row.actorName || row.actorId || t("auditLog.system")}</div>
                     {row.screen && (
                       <div className="mt-0.5 text-[11px] text-slate-500">
-                        <bdi dir="ltr">{row.screen}</bdi>
+                        {screenLabel(row.screen, locale)}
                       </div>
                     )}
                   </button>
                   {openRow === row.id && (
-                    <div className="mt-2 space-y-2">
-                      <div>
-                        <div className="mb-1 text-[11px] font-semibold text-slate-700">{t("auditLog.before")}</div>
-                        <pre className="max-h-48 overflow-auto rounded-lg bg-slate-50 p-2 text-left text-[10px] leading-relaxed" dir="ltr">
-                          {json(row.before)}
-                        </pre>
-                      </div>
-                      <div>
-                        <div className="mb-1 text-[11px] font-semibold text-slate-700">{t("auditLog.after")}</div>
-                        <pre className="max-h-48 overflow-auto rounded-lg bg-slate-50 p-2 text-left text-[10px] leading-relaxed" dir="ltr">
-                          {json(row.after)}
-                        </pre>
-                      </div>
+                    <div className="mt-2 space-y-1 rounded-lg bg-slate-50 p-2">
+                      {Array.isArray(row.changes) && row.changes.length ? (
+                        row.changes.map((change) => (
+                          <div key={change.field} className="text-[11px] leading-6 text-slate-700">
+                            <span className="font-semibold">{change.label}</span>
+                            {": "}
+                            {row.action === "CREATE" ? (
+                              <span>{change.to}</span>
+                            ) : row.action === "DELETE" ? (
+                              <span>{change.from}</span>
+                            ) : (
+                              <span>
+                                من <span className="font-medium">{change.from}</span> إلى{" "}
+                                <span className="font-medium">{change.to}</span>
+                              </span>
+                            )}
+                          </div>
+                        ))
+                      ) : (
+                        <div className="text-[11px] text-slate-500">{t("auditLog.empty")}</div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -356,6 +364,27 @@ export default function AuditLogPage() {
           </div>
           </>
         )}
+      </div>
+
+      <Pagination
+        currentPage={page}
+        totalPages={Math.max(1, Math.ceil(data.total / pageSize))}
+        onPageChange={setPage}
+        totalItems={data.total}
+        pageSize={pageSize}
+        showSummaryWhenSinglePage
+      />
+      <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
+        <span>{t("auditLog.pageSize")}</span>
+        <select
+          value={pageSize}
+          onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}
+          className="w-20 rounded-lg border border-slate-300 px-2 py-1"
+        >
+          {[25, 50, 100].map((size) => (
+            <option key={size} value={size}>{size}</option>
+          ))}
+        </select>
       </div>
     </div>
   );

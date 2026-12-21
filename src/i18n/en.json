@@ -2478,7 +2478,9 @@
     "before": "Before",
     "after": "After",
     "system": "System",
-    "loadFailed": "Could not load the change log."
+    "loadFailed": "Could not load the change log.",
+    "openHint": "Open any row to see the value before and after the change.",
+    "pageSize": "Rows per page"
   },
   "ui": {
     "company": "Company",

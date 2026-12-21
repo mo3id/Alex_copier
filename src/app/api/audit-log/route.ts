@@ -78,7 +78,8 @@ export async function GET(request: Request) {
   const from = searchParams.get("from") ?? "";
   const to = searchParams.get("to") ?? "";
   const search = searchParams.get("q") ?? "";
-  const limit = Math.min(Number(searchParams.get("limit") ?? 50) || 50, 200);
+  const pageSize = Math.min(Math.max(Number(searchParams.get("pageSize") ?? searchParams.get("limit") ?? 25) || 25, 10), 200);
+  const page = Math.max(1, Number(searchParams.get("page") ?? 1) || 1);
 
   const where: Record<string, unknown> = {};
   if (actorId) where.actorId = actorId;
@@ -100,7 +101,7 @@ export async function GET(request: Request) {
   }
 
   const [rows, total, entities, actors] = await Promise.all([
-    prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, take: limit }),
+    prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * pageSize, take: pageSize }),
     prisma.auditLog.count({ where }),
     prisma.auditLog.groupBy({ by: ["entity"], _count: { _all: true }, orderBy: { entity: "asc" } }),
     prisma.auditLog.groupBy({ by: ["actorId", "actorName"], _count: { _all: true }, orderBy: { actorId: "asc" }, take: 200 }),
@@ -118,7 +119,9 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     total,
-    limit,
+    page,
+    pageSize,
+    pages: Math.max(1, Math.ceil(total / pageSize)),
     rows: readable,
     entities: entities.map((row) => ({ entity: row.entity, count: row._count._all })),
     actors: actors

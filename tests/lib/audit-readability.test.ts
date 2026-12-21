@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeAuditRow, entityLabel, actionLabel, formatAuditValue } from "@/lib/audit-readability";
+import { describeAuditRow, entityLabel, actionLabel, formatAuditValue, screenLabel } from "@/lib/audit-readability";
 
 describe("the change log reads as Arabic sentences, not a JSON dump", () => {
   it("names the action and the record in Arabic", () => {
@@ -31,5 +31,41 @@ describe("the change log reads as Arabic sentences, not a JSON dump", () => {
 
   it("never shows a raw row id when no name is known", () => {
     expect(formatAuditValue("customerId", "cmxwukczm002i08la6jx7ml1i", { locale: "ar" })).toBe("سجل داخلي");
+  });
+
+  it("names the rows the payroll screens actually write, not the model names", () => {
+    expect(entityLabel("PayrollItemComponent", "ar")).toBe("مكوّن بند راتب");
+    expect(entityLabel("ApprovalLog", "ar")).toBe("سجل اعتماد");
+    expect(entityLabel("DocumentSequence", "ar")).toBe("مسلسل المستندات");
+    expect(entityLabel("LoanInstallment", "ar")).toBe("قسط قرض");
+  });
+
+  it("reads a technical column in Arabic instead of «journal Entry Id»", () => {
+    const changes = describeAuditRow(
+      {
+        action: "UPDATE",
+        before: { journalEntryId: null, lockedBy: "cmxw8x0ui000o07l6xkiihqrx" },
+        after: { journalEntryId: "cmxwvclf1002608jq4vk9rb2a", lockedBy: "cmxw8x0ui000o07l6xkiihqrx" },
+        changedFields: ["journalEntryId", "updatedAt"],
+      },
+      { locale: "ar" },
+    );
+    expect(changes).toHaveLength(1);
+    expect(changes[0].label).toBe("قيد اليومية");
+    expect(changes[0].from).toBe("فاضي");
+  });
+
+  it("hides the columns that carry no business meaning", () => {
+    const changes = describeAuditRow(
+      { action: "CREATE", before: {}, after: { id: "cmx1", createdAt: "2026-12-21T08:00:00Z", name: "تيست ١" }, changedFields: ["id", "createdAt", "name"] },
+      { locale: "ar" },
+    );
+    expect(changes.map((change) => change.field)).toEqual(["name"]);
+  });
+
+  it("names the screen the way the menu names it", () => {
+    expect(screenLabel("/hr/payroll", "ar")).toBe("كشوف الرواتب");
+    expect(screenLabel("/treasury/receipt", "ar")).toBe("استلام نقدية");
+    expect(screenLabel(null, "ar")).toBe("—");
   });
 });
