@@ -92,7 +92,7 @@ export default function InventoryPage() {
   const [fieldErrors, setFieldErrors] = useState<{ warehouseId?: string; productId?: string; quantity?: string }>({});
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [serverStats, setServerStats] = useState<{ items: number; totalQty: number; warehouses: number; outOfStock: number; negative: number } | null>(null);
+  const [serverStats, setServerStats] = useState<{ items: number; totalQty: number; warehouses: number; outOfStock: number; negative: number; shown?: number; shownQty?: number } | null>(null);
   const PAGE_SIZE = 10;
 
   // The list, its count and its cards all come from one server query, so a
@@ -252,6 +252,8 @@ export default function InventoryPage() {
         </button>
       </div>
 
+      {/* These five are the whole stock, never the filtered slice: a shortage
+          does not stop existing because someone narrowed the table. */}
       <StatsCards
         columns={5}
         stats={[
@@ -465,6 +467,12 @@ export default function InventoryPage() {
             </button>
           )}
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
+            <span className="text-xs text-slate-500">
+              {t("ui.shownOfTotal", {
+                p1: (serverStats?.shown ?? total).toLocaleString("ar-EG"),
+                p2: (serverStats?.items ?? total).toLocaleString("ar-EG"),
+              })}
+            </span>
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <ExportButton filename="inventory" getExport={exportInventory} disabled={total === 0} />
           </div>

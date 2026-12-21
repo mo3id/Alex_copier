@@ -162,13 +162,18 @@ async function GET__raw(request: Request) {
     const pageSize = Number.isFinite(requestedSize) && requestedSize > 0 ? Math.min(Math.floor(requestedSize), 500) : 25;
 
     const catalogScope = scopeCompanyId ? { companyId: scopeCompanyId } : {};
-    const [total, qtyAgg, outOfStock, negative, items, warehouses, products] = await Promise.all([
+    const [total, qtyAgg, outOfStock, negative, grandTotal, grandQty, grandOut, items, warehouses, products] = await Promise.all([
       prisma.warehouseInventory.count({ where: listWhere }),
       prisma.warehouseInventory.aggregate({ where: listWhere, _sum: { quantity: true } }),
       prisma.warehouseInventory.count({ where: { ...listWhere, quantity: 0 } }),
       // Counted over the whole visible stock, not the filtered slice: turning a
       // filter on must not hide the other deficits.
       prisma.warehouseInventory.count({ where: { ...scopeWhere, quantity: { lt: 0 } } }),
+      // The cards above the table are the whole stock, not the filtered slice:
+      // «نفد المخزون» has to keep counting every shortage while a filter is on.
+      prisma.warehouseInventory.count({ where: scopeWhere }),
+      prisma.warehouseInventory.aggregate({ where: scopeWhere, _sum: { quantity: true } }),
+      prisma.warehouseInventory.count({ where: { ...scopeWhere, quantity: 0 } }),
       prisma.warehouseInventory.findMany({
         where: listWhere,
         select: itemSelect,
@@ -192,11 +197,15 @@ async function GET__raw(request: Request) {
       page,
       pageSize,
       stats: {
-        items: total,
-        totalQty: Number(qtyAgg._sum.quantity ?? 0),
-        outOfStock,
+        // Whole-stock figures for the cards.
+        items: grandTotal,
+        totalQty: Number(grandQty._sum.quantity ?? 0),
+        outOfStock: grandOut,
         negative,
         warehouses: warehouses.length,
+        // What the filter left, for the «معروض X من Y» line.
+        shown: total,
+        shownQty: Number(qtyAgg._sum.quantity ?? 0),
       },
       warehouses,
       products,
