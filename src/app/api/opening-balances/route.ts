@@ -78,6 +78,7 @@ export async function GET(request: Request) {
     products,
     warehouses,
     existingEntries,
+    movedProducts,
   ] = await Promise.all([
     prisma.customerLedger.findMany({ where: { companyId }, select: { customerId: true, balance: true } }),
     // Opening balances are entered per customer, not as one total: a total
@@ -130,6 +131,15 @@ export async function GET(request: Request) {
     // time, so the screen has to say out loud that posting here adds to figures
     // that are already on the books.
     prisma.journalEntry.count({ where: { companyId } }),
+    // Which products already moved in this company. Their quantity on the shelf
+    // is the result of purchases and sales, not an opening balance, so the
+    // screen must not offer it again: accepting the suggestion doubled the
+    // stock of every company that was already trading.
+    prisma.stockMovement.findMany({
+      where: { warehouse: { companyId } },
+      select: { productId: true },
+      distinct: ["productId"],
+    }),
   ]);
 
   // An entry that has been reversed is history: the screen opens again so the
@@ -158,7 +168,13 @@ export async function GET(request: Request) {
     (a, b) => (ledgerByCustomer.get(b.id) ?? 0) - (ledgerByCustomer.get(a.id) ?? 0),
   );
 
-  const stockValue = stock.reduce(
+  // Only products that never moved can be suggested as opening stock.
+  const movedProductIds = new Set(movedProducts.map((row) => row.productId));
+  const openingStock = stock.filter(
+    (row) => Number(row.quantity) > 0 && !movedProductIds.has(row.productId),
+  );
+
+  const stockValue = openingStock.reduce(
     (sum, row) => sum + Number(row.product?.purchasePrice ?? 0) * Number(row.quantity ?? 0),
     0,
   );
@@ -189,9 +205,11 @@ export async function GET(request: Request) {
     // type the quantities instead of asking him to invent a purchase.
     products: products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, purchasePrice: p.purchasePrice })),
     warehouses: warehouses.map((w) => ({ id: w.id, name: w.name })),
-    stockItems: stock
-      .filter((row) => Number(row.quantity) > 0)
-      .map((row) => ({ warehouseId: row.warehouseId, productId: row.productId, quantity: Number(row.quantity) })),
+    stockItems: openingStock.map((row) => ({
+      warehouseId: row.warehouseId,
+      productId: row.productId,
+      quantity: Number(row.quantity),
+    })),
     existingEntries,
   });
 }
