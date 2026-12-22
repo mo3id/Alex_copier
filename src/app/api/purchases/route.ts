@@ -165,7 +165,7 @@ async function POST__raw(request: Request) {
     const supplierId = typeof data.supplierId === "string" ? data.supplierId : "";
     const [company, supplier] = await Promise.all([
       companyId ? prisma.company.findUnique({ where: { id: companyId }, select: { id: true } }) : null,
-      supplierId ? prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true } }) : null,
+      supplierId ? prisma.supplier.findUnique({ where: { id: supplierId }, select: { id: true, companyId: true } }) : null,
     ]);
     if (companyId && !company) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
@@ -175,6 +175,18 @@ async function POST__raw(request: Request) {
     }
     if (supplierId && !supplier) {
       return NextResponse.json({ error: "المورد غير موجود", code: "SUPPLIER_NOT_FOUND" }, { status: 400 });
+    }
+    // A supplier belongs to one company. An order that names a supplier from
+    // another company would book a payable inside a company whose supplier
+    // statement never shows it, and no party could settle it from there.
+    if (supplier && companyId && supplier.companyId && supplier.companyId !== companyId) {
+      return NextResponse.json(
+        {
+          error: "المورد تابع لشركة تانية، فمينفعش يتحط على أمر شراء في الشركة المختارة. اختار مورد من نفس الشركة أو أضف المورد عليها.",
+          code: "SUPPLIER_COMPANY_MISMATCH",
+        },
+        { status: 400 },
+      );
     }
     if (normalizedItems && normalizedItems.length > 0) {
       const distinct = new Set(normalizedItems.map((item) => item.productId));

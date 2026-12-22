@@ -146,9 +146,20 @@ async function PUT__raw(
       }
     }
     if (data.supplierId !== undefined) {
-      const supplier = await prisma.supplier.findUnique({ where: { id: data.supplierId }, select: { id: true } });
+      const supplier = await prisma.supplier.findUnique({ where: { id: data.supplierId }, select: { id: true, companyId: true } });
       if (!supplier) {
         return NextResponse.json({ error: "المورد غير موجود", code: "SUPPLIER_NOT_FOUND" }, { status: 400 });
+      }
+      const supplierTargetCompanyId =
+        typeof data.companyId === "string" && data.companyId ? data.companyId : existing.companyId;
+      if (supplierTargetCompanyId && supplier.companyId && supplier.companyId !== supplierTargetCompanyId) {
+        return NextResponse.json(
+          {
+            error: "المورد تابع لشركة تانية، فمينفعش يتحط على أمر شراء في الشركة المختارة. اختار مورد من نفس الشركة أو أضف المورد عليها.",
+            code: "SUPPLIER_COMPANY_MISMATCH",
+          },
+          { status: 400 },
+        );
       }
     }
     if (normalizedItems && normalizedItems.length > 0) {

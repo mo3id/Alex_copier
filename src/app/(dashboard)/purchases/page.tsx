@@ -36,7 +36,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 
-interface Supplier { id: string; name: string; }
+interface Supplier { id: string; name: string; companyId?: string; }
 interface Company { id: string; name: string; }
 interface Customer { id: string; name: string; }
 interface Product {
@@ -861,7 +861,9 @@ export default function PurchasesPage() {
               label={t("purchases.selectSupplier")}
               value={form.supplierId}
               onChange={(v) => setForm({ ...form, supplierId: v })}
-              options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
+              options={suppliers
+                .filter((s) => !form.companyId || !s.companyId || s.companyId === form.companyId)
+                .map((s) => ({ value: s.id, label: s.name }))}
               placeholder={t("purchases.selectSupplier")}
               required
               quickAddTitle={t("ui.addANewSupplier")}
