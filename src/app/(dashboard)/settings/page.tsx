@@ -223,7 +223,9 @@ setUsersLoaded(true);
 
   const openCreate = () => {
     setEditingUser(null);
-    setForm(emptyForm);
+    // What the select shows has to be what the form holds: without a company in
+    // the state the list painted the first company while «حفظ» sent nothing.
+    setForm(isGeneralManager ? emptyForm : { ...emptyForm, companyId: companies[0]?.id ?? "" });
     setShowPassword(false);
     setFormError("");
     setModalOpen(true);
@@ -246,6 +248,13 @@ setUsersLoaded(true);
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+    // The company list has no empty choice for anyone but a general manager, so
+    // an untouched field showed the first company while the form still held
+    // nothing: «حفظ» then did nothing and said nothing. Name the missing field.
+    if (!form.companyId && !isGeneralManager) {
+      setFormError("اختر الشركة — الحقل مطلوب. المستخدم لازم يكون تابع لشركة واحدة.");
+      return;
+    }
     setSaving(true);
     setFormError("");
     try {
