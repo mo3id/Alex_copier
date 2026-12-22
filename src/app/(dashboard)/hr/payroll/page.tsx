@@ -394,6 +394,12 @@ export default function ComprehensivePayrollPage() {
     [employees],
   );
 
+  const offCycleEmployeeOptions = useMemo(() => {
+    if (!ocCompanyId) return employeeSelectOptions;
+    const companyEmployeeIds = new Set(employees.filter((emp) => emp.companyId === ocCompanyId).map((emp) => emp.id));
+    return employeeSelectOptions.filter((option) => companyEmployeeIds.has(option.value));
+  }, [employees, employeeSelectOptions, ocCompanyId]);
+
   const pickDefaultTreasuryId = useCallback(
     (empId: string) => {
       const emp = employees.find((e) => e.id === empId);
@@ -2852,7 +2858,14 @@ export default function ComprehensivePayrollPage() {
               <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.company_3")}</label>
               <select
                 value={ocCompanyId}
-                onChange={(e) => { setOcCompanyId(e.target.value); setOcPreview(null); }}
+                onChange={(e) => {
+                  const companyId = e.target.value;
+                  setOcCompanyId(companyId);
+                  if (ocType === "EMP" && companyId && !employees.some((emp) => emp.id === ocTargetId && emp.companyId === companyId)) {
+                    setOcTargetId("");
+                  }
+                  setOcPreview(null);
+                }}
                 className="w-full border rounded-lg p-2.5 text-sm"
               >
                 <option value="">{t("ui.byEmployeeOrDepartment")}</option>
@@ -2883,7 +2896,7 @@ export default function ComprehensivePayrollPage() {
               <SearchableSelect
                 value={ocTargetId}
                 onChange={(v: string) => { setOcTargetId(v); setOcPreview(null); }}
-                options={employeeSelectOptions}
+                options={offCycleEmployeeOptions}
                 placeholder={t("ui.chooseTheEmployee_3")}
               />
             ) : (

@@ -101,6 +101,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "الكمية بترجع للمخزن، وتكلفتها بترجع من 5001 إلى 1200.",
           "الإيراد بيتعكس: 4001 مدين / 1100 المدينون دائن بقيمة المرتجع.",
+          "المتبقي في قائمة المبيعات وتفاصيل الفاتورة والتصدير بيخصم المرتجعات المعتمدة فقط.",
           "لو دين العميل أكبر: الدين بس هو اللي بيقل، والخزينة زي ما هي.",
           "لو دين العميل أقل: الفرق بينزل من الخزينة كسند صرف، والدين يبقى صفر.",
         ],
@@ -1587,7 +1588,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         screens: ["الموارد البشرية", "الرواتب", "كشوف الرواتب"],
         steps: [
           "افتح الرواتب ثم اضغط «كشف استثنائي».",
-          "اختار الشهر والسنة، ثم النطاق: موظف واحد أو قسم، واختار الموظف أو القسم.",
+          "اختار الشهر والسنة، ثم النطاق: موظف واحد أو قسم. لو اخترت شركة، قائمة الموظفين هتعرض موظفي الشركة دي بس.",
           "اضغط «معاينة» لتشوف مين هيتحسب ومين مستبعد لأنه داخل الكشف الشهري بالفعل.",
           "اضغط «تأكيد واحتساب». الكشف بيظهر في الجدول بعلامة «استثنائي».",
         ],
@@ -3552,7 +3553,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         screens: ["Human Resources", "Payroll", "Payroll runs"],
         steps: [
           "Open Payroll and press Exceptional run.",
-          "Choose the month and the year, then the scope: one employee or a department, and pick the employee or the department.",
+          "Choose the month and year, then the scope: one employee or a department. If you select a company, only its employees appear in the employee list.",
           "Press Preview to see who will be calculated and who is left out because they are already in the monthly run.",
           "Press Confirm and calculate. The run appears in the table marked exceptional.",
         ],

@@ -32,6 +32,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { displayOrderReference, salesOrderReference } from "@/lib/order-reference";
+import { salesInvoiceRemaining } from "@/lib/sales-invoice-remaining";
 import { customersForCompany } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
@@ -80,7 +81,7 @@ interface SalesOrder {
   notes: string | null; orderDate: string; createdAt: string; customer: Customer; company?: Company; engineer?: Engineer | null; items: SalesItem[];
   salesCategory?: SalesCategory | null;
   categoryId?: string | null;
-  tradeInTotal: number; isIntercompany?: boolean; paidAmount?: number;
+  tradeInTotal: number; isIntercompany?: boolean; paidAmount?: number; approvedReturnTotal?: number;
   tradeInItems?: TradeInOrderItem[];
   interCompanyFromCompanyId?: string; interCompanyToCompanyId?: string; interCompanyTotal?: number;
   interCompanyInvoiceNumber?: string; internalPaymentMethod?: string; internalPaidAmount?: number;
@@ -551,6 +552,7 @@ export default function SalesPage() {
       t("sales.taxAmount"),
       t("sales.netTotal"),
       t("sales.paid"),
+      t("ui.salesReturns"),
       t("sales.remainingAmount"),
       t("sales.paymentMethod"),
       t("sales.paymentStatus"),
@@ -565,7 +567,7 @@ export default function SalesPage() {
       const tax = taxRate > 0 ? Math.round(((total * taxRate) / (100 + taxRate)) * 100) / 100 : 0;
       const net = Math.max(0, total - tradeIn);
       const paid = Number(order.paidAmount ?? (order.paymentMethod === "CASH" ? net : 0));
-      const remaining = Math.max(0, Math.round((net - paid) * 100) / 100);
+      const remaining = salesInvoiceRemaining(net, paid, order.approvedReturnTotal);
       return [
         salesOrderReference(order),
         order.company?.name || companies.find((c) => c.id === order.companyId)?.name || "",
@@ -578,6 +580,7 @@ export default function SalesPage() {
         String(tax),
         String(net),
         String(paid),
+        String(order.approvedReturnTotal ?? 0),
         String(remaining),
         PAYMENT_METHOD_LABELS(t)[order.paymentMethod] || order.paymentMethod,
         PAYMENT_STATUS_LABELS(t)[order.paymentStatus] || order.paymentStatus,
@@ -2228,7 +2231,8 @@ export default function SalesPage() {
                 const tradeIn = viewingOrder.tradeInTotal || 0;
                 const net = Math.max(0, total - tradeIn);
                 const paid = Number(viewingOrder.paidAmount ?? (isCash ? net : 0));
-                const remaining = Math.max(0, Math.round((net - paid) * 100) / 100);
+                const returned = viewingOrder.approvedReturnTotal ?? 0;
+                const remaining = salesInvoiceRemaining(net, paid, returned);
                 return (
                   <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700">
@@ -2254,6 +2258,12 @@ export default function SalesPage() {
                         <span className="block">{t("ui.amountPaid_2")}</span>
                         <span className="font-bold">{t("ui.p1Egp_2", { p1: paid.toLocaleString("en-US") })}</span>
                       </div>
+                      {returned > 0 && (
+                        <div className="bg-white p-2 rounded-lg border border-slate-200">
+                          <span className="text-slate-500 block">{t("ui.salesReturns")}</span>
+                          <span className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: returned.toLocaleString("en-US") })}</span>
+                        </div>
+                      )}
                       <div className={`p-2 rounded-lg border font-bold ${
                         remaining <= 0 ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-amber-100 border-amber-300 text-amber-950"
                       }`}>
@@ -2385,7 +2395,7 @@ export default function SalesPage() {
           <DateRangeFilter from={dateFrom} to={dateTo} onFromChange={(v) => { setDateFrom(v); setPage(1); }} onToChange={(v) => { setDateTo(v); setPage(1); }} />
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setPaymentFilter(""); setTypeFilter(""); setCompanyFilter(""); setDateFrom(""); setDateTo(""); }} className="text-sm text-gray-500 underline transition hover:text-gray-700">{t("common.resetFilters")}</button>)}
           <TablePrintButton page="sales" title={t("sales.title")} filename="sales" getRows={exportSales} />
-          <div className="md:ms-auto mt-2 md:mt-0 flex gap-2"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="sales-orders" getExport={exportSales} columnTypes={["text", "text", "text", "text", "text", "number", "number", "number", "number", "number", "number", "number", "text", "text", "date"]} disabled={total === 0} /></div>
+          <div className="md:ms-auto mt-2 md:mt-0 flex gap-2"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="sales-orders" getExport={exportSales} columnTypes={["text", "text", "text", "text", "text", "number", "number", "number", "number", "number", "number", "number", "number", "text", "text", "date"]} disabled={total === 0} /></div>
         </div>
         {loading ? (
           <div className="flex min-h-[320px] w-full items-center justify-center px-4 py-8">
@@ -2462,7 +2472,7 @@ export default function SalesPage() {
                           const tradeIn = order.tradeInTotal || 0;
                           const net = Math.max(0, total - tradeIn);
                           const paid = Number(order.paidAmount ?? (isCash ? net : 0));
-                          const remaining = Math.max(0, Math.round((net - paid) * 100) / 100);
+                          const remaining = salesInvoiceRemaining(net, paid, order.approvedReturnTotal);
                           const isSettled = isCash || remaining <= 0;
                           return (
                             <div className="space-y-0.5">

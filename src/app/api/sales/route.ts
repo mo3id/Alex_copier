@@ -136,6 +136,7 @@ async function GET__raw(request: Request) {
             },
           },
           installments: true,
+          returns: { where: { status: { in: ["APPROVED", "COMPLETED"] } }, select: { total: true } },
         },
         orderBy: { createdAt: "desc" },
       }),
@@ -191,8 +192,10 @@ async function GET__raw(request: Request) {
       const legs = invoice ? treasureLegsFor(invoice.invoiceNumber) : [];
       const toTreasuryId = legs.find((leg) => leg.direction === "OUT")?.treasuryId ?? null;
       const fromTreasuryId = legs.find((leg) => leg.direction === "IN")?.treasuryId ?? null;
+      const { returns, ...order } = s;
       return {
-        ...s,
+        ...order,
+        approvedReturnTotal: returns.reduce((sum, row) => sum + row.total, 0),
         treasuryId: receiptTreasuryFor(s),
         isIntercompany: Boolean(invoice),
         ...(invoice ? {
