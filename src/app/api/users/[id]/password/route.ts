@@ -57,6 +57,27 @@ async function GET__raw(
       );
     }
 
+    // Reading a password back is an action, not a page view: the log has to say
+    // who read whose password and when. The value itself is never logged.
+    try {
+      await prisma.auditLog.create({
+        data: {
+          entity: "User",
+          entityId: target.id,
+          action: "PASSWORD_REVEAL",
+          screen: "/users",
+          actorId: admin.id,
+          actorName: typeof admin.name === "string" ? admin.name : null,
+          actorRole: typeof admin.role === "string" ? admin.role : null,
+          companyId: (admin.companyId as string | null | undefined) ?? null,
+          after: { revealedUserId: target.id },
+        },
+      });
+    } catch {
+      // The reveal itself already passed the permission check; a failed log
+      // write must not turn it into an error page.
+    }
+
     return NextResponse.json(
       { id: target.id, password: openCredential(target.displayPassword) },
       {
