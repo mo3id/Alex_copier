@@ -96,7 +96,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   events: {
-    async signOut({ token }) {
+    async signOut(message: { session?: unknown; token?: Record<string, unknown> | null }) {
+      const token = message.token ?? null;
       // The audit log had no LOGOUT rows at all: every sign-out now leaves one.
       try {
         await prisma.auditLog.create({
