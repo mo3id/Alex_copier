@@ -273,6 +273,9 @@ const ROUTE_ALLOWED_PAGES: Record<string, Page[]> = {
   "trade-ins": ["tradeIns"],
   "machine-replacements": ["tradeIns", "machines"],
   "machines/[id]/replace": ["machines", "tradeIns"],
+  // The duplicate-phone check is opened from the customer form and the
+  // supplier form alike, so it belongs to both pages.
+  "contacts/phone-check": ["customers", "suppliers"],
 };
 
 /** Every page a route may be guarded by. Empty means "not in the matrix". */
