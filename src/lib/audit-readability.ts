@@ -81,6 +81,20 @@ export const ENTITY_LABELS: Record<string, { ar: string; en: string }> = {
   Department: { ar: "قسم", en: "Department" },
   ExpenseCategory: { ar: "فئة مصروف", en: "Expense category" },
   JobTitle: { ar: "مسمى وظيفي", en: "Job title" },
+  // Rows the log actually holds and that still printed in English.
+  CustomerLocation: { ar: "عنوان عميل", en: "Customer address" },
+  ErrorReport: { ar: "بلاغ خطأ", en: "Error report" },
+  Notification: { ar: "إشعار", en: "Notification" },
+  OpeningBalanceLine: { ar: "بند رصيد افتتاحي", en: "Opening balance line" },
+  ProblemDetail: { ar: "تفصيل مشكلة", en: "Problem detail" },
+  Session: { ar: "جلسة دخول", en: "Session" },
+  SupplierLedger: { ar: "دفتر المورد", en: "Supplier ledger" },
+  TradeInItem: { ar: "صنف استبدال", en: "Trade-in item" },
+  Visit: { ar: "زيارة صيانة", en: "Service visit" },
+  WorkshopDailyBook: { ar: "دفتر يومية الورشة", en: "Workshop daily book" },
+  OpeningBalance: { ar: "أرصدة افتتاحية", en: "Opening balances" },
+  SupplierInvoice: { ar: "فاتورة مورد", en: "Supplier invoice" },
+  PurchaseInvoice: { ar: "فاتورة شراء", en: "Purchase invoice" },
 };
 
 export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
@@ -240,6 +254,18 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   totalGross: { ar: "إجمالي الرواتب", en: "Gross payroll" },
   entityType: { ar: "نوع السجل", en: "Record type" },
   netSalary: { ar: "صافي الراتب", en: "Net salary" },
+  // Fields that still reached the screen in camelCase.
+  isVerified: { ar: "متحقق", en: "Verified" },
+  entryNumber: { ar: "رقم القيد", en: "Entry number" },
+  returns: { ar: "المرتجعات", en: "Returns" },
+  actorId: { ar: "المستخدم", en: "User" },
+  newValues: { ar: "القيم الجديدة", en: "New values" },
+  oldValues: { ar: "القيم القديمة", en: "Old values" },
+  reversalVoucherNumber: { ar: "رقم سند العكس", en: "Reversal voucher number" },
+  reversedTransactionId: { ar: "السند المعكوس", en: "Reversed voucher" },
+  referenceType: { ar: "نوع المرجع", en: "Reference type" },
+  referenceId: { ar: "مرجع الحركة", en: "Reference" },
+  postedBy: { ar: "رحّله", en: "Posted by" },
 };
 
 export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
@@ -307,6 +333,14 @@ export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
   EXPIRED: { ar: "منتهي", en: "Expired" },
   RENEWED: { ar: "متجدد", en: "Renewed" },
   SUSPENDED: { ar: "موقوف مؤقتًا", en: "Suspended" },
+  REVERSE: { ar: "عكس", en: "Reversed" },
+  VERIFY: { ar: "تحقق", en: "Verify" },
+  UNVERIFY: { ar: "إلغاء تحقق", en: "Un-verify" },
+  IN: { ar: "وارد", en: "In" },
+  OUT: { ar: "صادر", en: "Out" },
+  TRANSFER: { ar: "تحويل", en: "Transfer" },
+  RECEIPT: { ar: "استلام", en: "Receipt" },
+  PAYMENT: { ar: "صرف", en: "Payment" },
 };
 
 /**
