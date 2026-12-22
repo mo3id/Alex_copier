@@ -46,6 +46,7 @@ export async function requireAuth(): Promise<AuthedUser | null> {
     select: {
       id: true,
       isActive: true,
+      tokenVersion: true,
       role: true,
       roleId: true,
       // The role a user actually holds. `role` above is the base enum kept for
@@ -58,6 +59,11 @@ export async function requireAuth(): Promise<AuthedUser | null> {
     },
   });
   if (!dbUser || !dbUser.isActive) return null;
+
+  // A cookie that outlived its session: the version it was issued with no longer
+  // matches the row, which is what signing out (or a password change) does.
+  const sessionVersion = (session.user as { tokenVersion?: number }).tokenVersion;
+  if (typeof sessionVersion === "number" && sessionVersion !== dbUser.tokenVersion) return null;
 
   const effectiveRole = dbUser.roleRef?.key || dbUser.role;
 

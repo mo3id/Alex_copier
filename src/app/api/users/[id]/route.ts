@@ -278,6 +278,8 @@ async function PUT__raw(
       }
       data.passwordHash = await hash(password, 10);
       data.displayPassword = sealCredential(password);
+      // A new password ends every session that was opened with the old one.
+      data.tokenVersion = { increment: 1 };
     } else if (target.displayPassword && !isSealedCredential(target.displayPassword)) {
       // A row written before the column was sealed still holds the password in
       // the clear. Seal it the first time the account is saved, without

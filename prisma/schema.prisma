@@ -78,6 +78,11 @@ model User {
   role            UserRole
   companyId    String?
   isActive     Boolean  @default(true)
+  /// Bumped on sign-out and on a password change: a copied session cookie
+  /// carries the version it was issued with, and every guard refuses a token
+  /// whose version is behind the row. Signing out therefore ends the session
+  /// instead of leaving a working cookie behind.
+  tokenVersion Int      @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

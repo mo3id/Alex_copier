@@ -88,6 +88,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           id: user.id,
           name: user.name,
           phone: user.phone,
+          tokenVersion: user.tokenVersion,
           role: user.role,
           roleName: user.roleRef?.name ?? null,
           companyId: user.companyId,
@@ -98,6 +99,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   events: {
     async signOut(message: { session?: unknown; token?: Record<string, unknown> | null }) {
       const token = message.token ?? null;
+      // Signing out has to end the session, not just clear the cookie: the
+      // version is bumped so a copied token stops matching the user row.
+      try {
+        const userId = (token?.id as string | undefined) ?? null;
+        if (userId) {
+          await prisma.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
+        }
+      } catch {
+        // Never block a sign-out on this.
+      }
       // The audit log had no LOGOUT rows at all: every sign-out now leaves one.
       try {
         await prisma.auditLog.create({
@@ -126,6 +137,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.roleName = (user as { roleName?: string | null }).roleName ?? null;
         token.companyId = (user as { companyId: string | null }).companyId;
         token.phone = (user as { phone?: string }).phone;
+        token.tokenVersion = (user as { tokenVersion?: number }).tokenVersion ?? 0;
       }
       return token;
     },
@@ -138,6 +150,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         (session.user as { phone?: string }).phone = token.phone as string | undefined;
         (session.user as { roleName?: string | null }).roleName =
           (token.roleName as string | null | undefined) ?? null;
+        (session.user as { tokenVersion?: number }).tokenVersion =
+          typeof token.tokenVersion === "number" ? token.tokenVersion : 0;
       }
       return session;
     },
