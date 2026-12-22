@@ -120,12 +120,24 @@ function pickHighest(values: (string | null)[]) {
 
 async function main() {
   const apply = process.argv.includes("--apply");
+  // `--only SALE,RETURN,PURCHASE:company3` limits the run to the series named.
+  // The owner's decision covers exactly the five series the test consumed; a
+  // purchase counter another company never spent must not be lowered, because a
+  // number printed on paper outside the system cannot be handed out again.
+  const onlyArg = process.argv.find((arg) => arg.startsWith("--only"));
+  const onlyList = onlyArg
+    ? (onlyArg.includes("=") ? onlyArg.split("=")[1] : process.argv[process.argv.indexOf(onlyArg) + 1] ?? "")
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    : null;
   const sequences = await prisma.documentSequence.findMany({ orderBy: [{ documentType: "asc" }, { year: "asc" }] });
 
   const rows: SeriesRow[] = [];
   for (const sequence of sequences) {
     const [baseType, scope] = sequence.documentType.split(":");
     if (!(baseType in PRE_TEST_LAST_NUMBER)) continue;
+    if (onlyList && !onlyList.includes(sequence.documentType)) continue;
     if (sequence.year !== YEAR) continue;
     const real = await highestReal(baseType, sequence.year, scope);
     const preTest = PRE_TEST_LAST_NUMBER[baseType];
