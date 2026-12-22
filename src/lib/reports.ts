@@ -228,15 +228,20 @@ export async function loadCashPosition(
   // The treasury screen leaves transfers and reversed vouchers out of its
   // receipts/payments totals. The cash-position report has to use the same
   // rules, or the two screens show different money for the same period.
-  // Reversal pairs count in both directions: the money came in and went back
-  // out, and the statement and the monthly report already say so. Excluding the
-  // pair here made this screen read 0/0 for a month the other screens reported
-  // as 750/750.
+  const reversedOriginals = await prisma.treasuryTransaction.findMany({
+    where: { ...companyFilter, isDeleted: false, reversedTransactionId: { not: null } },
+    select: { reversedTransactionId: true },
+  });
+  const reversedOriginalIds = reversedOriginals
+    .map((row) => row.reversedTransactionId)
+    .filter((id): id is string => Boolean(id));
   const treasuryTotalsWhere = {
     ...companyFilter,
     status: "POSTED" as const,
     isDeleted: false,
     voucherType: { not: "TRANSFER" as const },
+    reversedTransactionId: null as null,
+    ...(reversedOriginalIds.length ? { id: { notIn: reversedOriginalIds } } : {}),
   };
 
   const [
