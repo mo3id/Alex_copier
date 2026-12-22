@@ -1,6 +1,6 @@
 import { apiError, errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
 import { closeOutJournalEntries } from "@/lib/journal-reversal";
-import { TreasuryError } from "@/lib/treasury";
+import { TreasuryError, postTreasuryTransaction, requireCompanyTreasury } from "@/lib/treasury";
 import { resolveTaxRate } from "@/lib/vat";
 import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
-import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere } from "@/lib/customer-credit";
+import { collectionSplitOnDelete, computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere } from "@/lib/customer-credit";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { postSaleReceiptToTreasury, reverseSaleTreasuryReceipts } from "@/lib/sales-treasury";
 import { displayOrderReference, salesOrderReference } from "@/lib/order-reference";
@@ -660,12 +660,26 @@ async function DELETE__raw(
     // receipt stands leaves the cash in the treasury and a phantom balance on
     // the customer, so make the user reverse the receipt first (its reversal
     // now takes the amount back off the invoice).
-    if (existing.paymentMethod !== "CASH") {
-      const linked = await prisma.customerPayment.aggregate({
-        where: { customerId: existing.customerId, ...salesPaymentWhere(existing.id) },
-        _sum: { amount: true },
-      });
-      const collectedElsewhere = (Number(existing.paidAmount) || 0) - (linked._sum.amount ?? 0);
+    // Money taken from the customer's screen is spread over his invoices FIFO
+    // and carries no order id, so it is only found by subtracting what is
+    // actually linked to this invoice. That share is refunded on delete; see
+    // collectionSplitOnDelete for the arithmetic.
+    const linkedCollected =
+      existing.paymentMethod === "CASH"
+        ? { _sum: { amount: 0 } }
+        : await prisma.customerPayment.aggregate({
+            where: { customerId: existing.customerId, ...salesPaymentWhere(existing.id) },
+            _sum: { amount: true },
+          });
+    const deleteSplit = collectionSplitOnDelete({
+      paymentMethod: existing.paymentMethod,
+      total: existing.total,
+      paidAmount: existing.paidAmount,
+      tradeInTotal: Number(existing.tradeInTotal) || 0,
+      linkedCollected: linkedCollected._sum.amount ?? 0,
+    });
+    const collectedElsewhere = deleteSplit.collectedElsewhere;
+    {
       if (collectedElsewhere > 0.01) {
         // One action, one confirmation: with the confirmation the delete
         // reverses those receipts itself; without it, say exactly what will
@@ -696,9 +710,7 @@ async function DELETE__raw(
       const originalCreditUsed = Number(existing.creditUsed) || 0;
       const originalTradeIn = Number(existing.tradeInTotal) || 0;
       const originalUnpaid =
-        existing.paymentMethod !== "CASH"
-          ? Math.max(0, existing.total - existing.paidAmount - originalTradeIn)
-          : 0;
+        existing.paymentMethod !== "CASH" ? deleteSplit.unpaidToReverse : 0;
       const originalRemainingDelta = originalUnpaid + originalCreditUsed;
       if (originalRemainingDelta > 0) {
         const debtBefore = await tx.customer.findUnique({
@@ -716,6 +728,31 @@ async function DELETE__raw(
           where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
           update: { balance: { decrement: originalRemainingDelta } },
           create: { customerId: existing.customerId, companyId: existing.companyId, balance: -originalRemainingDelta },
+        });
+      }
+      // The share that a customer-level receipt had covered has no voucher of
+      // its own to reverse, so it leaves the box as a payment to the customer
+      // and comes back onto his account here. The invoice reversal above has
+      // already removed it from the debt, so the two cancel and the customer,
+      // the box and the trial balance all land on zero while the rest of that
+      // receipt keeps covering the customer's other invoices.
+      if (collectedElsewhere > 0.01) {
+        const treasury = await requireCompanyTreasury(tx as never, existing.companyId);
+        await postTreasuryTransaction(tx as never, {
+          companyId: existing.companyId,
+          treasuryId: treasury.id,
+          direction: "OUT",
+          voucherType: "PAYMENT",
+          amount: collectedElsewhere,
+          transactionDate: new Date(),
+          description: `عكس تحصيل فاتورة ${existing.invoiceNumber ?? existing.id} — حذف الفاتورة`,
+          partyType: "CUSTOMER",
+          customerId: existing.customerId,
+          createdBy: actor.id,
+          // Reversing money that came in on the same invoice must never be
+          // blocked by the box's balance: the cash being returned is the cash
+          // this receipt brought.
+          allowNegativeOverride: true,
         });
       }
       // The collections taken against this invoice go with it, and so do their

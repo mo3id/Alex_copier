@@ -101,3 +101,43 @@ export function computeCreditSplit(
   const paidAmount = creditUsed + cashUpfront;
   return { creditUsed, cashUpfront, paidAmount, unpaid: afterTradeIn - paidAmount };
 }
+/**
+ * What a sales-order delete has to take back off the customer and the box.
+ *
+ * A collection made on the invoice itself is tied to the order by its note, so
+ * `salesPaymentWhere` finds it and the delete reverses it voucher by voucher.
+ * A collection made from the customer's screen ("تسجيل دفعة") carries no order
+ * id: it is only spread over the invoices FIFO, so nothing links it to this
+ * order and the delete has to work it out as `paidAmount` minus what is
+ * actually linked. That share has no voucher of its own to reverse, so the
+ * delete pays it back to the customer (a payment voucher for exactly that
+ * share) and the invoice reversal then removes it again.
+ *
+ * `unpaidToReverse` is the part of the invoice the customer still owed, and
+ * `collectedElsewhere` is the part a customer-level receipt had covered. Their
+ * difference is what the customer's balance changes by once the refund and the
+ * reversal are both applied, which is zero for a fully collected invoice.
+ */
+export function collectionSplitOnDelete(input: {
+  paymentMethod: string;
+  total: number;
+  paidAmount: number;
+  tradeInTotal: number;
+  linkedCollected: number;
+}): { collectedElsewhere: number; unpaidToReverse: number } {
+  const total = Number(input.total) || 0;
+  const paidAmount = Number(input.paidAmount) || 0;
+  const tradeInTotal = Number(input.tradeInTotal) || 0;
+  const linkedCollected = Math.max(0, Number(input.linkedCollected) || 0);
+  // A cash invoice is fully paid at creation and never carries debt, so it has
+  // nothing to take back here.
+  if (input.paymentMethod === "CASH") {
+    return { collectedElsewhere: 0, unpaidToReverse: 0 };
+  }
+  const collectedElsewhere = Math.max(0, paidAmount - linkedCollected);
+  const unpaidToReverse = Math.max(
+    0,
+    total - tradeInTotal - Math.max(0, paidAmount - collectedElsewhere),
+  );
+  return { collectedElsewhere, unpaidToReverse };
+}
