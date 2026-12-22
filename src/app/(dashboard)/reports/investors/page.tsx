@@ -10,6 +10,8 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { notifyDataChanged } from "@/lib/data-events";
 import { getEgyptDateTimeLocal } from "@/lib/datetime";
 import { Plus, Save, Trash2, X } from "lucide-react";
+import ExportButton from "@/components/ExportButton";
+import TablePrintButton from "@/components/TablePrintButton";
 
 interface Row {
   id: string;
@@ -480,8 +482,51 @@ export default function InvestorDistributionPage() {
     };
   }, [registerRows, distributedByInvestor]);
 
+  // The register is the part of this report an accountant hands over: capital,
+  // agreed monthly profit and what each investor was actually paid. It had no
+  // print or export of its own, so the report was the only one of the ten that
+  // could not leave the screen.
+  const registerExport = () => ({
+    headers: [
+      t("reports.investor"),
+      t("common.company"),
+      t("investors.investedAmount"),
+      t("ui.monthlyProfit"),
+      t("reports.totalDistributed"),
+      t("reports.distributionCycles"),
+      t("common.status"),
+    ],
+    columnTypes: ["text", "text", "number", "number", "number", "number", "text"] as ("text" | "number" | "date" | "datetime")[],
+    rows: registerRows.map((investor) => {
+      const paid = distributedByInvestor[investor.name];
+      return [
+        investor.name,
+        investor.company?.nameAr || investor.company?.name || "",
+        String(investor.investedAmount),
+        String(investor.monthlyProfit),
+        String(paid?.amount ?? 0),
+        String(paid?.cycles ?? 0),
+        investor.isActive ? t("ui.active") : t("ui.inactive"),
+      ];
+    }),
+  });
+
   return (
     <div>
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+        <TablePrintButton
+          page="reports"
+          title={t("reports.investorsRegister")}
+          filename="investors-register"
+          getRows={registerExport}
+        />
+        <ExportButton
+          filename="investors-register"
+          getExport={registerExport}
+          columnTypes={["text", "text", "number", "number", "number", "number", "text"]}
+          disabled={registerRows.length === 0}
+        />
+      </div>
       <DistributionForm />
       <p className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-700">
         {t("reports.investorDistributionExplainer")}
