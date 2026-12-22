@@ -1,7 +1,9 @@
 import { parseCsv } from "@/lib/csv";
 import { isValidEmail } from "@/lib/validators";
 import {
+  CONTRACT_COLUMNS as CONTRACT_REGISTRY_COLUMNS,
   CUSTOMER_COLUMNS as CUSTOMER_REGISTRY_COLUMNS,
+  INVESTOR_COLUMNS as INVESTOR_REGISTRY_COLUMNS,
   MACHINE_COLUMNS as MACHINE_REGISTRY_COLUMNS,
   PRODUCT_COLUMNS as PRODUCT_REGISTRY_COLUMNS,
   SUPPLIER_COLUMNS as SUPPLIER_REGISTRY_COLUMNS,
@@ -31,7 +33,7 @@ export interface ImportError {
   message: string;
 }
 
-export type EntityKey = "customers" | "machines" | "suppliers" | "products";
+export type EntityKey = "customers" | "machines" | "suppliers" | "products" | "investors" | "contracts";
 
 export const CUSTOMER_COLUMNS: ImportColumn[] = toImportColumns(CUSTOMER_REGISTRY_COLUMNS);
 
@@ -50,11 +52,17 @@ export const SUPPLIER_COLUMNS: ImportColumn[] = toImportColumns(SUPPLIER_REGISTR
 // comes back with columns the importer recognises.
 export const PRODUCT_COLUMNS: ImportColumn[] = toImportColumns(PRODUCT_REGISTRY_COLUMNS);
 
+export const INVESTOR_COLUMNS: ImportColumn[] = toImportColumns(INVESTOR_REGISTRY_COLUMNS);
+
+export const CONTRACT_COLUMNS: ImportColumn[] = toImportColumns(CONTRACT_REGISTRY_COLUMNS);
+
 const ENTITY_COLUMNS: Record<EntityKey, ImportColumn[]> = {
   customers: CUSTOMER_COLUMNS,
   machines: MACHINE_COLUMNS,
   suppliers: SUPPLIER_COLUMNS,
   products: PRODUCT_COLUMNS,
+  investors: INVESTOR_COLUMNS,
+  contracts: CONTRACT_COLUMNS,
 };
 
 function normalizeHeader(h: string): string {
@@ -201,6 +209,10 @@ function duplicateKey(entity: EntityKey, rec: Record<string, string>): string | 
       // company is part of the identity — without it, importing company B's
       // file would be rejected as a duplicate of company A's.
       return rec.name ? `${(rec.companyId || "").trim()}|${rec.name.trim().toLowerCase()}` : null;
+    case "investors":
+      return rec.name ? `${(rec.companyId || "").trim()}|${rec.name.trim().toLowerCase()}` : null;
+    case "contracts":
+      return rec.contractNumber ? rec.contractNumber.trim().toLowerCase() : null;
   }
 }
 
@@ -341,5 +353,9 @@ function duplicateField(entity: EntityKey): string {
       return "name";
     case "products":
       return "name";
+    case "investors":
+      return "name";
+    case "contracts":
+      return "contractNumber";
   }
 }

@@ -1,13 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { buildTemplateCsv } from "@/lib/csv";
 
-const mocks = vi.hoisted(() => ({
-  prisma: {
+const mocks = vi.hoisted(() => {
+  // The commit writes one supplier at a time inside a transaction so each one
+  // can get his ledger row, so the mock needs the tx surface too.
+  const tx = {
+    supplier: { create: vi.fn() },
+    supplierLedger: { upsert: vi.fn() },
+    auditLog: { create: vi.fn() },
+  };
+  const prisma = {
     supplier: { findMany: vi.fn(), createMany: vi.fn() },
     company: { findMany: vi.fn() },
-  },
-  requireAuth: vi.fn(),
-}));
+    $transaction: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
+  };
+  return { prisma, tx, requireAuth: vi.fn() };
+});
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 vi.mock("@/lib/auth-helpers", async () => {
@@ -45,6 +53,8 @@ describe("POST /api/suppliers/import", () => {
       { id: "company1", name: "Machines Wholesale", nameAr: "شركة جملة آلات" },
     ]);
     mocks.prisma.supplier.createMany.mockResolvedValue({ count: 1 });
+    mocks.tx.supplier.create.mockResolvedValue({ id: "supplier1", companyId: "company1" });
+    mocks.tx.supplierLedger.upsert.mockResolvedValue({});
   });
 
   it("previews without writing anything", async () => {
@@ -64,14 +74,16 @@ describe("POST /api/suppliers/import", () => {
 
     expect(data.created).toBe(1);
     expect(data.errors).toEqual([]);
-    expect(mocks.prisma.supplier.createMany).toHaveBeenCalledTimes(1);
+    expect(mocks.tx.supplier.create).toHaveBeenCalledTimes(1);
 
     // companyName is how the file names the owner; the column is resolved to
     // companyId and must not be spread into the write, which Prisma rejected
     // with an unknown-argument error before.
-    const rows = mocks.prisma.supplier.createMany.mock.calls[0][0].data;
-    expect(rows[0]).toMatchObject({ name: "مورد", companyId: "company1", contactName: "أ. سعيد" });
-    expect(rows[0]).not.toHaveProperty("companyName");
+    const row = mocks.tx.supplier.create.mock.calls[0][0].data;
+    expect(row).toMatchObject({ name: "مورد", companyId: "company1", contactName: "أ. سعيد" });
+    expect(row).not.toHaveProperty("companyName");
+    // Every imported supplier gets his ledger row, opening balance included.
+    expect(mocks.tx.supplierLedger.upsert).toHaveBeenCalledTimes(1);
   });
 
   it("reports an unknown company in Arabic instead of failing the request", async () => {

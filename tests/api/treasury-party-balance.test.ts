@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => {
     purchaseOrder: { findMany: vi.fn() },
     returnTransaction: { findMany: vi.fn() },
     supplierPayment: { findMany: vi.fn() },
+    // The supplier's opening balance comes from his ledger row; without it the
+    // mock makes every supplier look like he opened at zero.
+    supplierLedger: { findMany: vi.fn() },
     treasuryTransaction: { findMany: vi.fn() },
     employee: { findUnique: vi.fn() },
     employeeAdvance: { findMany: vi.fn() },
@@ -41,6 +44,7 @@ import { GET } from "@/app/api/treasury/party-balance/route";
 describe("GET /api/treasury/party-balance", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.db.supplierLedger.findMany.mockResolvedValue([]);
     mocks.requireAuth.mockResolvedValue({ id: "u1", role: "ACCOUNTANT", companyId: "c1" });
     mocks.requirePageAccess.mockResolvedValue({
       id: "u1",

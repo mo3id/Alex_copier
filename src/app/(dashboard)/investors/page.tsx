@@ -37,6 +37,7 @@ import RecordInvestorPaymentModal, {
   type InvestorTreasuryOption,
 } from "@/components/RecordInvestorPaymentModal";
 import InvestorStatementModal from "@/components/InvestorStatementModal";
+import ImportDialog from "@/components/ImportDialog";
 import {
   buildInvestorStatement,
   type InvestorDistributionLite,
@@ -121,6 +122,8 @@ export default function InvestorsPage() {
   const { t, dir } = useI18n();
   const { canAct } = usePermissions();
   const canAdd = canAct("investors", "add");
+  const canImport = canAct("investors", "import");
+  const [showImport, setShowImport] = useState(false);
   const canEdit = canAct("investors", "edit");
   const canDelete = canAct("investors", "delete");
 
@@ -602,15 +605,25 @@ export default function InvestorsPage() {
             <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
             <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("investors.title")}</h1>
           </div>
-          {canAdd && (
-            <button
-              onClick={openAddForm}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
-            >
-              <Plus size={16} />
-              {t("investors.addInvestor")}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {canImport && (
+              <button
+                onClick={() => setShowImport(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-600 px-4 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50"
+              >
+                {t("common.import")}
+              </button>
+            )}
+            {canAdd && (
+              <button
+                onClick={openAddForm}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
+              >
+                <Plus size={16} />
+                {t("investors.addInvestor")}
+              </button>
+            )}
+          </div>
         </div>
 
         <StatsCards
@@ -1237,6 +1250,14 @@ export default function InvestorsPage() {
           await fetchAll();
           if (statementInvestorId) await refreshStatementIfOpen(statementInvestorId);
         }}
+      />
+
+      <ImportDialog
+        open={showImport}
+        onClose={() => setShowImport(false)}
+        entity="investors"
+        title={`${t("common.import")} — ${t("investors.title")}`}
+        onImported={() => { void fetchAll(); }}
       />
     </div>
   );

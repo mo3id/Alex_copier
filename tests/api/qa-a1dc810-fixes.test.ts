@@ -10,6 +10,9 @@ const {
   const tx = {
     warehouseInventory: { findUnique: vi.fn(), update: vi.fn(), create: vi.fn() },
     stockMovement: { create: vi.fn() },
+    product: { update: vi.fn() },
+    // The refusal now writes its own line to the change log.
+    auditLog: { create: vi.fn() },
   };
   const prisma = {
     $transaction: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
@@ -141,6 +144,9 @@ describe("QA a1dc810 fixes", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.archived).toBe(true);
-    expect(body.message).toContain("أرشفة المنتج");
+    // The sentence names the item, the reason and the way back — not just
+    // «تم الأرشفة».
+    expect(body.message).toContain("مش بيتحذف");
+    expect(body.message).toContain("مؤرشف");
   });
 });

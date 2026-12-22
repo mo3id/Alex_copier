@@ -1559,7 +1559,10 @@ export async function reverseTreasuryTransaction(
   // invoice's own delete reverses the entry, the receipt and the stock together.
   const cashInvoiceCollection =
     original.voucherType === "RECEIPT" && original.partyType === "CUSTOMER" && !collectionPaymentId;
-  if (cashInvoiceCollection && remainingOwnEntry === 0) {
+  // Only a standalone reversal is refused. The invoice's own delete and edit
+  // reverse this voucher as part of reversing the invoice, and that path is the
+  // one that keeps the cash, the receivable and the revenue together.
+  if (cashInvoiceCollection && remainingOwnEntry === 0 && options.skipOwnEntry !== true) {
     throw new TreasuryError(
       "السند ده تحصيل فاتورة بيع نقدي: الفلوس اترحّلت مع قيد الفاتورة نفسها، فمينفعش يتعكس لوحده. عكس التحصيل بيحصل مع الفاتورة: احذف الفاتورة (أو عدّلها) من شاشة المبيعات، وهنعكس التحصيل والمخزون والقيد مع بعض في خطوة واحدة.",
       "CASH_INVOICE_COLLECTION_REVERSAL",

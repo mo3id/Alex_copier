@@ -182,35 +182,44 @@ export async function GET(request: Request) {
   // The codes the entry will actually use, read from the company's own chart:
   // the confirmation used to name 1200 and 3900 no matter what the plan posted,
   // so an accountant approving 1100/2001 was told about two other accounts.
-  const [receivableId, inventoryId, cashId, payableId] = await Promise.all([
-    resolveAccountId(prisma as never, companyId, "CUSTOMER_RECEIVABLE").catch(() => null),
-    resolveAccountId(prisma as never, companyId, "INVENTORY").catch(() => null),
-    resolveAccountId(prisma as never, companyId, "CASH").catch(() => null),
-    resolveAccountId(prisma as never, companyId, "SUPPLIER_PAYABLE").catch(() => null),
-  ]);
-  const equityRow = await prisma.account.findFirst({
-    where: { companyId, code: "3900" },
-    select: { id: true, code: true, name: true },
-  });
-  const accountRows = await prisma.account.findMany({
-    where: {
-      companyId,
-      id: { in: [receivableId, inventoryId, cashId, payableId].filter((id): id is string => Boolean(id)) },
-    },
-    select: { id: true, code: true, name: true },
-  });
-  const accountById = new Map(accountRows.map((row) => [row.id, row]));
-  const accountOf = (id: string | null) => {
-    const row = id ? accountById.get(id) : undefined;
-    return row ? { code: row.code, name: row.name } : null;
-  };
-  const accounts = {
-    receivable: accountOf(receivableId),
-    inventory: accountOf(inventoryId),
-    cash: accountOf(cashId),
-    payable: accountOf(payableId),
-    equity: equityRow ? { code: equityRow.code, name: equityRow.name } : null,
-  };
+  // A chart that cannot be read must not stop the screen from loading: the
+  // dialog falls back to the plain code, and the posting itself still refuses
+  // with the missing account named.
+  const accounts = await (async () => {
+    try {
+      const [receivableId, inventoryId, cashId, payableId] = await Promise.all([
+        resolveAccountId(prisma as never, companyId, "CUSTOMER_RECEIVABLE").catch(() => null),
+        resolveAccountId(prisma as never, companyId, "INVENTORY").catch(() => null),
+        resolveAccountId(prisma as never, companyId, "CASH").catch(() => null),
+        resolveAccountId(prisma as never, companyId, "SUPPLIER_PAYABLE").catch(() => null),
+      ]);
+      const equityRow = await prisma.account.findFirst({
+        where: { companyId, code: "3900" },
+        select: { id: true, code: true, name: true },
+      });
+      const accountRows = await prisma.account.findMany({
+        where: {
+          companyId,
+          id: { in: [receivableId, inventoryId, cashId, payableId].filter((id): id is string => Boolean(id)) },
+        },
+        select: { id: true, code: true, name: true },
+      });
+      const accountById = new Map(accountRows.map((row) => [row.id, row]));
+      const accountOf = (id: string | null) => {
+        const row = id ? accountById.get(id) : undefined;
+        return row ? { code: row.code, name: row.name } : null;
+      };
+      return {
+        receivable: accountOf(receivableId),
+        inventory: accountOf(inventoryId),
+        cash: accountOf(cashId),
+        payable: accountOf(payableId),
+        equity: equityRow ? { code: equityRow.code, name: equityRow.name } : null,
+      };
+    } catch {
+      return null;
+    }
+  })();
 
   return NextResponse.json({
     companyId,

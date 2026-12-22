@@ -11,6 +11,9 @@ export const ACTION_LABELS: Record<string, { ar: string; en: string }> = {
   CREATE: { ar: "أضاف", en: "Added" },
   UPDATE: { ar: "عدّل", en: "Changed" },
   DELETE: { ar: "حذف", en: "Deleted" },
+  // A delete that was stopped: the row carries history, so the log keeps the
+  // attempt instead of pretending nothing happened.
+  DELETE_REFUSED: { ar: "محاولة حذف مرفوضة", en: "Delete refused" },
   APPROVE: { ar: "اعتمد", en: "Approved" },
   UNAPPROVE: { ar: "ألغى الاعتماد", en: "Un-approved" },
   VERIFY: { ar: "تحقّق من", en: "Verified" },

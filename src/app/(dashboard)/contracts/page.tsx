@@ -29,6 +29,7 @@ import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { usePermissions } from "@/components/PermissionsProvider";
+import ImportDialog from "@/components/ImportDialog";
 
 const CONTRACT_TYPE_OPTIONS = (t: TFn) => ([
   { value: "ARCHIVE", label: t("reports.contractTypes.ARCHIVE") },
@@ -452,6 +453,8 @@ export default function ContractsPage() {
   // Readable by roles that may not write to it: the buttons follow the matrix.
   const { canAct } = usePermissions();
   const canAdd = canAct("contracts", "add");
+  const canImport = canAct("contracts", "import");
+  const [showImport, setShowImport] = useState(false);
   const canEdit = canAct("contracts", "edit");
   const canDelete = canAct("contracts", "delete");
 
@@ -567,11 +570,21 @@ export default function ContractsPage() {
           <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("contracts.title")}</h1>
         </div>
-        {canAdd && (
-        <button onClick={() => { void refresh(); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
-          <Plus size={16} />{t("contracts.addContract")}
-        </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {canImport && (
+            <button
+              onClick={() => setShowImport(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-600 px-4 py-2.5 text-sm font-semibold text-sky-700 transition hover:bg-sky-50"
+            >
+              {t("common.import")}
+            </button>
+          )}
+          {canAdd && (
+          <button onClick={() => { void refresh(); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
+            <Plus size={16} />{t("contracts.addContract")}
+          </button>
+          )}
+        </div>
       </div>
 
       <StatsCards
@@ -938,6 +951,14 @@ export default function ContractsPage() {
           </div>
         )}
       </FormModal>
+
+      <ImportDialog
+        open={showImport}
+        onClose={() => setShowImport(false)}
+        entity="contracts"
+        title={`${t("common.import")} — ${t("contracts.title")}`}
+        onImported={() => { void refresh(); }}
+      />
     </div>
   );
 }

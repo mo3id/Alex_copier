@@ -36,7 +36,14 @@ export interface EntityColumn {
   value: (row: Record<string, unknown>, ctx: { locale: "ar" | "en"; labels: { machine: string; sparePart: string } }) => string;
 }
 
-export type EntityKey = "products" | "suppliers" | "customers" | "machines" | "warehouses";
+export type EntityKey =
+  | "products"
+  | "suppliers"
+  | "customers"
+  | "machines"
+  | "warehouses"
+  | "investors"
+  | "contracts";
 
 const text = (value: unknown): string => (value == null ? "" : String(value));
 
@@ -387,6 +394,148 @@ export const MACHINE_COLUMNS: EntityColumn[] = [
   },
 ];
 
+
+/**
+ * Investors. A sheet of investors is a sheet of capital and an agreed monthly
+ * profit, so both are importable; the company is a relation resolved by name.
+ */
+export const INVESTOR_COLUMNS: EntityColumn[] = [
+  {
+    key: "name", labelAr: "اسم المستثمر", labelEn: "Investor name", type: "text", role: "field",
+    required: true, aliases: ["الاسم", "investor name", "name"], sample: "أ. محمد السيد",
+    value: (row) => text(row.name),
+  },
+  {
+    key: "companyName", labelAr: "الشركة", labelEn: "Company", type: "text", role: "relation",
+    required: true, aliases: ["الشركة التابعة", "company", "companyname"], sample: "شركة القطاعي",
+    value: (row) => {
+      const company = row.company as { name?: string; nameAr?: string | null } | null | undefined;
+      return company?.nameAr || company?.name || "";
+    },
+  },
+  {
+    key: "phone", labelAr: "الهاتف", labelEn: "Phone", type: "text", role: "field",
+    aliases: ["التليفون", "phone", "mobile"], sample: "01001234567",
+    value: (row) => text(row.phone),
+  },
+  {
+    key: "email", labelAr: "البريد الإلكتروني", labelEn: "Email", type: "email", role: "field",
+    aliases: ["الايميل", "email"], sample: "investor@example.com",
+    value: (row) => text(row.email),
+  },
+  {
+    key: "investedAmount", labelAr: "رأس المال", labelEn: "Invested amount", type: "number", role: "field",
+    aliases: ["المبلغ المدفوع", "investedamount", "capital"], sample: "5000",
+    value: (row) => (row.investedAmount == null ? "" : String(row.investedAmount)),
+  },
+  {
+    key: "monthlyProfit", labelAr: "الربح الشهري", labelEn: "Monthly profit", type: "number", role: "field",
+    aliases: ["monthlyprofit", "profit"], sample: "500",
+    value: (row) => (row.monthlyProfit == null ? "" : String(row.monthlyProfit)),
+  },
+];
+
+/**
+ * Contracts. The customer and the company are named, never their ids; the
+ * contract number is generated when the sheet does not carry one.
+ */
+export const CONTRACT_COLUMNS: EntityColumn[] = [
+  {
+    key: "contractNumber", labelAr: "رقم العقد", labelEn: "Contract number", type: "text", role: "field",
+    aliases: ["رقم المستند", "contractnumber", "contract number"], sample: "CN-2026-0001",
+    value: (row) => text(row.contractNumber),
+  },
+  {
+    key: "customerName", labelAr: "العميل", labelEn: "Customer", type: "text", role: "relation",
+    required: true, aliases: ["اسم العميل", "customer", "customername"], sample: "محمد أحمد علي",
+    value: (row) => {
+      const customer = row.customer as { name?: string } | null | undefined;
+      return text(customer?.name);
+    },
+  },
+  {
+    key: "companyName", labelAr: "الشركة", labelEn: "Company", type: "text", role: "relation",
+    required: true, aliases: ["الشركة التابعة", "company", "companyname"], sample: "شركة القطاعي",
+    value: (row) => {
+      const company = row.company as { name?: string; nameAr?: string | null } | null | undefined;
+      return company?.nameAr || company?.name || "";
+    },
+  },
+  {
+    key: "contractType", labelAr: "نوع العقد", labelEn: "Contract type", type: "enum", role: "field",
+    required: true,
+    aliases: ["النوع", "contracttype", "contract type"],
+    enumMap: {
+      "صيانة": "MAINTENANCE_ONLY",
+      "إيجار": "RENTAL",
+      "ايجار": "RENTAL",
+      maintenance: "MAINTENANCE_ONLY",
+      rental: "RENTAL",
+    },
+    sample: "صيانة",
+    value: (row, ctx) => {
+      const value = String(row.contractType ?? "");
+      if (value === "RENTAL") return ctx.locale === "en" ? "Rental" : "إيجار";
+      return ctx.locale === "en" ? "Maintenance" : "صيانة";
+    },
+  },
+  {
+    key: "startDate", labelAr: "تاريخ البداية", labelEn: "Start date", type: "date", role: "field",
+    required: true, aliases: ["startdate", "from"], sample: "2026-01-01",
+    value: (row) => text(row.__startDate),
+  },
+  {
+    key: "endDate", labelAr: "تاريخ النهاية", labelEn: "End date", type: "date", role: "field",
+    required: true, aliases: ["enddate", "to"], sample: "2026-12-31",
+    value: (row) => text(row.__endDate),
+  },
+  {
+    key: "value", labelAr: "قيمة العقد", labelEn: "Contract value", type: "number", role: "field",
+    required: true, aliases: ["القيمة", "value", "amount"], sample: "12000",
+    value: (row) => (row.value == null ? "" : String(row.value)),
+  },
+  {
+    key: "billingCycle", labelAr: "دورة الفوترة", labelEn: "Billing cycle", type: "enum", role: "field",
+    required: true,
+    aliases: ["billingcycle", "billing cycle"],
+    enumMap: {
+      "شهري": "MONTHLY",
+      "ربع سنوي": "QUARTERLY",
+      "نصف سنوي": "SEMI_ANNUAL",
+      "سنوي": "YEARLY",
+      monthly: "MONTHLY",
+      quarterly: "QUARTERLY",
+      yearly: "YEARLY",
+    },
+    sample: "شهري",
+    value: (row, ctx) => {
+      const map: Record<string, [string, string]> = {
+        MONTHLY: ["شهري", "Monthly"],
+        QUARTERLY: ["ربع سنوي", "Quarterly"],
+        SEMI_ANNUAL: ["نصف سنوي", "Half-yearly"],
+        YEARLY: ["سنوي", "Yearly"],
+      };
+      const pair = map[String(row.billingCycle ?? "")];
+      return pair ? pair[ctx.locale === "en" ? 1 : 0] : text(row.billingCycle);
+    },
+  },
+  {
+    key: "paymentMethod", labelAr: "طريقة الدفع", labelEn: "Payment method", type: "enum", role: "field",
+    aliases: ["paymentmethod", "payment method"],
+    enumMap: { "كاش": "CASH", "آجل": "CREDIT", cash: "CASH", credit: "CREDIT" },
+    sample: "كاش",
+    value: (row, ctx) => {
+      if (String(row.paymentMethod) === "CREDIT") return ctx.locale === "en" ? "Credit" : "آجل";
+      return ctx.locale === "en" ? "Cash" : "كاش";
+    },
+  },
+  {
+    key: "notes", labelAr: "ملاحظات", labelEn: "Notes", type: "text", role: "field",
+    aliases: ["notes", "ملاحظة"], sample: "",
+    value: (row) => text(row.notes),
+  },
+];
+
 /**
  * Warehouses. Exported and printed only: a warehouse is infrastructure, not
  * data to bulk-create, and importing one would silently duplicate the stock
@@ -440,6 +589,8 @@ export const ENTITY_COLUMNS: Record<EntityKey, EntityColumn[]> = {
   customers: CUSTOMER_COLUMNS,
   machines: MACHINE_COLUMNS,
   warehouses: WAREHOUSE_COLUMNS,
+  investors: INVESTOR_COLUMNS,
+  contracts: CONTRACT_COLUMNS,
 };
 
 export function getEntityColumns(entity: EntityKey): EntityColumn[] {

@@ -22,6 +22,10 @@ const mocks = vi.hoisted(() => {
     journalEntry: { findMany: vi.fn(), count: vi.fn() },
     product: { findMany: vi.fn() },
     warehouse: { findMany: vi.fn() },
+    // Which products already moved: the screen reads it to stop offering an
+    // opening quantity for stock that a purchase or a sale already created.
+    stockMovement: { findMany: vi.fn() },
+    account: { findFirst: vi.fn(), findMany: vi.fn() },
   };
   return {
     tx,
@@ -133,6 +137,9 @@ describe("opening balances permission and data routes", () => {
     }]);
     mocks.prisma.warehouse.findMany.mockResolvedValueOnce([{ id: "warehouse-1", name: "مخزن تيست" }]);
     mocks.prisma.journalEntry.count.mockResolvedValueOnce(4);
+    mocks.prisma.stockMovement.findMany.mockResolvedValueOnce([]);
+    mocks.prisma.account.findFirst.mockResolvedValue(null);
+    mocks.prisma.account.findMany.mockResolvedValue([]);
 
     const response = await GET(makeGetRequest("company-b"));
 
