@@ -34,7 +34,8 @@ export interface StandardAccount {
     | "COGS"
     | "CASH"
     | "CUSTOMER_ADVANCE"
-    | "SUPPLIER_ADVANCE";
+    | "SUPPLIER_ADVANCE"
+    | "PURCHASE_VARIANCE";
 }
 
 export const STANDARD_ACCOUNTS: StandardAccount[] = [
@@ -50,6 +51,12 @@ export const STANDARD_ACCOUNTS: StandardAccount[] = [
   // is their admin expenses. Payroll gets its own 5101, which is where the
   // three companies keep it too.
   { code: "5001", name: "تكلفة البضاعة المباعة", accountType: "EXPENSE", accountingRole: "COGS" },
+  // A purchase return relieves inventory at the cost actually received and
+  // settles the supplier at the return's own value; the difference is a price
+  // difference, never a silent change to inventory or to this period's profit.
+  // It can sit on either side, so the account is neither purely a cost nor a
+  // gain: a credit means the supplier refunded above cost.
+  { code: "5003", name: "فروق أسعار المشتريات", accountType: "EXPENSE", accountingRole: "PURCHASE_VARIANCE" },
   // The sales side: a sale needs a receivable, revenue and the output VAT it
   // collects, so every flow can post an entry without a hardcoded code.
   { code: "1100", name: "العملاء / المدينون", accountType: "ASSET", accountingRole: "CUSTOMER_RECEIVABLE" },
@@ -153,6 +160,7 @@ export async function ensureStandardAccounts(companyId: string): Promise<SeedRes
     { role: "INVENTORY", code: "1200" },
     { role: "COGS", code: "5001" },
     { role: "CASH", code: "1001" },
+    { role: "PURCHASE_VARIANCE", code: "5003" },
   ];
   for (const { role, code } of roleCodes) {
     const account = byCode.get(code);

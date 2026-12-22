@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { auditEntryDeletion, claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
-import { assertReturnWithinSold, resolveSalesReturnCost } from "@/lib/return-cost";
+import { assertReturnWithinSold, purchaseReturnJournalSplit, resolvePurchaseReturnCost, resolveSalesReturnCost } from "@/lib/return-cost";
 import {
   isSimpleReturn,
   postSimpleReturnEffects,
@@ -650,20 +650,33 @@ async function PUT__raw(
               description: `مرتجع مشتريات ${existing.returnNumber ?? existing.id}`,
               referenceType: "RETURN",
               referenceId: existing.id,
-              lines: [
-                ...(refundToDebt > 0
-                  ? [
-                      {
-                        accountId: await resolveAccountId(tx, existing.companyId, "SUPPLIER_PAYABLE"),
-                        debit: refundToDebt,
-                      },
-                    ]
-                  : []),
-                ...(refundCash > 0
-                  ? [{ accountId: await resolveAccountId(tx, existing.companyId, "CASH"), debit: refundCash }]
-                  : []),
-                { accountId: await resolveAccountId(tx, existing.companyId, "INVENTORY"), credit: existing.total },
-              ],
+              // Inventory comes down at the cost the receipt actually posted, the
+              // supplier is relieved by the return's own value, and any gap
+              // between the two is a purchase price difference on its own
+              // account — never a silent change to inventory or to profit.
+              lines: await (async () => {
+                const basis = await resolvePurchaseReturnCost(tx as never, {
+                  purchaseOrderId: existing.purchaseOrderId,
+                  productId: existing.productId,
+                  quantity: Number(existing.quantity ?? 0),
+                });
+                const inventoryCost = Math.round(
+                  basis.unitCost * Number(existing.quantity ?? 0) * 100,
+                ) / 100;
+                const split = purchaseReturnJournalSplit({
+                  total: Number(existing.total ?? 0),
+                  refundToDebt,
+                  refundCash,
+                  inventoryCost,
+                });
+                return Promise.all(
+                  split.map(async (line) => ({
+                    accountId: await resolveAccountId(tx, existing.companyId, line.role),
+                    ...(line.debit !== undefined ? { debit: line.debit } : {}),
+                    ...(line.credit !== undefined ? { credit: line.credit } : {}),
+                  })),
+                );
+              })(),
             });
 
             if (existing.purchaseOrderId) {

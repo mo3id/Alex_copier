@@ -3,6 +3,7 @@ import {
   ReturnCostUnresolvedError,
   assertReturnWithinSold,
   resolvePurchaseReturnCost,
+  purchaseReturnJournalSplit,
   resolveSalesReturnCost,
 } from "@/lib/return-cost";
 
@@ -173,5 +174,55 @@ describe("resolvePurchaseReturnCost", () => {
       quantity: 1,
     });
     expect(basis).toEqual({ unitCost: 400, source: "line" });
+  });
+});
+
+describe("purchaseReturnJournalSplit", () => {
+  it("relieves inventory at the received cost and credits the price difference when the return is above it", () => {
+    const lines = purchaseReturnJournalSplit({
+      total: 500,
+      refundToDebt: 500,
+      refundCash: 0,
+      inventoryCost: 400,
+    });
+    expect(lines).toEqual([
+      { role: "SUPPLIER_PAYABLE", debit: 500 },
+      { role: "INVENTORY", credit: 400 },
+      { role: "PURCHASE_VARIANCE", credit: 100 },
+    ]);
+    const debit = lines.reduce((sum, l) => sum + (l.debit ?? 0), 0);
+    const credit = lines.reduce((sum, l) => sum + (l.credit ?? 0), 0);
+    expect(debit).toBe(credit);
+  });
+
+  it("debits the price difference when the return is below the received cost", () => {
+    const lines = purchaseReturnJournalSplit({
+      total: 350,
+      refundToDebt: 200,
+      refundCash: 150,
+      inventoryCost: 400,
+    });
+    expect(lines).toEqual([
+      { role: "SUPPLIER_PAYABLE", debit: 200 },
+      { role: "CASH", debit: 150 },
+      { role: "INVENTORY", credit: 400 },
+      { role: "PURCHASE_VARIANCE", debit: 50 },
+    ]);
+    const debit = lines.reduce((sum, l) => sum + (l.debit ?? 0), 0);
+    const credit = lines.reduce((sum, l) => sum + (l.credit ?? 0), 0);
+    expect(debit).toBe(credit);
+  });
+
+  it("keeps inventory exactly at quantity times received cost", () => {
+    const quantity = 3;
+    const receivedUnitCost = 400;
+    const lines = purchaseReturnJournalSplit({
+      total: 1_500,
+      refundToDebt: 1_500,
+      refundCash: 0,
+      inventoryCost: quantity * receivedUnitCost,
+    });
+    const inventoryLine = lines.find((l) => l.role === "INVENTORY");
+    expect(inventoryLine?.credit).toBe(quantity * receivedUnitCost);
   });
 });

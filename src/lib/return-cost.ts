@@ -190,3 +190,43 @@ export async function assertReturnWithinSold(
     );
   }
 }
+
+export type PurchaseReturnRole = "SUPPLIER_PAYABLE" | "CASH" | "INVENTORY" | "PURCHASE_VARIANCE";
+
+export interface RoleLine {
+  role: PurchaseReturnRole;
+  debit?: number;
+  credit?: number;
+}
+
+/**
+ * The entry a purchase return posts.
+ *
+ * The goods go back at the cost the receipt actually put into inventory; the
+ * supplier is relieved by the value the return is booked at. When the two
+ * differ the difference is a purchase price difference and belongs on its own
+ * account, not folded into inventory, cost of goods sold, or this period's
+ * profit. A return above the received cost credits that account; a return below
+ * it debits it, so the account can sit on either side.
+ */
+export function purchaseReturnJournalSplit(input: {
+  total: number;
+  refundToDebt: number;
+  refundCash: number;
+  inventoryCost: number;
+}): RoleLine[] {
+  const total = round2(input.total);
+  const refundToDebt = round2(input.refundToDebt);
+  const refundCash = round2(input.refundCash);
+  const inventoryCost = round2(input.inventoryCost);
+
+  const lines: RoleLine[] = [];
+  if (refundToDebt > 0) lines.push({ role: "SUPPLIER_PAYABLE", debit: refundToDebt });
+  if (refundCash > 0) lines.push({ role: "CASH", debit: refundCash });
+  if (inventoryCost > 0) lines.push({ role: "INVENTORY", credit: inventoryCost });
+
+  const variance = round2(total - inventoryCost);
+  if (variance > 0) lines.push({ role: "PURCHASE_VARIANCE", credit: variance });
+  if (variance < 0) lines.push({ role: "PURCHASE_VARIANCE", debit: round2(-variance) });
+  return lines;
+}

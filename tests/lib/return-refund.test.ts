@@ -57,8 +57,18 @@ describe("the purchase-return approval uses the split", () => {
     expect(route).toMatch(/رد مبلغ مرتجع مشتريات \$\{existing\.returnNumber \?\? id\}/);
   });
   it("books cash and payable separately instead of the whole return on the payable", () => {
-    expect(route).toMatch(/debit: refundToDebit|debit: refundToDebt/);
-    expect(route).toMatch(/accountId: await resolveAccountId\(tx, existing\.companyId, "CASH"\), debit: refundCash/);
+    // The split now comes from purchaseReturnJournalSplit: the supplier is
+    // relieved by the return value, cash by what was actually refunded, and the
+    // two are separate lines.
+    expect(route).toMatch(/purchaseReturnJournalSplit\(\{/);
+    expect(route).toMatch(/refundToDebt,\s*refundCash,\s*inventoryCost/);
+  });
+  it("relieves inventory at the received cost and parks the difference on the price-difference account", () => {
+    expect(route).toMatch(/resolvePurchaseReturnCost\(tx as never/);
+    // The variance line itself is built by the helper, which the route maps
+    // through the company's own chart by role.
+    expect(route).toMatch(/split\.map\(async \(line\)/);
+    expect(route).toMatch(/line\.role/);
   });
 });
 
