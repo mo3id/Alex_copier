@@ -1551,19 +1551,21 @@ export async function reverseTreasuryTransaction(
     },
   });
   // A collection against a cash invoice has no entry of its own: the cash was
-  // booked inside the invoice's entry, so there is nothing keyed to this voucher
-  // for the close-outs above to find. Reading "no entry" as "already closed"
-  // skipped the mirror and left the books holding cash the treasury had already
-  // paid back — a 150 collection reversed took the treasury to 250 while the
-  // ledger stayed at 100.
-  //
-  // The exception is deliberately narrow: it is the customer receipt with no
-  // customer payment behind it, which is exactly the cash invoice's collection.
-  // Applying it to every voucher reversed purchase and expense vouchers that
-  // never posted an entry either, and posted mirrors for money that was never
-  // booked.
+  // booked inside the invoice's entry. Reversing that voucher on its own is
+  // wrong whichever way it is done — with a mirror it invents a receivable the
+  // invoice never had (1100 ends 300 in debit while the cash comes back twice),
+  // and without one the cash account stops following the treasury. The two
+  // moves belong to the invoice, so the voucher refuses and points at it. The
+  // invoice's own delete reverses the entry, the receipt and the stock together.
   const cashInvoiceCollection =
     original.voucherType === "RECEIPT" && original.partyType === "CUSTOMER" && !collectionPaymentId;
+  if (cashInvoiceCollection && remainingOwnEntry === 0) {
+    throw new TreasuryError(
+      "السند ده تحصيل فاتورة بيع نقدي: الفلوس اترحّلت مع قيد الفاتورة نفسها، فمينفعش يتعكس لوحده. عكس التحصيل بيحصل مع الفاتورة: احذف الفاتورة (أو عدّلها) من شاشة المبيعات، وهنعكس التحصيل والمخزون والقيد مع بعض في خطوة واحدة.",
+      "CASH_INVOICE_COLLECTION_REVERSAL",
+      409,
+    );
+  }
   // The reversal voucher posts a mirror entry only when nothing else has
   // cancelled the original: a close-out above already posted that mirror, and
   // posting a second one doubled the expense when this was first written.

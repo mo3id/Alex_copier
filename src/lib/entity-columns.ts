@@ -25,6 +25,8 @@ export interface EntityColumn {
   labelAr: string;
   labelEn: string;
   type: ColumnType;
+  /** A balance may be negative: a customer in credit, a supplier we advanced. */
+  allowNegative?: boolean;
   role: ColumnRole;
   required?: boolean;
   aliases?: string[];
@@ -167,7 +169,12 @@ export const SUPPLIER_COLUMNS: EntityColumn[] = [
     value: (row) => (row.ordersCount == null ? "" : String(row.ordersCount)),
   },
   {
-    key: "balance", labelAr: "الرصيد المستحق", labelEn: "Balance due", type: "number", role: "readOnly",
+    // Importable: a sheet of suppliers usually carries what the company owes
+    // each one, and dropping that column silently is how a go-live lost its
+    // payables. Positive = we owe him, negative = we paid him in advance.
+    key: "balance", labelAr: "الرصيد المستحق", labelEn: "Balance due", type: "number", role: "field",
+    allowNegative: true,
+    aliases: ["الرصيد الافتتاحي", "openingbalance", "balance"],
     value: (row) => (row.balance == null ? "" : String(row.balance)),
   },
 ];
@@ -249,12 +256,16 @@ export const CUSTOMER_COLUMNS: EntityColumn[] = [
     value: (row) => text(row.paymentTerms),
   },
   {
-    key: "totalDebt", labelAr: "إجمالي المديونية", labelEn: "Total debt", type: "number", role: "readOnly",
+    // The opening balance of a customer, importable for the same reason: a
+    // sheet of customers is a sheet of debts. Negative = he is in credit.
+    key: "totalDebt", labelAr: "إجمالي المديونية", labelEn: "Total debt", type: "number", role: "field",
+    allowNegative: true,
     aliases: ["totaldebt"],
     value: (row) => (row.totalDebt == null ? "" : String(row.totalDebt)),
   },
   {
-    key: "remainingDebt", labelAr: "المديونية المتبقية", labelEn: "Remaining debt", type: "number", role: "readOnly",
+    key: "remainingDebt", labelAr: "المديونية المتبقية", labelEn: "Remaining debt", type: "number", role: "field",
+    allowNegative: true,
     aliases: ["remainingdebt"],
     value: (row) => (row.remainingDebt == null ? "" : String(row.remainingDebt)),
   },
@@ -447,6 +458,7 @@ export function toImportColumns(columns: EntityColumn[]): ImportColumn[] {
       aliases: [...new Set([column.labelAr, column.labelEn, ...(column.aliases ?? [])])],
       required: column.required,
       type: column.type,
+      allowNegative: column.allowNegative,
       enumMap: column.enumMap,
       sample: column.sample ?? "",
       readOnly: column.role === "readOnly",

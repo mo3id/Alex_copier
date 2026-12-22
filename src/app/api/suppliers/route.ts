@@ -36,6 +36,10 @@ async function GET__raw(request?: Request) {
       ...(scopedCompanyId || q ? { where: { ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}), ...searchWhere } } : {}),
       include: {
         company: true,
+        // The opening balance the books carry for this supplier (2001). It is
+        // the only place a supplier's balance can come from before his first
+        // invoice, and the statement and the list both have to read it.
+        ledgers: { select: { balance: true, companyId: true } },
         purchaseOrders: {
           where: { status: { notIn: ["DRAFT", "CANCELLED"] } },
           select: { id: true, supplierId: true, companyId: true, total: true, orderDate: true, createdAt: true, notes: true, status: true },
@@ -101,7 +105,10 @@ async function GET__raw(request?: Request) {
       // value is out of totalPurchases. Proven on a test supplier: order 2,000,
       // return 1,000 approved -> order total 1,000, returnsTotal 1,000, and the
       // payable is 1,000. Subtracting returns here made it 0.
-      const balance = totalPurchases - totalPayments;
+      // SupplierLedger keeps the sign the books use (a payable is negative),
+      // and the screen's balance is positive when the company owes him.
+      const openingBalance = -Number((s.ledgers ?? []).reduce((sum, row) => sum + Number(row.balance || 0), 0));
+      const balance = totalPurchases - totalPayments + openingBalance;
       const ordersCount = s.purchaseOrders.length;
       const paymentsCount = mergedPayments.length;
       const lastOrderDate = s.purchaseOrders[0]?.orderDate || s.purchaseOrders[0]?.createdAt || null;
@@ -113,6 +120,7 @@ async function GET__raw(request?: Request) {
         totalPurchases,
         totalPayments,
         returnsTotal,
+        openingBalance,
         balance,
         ordersCount,
         paymentsCount,

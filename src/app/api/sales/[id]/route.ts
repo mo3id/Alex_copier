@@ -562,6 +562,33 @@ async function PUT__raw(
   }
 }
 
+/**
+ * A delete that was stopped is still something that happened: the log keeps the
+ * attempt, the reason and the amount, so «ضغطت حذف ومفيش أي رسالة» can never be
+ * the only trace of it.
+ */
+async function logRefusedDelete(
+  order: { id: string; invoiceNumber?: string | null; customerId: string; companyId?: string | null },
+  reason: string,
+): Promise<void> {
+  try {
+    claimAudit("SalesOrder");
+    await auditTransaction(async (tx) => {
+      await recordAudit(tx, {
+        entity: "SalesOrder",
+        entityId: order.id,
+        action: "DELETE_REFUSED",
+        companyId: order.companyId ?? null,
+        before: { invoiceNumber: order.invoiceNumber, customerId: order.customerId },
+        after: { refusalReason: reason },
+      });
+    });
+  } catch (error) {
+    // The refusal itself must reach the user even if the log write fails.
+    console.error("[sales] could not log the refused delete:", error);
+  }
+}
+
 async function DELETE__raw(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -616,9 +643,11 @@ async function DELETE__raw(
       const parts: string[] = [];
       if (pending > 0) parts.push(`${pending} مرتجع معلّق`);
       if (approved > 0) parts.push(`${approved} مرتجع مقبول`);
+      const refusal = `لا يمكن حذف الفاتورة لأن عليها ${parts.join(" و")}. احذف المرتجعات أو ارفضها أولاً ثم احذف الفاتورة.`;
+      await logRefusedDelete(existing, refusal);
       return NextResponse.json(
         {
-          error: `لا يمكن حذف الفاتورة لأن عليها ${parts.join(" و")}. احذف المرتجعات أو ارفضها أولاً ثم احذف الفاتورة.`,
+          error: refusal,
           code: "HAS_ACTIVE_RETURNS",
           returns: { total: liveReturns.length, pending, approved },
         },
@@ -643,9 +672,11 @@ async function DELETE__raw(
         // happen so the screen can ask before doing it.
         const confirmed = (body as { confirmReverseCollections?: boolean } | null)?.confirmReverseCollections === true;
         if (!confirmed) {
+          const refusal = `على الفاتورة دفعات تحصيل بقيمة ${collectedElsewhere.toFixed(2)}. الحذف بيعكس سندات القبض دي ويرجّع المبلغ من الخزينة في نفس الخطوة. وافق على الحذف من نافذة التأكيد، أو اعكس سند القبض الأول لو مش عايز تحذف الفاتورة.`;
+          await logRefusedDelete(existing, refusal);
           return NextResponse.json(
             {
-              error: `على الفاتورة دفعات تحصيل بقيمة ${collectedElsewhere.toFixed(2)}. لو كمّلت هنعكس سندات القبض دي ونرجّع المبلغ من الخزينة، وبعدها نحذف الفاتورة.`,
+              error: refusal,
               code: "HAS_COLLECTED_PAYMENTS",
               needsConfirmation: true,
               collectedElsewhere: Math.round(collectedElsewhere * 100) / 100,

@@ -3,6 +3,16 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import-schemas";
+import { auditTransaction } from "@/lib/audit";
+
+/**
+ * The opening balance a supplier row carries: positive means the company owes
+ * him. The ledger keeps the books' sign, where a payable is negative.
+ */
+function supplierOpeningOf(fields: Record<string, unknown>): number {
+  const value = typeof fields.balance === "number" ? fields.balance : 0;
+  return Math.round(Number(value || 0) * 100) / 100;
+}
 
 async function POST__raw(request: Request) {
   try {
@@ -24,6 +34,8 @@ async function POST__raw(request: Request) {
     const mode = body?.mode === "commit" ? "commit" : "preview";
     const parsed = parseCsvRecords(body.csv, "suppliers");
     const total = parsed.records.length;
+    let openingRows = 0;
+    let openingTotal = 0;
     const summary = (errors: ImportError[], created = 0) => {
       const rejectedRows = new Set(errors.filter((error) => error.row > 0).map((error) => error.row));
       return {
@@ -34,6 +46,9 @@ async function POST__raw(request: Request) {
         ready: Math.max(0, total - rejectedRows.size),
         rejected: rejectedRows.size,
         preview: mode === "preview",
+        // What the file is worth, not only how many rows it has.
+        withOpeningBalance: openingRows,
+        openingTotal: Math.round(openingTotal * 100) / 100,
       };
     };
     if (parsed.errors.length > 0) {
@@ -86,6 +101,14 @@ async function POST__raw(request: Request) {
       return NextResponse.json(summary(errors));
     }
 
+    for (const row of valid) {
+      const opening = supplierOpeningOf(row as Record<string, unknown>);
+      if (opening !== 0) {
+        openingRows += 1;
+        openingTotal += opening;
+      }
+    }
+
     if (mode === "preview") {
       return NextResponse.json(summary([]));
     }
@@ -95,12 +118,31 @@ async function POST__raw(request: Request) {
     // Prisma reject the whole batch and the screen showed an English 500.
     const rows = valid.map((row) => {
       const { companyName: _companyName, ...rest } = row as Record<string, unknown>;
-      return rest as { name: string; companyId: string };
+      return rest as { name: string; companyId: string; balance?: number };
     });
 
-    const result = await prisma.supplier.createMany({ data: rows });
+    // One row at a time: each supplier with a balance needs his own ledger row,
+    // and createMany cannot hand back the ids to write them against.
+    const created = await auditTransaction(async (tx) => {
+      let count = 0;
+      for (const row of rows) {
+        const { balance: _balance, ...fields } = row;
+        const opening = supplierOpeningOf(row as Record<string, unknown>);
+        const supplier = await tx.supplier.create({
+          data: fields as { name: string; companyId: string },
+          select: { id: true, companyId: true },
+        });
+        await tx.supplierLedger.upsert({
+          where: { supplierId_companyId: { supplierId: supplier.id, companyId: supplier.companyId } },
+          create: { supplierId: supplier.id, companyId: supplier.companyId, balance: -opening },
+          update: { balance: -opening },
+        });
+        count += 1;
+      }
+      return count;
+    });
 
-    return NextResponse.json(summary([], result.count));
+    return NextResponse.json(summary([], created));
   } catch (error) {
     console.error("Supplier import failed:", error);
     return NextResponse.json(

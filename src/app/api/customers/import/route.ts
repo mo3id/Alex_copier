@@ -6,6 +6,18 @@ import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import-schemas";
 import type { Prisma } from "@/generated/prisma/client";
 
+/**
+ * The opening balance a row carries: «المديونية المتبقية» when the file has it,
+ * otherwise «إجمالي المديونية». Negative means the customer is in credit.
+ */
+function customerOpeningOf(fields: Record<string, unknown>): number {
+  const remaining = fields.remainingDebt;
+  const totalDebt = fields.totalDebt;
+  const value =
+    typeof remaining === "number" ? remaining : typeof totalDebt === "number" ? totalDebt : 0;
+  return Math.round(Number(value || 0) * 100) / 100;
+}
+
 /** One cell may name several companies: "شركة جملة آلات، شركة القطاعي". */
 function splitCompanyNames(cell: string): string[] {
   return cell
@@ -34,6 +46,10 @@ async function POST__raw(request: Request) {
     const mode = body?.mode === "commit" ? "commit" : "preview";
     const parsed = parseCsvRecords(body.csv, "customers");
     const total = parsed.records.length;
+    // Filled once the rows are validated: how many rows carry an opening
+    // balance and what they add up to.
+    let openingRows = 0;
+    let openingTotal = 0;
     const summary = (errors: ImportError[], created = 0) => {
       const rejectedRows = new Set(errors.filter((error) => error.row > 0).map((error) => error.row));
       return {
@@ -44,6 +60,10 @@ async function POST__raw(request: Request) {
         ready: Math.max(0, total - rejectedRows.size),
         rejected: rejectedRows.size,
         preview: mode === "preview",
+        // The screen has to say how much money the file carries, not only how
+        // many rows it has: «X صف · منهم Y برصيد افتتاحي · إجمالي Z».
+        withOpeningBalance: openingRows,
+        openingTotal: Math.round(openingTotal * 100) / 100,
       };
     };
 
@@ -97,6 +117,13 @@ async function POST__raw(request: Request) {
     if (errors.length > 0 || valid.length === 0) {
       return NextResponse.json(summary(errors));
     }
+    for (const row of valid) {
+      const opening = customerOpeningOf(row as Record<string, unknown>);
+      if (opening !== 0) {
+        openingRows += 1;
+        openingTotal += opening;
+      }
+    }
     if (mode === "preview") {
       return NextResponse.json(summary([]));
     }
@@ -110,9 +137,16 @@ async function POST__raw(request: Request) {
         // companyNames is an import-only column: it resolves to ledger rows and
         // is not a field on the customer itself.
         const { companyNames: _companyNames, ...fields } = data as Record<string, unknown>;
+        // The balance the file carries is the customer's opening balance: it
+        // lands on his card and on his ledger row, exactly as if it had been
+        // typed on the opening-balances screen. Importing the name without it
+        // was the silent half of this feature.
+        const opening = customerOpeningOf(fields);
         const customer = await tx.customer.create({
           data: {
             ...(fields as Prisma.CustomerUncheckedCreateInput),
+            totalDebt: opening,
+            remainingDebt: opening,
             companyId: companyIds[0] ?? null,
             companyName: cell || null,
           },
@@ -120,7 +154,7 @@ async function POST__raw(request: Request) {
         });
         if (companyIds.length > 0) {
           await tx.customerLedger.createMany({
-            data: companyIds.map((companyId) => ({ customerId: customer.id, companyId, balance: 0 })),
+            data: companyIds.map((companyId) => ({ customerId: customer.id, companyId, balance: opening })),
             skipDuplicates: true,
           });
         }

@@ -1220,18 +1220,34 @@ export default function SalesPage() {
     const id = order.id;
     const ref = salesOrderReference(order);
     const customerName = order.customer?.name ?? "";
+    // A credit invoice that has money collected on it is still one action: the
+    // confirmation says what will happen to that money, and the delete reverses
+    // the receipts, the treasury, the stock and the entry together. Sending the
+    // user to reverse the receipt first was a two-step delete that ended in a
+    // silent 409.
+    const collected = Number(order.paidAmount ?? 0);
+    const hasCollections = order.paymentMethod !== "CASH" && collected > 0.005;
+    const collectionsLine = hasCollections
+      ? (dir === "rtl"
+          ? `\nعلى الفاتورة تحصيل ${collected.toLocaleString("en-US")} ج.م. — هنعكس سندات القبض ونرجّع المبلغ من الخزينة في نفس الخطوة.`
+          : `\nIt has ${collected.toLocaleString("en-US")} EGP collected on it; the receipts will be reversed and the cash taken back out of the treasury in the same step.`)
+      : "";
     const deleteMessage = order.isIntercompany
       ? (dir === "rtl"
           ? t("ui.invoiceP1P2TheReceived", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })
           : `Intercompany sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Destination purchases and both treasury vouchers (receipt and payment) will also be reversed, stock restored, and customer balance updated.`)
       : (dir === "rtl"
-          ? t("ui.invoiceP1P2WillBe", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })
-          : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.`);
+          ? `${t("ui.invoiceP1P2WillBe", { p1: ref, p2: customerName ? t("ui.forTheCustomerP1", { p1: customerName }) : "" })}${collectionsLine}`
+          : `Sale ${ref}${customerName ? ` for customer "${customerName}"` : ""} will be deleted. Stock will be restored, the treasury receipt reversed, and the customer balance updated.${collectionsLine}`);
     if (!(await confirmAction({
       title: dir === "rtl" ? t("ui.confirmDeletingSalesInvoiceP1", { p1: ref }) : `Confirm deletion of sale ${ref}`,
       message: deleteMessage,
     }))) return;
-    const res = await fetch(order.isIntercompany ? `/api/sales/intercompany/${id}` : `/api/sales/${id}`, { method: "DELETE" });
+    const res = await fetch(order.isIntercompany ? `/api/sales/intercompany/${id}` : `/api/sales/${id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirmReverseCollections: true }),
+    });
     const data = await res.json().catch(() => null);
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
     setOrders((prev) => prev.filter((o) => o.id !== id));

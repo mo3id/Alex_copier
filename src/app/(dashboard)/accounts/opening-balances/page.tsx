@@ -40,7 +40,22 @@ interface OpeningWarehouse {
   name: string;
 }
 
+/** The account each side of the entry will use, as the company's chart names it. */
+interface OpeningAccount {
+  code: string;
+  name: string;
+}
+
+interface OpeningAccounts {
+  receivable: OpeningAccount | null;
+  inventory: OpeningAccount | null;
+  cash: OpeningAccount | null;
+  payable: OpeningAccount | null;
+  equity: OpeningAccount | null;
+}
+
 interface OpeningState {
+  accounts: OpeningAccounts | null;
   alreadyPosted: boolean;
   existingEntries: number;
   suggested: Suggestion | null;
@@ -76,7 +91,7 @@ export default function OpeningBalancesPage() {
   const { canAct } = usePermissions();
   const canReverse = canAct("companies", "edit");
   const [companyId, setCompanyId] = useState("");
-  const [state, setState] = useState<OpeningState>({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
+  const [state, setState] = useState<OpeningState>({ accounts: null, alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -119,12 +134,13 @@ export default function OpeningBalancesPage() {
       const res = await fetch(`/api/opening-balances?companyId=${encodeURIComponent(companyId)}`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setState({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
+        setState({ accounts: null, alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
         toast.error(data?.error || t("openingBalances.loadFailed"));
         return;
       }
       const suggested: Suggestion = { ...EMPTY_SUGGESTION, ...(data?.suggested ?? {}) };
       setState({
+        accounts: (data?.accounts ?? null) as OpeningAccounts | null,
         alreadyPosted: Boolean(data?.alreadyPosted),
         existingEntries: Number(data?.existingEntries ?? 0),
         suggested,
@@ -159,7 +175,7 @@ export default function OpeningBalancesPage() {
         Object.fromEntries((suggested.suppliers ?? []).map((supplier) => [supplier.id, "0"])),
       );
     } catch {
-      setState({ alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
+      setState({ accounts: null, alreadyPosted: false, existingEntries: 0, suggested: null, products: [], warehouses: [] });
       toast.error(t("openingBalances.loadFailed"));
     } finally {
       setLoading(false);
@@ -300,7 +316,14 @@ export default function OpeningBalancesPage() {
       : "كل خزينة بتترحّل بسطر لوحدها على حساب 1001. الخزينة السالبة بتتسجل سالبة مش بتتشال.";
   const cashEmpty = locale === "en" ? "No treasuries for this company." : "مفيش خزائن للشركة دي.";
   const cashHint = locale === "en" ? "Sum of the treasuries below" : "مجموع الخزائن اللي تحت";
-  const accountLabel = (code: string) => (locale === "en" ? `account ${code}` : `حساب ${code}`);
+  // The label comes from the account the entry will actually post to, read from
+  // the company's chart — not from a code typed into this file.
+  const accountLabel = (role: keyof OpeningAccounts, fallbackCode: string) => {
+    const account = state.accounts?.[role];
+    const code = account?.code ?? fallbackCode;
+    if (!account?.name) return locale === "en" ? `account ${code}` : `حساب ${code}`;
+    return `${code} ${account.name}`;
+  };
 
   const submit = async () => {
     if (!companyId) return;
@@ -313,17 +336,24 @@ export default function OpeningBalancesPage() {
       title: t("openingBalances.confirmTitle"),
       message:
         `${t("openingBalances.confirmIntro")}\n`
-        + `• ${t("openingBalances.customers")} — ${accountLabel("1100")}: ${money(numbers.customers)}\n`
-        + `• ${t("openingBalances.stock")} — ${accountLabel("1200")}: ${money(numbers.stock)}\n`
+        + (Math.abs(numbers.customers) > 0.005
+            ? `• ${t("openingBalances.customers")} — ${accountLabel("receivable", "1100")}: ${money(numbers.customers)}\n`
+            : "")
+        + (Math.abs(numbers.stock) > 0.005
+            ? `• ${t("openingBalances.stock")} — ${accountLabel("inventory", "1200")}: ${money(numbers.stock)}\n`
+            : "")
         + (state.suggested?.treasuries ?? [])
             .map(
               (treasury) =>
-                `• ${treasury.name} — ${accountLabel("1001")}: ${money(Number(cashLines[treasury.id]) || 0)}\n`,
+                `• ${treasury.name} — ${accountLabel("cash", "1001")}: ${money(Number(cashLines[treasury.id]) || 0)}\n`,
             )
             .join("")
-        + `• ${t("openingBalances.suppliers")} — ${accountLabel("2001")}: ${money(numbers.suppliers)}\n`
-        + `• ${t("openingBalances.equity")} — ${accountLabel("3900")}: ${money(Math.abs(difference))} ${equitySide}\n`
-        + `• ${t("openingBalances.affectedAccounts")}: ${t("openingBalances.affectedAccountsValue")}\n`
+        + (Math.abs(numbers.suppliers) > 0.005
+            ? `• ${t("openingBalances.suppliers")} — ${accountLabel("payable", "2001")}: ${money(numbers.suppliers)}\n`
+            : "")
+        + (Math.abs(difference) > 0.005
+            ? `• ${t("openingBalances.equity")} — ${accountLabel("equity", "3900")}: ${money(Math.abs(difference))} ${equitySide}\n`
+            : "")
         + `${t("openingBalances.confirmDate")}: ${date}`
         + (state.existingEntries > 0
           ? `\n\n⚠️ ${t("openingBalances.existingEntriesWarning").replace("{count}", String(state.existingEntries)).replace("{amount}", money(Math.abs(debit - numbers.suppliers)))}`

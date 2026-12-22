@@ -2,7 +2,7 @@ import { parseMinStock } from "@/lib/stock-level";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auditTransaction } from "@/lib/audit";
+import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
 import {
   duplicateProductMessage,
   findProductWithSameName,
@@ -249,10 +249,31 @@ async function DELETE__raw(
     if (usage.live > 0) {
       // Soft-disable instead: history must stay intact for reports. Archived
       // rows are excluded from the name-uniqueness rule, so the name is free.
-      await prisma.product.update({ where: { id }, data: { isActive: false } });
+      // The refusal is written to the change log: a delete that quietly turned
+      // into something else is how «ضغطت حذف ومفيش أي رسالة» happened.
+      claimAudit("Product");
+      await auditTransaction(async (tx) => {
+        await tx.product.update({ where: { id }, data: { isActive: false } });
+        await recordAudit(tx, {
+          entity: "Product",
+          entityId: id,
+          action: "DELETE_REFUSED",
+          before: existing,
+          after: {
+            ...existing,
+            isActive: false,
+            refusalReason: archivedBecauseUsedMessage("المنتج", usage),
+            usage: usage.details,
+          },
+        });
+      });
+      const linked = usage.details
+        .filter((detail) => detail.count > 0)
+        .map((detail) => `${detail.label}: ${detail.count}`)
+        .join("، ");
       return NextResponse.json(
         {
-          message: archivedBecauseUsedMessage("المنتج", usage),
+          message: `الصنف «${existing.name}» مش بيتحذف لأن عليه حركة مسجلة${linked ? ` (${linked})` : ""} — اتحفظ كمؤرشف بدل الحذف: مش هيظهر في قوائم البيع والشراء، وبياناته التاريخية باقية في الكشوف والسجل. لو محتاج ترجّعه فعّله من «تعديل» (نشط = نعم).`,
           archived: true,
           code: "PRODUCT_ARCHIVED",
           usage: usage.details,

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { parseCsvRecords, validateRecords, type ImportError } from "@/lib/import-schemas";
 import { normalizeProductName } from "@/lib/product-uniqueness";
+import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 
 export interface ProductImportResult {
   created: number;
@@ -165,7 +166,7 @@ export async function importProductsCsv(
       // same-named product belonging to some other company.
       const inserted = await tx.product.findMany({
         where: { companyId: { in: companyIds }, name: { in: rows.map((r) => r.name) } },
-        select: { id: true, name: true, companyId: true },
+        select: { id: true, name: true, companyId: true, purchasePrice: true },
       });
 
       const stockByKey = new Map(
@@ -196,6 +197,55 @@ export async function importProductsCsv(
 
       if (movements.length > 0) {
         await tx.warehouseInventory.createMany({ data: movements, skipDuplicates: true });
+        // The quantity in the file is stock the company owns, so it gets the
+        // same two things a typed opening quantity gets: a movement on the
+        // item's card and its value on 1200. Without the entry the shelves and
+        // the inventory account disagreed from the first import.
+        const priceById = new Map(inserted.map((product) => [product.id, Number(product.purchasePrice ?? 0)]));
+        const companyById = new Map(inserted.map((product) => [product.id, product.companyId]));
+        const valued = movements.filter((row) => Number(row.quantity) > 0);
+        if (valued.length > 0) {
+          await tx.stockMovement.createMany({
+            data: valued.map((row) => ({
+              warehouseId: row.warehouseId,
+              productId: row.productId,
+              quantity: row.quantity,
+              movementType: "OPENING_IN" as const,
+              notes: "رصيد افتتاحي — استيراد أصناف",
+            })),
+          });
+          const valueByCompany = new Map<string, number>();
+          for (const row of valued) {
+            const companyId = companyById.get(row.productId);
+            if (!companyId) continue;
+            const value = Math.round((priceById.get(row.productId) ?? 0) * Number(row.quantity) * 100) / 100;
+            if (value <= 0) continue;
+            valueByCompany.set(companyId, (valueByCompany.get(companyId) ?? 0) + value);
+          }
+          for (const [companyId, value] of valueByCompany) {
+            const total = Math.round(value * 100) / 100;
+            if (total <= 0) continue;
+            const inventoryId = await resolveAccountId(tx, companyId, "INVENTORY");
+            let openingAccount = await tx.account.findFirst({ where: { companyId, code: "3900" }, select: { id: true } });
+            if (!openingAccount) {
+              openingAccount = await tx.account.create({
+                data: { companyId, code: "3900", name: "أرصدة افتتاحية", accountType: "EQUITY", isActive: true },
+                select: { id: true },
+              });
+            }
+            await postJournalEntry(tx, {
+              companyId,
+              date: new Date(),
+              description: `أرصدة افتتاحية — استيراد أصناف (${valued.length} صنف بكمية)`,
+              referenceType: "PRODUCT_OPENING_STOCK",
+              referenceId: `import-${Date.now()}`,
+              lines: [
+                { accountId: inventoryId, debit: total, credit: 0 },
+                { accountId: openingAccount.id, debit: 0, credit: total },
+              ],
+            });
+          }
+        }
       }
 
       return summary([], rows.length);

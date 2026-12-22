@@ -6,8 +6,12 @@ import { auditTransaction } from "@/lib/audit";
 import { duplicateProductMessage, findProductWithSameName } from "@/lib/product-uniqueness";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 
 const PRODUCT_TYPES = ["MACHINE", "SPARE_PART"];
+
+/** A row that cannot be created without losing money somewhere. */
+class ProductOpeningError extends Error {}
 const PRICE_FIELDS = ["purchasePrice", "wholesalePrice", "retailPrice"] as const;
 const PRICE_TIER_KEYS = ["legacyCustomer", "newCustomer", "jumlaMachines", "jumlaParts", "sectori", "engineer"] as const;
 
@@ -201,9 +205,41 @@ async function POST__raw(request: Request) {
               warehouseId: targetWarehouse.id,
               productId: created.id,
               quantity: quantityValue,
-              movementType: "PURCHASE_IN",
-              notes: "إدخال أولي من صفحة المنتجات",
+              movementType: "OPENING_IN",
+              notes: "رصيد افتتاحي من صفحة المنتجات",
             },
+          });
+
+          // The shelf and the books move together: an opening quantity is stock
+          // the company owns, so it posts Dr 1200 inventory / Cr 3900 opening
+          // balances at the purchase price. Before this the item showed on the
+          // shelves while 1200 never heard about it, and every count disagreed
+          // with the ledger.
+          const unitCost = Number(created.purchasePrice ?? 0);
+          const value = Math.round(unitCost * quantityValue * 100) / 100;
+          if (value <= 0) {
+            throw new ProductOpeningError(
+              "الكمية الابتدائية محتاجة سعر شراء أكبر من صفر عشان تترحّل بقيمتها على حساب المخزون (1200). اكتب سعر الشراء، أو سجّل الكمية من شاشة الأرصدة الافتتاحية بعد ما تحدد السعر.",
+            );
+          }
+          const inventoryId = await resolveAccountId(tx, companyId, "INVENTORY");
+          let openingAccount = await tx.account.findFirst({ where: { companyId, code: "3900" }, select: { id: true } });
+          if (!openingAccount) {
+            openingAccount = await tx.account.create({
+              data: { companyId, code: "3900", name: "أرصدة افتتاحية", accountType: "EQUITY", isActive: true },
+              select: { id: true },
+            });
+          }
+          await postJournalEntry(tx, {
+            companyId,
+            date: new Date(),
+            description: `رصيد افتتاحي صنف: ${created.name} — ${quantityValue} × ${unitCost}`,
+            referenceType: "PRODUCT_OPENING_STOCK",
+            referenceId: created.id,
+            lines: [
+              { accountId: inventoryId, debit: value, credit: 0 },
+              { accountId: openingAccount.id, debit: 0, credit: value },
+            ],
           });
         }
       }
@@ -213,6 +249,9 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(product, { status: 201 });
   } catch (error) {
+    if (error instanceof ProductOpeningError) {
+      return NextResponse.json({ error: error.message, code: "OPENING_STOCK_PRICE_REQUIRED" }, { status: 400 });
+    }
     if (error instanceof Error && error.message === "INVALID_QUANTITY") {
       return NextResponse.json({ error: "الكمية يجب أن تكون عددًا صحيحًا غير سالب", code: "INVALID_QUANTITY" }, { status: 400 });
     }

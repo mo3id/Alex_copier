@@ -144,6 +144,14 @@ export function buildSupplierStatement(
   /** The language of the labels this builds: the figures and the names are the
    *  same in both, only the words around them change. */
   locale: string = "ar",
+  /**
+   * The supplier's opening balance from his ledger row, in the statement's own
+   * sign: positive means the company owes him. The opening-balances screen
+   * posts it to 2001 and to SupplierLedger, and nothing else writes that row,
+   * so without it the statement, the list and the balances page all read zero
+   * for a supplier the books already carry a payable for.
+   */
+  openingBalance: number = 0,
 ): SupplierStatement {
   const isEn = locale === "en";
   const jumlaLedger = supplierName ? getJumlaSupplierLedger(supplierName) : null;
@@ -275,7 +283,23 @@ export function buildSupplierStatement(
   const totalPayments = payments.reduce((s, p) => s + (p.amount || 0), 0);
 
   // Build chronologically to compute running balance
+  const opening = Math.round(Number(openingBalance || 0) * 100) / 100;
   const rawList = [
+    ...(Math.abs(opening) < 0.005
+      ? []
+      : [{
+          kind: "OPENING" as const,
+          id: "opening-balance",
+          // No document date: it is what the books opened with, so it sorts
+          // first and prints an empty date cell instead of an invented one.
+          date: "",
+          docNumber: "—",
+          docType: "رصيد افتتاحي موردين",
+          label: isEn ? "Opening balance" : "رصيد افتتاحي",
+          debit: opening < 0 ? Math.abs(opening) : 0,
+          credit: opening > 0 ? opening : 0,
+          status: "POSTED",
+        }]),
     ...orders.map((o) => {
       const pm = (o.paymentMethod || "").toUpperCase();
       const paid = Number(o.paidAmount ?? (pm === "CASH" ? o.total : 0));
@@ -326,7 +350,11 @@ export function buildSupplierStatement(
         status: "COMPLETED",
       };
     }),
-  ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  ].sort(
+    (a, b) =>
+      (a.date ? new Date(a.date).getTime() : -Infinity) -
+      (b.date ? new Date(b.date).getTime() : -Infinity),
+  );
 
   let currentRun = 0;
   const entries: SupplierStatementEntry[] = rawList.map((item) => {
@@ -352,7 +380,7 @@ export function buildSupplierStatement(
     totalPurchases,
     totalPaid: totalPayments,
     returnsTotal,
-    balance: totalPurchases - totalPayments,
+    balance: totalPurchases - totalPayments + opening,
     lastOrderDate: orders.length ? orders[0].orderDate || orders[0].createdAt : null,
     lastPaymentDate: lastPayment ? new Date(lastPayment.paymentDate).toISOString().slice(0, 10) : null,
     lastPaymentAmount: lastPayment ? lastPayment.amount : 0,
@@ -373,10 +401,12 @@ export function buildSupplierBalances(
   supplierIds: string[],
   allOrders: PurchaseOrderLite[],
   allReturns: PurchaseReturnLite[],
+  /** Each supplier's opening balance (positive = the company owes him). */
+  openingBySupplier: Map<string, number> = new Map(),
 ): Map<string, SupplierBalanceRow> {
   const map = new Map<string, SupplierBalanceRow>();
   for (const id of supplierIds) {
-    const st = buildSupplierStatement(id, allOrders, allReturns);
+    const st = buildSupplierStatement(id, allOrders, allReturns, undefined, [], "ar", openingBySupplier.get(id) ?? 0);
     map.set(id, {
       supplierId: id,
       ordersCount: st.ordersCount,

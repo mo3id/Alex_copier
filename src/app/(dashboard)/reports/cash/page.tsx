@@ -6,7 +6,6 @@ import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
-import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { moneyFormatter } from "@/components/reports/format";
@@ -160,7 +159,6 @@ export default function CashPositionPage() {
         <div className="flex items-center gap-2">
           <TablePrintButton page="reports" title={t("reports.title")} filename="cash-report" getRows={getExportRows} />
           <ExportButton filename="live-cash-position" getExport={getExportRows} columnTypes={["text", "number"]} disabled={loading} />
-          <ReportPrintButton title={t("reports.liveCashPosition")} filename="live-cash-position" getRows={getExport} getExportRows={getExportRows} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

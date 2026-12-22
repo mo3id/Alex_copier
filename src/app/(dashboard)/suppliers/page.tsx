@@ -8,7 +8,6 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
-import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import { buildExportPayload } from "@/lib/entity-columns";
 import { Eye, FileText, Pencil, Plus, Trash2, Upload, Save, Wallet, Truck, Users, Building2, Printer, Package } from "lucide-react";
 import ImportDialog from "@/components/ImportDialog";
@@ -52,6 +51,8 @@ interface Supplier {
   createdAt: string;
   company?: Company;
   balance?: number;
+  /** Opening balance from the supplier's ledger row: the books' 2001 for him. */
+  openingBalance?: number;
   totalPurchases?: number;
   totalPayments?: number;
   returnsTotal?: number;
@@ -316,7 +317,10 @@ export default function SuppliersPage() {
       setForm(emptyForm);
       setEditingId(null);
       setShowForm(false);
-      refresh();
+      // A save must land on screen now, not behind the freshness window the
+      // passive refreshes use: the list kept saying «الموردون (1)» until the
+      // page was reloaded.
+      refresh({ force: true });
       notifyDataChanged(["suppliers", "purchases"]);
       toastSuccess(t("common.savedSuccessfully"));
     } finally {
@@ -343,7 +347,7 @@ export default function SuppliersPage() {
       return;
     }
     setSelected(null);
-    refresh();
+    refresh({ force: true });
     notifyDataChanged(["suppliers", "purchases"]);
     // A supplier that still carries live records is archived, not deleted, and
     // the server says why: show that instead of a plain "deleted" toast.
@@ -446,7 +450,7 @@ export default function SuppliersPage() {
         wide
       >
         {selected && (() => {
-          const st = buildSupplierStatement(selected.id, orders, returns, selected.name, payments, locale);
+          const st = buildSupplierStatement(selected.id, orders, returns, selected.name, payments, locale, Number(selected.openingBalance ?? 0));
           const invList = getJumlaSupplierInvoices(selected.name);
           const dateFmt = (v: string) => {
             try {
@@ -753,7 +757,6 @@ export default function SuppliersPage() {
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
           <TablePrintButton page="suppliers" title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} />
           <ExportButton filename="suppliers" getExport={exportSuppliers} disabled={total === 0} />
-          <ReportPrintButton title={t("suppliers.title")} filename="suppliers" getRows={exportSuppliers} disabled={total === 0} />
           <button
             onClick={() => setShowImport(true)}
             className="border border-blue-600 text-blue-700 hover:bg-blue-50 px-3 py-2 rounded-lg text-sm font-medium"
@@ -861,7 +864,7 @@ export default function SuppliersPage() {
         onClose={() => setShowImport(false)}
         entity="suppliers"
         title={`${t("common.import")} — ${t("suppliers.title")}`}
-        onImported={refresh}
+        onImported={() => refresh({ force: true })}
       />
 
       {statementId && (() => {
@@ -876,6 +879,7 @@ export default function SuppliersPage() {
             orders={orders}
             returns={returns}
             payments={payments}
+            openingBalance={Number(s.openingBalance ?? 0)}
             onRecordPayment={(id) => {
               const target = suppliers.find((x) => x.id === id);
               if (target) openPaymentModal(target);

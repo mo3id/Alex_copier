@@ -182,7 +182,7 @@ export async function getTreasuryPartyBalance(params: {
     });
     if (!supplier || supplier.companyId !== companyId) return null;
 
-    const [orders, returns, payments, treasuryTxs] = await Promise.all([
+    const [orders, returns, supplierLedgers, payments, treasuryTxs] = await Promise.all([
       prisma.purchaseOrder.findMany({
         where: { supplierId: partyId },
         select: {
@@ -208,6 +208,12 @@ export async function getTreasuryPartyBalance(params: {
           status: true,
           createdAt: true,
         },
+      }),
+      // What the books carry for him before his first invoice: the voucher
+      // screen must suggest the same balance the statement shows.
+      prisma.supplierLedger.findMany({
+        where: { supplierId: partyId },
+        select: { balance: true },
       }),
       prisma.supplierPayment.findMany({
         where: { supplierId: partyId },
@@ -268,6 +274,8 @@ export async function getTreasuryPartyBalance(params: {
       })),
       supplier.name,
       [...payments, ...treasuryReceipts],
+      "ar",
+      -supplierLedgers.reduce((sum, row) => sum + Number(row.balance || 0), 0),
     );
 
     const balance = round2(statement.balance);

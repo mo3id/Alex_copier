@@ -24,6 +24,9 @@ interface ImportResponse {
   ready?: number;
   rejected?: number;
   preview?: boolean;
+  /** Rows that carry an opening balance, and what they add up to. */
+  withOpeningBalance?: number;
+  openingTotal?: number;
   error?: string;
 }
 
@@ -230,6 +233,27 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                 <div className="font-bold text-red-800">{result.rejected ?? 0}</div>
               </div>
             </div>
+
+            {typeof result.withOpeningBalance === "number" && (
+              <div
+                className={`rounded-lg border p-3 text-sm ${
+                  (result.withOpeningBalance ?? 0) > 0
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
+                {locale === "ar"
+                  ? `${result.total ?? 0} صف · منهم ${result.withOpeningBalance ?? 0} برصيد افتتاحي · إجمالي ${(result.openingTotal ?? 0).toLocaleString("en-US")} ج.م.`
+                  : `${result.total ?? 0} rows · ${result.withOpeningBalance ?? 0} with an opening balance · total ${(result.openingTotal ?? 0).toLocaleString("en-US")} EGP.`}
+                {(result.withOpeningBalance ?? 0) === 0 && (
+                  <span className="block mt-1 text-xs">
+                    {locale === "ar"
+                      ? "الملف مفيهوش أي رصيد افتتاحي — الصفوف هتتضاف بأرصدة صفر، وتقدر تسجل الأرصدة من شاشة الأرصدة الافتتاحية."
+                      : "The file carries no opening balance: the rows land with zero balances, and you can post them from the opening-balances screen."}
+                  </span>
+                )}
+              </div>
+            )}
 
             {result.created > 0 && (result.errors?.length ?? 0) === 0 && (
               <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg p-3 text-sm">

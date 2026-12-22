@@ -18,6 +18,8 @@ export interface ImportColumn {
   labelEn: string;
   aliases: string[];
   required?: boolean;
+  /** Balances may be negative: a customer in credit, a supplier we advanced. */
+  allowNegative?: boolean;
   type: FieldType;
   enumMap?: Record<string, string>;
   sample: string;
@@ -252,7 +254,7 @@ export function validateRecords(
           break;
         case "number": {
           const n = parseNumberValue(raw);
-          if (n === null || n < 0) {
+          if (n === null || (n < 0 && !column.allowNegative)) {
             fail(column.key, `${column.labelAr}: قيمة رقمية غير صالحة (${raw})`);
           } else {
             data[column.key] = n;

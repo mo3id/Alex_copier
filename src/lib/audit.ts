@@ -44,7 +44,11 @@ type AuditTx = Prisma.TransactionClient;
 export interface AuditEntry {
   entity: string;
   entityId?: string | null;
-  action: "CREATE" | "UPDATE" | "DELETE";
+  /**
+   * DELETE_REFUSED is the delete that did not happen: the row carries history,
+   * so the log has to say the attempt was made and why it was stopped.
+   */
+  action: "CREATE" | "UPDATE" | "DELETE" | "DELETE_REFUSED";
   before?: unknown;
   after?: unknown;
   /** The company the change belongs to, when the row itself does not carry one. */

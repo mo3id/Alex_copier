@@ -28,6 +28,8 @@ interface Props {
   orders: PurchaseOrderLite[];
   returns: PurchaseReturnLite[];
   payments?: SupplierPaymentLite[];
+  /** The supplier's opening balance from his ledger row (positive = we owe him). */
+  openingBalance?: number;
   onRecordPayment?: (supplierId: string) => void;
   onEditPayment?: (payment: SupplierPaymentLite) => void;
   onDeletePayment?: (payment: SupplierPaymentLite) => void;
@@ -43,6 +45,7 @@ export default function SupplierStatementModal({
   orders,
   returns,
   payments,
+  openingBalance,
   onRecordPayment,
   onEditPayment,
   onDeletePayment,
@@ -53,7 +56,7 @@ export default function SupplierStatementModal({
 
   if (!open) return null;
 
-  const statement = buildSupplierStatement(supplierId, orders, returns, supplierName, payments);
+  const statement = buildSupplierStatement(supplierId, orders, returns, supplierName, payments, locale, Number(openingBalance ?? 0));
   const invoiceDetails = getJumlaSupplierInvoices(supplierName);
   const paymentById = new Map((statement.payments || []).map((p) => [p.id, p]));
   const showActions = Boolean(onEditPayment || onDeletePayment);

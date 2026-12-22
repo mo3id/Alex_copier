@@ -4,7 +4,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Printer, FileText } from "lucide-react";
+import { ArrowRight, FileText } from "lucide-react";
 import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -286,13 +286,6 @@ export default function CustomerBalancesPage() {
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <TablePrintButton page="customers" title={"أرصدة العملاء"} filename="customer-balances" getRows={getExport} />
             <ExportButton filename="customer-balances" getExport={getExport} columnTypes={["text", "text", "text", "number", "number", "date", "number"]} disabled={filtered.length === 0} />
-            <button
-              onClick={() => window.print()}
-              title={t("customers.printScopeHint")}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
-            >
-              <Printer size={16} />{t("common.print")}
-            </button>
           </div>
         </div>
 

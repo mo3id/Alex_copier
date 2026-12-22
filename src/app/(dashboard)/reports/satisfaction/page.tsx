@@ -6,7 +6,6 @@ import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
-import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { numberFormatter } from "@/components/reports/format";
@@ -94,7 +93,6 @@ export default function CustomerSatisfactionPage() {
         <div className="flex items-center gap-2">
           <TablePrintButton page="reports" title={t("reports.title")} filename="satisfaction" getRows={getExport} />
           <ExportButton filename="customer-satisfaction" getExport={getExport} disabled={loading} />
-          <ReportPrintButton title={t("reports.customerSatisfaction")} filename="customer-satisfaction" getRows={getExport} disabled={loading} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

@@ -9,7 +9,6 @@ import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
-import ReportPrintButton from "@/components/reports/ReportPrintButton";
 import { buildExportPayload } from "@/lib/entity-columns";
 import { duplicateProductMessage } from "@/lib/product-name";
 import ImportDialog from "@/components/ImportDialog";
@@ -336,6 +335,9 @@ export default function ProductsPage() {
       toastError(apiErrorMessage(data, t));
       return;
     }
+    // The list reads every product, archived ones included, so the row has to
+    // be re-read or an archived item still looks like it survived the delete.
+    refresh({ force: true });
     notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
     // The server's sentence carries the exact list of what still references it.
     toastSuccess(data?.archived ? (data?.message || t("products.archivedNotice")) : t("common.deletedSuccessfully"));
@@ -561,7 +563,7 @@ export default function ProductsPage() {
           <FilterSelect value={activeFilter} onChange={(v) => { setActiveFilter(v); setPage(1); }} options={[{ value: "true", label: t("common.active") }, { value: "false", label: t("common.inactive") }]} allLabel={`${t("common.status")} — ${t("common.all")}`} className="md:w-36" />
           {hasActiveFilters && (<button onClick={() => { setSearch(""); setTypeFilter(""); setCompanyFilter(""); setActiveFilter(""); }} className="text-sm text-slate-500 underline transition hover:text-slate-700">{t("common.resetFilters")}</button>)}
           <TablePrintButton page="products" title={t("products.title")} filename="products" getRows={exportPayload} />
-          <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="products" getExport={exportPayload} disabled={filtered.length === 0} /><ReportPrintButton title={t("products.title")} filename="products" getRows={exportPayload} disabled={filtered.length === 0} />
+          <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0"><RefreshButton onRefresh={refresh} refreshing={refreshing} /><ExportButton filename="products" getExport={exportPayload} disabled={filtered.length === 0} />
             <button onClick={() => setShowImport(true)} className="inline-flex items-center gap-1.5 border border-gray-300 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 transition hover:bg-gray-50">
               <Upload size={14} />{t("common.import")}
             </button>

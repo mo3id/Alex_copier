@@ -4,7 +4,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Printer, FileText, Wallet, Building2 } from "lucide-react";
+import { ArrowRight, FileText, Wallet, Building2 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -31,6 +31,7 @@ interface Supplier {
   companyId: string;
   company?: { id: string; name: string } | null;
   balance?: number;
+  openingBalance?: number;
   totalPurchases?: number;
   totalPayments?: number;
   returnsTotal?: number;
@@ -244,12 +245,6 @@ export default function SupplierBalancesPage() {
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />
             <TablePrintButton page="suppliers" title={"أرصدة الموردين"} filename="supplier-balances" getRows={getExport} />
             <ExportButton filename="supplier-balances" getExport={getExport} columnTypes={["text", "text", "text", "number", "number", "number", "number", "date"]} disabled={filtered.length === 0} />
-            <button
-              onClick={() => window.print()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"
-            >
-              <Printer size={16} />{t("common.print")}
-            </button>
           </div>
         </div>
 
@@ -488,6 +483,7 @@ export default function SupplierBalancesPage() {
           orders={orders}
           returns={returns}
           payments={payments}
+          openingBalance={Number(statementSupplier.openingBalance ?? 0)}
           onRecordPayment={canRecordPayment ? (id) => {
             const s = suppliers.find((x) => x.id === id);
             if (s) openPaymentModal(s);
