@@ -183,7 +183,7 @@ export default function CustomersPage() {
   const [editingPayment, setEditingPayment] = useState<CustomerPayment | null>(null);
   const [savingPayment, setSavingPayment] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   // The list is filtered, counted and paged on the server; a customer's ledgers
   // and payments load from /api/customers/[id] when one is opened.
@@ -896,8 +896,14 @@ export default function CustomersPage() {
             <input id="customer-taxNumber" name="taxNumber" type="text" value={form.taxNumber} onChange={(e) => setField("taxNumber", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="customer-creditLimit" className="block text-sm font-medium text-slate-700">{t("customers.creditLimit")}</label>
+            <label htmlFor="customer-creditLimit" className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              {t("customers.creditLimit")}
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500">
+                {t("customers.creditLimitDisplayOnly")}
+              </span>
+            </label>
             <input id="customer-creditLimit" name="creditLimit" type="number" value={form.creditLimit} onChange={(e) => setField("creditLimit", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <p className="text-[11px] leading-5 text-gray-500">{t("customers.creditLimitHint")}</p>
           </div>
           <div className="space-y-1.5">
             <label htmlFor="customer-paymentTerms" className="block text-sm font-medium text-slate-700">{t("customers.paymentTerms")}</label>
@@ -957,7 +963,7 @@ export default function CustomersPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.governorate")}</span><span className="mt-1 block font-medium text-slate-800">{selected.governorate || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.taxNumber")}</span><span className="mt-1 block font-medium text-slate-800" dir="ltr">{selected.taxNumber || "—"}</span></div>
               {canViewDebts && (
-                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")}</span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.creditLimit)}</span></div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.creditLimit")} <span className="text-[10px] text-gray-400">({t("customers.creditLimitDisplayOnly")})</span></span><span className="mt-1 block font-medium text-slate-800">{formatNumberAr(selected.creditLimit)}</span></div>
               )}
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.paymentTerms")}</span><span className="mt-1 block font-medium text-slate-800">{selected.paymentTerms || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("customers.type")}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-semibold ${TYPE_BADGES[selected.customerType] || ""}`}>{TYPE_LABELS(t)[selected.customerType] || selected.customerType}</span></div>

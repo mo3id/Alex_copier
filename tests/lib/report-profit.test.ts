@@ -32,6 +32,39 @@ describe("computeGrossProfit", () => {
     expect(r.grossProfit).toBe(550);
   });
 
+  it("keeps the ledger cost when 5001 is zero and the company keeps inventory", () => {
+    // A month of purchases with no sales: 5001 is zero, and the old "> 0" test
+    // fell back to the purchases total and reported a 1,000 loss for goods that
+    // are still on the shelf.
+    const r = computeGrossProfit({
+      salesRevenueNet: 0,
+      cogsFromLedger: 0,
+      totalPurchases: 1000,
+      purchaseShippingCost: 0,
+      salesReturns: 0,
+      ledgerCogsAvailable: true,
+    });
+    expect(r.costOfGoodsSold).toBe(0);
+    expect(r.grossProfit).toBe(0);
+    expect(r.cogsSource).toBe("ledger");
+  });
+
+  it("keeps a negative ledger cost instead of replacing it with purchases", () => {
+    // A reversed sale leaves 5001 negative. The report used to hide the cost
+    // entirely and show revenue as profit.
+    const r = computeGrossProfit({
+      salesRevenueNet: 1000,
+      cogsFromLedger: -100,
+      totalPurchases: 0,
+      purchaseShippingCost: 0,
+      salesReturns: 0,
+      ledgerCogsAvailable: true,
+    });
+    expect(r.costOfGoodsSold).toBe(-100);
+    expect(r.grossProfit).toBe(1100);
+    expect(r.cogsSource).toBe("ledger");
+  });
+
   it("rounds to two decimals", () => {
     const r = computeGrossProfit({
       salesRevenueNet: 100.005,

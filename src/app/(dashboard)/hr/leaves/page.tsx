@@ -60,7 +60,7 @@ export default function LeavesPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState<LeaveRequest | null>(null);

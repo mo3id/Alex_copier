@@ -1524,7 +1524,7 @@ export async function reverseTreasuryTransaction(
       reversalReferenceType: "WORKSHOP_HANDOVER_REVERSAL",
     })) || closedOut;
   }
-  // The reversal voucher posts its mirror entry only when the original's entry
+  // The reversal voucher posts a mirror entry only when the original's entry
   // is still in the ledger. Posting both is what made a 500 payment come back as
   // 1,000 of cash; posting neither is what left the books 500 below the treasury
   // when a supplier-payment voucher raised straight from the treasury screen was
@@ -1541,10 +1541,24 @@ export async function reverseTreasuryTransaction(
       ],
     },
   });
+  // A collection against a cash invoice has no entry of its own: the cash was
+  // booked inside the invoice's entry, so there is nothing keyed to this voucher
+  // for the close-outs above to find. Reading "no entry" as "already closed"
+  // skipped the mirror and left the books holding cash the treasury had already
+  // paid back — a 150 collection reversed took the treasury to 250 while the
+  // ledger stayed at 100.
+  //
+  // The exception is deliberately narrow: it is the customer receipt with no
+  // customer payment behind it, which is exactly the cash invoice's collection.
+  // Applying it to every voucher reversed purchase and expense vouchers that
+  // never posted an entry either, and posted mirrors for money that was never
+  // booked.
+  const cashInvoiceCollection =
+    original.voucherType === "RECEIPT" && original.partyType === "CUSTOMER" && !collectionPaymentId;
   // The reversal voucher posts a mirror entry only when nothing else has
   // cancelled the original: a close-out above already posted that mirror, and
   // posting a second one doubled the expense when this was first written.
-  const ownEntryRemoved = remainingOwnEntry === 0 || closedOut;
+  const ownEntryRemoved = closedOut || (remainingOwnEntry === 0 && !cashInvoiceCollection);
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
       where: {

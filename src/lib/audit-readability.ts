@@ -287,6 +287,26 @@ export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
   ANNUAL: { ar: "سنوية", en: "Annual" },
   SICK: { ar: "مرضية", en: "Sick" },
   UNPAID_LEAVE: { ar: "بدون أجر", en: "Unpaid leave" },
+  // Order and document states. «من مسودة إلى CONFIRMED» was the log's own
+  // words reaching an Arabic screen, which tells an accountant nothing.
+  CONFIRMED: { ar: "مؤكد", en: "Confirmed" },
+  RECEIVED: { ar: "مستلم", en: "Received" },
+  POSTED: { ar: "مُرحّل", en: "Posted" },
+  UNPOSTED: { ar: "غير مُرحّل", en: "Not posted" },
+  REVERSED: { ar: "معكوس", en: "Reversed" },
+  ARCHIVED: { ar: "مؤرشف", en: "Archived" },
+  DEDUCTING: { ar: "جاري الخصم", en: "Deducting" },
+  IN_PROGRESS: { ar: "جاري التنفيذ", en: "In progress" },
+  NEW: { ar: "جديد", en: "New" },
+  ASSIGNED: { ar: "مُسند", en: "Assigned" },
+  VISITED: { ar: "تمت الزيارة", en: "Visited" },
+  RESOLVED: { ar: "تم الحل", en: "Resolved" },
+  NOT_RESOLVED: { ar: "لم يُحل", en: "Not resolved" },
+  REASSIGNED: { ar: "أُعيد إسناده", en: "Reassigned" },
+  CLOSED: { ar: "مغلق", en: "Closed" },
+  EXPIRED: { ar: "منتهي", en: "Expired" },
+  RENEWED: { ar: "متجدد", en: "Renewed" },
+  SUSPENDED: { ar: "موقوف مؤقتًا", en: "Suspended" },
 };
 
 /**
@@ -353,6 +373,51 @@ function formatNumber(value: number, locale: string): string {
   return new Intl.NumberFormat(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { maximumFractionDigits: 2 }).format(value);
 }
 
+/**
+ * A document's lines, said the way a person reads them.
+ *
+ * The stored value is an array of rows (`productId`, `quantity`, `unitPrice`),
+ * and the generic object renderer turned that into «id: سجل داخلي · product:
+ * id: … sku: T2112-1 · brand: فاضي» — an internal dump in the middle of an
+ * Arabic sentence. The reader needs «الصنف T2112-1 · الكمية 5 · سعر الوحدة 200».
+ */
+function describeDocumentLine(
+  item: Record<string, unknown>,
+  locale: string,
+): string | null {
+  const product = item.product as Record<string, unknown> | undefined;
+  const name =
+    (typeof product?.name === "string" && product.name) ||
+    (typeof product?.nameAr === "string" && product.nameAr) ||
+    (typeof product?.sku === "string" && product.sku) ||
+    (typeof item.productName === "string" && item.productName) ||
+    null;
+  const quantity = Number(item.quantity ?? item.qty ?? Number.NaN);
+  const price = Number(item.unitPrice ?? item.price ?? Number.NaN);
+  const parts: string[] = [];
+  if (name) parts.push(locale === "ar" ? `الصنف ${name}` : `Item ${name}`);
+  if (!Number.isNaN(quantity)) {
+    parts.push(locale === "ar" ? `الكمية ${formatNumber(quantity, locale)}` : `Qty ${formatNumber(quantity, locale)}`);
+  }
+  if (!Number.isNaN(price)) {
+    parts.push(
+      locale === "ar"
+        ? `سعر الوحدة ${formatNumber(price, locale)} ج.م.`
+        : `Unit price ${formatNumber(price, locale)} EGP`,
+    );
+  }
+  return parts.length ? parts.join(" · ") : null;
+}
+
+function formatDocumentLines(value: unknown, locale: string): string | null {
+  const items = Array.isArray(value) ? value : [value];
+  const lines = items
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    .map((item) => describeDocumentLine(item, locale))
+    .filter((line): line is string => Boolean(line));
+  return lines.length ? lines.join(" — ") : null;
+}
+
 export function formatAuditValue(
   field: string,
   value: unknown,
@@ -382,8 +447,14 @@ export function formatAuditValue(
     const text = formatNumber(value, locale);
     return MONEY_FIELDS.has(field) ? `${text} ${locale === "ar" ? "ج.م." : "EGP"}` : text;
   }
-  if (Array.isArray(value)) return value.length ? value.map((item) => formatAuditValue(field, item, options)).join("، ") : empty;
+  if (Array.isArray(value)) {
+    const lines = formatDocumentLines(value, locale);
+    if (lines) return lines;
+    return value.length ? value.map((item) => formatAuditValue(field, item, options)).join("، ") : empty;
+  }
   if (typeof value === "object") {
+    const line = formatDocumentLines(value, locale);
+    if (line) return line;
     const entries = Object.entries(value as Record<string, unknown>);
     if (entries.length === 0) return empty;
     return entries

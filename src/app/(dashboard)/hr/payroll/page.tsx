@@ -277,7 +277,7 @@ export default function ComprehensivePayrollPage() {
   const [runs, setRuns] = useState<PayrollRun[]>([]);
   const [loadingRuns, setLoadingRuns] = useState(true);
   const [runsPage, setRunsPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const [selectedRunDetails, setSelectedRunDetails] = useState<PayrollRunDetail | null>(null);
   const [printCompanyId, setPrintCompanyId] = useState<string>("__current__");

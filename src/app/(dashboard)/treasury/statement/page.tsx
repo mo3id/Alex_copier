@@ -97,7 +97,7 @@ export default function TreasuryStatementPage() {
   // The statement can run to hundreds of lines; the table pages at 10 like
   // every other table, while print and export still take the whole period.
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
   const [preset, setPreset] = useState<Preset>("thisMonth");
   const [customFrom, setCustomFrom] = useState(cairoToday());
   const [customTo, setCustomTo] = useState(cairoToday());

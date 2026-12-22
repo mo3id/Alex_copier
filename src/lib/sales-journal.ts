@@ -7,6 +7,26 @@ import { saleJournalSplit } from "@/lib/sales-journal-split";
 type JournalLine = { accountId: string; debit?: number; credit?: number };
 
 /**
+ * Every entry a sales invoice can leave in the ledger.
+ *
+ * The standing entry and the reversals posted for it are one family: a rebuild
+ * or a delete has to read the net of the whole family, never each standing
+ * entry on its own. Reversing per entry is what made a second edit and a delete
+ * reverse the same original twice (a 150 invoice left 600 of revenue behind).
+ * The purchase invoice already works this way — see `purchase-journal.ts`.
+ */
+export const SALES_JE_REF = "SALES_ORDER";
+export const SALES_JE_LEGACY_REF = "SalesOrder";
+export const SALES_JE_EDIT_REVERSAL = "SALES_ORDER_EDIT_REVERSAL";
+export const SALES_JE_REVERSAL = "SALES_ORDER_REVERSAL";
+export const SALES_JE_FAMILY = [
+  SALES_JE_REF,
+  SALES_JE_LEGACY_REF,
+  SALES_JE_EDIT_REVERSAL,
+  SALES_JE_REVERSAL,
+];
+
+/**
  * The ledger entry for one sale invoice: the money that actually arrived, the
  * goods taken in trade, what is still owed, revenue, output VAT and the cost of
  * what left the warehouse.

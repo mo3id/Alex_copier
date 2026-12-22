@@ -116,7 +116,7 @@ export default function ProductsPage() {
   const [error, setError] = useState("");
   const [viewProduct, setViewProduct] = useState<Product | null>(null);
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const fetchData = async () => {
     try {

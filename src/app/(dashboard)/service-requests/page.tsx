@@ -134,7 +134,7 @@ export default function ServiceRequestsPage() {
     priority: "NORMAL",
   });
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const fetchData = async () => {
     const revision = requestRevision.current;

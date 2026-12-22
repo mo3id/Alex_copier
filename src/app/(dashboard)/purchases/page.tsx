@@ -166,11 +166,11 @@ export default function PurchasesPage() {
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
   const [total, setTotal] = useState(0);
   const [serverStats, setServerStats] = useState({ totalOrders: 0, totalValue: 0, received: 0, pending: 0 });
   const [icPage, setIcPage] = useState(1);
-  const IC_PAGE_SIZE = 10;
+  const IC_PAGE_SIZE = 25;
   const [tab, setTab] = useState<"external" | "inter">("external");
   const [icSearch, setIcSearch] = useState("");
   const [icCompanyFilter, setIcCompanyFilter] = useState("");

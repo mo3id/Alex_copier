@@ -94,7 +94,7 @@ export default function InventoryPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [serverStats, setServerStats] = useState<{ items: number; totalQty: number; warehouses: number; outOfStock: number; negative: number; shown?: number; shownQty?: number } | null>(null);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   // The list, its count and its cards all come from one server query, so a
   // heading and the rows under it can never disagree.

@@ -32,7 +32,7 @@ import { formatEgyptDateTimeISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 25;
 
 interface TestRow {
   id: string;

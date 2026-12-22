@@ -101,7 +101,7 @@ export default function SettlementsPage() {
   const [dateTo, setDateTo] = useState("");
   const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION", treasuryId: "" });
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   // The settlement list carries its filters to the server; the pickers are
   // loaded once, because they do not depend on the filter.

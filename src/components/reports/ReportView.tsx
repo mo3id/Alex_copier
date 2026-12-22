@@ -63,6 +63,8 @@ export interface ReportViewProps<T> {
    */
   companyScoped?: boolean;
   filename: string;
+  /** A line under the cards that explains how to read the numbers. */
+  note?: ReactNode;
 }
 
 const ALIGN_CLASS = {
@@ -91,6 +93,7 @@ export default function ReportView<T>({
   refreshDeps = [],
   companyScoped = true,
   filename,
+  note,
 }: ReportViewProps<T>) {
   const { t, locale } = useI18n();
   // Columns depend on the active language, so the page passes a memoised
@@ -240,6 +243,12 @@ export default function ReportView<T>({
               <div className="mt-2 text-xl font-bold sm:text-2xl">{card.value}</div>
             </div>
           ))}
+        </div>
+      )}
+
+      {note && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-6 text-sky-900">
+          {note}
         </div>
       )}
 

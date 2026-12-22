@@ -103,7 +103,7 @@ const STATUS_STYLES: Record<string, string> = {
   REJECTED: "bg-red-100 text-red-800",
 };
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 25;
 /** `YYYY-MM-DD` in Egypt time — the shape an `<input type="date">` uses. */
 const toDateKey = (value: string | Date) => formatEgyptDateISO(value);
 

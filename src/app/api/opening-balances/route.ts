@@ -23,7 +23,40 @@ import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 export const OPENING_REF = "OPENING_BALANCE";
 export const OPENING_REVERSAL_REF = "OPENING_BALANCE_REVERSAL";
 
-export async function GET(request: Request) {
+export /**
+ * Set what a treasury opened with — and never overwrite money it already holds.
+ *
+ * Writing `currentBalance = amount` made this screen a way to erase a treasury:
+ * entering opening balances on a box holding 1,005,676 set it to the figure
+ * typed here, with no voucher, no journal entry and no warning, while every
+ * voucher and ledger line for that box stayed exactly as it was. The opening
+ * balance belongs before the first movement: a box that already has posted
+ * vouchers is refused with a message that names the way to correct it, and a box
+ * that has none gets the opening figure as its balance because nothing else has
+ * moved it.
+ */
+async function setOpeningCash(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  treasuryId: string,
+  amount: number,
+): Promise<void> {
+  const movements = await tx.treasuryTransaction.count({
+    where: { treasuryId, isDeleted: false, status: "POSTED" },
+  });
+  if (movements > 0) {
+    throw new AccountingError(
+      `الخزينة دي فيها ${movements} سند مسجّل بالفعل، والرصيد الافتتاحي بيتسجل قبل أول حركة. مفيش تغيير في رصيدها من شاشة الأرصدة الافتتاحية — صحّح الفرق بسند استلام أو صرف، أو بسند عكسي للسند الغلط.`,
+      "TREASURY_HAS_MOVEMENTS",
+      409,
+    );
+  }
+  await tx.treasury.update({
+    where: { id: treasuryId },
+    data: { openingBalance: amount, currentBalance: amount },
+  });
+}
+
+async function GET(request: Request) {
   const actor = await requireAction("companies", "edit");
   if (!actor) return authFailure(await requireAuth());
   const { searchParams } = new URL(request.url);
@@ -456,10 +489,7 @@ export async function POST(request: Request) {
       // the screen would be posting a number the treasury page denies.
       if (rawCashLines.length) {
         for (const line of rawCashLines) {
-          await tx.treasury.update({
-            where: { id: line.treasuryId },
-            data: { openingBalance: line.amount, currentBalance: line.amount },
-          });
+          await setOpeningCash(tx, line.treasuryId, line.amount);
         }
       } else if (Math.abs(cashTotal) > 0.005) {
         // No treasury was named: put the total on the company's default till so
@@ -476,10 +506,7 @@ export async function POST(request: Request) {
             409,
           );
         }
-        await tx.treasury.update({
-          where: { id: fallback.id },
-          data: { openingBalance: cashTotal, currentBalance: cashTotal },
-        });
+        await setOpeningCash(tx, fallback.id, cashTotal);
       }
 
       // The stock the books open with becomes the shelf itself: the row is

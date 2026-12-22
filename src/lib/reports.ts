@@ -81,7 +81,12 @@ export interface ContractProfitabilityRow {
   value: number;
   status: string;
   visitsCount: number;
+  /** value × the type's estimated margin. An estimate, not a computed profit. */
   estimatedProfit: number;
+  /** The margin rate the estimate used, so the screen can state it. */
+  marginRate: number;
+  /** False when nobody entered a contract value (1,664 contracts are like this). */
+  valueRecorded: boolean;
 }
 
 export async function loadContractProfitability(companyId?: string | null): Promise<ContractProfitabilityRow[]> {
@@ -112,6 +117,8 @@ export async function loadContractProfitability(companyId?: string | null): Prom
     status: contract.status,
     visitsCount: contract._count.visits,
     estimatedProfit: Math.round(contract.value * marginForContractType(contract.contractType)),
+    marginRate: marginForContractType(contract.contractType),
+    valueRecorded: Number(contract.value) > 0,
   }));
 }
 

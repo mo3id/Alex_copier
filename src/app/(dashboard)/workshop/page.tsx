@@ -140,7 +140,7 @@ export default function WorkshopPage() {
   const [dateTo, setDateTo] = useState("");
   const [receiptFilter, setReceiptFilter] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   // Machines state (old tab)
   const [machines, setMachines] = useState<Machine[]>([]);
@@ -150,7 +150,7 @@ export default function WorkshopPage() {
   const [machineSearch, setMachineSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [machinePage, setMachinePage] = useState(1);
-  const MACHINE_PAGE_SIZE = 10;
+  const MACHINE_PAGE_SIZE = 25;
 
   // Dropdown options
   const [engineers, setEngineers] = useState<{ id: string; name: string }[]>([]);

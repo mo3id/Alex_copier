@@ -61,7 +61,7 @@ export default function AttendancePage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
 
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const [showModal, setShowModal] = useState(false);
   const [isPending, startTransition] = useTransition();

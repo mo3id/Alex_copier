@@ -99,7 +99,7 @@ export default function FinancePage() {
   const [rows, setRows] = useState<ExpenseRow[]>(() => [
     { key: "expense-row-0", categoryId: "", category: "", description: "", amount: "" },
   ]);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const fetchData = useCallback(async () => {
     try {

@@ -248,7 +248,19 @@ describe("contract profitability", () => {
 
     const body = await (await contracts(reportRequest())).json();
     expect(body.rows).toEqual([
-      { id: "c1", contractNumber: "C-1", customer: expect.any(String), company: null, contractType: "RENTAL", value: 1000, status: "ACTIVE", visitsCount: 3, estimatedProfit: 180 },
+      {
+        id: "c1",
+        contractNumber: "C-1",
+        customer: expect.any(String),
+        company: null,
+        contractType: "RENTAL",
+        value: 1000,
+        status: "ACTIVE",
+        visitsCount: 3,
+        estimatedProfit: 180,
+        marginRate: 0.18,
+        valueRecorded: true,
+      },
     ]);
   });
 });

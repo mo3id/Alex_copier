@@ -45,7 +45,7 @@ export default function ExpenseCategoriesPage() {
   const [page, setPage] = useState(1);
   const [form, setForm] = useState({ name: "", companyId: "" });
 
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const fetchData = async () => {
     try {

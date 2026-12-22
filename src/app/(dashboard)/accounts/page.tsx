@@ -45,7 +45,7 @@ export default function AccountsPage() {
   // The chart is the longest table in the app (500+ accounts), so it pages like
   // every other table; print and export still take the whole chart.
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleteBlock, setDeleteBlock] = useState<{ code: string; name: string; message: string } | null>(null);

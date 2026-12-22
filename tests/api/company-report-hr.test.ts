@@ -25,6 +25,11 @@ const mocks = vi.hoisted(() => {
     // The company report resolves the cost-of-goods accounts before it sums
     // purchases, and the HR block reads the payroll cost rows.
     account: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) },
+    // The cash position reads the treasury vouchers, so the report needs the
+    // boxes and their movements.
+    treasury: { findMany: vi.fn().mockResolvedValue([]) },
+    treasuryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+    journalEntryItem: { aggregate: vi.fn().mockResolvedValue({ _sum: { debit: 0, credit: 0 } }) },
     payrollItem: { findMany: vi.fn().mockResolvedValue([]), aggregate: vi.fn().mockResolvedValue({ _sum: { netPay: 0, grossPay: 0 } }) },
     payrollItemComponent: { findMany: vi.fn().mockResolvedValue([]), aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 0 } }) },
   };
@@ -242,13 +247,12 @@ describe("GET /api/companies/[id]/report - HR section", () => {
     expect(body.incomeStatement.netProfit).toBe(0);
   });
 
+  // The cash position reads the treasury vouchers — the same rows the treasury
+  // statement reads — so a salary shows up when the money actually left the box.
   it("shows the paid salaries in the cash position", async () => {
-    mocks.db.payrollRun.findMany.mockResolvedValue([
-      payrollRun({
-        totalPaid: 8500,
-        disbursedAt: new Date("2026-08-05T10:00:00.000Z"),
-        disbursementMethod: "CASH",
-      }),
+    mocks.db.treasury.findMany.mockResolvedValue([{ id: "t1", name: "خزينة", code: "T1", type: "CASH", currentBalance: 0, companyId: "c1" }]);
+    mocks.db.treasuryTransaction.findMany.mockResolvedValue([
+      { direction: "OUT", amount: 8500, voucherType: "PAYMENT", partyType: "EMPLOYEE", employeePaymentKind: "SALARY", expenseId: null, supplierPaymentId: null, settlementId: null, advanceId: null, loanId: null, transferGroupId: null },
     ]);
 
     const res = await GET(req(), { params: Promise.resolve({ id: "c1" }) });
@@ -261,6 +265,8 @@ describe("GET /api/companies/[id]/report - HR section", () => {
 
   it("leaves a run that was not paid out of the cash position", async () => {
     mocks.db.payrollRun.findMany.mockResolvedValue([payrollRun({ totalPaid: 0, disbursedAt: null })]);
+    mocks.db.treasury.findMany.mockResolvedValue([{ id: "t1", name: "خزينة", code: "T1", type: "CASH", currentBalance: 0, companyId: "c1" }]);
+    mocks.db.treasuryTransaction.findMany.mockResolvedValue([]);
 
     const res = await GET(req(), { params: Promise.resolve({ id: "c1" }) });
     const body = await res.json();
@@ -320,6 +326,12 @@ describe("GET /api/companies/[id]/report - HR section", () => {
         createdAt: new Date("2026-08-01"),
         Employee: { id: "emp1", code: "E001", fullName: "Mona Ali", fullNameAr: "منى علي" },
       },
+    ]);
+
+    mocks.db.treasury.findMany.mockResolvedValue([{ id: "t1", name: "خزينة", code: "T1", type: "CASH", currentBalance: 0, companyId: "c1" }]);
+    mocks.db.treasuryTransaction.findMany.mockResolvedValue([
+      { direction: "OUT", amount: 3000, voucherType: "PAYMENT", partyType: "EMPLOYEE", employeePaymentKind: "ADVANCE", expenseId: null, supplierPaymentId: null, settlementId: null, advanceId: "adv1", loanId: null, transferGroupId: null },
+      { direction: "OUT", amount: 12000, voucherType: "PAYMENT", partyType: "EMPLOYEE", employeePaymentKind: "LOAN", expenseId: null, supplierPaymentId: null, settlementId: null, advanceId: null, loanId: "loan1", transferGroupId: null },
     ]);
 
     const res = await GET(req(), { params: Promise.resolve({ id: "c1" }) });
