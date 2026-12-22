@@ -140,6 +140,9 @@ export default function Dashboard() {
 
   const periodRangeLabel = useMemo(() => {
     if (!data) return "";
+    // "All periods" has no real start or end: the API fills 2000 and 2100 so the
+    // query is unbounded, and printing those dates read as «1 يناير – 1 يناير».
+    if (period === "all") return periodLabel;
     const from = new Date(data.period.from);
     const to = new Date(data.period.to);
     const format = (date: Date) =>
@@ -149,7 +152,7 @@ export default function Dashboard() {
         month: "short",
       });
     return `${format(from)} – ${format(to)}`;
-  }, [data, locale]);
+  }, [data, locale, period, periodLabel]);
 
   if (failed && !data) {
     return (

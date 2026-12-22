@@ -1518,7 +1518,7 @@
     "resetData": {
       "action": "Clear company transactions",
       "confirmTitle": "Clear this company's transactions?",
-      "confirmMessage": "This is a full reset of the company's money: every document, entry, voucher and balance goes back to zero. Master data (customers, suppliers, employees, products, treasuries, warehouses, chart of accounts, users) stays as it is.",
+      "confirmMessage": "This is a full reset of the company's money: every document, entry, voucher and balance goes back to zero. Master data (customers, suppliers, employees, products, treasuries, warehouses, chart of accounts, users) stays as it is.\n\nNote: if the company has posted journal entries the reset is refused to protect the ledger — the correct fix there is a correcting entry with a reason.",
       "success": "Company transactions cleared successfully",
       "failed": "Failed to clear company data",
       "empty": "This company has no transactions",

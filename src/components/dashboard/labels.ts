@@ -66,7 +66,10 @@ const AR = {
       "الفرق بين دفتر العملاء والفواتير المفتوحة يحتاج مراجعة: الفواتير اللي عليها باقي أقدم من رصيد الدفتر أو أحدث منه، فالتقادم مبني على توزيع الرصيد على أقدم الفواتير أولًا.",
     empty: "لا مديونية على العملاء في هذه الشركة",
     ledgerNote:
-      "الرقم من دفتر العملاء. حساب المدينين (1100) في دفتر اليومية مختلف لحد ما يتظبط — الفرق مبيتخفيش هنا.",
+      "الرقم من دفتر العملاء. لو ظهر فرق بينه وبين الفواتير المفتوحة بيتكتب تحت كارت «الفواتير المفتوحة» بالاسم والقيمة.",
+    gapLabel: "فرق عن الفواتير المفتوحة",
+    gapWarning:
+      "فرق بين دفتر العملاء والفواتير المفتوحة: {gap}. الفواتير اللي عليها باقي أقدم أو أحدث من رصيد الدفتر، فالتقادم مبني على توزيع الرصيد على أقدم الفواتير أولًا — راجعه قبل الاعتماد على أعمار الديون.",
   },
   sales: {
     title: "المبيعات والهامش",
@@ -222,7 +225,10 @@ const EN: { [K in keyof typeof AR]: unknown } = {
       "The gap between the customer ledger and the open invoices needs a review: the ledger balance is applied to the oldest invoices first.",
     empty: "No customer debt in this company",
     ledgerNote:
-      "This figure comes from the customer ledger. Account 1100 in the journal does not agree with it yet — the gap is shown here, not hidden.",
+      "This figure comes from the customer ledger. Any gap against the open invoices is shown under the open-invoices card, with its value.",
+    gapLabel: "Gap vs open invoices",
+    gapWarning:
+      "Customer ledger and open invoices disagree by {gap}. The invoices behind it are older or newer than the ledger balance, so ageing is applied to the oldest invoices first — review it before relying on the ageing.",
   },
   sales: {
     title: "Sales and margin",
@@ -331,7 +337,7 @@ export type DashboardLabels = {
     title: string; subtitle: string; total: string; customers: string;
     buckets: Record<"0-30" | "31-60" | "61-90" | "90+" | "no_invoice", string>;
     topTitle: string; customer: string; amount: string; oldest: string; days: string;
-    noInvoice: string; openInvoices: string; reconciliation: string; empty: string; ledgerNote: string;
+    noInvoice: string; openInvoices: string; reconciliation: string; empty: string; ledgerNote: string; gapLabel: string; gapWarning: string;
   };
   sales: Record<
     | "title" | "subtitle" | "revenue" | "cost" | "margin" | "marginPct" | "orders" | "returns"

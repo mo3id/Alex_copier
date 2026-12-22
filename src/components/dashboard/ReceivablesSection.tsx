@@ -73,13 +73,22 @@ export default function ReceivablesSection({
         <Stat
           label={labels.receivables.openInvoices}
           value={moneyExact(data.openInvoicesTotal, locale)}
-          hint={gap === 0 ? undefined : `${gap > 0 ? "+" : ""}${moneyExact(gap, locale)}`}
+          hint={
+            gap === 0
+              ? undefined
+              : `${labels.receivables.gapLabel}: ${gap > 0 ? "+" : ""}${moneyExact(gap, locale)}`
+          }
         />
       </div>
 
-      <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+      <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
         {labels.receivables.ledgerNote}
       </p>
+      {gap !== 0 && (
+        <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+          {labels.receivables.gapWarning.replace("{gap}", `${gap > 0 ? "+" : ""}${moneyExact(gap, locale)}`)}
+        </p>
+      )}
 
       {data.total === 0 ? (
         <p className="text-sm text-slate-400">{labels.receivables.empty}</p>
