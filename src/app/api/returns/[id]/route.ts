@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { auditEntryDeletion, claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
+import { assertReturnWithinSold, resolveSalesReturnCost } from "@/lib/return-cost";
 import {
   isSimpleReturn,
   postSimpleReturnEffects,
@@ -477,15 +478,30 @@ async function PUT__raw(
               // to the inventory account and out of cost of goods sold. Without
               // this the return credited the customer and left the cost of the
               // returned units sitting in the profit and loss.
-              const returnedCost = await (async () => {
-                if (!existing.productId) return 0;
-                const product = await tx.product.findUnique({
-                  where: { id: existing.productId },
-                  select: { purchasePrice: true },
+              // The returned units come back at the cost this invoice posted,
+              // never at today's purchase price: a sale that took 150 out of
+              // inventory must put 150 back. When the invoice cannot say what
+              // that cost was, the approval stops instead of guessing.
+              let returnedCost = 0;
+              if (existing.productId) {
+                const basis = await resolveSalesReturnCost(tx as never, {
+                  companyId: existing.companyId,
+                  salesOrderId: existing.salesOrderId,
+                  productId: existing.productId,
+                  quantity: Number(existing.quantity ?? 0),
+                  excludeReturnId: existing.id,
                 });
-                const unit = Number(product?.purchasePrice ?? 0);
-                return Math.round(unit * Number(existing.quantity ?? 0) * 100) / 100;
-              })();
+                if (existing.salesOrderId) {
+                  await assertReturnWithinSold(tx as never, {
+                    salesOrderId: existing.salesOrderId,
+                    productId: existing.productId,
+                    quantity: Number(existing.quantity ?? 0),
+                    unitCost: basis.unitCost,
+                    excludeReturnId: existing.id,
+                  });
+                }
+                returnedCost = Math.round(basis.unitCost * Number(existing.quantity ?? 0) * 100) / 100;
+              }
               await postJournalEntry(tx, {
                 companyId: existing.companyId,
                 date: new Date(),

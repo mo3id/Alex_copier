@@ -413,6 +413,15 @@ async function PUT__raw(
         items: tradeIns,
       });
 
+      // Read the purchase prices once: the same numbers post the cost of goods
+      // sold and are stored on the line, so a later return reverses exactly what
+      // this invoice posted.
+      const editCostRows = await tx.product.findMany({
+        where: { id: { in: (items as { productId: string }[]).map((it) => it.productId) } },
+        select: { id: true, purchasePrice: true },
+      });
+      const editCostById = new Map(editCostRows.map((row) => [row.id, Number(row.purchasePrice) || 0]));
+
       for (const item of items as {
         productId: string;
         quantity: number;
@@ -426,6 +435,7 @@ async function PUT__raw(
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             discount: Math.min(item.discount ?? 0, item.quantity * item.unitPrice),
+            unitCost: editCostById.get(item.productId) ?? 0,
           },
         });
         if (warehouse) {
@@ -471,11 +481,7 @@ async function PUT__raw(
         });
       }
       {
-        const costRows = typeof tx.product?.findMany === "function" ? await tx.product.findMany({
-          where: { id: { in: items.map((it) => it.productId) } },
-          select: { id: true, purchasePrice: true },
-        }) : [];
-        const costById = new Map(costRows.map((row) => [row.id, Number(row.purchasePrice) || 0]));
+        const costById = editCostById;
         const lines = await buildSaleJournalLines(tx as never, {
           companyId,
           total,

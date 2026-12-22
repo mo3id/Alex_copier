@@ -220,6 +220,35 @@ async function loadSales(companyId: string | null, from: Date, to: Date) {
     _sum: { total: true, taxAmount: true },
   });
 
+  // The cost of the units that came back. A return takes its goods out of
+  // cost of goods sold, so the margin card has to net the same cost the ledger
+  // reversed, otherwise the card reports a margin the books do not show.
+  // The line's stored cost is what the invoice posted; MAX() only picks between
+  // duplicate lines of the same product, and a return is refused when those
+  // lines carry different costs.
+  const returnedCosts = await prisma.$queryRaw<{ companyId: string; cost: number }[]>`
+    WITH line_cost AS (
+      SELECT "salesOrderId", "productId", MAX("unitCost") AS "unitCost"
+      FROM "SalesOrderItem"
+      GROUP BY 1, 2
+    )
+    SELECT r."companyId" AS "companyId",
+           COALESCE(SUM(r."quantity" * COALESCE(lc."unitCost", p."purchasePrice", 0)), 0)::float8 AS "cost"
+    FROM "ReturnTransaction" r
+    LEFT JOIN line_cost lc
+      ON lc."salesOrderId" = r."salesOrderId" AND lc."productId" = r."productId"
+    LEFT JOIN "Product" p ON p.id = r."productId"
+    WHERE r."type" = 'SALE_RETURN'
+      AND r."status" IN ('APPROVED', 'COMPLETED')
+      AND r."createdAt" >= ${from}
+      AND r."createdAt" < ${to}
+      AND (${companyId}::text IS NULL OR r."companyId" = ${companyId}::text)
+    GROUP BY 1
+  `;
+  const returnedCostByCompany = new Map(
+    returnedCosts.map((row) => [row.companyId, Number(row.cost ?? 0)]),
+  );
+
   const costByCompany = new Map(costs.map((row) => [row.companyId, Number(row.cost)]));
   const returnsByCompany = new Map(
     returns.map((row) => [
@@ -232,7 +261,9 @@ async function loadSales(companyId: string | null, from: Date, to: Date) {
     const netSales = Number(row.total) - Number(row.vat);
     const returnsNet = returnsByCompany.get(row.companyId) ?? 0;
     const revenue = netSales - Number(row.tradeInTotal) - returnsNet;
-    const cost = costByCompany.get(row.companyId) ?? 0;
+    const cost = round2(
+      (costByCompany.get(row.companyId) ?? 0) - (returnedCostByCompany.get(row.companyId) ?? 0),
+    );
     return {
       companyId: row.companyId,
       orders: Number(row.orders),

@@ -573,6 +573,9 @@ async function POST__raw(request: Request) {
             unitPrice: item.unitPrice,
             discount: Math.min(item.discount ?? 0, item.quantity * item.unitPrice),
             warehouseId: lineWarehouseId,
+            // The cost this line posts to COGS, kept on the line so a return can
+            // reverse exactly what was posted instead of today's purchase price.
+            unitCost: costById.get(item.productId) ?? 0,
           },
         });
 

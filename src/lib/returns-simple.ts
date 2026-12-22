@@ -8,6 +8,7 @@ import { postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransac
 import { nextDocumentNumber } from "@/lib/document-number";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
 import { closeOutJournalEntries } from "@/lib/journal-reversal";
+import { resolveSalesReturnCost } from "@/lib/return-cost";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -175,11 +176,16 @@ export async function postSimpleReturnEffects(
     // inventory account and cost of goods sold move with them.
     const returnedCost = await (async () => {
       if (!isSale || !ret.productId) return 0;
-      const product = await tx.product.findUnique({
-        where: { id: ret.productId },
-        select: { purchasePrice: true },
+      // A return with no invoice behind it has no posted cost to reverse, so it
+      // uses the product's purchase price and records that as its basis. A
+      // return that names an invoice goes through the invoice line instead.
+      const basis = await resolveSalesReturnCost(tx as never, {
+        companyId: ret.companyId,
+        salesOrderId: null,
+        productId: ret.productId,
+        quantity: Number(ret.quantity ?? 0),
       });
-      return Math.round(Number(product?.purchasePrice ?? 0) * Number(ret.quantity ?? 0) * 100) / 100;
+      return Math.round(basis.unitCost * Number(ret.quantity ?? 0) * 100) / 100;
     })();
     const lines = isSale
       ? [

@@ -1087,6 +1087,10 @@ model PurchaseOrderItem {
   /// The warehouse this line's stock is received into. Null on rows written
   /// before the field existed: those belong to the company's main warehouse.
   warehouseId     String?
+  /// The unit cost this line actually received at. Null on rows written before
+  /// the field existed; purchase returns reuse it so the inventory credit
+  /// matches what was posted on receipt.
+  unitCost        Float?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -1276,6 +1280,10 @@ model SalesOrderItem {
   /// The warehouse this line's stock leaves from. Null on rows written before
   /// the field existed: those belong to the company's main warehouse.
   warehouseId      String?
+  /// The unit cost this line actually posted to cost of goods sold. Null on
+  /// rows written before the field existed; a return on such a line may only
+  /// reuse a posted cost when it can be tied to the line unambiguously.
+  unitCost         Float?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

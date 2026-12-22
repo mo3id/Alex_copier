@@ -73,6 +73,8 @@ function stubRaw() {
     if (sql.includes("wi.quantity < 0") && sql.includes('AS "value"')) return Promise.resolve(RAW.negativeValue);
     if (sql.includes('AS "month"') && sql.includes('AS "revenue"')) return Promise.resolve([]);
     if (sql.includes('AS "month"') && sql.includes('AS "cost"')) return Promise.resolve([]);
+    // The cost a return reverses is read by its own query; no returns here.
+    if (sql.includes("line_cost")) return Promise.resolve([]);
     if (sql.includes('AS "payable"')) return Promise.resolve([{ payable: 0 }]);
     if (sql.includes('AS "remaining"')) return Promise.resolve(RAW.invoices);
     if (sql.includes('AS "cost"')) return Promise.resolve(RAW.costs);

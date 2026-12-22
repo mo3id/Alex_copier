@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => {
     warehouseInventory: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     stockMovement: { create: vi.fn() },
     product: { findUnique: vi.fn(async () => ({ purchasePrice: 50 })) },
+    // The invoice line carries the cost the sale posted; the return reverses
+    // that cost, never today's purchase price.
+    salesOrderItem: { findMany: vi.fn(async () => [{ productId: "p1", quantity: 100, unitCost: 50 }]) },
+    journalEntryItem: { findMany: vi.fn(async () => []) },
     treasury: { findFirst: vi.fn(async () => ({ id: "tr1", companyId: "c1", isActive: true })) },
     customerLedger: { upsert: vi.fn() },
     customer: { findUnique: vi.fn(), update: vi.fn() },
@@ -69,6 +73,7 @@ describe("returns negative-stock guards (Phase 1)", () => {
     mocks.db.$executeRaw.mockResolvedValue(1);
     mocks.db.returnTransaction.updateMany.mockResolvedValue({ count: 1 });
     mocks.db.returnTransaction.findUnique.mockResolvedValue({ id: "rt1", returnNumber: `RET-${new Date().getFullYear()}-000001` });
+    mocks.db.returnTransaction.findMany.mockResolvedValue([]);
     mocks.db.warehouse.findFirst.mockResolvedValue({ id: "w1", companyId: "c1", isMain: true });
     mocks.db.account.findFirst.mockResolvedValue({ id: "acc1" });
   });
