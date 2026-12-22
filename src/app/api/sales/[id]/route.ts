@@ -12,7 +12,13 @@ import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { postSaleReceiptToTreasury, reverseSaleTreasuryReceipts } from "@/lib/sales-treasury";
 import { displayOrderReference } from "@/lib/order-reference";
-import { buildSaleJournalLines, reverseJournalLines } from "@/lib/sales-journal";
+import {
+  SALES_JE_EDIT_REVERSAL,
+  SALES_JE_FAMILY,
+  SALES_JE_REF,
+  SALES_JE_REVERSAL,
+  buildSaleJournalLines,
+} from "@/lib/sales-journal";
 import { postJournalEntry } from "@/lib/accounting/journal";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 
@@ -449,24 +455,20 @@ async function PUT__raw(
       // on it, then the corrected entry is posted, so the journal keeps the
       // whole story of the invoice.
       {
-        const previous = typeof tx.journalEntry?.findMany === "function" ? await tx.journalEntry.findMany({
-          where: { referenceType: { in: ["SALES_ORDER", "SalesOrder"] }, referenceId: id },
-          include: { items: true },
-        }) : [];
-        for (const entry of previous) {
-          // The reason names what the reversed entry actually booked, which is
-          // not always the order's current total: an earlier edit may have
-          // changed the order without touching the books.
-          const reversedTotal = entry.items.reduce((sum, line) => sum + (Number(line.debit) || 0), 0);
-          await postJournalEntry(tx as never, {
-            companyId: entry.companyId,
-            date: new Date(),
-            description: `عكس قيد تعديل فاتورة بيع ${existing.invoiceNumber || displayOrderReference(id, "SO")} من ${reversedTotal.toFixed(2)} إلى ${total.toFixed(2)}`,
-            referenceType: "SALES_ORDER_EDIT_REVERSAL",
-            referenceId: id,
-            lines: reverseJournalLines(entry.items),
-          });
-        }
+        // The net of the whole family — the standing entry plus every reversal
+        // already posted for it — is what the books still say about this
+        // invoice, so that is what gets reversed here. Reversing each standing
+        // entry in turn reversed an entry that an earlier edit had already
+        // reversed: a 150 invoice edited twice and then deleted left 600 of
+        // revenue and a negative cash balance behind it. The purchase invoice
+        // has always worked this way — see `purchase-journal.ts`.
+        await closeOutJournalEntries(tx as never, {
+          referenceTypes: SALES_JE_FAMILY,
+          referenceId: id,
+          companyId,
+          reason: `عكس قيد تعديل فاتورة بيع ${existing.invoiceNumber || displayOrderReference(id, "SO")} من ${(Number(existing.total) || 0).toFixed(2)} إلى ${total.toFixed(2)}`,
+          reversalReferenceType: SALES_JE_EDIT_REVERSAL,
+        });
       }
       {
         const costRows = typeof tx.product?.findMany === "function" ? await tx.product.findMany({
@@ -488,7 +490,7 @@ async function PUT__raw(
           companyId,
           date: new Date(raw.orderDate),
           description: `فاتورة بيع ${existing.invoiceNumber || displayOrderReference(id, "SO")}`,
-          referenceType: "SALES_ORDER",
+          referenceType: SALES_JE_REF,
           referenceId: id,
           lines,
         });
@@ -769,11 +771,15 @@ async function DELETE__raw(
       // reverse the treasury and the stock but leave the revenue entry posted,
       // so every deleted invoice kept inflating sales in the trial balance.
       await closeOutJournalEntries(tx, {
-        referenceTypes: ["SALES_ORDER", "SalesOrder"],
+        // The whole family, so the reversal is the net the books still carry
+        // for this invoice: deleting an invoice that had already been edited
+        // used to reverse the standing entry and the corrected one, doubling
+        // the reversal and leaving revenue behind after the row was gone.
+        referenceTypes: SALES_JE_FAMILY,
         referenceId: id,
         companyId: existing.companyId ?? "",
         reason: `حذف أمر البيع ${existing.invoiceNumber ?? id}`,
-        reversalReferenceType: "SALES_ORDER_REVERSAL",
+        reversalReferenceType: SALES_JE_REVERSAL,
       });
 
       // The delete is logged inside the transaction, before the row goes, with

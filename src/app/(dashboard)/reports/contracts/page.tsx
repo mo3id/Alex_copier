@@ -15,6 +15,8 @@ interface Row {
   status: string;
   visitsCount: number;
   estimatedProfit: number;
+  marginRate: number;
+  valueRecorded: boolean;
 }
 
 const CONTRACT_TYPES = [
@@ -44,11 +46,32 @@ export default function ContractProfitabilityPage() {
       { key: "customer", header: t("reports.customer"), render: (r) => r.customer, exportValue: (r) => r.customer },
       { key: "company", header: t("common.company"), render: (r) => r.company || "—", exportValue: (r) => r.company || "" },
       { key: "contractType", header: t("reports.type"), render: (r) => contractTypeText(t, r.contractType), exportValue: (r) => contractTypeText(t, r.contractType) },
-      { key: "value", header: t("reports.value"), align: "end", render: (r) => moneyFormatter(r.value, locale), exportValue: (r) => r.value },
-      { key: "estimatedProfit", header: t("reports.estimatedProfit"), align: "end", render: (r) => moneyFormatter(r.estimatedProfit, locale), exportValue: (r) => r.estimatedProfit },
+      {
+        key: "value",
+        header: t("reports.value"),
+        align: "end",
+        // 1,664 contracts carry no value at all. A row of zeros reads as "this
+        // contract earns nothing"; the truth is that nobody entered the value.
+        render: (r) =>
+          r.valueRecorded ? (
+            moneyFormatter(r.value, locale)
+          ) : (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+              {t("reports.valueNotRecorded")}
+            </span>
+          ),
+        exportValue: (r) => (r.valueRecorded ? r.value : t("reports.valueNotRecorded")),
+      },
+      {
+        key: "estimatedProfit",
+        header: t("reports.estimatedMargin"),
+        align: "end",
+        render: (r) => (r.valueRecorded ? moneyFormatter(r.estimatedProfit, locale) : "—"),
+        exportValue: (r) => (r.valueRecorded ? r.estimatedProfit : ""),
+      },
       {
         key: "margin",
-        header: t("reports.profitMargin"),
+        header: t("reports.estimatedMarginRate"),
         align: "end",
         render: (r) => (r.value > 0 ? `${numberFormatter((r.estimatedProfit / r.value) * 100, locale)}%` : "—"),
         exportValue: (r) => (r.value > 0 ? `${((r.estimatedProfit / r.value) * 100).toFixed(1)}%` : ""),
@@ -68,14 +91,20 @@ export default function ContractProfitabilityPage() {
     (rows: Row[]): ReportSummaryCard[] => {
       const totalValue = rows.reduce((sum, r) => sum + r.value, 0);
       const totalProfit = rows.reduce((sum, r) => sum + r.estimatedProfit, 0);
+      const unrecorded = rows.filter((r) => !r.valueRecorded).length;
       return [
         { label: t("reports.totalContracts"), value: numberFormatter(rows.length, locale), accent: "bg-blue-50 text-blue-700" },
         { label: t("reports.totalContractValue"), value: moneyFormatter(totalValue, locale), accent: "bg-sky-50 text-sky-700" },
-        { label: t("reports.estimatedProfit"), value: moneyFormatter(totalProfit, locale), accent: "bg-emerald-50 text-emerald-700" },
+        { label: t("reports.estimatedMargin"), value: moneyFormatter(totalProfit, locale), accent: "bg-emerald-50 text-emerald-700" },
         {
-          label: t("reports.profitMargin"),
+          label: t("reports.estimatedMarginRate"),
           value: totalValue > 0 ? `${numberFormatter((totalProfit / totalValue) * 100, locale)}%` : "—",
           accent: "bg-violet-50 text-violet-700",
+        },
+        {
+          label: t("reports.unrecordedContracts"),
+          value: numberFormatter(unrecorded, locale),
+          accent: "bg-amber-50 text-amber-700",
         },
       ];
     },
@@ -87,6 +116,7 @@ export default function ContractProfitabilityPage() {
       endpoint="/api/reports/contracts"
       title={t("reports.contractProfitability")}
       filename="contract-profitability"
+      note={t("reports.estimatedMarginNote")}
       columns={columns}
       summary={summary}
       refreshDeps={["contracts"]}

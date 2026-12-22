@@ -61,6 +61,30 @@ async function GET__raw(
     const { searchParams } = new URL(request.url);
     const fromParam = searchParams.get("from");
     const toParam = searchParams.get("to");
+    // A date the report cannot read is the reader's mistake, not a broken
+    // server: it used to reach Prisma as an Invalid Date and come back as a 500
+    // «تعذر تحميل البيانات», which says nothing about the field to fix.
+    for (const [name, value] of [["من تاريخ", fromParam], ["إلى تاريخ", toParam]] as const) {
+      if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return NextResponse.json(
+          { error: `${name}: اكتب التاريخ بصيغة سنة-شهر-يوم، مثال 2026-12-01`, code: "INVALID_DATE" },
+          { status: 400 },
+        );
+      }
+      if (value && Number.isNaN(new Date(`${value}T00:00:00.000Z`).getTime())) {
+        return NextResponse.json(
+          { error: `${name}: التاريخ غير موجود في التقويم. راجع اليوم والشهر.`, code: "INVALID_DATE" },
+          { status: 400 },
+        );
+      }
+    }
+    // «من» after «إلى» used to come back as a page of zeros with no explanation.
+    if (fromParam && toParam && fromParam > toParam) {
+      return NextResponse.json(
+        { error: "تاريخ البداية بعد تاريخ النهاية — اعكس التاريخين أو صحّحهما.", code: "INVALID_RANGE" },
+        { status: 400 },
+      );
+    }
     // Period boundaries are read as UTC on purpose, and the same on every host.
     // Parsing them as the server's local time made the report shift by the
     // host's offset: on a UTC+2 machine the payroll section of a December report
@@ -185,21 +209,9 @@ async function GET__raw(
     // SALES
     // ─────────────────────────────────────────────────────────
     const totalSales = salesOrders.reduce((sum, o) => sum + (o.total || 0), 0);
-    // The order total carries the VAT the customer paid. Revenue is the part
-    // the company earned; the tax is collected for the tax authority and is
-    // not profit, so it is shown on its own line and kept out of revenue.
-    // The order total carries the VAT the customer paid (total = taxable + VAT).
-    // The tax part is total × rate ÷ (100 + rate), the same arithmetic the sale
-    // used when it split revenue from the tax it collected.
-    const totalSalesTax = Math.round(
-      salesOrders.reduce((sum, o) => {
-        const total = Number(o.total) || 0;
-        const rate = Math.max(0, Number(o.taxRate) || 0);
-        if (total <= 0 || rate <= 0) return sum;
-        return sum + (total - total / (1 + rate / 100));
-      }, 0) * 100,
-    ) / 100;
-    const salesRevenueNet = Math.round((totalSales - totalSalesTax) * 100) / 100;
+    // Revenue net of the VAT, and everything else the income statement needs,
+    // comes from `loadCompanyIncomeStatement` below: one definition of profit
+    // for every screen.
     const totalSalesCount = salesOrders.length;
     const salesByPaymentMethod: Record<string, number> = {
       CASH: 0,
@@ -329,15 +341,6 @@ async function GET__raw(
       .reduce((sum, s) => sum + settlementSignedValue(s), 0);
     const settlementsCount = settlements.length;
 
-    // Purchase-return refunds are auto-recorded as ADDITION settlements so the
-    // cash comes back to the company (Settlements module + cash position). But a
-    // refund of goods you bought is profit-neutral — the money-back cancels the
-    // purchase cost, it is NOT extra income. So exclude those refund settlements
-    // from the profit figure to avoid double-counting.
-    const purchaseReturnSettlementTotal = settlements
-      .filter((s) => s.status === "VERIFIED" && s.reason?.includes("مرتجع مشتريات"))
-      .reduce((sum, s) => sum + settlementSignedValue(s), 0);
-    const totalSettlementsForProfit = totalSettlements - purchaseReturnSettlementTotal;
 
     // ─────────────────────────────────────────────────────────
     // HR / PAYROLL
@@ -586,6 +589,23 @@ async function GET__raw(
     // A company with no such entries (no inventory accounting yet) falls back
     // to the purchases total so the statement is not silently empty.
     // ─────────────────────────────────────────────────────────
+    // Revenue net of the VAT the customer paid: the tax is collected for the
+    // tax authority and is not profit, so it gets its own line.
+    const totalSalesTax = round2(
+      salesOrders.reduce((sum, o) => {
+        const total = Number(o.total) || 0;
+        const rate = Math.max(0, Number(o.taxRate) || 0);
+        if (total <= 0 || rate <= 0) return sum;
+        return sum + (total - total / (1 + rate / 100));
+      }, 0),
+    );
+    const salesRevenueNet = round2(totalSales - totalSalesTax);
+
+    // Cost of the goods actually sold, from the books (5001) — the same rule the
+    // companies screen and the monthly report follow, so one month cannot show
+    // two profits. Purchases are inventory, not expense: they become cost when
+    // the goods leave. `ledgerCogsAvailable` is what decides, never the size of
+    // the balance: a month whose 5001 is zero or negative still has its cost.
     const cogsAccounts = await prisma.account.findMany({
       where: {
         companyId: id,
@@ -608,17 +628,23 @@ async function GET__raw(
         })
       : null;
     const cogsFromLedger = round2((cogsLedger?._sum.debit ?? 0) - (cogsLedger?._sum.credit ?? 0));
-    // Transport is already inside inventory, so it is only a separate cost when
-    // we fall back to the purchase totals (no ledger COGS).
     const profitSplit = computeGrossProfit({
       salesRevenueNet,
       cogsFromLedger,
       totalPurchases,
       purchaseShippingCost,
       salesReturns,
+      ledgerCogsAvailable: cogsAccounts.length > 0,
     });
     const costOfGoodsSold = profitSplit.costOfGoodsSold;
     const grossProfit = profitSplit.grossProfit;
+
+    // Purchase-return refunds are recorded as settlements so the cash comes
+    // back, but refunding goods you bought is profit-neutral.
+    const purchaseReturnSettlementTotal = settlements
+      .filter((s) => s.status === "VERIFIED" && s.reason?.includes("مرتجع مشتريات"))
+      .reduce((sum, s) => sum + settlementSignedValue(s), 0);
+    const totalSettlementsForProfit = round2(totalSettlements - purchaseReturnSettlementTotal);
 
     const netProfit =
       grossProfit -
@@ -643,61 +669,120 @@ async function GET__raw(
         t.voucherType !== "TRANSFER",
     );
 
-    const creditOrdersPaidTotal = creditOrders.reduce(
-      (sum, o) => sum + (o.paidAmount || 0),
-      0,
-    );
-    const customerTreasuryReceipts = activeTreasuryTxs
-      .filter((t) => t.voucherType === "RECEIPT" && t.partyType === "CUSTOMER" && !t.settlementId)
-      .reduce((sum, t) => sum + (t.amount || 0), 0);
-    const nonCustomerTreasuryReceipts = activeTreasuryTxs
-      .filter((t) => t.voucherType === "RECEIPT" && t.partyType !== "CUSTOMER" && !t.settlementId)
-      .reduce((sum, t) => sum + (t.amount || 0), 0);
-    const unappliedCustomerReceipts = Math.max(0, customerTreasuryReceipts - creditOrdersPaidTotal);
-    const treasuryReceipts = round2(nonCustomerTreasuryReceipts + unappliedCustomerReceipts);
+    // ─────────────────────────────────────────────────────────
+    // CASH POSITION — one source: the posted vouchers of the company's own
+    // boxes, the same rows the treasury statement reads.
+    //
+    // The old builder added the cash sales read from the orders on top of the
+    // receipts that already contained that same cash, and added the purchase
+    // payments on top of the supplier vouchers that paid them. December showed
+    // 2,006,402 of cash in for a month that took in 1,004,626, and the report
+    // sat 1,400 away from the statement because it classified by module while
+    // the statement classified by voucher. Every line below is a group of
+    // vouchers, so the lines add up to the totals and the totals match the
+    // statement to the pound.
+    // ─────────────────────────────────────────────────────────
+    const cashMovements = treasuries.length
+      ? await prisma.treasuryTransaction.findMany({
+          where: {
+            treasuryId: { in: treasuries.map((treasury) => treasury.id) },
+            status: "POSTED",
+            isDeleted: false,
+            ...(from || to
+              ? { transactionDate: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
+              : {}),
+          },
+          select: {
+            direction: true,
+            amount: true,
+            voucherType: true,
+            partyType: true,
+            expenseId: true,
+            supplierPaymentId: true,
+            settlementId: true,
+            advanceId: true,
+            loanId: true,
+            employeePaymentKind: true,
+            transferGroupId: true,
+          },
+        })
+      : [];
 
-    const treasuryPayments = round2(
-      activeTreasuryTxs
-        .filter(
-          (t) =>
-            t.voucherType === "PAYMENT" &&
-            !t.expenseId &&
-            !t.settlementId &&
-            !t.advanceId &&
-            !t.loanId,
-        )
-        .reduce((sum, t) => sum + (t.amount || 0), 0),
+    type CashMovement = (typeof cashMovements)[number];
+    const netIn = (predicate: (movement: CashMovement) => boolean) =>
+      round2(
+        cashMovements
+          .filter(predicate)
+          .reduce(
+            (sum, movement) => sum + (movement.direction === "IN" ? movement.amount : -movement.amount),
+            0,
+          ),
+      );
+    const netOut = (predicate: (movement: CashMovement) => boolean) =>
+      round2(
+        cashMovements
+          .filter(predicate)
+          .reduce(
+            (sum, movement) => sum + (movement.direction === "OUT" ? movement.amount : -movement.amount),
+            0,
+          ),
+      );
+    const isTransfer = (movement: CashMovement) => Boolean(movement.transferGroupId);
+    const isReceipt = (movement: CashMovement) =>
+      movement.voucherType === "RECEIPT" && !movement.settlementId && !isTransfer(movement);
+    const isPayment = (movement: CashMovement) =>
+      movement.voucherType === "PAYMENT" && !isTransfer(movement);
+
+    // In
+    const settlementsVerified = netIn((movement) => Boolean(movement.settlementId));
+    const cashSalesReceipts = netIn((movement) => isReceipt(movement) && movement.partyType === "CUSTOMER");
+    const treasuryReceipts = netIn((movement) => isReceipt(movement) && movement.partyType !== "CUSTOMER");
+    const transfersIn = netIn((movement) => isTransfer(movement) && movement.direction === "IN");
+
+    // Out
+    const cashExpenses = netOut((movement) => Boolean(movement.expenseId));
+    const cashPurchasePayments = netOut((movement) => Boolean(movement.supplierPaymentId));
+    const cashSalariesPaid = netOut((movement) => movement.employeePaymentKind === "SALARY");
+    const cashAdvancesPaid = netOut(
+      (movement) => movement.employeePaymentKind === "ADVANCE" || Boolean(movement.advanceId),
+    );
+    const cashLoansPaid = netOut(
+      (movement) => movement.employeePaymentKind === "LOAN" || Boolean(movement.loanId),
+    );
+    const transfersOut = netOut((movement) => isTransfer(movement) && movement.direction === "OUT");
+    const treasuryPayments = netOut(
+      (movement) =>
+        isPayment(movement) &&
+        !movement.expenseId &&
+        !movement.supplierPaymentId &&
+        !movement.advanceId &&
+        !movement.loanId &&
+        !movement.employeePaymentKind,
     );
 
+    const cashIn = round2(settlementsVerified + cashSalesReceipts + treasuryReceipts + transfersIn);
+    const cashOut = round2(
+      cashExpenses +
+        cashPurchasePayments +
+        cashSalariesPaid +
+        cashAdvancesPaid +
+        cashLoansPaid +
+        treasuryPayments +
+        transfersOut,
+    );
+    const netCash = round2(cashIn - cashOut);
+
+    // The same movements, unsigned, for the treasury block below: what the box
+    // took in and paid out in the period, and what it holds now.
     const treasuryTotalIn = round2(
-      activeTreasuryTxs
-        .filter((t) => t.direction === "IN")
-        .reduce((sum, t) => sum + (t.amount || 0), 0),
+      cashMovements.filter((m) => m.direction === "IN").reduce((sum, m) => sum + m.amount, 0),
     );
     const treasuryTotalOut = round2(
-      activeTreasuryTxs
-        .filter((t) => t.direction === "OUT")
-        .reduce((sum, t) => sum + (t.amount || 0), 0),
+      cashMovements.filter((m) => m.direction === "OUT").reduce((sum, m) => sum + m.amount, 0),
     );
     const treasuryOwnBalance = round2(
-      treasuries.reduce((sum, tr) => sum + (tr.currentBalance || 0), 0),
+      treasuries.reduce((sum, treasury) => sum + (treasury.currentBalance || 0), 0),
     );
-
-    // ─────────────────────────────────────────────────────────
-    // CASH POSITION (الموقف النقدي)
-    // in: verified settlements + cash from sales + other direct treasury receipts
-    // out: expenses + cash purchases + staff payouts + direct treasury payouts
-    //      (supplier payments, customer refunds, investor payouts, direct salaries)
-    // ─────────────────────────────────────────────────────────
-    const cashIn = totalSettlements + cashFromSales + treasuryReceipts;
-    const cashOut =
-      totalExpenses +
-      cashForPurchases +
-      salariesPaid +
-      advancesDisbursed +
-      loansDisbursed +
-      treasuryPayments;
-    const netCash = cashIn - cashOut;
 
     // ─────────────────────────────────────────────────────────
     // MONTHLY BREAKDOWN
@@ -772,6 +857,7 @@ async function GET__raw(
         // Cost of the goods actually sold (5001). Purchases are inventory, not
         // expense, and stay on their own line for whoever wants the cash view.
         costOfGoodsSold,
+        cogsSource: profitSplit.cogsSource,
         purchasesCost: totalPurchases,
         purchaseShippingCost: profitSplit.shippingSeparate,
         salesReturns,
@@ -783,18 +869,22 @@ async function GET__raw(
         netProfit,
       },
       cashPosition: {
+        // Every line is a group of posted treasury vouchers, so the lines add
+        // up to the two totals and the totals match the treasury statement.
         cashIn,
         cashOut,
         netCash,
-        settlementsVerified: totalSettlements,
-        cashFromSales,
+        settlementsVerified,
+        cashFromSales: cashSalesReceipts,
         treasuryReceipts,
-        expenses: totalExpenses,
-        cashForPurchases,
-        salariesPaid,
-        advancesDisbursed,
-        loansDisbursed,
+        transfersIn,
+        expenses: cashExpenses,
+        cashForPurchases: cashPurchasePayments,
+        salariesPaid: cashSalariesPaid,
+        advancesDisbursed: cashAdvancesPaid,
+        loansDisbursed: cashLoansPaid,
         treasuryPayments,
+        transfersOut,
       },
       treasury: {
         ownBalance: treasuryOwnBalance,

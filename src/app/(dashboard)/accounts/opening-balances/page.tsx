@@ -89,7 +89,7 @@ export default function OpeningBalancesPage() {
   // maps, so paging never loses an entry.
   const [customerPage, setCustomerPage] = useState(1);
   const [supplierPage, setSupplierPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
   const [supplierLines, setSupplierLines] = useState<Record<string, string>>({});
   const [supplierQuery, setSupplierQuery] = useState("");
   const [reversing, setReversing] = useState(false);

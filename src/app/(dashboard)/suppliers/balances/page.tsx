@@ -64,7 +64,7 @@ export default function SupplierBalancesPage() {
   const [paymentSupplier, setPaymentSupplier] = useState<SupplierForPayment | null>(null);
   const [editingPayment, setEditingPayment] = useState<SupplierPaymentLite | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const fetchAll = async () => {
     try {

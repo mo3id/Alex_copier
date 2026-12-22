@@ -77,7 +77,7 @@ export default function CustomerBalancesPage() {
   const [balanceFilter, setBalanceFilter] = useState("");
   const [companyTab, setCompanyTab] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   const fetchCustomers = async () => {
     try {

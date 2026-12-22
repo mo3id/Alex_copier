@@ -25,7 +25,8 @@ const AR = {
   cash: {
     title: "الخزينة والسيولة",
     subtitle: "أرصدة الخزائن الآن، وحركة الفترة المختارة",
-    total: "إجمالي النقدية",
+    total: "إجمالي النقدية الآن",
+    totalHint: "تراكمي — كل الحركات، مش حركة الفترة المختارة",
     in: "داخل",
     out: "خارج",
     net: "الصافي",
@@ -180,7 +181,8 @@ const EN: { [K in keyof typeof AR]: unknown } = {
   cash: {
     title: "Treasury and liquidity",
     subtitle: "Balances now, and movement for the selected period",
-    total: "Total cash",
+    total: "Total cash now",
+    totalHint: "Cumulative — every movement, not the selected period",
     in: "In",
     out: "Out",
     net: "Net",
@@ -320,7 +322,7 @@ export type DashboardLabels = {
   filters: { company: string; period: string; allCompanies: string };
   periods: Record<"all" | "month" | "last_month" | "last30" | "last90" | "today", string>;
   cash: Record<
-    | "title" | "subtitle" | "total" | "in" | "out" | "net" | "movements" | "today" | "todayEmpty"
+    | "title" | "subtitle" | "total" | "totalHint" | "in" | "out" | "net" | "movements" | "today" | "todayEmpty"
     | "treasury" | "company" | "shared" | "negativeTitle" | "negativeBody" | "empty" | "details"
     | "todayIn" | "todayOut",
     string

@@ -289,7 +289,9 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
         reversalReferenceType: "INTERCOMPANY_REVERSAL",
       });
       await closeOutJournalEntries(tx, {
-        referenceTypes: ["SALES_ORDER", "SalesOrder"],
+        // The whole sales family, so a cancellation after an edit reverses the
+        // net the books still carry and never the same original twice.
+        referenceTypes: ["SALES_ORDER", "SalesOrder", "SALES_ORDER_EDIT_REVERSAL", "SALES_ORDER_REVERSAL"],
         referenceId: orderId,
         companyId: invoice.fromCompanyId ?? "",
         reason: `إلغاء أمر البيع ${orderId}`,
@@ -730,7 +732,9 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
         reversalReferenceType: "INTERCOMPANY_REVERSAL",
       });
       await closeOutJournalEntries(tx, {
-        referenceTypes: ["SALES_ORDER", "SalesOrder"],
+        // The whole sales family, so a cancellation after an edit reverses the
+        // net the books still carry and never the same original twice.
+        referenceTypes: ["SALES_ORDER", "SalesOrder", "SALES_ORDER_EDIT_REVERSAL", "SALES_ORDER_REVERSAL"],
         referenceId: orderId,
         companyId: invoice.fromCompanyId ?? "",
         reason: `إلغاء أمر البيع ${orderId}`,

@@ -112,8 +112,25 @@ async function GET__raw(request: Request) {
         0,
       );
 
-    const closing = round(boxes.reduce((total, box) => total + box.currentBalance, 0));
-    const opening = round(closing - incoming + outgoing);
+    // Opening is what the box actually held when the period began: the balance
+    // it was created with plus every movement before `from`. Deriving it
+    // backwards from today's balance (closing − in + out) read the statement
+    // upside down for any period that does not end today — June opened with a
+    // 300 that never existed, and a 2030 period opened with a million — and it
+    // only looked right for the current month. Closing then follows from the
+    // opening and the period's own movement.
+    const periodStart = range?.gte;
+    const beforeFrom = periodStart
+      ? movements.filter((movement) => movement.transactionDate < periodStart)
+      : [];
+    const opening = round(
+      boxes.reduce((total, box) => total + Number(box.openingBalance ?? 0), 0) +
+        beforeFrom.reduce(
+          (total, movement) => total + (movement.direction === "IN" ? movement.amount : -movement.amount),
+          0,
+        ),
+    );
+    const closing = round(opening + incoming - outgoing);
 
     const [investorProfit, payroll, expenses] = await Promise.all([
       prisma.investor.aggregate({ where: { companyId: company.id, isActive: true }, _sum: { monthlyProfit: true } }),

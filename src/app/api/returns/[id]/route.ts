@@ -239,7 +239,7 @@ async function PUT__raw(
           // to leave its entry posted after the goods and the cash came back.
           await auditEntryDeletion(tx, { referenceType: "RETURN", referenceId: id }, "عكس قيد مرتجع");
           await closeOutJournalEntries(tx, {
-            referenceTypes: ["RETURN"],
+            referenceTypes: ["RETURN", "RETURN_REVERSAL"],
             referenceId: id,
             companyId: existing.companyId ?? "",
             reason: `إلغاء المرتجع ${existing.returnNumber ?? id}`,
@@ -717,7 +717,7 @@ async function DELETE__raw(
           // to leave its entry posted after the goods and the cash came back.
           await auditEntryDeletion(tx, { referenceType: "RETURN", referenceId: id }, "عكس قيد مرتجع");
           await closeOutJournalEntries(tx, {
-            referenceTypes: ["RETURN"],
+            referenceTypes: ["RETURN", "RETURN_REVERSAL"],
             referenceId: id,
             companyId: existing.companyId ?? "",
             reason: `إلغاء المرتجع ${existing.returnNumber ?? id}`,

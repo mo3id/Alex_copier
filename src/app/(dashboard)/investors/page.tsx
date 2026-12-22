@@ -152,7 +152,7 @@ export default function InvestorsPage() {
   /** The server's refusal, kept in the dialog so it cannot fade away unseen. */
   const [formError, setFormError] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   // Every load takes a ticket, and only the newest one is allowed to write the
   // state. Two loads run after a write — the one the page starts itself and the

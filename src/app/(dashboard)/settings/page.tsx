@@ -112,7 +112,7 @@ export default function SettingsPage() {
   const [page, setPage] = useState(1);
   const [banner, setBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
 const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);

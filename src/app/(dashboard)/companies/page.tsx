@@ -33,6 +33,8 @@ interface CompanyData {
   archivedAt?: string | null;
   totalSales: number;
   totalPurchases: number;
+  costOfGoodsSold?: number;
+  cogsSource?: "ledger" | "purchases";
   totalExpenses: number;
   salesReturns: number;
   purchaseReturns: number;
@@ -121,7 +123,7 @@ export default function CompaniesPage() {
   useAutoAddForm(() => setShowForm(true));
 
   const totalSales = companies.reduce((s, c) => s + c.totalSales, 0);
-  const totalPurchases = companies.reduce((s, c) => s + c.totalPurchases, 0);
+  const totalCogs = companies.reduce((s, c) => s + (c.costOfGoodsSold ?? c.totalPurchases), 0);
   const totalExpenses = companies.reduce((s, c) => s + (c.totalExpenses || 0), 0);
   const totalNetProfit = companies.reduce((s, c) => s + c.netProfit, 0);
 
@@ -133,7 +135,7 @@ export default function CompaniesPage() {
       t("companies.taxNumber"),
       t("customers.phone"),
       t("companies.revenue"),
-      t("companies.purchases"),
+      t("ui.costOfGoodsSold"),
       t("companies.expenses"),
       t("companies.netProfit"),
     ],
@@ -142,7 +144,7 @@ export default function CompaniesPage() {
       company.taxNumber || "",
       company.phone || "",
       String(company.totalSales || 0),
-      String(company.totalPurchases || 0),
+      String(company.costOfGoodsSold ?? company.totalPurchases ?? 0),
       String(company.totalExpenses || 0),
       String(company.netProfit || 0),
     ]),
@@ -367,8 +369,8 @@ export default function CompaniesPage() {
             tone: "green",
           },
           {
-            label: t("ui.costOfPurchases"),
-            value: t("ui.p1Egp", { p1: totalPurchases.toLocaleString("en-US") }),
+            label: t("ui.costOfGoodsSold"),
+            value: t("ui.p1Egp", { p1: totalCogs.toLocaleString("en-US") }),
             icon: <TrendingDown size={18} />,
             tone: "amber",
           },
@@ -619,8 +621,8 @@ export default function CompaniesPage() {
                       <span className="whitespace-nowrap text-base font-bold tabular-nums text-green-600">+{company.totalSales.toLocaleString("en-US")}</span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-sm">
-                      <span className="min-w-0 leading-tight text-gray-500">{t("ui.costOfPurchases")}</span>
-                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{company.totalPurchases.toLocaleString("en-US")}</span>
+                      <span className="min-w-0 leading-tight text-gray-500">{t("ui.costOfGoodsSold")}</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{(company.costOfGoodsSold ?? 0).toLocaleString("en-US")}</span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-sm">
                       <span className="min-w-0 leading-tight text-gray-500">{t("ui.operatingExpenses")}</span>
@@ -637,7 +639,7 @@ export default function CompaniesPage() {
                   </div>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <span className="min-w-0 text-sm font-medium leading-tight text-gray-600">
-                      {t("ui.netProfitAfterPurchasesExpenses")}
+                      {t("companies.netProfit")}
                     </span>
                     <span className={`shrink-0 whitespace-nowrap text-xl font-bold tabular-nums ${company.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>
                       {t("ui.p1Egp_2", { p1: company.netProfit.toLocaleString("en-US") })}

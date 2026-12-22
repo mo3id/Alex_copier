@@ -441,7 +441,7 @@ export default function SalesPage() {
   const [dateFrom, setDateFrom] = useState(() => (customerFilter ? "" : `${formatEgyptDateISO(new Date()).slice(0, 8)}01`));
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
   const [total, setTotal] = useState(0);
   const [serverStats, setServerStats] = useState({ totalOrders: 0, totalValue: 0, paid: 0, unpaid: 0 });
 

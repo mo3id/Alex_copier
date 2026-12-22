@@ -55,6 +55,7 @@ export default function CashSection({
           label={labels.cash.total}
           value={money(data.total, locale)}
           tone={data.total < 0 ? "negative" : "positive"}
+          hint={labels.cash.totalHint}
         />
         <Stat label={`${labels.cash.in} · ${periodLabel}`} value={money(data.in, locale)} tone="positive" />
         <Stat label={`${labels.cash.out} · ${periodLabel}`} value={money(data.out, locale)} tone="negative" />

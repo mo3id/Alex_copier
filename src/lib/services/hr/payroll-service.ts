@@ -12,6 +12,7 @@
  * - Detailed Audit Trail (payrollItemId populated on all resolved records)
  */
 import { postPayrollRunJournal, PAYROLL_JE_REF } from "@/lib/hr-payroll-journal";
+import { ensureStandardAccounts } from "@/lib/chart-of-accounts";
 import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction, auditEntryDeletion } from "@/lib/audit";
@@ -687,6 +688,23 @@ export async function calculatePayrollRun(options: CalculatePayrollOptions) {
 );
 }
 
+
+/**
+ * Make sure the company has the accounts a payroll run posts to.
+ *
+ * Only creates what is missing and only fills empty HR settings, so a company
+ * that chose its own accounts keeps them. Returns the labels it created, so the
+ * screen can say what happened.
+ */
+export async function ensurePayrollAccounts(companyId: string): Promise<string[]> {
+  const before = await prisma.account.count({
+    where: { companyId, code: { in: ["5101", "2002", "1201", "2005"] } },
+  });
+  if (before >= 4) return [];
+  const result = await ensureStandardAccounts(companyId);
+  return result.created.map((account) => `${account.code} ${account.name}`);
+}
+
 export async function approvePayrollRun(runId: string, actorId?: string) {
   const run = await prisma.payrollRun.findUnique({
     where: { id: runId },
@@ -697,6 +715,14 @@ export async function approvePayrollRun(runId: string, actorId?: string) {
   if (run.status !== "CALCULATED" && run.status !== "DRAFT") {
     throw new Error("الكشف ليس في حالة انتظار الاعتماد");
   }
+
+  // Payroll cannot post without its accounts, and the run is the moment the
+  // accountant finds out. The standard chart creates the missing ones (salary
+  // expense, salaries payable, advances, penalties) and links them to the HR
+  // settings, so payroll is ready to run from the first month of the new year
+  // instead of stopping on a chart the company never finished. Anything already
+  // there is left exactly as it is.
+  await ensurePayrollAccounts(run.companyId);
 
   // Approving is the moment the sheet becomes a liability, so this is where the
   // accrual is posted. Calculating only computes: a draft sheet used to post an

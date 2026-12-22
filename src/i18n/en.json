@@ -573,7 +573,9 @@
     "companiesHint": "Choose which companies this customer is registered in. A customer can belong to multiple companies; moving between companies only changes the link, never balances or transactions.",
     "balancePerCompany": "Balance in this company",
     "moveBlockedHint": "Note: you can't remove a customer from a company where they have a non-zero balance, so no balance is lost. Duplicate inside one company is not allowed.",
-    "remainingDebt": "Remaining balance"
+    "remainingDebt": "Remaining balance",
+    "creditLimitDisplayOnly": "Display only",
+    "creditLimitHint": "This limit is shown here and on the customer screen for reference. The system does not block a sale that exceeds it."
   },
   "suppliers": {
     "title": "Suppliers",
@@ -1327,7 +1329,12 @@
     "investorsRegister": "Investors register",
     "totalDistributed": "Total distributed",
     "companyMonthly": "Company monthly report",
-    "companyMonthlySubtitle": "Cash in and out, expenses by category, net profit and transfers to the shared treasury"
+    "companyMonthlySubtitle": "Cash in and out, expenses by category, net profit and transfers to the shared treasury",
+    "estimatedMargin": "Estimated margin",
+    "estimatedMarginRate": "Estimated margin rate",
+    "valueNotRecorded": "Value not recorded",
+    "unrecordedContracts": "Contracts with no value",
+    "estimatedMarginNote": "The margin here is a fixed rate per contract type (22% maintenance, 28% maintenance and parts, 25% maintenance and printing, 18% rental, 30% visit, 10% archive), not a profit computed from actual cost. Use it to compare contracts, not as a result. A real profitability report needs each contract's value and actual cost."
   },
   "users": {
     "title": "Users"
@@ -4411,7 +4418,11 @@
     "totalDebitCredit": "Total debit / credit",
     "journal": "Journal",
     "sectoriTreasury": "Sectori company treasury",
-    "balanceWithinCompany": "Balance within company"
+    "balanceWithinCompany": "Balance within company",
+    "cogsFromPurchasesNote": "This company has no inventory accounts yet, so the cost is taken from total purchases. Review the chart of accounts to cost what was actually sold.",
+    "netProfitHint": "Net revenue − cost of goods sold − expenses + collections − payroll",
+    "transfersFromMainTreasury": "Transfers from the main treasury",
+    "transfersToMainTreasury": "Transfers to the main treasury"
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -16,6 +16,10 @@ const mocks = vi.hoisted(() => {
     employeePenalty: { findMany: vi.fn().mockResolvedValue([]) },
     employee: { count: vi.fn().mockResolvedValue(0) },
     account: { findMany: vi.fn().mockResolvedValue([]), findFirst: vi.fn().mockResolvedValue(null) },
+    // The cash position reads the treasury vouchers now.
+    treasury: { findMany: vi.fn().mockResolvedValue([{ id: "t1", name: "خزينة", code: "T1", type: "CASH", currentBalance: 0, companyId: "c1" }]) },
+    treasuryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
+    journalEntryItem: { aggregate: vi.fn().mockResolvedValue({ _sum: { debit: 0, credit: 0 } }) },
   };
   return { requireAuth: vi.fn(), db };
 });
@@ -80,6 +84,8 @@ describe("GET /api/companies/[id]/report", () => {
     vi.clearAllMocks();
     mocks.requireAuth.mockResolvedValue({ id: "u1", role: "GENERAL_MANAGER" });
     mocks.db.company.findUnique.mockResolvedValue(company);
+    // Cleared per test: a voucher set in one test must not leak into the next.
+    mocks.db.treasuryTransaction.findMany.mockResolvedValue([]);
   });
 
   it("drops a fully-paid credit customer from customerDebt and marks order PAID", async () => {
@@ -101,7 +107,13 @@ describe("GET /api/companies/[id]/report", () => {
     expect(body.customerDebt.details).toEqual([]);
     expect(body.sales.orders[0].paymentStatus).toBe("PAID");
     expect(body.sales.orders[0].paidAmount).toBe(1000);
-    expect(body.cashPosition.cashFromSales).toBe(1000);
+    // The cash position counts the money that actually moved through the
+    // treasury: the collection voucher for this invoice, not the invoice total.
+    mocks.db.treasuryTransaction.findMany.mockResolvedValue([
+      { direction: "IN", amount: 1000, voucherType: "RECEIPT", partyType: "CUSTOMER", expenseId: null, supplierPaymentId: null, settlementId: null, advanceId: null, loanId: null, employeePaymentKind: null, transferGroupId: null },
+    ]);
+    const withCash = await (await GET(req(), { params: Promise.resolve({ id: "c1" }) })).json();
+    expect(withCash.cashPosition.cashFromSales).toBe(1000);
   });
 
   it("keeps a partially-paid credit customer in customerDebt with live PARTIAL status", async () => {

@@ -122,7 +122,7 @@ export default function TradeInsPage() {
   const [conditionFilter, setConditionFilter] = useState("");
   const [page, setPage] = useState(1);
   const [showView, setShowView] = useState<TradeInProduct | null>(null);
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   // The condition words are searched as well, so a user can type "ممتاز" and
   // land on the rows carrying that state without knowing the enum value.

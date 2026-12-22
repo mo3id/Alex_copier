@@ -184,6 +184,8 @@ export default function CompanyMonthlyReportPage() {
   };
 
   const exportCsv = () => {
+    // No header row here: `exportRowsToCsv` writes the headers it is given, so
+    // repeating them as the first data row put the same line in the file twice.
     const rows: string[][] = [
       ...cashRows.map(([label, value]) => ["حركة الخزينة", label, String(Math.round(value * 100) / 100)]),
       ...profitRows.map(([label, value]) => ["قائمة الدخل", label, String(Math.round(value * 100) / 100)]),

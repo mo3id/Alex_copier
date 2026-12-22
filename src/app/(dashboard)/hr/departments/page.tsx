@@ -56,7 +56,7 @@ export default function DepartmentsPage() {
   const [deptPage, setDeptPage] = useState(1);
   const [jobPage, setJobPage] = useState(1);
 
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 25;
 
   // The screen is readable by roles that may not write to it: adding and
   // deleting departments and job titles follows the hrSettings matrix.

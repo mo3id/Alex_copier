@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { reportCompanyIds } from "@/lib/company-scope";
+import { loadCompanyIncomeStatement } from "@/lib/income-statement";
 import { isValidEmail } from "@/lib/validators";
 import { REFERENCE_TAGS, cachedReference, invalidateReference } from "@/lib/reference-cache";
 
@@ -64,62 +65,38 @@ async function GET__raw(request: Request) {
 
     const companiesWithFinance = await Promise.all(
       companies.map(async (company) => {
-        const [salesAgg, purchaseAgg, expenseAgg, salesReturnAgg, purchaseReturnAgg, settlementCount, salesCount, purchaseCount, purchaseShippingAgg] = await Promise.all([
-          prisma.salesOrder.aggregate({
-            where: { companyId: company.id },
-            _sum: { total: true },
-          }),
-          prisma.purchaseOrder.aggregate({
-            where: { companyId: company.id },
-            _sum: { total: true },
-          }),
-          prisma.expense.aggregate({
-            where: { companyId: company.id },
-            _sum: { amount: true },
-          }),
-          prisma.returnTransaction.aggregate({
-            where: { companyId: company.id, type: "SALE_RETURN" },
-            _sum: { total: true },
-          }),
-          prisma.returnTransaction.aggregate({
-            where: { companyId: company.id, type: "PURCHASE_RETURN" },
-            _sum: { total: true },
-          }),
-          prisma.settlement.count({
-            where: { companyId: company.id },
-          }),
-          prisma.salesOrder.count({
-            where: { companyId: company.id },
-          }),
-          prisma.purchaseOrder.count({
-            where: { companyId: company.id },
-          }),
-          // The purchases page and its export count what the company owes:
-          // total + shippingCost. Summing `total` alone left the two pages
-          // 50 apart, so the shipping is summed here too.
-          prisma.purchaseOrder.aggregate({
-            where: { companyId: company.id },
-            _sum: { shippingCost: true },
-          }),
+        // The companies screen shows the same income statement as the company
+        // report and the monthly report, from the same function: revenue net of
+        // VAT, the cost of the goods actually sold from the books, expenses and
+        // payroll. Its own arithmetic (revenue with VAT, purchases as cost) put
+        // this screen 1,226 away from the monthly report for the same month, and
+        // a manager who sees two profits for one month stops trusting both.
+        const [income, settlementCount, salesCount, purchaseCount] = await Promise.all([
+          loadCompanyIncomeStatement({ companyId: company.id }),
+          prisma.settlement.count({ where: { companyId: company.id } }),
+          prisma.salesOrder.count({ where: { companyId: company.id } }),
+          prisma.purchaseOrder.count({ where: { companyId: company.id } }),
         ]);
 
-        const totalSales = salesAgg._sum?.total ?? 0;
-        const purchaseShipping = purchaseShippingAgg._sum?.shippingCost ?? 0;
-        const totalPurchases = (purchaseAgg._sum?.total ?? 0) + purchaseShipping;
-        const totalExpenses = expenseAgg._sum?.amount ?? 0;
-        const salesReturns = salesReturnAgg._sum?.total ?? 0;
-        const purchaseReturns = purchaseReturnAgg._sum?.total ?? 0;
-
-        // Income-statement style net profit (consistent with the per-company
-        // financial report): sales − purchases − expenses − sales returns + purchase returns.
-        const netProfit = totalSales - totalPurchases - totalExpenses - salesReturns + purchaseReturns;
+        const totalSales = income.salesRevenueNet;
+        const totalPurchases = income.purchasesCost;
+        const totalExpenses = income.expenses;
+        const salesReturns = income.salesReturns;
+        const purchaseReturns = income.purchaseReturns;
+        const netProfit = income.netProfit;
 
         return {
           ...company,
           totalSales,
-          purchaseShipping,
+          grossSales: income.grossSales,
+          salesTax: income.salesTax,
+          purchaseShipping: income.purchaseShippingCost,
           totalPurchases,
+          costOfGoodsSold: income.costOfGoodsSold,
+          cogsSource: income.cogsSource,
           totalExpenses,
+          payrollCost: income.payrollCost,
+          settlementsCollected: income.settlementsForProfit,
           salesReturns,
           purchaseReturns,
           totalSettlements: settlementCount,

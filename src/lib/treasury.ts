@@ -1524,7 +1524,7 @@ export async function reverseTreasuryTransaction(
       reversalReferenceType: "WORKSHOP_HANDOVER_REVERSAL",
     })) || closedOut;
   }
-  // The reversal voucher posts its mirror entry only when the original's entry
+  // The reversal voucher posts a mirror entry only when the original's entry
   // is still in the ledger. Posting both is what made a 500 payment come back as
   // 1,000 of cash; posting neither is what left the books 500 below the treasury
   // when a supplier-payment voucher raised straight from the treasury screen was

@@ -83,7 +83,11 @@ function resolvePeriod(key: PeriodKey, now: Date): PeriodRange {
       return {
         key,
         from: parseEgyptDateTimeLocal("2000-01-01T00:00"),
-        to: new Date(now.getTime() + 1),
+        // The far end has to be as open as the near end. Ending "all time" at
+        // this minute left a future-dated invoice out of the movement while its
+        // cash sat inside the treasury balance, and the card showed two cash
+        // figures 500 apart on the same screen.
+        to: parseEgyptDateTimeLocal("2100-01-01T00:00"),
         // Nothing to compare against: the whole book is the window.
         previousFrom: parseEgyptDateTimeLocal("2000-01-01T00:00"),
         previousTo: parseEgyptDateTimeLocal("2000-01-01T00:00"),
