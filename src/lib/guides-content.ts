@@ -227,7 +227,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "افتح «التسويات» واضغط «إضافة تسوية».",
           "اختار الخزينة واكتب الرصيد الفعلي والتاريخ والسبب.",
           "راجع الفرق اللي النظام بيحسبه قبل الحفظ.",
-          "اضغط «تحقق» بعد المراجعة — التحقق يقفل التسوية.",
+          "اضغط «حفظ» بعد المراجعة — التسوية بتتحفظ وبتظهر «تم التحقق» في نفس اللحظة، مفيش خطوة تحقق تانية.",
         ],
         effects: [
           "الفرق بيتسجل قيداً على حساب التسويات، فرصيد الخزينة يتطابق مع الفعلي.",
@@ -2354,7 +2354,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "Open Settlements and press Add settlement.",
           "Pick the treasury, enter the actual balance, the date and the reason.",
           "Review the difference the system computes before saving.",
-          "Press Verify after review: verification locks the settlement.",
+          "Press Save after review: the settlement is saved already verified, with no second verification step.",
         ],
         effects: [
           "The difference is posted to the settlements account, so the treasury matches reality.",
