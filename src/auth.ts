@@ -3,6 +3,13 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { authConfig } from "@/auth.config";
+import {
+  accountDelayMs,
+  failureRowsToRecord,
+  failedAttemptDelayMs,
+  ipDelayMs,
+  LOGIN_WINDOW_MS,
+} from "@/lib/login-throttle";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
@@ -30,31 +37,67 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         // Progressive throttling, counted from the audit log so it survives a
         // serverless cold start and needs no extra table.
-        const since = new Date(Date.now() - 15 * 60 * 1000);
-        const recentFailures = await prisma.auditLog.count({
-          where: { entity: "LOGIN", entityId: phone, action: "LOGIN_FAILED", createdAt: { gte: since } },
-        });
-        if (recentFailures >= 10) {
-          await prisma.auditLog.create({
-            data: {
-              entity: "LOGIN",
-              entityId: phone,
-              action: "LOGIN_THROTTLED",
-              screen: "login",
-              actorName: phone,
-              after: { failuresInWindow: recentFailures },
-            },
+        //
+        // A correct password is ALWAYS accepted. The earlier version refused
+        // every attempt once ten failures had been recorded against a phone
+        // number, which turned the throttle into a lockout anyone could trigger
+        // by typing ten wrong passwords against a number they read off the users
+        // screen. What a failure buys an attacker now is time, not a lock: the
+        // delay grows with the failures and stops at a couple of seconds.
+        //
+        // Two counters, because one is not enough: per account (so a targeted
+        // account slows down) and per source IP (so one client cannot walk the
+        // whole user list at full speed). The IP counter only slows failed
+        // attempts, so a colleague signing in correctly from the same network is
+        // not delayed by someone else's failures.
+        const since = new Date(Date.now() - LOGIN_WINDOW_MS);
+        const clientIp = await callerIp();
+        const [accountFailures, ipFailures] = await Promise.all([
+          prisma.auditLog.count({
+            where: { entity: "LOGIN", entityId: phone, action: "LOGIN_FAILED", createdAt: { gte: since } },
+          }),
+          clientIp
+            ? prisma.auditLog.count({
+                where: { entity: "LOGIN_IP", entityId: clientIp, action: "LOGIN_FAILED", createdAt: { gte: since } },
+              })
+            : Promise.resolve(0),
+        ]);
+        // Failures are counted per account and per IP, but the audit table only
+        // keeps the first few rows of each window: the counter saturates where
+        // the delay saturates, so an attacker cannot bloat the log while the
+        // throttle still sees "many failures".
+        const accountDelay = accountDelayMs(accountFailures);
+        const ipDelay = ipDelayMs(ipFailures);
+
+        const wait = async (delay: number) => {
+          if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+        };
+
+        const recordFailure = async (reason: string) => {
+          const keep = failureRowsToRecord({
+            accountFailures,
+            ipFailures,
+            hasIp: Boolean(clientIp),
           });
-          await settle();
-          return null;
-        }
-        if (recentFailures > 0) {
-          await new Promise((r) => setTimeout(r, Math.min(2000, recentFailures * 200)));
-        }
+          const rows: { entity: string; entityId: string }[] = [];
+          if (keep.account) rows.push({ entity: "LOGIN", entityId: phone });
+          if (keep.ip) rows.push({ entity: "LOGIN_IP", entityId: clientIp as string });
+          if (rows.length > 0) {
+            await prisma.auditLog.createMany({
+              data: rows.map((row) => ({
+                entity: row.entity,
+                entityId: row.entityId,
+                action: "LOGIN_FAILED",
+                screen: "login",
+                actorName: phone,
+                after: { reason },
+              })),
+            });
+          }
+        };
         const fail = async (reason: string) => {
-          await prisma.auditLog.create({
-            data: { entity: "LOGIN", entityId: phone, action: "LOGIN_FAILED", screen: "login", actorName: phone, after: { reason } },
-          });
+          await recordFailure(reason);
+          await wait(failedAttemptDelayMs(accountFailures, ipFailures));
           await settle();
           return null;
         };
@@ -71,6 +114,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const isValid = await compare(password, user.passwordHash);
         if (!isValid) return await fail("wrong-password");
 
+        // A correct password gets in even after a burst of failures against this
+        // account: it waits out the same progressive delay, then succeeds.
+        await wait(accountDelay);
         await prisma.auditLog.create({
           data: {
             entity: "LOGIN",
@@ -157,3 +203,21 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
 });
+
+/**
+ * The address the login attempt came from, for the per-source throttle.
+ *
+ * Behind the host's proxy the first entry of x-forwarded-for is the client.
+ * A missing header is not an error: the account counter still applies.
+ */
+async function callerIp(): Promise<string | null> {
+  try {
+    const { headers } = await import("next/headers");
+    const store = await headers();
+    const forwarded = store.get("x-forwarded-for");
+    if (forwarded) return forwarded.split(",")[0].trim() || null;
+    return store.get("x-real-ip") ?? null;
+  } catch {
+    return null;
+  }
+}
