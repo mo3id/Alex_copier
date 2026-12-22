@@ -104,7 +104,7 @@ const STR: Record<InvoiceLang, Labels> = {
     printDate: "تاريخ الطباعة", thanks: "شكراً لتعاملكم معنا",
     items: "الأصناف", number: "رقم",
     paySummary: "ملخص وسداد الفاتورة", invTotal: "إجمالي الفاتورة", paidCash: "المبلغ المسدد من الفاتورة",
-    dueCredit: "المتبقي آجل", settled: "الحالة", settledState: "خالص (مسدد بالكامل)",
+    dueCredit: "المتبقي", settled: "الحالة", settledState: "خالص (مسدد بالكامل)",
     account: "كشف الحساب", totalOwed: "المستحق", lastPayment: "آخر دفعة",
     noPayments: "لا توجد دفعات", addedDebt: "أضافت للمديونية",
     currency: "ج.م",
