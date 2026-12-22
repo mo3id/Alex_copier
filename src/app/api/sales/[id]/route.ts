@@ -11,7 +11,7 @@ import { recalculatePaymentStatus } from "@/lib/payment-status";
 import { computeCreditSplit, creditUsedNote, salesPaymentNote, salesPaymentWhere } from "@/lib/customer-credit";
 import { sanitizePaymentMethod } from "@/lib/payment-method";
 import { postSaleReceiptToTreasury, reverseSaleTreasuryReceipts } from "@/lib/sales-treasury";
-import { displayOrderReference } from "@/lib/order-reference";
+import { displayOrderReference, salesOrderReference } from "@/lib/order-reference";
 import {
   SALES_JE_EDIT_REVERSAL,
   SALES_JE_FAMILY,
@@ -717,7 +717,7 @@ async function DELETE__raw(
         orderId: existing.id,
         invoiceNumber: existing.invoiceNumber,
         actorId: actor.id,
-        reason: `حذف فاتورة مبيعات ${displayOrderReference(existing.id, "SO")}`,
+        reason: `حذف فاتورة مبيعات ${salesOrderReference(existing)}`,
       });
 
       // Reverse stock movements for this order FIRST. Trade-in products must

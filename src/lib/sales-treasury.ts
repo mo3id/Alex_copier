@@ -81,7 +81,10 @@ export async function reverseSaleTreasuryReceipts(
   if (!Array.isArray(linked) || linked.length === 0) return;
   for (const row of linked) {
     try {
-      await reverseTreasuryTransaction(tx, row.id, input.actorId, input.reason);
+      // The invoice's own entry is being reversed by the caller and it already
+      // carries the cash leg of a paid invoice, so the receipt's reversal moves
+      // the box back without posting a second receivable/cash entry.
+      await reverseTreasuryTransaction(tx, row.id, input.actorId, input.reason, { skipOwnEntry: true });
     } catch (err) {
       if (err instanceof TreasuryError && err.code === "ALREADY_REVERSED") continue;
       throw err;

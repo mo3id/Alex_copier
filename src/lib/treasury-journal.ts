@@ -43,7 +43,16 @@ export type VoucherForJournal = {
 export async function postTreasuryVoucherJournal(
   tx: PrismaTx,
   v: VoucherForJournal,
-  options: { keepExistingEntries?: boolean } = {},
+  options: {
+    keepExistingEntries?: boolean;
+    /**
+     * What the customer owed before this receipt was applied. The caller reads
+     * the debt before it moves it; without this the journal read the balance
+     * after the payment, so every collection of a real invoice looked like an
+     * overpayment and was booked to 2102 instead of closing 1100.
+     */
+    receivableBefore?: number;
+  } = {},
 ): Promise<void> {
   const amount = round2(Number(v.amount) || 0);
   if (amount <= 0) return;
@@ -106,7 +115,14 @@ export async function postTreasuryVoucherJournal(
       where: { id: v.customerId },
       select: { remainingDebt: true },
     });
-    const owed = Math.max(0, round2(Number(customer?.remainingDebt ?? 0)));
+    const owed = Math.max(
+      0,
+      round2(
+        options.receivableBefore !== undefined
+          ? Number(options.receivableBefore)
+          : Number(customer?.remainingDebt ?? 0),
+      ),
+    );
     const excess = round2(amount - owed);
     if (customer && excess > 0.005) {
       const advancesId = await ensureCustomerAdvanceAccount(tx, v.companyId);

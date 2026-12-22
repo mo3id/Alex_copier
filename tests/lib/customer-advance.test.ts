@@ -69,3 +69,35 @@ describe("QA defect 22: an overpayment goes to advances, not a negative receivab
     ]);
   });
 });
+
+describe("QA 22/12 defect 2: a collection of a real invoice closes the receivable", () => {
+  // The voucher now carries the debt the caller read before the payment moved
+  // it, because reading the row afterwards always showed zero.
+  it("closes 1100 instead of booking the whole receipt as an advance", async () => {
+    posted.length = 0;
+    await postTreasuryVoucherJournal(txWith(0, "adv-1") as never, voucher, { receivableBefore: 100 });
+    expect(posted[0].lines).toEqual([
+      { accountId: "cash-1", debit: 100, credit: 0 },
+      { accountId: "acc-receivable", debit: 0, credit: 100 },
+    ]);
+  });
+
+  it("still splits a real overpayment against the debt before the receipt", async () => {
+    posted.length = 0;
+    await postTreasuryVoucherJournal(txWith(0, "adv-1") as never, voucher, { receivableBefore: 40 });
+    expect(posted[0].lines).toEqual([
+      { accountId: "cash-1", debit: 100, credit: 0 },
+      { accountId: "acc-receivable", debit: 0, credit: 40 },
+      { accountId: "adv-1", debit: 0, credit: 60 },
+    ]);
+  });
+
+  it("puts the whole receipt on advances when nothing was owed before it", async () => {
+    posted.length = 0;
+    await postTreasuryVoucherJournal(txWith(0, "adv-1") as never, voucher, { receivableBefore: 0 });
+    expect(posted[0].lines).toEqual([
+      { accountId: "cash-1", debit: 100, credit: 0 },
+      { accountId: "adv-1", debit: 0, credit: 100 },
+    ]);
+  });
+});

@@ -491,6 +491,10 @@ export async function postTreasuryTransaction(
   let supplierPaymentId = input.supplierPaymentId ?? null;
   let autoAdvanceId: string | null = null;
   let autoLoanId: string | null = null;
+  // What the customer owed before this receipt moved the balance. The journal
+  // needs it: reading the debt after the update made every collection look like
+  // an overpayment, so it landed on 2102 advances instead of closing 1100.
+  let customerReceivableBefore: number | null = null;
 
   if (status === "POSTED") {
     const delta = input.direction === "IN" ? amount : -amount;
@@ -547,6 +551,8 @@ export async function postTreasuryTransaction(
         if (!customer) {
           throw new TreasuryError("العميل غير موجود", "CUSTOMER_NOT_FOUND", 404);
         }
+
+        customerReceivableBefore = Math.max(0, Math.round(Number(customer.remainingDebt ?? 0) * 100) / 100);
 
         await distributeCustomerPaymentToOrders(tx, input.customerId, input.companyId, amount);
 
@@ -1020,7 +1026,9 @@ export async function postTreasuryTransaction(
         cashAccountId: treasury.accountId ?? null,
       });
     } else {
-      await postTreasuryVoucherJournal(tx, createdVoucher as never);
+      await postTreasuryVoucherJournal(tx, createdVoucher as never, {
+        receivableBefore: customerReceivableBefore ?? undefined,
+      });
     }
   }
 
@@ -1455,6 +1463,7 @@ export async function reverseTreasuryTransaction(
   transactionId: string,
   actorId: string,
   reason?: string,
+  options: { skipOwnEntry?: boolean } = {},
 ) {
   const original = await tx.treasuryTransaction.findUnique({
     where: { id: transactionId },
@@ -1558,7 +1567,11 @@ export async function reverseTreasuryTransaction(
   // The reversal voucher posts a mirror entry only when nothing else has
   // cancelled the original: a close-out above already posted that mirror, and
   // posting a second one doubled the expense when this was first written.
-  const ownEntryRemoved = closedOut || (remainingOwnEntry === 0 && !cashInvoiceCollection);
+  // A caller that is already reversing the document's own entry (deleting or
+  // editing a sales invoice reverses the invoice entry, cash leg included) says
+  // so, and this voucher posts no mirror: two reversals of the same cash is
+  // what left 1100 at 750 while the box and the customer both read zero.
+  const ownEntryRemoved = options.skipOwnEntry === true || closedOut || (remainingOwnEntry === 0 && !cashInvoiceCollection);
   if (original.transferGroupId && typeof tx.treasuryTransaction.findMany === "function") {
     const legs = await tx.treasuryTransaction.findMany({
       where: {
