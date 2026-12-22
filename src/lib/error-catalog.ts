@@ -326,7 +326,7 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   MACHINE_HAS_HISTORY: { ar: "الماكينة عليها سجلات مرتبطة ولا يمكن حذفها.", en: "The machine has linked records and cannot be deleted.", status: 409 },
   MACHINE_MODELS_REQUIRED: { ar: "تعذر تنفيذ العملية. أعد المحاولة.", en: "The operation could not be carried out. Please retry.", status: 400 },
   MAIN: { ar: "رئيسي.", en: "Main.", status: 400 },
-  MANAGER_ONLY: { ar: "عكس الأرصدة الافتتاحية بصلاحية المدير فقط. اطلب من المدير العام أو مدير الشركة.", en: "Reversing opening balances is a manager permission only. Ask the general manager or the company manager.", status: 403 },
+  MANAGER_ONLY: { ar: "عكس الأرصدة الافتتاحية متاح للمدير العام أو مدير الشركة أو المحاسب.", en: "Reversing opening balances is available to the general manager, company manager, or accountant.", status: 403 },
   NOTIFICATIONS_DISABLED: { ar: "الإشعارات متوقفة", en: "Notifications are paused.", status: 409 },
   NO_ACCRUED_SALARY_CONFIRM_REQUIRED: { ar: "لا توجد رواتب مستحقة للخصم؛ أكّد المتابعة.", en: "There is no accrued salary to deduct; confirm to continue.", status: 409 },
   NO_PENDING_INSTALLMENTS: { ar: "هذه الأقساط مسددة بالفعل", en: "These instalments are already paid.", status: 400 },

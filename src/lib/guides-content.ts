@@ -719,7 +719,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "قيد الأرصدة الافتتاحية بيمس الحسابات اللي انت اختارتها بس — رصيد الخزينة بيتحرك بسند، مش بيتصفّر.",
         ],
         note:
-          "الأرصدة الافتتاحية بتتسجل مرة واحدة في عمر الشركة. لو الشركة شغالة على النظام بالفعل وعايز تعدّل رصيد افتتاحي، اعكس القيد القديم الأول. ولو ظهرت رسالة إن حساب «3900» أو «1200» ناقص، اضغط «إنشاء الحسابات القياسية» في دليل الحسابات وأعد المحاولة.",
+          "الأرصدة الافتتاحية بتتسجل مرة واحدة في عمر الشركة. لو الشركة شغالة على النظام بالفعل وعايز تعدّل رصيد افتتاحي، اعكس القيد القديم الأول. المحاسب والمدير العام يقدروا يعكسوا القيد على كل الشركات. ولو ظهرت رسالة إن حساب «3900» أو «1200» ناقص، اضغط «إنشاء الحسابات القياسية» في دليل الحسابات وأعد المحاولة.",
       },
       {
         id: "customer-advances",
@@ -2777,7 +2777,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "The stock value in the entry is quantities × purchase price, so account 1200 equals the stock report exactly.",
           "The opening-balance entry touches only the accounts you chose — the treasury balance moves by voucher and is never zeroed.",
         ],
-        note: "Opening balances are recorded once in a company's life. To change one on a company already running here, reverse the old entry first. If an account (3900 or 1200) is reported missing, seed the standard chart of accounts and retry.",
+        note: "Opening balances are recorded once in a company's life. To change one on a company already running here, reverse the old entry first. The accountant and general manager can reverse entries across all companies. If an account (3900 or 1200) is reported missing, seed the standard chart of accounts and retry.",
       },
       {
         id: "customer-advances",
