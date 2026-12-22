@@ -262,10 +262,8 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   newValues: { ar: "القيم الجديدة", en: "New values" },
   oldValues: { ar: "القيم القديمة", en: "Old values" },
   reversalVoucherNumber: { ar: "رقم سند العكس", en: "Reversal voucher number" },
-  reversedTransactionId: { ar: "السند المعكوس", en: "Reversed voucher" },
   referenceType: { ar: "نوع المرجع", en: "Reference type" },
   referenceId: { ar: "مرجع الحركة", en: "Reference" },
-  postedBy: { ar: "رحّله", en: "Posted by" },
 };
 
 export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
@@ -336,11 +334,6 @@ export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
   REVERSE: { ar: "عكس", en: "Reversed" },
   VERIFY: { ar: "تحقق", en: "Verify" },
   UNVERIFY: { ar: "إلغاء تحقق", en: "Un-verify" },
-  IN: { ar: "وارد", en: "In" },
-  OUT: { ar: "صادر", en: "Out" },
-  TRANSFER: { ar: "تحويل", en: "Transfer" },
-  RECEIPT: { ar: "استلام", en: "Receipt" },
-  PAYMENT: { ar: "صرف", en: "Payment" },
 };
 
 /**
