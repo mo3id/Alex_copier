@@ -4,8 +4,12 @@ const mocks = vi.hoisted(() => {
   const tx = {
     journalEntry: { findMany: vi.fn() },
     journalEntryItem: { findMany: vi.fn() },
-    openingBalanceLine: { findMany: vi.fn() },
-    stockMovement: { deleteMany: vi.fn() },
+    openingBalanceLine: { findMany: vi.fn(), createMany: vi.fn() },
+    stockMovement: { deleteMany: vi.fn(), createMany: vi.fn() },
+    warehouseInventory: { findMany: vi.fn(), upsert: vi.fn(), deleteMany: vi.fn() },
+    treasuryTransaction: { count: vi.fn() },
+    treasury: { findUnique: vi.fn(), update: vi.fn() },
+    account: { findFirst: vi.fn() },
   };
   const prisma = {
     auditLog: { create: vi.fn() },
@@ -26,6 +30,7 @@ const mocks = vi.hoisted(() => {
     requireAuth: vi.fn(),
     auditTransaction: vi.fn(),
     postJournalEntry: vi.fn(),
+    resolveAccountId: vi.fn(async (_tx: unknown, _companyId: string, code: string) => `account-${code}`),
     prisma,
   };
 });
@@ -38,6 +43,7 @@ vi.mock("@/lib/auth-helpers", () => ({
 vi.mock("@/lib/audit", () => ({ auditTransaction: mocks.auditTransaction }));
 vi.mock("@/lib/accounting/journal", () => ({
   postJournalEntry: mocks.postJournalEntry,
+  resolveAccountId: mocks.resolveAccountId,
   AccountingError: class AccountingError extends Error {
     code: string;
     status?: number;
@@ -53,7 +59,7 @@ vi.mock("@/lib/api-errors", () => ({
   authFailure: async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 }),
 }));
 
-import { GET } from "@/app/api/opening-balances/route";
+import { GET, POST as postOpeningBalances } from "@/app/api/opening-balances/route";
 import { POST as reverseOpeningBalance } from "@/app/api/opening-balances/reverse/route";
 
 const makePostRequest = (companyId: string) => new Request("http://localhost/api/opening-balances/reverse", {
@@ -65,6 +71,12 @@ const makePostRequest = (companyId: string) => new Request("http://localhost/api
 const makeGetRequest = (companyId: string) => new Request(
   `http://localhost/api/opening-balances?companyId=${encodeURIComponent(companyId)}`,
 );
+
+const makeOpeningPostRequest = (body: unknown) => new Request("http://localhost/api/opening-balances", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
 
 describe("opening balances permission and data routes", () => {
   beforeEach(() => {
@@ -78,6 +90,14 @@ describe("opening balances permission and data routes", () => {
     mocks.tx.journalEntryItem.findMany.mockResolvedValue([]);
     mocks.tx.openingBalanceLine.findMany.mockResolvedValue([]);
     mocks.tx.stockMovement.deleteMany.mockResolvedValue({ count: 0 });
+    mocks.tx.stockMovement.createMany.mockResolvedValue({ count: 0 });
+    mocks.tx.warehouseInventory.findMany.mockResolvedValue([]);
+    mocks.tx.warehouseInventory.upsert.mockResolvedValue({});
+    mocks.tx.warehouseInventory.deleteMany.mockResolvedValue({ count: 0 });
+    mocks.tx.openingBalanceLine.createMany.mockResolvedValue({ count: 0 });
+    mocks.tx.treasuryTransaction.count.mockResolvedValue(0);
+    mocks.tx.treasury.update.mockResolvedValue({});
+    mocks.tx.account.findFirst.mockResolvedValue({ id: "account-3900" });
     mocks.postJournalEntry.mockResolvedValue("reversal-1");
     mocks.prisma.auditLog.create.mockResolvedValue({ id: "audit-1" });
     mocks.prisma.customerLedger.findMany.mockResolvedValue([]);
@@ -159,6 +179,60 @@ describe("opening balances permission and data routes", () => {
     expect(await response.json()).toMatchObject({ ok: true, reversedEntryId: "opening-1" });
     expect(mocks.postJournalEntry).toHaveBeenCalledOnce();
     expect(mocks.prisma.auditLog.create).toHaveBeenCalledOnce();
+  });
+
+  it("refuses to reverse a stock opening entry without touching stock rows", async () => {
+    mocks.tx.journalEntry.findMany
+      .mockResolvedValueOnce([{ id: "opening-stock-1", entryNumber: "OPEN-002" }])
+      .mockResolvedValueOnce([]);
+    mocks.tx.openingBalanceLine.findMany.mockResolvedValueOnce([{
+      kind: "STOCK", refId: "product-1", secondRefId: "warehouse-1", quantity: 4,
+    }]);
+
+    const response = await reverseOpeningBalance(makePostRequest("company-b"));
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body).toMatchObject({ code: "OPENING_STOCK_REVERSAL_BLOCKED" });
+    expect(body.error).toContain("تسوية المخزون");
+    expect(mocks.postJournalEntry).not.toHaveBeenCalled();
+    expect(mocks.tx.warehouseInventory.deleteMany).not.toHaveBeenCalled();
+    expect(mocks.tx.stockMovement.deleteMany).not.toHaveBeenCalled();
+    expect(mocks.prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("treats explicit empty stockItems as no stock and leaves existing inventory untouched", async () => {
+    mocks.prisma.treasury.findMany.mockResolvedValueOnce([{ id: "treasury-1" }]);
+    mocks.tx.warehouseInventory.findMany.mockResolvedValueOnce([{
+      quantity: 4, warehouseId: "warehouse-1", productId: "product-1",
+    }]);
+    mocks.postJournalEntry.mockResolvedValueOnce("opening-cash-1");
+
+    const response = await postOpeningBalances(makeOpeningPostRequest({
+      companyId: "company-b",
+      date: "2026-12-22",
+      customersTotal: 0,
+      customerLines: [],
+      supplierTotal: 0,
+      supplierLines: [],
+      stockValue: 2400,
+      stockItems: [],
+      cashTotal: 100,
+      cashLines: [{ treasuryId: "treasury-1", amount: 100 }],
+    }));
+
+    expect(response.status).toBe(201);
+    expect(mocks.tx.warehouseInventory.findMany).not.toHaveBeenCalled();
+    expect(mocks.tx.warehouseInventory.upsert).not.toHaveBeenCalled();
+    expect(mocks.tx.stockMovement.createMany).not.toHaveBeenCalled();
+    const journal = mocks.postJournalEntry.mock.calls[0]?.[1] as { lines: Array<{ accountId: string }> };
+    expect(journal.lines).toEqual([
+      { accountId: "account-CASH", debit: 100, credit: 0 },
+      { accountId: "account-3900", debit: 0, credit: 100 },
+    ]);
+    expect(mocks.tx.openingBalanceLine.createMany).toHaveBeenCalledWith({ data: [
+      { companyId: "company-b", entryId: "opening-cash-1", kind: "TREASURY", refId: "treasury-1", amount: 100 },
+    ] });
   });
 
   it("continues to reject roles outside the manager and accountant set", async () => {

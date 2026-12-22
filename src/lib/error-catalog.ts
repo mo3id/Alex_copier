@@ -331,6 +331,7 @@ export const ERROR_CATALOG: Record<string, ErrorDefinition> = {
   NO_ACCRUED_SALARY_CONFIRM_REQUIRED: { ar: "لا توجد رواتب مستحقة للخصم؛ أكّد المتابعة.", en: "There is no accrued salary to deduct; confirm to continue.", status: 409 },
   NO_PENDING_INSTALLMENTS: { ar: "هذه الأقساط مسددة بالفعل", en: "These instalments are already paid.", status: 400 },
   OPENING_FAILED: { ar: "تعذر تسجيل الأرصدة الافتتاحية. لم يتسجل شيء.", en: "The opening balances could not be recorded. Nothing was saved.", status: 500 },
+  OPENING_STOCK_REVERSAL_BLOCKED: { ar: "لا يمكن عكس القيد تلقائيًا لأنه يحتوي على مخزون افتتاحي والكمية السابقة غير محفوظة. صحّح المخزون من خلال تسوية المخزون أولًا.", en: "This opening entry includes stock, and its prior quantity was not saved. Correct the stock through an inventory adjustment first; automatic reversal is blocked.", status: 409 },
   OUT_BEFORE_IN: { ar: "وقت الانصراف قبل وقت الحضور", en: "The clock-out time is before the clock-in time.", status: 400 },
   OVER_DEBT_CONFIRM_REQUIRED: { ar: "المبلغ أكبر من المديونية؛ أكّد المتابعة.", en: "The amount is more than the debt; confirm to continue.", status: 409 },
   PAID_AMOUNT_EXCEEDS_VALUE: { ar: "المبلغ المدفوع لا يمكن أن يزيد عن قيمة العقد", en: "The amount paid cannot be more than the contract value.", status: 400 },

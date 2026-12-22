@@ -2777,7 +2777,7 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "The stock value in the entry is quantities × purchase price, so account 1200 equals the stock report exactly.",
           "The opening-balance entry touches only the accounts you chose — the treasury balance moves by voucher and is never zeroed.",
         ],
-        note: "Opening balances are recorded once in a company's life. To change one on a company already running here, reverse the old entry first. The accountant and general manager can reverse entries across all companies. If an account (3900 or 1200) is reported missing, seed the standard chart of accounts and retry.",
+        note: "Opening balances are recorded once in a company's life. To change one on a company already running here, reverse the old entry first. The accountant and general manager can reverse entries across all companies. An entry with opening stock cannot be reversed automatically because the prior quantity was not saved; correct the stock through an inventory adjustment first. If an account (3900 or 1200) is reported missing, seed the standard chart of accounts and retry.",
       },
       {
         id: "customer-advances",

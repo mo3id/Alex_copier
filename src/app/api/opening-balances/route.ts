@@ -291,8 +291,9 @@ export async function POST(request: Request) {
     // The opening stock is entered as quantities, not as a value: the entry then
     // carries the same number the shelves will show (quantity × purchase price),
     // so Dr 1200 can never disagree with the stock report.
+    const hasExplicitStockItems = Array.isArray(body?.stockItems);
     const rawStockItems: Array<{ productId: string; warehouseId: string; quantity: number }> = [];
-    if (Array.isArray(body?.stockItems)) {
+    if (hasExplicitStockItems) {
       const seen = new Set<string>();
       for (const item of body.stockItems) {
         const productId = typeof item?.productId === "string" ? item.productId : "";
@@ -337,6 +338,11 @@ export async function POST(request: Request) {
       const priceById = new Map(stockProducts.map((p) => [p.id, Number(p.purchasePrice ?? 0)]));
       const value = items.reduce((sum, item) => sum + (priceById.get(item.productId) ?? 0) * item.quantity, 0);
       stockValue = Math.round(value * 100) / 100;
+    } else if (hasExplicitStockItems) {
+      // The current screen sends [] when the accountant explicitly clears all
+      // stock rows. Respect that choice instead of silently re-adding the
+      // company's current inventory as opening stock.
+      stockValue = 0;
     } else {
       stockValue = Math.round(Number(body?.stockValue ?? 0) * 100) / 100;
     }
@@ -527,7 +533,9 @@ export async function POST(request: Request) {
       }
       const stockRows = rawStockItems.length
         ? rawStockItems
-        : await tx.warehouseInventory.findMany({
+        : hasExplicitStockItems
+          ? []
+          : await tx.warehouseInventory.findMany({
             where: { warehouse: { companyId } },
             select: { warehouseId: true, productId: true, quantity: true },
           });

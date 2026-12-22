@@ -71,6 +71,13 @@ export async function POST(request: Request) {
         tx.journalEntryItem.findMany({ where: { journalEntryId: entryId } }),
         tx.openingBalanceLine.findMany({ where: { entryId } }),
       ]);
+      if (lines.some((line) => line.kind === "STOCK")) {
+        throw new AccountingError(
+          "لا يمكن عكس القيد تلقائيًا لأنه يحتوي على مخزون افتتاحي والكمية السابقة غير محفوظة. صحّح المخزون من خلال تسوية المخزون أولًا.",
+          "OPENING_STOCK_REVERSAL_BLOCKED",
+          409,
+        );
+      }
 
       // The mirror entry: every debit becomes a credit of the same amount, so
       // the two entries net to zero and neither is ever edited.

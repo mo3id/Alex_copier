@@ -228,7 +228,9 @@ export default function OpeningBalancesPage() {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        toast.error(data?.error ?? (isEn ? "The reversal did not go through." : "العكس متمّش."));
+        toast.error(data?.code === "OPENING_STOCK_REVERSAL_BLOCKED"
+          ? t("openingBalances.stockReversalBlocked")
+          : data?.error ?? (isEn ? "The reversal did not go through." : "العكس متمّش."));
         return;
       }
       toast.success(isEn ? "The entry was reversed. Post the corrected numbers now." : "اتعكس القيد. سجّل الأرقام المصححة دلوقتى.");
@@ -238,7 +240,7 @@ export default function OpeningBalancesPage() {
     } finally {
       setReversing(false);
     }
-  }, [companyId, confirmAction, load, locale, toast]);
+  }, [companyId, confirmAction, load, locale, t, toast]);
 
   const numbers = useMemo(
     () => ({

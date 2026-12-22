@@ -2456,6 +2456,7 @@
     "loadFailed": "Could not load the suggested figures.",
     "empty": "Every figure is zero — there is nothing to post.",
     "alreadyPosted": "This company already has opening balances. To change them, reverse the old entry first.",
+    "stockReversalBlocked": "This opening entry includes stock, and its prior quantity was not saved. Correct the stock through an inventory adjustment first; automatic reversal is blocked.",
     "stockTitle": "Opening stock (quantities)",
     "stockIntro": "Type each product's quantity in its warehouse. The value comes from the purchase price, and an «opening in» movement is written to the product card — with no purchase invoice.",
     "stockDerived": "Calculated from quantities × purchase price. Not typed.",
