@@ -13,9 +13,51 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
+        const startedAt = Date.now();
+        // A constant floor on the response time: without it an unknown phone
+        // answers faster than a real one and the timing itself leaks which
+        // accounts exist.
+        const settle = async () => {
+          const elapsed = Date.now() - startedAt;
+          if (elapsed < 450) await new Promise((r) => setTimeout(r, 450 - elapsed));
+        };
         const phone = typeof credentials?.phone === "string" ? credentials.phone.trim() : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
-        if (!phone || !password) return null;
+        if (!phone || !password) {
+          await settle();
+          return null;
+        }
+
+        // Progressive throttling, counted from the audit log so it survives a
+        // serverless cold start and needs no extra table.
+        const since = new Date(Date.now() - 15 * 60 * 1000);
+        const recentFailures = await prisma.auditLog.count({
+          where: { entity: "LOGIN", entityId: phone, action: "LOGIN_FAILED", createdAt: { gte: since } },
+        });
+        if (recentFailures >= 10) {
+          await prisma.auditLog.create({
+            data: {
+              entity: "LOGIN",
+              entityId: phone,
+              action: "LOGIN_THROTTLED",
+              screen: "login",
+              actorName: phone,
+              after: { failuresInWindow: recentFailures },
+            },
+          });
+          await settle();
+          return null;
+        }
+        if (recentFailures > 0) {
+          await new Promise((r) => setTimeout(r, Math.min(2000, recentFailures * 200)));
+        }
+        const fail = async (reason: string) => {
+          await prisma.auditLog.create({
+            data: { entity: "LOGIN", entityId: phone, action: "LOGIN_FAILED", screen: "login", actorName: phone, after: { reason } },
+          });
+          await settle();
+          return null;
+        };
 
         const user = await prisma.user.findUnique({
           where: { phone },
@@ -24,11 +66,24 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           include: { roleRef: { select: { name: true } } },
         });
 
-        if (!user || !user.isActive) return null;
+        if (!user || !user.isActive) return await fail(user ? "inactive" : "unknown-phone");
 
         const isValid = await compare(password, user.passwordHash);
-        if (!isValid) return null;
+        if (!isValid) return await fail("wrong-password");
 
+        await prisma.auditLog.create({
+          data: {
+            entity: "LOGIN",
+            entityId: phone,
+            action: "LOGIN_SUCCESS",
+            screen: "login",
+            actorId: user.id,
+            actorName: user.name,
+            actorRole: String(user.role),
+            companyId: user.companyId ?? null,
+          },
+        });
+        await settle();
         return {
           id: user.id,
           name: user.name,
@@ -40,7 +95,28 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
     }),
   ],
-  session: { strategy: "jwt" },
+  events: {
+    async signOut({ token }) {
+      // The audit log had no LOGOUT rows at all: every sign-out now leaves one.
+      try {
+        await prisma.auditLog.create({
+          data: {
+            entity: "LOGIN",
+            entityId: (token?.phone as string | undefined) ?? null,
+            action: "LOGOUT",
+            screen: "login",
+            actorId: (token?.id as string | undefined) ?? null,
+            actorName: (token?.name as string | undefined) ?? null,
+            actorRole: token?.role ? String(token.role) : null,
+            companyId: (token?.companyId as string | undefined) ?? null,
+          },
+        });
+      } catch {
+        // A failed audit write must never block a sign-out.
+      }
+    },
+  },
+  session: { strategy: "jwt", maxAge: 12 * 60 * 60 },
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
