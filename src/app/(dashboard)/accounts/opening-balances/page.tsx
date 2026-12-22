@@ -10,7 +10,8 @@ import { formatNumberByLocale } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import Pagination from "@/components/Pagination";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
-import { Printer } from "lucide-react";
+import { Printer, Download } from "lucide-react";
+import { exportRowsToCsv } from "@/lib/csv";
 
 interface Suggestion {
   customersTotal: number;
@@ -383,49 +384,72 @@ export default function OpeningBalancesPage() {
     </label>
   );
 
+  // الأرصدة المقترحة زي ما هي على الشاشة، في قائمة واحدة: الطباعة والتصدير
+  // بيقروا منها الاتنين، فمستحيل يختلفوا.
+  const proposedLines = () => {
+    const lines: Array<{ section: string; label: string; value: number }> = [];
+    for (const customer of state.suggested?.customers ?? []) {
+      lines.push({ section: "العملاء", label: customer.name, value: Number(customerLines[customer.id] ?? 0) || 0 });
+    }
+    for (const supplier of state.suggested?.suppliers ?? []) {
+      lines.push({ section: "الموردون", label: supplier.name, value: Number(supplierLines[supplier.id] ?? 0) || 0 });
+    }
+    for (const row of stockRows ?? []) {
+      const product = state.products.find((item) => item.id === row.productId);
+      const warehouse = state.warehouses.find((item) => item.id === row.warehouseId);
+      lines.push({
+        section: "المخزون",
+        label: `${product?.name ?? row.productId} — ${warehouse?.name ?? ""}`,
+        value: Number(row.quantity) || 0,
+      });
+    }
+    for (const treasury of state.suggested?.treasuries ?? []) {
+      lines.push({ section: "النقدية والخزائن", label: treasury.name, value: Number(cashLines[treasury.id] ?? 0) || 0 });
+    }
+    return lines;
+  };
+
+  const companyLabel = companies.find((company) => company.id === companyId)?.nameAr
+    || companies.find((company) => company.id === companyId)?.name
+    || "";
+
   // ورقة مراجعة قبل الترحيل: الأرصدة المقترحة لكل بند زي ما هي على الشاشة،
   // بتوقيع المراجع — عشان تتعتمد على ورق قبل ما تتسجل في الدفاتر.
   const printProposed = async () => {
     const rows: string[][] = [];
-    const push = (label: string, value: number) => rows.push([label, formatNumberByLocale(value, locale)]);
-    const section = (title: string) => rows.push([`— ${title} —`, ""]);
-
-    const customers = state.suggested?.customers ?? [];
-    if (customers.length) {
-      section("العملاء");
-      for (const customer of customers) push(customer.name, Number(customerLines[customer.id] ?? 0) || 0);
-    }
-    const suppliers = state.suggested?.suppliers ?? [];
-    if (suppliers.length) {
-      section("الموردون");
-      for (const supplier of suppliers) push(supplier.name, Number(supplierLines[supplier.id] ?? 0) || 0);
-    }
-    const stock = stockRows ?? [];
-    if (stock.length) {
-      section("المخزون");
-      for (const row of stock) {
-        const product = state.products.find((item) => item.id === row.productId);
-        const warehouse = state.warehouses.find((item) => item.id === row.warehouseId);
-        push(`${product?.name ?? row.productId} — ${warehouse?.name ?? ""}`, Number(row.quantity) || 0);
+    let currentSection = "";
+    for (const line of proposedLines()) {
+      if (line.section !== currentSection) {
+        currentSection = line.section;
+        rows.push([`— ${line.section} —`, ""]);
       }
-    }
-    const treasuries = state.suggested?.treasuries ?? [];
-    if (treasuries.length) {
-      section("النقدية والخزائن");
-      for (const treasury of treasuries) push(treasury.name, Number(cashLines[treasury.id] ?? 0) || 0);
+      rows.push([line.label, formatNumberByLocale(line.value, locale)]);
     }
 
-    const companyName = companies.find((company) => company.id === companyId)?.nameAr
-      || companies.find((company) => company.id === companyId)?.name
-      || "";
     await printHtmlDocument(
       buildPrintTable("ورقة مراجعة الأرصدة الافتتاحية", ["البيان", "الرصيد المقترح"], rows, locale, [
-        { label: t("ui.company"), value: companyName },
+        { label: t("ui.company"), value: companyLabel },
         { label: "تاريخ الترحيل", value: date },
         { label: "قيمة المخزون", value: formatNumberByLocale(stockValue, locale) },
         { label: "توقيع المراجع", value: "____________________" },
       ]),
       "الأرصدة الافتتاحية",
+    );
+  };
+
+  // تصدير CSV بنفس أعمدة الشاشة وبأرقام لاتينية: الترويسة مرة واحدة، والملف
+  // بيفتح في إكسل بالعربي صح، والبنود هي اللي على الشاشة بالظبط.
+  const exportProposedCsv = () => {
+    const lines = proposedLines();
+    if (!lines.length) {
+      toast.error("مفيش بنود للتصدير — اختار شركة فيها أرصدة مقترحة الأول.");
+      return;
+    }
+    const money = (value: number) => String(Math.round(value * 100) / 100);
+    exportRowsToCsv(
+      `الأرصدة-الافتتاحية-${companyLabel || "شركة"}-${date}`,
+      ["القسم", "البيان", "الرصيد المقترح"],
+      lines.map((line) => [line.section, line.label, money(line.value)]),
     );
   };
 
@@ -451,6 +475,14 @@ export default function OpeningBalancesPage() {
           className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
         >
           <Printer size={15} /> طباعة الأرصدة المقترحة
+        </button>
+        <button
+          type="button"
+          onClick={exportProposedCsv}
+          disabled={!companyId}
+          className="inline-flex items-center gap-1 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+        >
+          <Download size={15} /> تصدير CSV
         </button>
       </div>
 

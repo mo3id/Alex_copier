@@ -18,6 +18,39 @@ import { displayOrderReference } from "@/lib/order-reference";
 import type { ReturnStatus } from "@/generated/prisma/enums";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { closeOutJournalEntries } from "@/lib/journal-reversal";
+import { NEGATIVE_STOCK_PREFIX, negativeStockErrorText, negativeStockMessage, isNegativeStockError } from "@/lib/negative-stock";
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/**
+ * The stock guard's refusal, with the numbers the accountant needs: which item,
+ * how much this operation takes out of the warehouse, and what it really holds.
+ * «الكمية المتاحة لا تكفي» alone left them hunting for the item and the
+ * balance; the return number, the item and the shortage are all in the line now.
+ */
+async function negativeStockFailure(
+  tx: Tx,
+  existing: { id: string; productId: string; quantity: number; warehouseId: string | null; returnNumber?: string | null },
+  action: string,
+  available: number,
+): Promise<Error> {
+  const [product, warehouse] = await Promise.all([
+    tx.product.findUnique({ where: { id: existing.productId }, select: { name: true } }),
+    existing.warehouseId
+      ? tx.warehouse.findUnique({ where: { id: existing.warehouseId }, select: { name: true } })
+      : Promise.resolve(null),
+  ]);
+  return new Error(
+    NEGATIVE_STOCK_PREFIX + negativeStockMessage({
+      action,
+      document: existing.returnNumber ?? existing.id,
+      productName: product?.name ?? "صنف محذوف من السجل",
+      quantity: existing.quantity,
+      available,
+      warehouseName: warehouse?.name ?? null,
+    }),
+  );
+}
 
 async function claimStatusTransition(
   tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
@@ -257,7 +290,7 @@ async function PUT__raw(
               });
               const available = inv?.quantity ?? 0;
               if (!inv || available < existing.quantity) {
-                throw new Error("INSUFFICIENT_STOCK");
+                throw await negativeStockFailure(tx, existing, "إلغاء المرتجع", available);
               }
               await tx.warehouseInventory.update({
                 where: { warehouseId_productId: { warehouseId: existing.warehouseId, productId: existing.productId } },
@@ -498,7 +531,7 @@ async function PUT__raw(
             });
             const available = inv?.quantity ?? 0;
             if (!inv || available < existing.quantity) {
-              throw new Error("INSUFFICIENT_STOCK");
+              throw await negativeStockFailure(tx, existing, "اعتماد مرتجع المشتريات", available);
             }
             await tx.warehouseInventory.update({
               where: { warehouseId_productId: { warehouseId: warehouse.id, productId: existing.productId } },
@@ -661,6 +694,9 @@ async function PUT__raw(
     if (error instanceof Error && error.message === "RETURN_ALREADY_PROCESSED") {
       return NextResponse.json({ error: "تمت معالجة المرتجع بالفعل", code: "RETURN_ALREADY_PROCESSED" }, { status: 409 });
     }
+    if (isNegativeStockError(error)) {
+      return NextResponse.json({ error: negativeStockErrorText(error), code: "INSUFFICIENT_STOCK" }, { status: 409 });
+    }
     if (error instanceof Error && error.message === "INSUFFICIENT_STOCK") {
       return NextResponse.json({ error: "الكمية المتاحة لا تكفي لهذه العملية — لا يُسمح برصيد سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }
@@ -735,7 +771,7 @@ async function DELETE__raw(
             });
             const available = inv?.quantity ?? 0;
             if (!inv || available < existing.quantity) {
-              throw new Error("INSUFFICIENT_STOCK");
+              throw await negativeStockFailure(tx, existing, "حذف المرتجع", available);
             }
             await tx.warehouseInventory.update({
               where: { warehouseId_productId: { warehouseId: existing.warehouseId, productId: existing.productId } },
@@ -810,6 +846,9 @@ async function DELETE__raw(
   } catch (error: unknown) {
     if (error instanceof Error && error.message === "RETURN_ALREADY_PROCESSED") {
       return NextResponse.json({ error: "تمت معالجة المرتجع بالفعل", code: "RETURN_ALREADY_PROCESSED" }, { status: 409 });
+    }
+    if (isNegativeStockError(error)) {
+      return NextResponse.json({ error: negativeStockErrorText(error), code: "INSUFFICIENT_STOCK" }, { status: 409 });
     }
     if (error instanceof Error && error.message === "INSUFFICIENT_STOCK") {
       return NextResponse.json({ error: "الكمية المتاحة لا تكفي لهذه العملية — لا يُسمح برصيد سالب", code: "INSUFFICIENT_STOCK" }, { status: 409 });

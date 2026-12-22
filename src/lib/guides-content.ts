@@ -607,8 +607,10 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "قيمة العقد تظهر في تقرير ربحية العقود، ولازم تكون مكتوبة وإلا التقرير يطلع صفر.",
           "تجديد العقد بيحدّث تاريخ النهاية ويخرجه من قائمة المنتهية.",
           "قيمة العقد مرجعية بس: مفيش قيد ولا مديونية منها، والإيراد بيتسجل عند التحصيل الفعلي.",
+          "مفيش إيراد مؤجل: قيمة العقد مابتتقسمش على شهور المدة، ومفيش حساب إيراد مؤجل، ومفيش ذمم مدينة من القيمة غير المدفوعة — الذمة بتتحرك بفاتورة أو بسند تحصيل بس.",
+          "مثال: عقد صيانة 12,000 لمدة سنة، اتحصل منه 3,000 → إيراد السنة 3,000 وخزينة 3,000، والمتبقي 9,000 يظهر «متبقي للتحصيل» على العقد، مش دين على العميل ومش إيراد مؤجل. لو اتحصلت الـ9,000 كلها في شهر واحد، الإيراد المسجل في الشهر ده يبقى 12,000 كامل.",
         ],
-        note: "العقد بلا قيمة بيخلّي تقرير الربحية أصفاراً — اكتب القيمة وقت الإنشاء.",
+        note: "العقد بلا قيمة بيخلّي تقرير الربحية أصفاراً — اكتب القيمة وقت الإنشاء. وخد بالك: القيمة نفسها مش إيراد ومش ذمة؛ الإيراد بيتسجل على سند التحصيل بس.",
       },
       {
         id: "contract-from-invoice",
@@ -2186,7 +2188,9 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "مثال: عقد 5,000 اتحصل منه 1,000 → إيراد 1,000 وخزينة 1,000، والمتبقي 4,000 بيظهر كمبلغ للتحصيل مش كدين في الدفاتر.",
           "قيمة العقد مش بتعمل قيد ولا بتزود ذمة العميل — نفس قاعدة رأس مال المستثمرين.",
+          "مفيش إيراد مؤجل ومفيش ذمم من قيمة العقد: الإيراد المسجل = مجموع سندات التحصيل المرتبطة بالعقد، مش القيمة المتفق عليها. مثال: عقد 12,000 اتحصل منه 3,000 → الإيراد 3,000 بس، والباقي 9,000 رقم على العقد للتحصيل، مفيش له قيد ولا ذمة.",
         ],
+        note: "لو الإدارة عايزة إيراد مؤجل فعلي (يتوزع على شهور المدة)، ده تغيير سياسة محاسبية: محتاج حساب إيراد مؤجل في الدليل ومنطق توزيع شهري وقرار من صاحب النظام قبل التنفيذ. القرار الحالي: الإيراد عند التحصيل الفعلي.",
       },
       {
         id: "contract-margin-estimate",
@@ -2667,8 +2671,10 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
           "The contract value feeds the contract profitability report, so a contract saved without one reports zero.",
           "Renewing updates the end date and removes it from the expired list.",
           "The contract value is reference only: no entry and no receivable from it, and revenue is recognised on actual collection.",
+          "There is no deferred revenue: the value is not spread over the term, there is no deferred-income account, and the unpaid part creates no receivable — a balance moves only through an invoice or a collection receipt.",
+          "Example: a 12,000 maintenance contract for one year with 3,000 collected → 3,000 revenue and 3,000 in the treasury this year; the remaining 9,000 shows as «still to collect» on the contract, not as a customer debt and not as deferred revenue. If the 9,000 comes in during one month, that month's revenue is the full 12,000.",
         ],
-        note: "A contract with no value makes the profitability report all zeros: enter the value when you create it.",
+        note: "A contract with no value makes the profitability report all zeros: enter the value when you create it. And note the value itself is neither revenue nor a receivable — revenue is booked on the collection receipt only.",
       },
       {
         id: "contract-from-invoice",
@@ -4141,7 +4147,9 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
         effects: [
           "Example: a 5,000 contract with 1,000 collected → 1,000 revenue and 1,000 in the treasury; the remaining 4,000 shows as an amount still to collect, not as a debt in the books.",
           "The contract value posts no entry and adds nothing to the customer's balance — the same rule as investor capital.",
+          "No deferred revenue and no receivable from the contract value: recognised revenue equals the collection receipts tied to the contract, not the agreed value. Example: a 12,000 contract with 3,000 collected → 3,000 revenue only; the other 9,000 stays a number on the contract to be collected, with no entry and no receivable.",
         ],
+        note: "If management wants real deferred revenue (spread over the term), that is a change of accounting policy: it needs a deferred-income account in the chart, monthly allocation logic, and the owner's decision before any code. The current decision: revenue on actual collection.",
       },
       {
         id: "contract-margin-estimate",

@@ -18,6 +18,8 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { useUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
+import { fetchPhoneOwners } from "@/lib/phone-duplicate-client";
+import { phoneDuplicateWarning } from "@/lib/phone-duplicate";
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
 import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -415,6 +417,14 @@ export default function CustomersPage() {
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setError(t("errors.INVALID_EMAIL"));
       return;
+    }
+    // A number that is already on another card splits one person's debts over
+    // two accounts, so the form names the owner before it saves. It warns and
+    // never blocks: branches share a switchboard, and the office decides.
+    const phoneOwners = await fetchPhoneOwners(form.phone, { customerId: editingId });
+    if (phoneOwners.length) {
+      const warning = phoneDuplicateWarning(form.phone, phoneOwners);
+      if (!(await confirmAction(warning))) return;
     }
     setSaving(true);
     setError("");

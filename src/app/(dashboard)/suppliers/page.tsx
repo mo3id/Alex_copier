@@ -17,6 +17,8 @@ import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
 import { apiErrorMessage } from "@/lib/api-client";
+import { fetchPhoneOwners } from "@/lib/phone-duplicate-client";
+import { phoneDuplicateWarning } from "@/lib/phone-duplicate";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import SupplierStatementModal from "@/components/SupplierStatementModal";
@@ -290,6 +292,13 @@ export default function SuppliersPage() {
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       setFormError(t("errors.INVALID_EMAIL"));
       return;
+    }
+    // The same warning as the customer form: the number is how the office knows
+    // a party, so a second card on the same number is named before the save.
+    const phoneOwners = await fetchPhoneOwners(form.phone, { supplierId: editingId });
+    if (phoneOwners.length) {
+      const warning = phoneDuplicateWarning(form.phone, phoneOwners);
+      if (!(await confirmAction(warning))) return;
     }
     setSaving(true);
     setFormError("");
