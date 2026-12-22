@@ -693,6 +693,8 @@ async function GET__raw(
               : {}),
           },
           select: {
+            id: true,
+            reversedTransactionId: true,
             direction: true,
             amount: true,
             voucherType: true,
@@ -774,11 +776,24 @@ async function GET__raw(
 
     // The same movements, unsigned, for the treasury block below: what the box
     // took in and paid out in the period, and what it holds now.
+    // A voucher and its reversal are one movement that was undone, not two
+    // movements: the summary figures leave the pair out so a month where
+    // everything was reversed reads 0/0 here, on the treasury cards and in the
+    // cash-position report. The statement still lists both rows, because it is
+    // the ledger of what happened.
+    const reversedCashIds = new Set(
+      cashMovements
+        .map((movement) => movement.reversedTransactionId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    const activeCashMovements = cashMovements.filter(
+      (movement) => !movement.reversedTransactionId && !reversedCashIds.has(movement.id),
+    );
     const treasuryTotalIn = round2(
-      cashMovements.filter((m) => m.direction === "IN").reduce((sum, m) => sum + m.amount, 0),
+      activeCashMovements.filter((m) => m.direction === "IN").reduce((sum, m) => sum + m.amount, 0),
     );
     const treasuryTotalOut = round2(
-      cashMovements.filter((m) => m.direction === "OUT").reduce((sum, m) => sum + m.amount, 0),
+      activeCashMovements.filter((m) => m.direction === "OUT").reduce((sum, m) => sum + m.amount, 0),
     );
     const treasuryOwnBalance = round2(
       treasuries.reduce((sum, treasury) => sum + (treasury.currentBalance || 0), 0),

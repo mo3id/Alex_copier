@@ -103,11 +103,23 @@ async function GET__raw(request: Request) {
   let balance = opening;
   let totalIn = 0;
   let totalOut = 0;
+  // The statement lists every row, reversals included, because it is the ledger
+  // of what happened. These two figures say how much of each total is a voucher
+  // that was reversed or a reversal itself, so the reader can tie the statement
+  // to the summary screens, which leave the pair out.
+  let reversedIn = 0;
+  let reversedOut = 0;
   const lines = rows.map((row) => {
     const amount = Number(row.amount) || 0;
     const isIn = row.direction === "IN";
-    if (isIn) totalIn += amount;
-    else totalOut += amount;
+    const isReversalRow = Boolean(row.reversedTransactionId) || reversedIds.has(row.id);
+    if (isIn) {
+      totalIn += amount;
+      if (isReversalRow) reversedIn += amount;
+    } else {
+      totalOut += amount;
+      if (isReversalRow) reversedOut += amount;
+    }
     balance += isIn ? amount : -amount;
     const partyName =
       row.customer?.name ||
@@ -159,6 +171,8 @@ async function GET__raw(request: Request) {
     lines,
     totals: {
       in: totalIn,
+      reversedIn: Math.round(reversedIn * 100) / 100,
+      reversedOut: Math.round(reversedOut * 100) / 100,
       out: totalOut,
       net: totalIn - totalOut,
       closing: balance,

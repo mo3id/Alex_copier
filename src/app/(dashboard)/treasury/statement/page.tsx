@@ -34,7 +34,7 @@ interface StatementData {
   to: string | null;
   opening: number;
   lines: StatementLine[];
-  totals: { in: number; out: number; net: number; closing: number; count: number };
+  totals: { in: number; out: number; net: number; closing: number; count: number; reversedIn?: number; reversedOut?: number };
   treasuryBalance: number;
 }
 
@@ -265,6 +265,13 @@ export default function TreasuryStatementPage() {
               رصيد آخر المدة {money(data.totals.closing)} — رصيد الخزينة الفعلي {money(data.treasuryBalance)}
               {Math.round(data.totals.closing) === Math.round(data.treasuryBalance) ? " ✓ مطابق" : " ✗ فرق"}
             </p>
+            {((data.totals.reversedIn ?? 0) > 0 || (data.totals.reversedOut ?? 0) > 0) && (
+              <p className="mt-1 text-xs text-slate-600">
+                منها عكس/تعديل: داخل <span className="font-semibold">{money(data.totals.reversedIn ?? 0)}</span> · خارج{" "}
+                <span className="font-semibold">{money(data.totals.reversedOut ?? 0)}</span> — الأرقام الملخّصة في التقارير
+                التانية بتستبعد السند وعكسه، فبتقرا صفر لما الاتنين يتقاصّوا.
+              </p>
+            )}
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
