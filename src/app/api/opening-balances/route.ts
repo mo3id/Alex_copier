@@ -56,7 +56,7 @@ async function setOpeningCash(
   });
 }
 
-async function GET(request: Request) {
+export async function GET(request: Request) {
   const actor = await requireAction("companies", "edit");
   if (!actor) return authFailure(await requireAuth());
   const { searchParams } = new URL(request.url);

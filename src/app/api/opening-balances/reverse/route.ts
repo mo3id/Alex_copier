@@ -19,7 +19,7 @@ import { OPENING_REF, OPENING_REVERSAL_REF } from "../route";
  * again for a fresh posting.
  */
 
-const MANAGER_ROLES = new Set(["GENERAL_MANAGER", "COMPANY_MANAGER"]);
+const REVERSAL_ROLES = new Set(["GENERAL_MANAGER", "COMPANY_MANAGER", "ACCOUNTANT"]);
 
 export async function POST(request: Request) {
   const actor = await requireAction("companies", "edit");
@@ -33,10 +33,10 @@ export async function POST(request: Request) {
   if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
     return NextResponse.json({ error: "لا تملك صلاحية على هذه الشركة.", code: "FORBIDDEN" }, { status: 403 });
   }
-  if (!MANAGER_ROLES.has(String(actor.role ?? ""))) {
+  if (!REVERSAL_ROLES.has(String(actor.role ?? ""))) {
     return NextResponse.json(
       {
-        error: "عكس الأرصدة الافتتاحية بصلاحية المدير فقط. اطلب من المدير العام أو مدير الشركة.",
+        error: "عكس الأرصدة الافتتاحية متاح للمدير العام أو مدير الشركة أو المحاسب.",
         code: "MANAGER_ONLY",
       },
       { status: 403 },
