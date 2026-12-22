@@ -117,27 +117,6 @@ async function GET__raw(request: Request) {
       : {}),
   };
 
-  // Which originals have been reversed. This used to read every reversal in the
-  // database on every request, whatever company the reader was in, and then ship
-  // the whole list back as a NOT IN — so the query grew with the book and a
-  // company-scoped reader paid for other companies' vouchers. It now asks only
-  // about the companies in scope, which is the same answer for the same reader.
-  // The schema stores the reversal as a plain unique column, not a relation, so
-  // there is no NOT EXISTS form to use without adding a foreign key.
-  const reversedScope = scope.companyIds
-    ? scope.companyIds.length === 1
-      ? { companyId: scope.companyIds[0] }
-      : { companyId: { in: scope.companyIds } }
-    : {};
-  const reversedRows = typeof prisma.treasuryTransaction.findMany === "function"
-    ? await prisma.treasuryTransaction.findMany({
-        where: { reversedTransactionId: { not: null }, isDeleted: false, ...reversedScope },
-        select: { reversedTransactionId: true },
-      })
-    : [];
-  const reversedOriginalIds = reversedRows
-    .map((r) => r.reversedTransactionId)
-    .filter((id): id is string => Boolean(id));
   const summaryWhere: Record<string, unknown> = {
     ...where,
     status: "POSTED",
@@ -147,8 +126,11 @@ async function GET__raw(request: Request) {
     // of a deactivated treasury, so the two totals on the same screen differed
     // by exactly that treasury's balance. Scope it to the same set.
     treasury: { isActive: true },
-    reversedTransactionId: null,
-    ...(reversedOriginalIds.length ? { id: { notIn: reversedOriginalIds } } : {}),
+    // Reversed vouchers are counted here, and so are their reversals: the money
+    // really went in and came back out, so the cards read 750/750 with a net of
+    // zero — the same figures the treasury statement and the monthly report
+    // show for that period. Leaving the pair out made the cards read 0 while
+    // the statement for the same month read 750.
   };
 
   // Only the fields the treasury table and its edit dialog render. The row used

@@ -127,13 +127,12 @@ describe("T6/T9/T10/T11: Bug report fixes verification", () => {
     expect(updatedBalances["rev-1"]).toBe(130);
   });
 
-  it("T11 (BUG-11): summary cards query excludes TRANSFER and reversed pairs", async () => {
-    mocks.db.treasuryTransaction.findMany
-      .mockResolvedValueOnce([{ reversedTransactionId: "orig-1" }])
-      .mockResolvedValueOnce([{ id: "tx-a" }])
-      .mockResolvedValueOnce([]);
-    // The two aggregates became one grouped scan; the numbers it must produce
-    // are exactly the ones the two aggregates produced.
+  it("T11 (BUG-11): summary cards count every posted voucher and leave transfers out", async () => {
+    // A reversed voucher and its reversal are both real movements of cash: the
+    // cards show 750 in and 750 out with a net of zero, the same figures the
+    // treasury statement and the monthly report show. Hiding the pair made the
+    // cards read 0 for a month the other screens reported as 750.
+    mocks.db.treasuryTransaction.findMany.mockResolvedValue([]);
     mocks.db.treasuryTransaction.groupBy.mockResolvedValue([
       { direction: "IN", _sum: { amount: 500 } },
       { direction: "OUT", _sum: { amount: 200 } },
@@ -143,17 +142,13 @@ describe("T6/T9/T10/T11: Bug report fixes verification", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.summary).toEqual({ totalIn: 500, totalOut: 200, netFlow: 300 });
-    // Same filter, same excluded originals: only the number of scans changed.
-    expect(mocks.db.treasuryTransaction.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        by: ["direction"],
-        where: expect.objectContaining({
-          voucherType: { not: "TRANSFER" },
-          reversedTransactionId: null,
-          id: { notIn: ["orig-1"] },
-        }),
-      }),
-    );
+
+    const call = mocks.db.treasuryTransaction.groupBy.mock.calls[0][0] as { by: string[]; where: Record<string, unknown> };
+    expect(call.by).toEqual(["direction"]);
+    expect(call.where.voucherType).toEqual({ not: "TRANSFER" });
+    expect(call.where.status).toBe("POSTED");
+    expect(call.where).not.toHaveProperty("reversedTransactionId");
+    expect(call.where).not.toHaveProperty("id");
   });
 });
 
