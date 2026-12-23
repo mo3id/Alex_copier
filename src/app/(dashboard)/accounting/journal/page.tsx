@@ -537,7 +537,7 @@ export default function JournalPage() {
                   {detailError && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{detailError}</p>}
                   {detail && (
                     <>
-                      <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs sm:grid-cols-4">
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                         <div>
                           <p className="text-slate-500">التاريخ</p>
                           <p className="mt-0.5 font-semibold text-slate-800">{new Date(detail.date).toLocaleDateString("ar-EG-u-nu-latn")}</p>

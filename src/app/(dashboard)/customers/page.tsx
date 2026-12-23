@@ -830,19 +830,19 @@ export default function CustomersPage() {
 
       {canViewDebts && (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-          <p className="text-xs font-medium text-amber-600">{t("customers.statsTotalRemaining")}</p>
+        <div className={`rounded-xl border p-3 ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border}`}>
+          <p className="text-xs font-medium text-slate-600">{t("customers.statsTotalRemaining")}</p>
           {/* A failed load must not leave yesterday's totals standing over a
               table that says it could not load. */}
-          <p className="mt-1 text-lg font-bold text-amber-700">{loadError ? "—" : t("ui.p1Egp", { p1: formatNumberAr(stats.totalRemaining) })}</p>
+          <p className="mt-1 text-lg font-bold text-slate-900">{loadError ? "—" : t("ui.p1Egp", { p1: formatNumberAr(stats.totalRemaining) })}</p>
         </div>
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-          <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
-          <p className="mt-1 text-lg font-bold text-red-600">{loadError ? "—" : formatNumberAr(stats.debtorsCount)}</p>
+        <div className={`rounded-xl border p-3 ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border}`}>
+          <p className="text-xs font-medium text-slate-600">{t("customers.statsDebtors")}</p>
+          <p className="mt-1 text-lg font-bold text-slate-900">{loadError ? "—" : formatNumberAr(stats.debtorsCount)}</p>
         </div>
-        <div className="rounded-xl border border-green-200 bg-green-50 p-3">
-          <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
-          <p className="mt-1 text-lg font-bold text-green-700">
+        <div className={`rounded-xl border p-3 ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border}`}>
+          <p className="text-xs font-medium text-slate-600">{t("customers.statsTotalCredit")}</p>
+          <p className="mt-1 text-lg font-bold text-slate-900">
             {loadError ? "—" : stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: formatNumberAr(stats.totalCredit), p2: formatNumberAr(stats.creditCount) }) : "—"}
           </p>
         </div>
@@ -991,13 +991,13 @@ export default function CustomersPage() {
 
             {/* Each of these lands on that customer's own rows, not the whole list. */}
             <div className="mb-4 flex flex-wrap gap-2">
-              <IntentLink href={`/sales?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
+              <IntentLink href={`/sales?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                 {t("ui.theirInvoices")}
               </IntentLink>
-              <IntentLink href={`/returns?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
+              <IntentLink href={`/returns?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                 {t("ui.theirReturns")}
               </IntentLink>
-              <IntentLink href={`/treasury?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100">
+              <IntentLink href={`/treasury?customer=${selected.id}`} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                 {t("ui.theirTreasuryMovements")}
               </IntentLink>
             </div>
@@ -1026,7 +1026,7 @@ export default function CustomersPage() {
                     </button>
                   )}
                   {canShareStatement && (
-                    <button onClick={() => copyStatementLink(selected)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.copyLink")}>
+                    <button onClick={() => copyStatementLink(selected)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("statement.copyLink")}>
                       {t("statement.copyLink")}
                     </button>
                   )}
@@ -1385,24 +1385,24 @@ export default function CustomersPage() {
                             {t("payments.recordTitle")}
                           </button>
                         )}
-                        <button onClick={() => openTests(customer)} className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 transition hover:bg-violet-100" title={t("copierTests.customerTestsSubtitle")}>
+                        <button onClick={() => openTests(customer)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("copierTests.customerTestsSubtitle")}>
                           <Camera size={14} />{t("copierTests.title")}
                         </button>
                         {canShareStatement && (
-                          <button onClick={() => openStatement(customer)} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.openStatement")}>
+                          <button onClick={() => openStatement(customer)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("statement.openStatement")}>
                             {t("ui.statement")}
                           </button>
                         )}
-                        <button onClick={() => openDetails(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100">
+                        <button onClick={() => openDetails(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                           {t("common.view")}
                         </button>
                         {canEditCustomer && (
-                          <button onClick={() => openEdit(customer)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
+                          <button onClick={() => openEdit(customer)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.edit")}>
                             <Pencil size={14} />{t("common.edit")}
                           </button>
                         )}
                         {canDeleteCustomer && (
-                          <button onClick={() => handleDelete(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                          <button onClick={() => handleDelete(customer.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>
                             <Trash2 size={14} />{t("common.delete")}
                           </button>
                         )}

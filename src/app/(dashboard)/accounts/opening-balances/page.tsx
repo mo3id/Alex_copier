@@ -810,7 +810,7 @@ export default function OpeningBalancesPage() {
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
                   />
                 </label>
-                <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                   التصحيح بيسجّل قيد تسوية جديد بالفرق بس. القيد الافتتاحي الأصلي بيفضل زي ما هو — مش بنمسح ولا بنعدّل قيد اتسجل. التصحيح بيتسجل في اليومية برقم قيد، وتقدر تطبعه من هناك.
                 </div>
                 <div className="flex gap-2">

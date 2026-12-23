@@ -369,7 +369,7 @@ export default function SupplierBalancesPage() {
                           )}
                           <button
                             onClick={() => setStatementId(supplier.id)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                           >
                             <FileText size={14} />{t("suppliers.statement")}
                           </button>

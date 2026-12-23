@@ -719,16 +719,16 @@ export default function EngineersPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
-                        <button onClick={(e) => { e.stopPropagation(); openEngineerDetail(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
+                        <button onClick={(e) => { e.stopPropagation(); openEngineerDetail(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.view")}>
                           <Eye size={14} />{t("common.view")}
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); openStatement(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2 text-xs font-medium text-sky-700 transition hover:bg-sky-100" title={t("statement.openStatement")}>
+                        <button onClick={(e) => { e.stopPropagation(); openStatement(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("statement.openStatement")}>
                           <ScrollText size={14} />{t("statement.openStatement")}
                         </button>
-                        {canEdit && <button onClick={(e) => { e.stopPropagation(); openEditEngineer(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
+                        {canEdit && <button onClick={(e) => { e.stopPropagation(); openEditEngineer(engineer); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.edit")}>
                           <Pencil size={14} />{t("common.edit")}
                         </button>}
-                        {canDelete && <button onClick={(e) => { e.stopPropagation(); handleDelete(engineer.id); }} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                        {canDelete && <button onClick={(e) => { e.stopPropagation(); handleDelete(engineer.id); }} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>
                           <Trash2 size={14} />{t("common.delete")}
                         </button>}
                       </div>

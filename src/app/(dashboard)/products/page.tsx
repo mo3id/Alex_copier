@@ -502,7 +502,7 @@ export default function ProductsPage() {
       <FormModal open={!!viewProduct} onClose={() => setViewProduct(null)} title={t("common.view") + " — " + (viewProduct?.name ?? "")} wide>
         {viewProduct && (
           <div className="mb-3">
-            <Link href={`/inventory?product=${viewProduct.id}`} className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition hover:bg-sky-100">
+            <Link href={`/inventory?product=${viewProduct.id}`} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
               {t("ui.itsStockRowsInThe")}
             </Link>
           </div>
@@ -636,7 +636,7 @@ export default function ProductsPage() {
                       })()}
                     </td>
                     <td className="px-4 py-3"><button onClick={() => toggleActive(product)} title={dir === "rtl" ? (product.isActive ? "إيقاف تفعيل المنتج" : "إعادة تفعيل المنتج") : (product.isActive ? "Deactivate product" : "Reactivate product")} className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-semibold ${product.isActive ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{product.isActive ? t("common.active") : t("common.inactive")}</button></td>
-                    <td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => setViewProduct(product)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100"><Eye size={14} />{t("common.view")}</button>{canEdit && <button onClick={() => openEdit(product)} className="text-sm font-medium text-sky-600 hover:text-sky-800"><Pencil size={14} className="me-1 inline-block" />{t("common.edit")}</button>}{canDelete && <button onClick={() => handleDelete(product.id)} className="text-sm font-medium text-red-600 hover:text-red-800"><Trash2 size={14} className="me-1 inline-block" />{t("common.delete")}</button>}</div></td>
+                    <td className="px-4 py-3"><div className="flex gap-2"><button onClick={() => setViewProduct(product)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"><Eye size={14} />{t("common.view")}</button>{canEdit && <button onClick={() => openEdit(product)} className="text-sm font-medium text-sky-600 hover:text-sky-800"><Pencil size={14} className="me-1 inline-block" />{t("common.edit")}</button>}{canDelete && <button onClick={() => handleDelete(product.id)} className="text-sm font-medium text-red-600 hover:text-red-800"><Trash2 size={14} className="me-1 inline-block" />{t("common.delete")}</button>}</div></td>
                   </tr>
                 ))
               )}

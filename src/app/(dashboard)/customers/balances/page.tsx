@@ -293,21 +293,21 @@ export default function CustomerBalancesPage() {
 
         {/* Stats Cards (No-Print on Screen Only) */}
         <div className="no-print grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-            <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
-            <p className="mt-1 text-lg font-bold text-red-600">
+          <div className={`rounded-xl border ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border} p-3`}>
+            <p className="text-xs font-medium text-slate-600">{t("customers.statsDebtors")}</p>
+            <p className="mt-1 text-lg font-bold text-slate-900">
               {t("ui.p1P2Egp_5", { p1: stats.debtorsCount, p2: formatNumberAr(stats.totalDebt) })}
             </p>
           </div>
-          <div className="rounded-xl border border-green-200 bg-green-50 p-3">
-            <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
-            <p className="mt-1 text-lg font-bold text-green-700">
+          <div className={`rounded-xl border ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border} p-3`}>
+            <p className="text-xs font-medium text-slate-600">{t("customers.statsTotalCredit")}</p>
+            <p className="mt-1 text-lg font-bold text-slate-900">
               {stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: formatNumberAr(stats.totalCredit), p2: formatNumberAr(stats.creditCount) }) : "—"}
             </p>
           </div>
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-            <p className="text-xs font-medium text-amber-600">{statsTotalLabel}</p>
-            <p className="mt-1 text-lg font-bold text-amber-700">{t("ui.p1Egp_2", { p1: formatNumberAr(stats.net) })}</p>
+          <div className={`rounded-xl border ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border} p-3`}>
+            <p className="text-xs font-medium text-slate-600">{statsTotalLabel}</p>
+            <p className="mt-1 text-lg font-bold text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(stats.net) })}</p>
           </div>
         </div>
 
@@ -463,7 +463,7 @@ export default function CustomerBalancesPage() {
                         <td className="px-4 py-3">
                           <button
                             onClick={() => openStatement(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                           >
                             <FileText size={14} />{t("statement.openStatement")}
                           </button>

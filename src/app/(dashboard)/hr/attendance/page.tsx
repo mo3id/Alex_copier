@@ -427,7 +427,7 @@ export default function AttendancePage() {
                     <td className="p-3">
                       {canDelete && <button
                         onClick={() => deleteRecord(rec.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"
                         title={t("common.delete")}
                       >
                         {t("common.delete")}

@@ -2484,7 +2484,7 @@ export default function TreasuryPage() {
               )}
 
               {showNegativeWarning && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{t("treasury.negativeWarning")}</span>
                 </div>
@@ -2503,7 +2503,7 @@ export default function TreasuryPage() {
               </div>
 
               {impactList.length > 0 && (
-                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs text-sky-900">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                   <div className="mb-1 font-bold text-sky-950">{t("ui.whatThisVoucherWillAffect")}</div>
                   <ul className="list-disc space-y-1 ps-4 text-[11px] leading-relaxed">
                     {impactList.map((line) => (
@@ -2797,7 +2797,7 @@ export default function TreasuryPage() {
               <div><label className="text-xs font-medium text-slate-600">{t("ui.description")}</label><input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               <div><label className="text-xs font-medium text-slate-600">{t("ui.reasonForTheEditRequired")}</label><textarea value={editReason} onChange={(e) => setEditReason(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" rows={2} /></div>
               {editError && (
-                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs leading-relaxed font-medium text-rose-700">
+                <div role="alert" className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100">
                   {editError}
                 </div>
               )}

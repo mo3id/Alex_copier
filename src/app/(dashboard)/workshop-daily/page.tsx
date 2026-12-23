@@ -21,6 +21,7 @@ import SelectWithAdd from "@/components/SelectWithAdd";
 import { formatEgyptDateDDMMYYYY, formatEgyptDateISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
 import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface Tx {
   id: string;
@@ -631,7 +632,7 @@ export default function WorkshopDailyPage() {
     return (
       <div className="flex flex-wrap items-center gap-1">
         {showReverse && (
-          <button onClick={() => { setReverseTarget(tx); setReverseReason(""); setReverseError(""); }} className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100">
+          <button onClick={() => { setReverseTarget(tx); setReverseReason(""); setReverseError(""); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
             {t("workshopDaily.reverse")}
           </button>
         )}
@@ -640,7 +641,7 @@ export default function WorkshopDailyPage() {
             <button onClick={() => handleConfirm(tx)} className="rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-xs font-medium text-green-700 transition hover:bg-green-100">
               {t("workshopDaily.confirm")}
             </button>
-            <button onClick={() => { setRejectTarget(tx); setRejectReason(""); setRejectError(""); }} className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100">
+            <button onClick={() => { setRejectTarget(tx); setRejectReason(""); setRejectError(""); }} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100">
               {t("workshopDaily.reject")}
             </button>
           </>
@@ -968,7 +969,7 @@ export default function WorkshopDailyPage() {
                         <td className="px-4 py-2 text-sm text-slate-600">{b.handoverTo || "—"}</td>
                         <td className="px-4 py-2 text-sm">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700">
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                               <Eye size={14} className="shrink-0" />{t("workshopDaily.viewDay")}
                             </span>
                             {b.status === "OPEN" && canClose && (
@@ -1130,21 +1131,21 @@ export default function WorkshopDailyPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div className="rounded-xl border border-green-200 bg-green-50 p-3">
-                <p className="text-xs font-medium text-green-700">{t("workshopDaily.totalIn")}</p>
-                <p className="mt-1 text-lg font-bold text-green-800" dir="ltr">{fmtMoney(dayDetail.totals.inTotal)}</p>
+              <div className={`rounded-xl border ${SECTION_THEME.stock.surface} ${SECTION_THEME.stock.border} p-3`}>
+                <p className="text-xs font-medium text-slate-900">{t("workshopDaily.totalIn")}</p>
+                <p className="mt-1 text-lg font-bold text-slate-900" dir="ltr">{fmtMoney(dayDetail.totals.inTotal)}</p>
               </div>
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-                <p className="text-xs font-medium text-red-700">{t("workshopDaily.totalOut")}</p>
-                <p className="mt-1 text-lg font-bold text-red-800" dir="ltr">{fmtMoney(dayDetail.totals.outTotal)}</p>
+              <div className={`rounded-xl border ${SECTION_THEME.stock.surface} ${SECTION_THEME.stock.border} p-3`}>
+                <p className="text-xs font-medium text-slate-900">{t("workshopDaily.totalOut")}</p>
+                <p className="mt-1 text-lg font-bold text-slate-900" dir="ltr">{fmtMoney(dayDetail.totals.outTotal)}</p>
               </div>
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                <p className="text-xs font-medium text-emerald-700">{t("workshopDaily.cashboxBalance")}</p>
-                <p className="mt-1 text-lg font-bold text-emerald-800" dir="ltr">{fmtMoney(dayDetail.totals.remaining)}</p>
+              <div className={`rounded-xl border ${SECTION_THEME.stock.surface} ${SECTION_THEME.stock.border} p-3`}>
+                <p className="text-xs font-medium text-slate-900">{t("workshopDaily.cashboxBalance")}</p>
+                <p className="mt-1 text-lg font-bold text-slate-900" dir="ltr">{fmtMoney(dayDetail.totals.remaining)}</p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className={`rounded-xl border ${SECTION_THEME.stock.surface} ${SECTION_THEME.stock.border} p-3`}>
                 <p className="text-xs font-medium text-slate-600">{t("workshopDaily.handoverTo")}</p>
-                <p className="mt-1 truncate text-sm font-semibold text-slate-800">{dayDetail.handoverTo || "—"}</p>
+                <p className="mt-1 truncate text-sm font-semibold text-slate-900">{dayDetail.handoverTo || "—"}</p>
               </div>
             </div>
 

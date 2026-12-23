@@ -44,6 +44,8 @@ export default function ReceivablesSection({
   // Computed on the server with the same numbers it reports: subtracting two
   // rounded figures in the browser is how the card and the report drift apart.
   const gap = data.invoicesGap;
+  /** Debt that is an opening balance: no invoice behind it to age. */
+  const openingOnly = data.buckets.find((bucket) => bucket.key === "no_invoice")?.amount ?? 0;
 
   return (
     <Card section="receivables">
@@ -79,7 +81,9 @@ export default function ReceivablesSection({
           hint={
             gap === 0
               ? undefined
-              : `${labels.receivables.gapLabel}: ${gap > 0 ? "+" : ""}${moneyExact(gap, locale)}`
+              : openingOnly > 0 && Math.abs(Math.abs(gap) - openingOnly) <= 0.5
+                ? `${labels.receivables.noInvoice}: ${moneyExact(openingOnly, locale)}`
+                : `${labels.receivables.gapLabel}: ${gap > 0 ? "+" : ""}${moneyExact(gap, locale)}`
           }
         />
       </div>
@@ -87,11 +91,19 @@ export default function ReceivablesSection({
       <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
         {labels.receivables.ledgerNote}
       </p>
-      {gap !== 0 && (
-        <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
-          {labels.receivables.gapWarning.replace("{gap}", `${gap > 0 ? "+" : ""}${moneyExact(gap, locale)}`)}
-        </p>
-      )}
+      {gap !== 0 &&
+        (openingOnly > 0 && Math.abs(Math.abs(gap) - openingOnly) <= 0.5 ? (
+          // The whole difference is opening balances: there is no invoice to
+          // compare against, so this is an explanation, not a warning. Saying
+          // "needs review" here made the page contradict its own clean strip.
+          <p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+            {labels.receivables.openingGapNote.replace("{opening}", moneyExact(openingOnly, locale))}
+          </p>
+        ) : (
+          <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+            {labels.receivables.gapWarning.replace("{gap}", `${gap > 0 ? "+" : ""}${moneyExact(gap, locale)}`)}
+          </p>
+        ))}
 
       {data.total === 0 ? (
         <p className="text-sm text-slate-400">{labels.receivables.empty}</p>

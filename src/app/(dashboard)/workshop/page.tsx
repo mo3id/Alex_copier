@@ -838,7 +838,7 @@ export default function WorkshopPage() {
                   <option value="REPLACEMENT">{t("workshop.movements.replacement")}</option>
                   <option value="RETURN">{t("workshop.movements.return")}</option>
                 </select>
-                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
+                <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                   {t("ui.anActualSaleIsRecorded")}
                 </p>
               </div>

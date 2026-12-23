@@ -941,7 +941,7 @@ export default function ReturnsPage() {
           )}
 
           {form.companyId && !optionsLoading && (
-            <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+            <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
               {form.type === "SALE_RETURN"
                 ? t("ui.theQuantityWillBeAdded")
                 : t("ui.theQuantityWillBeDeducted")}
@@ -953,7 +953,7 @@ export default function ReturnsPage() {
               inventory differs from that price. The screen used to leave that
               for the accountant to work out from the journal. */}
           {form.type === "PURCHASE_RETURN" && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
               <p className="font-semibold text-slate-800">إزاي مردود الشراء بيتقيّم في القيود</p>
               <p>
                 قيمة المرتجع بتتسجل بسعر بند أمر الشراء نفسه (السعر اللي اشتريت بيه)، مش بسعر تاني بتكتبه هنا.
@@ -980,7 +980,7 @@ export default function ReturnsPage() {
                     ])
                   }
                   disabled={invoiceAvailableItems.length === 0 || lines.length >= invoiceAvailableItems.length}
-                  className="inline-flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                 >
                   <Plus size={14} />
                   {t("ui.addAProduct")}

@@ -428,7 +428,7 @@ export default function SettlementsPage() {
         ]}
       />
 
-      <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-700">
+      <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
         <span className="font-semibold text-slate-900">{t("ui.theTerms")} </span>
         {t("ui.verifySomeoneOtherThanThe")}
       </div>
@@ -622,7 +622,7 @@ export default function SettlementsPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-sm"><DateTimeCell value={s.createdAt} /></td>
                       <td className="whitespace-nowrap px-4 py-3 text-sm">
                         <div className="flex items-center gap-1.5">
-                          <button onClick={() => void openSettlement(s)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
+                          <button onClick={() => void openSettlement(s)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.view")}>
                             {t("common.view")}
                           </button>
                           {s.status === "INITIAL" && canVerify && s.collectedBy === session?.user?.id && (<span className="text-xs text-amber-700" title={t("ui.someoneElseMustVerifyA")}>{t("ui.someoneElseVerifies")}</span>)}
@@ -630,13 +630,13 @@ export default function SettlementsPage() {
                           {s.status === "INITIAL" && (
                             <button
                               onClick={() => openSettlementEdit(s)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-xs font-medium text-sky-700 transition hover:bg-sky-100"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                               title={t("ui.editTheAmountOrThe")}
                             >
                               {t("common.edit")}
                             </button>
                           )}
-                          {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={12} /></button>)}
+                          {s.status === "INITIAL" && (<button onClick={() => handleDelete(s.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={12} /></button>)}
                           {s.status === "VERIFIED" && s.verifier && (<span className="text-green-600 text-xs">{t("settlements.by")} {s.verifier.name}</span>)}
                           {s.status === "VERIFIED" && s.paymentMethod === "CASH" && s.treasuryTransaction && !s.treasuryTransaction.isDeleted && (<span className="text-xs text-slate-500" title={t("ui.aMovementWasRecordedIn")}>{t("ui.inTheTreasury")}</span>)}
                           {s.status === "VERIFIED" && canVerify && (
