@@ -18,6 +18,8 @@ import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { UserCheck, Calendar, Plus, Users, Clock3, XCircle } from "lucide-react";
 import { usePermissions } from "@/components/PermissionsProvider";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface Employee {
   id: string;
@@ -249,10 +251,9 @@ export default function AttendancePage() {
   return (
     <div dir={dir} className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+      <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${SECTION_THEME.payroll.surface} p-6 rounded-xl shadow-sm border ${SECTION_THEME.payroll.border}`}>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <UserCheck className="text-blue-600 shrink-0" size={28} />
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><SectionIcon section="payroll" size="sm" />
             {t("hr.attendance.title")}
           </h1>
           <p className="text-sm text-gray-500 mt-1">

@@ -7,6 +7,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
 interface JournalLine { debit: number; credit: number; account: { code: string; name: string } }
@@ -364,7 +365,7 @@ export default function JournalPage() {
     <div className="space-y-4 p-4 sm:p-6" dir="rtl">
       <div>
         <div>
-          <h1 className="text-xl font-bold text-slate-800">{t("ui.journalAndTrialBalance")}</h1>
+          <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2"><SectionIcon section="discrepancies" size="sm" />{t("ui.journalAndTrialBalance")}</h1>
           <p className="mt-1 text-xs text-slate-500">{periodLabel}</p>
         </div>
       </div>

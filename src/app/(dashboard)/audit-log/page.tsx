@@ -28,6 +28,7 @@ import { formatNumberByLocale } from "@/lib/format-number";
 import ExportButton from "@/components/ExportButton";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { Printer } from "lucide-react";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 interface AuditRow {
   id: string;
@@ -204,7 +205,7 @@ export default function AuditLogPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold sm:text-2xl">{t("auditLog.title")}</h1>
+        <h1 className="text-xl font-bold sm:text-2xl flex items-center gap-2"><SectionIcon section="discrepancies" size="sm" />{t("auditLog.title")}</h1>
         <p className="mt-1 text-sm text-slate-600">{t("auditLog.subtitle")}</p>
       </div>
 

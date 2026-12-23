@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { successMessage } from "@/lib/success-message";
 import { formatNumberAr } from "@/lib/format-number";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
 interface AccountOption { id: string; code: string; name: string; isActive: boolean }
@@ -104,7 +105,7 @@ export default function ManualEntryPage() {
   return (
     <div className="space-y-4 p-4">
       <div>
-        <h1 className="text-2xl font-bold">قيد تسوية يدوي</h1>
+        <h1 className="text-2xl font-bold flex items-center gap-2"><SectionIcon section="discrepancies" size="sm" />قيد تسوية يدوي</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           للتصحيحات اللي مفيش وراها مستند: إعادة تصنيف، تسوية، أو تعديل مطلوب من المراجع. القيد لازم يتوازن، والسبب إلزامي.
           القيد بعد الحفظ ما يتعدلش ولا يتمسح — التصحيح بقيد يدوي تاني.

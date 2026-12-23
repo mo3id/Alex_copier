@@ -20,6 +20,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import { formatEgyptDateDDMMYYYY, formatEgyptDateISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 interface Tx {
   id: string;
@@ -658,7 +659,7 @@ export default function WorkshopDailyPage() {
     <div dir={dir} className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">{t("workshopDaily.title")}</h1>
+          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2"><SectionIcon section="stock" size="sm" />{t("workshopDaily.title")}</h1>
           <p className="text-sm text-gray-500">{t("workshopDaily.subtitle")}</p>
           {/* Momen: the workshop is شركة القطاعي's, and its day is handed over to
               that company's treasury — never to the shared group treasury. */}

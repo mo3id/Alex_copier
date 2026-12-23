@@ -14,6 +14,8 @@ import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import Pagination from "@/components/Pagination";
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 const PAGE_LABELS_AR: Record<string, string> = {
   dashboard: "لوحة التحكم",
@@ -130,9 +132,9 @@ export default function ErrorReportsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border ${SECTION_THEME.discrepancies.border} ${SECTION_THEME.discrepancies.surface} p-5 shadow-sm`}>
         <div>
-          <h1 className="text-lg font-bold text-slate-900">{t("common.errorInbox.Title")}</h1>
+          <h1 className="text-lg font-bold text-slate-900 flex items-center gap-2"><SectionIcon section="discrepancies" size="sm" />{t("common.errorInbox.Title")}</h1>
           <p className="mt-1 text-sm text-slate-500">{t("common.errorInbox.Subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">

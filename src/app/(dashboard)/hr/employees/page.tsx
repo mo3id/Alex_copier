@@ -23,6 +23,8 @@ import { pickDefaultCompanyId } from "@/lib/default-company";
 import { Plus, Eye, Pencil, Trash2, Users, UserCheck, Wallet, Briefcase } from "lucide-react";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RowAction from "@/components/RowAction";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface JobTitle { id: string; title: string; titleAr?: string | null; }
 interface Shift { id: string; name: string; startTime: string; endTime: string; }
@@ -359,10 +361,9 @@ function EmployeesContent() {
   return (
     <div dir={dir} className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+      <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${SECTION_THEME.payroll.surface} p-6 rounded-xl shadow-sm border ${SECTION_THEME.payroll.border}`}>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Users className="text-blue-600 shrink-0" size={28} />
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><SectionIcon section="payroll" size="sm" />
             {t("hr.employees.title")}
           </h1>
           <p className="text-sm text-gray-500 mt-1">

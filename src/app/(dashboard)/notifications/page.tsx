@@ -22,6 +22,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 interface NotificationItem {
   id: string;
@@ -192,7 +193,7 @@ export default function NotificationsPage() {
     <div dir={dir}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold">{t("notifications.title")}</h1>
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold flex items-center gap-2"><SectionIcon section="alerts" size="sm" />{t("notifications.title")}</h1>
           {unreadCount > 0 && (
             <span className="bg-red-500 text-white text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap">
               {formatNumberAr(unreadCount)} {t("notifications.unreadCount")}

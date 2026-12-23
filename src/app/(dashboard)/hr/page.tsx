@@ -6,6 +6,8 @@ import { Users, UserCheck, Calendar, DollarSign, Building2, UserPlus, Clock, Fil
 import PrinterLoader from "@/components/PrinterLoader";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface SummaryData {
   totalEmployees: number;
@@ -113,10 +115,9 @@ export default function HRDashboardPage() {
   return (
     <div dir={dir} className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+      <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${SECTION_THEME.payroll.surface} p-6 rounded-xl shadow-sm border ${SECTION_THEME.payroll.border}`}>
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Briefcase className="text-blue-600 shrink-0" size={28} />
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><SectionIcon section="payroll" size="sm" />
             {t("hr.dashboard.title")}
           </h1>
           <p className="text-sm text-gray-500 mt-1">

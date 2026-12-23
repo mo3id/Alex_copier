@@ -25,6 +25,8 @@ import {
   isCustomerInCompanyTab,
 } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface Company { id: string; name: string; nameAr?: string | null; isActive?: boolean }
 
@@ -265,7 +267,7 @@ export default function CustomerBalancesPage() {
 
       <div dir={dir} className="space-y-5">
         {/* Top Header Controls (No-Print) */}
-        <div className="no-print flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className={`no-print flex flex-col gap-3 rounded-2xl border ${SECTION_THEME.receivables.border} ${SECTION_THEME.receivables.surface} p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between`}>
           <div className="flex items-center gap-3">
             <Link
               href="/customers"
@@ -276,7 +278,7 @@ export default function CustomerBalancesPage() {
             </Link>
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600">ERP</p>
-              <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
+              <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2"><SectionIcon section="receivables" size="sm" />
                 {t("customers.balancesTitle")}
                 <span className="ms-2 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
               </h1>

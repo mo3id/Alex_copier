@@ -21,6 +21,8 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import type { PurchaseOrderLite, PurchaseReturnLite, SupplierPaymentLite } from "@/lib/supplier-statement";
 import { formatNumberAr } from "@/lib/format-number";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface Supplier {
   id: string;
@@ -224,7 +226,7 @@ export default function SupplierBalancesPage() {
 
       <div dir={dir} className="space-y-5">
         {/* Top Header Controls (No-Print) */}
-        <div className="no-print flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className={`no-print flex flex-col gap-3 rounded-2xl border ${SECTION_THEME.suppliers.border} ${SECTION_THEME.suppliers.surface} p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between`}>
           <div className="flex items-center gap-3">
             <Link
               href="/suppliers"
@@ -235,7 +237,7 @@ export default function SupplierBalancesPage() {
             </Link>
             <div>
               <p className="text-xs font-medium uppercase tracking-[0.2em] text-sky-600">ERP</p>
-              <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
+              <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl flex items-center gap-2"><SectionIcon section="suppliers" size="sm" />
                 {t("suppliers.balancesTitle")}
                 <span className="ms-2 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
               </h1>

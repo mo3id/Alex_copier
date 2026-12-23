@@ -45,6 +45,7 @@ interface User {
 
 import { isRolesAdminRole, ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
 import RowAction from "@/components/RowAction";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 const ROLE_BADGES: Record<string, string> = {
   GENERAL_MANAGER: "bg-purple-100 text-purple-800",
@@ -501,7 +502,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
 
   return (
     <div dir={dir}>
-      <h1 className="text-xl sm:text-2xl font-bold mb-6">{t("users.title")}</h1>
+      <h1 className="text-xl sm:text-2xl font-bold mb-6 flex items-center gap-2"><SectionIcon section="discrepancies" size="sm" />{t("users.title")}</h1>
 
       {users.length > 0 && (
         <div className="mb-6">

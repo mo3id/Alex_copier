@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 interface TreasuryOption {
   id: string;
@@ -187,7 +188,7 @@ export default function TreasuryStatementPage() {
     <div className="space-y-4 p-4 sm:p-6" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-800">كشف حساب الخزنة</h1>
+          <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2"><SectionIcon section="cash" size="sm" />كشف حساب الخزنة</h1>
           <p className="mt-1 text-xs text-slate-500">{periodLabel}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
