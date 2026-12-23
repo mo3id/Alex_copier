@@ -34,6 +34,13 @@ interface ConfirmOptions {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /**
+   * A click outside the card cancels by default. Money questions turn it off:
+   * the card opens under the cursor that just pressed «ترحيل», so an impatient
+   * second click landed on the backdrop and threw the question away before the
+   * accountant could read it. Only «إلغاء» and Escape close those.
+   */
+  dismissOnBackdrop?: boolean;
 }
 
 interface ToastApi {
@@ -416,7 +423,9 @@ export default function UIProvider({ children }: { children: ReactNode }) {
           return (
             <div
               className="fixed inset-0 z-[85] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-[1px]"
-              onClick={() => settle(false)}
+              onClick={() => {
+                if (options.dismissOnBackdrop !== false) settle(false);
+              }}
             >
               <div
                 role="dialog"

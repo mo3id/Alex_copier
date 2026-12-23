@@ -2958,6 +2958,7 @@
     "chooseTheContractFirst": "Choose the contract first",
     "theAmountIsMoreThan": "The amount is more than what is left on the contract",
     "theOperationWasCancelled": "The operation was cancelled",
+"thePostingWasCancelledNo": "Posting cancelled. No voucher was saved and your entries are still here: press the post button again to continue.",
     "warningPleaseConfirm": "Warning — please confirm",
     "doYouWantToContinue": "Do you want to continue?",
     "confirmAndContinue": "Confirm and continue",

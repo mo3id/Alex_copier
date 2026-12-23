@@ -10,13 +10,24 @@ describe("١) تبويبات الشركات على الموبايل", () => {
   const tabs = read("src/components/CompanyTabs.tsx");
 
   it("scrolls inside itself instead of stretching the page", () => {
-    expect(tabs).toContain("overflow-x-auto");
-    expect(tabs).toContain("max-w-full");
-    expect(tabs).toContain("sm:flex-wrap");
+    // Both tablists, the loading skeleton and the real one, must carry the
+    // phone row classes. Checking the file once let the skeleton pass the test
+    // while the tablist the accountant actually sees stayed broken.
+    const lists = tabs.split('role="tablist"').slice(1);
+    expect(lists.length).toBe(2);
+    for (const list of lists) {
+      const classes = list.slice(0, list.indexOf("${className}"));
+      expect(classes).toContain("overflow-x-auto");
+      expect(classes).toContain("w-full max-w-full");
+      expect(classes).toContain("flex-nowrap");
+      expect(classes).toContain("sm:flex-wrap");
+    }
+    // The wrapping row that stacked the tabs in a narrow column is gone.
+    expect(tabs).not.toContain("no-print flex flex-wrap items-center gap-1.5");
   });
 
   it("never squeezes a tab below its text on a phone", () => {
-    expect(tabs).toContain("shrink-0 whitespace-nowrap");
+    expect(tabs).toContain("flex-none shrink-0 whitespace-nowrap");
     expect(tabs).not.toContain("min-w-24 flex-1 rounded-xl");
   });
 });

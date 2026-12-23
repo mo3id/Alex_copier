@@ -169,7 +169,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   const { t, locale } = useI18n();
   const confirmAction = useConfirm();
   const askReason = useReasonConfirm();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
 
   const isReceipt = voucherType === "RECEIPT";
   const [loading, setLoading] = useState(true);
@@ -682,9 +682,16 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           title: t("ui.warningPleaseConfirm"),
           message: data.error || t("ui.doYouWantToContinue"),
           confirmLabel: t("ui.confirmAndContinue"),
+          // The question is about money, so it is answered on purpose: only
+          // «إلغاء» or Escape close it, never a stray click beside the card.
+          dismissOnBackdrop: false,
         });
         if (!ok) {
-          failVoucher(data.error || t("ui.theOperationWasCancelled"));
+          // Saying no is not a failure. Reporting the server's question as a red
+          // error left the accountant with a warning and no way forward, which
+          // read as "the system refuses to register a collection over the debt".
+          setErrorMsg("");
+          toastInfo(t("ui.thePostingWasCancelledNo"));
           return;
         }
         res = await fetch("/api/treasury/transactions", {

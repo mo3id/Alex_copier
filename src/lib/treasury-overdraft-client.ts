@@ -22,6 +22,7 @@ type AskReason = (options: {
   confirmLabel?: string;
   reasonLabel?: string;
   reasonPlaceholder?: string;
+  dismissOnBackdrop?: boolean;
 }) => Promise<ReasonConfirmResult>;
 
 export function isInsufficientFunds(data: unknown): boolean {
@@ -44,6 +45,7 @@ export async function askOverdraftAcceptance(
     confirmLabel: "متابعة مع رصيد سالب",
     reasonLabel: "سبب الصرف مع رصيد غير كافٍ (مطلوب)",
     reasonPlaceholder: "مثال: صرف مرتبات قبل تحصيل إيرادات الشهر",
+    dismissOnBackdrop: false,
   });
   const reason = result.reason.trim();
   if (!result.confirmed || !reason) return null;

@@ -2958,6 +2958,7 @@
     "chooseTheContractFirst": "اختر العقد أولاً",
     "theAmountIsMoreThan": "المبلغ أكبر من المتبقي على العقد",
     "theOperationWasCancelled": "تم إلغاء العملية",
+"thePostingWasCancelledNo": "اتلغى الترحيل. مفيش سند اتسجل، والبيانات زي ما هي: اضغط زر الترحيل تاني لو عايز تكمّل.",
     "warningPleaseConfirm": "تنبيه — يرجى التأكيد",
     "doYouWantToContinue": "هل تريد المتابعة؟",
     "confirmAndContinue": "تأكيد والمتابعة",
