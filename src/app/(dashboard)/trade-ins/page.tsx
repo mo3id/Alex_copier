@@ -364,7 +364,7 @@ export default function TradeInsPage() {
 
       {/* A replacement always lands in the receiving company's own main
           warehouse, so say where the stock is rather than leaving it implicit. */}
-      <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+      <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
         <Warehouse size={14} className="mt-0.5 shrink-0" />
         {t("tradeIns.companyRoutingHint")}
       </p>
@@ -512,7 +512,7 @@ export default function TradeInsPage() {
                             onClick={() => setShowView(product)}
                             title={t("common.view")}
                             aria-label={t("common.view")}
-                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                           >
                             <Eye size={14} className="shrink-0" />
                             {t("common.view")}
@@ -522,7 +522,7 @@ export default function TradeInsPage() {
                             onClick={() => handleDelete(product.id)}
                             title={t("common.delete")}
                             aria-label={t("common.delete")}
-                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-medium text-red-600 transition hover:bg-red-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"
                           >
                             <Trash2 size={14} className="shrink-0" />
                             {t("common.delete")}

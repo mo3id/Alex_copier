@@ -402,7 +402,7 @@ export default function AccountsPage() {
                           <>
                             <button
                               type="button"
-                              className="rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs text-blue-700"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                               onClick={() => void patchAccount(account.id, { name: renaming.name })}
                             >
                               {t("ui.saveTheName")}
@@ -420,14 +420,14 @@ export default function AccountsPage() {
                         )}
                         <button
                           type="button"
-                          className="rounded border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                           onClick={() => void patchAccount(account.id, { isActive: !account.isActive })}
                         >
                           {account.isActive ? t("ui.deactivate") : t("ui.activate")}
                         </button>
                         <button
                           type="button"
-                          className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700"
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"
                           onClick={() => void deleteAccount(account.id, account.code, account.name)}
                         >
                           {t("ui.delete")}

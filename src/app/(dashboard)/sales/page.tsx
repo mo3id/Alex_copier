@@ -1597,7 +1597,7 @@ export default function SalesPage() {
               if (sel && (sel.remainingDebt ?? 0) < 0) {
                 const credit = Math.abs(sel.remainingDebt ?? 0);
                 return (
-                  <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 md:col-span-2">
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                     {t("ui.p1P2Egp_4", { p1: t("sales.creditNotice"), p2: formatNumberAr(credit) })}
                   </div>
                 );
@@ -1797,7 +1797,7 @@ export default function SalesPage() {
           <div className="rounded-xl border border-gray-200 bg-slate-50 p-4">
             <div className="mb-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-700">{t("sales.items")}</h3><button type="button" onClick={addItemRow} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800"><Plus size={16} />{t("purchases.addRow")}</button></div>
             {!form.companyId && (
-              <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">{t("sales.selectCompanyFirst")}</p>
+              <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">{t("sales.selectCompanyFirst")}</p>
             )}
             <div ref={itemRowsRef} className="space-y-3">{itemRows.map((row, index) => {
               const selectedProduct = products.find((product) => product.id === row.productId);
@@ -2539,11 +2539,11 @@ export default function SalesPage() {
                       <td className="px-4 py-3 text-sm"><DateTimeCell value={order.orderDate || order.createdAt} /></td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-2">
-                          <button onClick={(e) => { e.stopPropagation(); setViewingOrder(order); }} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
+                          <button onClick={(e) => { e.stopPropagation(); setViewingOrder(order); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.view")}>
                             <Eye size={14} />{t("common.view")}
                           </button>
                           {canAct("sales", "edit") && (
-                            <button onClick={(e) => { e.stopPropagation(); openEdit(order); }} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
+                            <button onClick={(e) => { e.stopPropagation(); openEdit(order); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.edit")}>
                               <Pencil size={14} />{t("common.edit")}
                             </button>
                           )}

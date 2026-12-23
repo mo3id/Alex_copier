@@ -809,7 +809,7 @@ export default function ContractsPage() {
           {/* A filter that arrived from a link has to be visible in the controls:
               otherwise the status box reads «الكل» while the list is filtered. */}
           {urlFilter && (
-            <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
               {t("ui.filterAppliedP1", { p1: QUICK_FILTER_LABELS(t)[urlFilter] || urlFilter })}
               <button
                 type="button"
@@ -877,10 +877,10 @@ export default function ContractsPage() {
                     <td className="px-4 py-3 text-sm text-center">{c.machines.length}</td>
                     <td className="px-4 py-3 text-sm">
                       <div className="flex flex-wrap gap-2">
-                        <button onClick={() => openView(c)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
+                        <button onClick={() => openView(c)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.view")}>
                           <Eye size={14} />{t("common.view")}
                         </button>
-                        {canEdit && <button onClick={() => openEdit(c)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-medium text-blue-600 transition hover:bg-blue-100" title={t("common.edit")}>
+                        {canEdit && <button onClick={() => openEdit(c)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.edit")}>
                           <Pencil size={14} />{t("common.edit")}
                         </button>}
                         <PrintMenu type="contract" id={c.id} />

@@ -632,7 +632,7 @@ export default function WorkshopDailyPage() {
     return (
       <div className="flex flex-wrap items-center gap-1">
         {showReverse && (
-          <button onClick={() => { setReverseTarget(tx); setReverseReason(""); setReverseError(""); }} className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100">
+          <button onClick={() => { setReverseTarget(tx); setReverseReason(""); setReverseError(""); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
             {t("workshopDaily.reverse")}
           </button>
         )}
@@ -641,7 +641,7 @@ export default function WorkshopDailyPage() {
             <button onClick={() => handleConfirm(tx)} className="rounded-lg border border-green-200 bg-green-50 px-2.5 py-1.5 text-xs font-medium text-green-700 transition hover:bg-green-100">
               {t("workshopDaily.confirm")}
             </button>
-            <button onClick={() => { setRejectTarget(tx); setRejectReason(""); setRejectError(""); }} className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100">
+            <button onClick={() => { setRejectTarget(tx); setRejectReason(""); setRejectError(""); }} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100">
               {t("workshopDaily.reject")}
             </button>
           </>
@@ -969,7 +969,7 @@ export default function WorkshopDailyPage() {
                         <td className="px-4 py-2 text-sm text-slate-600">{b.handoverTo || "—"}</td>
                         <td className="px-4 py-2 text-sm">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700">
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                               <Eye size={14} className="shrink-0" />{t("workshopDaily.viewDay")}
                             </span>
                             {b.status === "OPEN" && canClose && (

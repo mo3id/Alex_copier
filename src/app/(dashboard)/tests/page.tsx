@@ -769,7 +769,7 @@ export default function CopierTestsPage() {
                       <div className="flex flex-wrap items-center gap-1">
                         <button
                           onClick={() => setViewing(row)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                           title={t("common.view")}
                         >
                           <Eye size={14} />{t("common.view")}

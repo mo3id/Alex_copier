@@ -603,7 +603,7 @@ export default function FinancePage() {
                   </div>
                 </div>
                 {!editingHasVoucher && (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                     {t("ui.thisExpenseHasNoTreasury")}
                   </p>
                 )}
@@ -846,27 +846,27 @@ export default function FinancePage() {
                       <td className="px-4 py-3 text-sm">{payerName(expense)}</td>
                       <td className="px-4 py-3">
                         <div className="flex gap-1">
-                          <button onClick={() => setSelected(expense)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
+                          <button onClick={() => setSelected(expense)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.view")}>
                             <Eye size={14} />{t("common.view")}
                           </button>
                           <button
                             onClick={() => {
                               void printExpenseDocument(expense.id, locale, t("common.print")).catch(() => toastError(t("common.printFailed")));
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                             title={t("common.print")}
                           >
                             <Printer size={14} />{t("common.print")}
                           </button>
-                          <button onClick={() => openEdit(expense)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
+                          <button onClick={() => openEdit(expense)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.edit")}>
                             <Pencil size={14} />{t("common.edit")}
                           </button>
                           {isGM && expense.treasuryTransaction?.partyType !== "INVESTOR" && (
-                            <button onClick={() => { setLinkingExpense(expense); setLinkInvestorId(""); setLinkTreasuryId(expense.treasury?.id || ""); }} className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-700 transition hover:bg-amber-100" title={t("ui.linkToAnInvestor")}>
+                            <button onClick={() => { setLinkingExpense(expense); setLinkInvestorId(""); setLinkTreasuryId(expense.treasury?.id || ""); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("ui.linkToAnInvestor")}>
                               {t("ui.linkToAnInvestor")}
                             </button>
                           )}
-                          <button onClick={() => handleDelete(expense.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                          <button onClick={() => handleDelete(expense.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>
                             <Trash2 size={14} />{t("common.delete")}
                           </button>
                         </div>
@@ -884,7 +884,7 @@ export default function FinancePage() {
         <div className="space-y-3">
           <p className="text-sm text-slate-600">{t("ui.chooseTheInvestorThisPayment")}</p>
           {(!linkingExpense?.treasuryTransaction || linkingExpense.treasuryTransaction.isDeleted) && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
               {t("ui.thisExpenseHasNoTreasury_2")}
             </div>
           )}

@@ -536,7 +536,7 @@ export default function CompaniesPage() {
 
             <div className="space-y-3 px-5 py-4">
               {resetPreview && (
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-6 text-slate-700">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                   <p className="font-semibold text-slate-800">{t("companies.resetData.countsTitle")}</p>
                   <p>
                     {t("companies.resetData.countsClear")}: {Object.entries(resetPreview.willClear)

@@ -928,7 +928,7 @@ export default function PurchasesPage() {
               <p className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-700">{t("purchases.receivedEditHint")}</p>
             )}
             {!form.companyId && (
-              <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">{t("purchases.selectCompanyFirst")}</p>
+              <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">{t("purchases.selectCompanyFirst")}</p>
             )}
             <div ref={itemRowsRef} className="space-y-3">
               {itemRows.map((row, idx) => {
@@ -1430,7 +1430,7 @@ export default function PurchasesPage() {
                               notifyDataChanged(["purchases", "suppliers"]);
                               toastSuccess(t("ui.theDraftPurchaseOrderWas"));
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                             title={t("ui.cancelTheDraft")}
                           >
                             {t("ui.cancel")}

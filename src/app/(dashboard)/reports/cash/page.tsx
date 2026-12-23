@@ -186,7 +186,7 @@ export default function CashPositionPage() {
               </div>
             ))}
           </div>
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-700">
+          <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
             {t("reports.cashExplainer")}
           </p>
 

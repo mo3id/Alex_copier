@@ -765,7 +765,7 @@ export default function InvestorsPage() {
             {formError && (
               <div
                 role="alert"
-                className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium leading-5 text-rose-800 md:col-span-2"
+                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"
               >
                 {formError}
               </div>
@@ -887,7 +887,7 @@ export default function InvestorsPage() {
                                 await openViewModal(viewingInvestor);
                                 await refreshStatementIfOpen(viewingInvestor.id);
                               }}
-                              className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-600 transition hover:bg-red-100"
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100"
                             >
                               <Trash2 size={12} />
                               <span>{t("ui.deleteTheDistribution")}</span>
@@ -1151,7 +1151,7 @@ export default function InvestorsPage() {
                           <button
                             type="button"
                             onClick={() => openStatementModal(investor)}
-                            className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                             title={t("ui.viewAndPrintTheInvestor")}
                           >
                             <FileText size={13} />

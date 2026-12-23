@@ -463,7 +463,7 @@ export default function CustomerBalancesPage() {
                         <td className="px-4 py-3">
                           <button
                             onClick={() => openStatement(c)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-700 transition hover:bg-sky-100"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
                           >
                             <FileText size={14} />{t("statement.openStatement")}
                           </button>

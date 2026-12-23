@@ -241,10 +241,10 @@ export default function ExpenseCategoriesPage() {
                     <td className="px-4 py-3 text-sm">{cat.company?.name || "—"}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
-                        {canEdit && <button onClick={() => openEdit(cat)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
+                        {canEdit && <button onClick={() => openEdit(cat)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.edit")}>
                           <Pencil size={14} />{t("common.edit")}
                         </button>}
-                        {canDelete && <button onClick={() => handleDelete(cat.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-100" title={t("common.delete")}>
+                        {canDelete && <button onClick={() => handleDelete(cat.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100" title={t("common.delete")}>
                           <Trash2 size={14} />{t("common.delete")}
                         </button>}
                       </div>
