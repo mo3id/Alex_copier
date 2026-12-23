@@ -1053,9 +1053,25 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
     // one accrual entry whichever step posted it.
     const existingAccrual = await tx.journalEntry.findMany({
       where: { referenceId: run.id, referenceType: { in: [PAYROLL_JE_REF, "PayrollRun"] } },
-      select: { id: true },
+      select: { id: true, items: { select: { accountId: true, debit: true, credit: true } } },
     });
-    if (existingAccrual.length > 0) {
+    const round2 = (value: unknown) => Math.round(Number(value ?? 0) * 100) / 100;
+    // The same sheet posted again with the same figures keeps the entry it has.
+    // Approving already posts the accrual, and locking then reversed it and
+    // posted an identical one, so one payroll run left three entries in the
+    // journal — the accrual, its reversal, and the same accrual again.
+    const keepExisting =
+      existingAccrual.length === 1 &&
+      existingAccrual[0].items.length === journalItems.length &&
+      journalItems.every((line) =>
+        existingAccrual[0].items.some(
+          (item) =>
+            item.accountId === line.accountId &&
+            round2(item.debit) === round2(line.debit) &&
+            round2(item.credit) === round2(line.credit),
+        ),
+      );
+    if (existingAccrual.length > 0 && !keepExisting) {
       await auditEntryDeletion(tx, { referenceId: run.id, referenceType: { in: [PAYROLL_JE_REF, "PayrollRun"] } }, "حذف قيد كشف رواتب سابق قبل إعادة ترحيله عند القفل");
       // The accrual entries are closed out with reversals, never deleted: the
       // ledger keeps what was accrued and what cancelled it.
@@ -1067,7 +1083,9 @@ export async function lockPayrollRun(runId: string, actorId?: string) {
       }
     }
 
-    const journalEntry = await tx.journalEntry.create({
+    const journalEntry = keepExisting
+      ? existingAccrual[0]
+      : await tx.journalEntry.create({
       data: {
         companyId: run.companyId,
         entryNumber,

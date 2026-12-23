@@ -707,6 +707,10 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       }
 
       const created = (data?.transaction ?? data) as VoucherTx | null;
+      // The voucher just saved, not the one React is still holding: reading the
+      // state variable here returned the PREVIOUS voucher (null on the first
+      // save), so the confirmation said «تم حفظ إذن استلام» with no number.
+      const savedVoucherNumber = created?.voucherNumber ?? null;
       if (created?.id) {
         setLastCreatedVoucher(created);
         setRecentVouchers((prev) => [created, ...prev.filter((item) => item.id !== created.id)].slice(0, 12));
@@ -727,7 +731,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         successMessage({
           action: "saved",
           entity: isReceipt ? "إذن استلام" : "إذن صرف",
-          reference: lastCreatedVoucher?.voucherNumber ?? null,
+          reference: savedVoucherNumber,
           locale,
         }),
       );

@@ -365,7 +365,8 @@ export default function ProductsPage() {
       return;
     }
     notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
-    toastSuccess(successMessage({ action: "saved", entity: "صنف", locale }));
+    // The office toggles several items in a row; the message names the one it changed.
+    toastSuccess(successMessage({ action: "saved", entity: "صنف", reference: product.name ?? null, locale }));
   };
 
   return (

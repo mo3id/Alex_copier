@@ -323,7 +323,21 @@ export default function ReturnsPage() {
 
   const handleInvoiceChange = (invoiceId: string) => {
     setSelectedInvoiceId(invoiceId);
-    setLines([{ key: `line-${Date.now()}`, productId: "", quantity: "1", unitPrice: "" }]);
+    const invoice = invoices.find((row) => row.id === invoiceId) ?? null;
+    // The rows come from the invoice itself: every item with a returnable
+    // quantity, its real unit value, and an EMPTY quantity. One empty row with
+    // quantity 1 was the defect: it named no product and could post a return of
+    // something nobody chose.
+    const built = buildReturnLinesFromInvoice(invoice?.items, (item) => {
+      const value = invoiceUnitValue(invoice, item as InvoiceItemOption, 1);
+      return value ? value.unitPrice : item.unitPrice;
+    });
+    if (built.length === 0) {
+      setLines([{ key: `line-${Date.now()}`, productId: "", quantity: "", unitPrice: "" }]);
+      return;
+    }
+    const stamp = Date.now();
+    setLines(built.map((line, index) => ({ key: `line-${stamp}-${index}`, ...line })));
   };
 
   const selectedInvoice = useMemo(

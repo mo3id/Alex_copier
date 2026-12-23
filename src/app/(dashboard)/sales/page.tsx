@@ -1285,7 +1285,10 @@ export default function SalesPage() {
     setPriceHistoryLoading({});
     await fetchData();
     notifyDataChanged(["sales", "products", "inventory", "customers", "companies", "notifications"]);
-    toastSuccess(successMessage({ action: "deleted", entity: "طلب بيع", reference: displayOrderReference(order.id, "SO"), locale }));
+    // `ref` is the invoice number the confirm dialog named. The old message built
+    // a reference out of the record id (SO-VGP7YPAO), which is not the document
+    // number and reads as a wrong one.
+    toastSuccess(successMessage({ action: "deleted", entity: "طلب بيع", reference: ref, locale }));
   };
 
   const updateInterRow = (index: number, next: Partial<InterItemRow>) => {

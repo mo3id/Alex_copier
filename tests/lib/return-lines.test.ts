@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
 import { buildReturnLinesFromInvoice } from "@/lib/return-lines";
 
 /**
@@ -37,5 +40,39 @@ describe("buildReturnLinesFromInvoice", () => {
     expect(buildReturnLinesFromInvoice([], () => 0)).toEqual([]);
     expect(buildReturnLinesFromInvoice(null, () => 0)).toEqual([]);
     expect(buildReturnLinesFromInvoice([{ id: "x", productId: "px", unitPrice: 10, availableQuantity: 0 }], () => 10)).toEqual([]);
+  });
+});
+
+/**
+ * The first version of this fix built the rows correctly and then never called
+ * the builder: the screen kept resetting to one empty row with quantity 1, and
+ * the unit tests passed because they only exercised the helper. This block
+ * reads the screen itself, so a fix that is not wired in fails here.
+ */
+describe("ت6 — the return dialog actually uses the rows", () => {
+  const source = fs.readFileSync(
+    path.join(process.cwd(), "src", "app", "(dashboard)", "returns", "page.tsx"),
+    "utf8",
+  );
+
+  const handler = (() => {
+    const start = source.indexOf("const handleInvoiceChange");
+    expect(start, "handleInvoiceChange is gone").toBeGreaterThanOrEqual(0);
+    const end = source.indexOf("const selectedInvoice", start);
+    return source.slice(start, end === -1 ? start + 1200 : end);
+  })();
+
+  it("builds the rows from the chosen invoice", () => {
+    expect(handler).toContain("buildReturnLinesFromInvoice(");
+    expect(handler).toContain("invoice?.items");
+  });
+
+  it("never leaves the single prefilled row the defect showed", () => {
+    // The old handler was exactly this line: one row, no product, quantity 1.
+    expect(handler).not.toContain('quantity: "1"');
+  });
+
+  it("still gives an empty product row when the invoice has nothing returnable", () => {
+    expect(handler).toContain('productId: "", quantity: ""');
   });
 });

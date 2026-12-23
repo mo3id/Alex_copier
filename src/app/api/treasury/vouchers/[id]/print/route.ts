@@ -98,7 +98,10 @@ async function GET__raw(request: Request, { params }: { params: Promise<{ id: st
     partyLabel,
     partyName,
     amount: Number(tx.amount ?? 0),
-    currency: tx.currency ?? "EGP",
+    // The sheet carries its own label per language («ج.م» in Arabic, «EGP» in
+    // English). Passing the stored code printed «EGP» next to «ج.م» on the same
+    // Arabic voucher, so only a genuinely different currency is passed through.
+    currency: tx.currency && tx.currency !== "EGP" ? tx.currency : undefined,
     description: tx.description ?? "",
     status: tx.status ?? undefined,
     createdByName: tx.createdByUser?.name ?? null,
