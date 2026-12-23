@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Download, Printer, X } from "lucide-react";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import { useToast } from "@/components/UIProvider";
@@ -8,6 +9,7 @@ import { printHtmlDocument } from "@/lib/print-document";
 import { esc as escapeHtml } from "@/lib/html-escape";
 import { UNASSIGNED_PART_KEY, type CustomerStatement, type StatementPart } from "@/lib/statement-parts";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { SELECT_PANEL_Z } from "@/lib/select-keyboard";
 import {
   printDate,
   printInteger,
@@ -218,6 +220,8 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
   const [selected, setSelected] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement | null>(null);
+  const pickerButtonRef = useRef<HTMLButtonElement | null>(null);
+  const pickerMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -246,10 +250,23 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
   useEffect(() => {
     if (!pickerOpen) return;
     const onDown = (event: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) setPickerOpen(false);
+      const target = event.target as Node;
+      if (pickerRef.current?.contains(target) || pickerMenuRef.current?.contains(target)) return;
+      setPickerOpen(false);
+    };
+    // The menu is drawn in a portal, so it is not inside the button's own box:
+    // Escape closes it and puts the focus back on the button it came from.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setPickerOpen(false);
+      pickerButtonRef.current?.focus();
     };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [pickerOpen]);
 
   // Every company the customer has movements on. The API always returns the
@@ -326,6 +343,23 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
     );
   };
 
+  // The menu is drawn on the page body so the dialog's own clipped box cannot
+  // cut it off, and pinned under the button that opened it.
+  const pickerMenuStyle = (): React.CSSProperties => {
+    const rect = pickerButtonRef.current?.getBoundingClientRect();
+    const width = 240;
+    if (!rect) return { position: "fixed", top: 8, left: 8, width, zIndex: SELECT_PANEL_Z };
+    const preferred = dir === "rtl" ? rect.left : rect.right - width;
+    const left = Math.min(Math.max(preferred, 8), Math.max(window.innerWidth - width - 8, 8));
+    return {
+      position: "fixed",
+      top: Math.round(rect.bottom + 4),
+      left: Math.round(left),
+      width,
+      zIndex: SELECT_PANEL_Z,
+    };
+  };
+
   const print = () => {
     if (!data) return;
     const html = buildCustomerStatementPrintHtml(data, selected.length, selectionLabel(), locale);
@@ -343,6 +377,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
             <div className="relative" ref={pickerRef}>
               <button
                 type="button"
+                ref={pickerButtonRef}
                 onClick={() => setPickerOpen((open) => !open)}
                 aria-haspopup="listbox"
                 aria-expanded={pickerOpen}
@@ -352,8 +387,13 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                 {selectionLabel()}
                 <ChevronDown size={14} />
               </button>
-              {pickerOpen && (
-                <div role="listbox" className="absolute end-0 z-10 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+              {pickerOpen && createPortal(
+                <div
+                  ref={pickerMenuRef}
+                  role="listbox"
+                  style={pickerMenuStyle()}
+                  className="w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -396,7 +436,8 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                   {companyOptions.length === 0 && !hasUnassigned && (
                     <p className="px-2 py-1.5 text-xs text-slate-500">{t("ui.thisCustomerHasNoCompanies")}</p>
                   )}
-                </div>
+                </div>,
+                document.body,
               )}
             </div>
             <button onClick={print} disabled={!data} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">

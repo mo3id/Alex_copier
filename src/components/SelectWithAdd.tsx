@@ -199,6 +199,7 @@ export default function SelectWithAdd({
           options={options}
           remoteSearch={remoteSearch}
           valueLabel={valueLabel}
+          ariaLabel={label ? label.replace(/^اختر\s+/, "") : undefined}
           placeholder={placeholder || (label ? `${t("common.select")} ${label}` : `${t("common.select")}...`)}
           disabled={disabled}
           required={required}
@@ -269,6 +270,7 @@ export default function SelectWithAdd({
                           setQuickAddForm({ ...quickAddForm, [field.key]: v })
                         }
                         options={field.options}
+                        ariaLabel={field.label}
                         placeholder={field.placeholder || `${t("common.select")} ${field.label}`}
                       />
                     ) : field.type === "textarea" ? (

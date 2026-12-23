@@ -7,8 +7,13 @@ const SRC = fs.readFileSync(path.join(ROOT, "src", "components", "SearchableSele
 
 /** The element that actually carries the popup markup. */
 const popup = SRC.match(/const dropdown = [\s\S]*?document\.body/)?.[0] ?? "";
-/** The combobox trigger, from its id up to the end of its opening tag. */
-const combobox = SRC.match(/<div\s+id=\{inputId\}[\s\S]*?role="combobox"[\s\S]*?>/)?.[0] ?? "";
+/**
+ * The combobox is the search box inside the popup, not the closed field: the
+ * field is a button that opens the list, and a control cannot be both. The
+ * closed field keeps `aria-haspopup`/`aria-expanded`; the box that holds the
+ * focus while the list is open carries the combobox role.
+ */
+const combobox = SRC.match(/<input\s+ref=\{searchRef\}[\s\S]*?role="combobox"[\s\S]*?\/>/)?.[0] ?? "";
 /** The scrollable option list. */
 const listbox = SRC.match(/<div\s+ref=\{listRef\}[\s\S]*?role="listbox"[\s\S]*?>/)?.[0] ?? "";
 
@@ -49,7 +54,8 @@ describe("SearchableSelect popup width", () => {
   it("caps the height and leaves room for the scrollbar", () => {
     // A long option list must scroll rather than run off the bottom of the
     // viewport, so the height is bounded and the list carries its own overflow.
-    expect(SRC).toMatch(/maxHeight: `\$\{Math\.min\(availableHeight,\s*\d+\)\}px`/);
+    expect(SRC).toMatch(/`\$\{Math\.min\(availableHeight,\s*\d+\)\}px`/);
+    expect(SRC).toMatch(/maxHeight: cap/);
     expect(listbox, "could not find the listbox").toContain("overflow-y-auto");
   });
 

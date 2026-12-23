@@ -5,6 +5,12 @@ import { createPortal } from "react-dom";
 import { useFloating, offset, flip, shift, size, autoUpdate } from "@floating-ui/react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useI18n } from "@/i18n/context";
+import {
+  SELECT_PANEL_Z,
+  clampBelowHeader,
+  panelKeyAction,
+  triggerKeyAction,
+} from "@/lib/select-keyboard";
 
 export interface SearchableOption {
   value: string;
@@ -32,6 +38,12 @@ interface SearchableSelectProps {
   remoteSearch?: (query: string) => Promise<SearchableOption[]>;
   /** Label of the current value when the remote list does not hold it yet. */
   valueLabel?: string;
+  /**
+   * The field's label, for a screen reader. The visible label in the form is
+   * not tied to this control by an id, so without it the field is announced as
+   * an unnamed button.
+   */
+  ariaLabel?: string;
 }
 
 function normalize(s: string) {
@@ -60,6 +72,7 @@ export default function SearchableSelect({
   disabledValues,
   remoteSearch,
   valueLabel,
+  ariaLabel,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -68,6 +81,12 @@ export default function SearchableSelect({
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const floatingRef = useRef<HTMLElement | null>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  // Which row the list should start on when it opens from the keyboard.
+  const openHighlight = useRef(0);
+  // What the size middleware capped the list at, so the header clamp can put
+  // that cap back when it is not the one shrinking the list.
+  const sizedMaxHeight = useRef("");
   const reactId = useId();
   const inputId = id || `ss-${reactId.replace(/:/g, "")}`;
   const { t, dir } = useI18n();
@@ -88,12 +107,38 @@ export default function SearchableSelect({
         apply({ availableWidth, availableHeight, elements }) {
           const refEl = elements.reference;
           const refWidth = refEl instanceof HTMLElement ? refEl.clientWidth : 0;
+          const cap = `${Math.min(availableHeight, 320)}px`;
+          sizedMaxHeight.current = cap;
           Object.assign(elements.floating.style, {
             width: `${Math.max(refWidth, Math.min(availableWidth, 448))}px`,
-            maxHeight: `${Math.min(availableHeight, 320)}px`,
+            maxHeight: cap,
           });
         },
       }),
+      {
+        // The list is positioned against the viewport, so a field near the top
+        // could open the list over the page header. Push it below the header
+        // and cap it there instead.
+        name: "avoidHeader",
+        fn(state) {
+          const header = typeof document === "undefined" ? null : document.querySelector("header");
+          if (!header) return {};
+          const clamped = clampBelowHeader({
+            top: state.y,
+            height: state.rects.floating.height,
+            headerBottom: header.getBoundingClientRect().bottom,
+            viewportHeight: window.innerHeight,
+          });
+          const floating = state.elements.floating as HTMLElement;
+          if (floating) {
+            floating.style.maxHeight =
+              clamped.maxHeight === state.rects.floating.height
+                ? sizedMaxHeight.current
+                : `${clamped.maxHeight}px`;
+          }
+          return clamped.top === state.y ? {} : { y: clamped.top };
+        },
+      },
     ],
     whileElementsMounted: autoUpdate,
   });
@@ -158,6 +203,10 @@ export default function SearchableSelect({
       if (e.key === "Escape") {
         setOpen(false);
         setQuery("");
+        // Escape must put the focus back on the field: the list is a portal, so
+        // closing it while the search box has the focus dropped the user on the
+        // page body with no idea where they were.
+        triggerRef.current?.focus();
       }
     };
     document.addEventListener("mousedown", onDocClick);
@@ -170,8 +219,10 @@ export default function SearchableSelect({
 
   useEffect(() => {
     if (open) {
+      const start = openHighlight.current;
+      openHighlight.current = 0;
       requestAnimationFrame(() => {
-        setHighlight(0);
+        setHighlight(start);
         searchRef.current?.focus();
       });
     } else {
@@ -196,16 +247,12 @@ export default function SearchableSelect({
     onChange(v);
     setOpen(false);
     setQuery("");
+    triggerRef.current?.focus();
   };
 
   const handleToggle = () => {
     if (disabled) return;
     setOpen((o) => !o);
-  };
-
-  const handleOpen = () => {
-    if (disabled || open) return;
-    setOpen(true);
   };
 
   const dropdown = open && !disabled && createPortal(
@@ -214,8 +261,28 @@ export default function SearchableSelect({
         floatingRef.current = el;
         refs.setFloating(el);
       }}
-      style={{ ...floatingStyles, zIndex: 80 }}
+      style={{ ...floatingStyles, zIndex: SELECT_PANEL_Z }}
       className={`overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl ${dropdownClassName}`}
+      onKeyDown={(e) => {
+        const action = panelKeyAction(e.key, highlight, visible.length, (i) =>
+          Boolean(disabledValues?.includes(visible[i]?.value)),
+        );
+        if (!action) return;
+        if (action.kind === "move") {
+          e.preventDefault();
+          setHighlight(action.highlight);
+        } else if (action.kind === "pick") {
+          e.preventDefault();
+          const target = visible[highlight];
+          if (target) pick(target.value);
+        } else if (action.kind === "close") {
+          // Tab is left to the browser so the focus moves on by itself.
+          if (e.key === "Escape") e.preventDefault();
+          setOpen(false);
+          setQuery("");
+          if (action.restoreFocus) triggerRef.current?.focus();
+        }
+      }}
     >
       <div className="border-b border-gray-100 p-2">
         <div className="relative">
@@ -230,19 +297,12 @@ export default function SearchableSelect({
               setQuery(e.target.value);
               setHighlight(0);
             }}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setHighlight((h) => Math.min(h + 1, visible.length - 1));
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setHighlight((h) => Math.max(h - 1, 0));
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                const target = visible[highlight];
-                if (target && !disabledValues?.includes(target.value)) pick(target.value);
-              }
-            }}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={`${inputId}-listbox`}
+            aria-autocomplete="list"
+            aria-activedescendant={visible.length > 0 ? `${inputId}-opt-${highlight}` : undefined}
+            aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
             className="w-full rounded-lg border border-gray-200 bg-slate-50 py-2 pe-3 ps-8 text-sm focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
@@ -285,6 +345,7 @@ export default function SearchableSelect({
           return (
             <div
               key={opt.value}
+              id={`${inputId}-opt-${i}`}
               role="option"
               aria-selected={active}
               aria-disabled={isDisabled}
@@ -320,7 +381,7 @@ export default function SearchableSelect({
       </div>
 
       {filtered.length > 0 && (
-        <div className="border-t border-gray-100 bg-slate-50 px-3 py-1.5 text-xs text-gray-400">
+        <div role="status" className="border-t border-gray-100 bg-slate-50 px-3 py-1.5 text-xs text-gray-400">
           {t("ui.p1Results", { p1: filtered.length })}
         </div>
       )}
@@ -345,23 +406,29 @@ export default function SearchableSelect({
         id={inputId}
         ref={(el) => {
           rootRef.current = el;
+          triggerRef.current = el;
           refs.setReference(el);
         }}
-        role="combobox"
+        role="button"
         tabIndex={disabled ? -1 : 0}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${inputId}-listbox`}
         aria-disabled={disabled}
+        aria-label={ariaLabel}
         onClick={handleToggle}
         onKeyDown={(e) => {
           if (disabled) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
+          const action = triggerKeyAction(e.key, visible.length, Boolean(value));
+          if (!action) return;
+          e.preventDefault();
+          if (action.kind === "toggle") {
             handleToggle();
-          } else if (e.key === "ArrowDown") {
-            e.preventDefault();
-            handleOpen();
+          } else if (action.kind === "clear") {
+            pick("");
+          } else {
+            openHighlight.current = action.highlight;
+            setOpen(true);
           }
         }}
         className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
@@ -372,18 +439,22 @@ export default function SearchableSelect({
           {selected ? selected.label : placeholder}
         </span>
         <span className="flex shrink-0 items-center gap-1">
+          {/* A span, not a button: a button inside the field would be an
+              interactive control nested in another. The keyboard clears the
+              field with Backspace or Delete, and the list's own row clears it
+              too, so this stays a mouse affordance only. */}
           {value && !disabled && (
-            <button
-              type="button"
-              aria-label={t("ui.clearTheSelection")}
+            <span
+              aria-hidden
+              title={t("ui.clearTheSelection")}
               onClick={(e) => {
                 e.stopPropagation();
                 pick("");
               }}
-              className="rounded p-0.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
+              className="cursor-pointer rounded p-0.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
             >
               <X size={14} />
-            </button>
+            </span>
           )}
           <ChevronDown
             size={16}
