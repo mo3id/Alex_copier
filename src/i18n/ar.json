@@ -3358,7 +3358,6 @@
     "showingOneCustomerSInvoices": "معروض: فواتير عميل واحد فقط",
     "showAllSales": "عرض كل المبيعات",
     "addATradeInInvoice": "إضافة فاتورة استبدال",
-    "salesOrderAReservationOr": "«طلب مبيعات» = حجز أو أمر لسه مااتسلّمش · «فاتورة» = بيع نهائي بيأثر على المخزون وحساب العميل · «فاتورة استبدال» = العميل بيسلّم جهاز قديم ويدفع الفرق · «بيع داخلي» = نقل بين شركاتك مش بيع لعميل.",
     "theDifferenceBetweenTheTypes": "الفرق بين الأنواع:",
     "editSalesInvoiceP1": "تعديل فاتورة بيع{p1}",
     "tradeInInvoice": "فاتورة استبدال",

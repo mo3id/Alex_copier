@@ -3358,7 +3358,6 @@
     "showingOneCustomerSInvoices": "Showing: one customer's invoices only",
     "showAllSales": "Show all sales",
     "addATradeInInvoice": "Add a trade-in invoice",
-    "salesOrderAReservationOr": "«Sales order» = a reservation or an order that has not been delivered yet · «Invoice» = a final sale that affects the stock and the customer account · «Trade-in invoice» = the customer hands over an old machine and pays the difference · «Internal sale» = a transfer between your companies, not a sale to a customer.",
     "theDifferenceBetweenTheTypes": "The difference between the types:",
     "editSalesInvoiceP1": "Edit sales invoice{p1}",
     "tradeInInvoice": "Trade-in invoice",

@@ -69,3 +69,10 @@ describe("٥) المسميات الوظيفية: كل رقم بيقول معنا
     expect(read("src/app/(dashboard)/hr/employees/page.tsx")).toContain('t("hr.employees.statJobTitlesUsed")');
   });
 });
+
+describe("٢ب) الدليل كمان بيقول «فاتورة بيع»", () => {
+  it("no «طلب مبيعات» left anywhere in the app text", () => {
+    const files = ["src/lib/guides-content.ts", "src/i18n/ar.json", "src/i18n/en.json"];
+    for (const file of files) expect(read(file), file).not.toContain("طلب مبيعات");
+  });
+});
