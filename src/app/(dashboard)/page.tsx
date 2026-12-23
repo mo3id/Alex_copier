@@ -184,7 +184,10 @@ export default function Dashboard() {
 
   const header = (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div className="flex-1">
+      {/* A phone gives the filters their own row. As a plain flex-1 beside the
+          header buttons this box was 25px wide, so the company tabs scrolled
+          inside a 23px sliver instead of across the screen. */}
+      <div className="flex-[1_1_100%] sm:flex-[1_1_0%]">
         <DashboardFilters
           companies={data.companies ?? []}
           companyId={companyId}
