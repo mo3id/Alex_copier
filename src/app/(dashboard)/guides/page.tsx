@@ -49,6 +49,43 @@ function GuideList({
   );
 }
 
+/**
+ * The operations a new person needs on their first day. 216 explanations answer
+ * every question and none of them says where to start, so the page opens with the
+ * handful of things the office does every day: one click narrows the list to that
+ * operation instead of leaving the reader to search a reference.
+ */
+const START_HERE: Record<"ar" | "en", { title: string; hint: string; tasks: { label: string; term: string }[] }> = {
+  ar: {
+    title: "ابدأ من هنا",
+    hint: "أكتر العمليات اللي بتتعمل كل يوم. اضغط على العملية، وهتشوف شرحها لوحده.",
+    tasks: [
+      { label: "فاتورة بيع", term: "فاتورة بيع" },
+      { label: "مرتجع مبيعات", term: "مرتجع" },
+      { label: "استلام نقدية من عميل", term: "استلام نقدية" },
+      { label: "صرف نقدية", term: "صرف نقدية" },
+      { label: "مصروف", term: "مصروف" },
+      { label: "تسوية نقدية", term: "تسوية" },
+      { label: "كشف حساب عميل", term: "كشف حساب" },
+      { label: "جرد وتعديل مخزون", term: "مخزون" },
+    ],
+  },
+  en: {
+    title: "Start here",
+    hint: "The operations the office runs every day. Pick one to see just that explanation.",
+    tasks: [
+      { label: "Sales invoice", term: "sales invoice" },
+      { label: "Sales return", term: "return" },
+      { label: "Collect from a customer", term: "collection" },
+      { label: "Pay cash out", term: "payment" },
+      { label: "Expense", term: "expense" },
+      { label: "Cash settlement", term: "settlement" },
+      { label: "Customer statement", term: "statement" },
+      { label: "Stock count", term: "stock" },
+    ],
+  },
+};
+
 export default function GuidesPage() {
   const { locale, dir, t } = useI18n();
   const [query, setQuery] = useState("");
@@ -79,6 +116,8 @@ export default function GuidesPage() {
     });
   }, [content.sections, query, category]);
 
+  const startHere = START_HERE[locale] ?? START_HERE.ar;
+
   return (
     <div dir={dir} className="space-y-5">
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -95,6 +134,26 @@ export default function GuidesPage() {
           {content.count}: {formatNumberByLocale(sections.length, locale, { maximumFractionDigits: 0 })}
         </div>
       </div>
+
+      <section className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 shadow-sm sm:p-5">
+        <h2 className="text-base font-bold text-slate-900">{startHere.title}</h2>
+        <p className="mt-1 text-sm leading-6 text-slate-600">{startHere.hint}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {startHere.tasks.map((task) => (
+            <button
+              key={task.label}
+              type="button"
+              onClick={() => {
+                setCategory("");
+                setQuery(task.term);
+              }}
+              className="rounded-full border border-indigo-200 bg-white px-3.5 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              {task.label}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <nav
         aria-label={t("guides.contentsNav")}
@@ -156,7 +215,8 @@ export default function GuidesPage() {
           {sections.map((section) => (
             <article
               key={section.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+              id={section.id}
+              className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
             >
               <div className="mb-5">
                 <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
