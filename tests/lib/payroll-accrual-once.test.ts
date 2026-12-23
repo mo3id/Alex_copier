@@ -24,8 +24,8 @@ import { postPayrollRunJournal } from "@/lib/hr-payroll-journal";
 
 const chart = [
   { id: "acc-5101", code: "5101", name: "مصروف الرواتب والأجور" },
-  { id: "acc-2101", code: "2101", name: "مستحقات العاملين" },
-  { id: "acc-2002", code: "2002", name: "أجور مستحقة" },
+  { id: "acc-2101", code: "2101", name: "مستحقات العاملين - أجور مستحقة" },
+  { id: "acc-2002", code: "2002", name: "مستحقات العاملين / الرواتب الدائنة" },
 ];
 
 const run = {
@@ -60,6 +60,10 @@ const makeTx = () => ({
   payrollRun: { update: async () => ({}) },
 });
 
+// The chart the live company actually has: 2101 «مستحقات العاملين - أجور مستحقة»
+// and 2002 «مستحقات العاملين / الرواتب الدائنة». Both names carry
+// «مستحقات العاملين», and 2101 also carries «أجور مستحقة», which is why the old
+// name order picked 2101 while the lock posted 2002.
 describe("عيب G — الكشف بيرحّل استحقاق واحد على 2002 من الأول", () => {
   it("books the accrual on 2002 «أجور مستحقة», not 2101 «مستحقات العاملين»", async () => {
     posted.length = 0;

@@ -70,7 +70,11 @@ export async function postPayrollRunJournal(
 
   const [expense, liability, advances, withheldAccount] = await Promise.all([
     pick(["مصروف الرواتب", "الرواتب والأجور"], ["5101"]),
-    pick(["أجور مستحقة", "الرواتب الدائنة", "مستحقات العاملين"], ["2002", "2101"]),
+    // «الرواتب الدائنة» أولاً: في دليل الشركة 2101 اسمه «مستحقات العاملين -
+    // أجور مستحقة» و2002 «مستحقات العاملين / الرواتب الدائنة»، والاسمين فيهم
+    // «مستحقات العاملين»، فمطابقة «أجور مستحقة» كانت بتختار 2101 بينما القفل
+    // بيرحّل على 2002 — فالكشف الواحد كان بيطلّع قيدين على حسابين.
+    pick(["الرواتب الدائنة", "أجور مستحقة", "مستحقات العاملين"], ["2002", "2101"]),
     // One advance account, not two. The treasury voucher books an advance on
     // 1300 «سلف وعهد الموظفين» and the payroll deduction has to close that same
     // account; reading 1201 first left the advance sitting on 1300 and a
