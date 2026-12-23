@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => {
     journalEntry: { create: vi.fn() },
     payrollRun: { update: vi.fn() },
     approvalLog: { create: vi.fn() },
+    // The payout voucher is linked back to its run after it posts, so the
+    // cancel guard can tell what really left the box.
+    treasuryTransaction: { update: vi.fn() },
   };
   const db = {
     payrollRun: { findUnique: vi.fn() },
