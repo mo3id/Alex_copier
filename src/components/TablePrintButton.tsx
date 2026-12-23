@@ -88,7 +88,9 @@ export default function TablePrintButton({
    * function the Excel export uses. Without it the button can only print the
    * page of rows on screen, which is why every list passes it.
    */
-  getRows?: () => { headers: string[]; rows: string[][] } | Promise<{ headers: string[]; rows: string[][] }>;
+  getRows?: () =>
+    | { headers: string[]; rows: string[][]; meta?: PrintMetaField[] }
+    | Promise<{ headers: string[]; rows: string[][]; meta?: PrintMetaField[] }>;
   /** The table to print when the page cannot hand over its full list. */
   tableSelector?: string;
   /** The page's own filtered total, when it is larger than the rows on screen. */
@@ -100,12 +102,12 @@ export default function TablePrintButton({
   const buildRows = useCallback(async () => {
     if (getRows) {
       const all = await getRows();
-      const meta: PrintMetaField[] = [
-        {
-          label: locale === "ar" ? "عدد الصفوف المطبوعة" : "Rows printed",
-          value: String(all.rows.length),
-        },
-      ];
+      // The page's own header block (company, period, print date) travels with
+      // its rows; dropping it left the sheet with a row count and nothing else.
+      const meta: PrintMetaField[] = [...(all.meta ?? []), {
+        label: locale === "ar" ? "عدد الصفوف المطبوعة" : "Rows printed",
+        value: String(all.rows.length),
+      }];
       if (count !== undefined && count > all.rows.length) {
         meta.push({
           label: locale === "ar" ? "إجمالي النتائج بعد الفلتر" : "Total after filters",

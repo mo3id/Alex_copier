@@ -497,6 +497,22 @@ export default function InvestorDistributionPage() {
       t("common.status"),
     ],
     columnTypes: ["text", "text", "number", "number", "number", "number", "text"] as ("text" | "number" | "date" | "datetime")[],
+    // The sheet names the company it was printed for, the period, and the day.
+    meta: [
+      // The register spans every investor on the page's scope, so it names that
+      // scope rather than one company.
+      { label: t("common.company"), value: t("reports.allCompanies") },
+      { label: t("reports.period"), value: t("reports.allPeriods") },
+      {
+        label: t("reports.printDate"),
+        value: new Date().toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+          timeZone: "Africa/Cairo",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }),
+      },
+    ],
     rows: registerRows.map((investor) => {
       const paid = distributedByInvestor[investor.name];
       return [

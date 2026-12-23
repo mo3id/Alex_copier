@@ -82,10 +82,32 @@ export default function CustomerSatisfactionPage() {
     () => ({
       headers: [t("reports.item"), t("reports.value")],
       rows: cards.map((card) => [card.label, String(card.value)]),
+      // Every sheet names the company, the period and the day it was printed:
+      // a paper with only a row count cannot be filed or traced back.
+      meta: [
+        {
+          label: t("common.company"),
+          value: companyId
+            ? companies.find((row) => row.id === companyId)?.nameAr ||
+              companies.find((row) => row.id === companyId)?.name ||
+              t("reports.allCompanies")
+            : t("reports.allCompanies"),
+        },
+        { label: t("reports.period"), value: t("reports.allPeriods") },
+        {
+          label: t("reports.printDate"),
+          value: new Date().toLocaleDateString(locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+            timeZone: "Africa/Cairo",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          }),
+        },
+      ],
     }),
     // `cards` is rebuilt each render from `summary`, so depend on the values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [summary, t],
+    [summary, t, companyId, companies, locale],
   );
 
   return (

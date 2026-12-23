@@ -217,7 +217,10 @@ export function buildPrintTable(
   // document to A4 PDF and counting pages, not estimated.
   const perPage = Math.max(1, landscape ? ROWS_PER_PRINT_PAGE_LANDSCAPE : ROWS_PER_PRINT_PAGE);
   const pageCount = Math.max(1, Math.ceil(rows.length / perPage));
-  const printedAt = new Date().toLocaleString(locale === "en" ? "en-GB" : "ar-EG", {
+  // Latin digits, like the rest of the system: the page number next to this
+  // date is Latin, and one sheet mixing «٢٤/١٢/٢٠٢٦» with «صفحة 1 من 23» reads
+  // as two different documents.
+  const printedAt = new Date().toLocaleString(locale === "en" ? "en-GB" : "ar-EG-u-nu-latn", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

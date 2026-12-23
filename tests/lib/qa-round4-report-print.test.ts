@@ -51,6 +51,31 @@ describe("عدد الصفوف في الصفحة", () => {
   });
 });
 
+describe("ميتا الورقة مش بتضيع في الطريق", () => {
+  it("TablePrintButton keeps the page's own header block", () => {
+    const button = read("src/components/TablePrintButton.tsx");
+    expect(button).toContain("...(all.meta ?? [])");
+  });
+
+  it("every report that prints a sheet hands over a company, a period and a date", () => {
+    for (const page of [
+      "src/app/(dashboard)/reports/cash/page.tsx",
+      "src/app/(dashboard)/reports/satisfaction/page.tsx",
+      "src/app/(dashboard)/reports/investors/page.tsx",
+    ]) {
+      const source = read(page);
+      expect(source, page).toContain('t("common.company")');
+      expect(source, page).toContain('t("reports.period")');
+      expect(source, page).toContain('t("reports.printDate")');
+    }
+  });
+
+  it("prints the footer date in latin digits like the page number", () => {
+    const doc = read("src/lib/print-document.ts");
+    expect(doc).toContain('"ar-EG-u-nu-latn"');
+  });
+});
+
 describe("التقارير بتمرّر العنوان والبيانات الصح", () => {
   it("the cash report prints its own name, not «التقارير»", () => {
     const cash = read("src/app/(dashboard)/reports/cash/page.tsx");
