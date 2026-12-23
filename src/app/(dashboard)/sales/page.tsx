@@ -1,6 +1,7 @@
 "use client";
 
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
+import { successMessage } from "@/lib/success-message";
 import IntentLink from "@/components/IntentLink";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -1238,7 +1239,7 @@ export default function SalesPage() {
     // Say where it went: the dialog closes and the list refreshes, so the user
     // needs the reference of the document he just created, not a bare "saved".
     const savedRef = data?.invoiceNumber || data?.order?.invoiceNumber || data?.orderNumber || data?.order?.orderNumber || (typeof data?.id === "string" ? displayOrderReference(data.id, "SO") : "");
-    toastSuccess(savedRef ? t("ui.savedP1P2ItIs", { p1: wasEditing ? t("ui.changes") : "", p2: savedRef }) : t("common.savedSuccessfully"));
+    toastSuccess(successMessage({ action: wasEditing ? "updated" : "saved", entity: "طلب بيع", reference: savedRef, locale }));
     reportAcceptedDeficit(data);
   };
 
@@ -1282,7 +1283,7 @@ export default function SalesPage() {
     setPriceHistoryLoading({});
     await fetchData();
     notifyDataChanged(["sales", "products", "inventory", "customers", "companies", "notifications"]);
-    toastSuccess(t("common.deletedSuccessfully"));
+    toastSuccess(successMessage({ action: "deleted", entity: "طلب بيع", reference: displayOrderReference(order.id, "SO"), locale }));
   };
 
   const updateInterRow = (index: number, next: Partial<InterItemRow>) => {
