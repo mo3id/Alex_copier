@@ -59,7 +59,7 @@ describe("ت14 — a success message names the document", () => {
   });
 
   it("deletes a sales order by its invoice number, never by the record id", () => {
-    const line = messageBlock(SALES, "deleted", "طلب بيع");
+    const line = messageBlock(SALES, "deleted", "فاتورة بيع");
     expect(line).toContain("reference: ref");
     expect(line).not.toContain("displayOrderReference(");
   });

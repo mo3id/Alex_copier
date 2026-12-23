@@ -1241,7 +1241,7 @@ export default function SalesPage() {
     // Say where it went: the dialog closes and the list refreshes, so the user
     // needs the reference of the document he just created, not a bare "saved".
     const savedRef = data?.invoiceNumber || data?.order?.invoiceNumber || data?.orderNumber || data?.order?.orderNumber || (typeof data?.id === "string" ? displayOrderReference(data.id, "SO") : "");
-    toastSuccess(successMessage({ action: wasEditing ? "updated" : "saved", entity: "طلب بيع", reference: savedRef, locale }));
+    toastSuccess(successMessage({ action: wasEditing ? "updated" : "saved", entity: "فاتورة بيع", reference: savedRef, locale }));
     reportAcceptedDeficit(data);
   };
 
@@ -1288,7 +1288,7 @@ export default function SalesPage() {
     // `ref` is the invoice number the confirm dialog named. The old message built
     // a reference out of the record id (SO-VGP7YPAO), which is not the document
     // number and reads as a wrong one.
-    toastSuccess(successMessage({ action: "deleted", entity: "طلب بيع", reference: ref, locale }));
+    toastSuccess(successMessage({ action: "deleted", entity: "فاتورة بيع", reference: ref, locale }));
   };
 
   const updateInterRow = (index: number, next: Partial<InterItemRow>) => {

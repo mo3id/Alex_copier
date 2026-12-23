@@ -1,0 +1,10 @@
+import fs from "node:fs";
+import pg from "/tmp/alex-copier/node_modules/pg/lib/index.js";
+const url = fs.readFileSync("/home/sandbox/.vault/alex-copier-new-neon-neon-connection-string-database-url-546e1b/password","utf8").trim();
+const c = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } });
+await c.connect();
+const q = async (label, sql) => { const r = await c.query(sql); console.log("==", label, r.rowCount); for (const row of r.rows) console.log(JSON.stringify(row)); };
+await q("tx for book", `select id, direction, amount, status, reason, "createdAt"::text from "WorkshopTransaction" where "bookId"='cmxxwbuvg000l07l3spy2oo07' order by "createdAt"`);
+await q("part movements", `select id, "bookId", "movementType", "quantity", "createdAt"::text from "WorkshopPartMovement" where "bookId"='cmxxwbuvg000l07l3spy2oo07' limit 10`);
+await q("book count company3", `select count(*)::int as books from "WorkshopDailyBook" where "companyId"='company3'`);
+await c.end();
