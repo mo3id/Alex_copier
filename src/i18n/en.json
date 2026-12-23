@@ -2047,7 +2047,7 @@
       "addButton": "Add Employee",
       "statTotal": "Total Employees",
       "statActive": "Active Employees",
-      "statBaseTotal": "Total Base Salaries",
+      "statBaseTotal": "Total base (active)",
       "statTitles": "Job Titles",
       "searchPlaceholder": "Search by employee name, code, or fingerprint...",
       "allStatuses": "All Statuses",

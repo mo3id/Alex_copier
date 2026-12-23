@@ -2047,7 +2047,7 @@
       "addButton": "إضافة موظف",
       "statTotal": "إجمالي الموظفين",
       "statActive": "موظفون نشطون",
-      "statBaseTotal": "إجمالي الرواتب الأساسية",
+      "statBaseTotal": "إجمالي الأساسي (النشطين)",
       "statTitles": "المسميات الوظيفية",
       "searchPlaceholder": "بحث باسم الموظف، الكود، أو رقم البصمة...",
       "allStatuses": "جميع الحالات",

@@ -338,15 +338,21 @@ function EmployeesContent() {
   const paginated = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const stats = useMemo(() => {
-    const totalBaseSalary = employees.reduce((sum, e) => sum + (e.baseSalary || 0), 0);
-    const jobTitlesCount = new Set(employees.filter((e) => e.jobTitleId).map((e) => e.jobTitleId)).size;
+    // The salary figure has to be the one payroll actually accrues: active
+    // employees only, inside the company on screen. Summing every row — the
+    // terminated ones included, and every company — made the employees page and
+    // the payroll sheet quote two different numbers for the same people (ت12).
+    const scoped = employees.filter((emp) => !companyFilter || emp.companyId === companyFilter);
+    const activeEmployees = scoped.filter((emp) => emp.status === "ACTIVE");
+    const totalBaseSalary = activeEmployees.reduce((sum, e) => sum + (e.baseSalary || 0), 0);
+    const jobTitlesCount = new Set(scoped.filter((e) => e.jobTitleId).map((e) => e.jobTitleId)).size;
     return {
-      total: employees.length,
-      active: employees.filter((e) => e.status === "ACTIVE").length,
+      total: scoped.length,
+      active: activeEmployees.length,
       totalBaseSalary,
       jobTitlesCount,
     };
-  }, [employees]);
+  }, [employees, companyFilter]);
 
   if (loading) return <PrinterLoader label={t("hr.employees.loading")} />;
 
