@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 import { formatNumberAr } from "@/lib/format-number";
 import TablePrintButton from "@/components/TablePrintButton";
 import Link from "next/link";
@@ -241,9 +243,12 @@ export default function InventoryPage() {
 
   return (
     <div dir={dir} className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between ${SECTION_THEME.stock.border} ${SECTION_THEME.stock.surface}`}>
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
+          <div className="flex items-center gap-2">
+            <SectionIcon section="stock" size="sm" />
+            <p className="text-xs font-medium tracking-[0.2em] text-slate-500 uppercase">ERP</p>
+          </div>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">{t("inventory.title")}</h1>
         </div>
         <button

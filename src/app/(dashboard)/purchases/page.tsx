@@ -1,6 +1,8 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 import { successMessage } from "@/lib/success-message";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -812,9 +814,12 @@ export default function PurchasesPage() {
   return (
     <div dir={dir} className="space-y-5">
       <AddFormBoundary />
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between ${SECTION_THEME.suppliers.border} ${SECTION_THEME.suppliers.surface}`}>
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
+          <div className="flex items-center gap-2">
+            <SectionIcon section="suppliers" size="sm" />
+            <p className="text-xs font-medium tracking-[0.2em] text-slate-500 uppercase">ERP</p>
+          </div>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("purchases.title")}</h1>
           <p className="mt-1 text-xs text-slate-500">
             {t("ui.purchaseOrderNumbersAreGenerated")}

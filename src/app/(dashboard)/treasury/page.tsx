@@ -1,6 +1,8 @@
 "use client";
 
 import { apiErrorMessage } from "@/lib/api-client";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { formatEgyptDateISO } from "@/lib/datetime";
 
@@ -1376,10 +1378,13 @@ export default function TreasuryPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="no-print flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{t("treasury.title")}</h1>
-          <p className="text-sm text-slate-500">{t("treasury.subtitle")}</p>
+      <div className={`no-print flex flex-col gap-3 rounded-2xl border p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between ${SECTION_THEME.cash.border} ${SECTION_THEME.cash.surface}`}>
+        <div className="flex items-center gap-3">
+          <SectionIcon section="cash" />
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{t("treasury.title")}</h1>
+            <p className="text-sm text-slate-600">{t("treasury.subtitle")}</p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* Momen asked for a statement per treasury: what came in, what went

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 import Link from "next/link";
 import { ArrowRight, Plus, Scale, Trash2 } from "lucide-react";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
@@ -677,10 +679,13 @@ export default function OpeningBalancesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-xl font-bold sm:text-2xl">{t("openingBalances.title")}</h1>
-          <p className="mt-1 text-sm text-slate-600">{t("openingBalances.subtitle")}</p>
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm md:flex-row md:items-center md:justify-between ${SECTION_THEME.discrepancies.border} ${SECTION_THEME.discrepancies.surface}`}>
+        <div className="flex items-center gap-3">
+          <SectionIcon section="discrepancies" />
+          <div>
+            <h1 className="text-xl font-bold sm:text-2xl">{t("openingBalances.title")}</h1>
+            <p className="mt-1 text-sm text-slate-600">{t("openingBalances.subtitle")}</p>
+          </div>
         </div>
         <Link href="/accounts" className="inline-flex items-center gap-2 text-sm text-sky-700 hover:underline">
           <ArrowRight size={16} />

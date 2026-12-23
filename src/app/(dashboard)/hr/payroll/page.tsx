@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
 import { errorMessage } from "@/lib/prisma-errors";
@@ -1468,10 +1470,10 @@ export default function ComprehensivePayrollPage() {
   return (
     <div dir={dir} className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+      <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-xl border p-6 shadow-sm ${SECTION_THEME.payroll.border} ${SECTION_THEME.payroll.surface}`}>
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-            <Banknote className="text-blue-600 shrink-0" size={28} />
+            <SectionIcon section="payroll" />
             {t("ui.payrollAdvancesAndBonuses")}
           </h1>
           <p className="text-sm text-gray-500 mt-1">

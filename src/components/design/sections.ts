@@ -18,6 +18,7 @@
 import {
   AlertTriangle,
   Banknote,
+  BookOpen,
   Building2,
   FileText,
   Package,
@@ -44,7 +45,8 @@ export type SectionKey =
   | "investors"
   | "contracts"
   | "alerts"
-  | "discrepancies";
+  | "discrepancies"
+  | "guides";
 
 export interface SectionTheme {
   icon: LucideIcon;
@@ -127,6 +129,13 @@ export const SECTION_THEME: Record<SectionKey, SectionTheme> = {
     border: "border-orange-100",
     accent: "text-orange-700",
     chip: "bg-orange-100 text-orange-800",
+  },
+  guides: {
+    icon: BookOpen,
+    surface: "bg-slate-50/70",
+    border: "border-slate-200",
+    accent: "text-slate-700",
+    chip: "bg-slate-200 text-slate-800",
   },
   discrepancies: {
     icon: Scale,

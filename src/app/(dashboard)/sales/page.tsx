@@ -1,6 +1,8 @@
 "use client";
 
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 import { successMessage } from "@/lib/success-message";
 import IntentLink from "@/components/IntentLink";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1415,9 +1417,12 @@ export default function SalesPage() {
   return (
     <div dir={dir} className="space-y-5">
       <AddFormBoundary />
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between ${SECTION_THEME.sales.border} ${SECTION_THEME.sales.surface}`}>
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
+          <div className="flex items-center gap-2">
+            <SectionIcon section="sales" size="sm" />
+            <p className="text-xs font-medium tracking-[0.2em] text-slate-500 uppercase">ERP</p>
+          </div>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("sales.title")}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">

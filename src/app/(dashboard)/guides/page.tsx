@@ -12,6 +12,7 @@ import {
 import { useI18n } from "@/i18n/context";
 import { guides } from "@/lib/guides-content";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { Panel, PanelBox, SectionIcon } from "@/components/design/PageSurface";
 
 function GuideList({
   label,
@@ -26,7 +27,7 @@ function GuideList({
 }) {
   const List = ordered ? "ol" : "ul";
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+    <PanelBox className="p-4">
       <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-700">
         {icon}
         <span>{label}</span>
@@ -45,7 +46,7 @@ function GuideList({
           </li>
         ))}
       </List>
-    </div>
+    </PanelBox>
   );
 }
 
@@ -120,11 +121,9 @@ export default function GuidesPage() {
 
   return (
     <div dir={dir} className="space-y-5">
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
-            <BookOpen size={22} />
-          </div>
+          <SectionIcon section="guides" />
           <div>
             <h1 className="text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{content.title}</h1>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">{content.subtitle}</p>
@@ -213,10 +212,10 @@ export default function GuidesPage() {
       ) : (
         <div className="grid gap-5 xl:grid-cols-2">
           {sections.map((section) => (
-            <article
+            <Panel
               key={section.id}
-              id={section.id}
-              className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+              section="guides"
+              className="scroll-mt-24 p-5 sm:p-6"
             >
               <div className="mb-5">
                 <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
@@ -256,7 +255,7 @@ export default function GuidesPage() {
                   </div>
                 </div>
               ) : null}
-            </article>
+            </Panel>
           ))}
         </div>
       )}
