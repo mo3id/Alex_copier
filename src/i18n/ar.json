@@ -1392,7 +1392,8 @@
       "failed": "فشل مسح البيانات، حاول مرة أخرى",
       "running": "جارٍ حذف المعاملات...",
       "disabledHint": "التصفير متوقف على السيرفر. لتفعيله: ضيف ENABLE_DATA_RESET=1 في إعدادات السيرفر."
-    }
+    },
+    "roleNeedsGeneralManager": "من صلاحية المدير العام"
   },
   "pagination": {
     "showing": "عرض",

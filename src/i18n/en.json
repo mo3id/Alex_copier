@@ -1399,7 +1399,8 @@
       "failed": "Failed to clear the data, please try again",
       "running": "Deleting transactions...",
       "disabledHint": "Reset is switched off on this server. To enable it, add ENABLE_DATA_RESET=1 to the server environment."
-    }
+    },
+    "roleNeedsGeneralManager": "General manager only"
   },
   "roles": {
     "title": "Roles & Permissions",

@@ -43,7 +43,7 @@ interface User {
   createdAt: string;
 }
 
-import { isRolesAdminRole, ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
+import { isGroupLevelAdminRole, isRolesAdminRole, ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
 import RowAction from "@/components/RowAction";
 import { SectionIcon } from "@/components/design/PageSurface";
 
@@ -91,10 +91,13 @@ export default function SettingsPage() {
   const canAccessUsers = isRolesAdminRole(meRole);
   // The column and the eye exist only for the roles that manage accounts.
   const canViewPasswords = meRole === "GENERAL_MANAGER" || meRole === "ACCOUNTANT" || meRole === "COMPANY_MANAGER";
-  // Only the general manager may hand out the two manager roles or pick another
-  // company; the server refuses both for everyone else, so the form does not
-  // offer them.
-  const assignableRoles = isGeneralManager
+  // Who may hand out the two manager roles is the server's rule, not the
+  // screen's guess: the group-level admins (the general manager and the
+  // accountant) may, and the API accepts it from both. The form used to offer
+  // them to the general manager alone, so an accountant could not create a
+  // company manager from the screen although the server would have allowed it.
+  const canAssignManagerRoles = isGroupLevelAdminRole(meRole);
+  const assignableRoles = canAssignManagerRoles
     ? ALL_ROLES
     : ALL_ROLES.filter((role) => role !== "GENERAL_MANAGER" && role !== "COMPANY_MANAGER");
 
@@ -262,12 +265,25 @@ setUsersLoaded(true);
     try {
       const isEdit = Boolean(editingUser);
       const isCustomRole = form.role.startsWith(CUSTOM_ROLE_PREFIX);
+      // A role that did not change is not sent again. Re-sending it made the
+      // server refuse a save the accountant was allowed to make (he may not hand
+      // out a manager role), and the refusal read as «الحفظ مش بيغيّر الدور».
+      const currentRoleValue = editingUser
+        ? editingUser.roleRef?.id
+          ? `${CUSTOM_ROLE_PREFIX}${editingUser.roleRef.id}`
+          : editingUser.role
+        : null;
+      const roleChanged = !isEdit || form.role !== currentRoleValue;
       const payload: Record<string, unknown> = {
         name: form.name,
         phone: form.phone,
         // A role invented on the roles screen is sent as roleId, which is what
         // permissions are resolved from; the enum list only knows the built-ins.
-        ...(isCustomRole ? { roleId: form.role.slice(CUSTOM_ROLE_PREFIX.length) } : { role: form.role }),
+        ...(roleChanged
+          ? isCustomRole
+            ? { roleId: form.role.slice(CUSTOM_ROLE_PREFIX.length) }
+            : { role: form.role }
+          : {}),
         companyId: form.companyId || null,
       };
       if (!isEdit || form.password !== "") payload.password = form.password;
@@ -499,6 +515,15 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
       t("users.title"),
     );
   };
+
+  // The role a user already has is always one of the choices, even when this
+  // viewer may not hand it out. Without it the select had nothing to show for a
+  // company manager and painted the first option instead, so the dialog said
+  // «محاسب» about a company manager.
+  const roleChoices =
+    form.role && !form.role.startsWith(CUSTOM_ROLE_PREFIX) && !assignableRoles.includes(form.role as never)
+      ? [...assignableRoles, form.role]
+      : assignableRoles;
 
   return (
     <div dir={dir}>
@@ -883,8 +908,11 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                   disabled={Boolean(editingUser) && editingUser!.id === meId}
                   className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100"
                 >
-                  {assignableRoles.map((role) => (
-                    <option key={role} value={role}>{roleLabel(role)}</option>
+                  {roleChoices.map((role) => (
+                    <option key={role} value={role}>
+                      {roleLabel(role)}
+                      {!assignableRoles.includes(role as never) ? ` — ${t("settings.roleNeedsGeneralManager")}` : ""}
+                    </option>
                   ))}
                   {roleOptions
                     .filter((role) => !ALL_ROLES.includes(role.key as never))
