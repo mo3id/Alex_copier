@@ -4225,7 +4225,7 @@
     "noPermissionsAddThemFrom": "No permissions — add them from the matrix",
     "creating": "Creating...",
     "createTheRole": "Create the role",
-    "thisRoleIsProtectedWith": "This role is protected with full permission on every page and action (33/33 pages and 123/123 actions) and cannot be restricted from the matrix.",
+    "thisRoleIsProtectedWith": "This role is protected: it holds every page and every action, and it cannot be narrowed from the matrix.",
     "rolesAndReports": "Roles and reports",
     "code_2": "Code:",
     "message": "Message:",
