@@ -45,7 +45,7 @@ export default function CompanyTabs({
         role="tablist"
         aria-busy="true"
         aria-label={ariaLabel || t("common.company")}
-        className={`no-print flex w-full max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:w-auto sm:flex-wrap sm:overflow-visible ${className}`}
+        className={`no-print flex w-full max-w-full flex-[0_0_100%] flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:w-auto sm:flex-initial sm:flex-wrap sm:overflow-visible ${className}`}
       >
         {[0, 1, 2, 3].map((i) => (
           <span key={i} className="h-9 w-24 shrink-0 animate-pulse rounded-xl bg-slate-100 sm:flex-1" />
@@ -73,7 +73,7 @@ export default function CompanyTabs({
     <div
       role="tablist"
       aria-label={ariaLabel || t("common.company")}
-      className={`no-print flex w-full max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:w-auto sm:flex-wrap sm:overflow-visible ${className}`}
+      className={`no-print flex w-full max-w-full flex-[0_0_100%] flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:w-auto sm:flex-initial sm:flex-wrap sm:overflow-visible ${className}`}
     >
       {tabs.map((tab) => (
         <button

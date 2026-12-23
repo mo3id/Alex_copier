@@ -19,6 +19,9 @@ describe("١) تبويبات الشركات على الموبايل", () => {
       const classes = list.slice(0, list.indexOf("${className}"));
       expect(classes).toContain("overflow-x-auto");
       expect(classes).toContain("w-full max-w-full");
+      // basis 100% and no shrink: next to the period filter a plain w-full
+      // still shrank to 23px, so the row scrolled inside a sliver.
+      expect(classes).toContain("flex-[0_0_100%]");
       expect(classes).toContain("flex-nowrap");
       expect(classes).toContain("sm:flex-wrap");
     }
