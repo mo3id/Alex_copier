@@ -36,7 +36,9 @@ describe("print documents", () => {
     expect(html).toContain("<colgroup>");
     expect(html).toContain("table-layout: auto");
     expect(html).toMatch(/<col style="width:\d+ch">/);
-    expect(html).toContain("text-overflow: ellipsis");
+    // A long name wraps on paper; an ellipsis left the reader without the name.
+    expect(html).toContain("td.cut { white-space: normal");
+    expect(html).not.toContain("text-overflow: ellipsis");
 
     // From five columns on the sheet needs the wide side of the page.
     const wide = buildPrintTable(
