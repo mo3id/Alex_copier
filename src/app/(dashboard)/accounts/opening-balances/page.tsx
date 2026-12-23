@@ -312,7 +312,12 @@ export default function OpeningBalancesPage() {
   // never touched — the correction posts the difference as its own entry and
   // moves the one line it belongs to.
   const [adjusting, setAdjusting] = useState<OpeningLineRow | null>(null);
+  // The raw figure the server gets, and what the box shows. A number input
+  // cannot show thousands separators, and «324250» next to «319,250» in the
+  // same dialog reads as two different kinds of number — so the box shows the
+  // grouped figure while it is not being typed in.
   const [adjustAmount, setAdjustAmount] = useState("");
+  const [adjustDisplay, setAdjustDisplay] = useState("");
   const [adjustReason, setAdjustReason] = useState("");
   const [adjustBusy, setAdjustBusy] = useState(false);
   // One id per attempt: a double click or a retried request carries the same id,
@@ -323,6 +328,7 @@ export default function OpeningBalancesPage() {
   const openAdjust = (row: OpeningLineRow) => {
     setAdjusting(row);
     setAdjustAmount(String(row.current));
+    setAdjustDisplay(money(row.current));
     setAdjustReason("");
     setAdjustRequestId(
       typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -725,7 +731,7 @@ export default function OpeningBalancesPage() {
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium text-slate-800">{row.name}</div>
                       <div className="text-xs text-slate-500">
-                        الأصلي: {money(row.original)} · التصحيحات: {signedMoney(row.adjusted)} · الحالي: {money(row.current)}
+                        الأصلي: {money(row.original)} · التصحيحات: {Math.abs(row.adjusted) < 0.005 ? "—" : signedMoney(row.adjusted)} · الحالي: {money(row.current)}
                       </div>
                     </div>
                     <button
@@ -751,10 +757,24 @@ export default function OpeningBalancesPage() {
                 <label className="mb-3 block">
                   <span className="mb-1 block text-sm font-medium text-slate-700">الرصيد الصحيح</span>
                   <input
-                    type="number"
-                    step="0.01"
-                    value={adjustAmount}
-                    onChange={(event) => setAdjustAmount(event.target.value)}
+                    type="text"
+                    inputMode="decimal"
+                    dir="ltr"
+                    value={adjustDisplay}
+                    onFocus={() => setAdjustDisplay(adjustAmount)}
+                    onChange={(event) => {
+                      // Digits, one decimal point and an optional minus: the
+                      // separators are display only and never reach the server.
+                      const cleaned = event.target.value
+                        .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+                        .replace(/[^\d.-]/g, "");
+                      setAdjustAmount(cleaned);
+                      setAdjustDisplay(event.target.value);
+                    }}
+                    onBlur={() => {
+                      const value = Number(adjustAmount);
+                      setAdjustDisplay(Number.isFinite(value) ? money(value) : "");
+                    }}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
                   />
                 </label>
