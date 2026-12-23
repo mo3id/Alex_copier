@@ -87,7 +87,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (!key || typeof key !== "string") return "";
     const value = getNestedValue(translations[locale], key);
     if (!params) return value;
-    return value.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] !== undefined ? String(params[name]) : match));
+    const filled = value.replace(/\{(\w+)\}/g, (match, name: string) => (params[name] !== undefined ? String(params[name]) : match));
+    // A placeholder that stands for nothing («اتحفظ {p1} العميل» on a create)
+    // leaves two spaces behind; one space is what the sentence means.
+    return filled.replace(/[ \t]{2,}/g, " ").trim();
   }, [locale]);
 
   // Someone who picked a language before the cookie existed still gets a
