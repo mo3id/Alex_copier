@@ -329,7 +329,8 @@
     "reasonLabel": "Reason (required, recorded in the approval log)",
     "loadFailed": "Could not load the data. Check the connection and try again.",
     "resultsCount": "Results",
-    "total": "Total"
+    "total": "Total",
+    "datePlaceholder": "dd/mm/yyyy"
   },
   "pagination": {
     "showing": "Showing",
@@ -825,7 +826,7 @@
     "orderNumber": "Order #",
     "customer": "Customer",
     "total": "Total",
-    "addOrder": "Add Sales Order",
+    "addOrder": "Add sales invoice",
     "paymentMethod": "Payment Method",
     "paymentStatus": "Payment Status",
     "selectCustomer": "Select Customer",
@@ -1336,7 +1337,9 @@
     "unrecordedContracts": "Contracts with no value",
     "estimatedMarginNote": "The margin here is a fixed rate per contract type (22% maintenance, 28% maintenance and parts, 25% maintenance and printing, 18% rental, 30% visit, 10% archive), not a profit computed from actual cost. Use it to compare contracts, not as a result. A real profitability report needs each contract's value and actual cost.",
     "stockWithoutValue": "Stock without book value",
-    "stockWithoutValueSubtitle": "Quantities on the shelf with no entry behind them"
+    "stockWithoutValueSubtitle": "Quantities on the shelf with no entry behind them",
+    "exportItem": "Item",
+    "exportValue": "Value"
   },
   "users": {
     "title": "Users"
@@ -2132,7 +2135,8 @@
       "detailNotRegistered": "Not registered",
       "detailNotes": "Notes:",
       "codeInvalid": "Employee code must look like EMP-000 (for example EMP-042)",
-      "badgeResigned": "Resigned"
+      "badgeResigned": "Resigned",
+      "statJobTitlesUsed": "Titles in use"
     },
     "attendance": {
       "loading": "Loading attendance and fingerprints log...",
@@ -2248,7 +2252,8 @@
       "jobDeptLabel": "Department",
       "noDept": "No Department (General)",
       "noDepartment": "No department",
-      "saveJob": "Save Job Title"
+      "saveJob": "Save Job Title",
+      "statJobTitlesRegistered": "Registered titles"
     },
     "leaves": {
       "loading": "Loading leave requests...",

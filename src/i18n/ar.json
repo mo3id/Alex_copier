@@ -329,7 +329,8 @@
     "reasonLabel": "السبب (مطلوب ويُسجَّل في سجل الاعتمادات)",
     "loadFailed": "تعذر تحميل البيانات. تحقق من الاتصال ثم أعد المحاولة.",
     "resultsCount": "عدد النتائج",
-    "total": "الإجمالي"
+    "total": "الإجمالي",
+    "datePlaceholder": "يوم/شهر/سنة"
   },
   "returns": {
     "title": "المرتجعات",
@@ -818,7 +819,7 @@
     "orderNumber": "رقم الطلب",
     "customer": "العميل",
     "total": "الإجمالي",
-    "addOrder": "إضافة طلب مبيعات",
+    "addOrder": "إضافة فاتورة بيع",
     "paymentMethod": "طريقة الدفع",
     "paymentStatus": "حالة الدفع",
     "selectCustomer": "اختر العميل",
@@ -1329,7 +1330,9 @@
     "unrecordedContracts": "عقود بقيمة غير مسجلة",
     "estimatedMarginNote": "الهامش التقديري هنا نسبة ثابتة حسب نوع العقد (٢٢٪ صيانة · ٢٨٪ صيانة وقطع · ٢٥٪ صيانة وطباعة · ١٨٪ إيجار · ٣٠٪ زيارة · ١٠٪ أرشيف)، مش ربح محسوب من تكلفة فعلية. الرقم ده تقدير للمقارنة بين العقود فقط. عشان يبقى فيه تقرير ربحية حقيقي، لازم تتسجل قيمة العقد وتكلفته الفعلية.",
     "stockWithoutValue": "مخزون من غير قيمة دفترية",
-    "stockWithoutValueSubtitle": "كميات على الرف مفيش وراها قيد في الدفاتر"
+    "stockWithoutValueSubtitle": "كميات على الرف مفيش وراها قيد في الدفاتر",
+    "exportItem": "البند",
+    "exportValue": "القيمة"
   },
   "users": {
     "title": "المستخدمون"
@@ -2132,7 +2135,8 @@
       "detailNotRegistered": "غير مسجل",
       "detailNotes": "ملاحظات:",
       "codeInvalid": "كود الموظف لازم يكون بالشكل EMP-000 (مثال: EMP-042)",
-      "badgeResigned": "مستقيل"
+      "badgeResigned": "مستقيل",
+      "statJobTitlesUsed": "مسميات مستخدمة"
     },
     "attendance": {
       "loading": "جاري تحميل سجل البصمات والحضور...",
@@ -2248,7 +2252,8 @@
       "jobDeptLabel": "القسم التابع له",
       "noDept": "بدون قسم (عام)",
       "noDepartment": "بدون قسم",
-      "saveJob": "حفظ المسمى"
+      "saveJob": "حفظ المسمى",
+      "statJobTitlesRegistered": "المسميات المسجّلة"
     },
     "leaves": {
       "loading": "جاري تحميل طلبات الإجازات...",

@@ -45,10 +45,10 @@ export default function CompanyTabs({
         role="tablist"
         aria-busy="true"
         aria-label={ariaLabel || t("common.company")}
-        className={`no-print flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm ${className}`}
+        className={`no-print flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm sm:flex-wrap sm:overflow-visible ${className}`}
       >
         {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="h-9 min-w-24 flex-1 animate-pulse rounded-xl bg-slate-100" />
+          <span key={i} className="h-9 w-24 shrink-0 animate-pulse rounded-xl bg-slate-100 sm:flex-1" />
         ))}
         <span className="sr-only">{t("common.loading")}</span>
       </div>
@@ -79,7 +79,7 @@ export default function CompanyTabs({
           role="tab"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`min-w-24 flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+          className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 sm:min-w-24 sm:flex-1 ${
             value === tab.id
               ? "bg-sky-600 text-white shadow-sm"
               : "text-slate-600 hover:bg-slate-100"

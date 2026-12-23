@@ -205,18 +205,30 @@ export default function ReportView<T>({
 
   const getExport = () => {
     const exportColumns = columns();
+    const rows = filtered.map((row) =>
+      exportColumns.map((column) => {
+        if (column.exportValue) return String(column.exportValue(row));
+        const rendered = column.render(row);
+        return typeof rendered === "string" || typeof rendered === "number" ? String(rendered) : "";
+      }),
+    );
+    // A report whose figures are its cards still has something to take away:
+    // exporting only the detail rows said «لا توجد بيانات للتصدير» beside cards.
+    if (rows.length === 0 && summaryCards.length > 0) {
+      return {
+        headers: [t("reports.exportItem"), t("reports.exportValue")],
+        columnTypes: undefined,
+        rows: summaryCards.map((card) => [card.label, card.value]),
+      };
+    }
     return {
       headers: exportColumns.map((column) => column.header),
       columnTypes: exportColumns.map((column) => column.exportType),
-      rows: filtered.map((row) =>
-        exportColumns.map((column) => {
-          if (column.exportValue) return String(column.exportValue(row));
-          const rendered = column.render(row);
-          return typeof rendered === "string" || typeof rendered === "number" ? String(rendered) : "";
-        }),
-      ),
+      rows,
     };
   };
+
+  const nothingToExport = filtered.length === 0 && summaryCards.length === 0;
 
   return (
     <div className="space-y-6">
@@ -233,8 +245,8 @@ export default function ReportView<T>({
           <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
         </div>
         <div className="flex items-center gap-2">
-          <ExportButton filename={filename} getExport={getExport} disabled={filtered.length === 0} />
-          <ReportPrintButton title={title} filename={filename} getRows={getExport} disabled={filtered.length === 0} />
+          <ExportButton filename={filename} getExport={getExport} disabled={nothingToExport} />
+          <ReportPrintButton title={title} filename={filename} getRows={getExport} disabled={nothingToExport} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

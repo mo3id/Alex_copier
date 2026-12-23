@@ -1,0 +1,13 @@
+import fs from "node:fs";
+import pg from "/tmp/alex-copier/node_modules/pg/lib/index.js";
+const url = fs.readFileSync("/home/sandbox/.vault/alex-copier-new-neon-neon-connection-string-database-url-546e1b/password","utf8").trim();
+const c = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } });
+await c.connect();
+const r = await c.query(`select column_name from information_schema.columns where table_name='JobTitle' order by ordinal_position`);
+console.log("cols:", r.rows.map(x=>x.column_name).join(", "));
+const r2 = await c.query(`select * from "JobTitle" limit 25`);
+console.log("rows:", r2.rowCount);
+for (const row of r2.rows) console.log(JSON.stringify(row));
+const r3 = await c.query(`select (select count(*)::int from "JobTitle") jt, (select count(*)::int from "Employee") emp, (select count(distinct "jobTitleId")::int from "Employee") used, (select count(*)::int from "Department") dept`);
+console.log(JSON.stringify(r3.rows[0]));
+await c.end();

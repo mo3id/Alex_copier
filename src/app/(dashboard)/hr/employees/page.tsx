@@ -421,7 +421,7 @@ function EmployeesContent() {
           { label: t("hr.employees.statTotal"), value: formatNumberByLocale(stats.total, locale), icon: <Users size={18} />, tone: "sky" },
           { label: t("hr.employees.statActive"), value: formatNumberByLocale(stats.active, locale), icon: <UserCheck size={18} />, tone: "green" },
           { label: t("hr.employees.statBaseTotal"), value: `${formatNumberByLocale(stats.totalBaseSalary, locale)} ${t("hr.currency")}`, icon: <Wallet size={18} />, tone: "emerald" },
-          { label: t("hr.employees.statTitles"), value: formatNumberByLocale(stats.jobTitlesCount, locale), icon: <Briefcase size={18} />, tone: "purple" },
+          { label: t("hr.employees.statJobTitlesUsed"), value: formatNumberByLocale(stats.jobTitlesCount, locale), icon: <Briefcase size={18} />, tone: "purple" },
         ]}
       />
 

@@ -1449,11 +1449,6 @@ export default function SalesPage() {
 
       {filterBanner}
 
-      <div className="rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-3 text-xs leading-6 text-slate-700">
-        <span className="font-semibold text-sky-900">{t("ui.theDifferenceBetweenTheTypes")} </span>
-        {t("ui.salesOrderAReservationOr")}
-      </div>
-
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("ui.editSalesInvoiceP1", { p1: editingRef ? ` — ${editingRef}` : "" }) : formMode === "tradeIn" ? t("ui.addATradeInInvoice") : t("sales.addOrder")} wide>
         <form noValidate onSubmit={handleCreate} className="space-y-5">
           {(() => {
