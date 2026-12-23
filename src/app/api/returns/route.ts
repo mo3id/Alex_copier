@@ -75,6 +75,17 @@ function buildInvoiceItemMap(
 
 async function createSimpleReturns(body: Record<string, unknown>, actor: CompanyScopedActor) {
   const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
+  // One id per save attempt. A return can be several lines, so the first line carries
+  // the id: a repeated submit finds those lines instead of making a second return.
+  const clientRequestId =
+    typeof body.clientRequestId === "string" && body.clientRequestId.trim() ? body.clientRequestId.trim().slice(0, 120) : "";
+  const returnInclude = {
+    company: true,
+    customer: true,
+    supplier: true,
+    product: true,
+    warehouse: true,
+  } as const;
   const type = body.type;
   const customerId = typeof body.customerId === "string" ? body.customerId.trim() : "";
   const supplierId = typeof body.supplierId === "string" ? body.supplierId.trim() : "";
@@ -147,6 +158,16 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
       { error: type === "SALE_RETURN" ? "العميل غير موجود" : "المورد غير موجود", code: "PARTY_NOT_FOUND" },
       { status: 404 }
     );
+  }
+
+  if (clientRequestId) {
+    const already = await prisma.returnTransaction.findMany({
+      where: { companyId, clientRequestId },
+      include: returnInclude,
+    });
+    if (already.length > 0) {
+      return NextResponse.json({ ...already[0], items: already, duplicateRequest: true }, { status: 200 });
+    }
   }
   if (type === "PURCHASE_RETURN" && "companyId" in party && party.companyId && party.companyId !== companyId) {
     return NextResponse.json({ error: "المورد لا يتبع الشركة المختارة", code: "PARTY_COMPANY_MISMATCH" }, { status: 400 });
@@ -228,9 +249,11 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     }
   }
 
-  const created = await auditTransaction(async (tx) => {
+  let created: { id: string }[];
+  try {
+  created = await auditTransaction(async (tx) => {
     const rows: { id: string }[] = [];
-    for (const item of normalized) {
+    for (const [lineIndex, item] of normalized.entries()) {
       const invoiceItem = invoiceItemMap?.get(item.productId);
       // A sale return is worth the returned units' share of the net invoice plus
       // their share of the tax; a purchase return keeps the ordered unit price.
@@ -246,6 +269,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
         data: {
           returnNumber,
           companyId,
+          clientRequestId: lineIndex === 0 && clientRequestId ? clientRequestId : null,
           type,
           customerId: type === "SALE_RETURN" ? customerId : null,
           supplierId: type === "PURCHASE_RETURN" ? supplierId : null,
@@ -270,16 +294,24 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     }
     return rows;
   });
+  } catch (error) {
+    // Both submits can pass the check and race; the unique index lets one through and
+    // the loser answers with the return lines the winner made.
+    if (clientRequestId && (error as { code?: string })?.code === "P2002") {
+      const raced = await prisma.returnTransaction.findMany({
+        where: { companyId, clientRequestId },
+        include: returnInclude,
+      });
+      if (raced.length > 0) {
+        return NextResponse.json({ ...raced[0], items: raced, duplicateRequest: true }, { status: 200 });
+      }
+    }
+    throw error;
+  }
 
   const rows = await prisma.returnTransaction.findMany({
     where: { id: { in: created.map((row) => row.id) } },
-    include: {
-      company: true,
-      customer: true,
-      supplier: true,
-      product: true,
-      warehouse: true,
-    },
+    include: returnInclude,
   });
 
   // Every other POST answers with the record it created. A return can be more

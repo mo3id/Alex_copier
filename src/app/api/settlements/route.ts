@@ -70,6 +70,8 @@ async function GET__raw(request: Request) {
 }
 
 async function POST__raw(request: Request) {
+  /** Set once the request names a client id, so a race answers like a repeat. */
+  let idempotentKey: { companyId: string; clientRequestId: string } | null = null;
   try {
     const actor = await requireAction("settlements", "add");
     if (!actor) {
@@ -78,6 +80,11 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
+
+    // One settlement per save attempt: a repeated submit gets the settlement it
+    // already made instead of moving the treasury a second time.
+    const clientRequestId =
+      typeof body.clientRequestId === "string" && body.clientRequestId.trim() ? body.clientRequestId.trim().slice(0, 120) : "";
 
     const amount = Number(body.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -108,6 +115,14 @@ async function POST__raw(request: Request) {
     if (!company) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
     }
+
+    if (clientRequestId) {
+      idempotentKey = { companyId: body.companyId, clientRequestId };
+      const already = await prisma.settlement.findFirst({ where: idempotentKey });
+      if (already) {
+        return NextResponse.json({ ...already, duplicateRequest: true }, { status: 200 });
+      }
+    }
     if (body.customerId) {
       const customer = await prisma.customer.findUnique({ where: { id: body.customerId }, select: { id: true } });
       if (!customer) {
@@ -132,6 +147,7 @@ async function POST__raw(request: Request) {
       const created = await tx.settlement.create({
         data: {
           companyId: body.companyId,
+          clientRequestId: idempotentKey ? idempotentKey.clientRequestId : null,
           customerId: body.customerId || null,
           engineerId: body.engineerId || null,
           amount,
@@ -250,6 +266,14 @@ async function POST__raw(request: Request) {
 
     return NextResponse.json(settlement, { status: 201 });
   } catch (error) {
+    // Two identical submits can both pass the check above and race to insert. The
+    // unique index lets one through; the loser answers with the settlement that won.
+    if (idempotentKey && (error as { code?: string })?.code === "P2002") {
+      const already = await prisma.settlement.findFirst({ where: idempotentKey });
+      if (already) {
+        return NextResponse.json({ ...already, duplicateRequest: true }, { status: 200 });
+      }
+    }
     // An AccountingError already says what is missing and what to do about it;
     // replacing it with "could not add" leaves the user with a dead button.
     if (error instanceof AccountingError) {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { newClientRequestId } from "@/lib/client-request-id";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { Plus, RotateCcw, Trash2, Pencil, Eye, Save, Undo2, BadgeCheck, Ban } from "lucide-react";
@@ -174,6 +175,8 @@ export default function ReturnsPage() {
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  /** The id this save attempt sends, reused until the return is recorded. */
+  const saveRequestId = useRef<string>("");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
@@ -500,6 +503,8 @@ export default function ReturnsPage() {
           ? { customerId: form.customerId, salesOrderId: selectedInvoiceId }
           : { supplierId: form.supplierId, purchaseOrderId: selectedInvoiceId }),
         reason: form.reason,
+        // One id per save attempt: a double click records one return, not two.
+        clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("ret")),
         items: lines.map((line) => ({
           productId: line.productId,
           quantity: Number(line.quantity),
@@ -519,6 +524,7 @@ export default function ReturnsPage() {
       }
 
       setShowForm(false);
+      saveRequestId.current = "";
       resetForm();
       if (data && typeof data === "object" && "id" in data) {
         setReturns((prev) => [data as ReturnRecord, ...prev]);

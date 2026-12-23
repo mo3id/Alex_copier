@@ -51,6 +51,8 @@ async function GET__raw(request: Request) {
 }
 
 async function POST__raw(request: Request) {
+  /** Set once the request names a client id, so a race answers like a repeat. */
+  let idempotentKey: { companyId: string; clientRequestId: string } | null = null;
   try {
     const actor = await requireAction("finance", "add");
     if (!actor) {
@@ -60,6 +62,10 @@ async function POST__raw(request: Request) {
 
     const body = await request.json();
     const companyId = typeof body.companyId === "string" ? body.companyId : "";
+    // A repeated save must not pay the money out twice: the same form sends the same
+    // id, and the second attempt gets the expense the first one already made.
+    const clientRequestId =
+      typeof body.clientRequestId === "string" && body.clientRequestId.trim() ? body.clientRequestId.trim().slice(0, 120) : "";
     const categoryId = typeof body.categoryId === "string" ? body.categoryId : null;
     const category = typeof body.category === "string" ? body.category.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
@@ -83,6 +89,22 @@ async function POST__raw(request: Request) {
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });
     if (!company) {
       return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 400 });
+    }
+
+    if (clientRequestId) {
+      idempotentKey = { companyId, clientRequestId };
+      const already = await prisma.expense.findFirst({
+        where: idempotentKey,
+        include: {
+          company: true,
+          payer: { select: { id: true, name: true } },
+          expenseCategory: { select: { id: true, name: true } },
+          treasury: { select: { id: true, name: true, code: true } },
+        },
+      });
+      if (already) {
+        return NextResponse.json({ ...already, duplicateRequest: true }, { status: 200 });
+      }
     }
 
     if (categoryId) {
@@ -109,6 +131,7 @@ async function POST__raw(request: Request) {
       const created = await tx.expense.create({
         data: {
           companyId,
+          clientRequestId: idempotentKey ? idempotentKey.clientRequestId : null,
           treasuryId: resolvedTreasuryId,
           categoryId: categoryId || null,
           category,
@@ -150,6 +173,22 @@ async function POST__raw(request: Request) {
     });
     return NextResponse.json(expense, { status: 201 });
   } catch (error) {
+    // Two identical submits can both pass the check above and race to insert. The
+    // unique index lets one through; the loser answers with the expense that won.
+    if (idempotentKey && (error as { code?: string })?.code === "P2002") {
+      const already = await prisma.expense.findFirst({
+        where: idempotentKey,
+        include: {
+          company: true,
+          payer: { select: { id: true, name: true } },
+          expenseCategory: { select: { id: true, name: true } },
+          treasury: { select: { id: true, name: true, code: true } },
+        },
+      });
+      if (already) {
+        return NextResponse.json({ ...already, duplicateRequest: true }, { status: 200 });
+      }
+    }
     if (error instanceof TreasuryError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }

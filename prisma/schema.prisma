@@ -976,6 +976,9 @@ model ReturnTransaction {
   id                  String       @id @default(cuid())
   returnNumber        String?      @unique
   companyId           String
+  /// The save attempt this return belongs to. A return with several lines carries the
+  /// id on its first line, so a repeated submit finds the lines it already made.
+  clientRequestId     String?
   type                ReturnType
   salesOrderId        String?
   salesOrderItemId    String?
@@ -1007,6 +1010,8 @@ model ReturnTransaction {
   product           Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
   settlement        Settlement?
   treasuryTransactions TreasuryTransaction[]
+
+  @@unique([companyId, clientRequestId])
 }
 
 model SparePartCustody {
@@ -1600,6 +1605,8 @@ model Settlement {
   id               String              @id @default(cuid())
   settlementNumber String              @unique
   companyId        String
+  /// One id per save attempt, so a repeated submit returns the same settlement.
+  clientRequestId  String?
   treasuryId       String?
   returnTransactionId String?            @unique
   customerId       String?
@@ -1622,6 +1629,8 @@ model Settlement {
   verifier            User?                @relation("SettlementVerifiedBy", fields: [verifiedBy], references: [id])
   treasuryTransaction TreasuryTransaction?
   returnTransaction   ReturnTransaction?   @relation(fields: [returnTransactionId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, clientRequestId])
 }
 
 /// Atomic per-document/year counter used for human-readable references.
@@ -1669,6 +1678,9 @@ model ExpenseCategory {
 model Expense {
   id          String   @id @default(cuid())
   companyId   String
+  /// One id per save attempt, so a double submit returns the same expense instead of
+  /// paying the money out twice. Unique per company; null for rows made before this.
+  clientRequestId String?
   treasuryId  String?
   categoryId  String?
   category    String
@@ -1686,6 +1698,8 @@ model Expense {
   payer               User                 @relation(fields: [paidBy], references: [id])
   expenseCategory     ExpenseCategory?     @relation(fields: [categoryId], references: [id])
   treasuryTransaction TreasuryTransaction?
+
+  @@unique([companyId, clientRequestId])
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

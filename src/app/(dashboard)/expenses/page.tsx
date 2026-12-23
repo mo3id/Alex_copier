@@ -2,6 +2,7 @@
 
 import { localizeJournalDescription } from "@/lib/journal-description";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { newClientRequestId } from "@/lib/client-request-id";
 import { signOut } from "next-auth/react";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -92,6 +93,8 @@ export default function FinancePage() {
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
   const rowIdRef = useRef(0);
+  /** The id this save attempt sends, reused until the expenses are saved. */
+  const saveRequestId = useRef<string>("");
   const makeRow = useCallback(
     (): ExpenseRow => ({ key: `expense-row-${++rowIdRef.current}`, categoryId: "", category: "", description: "", amount: "" }),
     []
@@ -380,6 +383,8 @@ export default function FinancePage() {
                     items: prepared,
                     treasuryId: treasuryId || undefined,
                     investorId: investorId || undefined,
+                    // One id per save attempt: a double click gets the same expenses back.
+                    clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("exp")),
                     ...(overdraft || {}),
                   }
             ),
@@ -434,6 +439,7 @@ export default function FinancePage() {
       setRows([makeRow()]);
       setEditingId(null);
       setShowForm(false);
+      saveRequestId.current = "";
       await fetchData();
       notifyDataChanged(["expenses", "treasury", "investors"]);
       toastSuccess(

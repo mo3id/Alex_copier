@@ -2,7 +2,8 @@
 
 import { formatEgyptDateISO } from "@/lib/datetime";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { newClientRequestId } from "@/lib/client-request-id";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import { useI18n, type TFn } from "@/i18n/context";
@@ -75,6 +76,8 @@ export default function SettlementsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  /** The id this save attempt sends, reused until the settlement is saved. */
+  const saveRequestId = useRef<string>("");
   // A settlement moves real cash, so it names the box the money is in.
   const [treasuries, setTreasuries] = useState<{ id: string; name: string; companyId?: string | null; currentBalance?: number }[]>([]);
   const urlParams = useUrlParams(["focus"]);
@@ -150,12 +153,15 @@ export default function SettlementsPage() {
     try {
       const res = await fetch("/api/settlements", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, amount: parseFloat(form.amount) || 0, customerId: form.customerId || undefined, engineerId: form.engineerId || undefined, collectedBy: "" }),
+        body: JSON.stringify({ ...form, amount: parseFloat(form.amount) || 0, customerId: form.customerId || undefined, engineerId: form.engineerId || undefined, collectedBy: "",
+          // One id per save attempt: a double click records one settlement, not two.
+          clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("set")) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
       setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION", treasuryId: "" });
       setShowForm(false);
+      saveRequestId.current = "";
       await refresh({ force: true });
       notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
       const savedNumber = data?.settlementNumber || "";
