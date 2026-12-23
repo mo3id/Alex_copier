@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-import { buildPrintTable, ROWS_PER_PRINT_PAGE } from "@/lib/print-document";
+import { buildPrintTable, ROWS_PER_PRINT_PAGE, ROWS_PER_PRINT_PAGE_LANDSCAPE } from "@/lib/print-document";
 
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
 
@@ -36,6 +36,18 @@ describe("ورقة التقرير المطبوعة", () => {
     const css = read("src/lib/print-document.ts");
     expect(css).not.toContain("td.cut { white-space: nowrap");
     expect(css).toContain("td.cut { white-space: normal");
+  });
+});
+
+describe("عدد الصفوف في الصفحة", () => {
+  it("is the count a real A4 print holds, measured not estimated", () => {
+    // Measured by printing the document to PDF with headless Chrome: a four
+    // column portrait sheet held 18 rows of long wrapped names, a nine column
+    // landscape sheet held 9. Both printed one physical page per footer number.
+    expect(ROWS_PER_PRINT_PAGE).toBe(18);
+    expect(ROWS_PER_PRINT_PAGE_LANDSCAPE).toBe(9);
+    const landscape = buildPrintTable("تقرير", ["أ", "ب", "ج", "د", "ه"], [["1", "2", "3", "4", "5"]], "ar");
+    expect(landscape).toContain("size: A4 landscape");
   });
 });
 

@@ -75,9 +75,11 @@ describe("print documents", () => {
 
 it("estimates pages by arithmetic so a large print never renders first", async () => {
   const { estimatePrintPages } = await import("@/lib/print-document");
+  // The page size is the one a real A4 print holds (18 rows), so the count the
+  // screen warns about matches the pages that come out of the printer.
   expect(estimatePrintPages(0)).toBe(1);
   expect(estimatePrintPages(1)).toBe(1);
-  expect(estimatePrintPages(40)).toBe(1);
-  expect(estimatePrintPages(41)).toBe(2);
-  expect(estimatePrintPages(1667)).toBe(42);
+  expect(estimatePrintPages(18)).toBe(1);
+  expect(estimatePrintPages(19)).toBe(2);
+  expect(estimatePrintPages(407)).toBe(23);
 });

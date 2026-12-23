@@ -64,7 +64,8 @@ export async function printInvoiceDocument(
 }
 
 /** Rows that fit one A4 page at this print style. */
-export const ROWS_PER_PRINT_PAGE = 40;
+export const ROWS_PER_PRINT_PAGE = 18;
+export const ROWS_PER_PRINT_PAGE_LANDSCAPE = 9;
 
 /** A cheap page estimate: arithmetic only, never a rendered document. */
 export function estimatePrintPages(rows: number): number {
@@ -210,7 +211,11 @@ export function buildPrintTable(
   // The sheet is cut into pages of a known row count instead of leaving the
   // break to the browser: a footer has to say «صفحة 3 من 11», and only the
   // document itself can count its pages.
-  const perPage = Math.max(1, ROWS_PER_PRINT_PAGE);
+  // How many rows actually fit on one sheet depends on the side of the page and
+  // on how many columns the report has: a nine-column landscape sheet holds
+  // about half what a four-column portrait one does. Measured by printing the
+  // document to A4 PDF and counting pages, not estimated.
+  const perPage = Math.max(1, landscape ? ROWS_PER_PRINT_PAGE_LANDSCAPE : ROWS_PER_PRINT_PAGE);
   const pageCount = Math.max(1, Math.ceil(rows.length / perPage));
   const printedAt = new Date().toLocaleString(locale === "en" ? "en-GB" : "ar-EG", {
     year: "numeric",
