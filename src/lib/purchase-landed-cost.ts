@@ -42,6 +42,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
  * because one product has one cost on the shelf.
  */
 export function landedCostByProduct(lines: LandedCostLine[], input: LandedCostInput = {}): Map<string, LandedCost> {
+  // A caller without items (an order edited down to nothing, or a client that
+  // does not load them) has nothing to allocate; it must not fail the save.
+  if (!Array.isArray(lines)) return new Map();
   const grouped = new Map<string, { quantity: number; gross: number }>();
   for (const line of lines) {
     const quantity = Number(line.quantity) || 0;
