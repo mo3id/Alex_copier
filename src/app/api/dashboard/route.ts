@@ -11,6 +11,7 @@ import {
   startOfEgyptMonth,
 } from "@/lib/datetime";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
 import {
   OPEN_REQUEST_STATUSES,
   buildAlerts,
@@ -167,6 +168,8 @@ interface StockHealthRow {
   negative: number;
   low: number;
   negativeValue: number;
+  /** The shelf at cost, counting only rows that actually hold goods. */
+  positiveValue: number;
 }
 
 interface OpenInvoiceRaw {
@@ -198,7 +201,7 @@ async function loadSales(companyId: string | null, from: Date, to: Date) {
 
   const costs = await prisma.$queryRaw<CompanyCostRow[]>`
     SELECT o."companyId" AS "companyId",
-           COALESCE(SUM(i.quantity * COALESCE(p."purchasePrice", 0)), 0)::float8 AS "cost"
+           COALESCE(SUM(i.quantity * COALESCE(i."unitCost", p."purchasePrice", 0)), 0)::float8 AS "cost"
     FROM public."SalesOrderItem" i
     JOIN public."SalesOrder" o ON o.id = i."salesOrderId"
     JOIN public."Product" p ON p.id = i."productId"
@@ -268,6 +271,7 @@ async function loadSales(companyId: string | null, from: Date, to: Date) {
       companyId: row.companyId,
       orders: Number(row.orders),
       netSales: round2(netSales),
+      vat: round2(Number(row.vat)),
       returns: round2(returnsNet),
       tradeIn: round2(Number(row.tradeInTotal)),
       ...summariseMargin(revenue, cost),
@@ -277,13 +281,14 @@ async function loadSales(companyId: string | null, from: Date, to: Date) {
   const totals = perCompany.reduce(
     (acc, row) => ({
       orders: acc.orders + row.orders,
+      vat: acc.vat + row.vat,
       netSales: acc.netSales + row.netSales,
       returns: acc.returns + row.returns,
       tradeIn: acc.tradeIn + row.tradeIn,
       revenue: acc.revenue + row.revenue,
       cost: acc.cost + row.cost,
     }),
-    { orders: 0, netSales: 0, returns: 0, tradeIn: 0, revenue: 0, cost: 0 },
+    { orders: 0, vat: 0, netSales: 0, returns: 0, tradeIn: 0, revenue: 0, cost: 0 },
   );
 
   const margin = summariseMargin(totals.revenue, totals.cost);
@@ -291,6 +296,7 @@ async function loadSales(companyId: string | null, from: Date, to: Date) {
     perCompany,
     totals: {
       orders: totals.orders,
+      vat: round2(totals.vat),
       netSales: round2(totals.netSales),
       returns: round2(totals.returns),
       tradeIn: round2(totals.tradeIn),
@@ -344,38 +350,82 @@ async function loadStock(companyId: string | null, now: Date) {
       )::int AS "low",
       COALESCE(SUM(
         CASE WHEN wi.quantity < 0 THEN wi.quantity * COALESCE(p."purchasePrice", 0) ELSE 0 END
-      ), 0)::float8 AS "negativeValue"
+      ), 0)::float8 AS "negativeValue",
+      COALESCE(SUM(
+        CASE WHEN wi.quantity > 0 THEN wi.quantity * COALESCE(p."purchasePrice", 0) ELSE 0 END
+      ), 0)::float8 AS "positiveValue"
     FROM public."WarehouseInventory" wi
     JOIN public."Product" p ON p.id = wi."productId"
     JOIN public."Warehouse" w ON w.id = wi."warehouseId"
     WHERE (${companyId}::text IS NULL OR w."companyId" = ${companyId}::text)
   `;
 
+  // A machine standing in the warehouse is stock, and it is the largest thing
+  // on the shelf in this business. It lives on its own row (Machine.purchasePrice)
+  // and never enters WarehouseInventory, so the value card used to report the
+  // spare parts alone: in the live book 203,000 of 205,400 was missing.
+  const machines = await prisma.$queryRaw<CompanyStockRow[]>`
+    SELECT m."companyId" AS "companyId",
+           COALESCE(SUM(COALESCE(m."purchasePrice", 0)), 0)::float8 AS "value",
+           COUNT(*)::int AS "items"
+    FROM public."Machine" m
+    WHERE m."currentStatus" = 'IN_WAREHOUSE'
+      AND (${companyId}::text IS NULL OR m."companyId" = ${companyId}::text)
+    GROUP BY 1
+  `;
+
   const deadByCompany = new Map(dead.map((row) => [row.companyId, row]));
-  const perCompany = values.map((row) => ({
-    companyId: row.companyId,
-    value: round2(Number(row.value)),
-    items: Number(row.items),
-    deadValue: round2(Number(deadByCompany.get(row.companyId)?.value ?? 0)),
-    deadItems: Number(deadByCompany.get(row.companyId)?.items ?? 0),
-  }));
+  const machinesByCompany = new Map(machines.map((row) => [row.companyId, row]));
+  const companyIds = new Set<string>([
+    ...values.map((row) => row.companyId),
+    ...machines.map((row) => row.companyId),
+  ]);
+  const perCompany = [...companyIds].map((companyId) => {
+    const parts = values.find((row) => row.companyId === companyId);
+    const machineRow = machinesByCompany.get(companyId);
+    const partsValue = round2(Number(parts?.value ?? 0));
+    const machinesValue = round2(Number(machineRow?.value ?? 0));
+    return {
+      companyId,
+      value: partsValue,
+      items: Number(parts?.items ?? 0),
+      machinesValue,
+      machinesItems: Number(machineRow?.items ?? 0),
+      totalValue: round2(partsValue + machinesValue),
+      deadValue: round2(Number(deadByCompany.get(companyId)?.value ?? 0)),
+      deadItems: Number(deadByCompany.get(companyId)?.items ?? 0),
+    };
+  });
 
   const totals = perCompany.reduce(
     (acc, row) => ({
       value: acc.value + row.value,
       items: acc.items + row.items,
+      machinesValue: acc.machinesValue + row.machinesValue,
+      machinesItems: acc.machinesItems + row.machinesItems,
+      totalValue: acc.totalValue + row.totalValue,
       deadValue: acc.deadValue + row.deadValue,
       deadItems: acc.deadItems + row.deadItems,
     }),
-    { value: 0, items: 0, deadValue: 0, deadItems: 0 },
+    { value: 0, items: 0, machinesValue: 0, machinesItems: 0, totalValue: 0, deadValue: 0, deadItems: 0 },
   );
+
+  // The dead share is measured against the goods actually on the shelf. Divided
+  // by the net value (which carries the negative rows) it read 129.9% on the
+  // live book — a number no reader can believe.
+  const positiveValue = round2(Number(health[0]?.positiveValue ?? 0));
+  const deadPct = positiveValue > 0 ? round2((totals.deadValue / positiveValue) * 100) : null;
 
   return {
     perCompany,
     totals: {
       ...totals,
       value: round2(totals.value),
+      machinesValue: round2(totals.machinesValue),
+      totalValue: round2(totals.totalValue),
       deadValue: round2(totals.deadValue),
+      deadPct,
+      positiveValue,
       low: Number(health[0]?.low ?? 0),
       negative: Number(health[0]?.negative ?? 0),
       negativeValue: round2(Number(health[0]?.negativeValue ?? 0)),
@@ -384,16 +434,29 @@ async function loadStock(companyId: string | null, now: Date) {
   };
 }
 
-async function loadReceivables(companyId: string | null, now: Date) {
-  const [ledger, invoices] = await Promise.all([
-    prisma.customerLedger.findMany({
-      where: { balance: { gt: 0 }, ...(companyId ? { companyId } : {}) },
+/**
+ * Customer debt, read the way the customers screen reads it.
+ *
+ * `Customer.remainingDebt` is the figure that screen prints and the statement
+ * reconciles against. `CustomerLedger.balance` is a cache that drifted (the
+ * note on `buildCustomerCompanyBalances` records 50 of 2,508 rows wrong), so the
+ * dashboard stops reading it. The company split comes from the same batch
+ * function the balances page calls, so the two screens cannot disagree.
+ */
+async function loadReceivables(
+  companyId: string | null,
+  now: Date,
+  companies: { id: string; name: string; nameAr: string | null }[],
+) {
+  const [debtors, invoices] = await Promise.all([
+    prisma.customer.findMany({
+      where: { remainingDebt: { not: 0 } },
       select: {
-        customerId: true,
+        id: true,
+        name: true,
+        remainingDebt: true,
         companyId: true,
-        balance: true,
-        customer: { select: { name: true } },
-        company: { select: { name: true, nameAr: true } },
+        ledgers: { select: { companyId: true } },
       },
     }),
     prisma.$queryRaw<OpenInvoiceRaw[]>`
@@ -409,14 +472,57 @@ async function loadReceivables(companyId: string | null, now: Date) {
     `,
   ]);
 
-  const summary = ageReceivables(
-    ledger.map((row) => ({
-      customerId: row.customerId,
-      customerName: row.customer.name,
-      companyId: row.companyId,
-      companyName: row.company?.nameAr || row.company?.name || null,
-      balance: Number(row.balance),
+  const split = await buildCustomerCompanyBalances(
+    debtors.map((customer) => ({
+      id: customer.id,
+      remainingDebt: customer.remainingDebt,
+      companyId: customer.companyId,
+      ledgerCompanyIds: customer.ledgers.map((ledger) => ledger.companyId),
     })),
+  );
+
+  const companyName = (id: string | null) => {
+    if (!id) return null;
+    const match = companies.find((company) => company.id === id);
+    return match?.nameAr || match?.name || null;
+  };
+
+  // One row per customer per company, exactly as the balances page splits them,
+  // plus a row for whatever the movements do not explain.
+  const rows: Array<{
+    customerId: string;
+    customerName: string;
+    companyId: string | null;
+    companyName: string | null;
+    balance: number;
+  }> = [];
+  for (const debtor of debtors) {
+    const balances = split.get(debtor.id);
+    if (!balances) continue;
+    for (const row of balances.byCompany) {
+      if (row.balance === 0) continue;
+      if (companyId && row.companyId !== companyId) continue;
+      rows.push({
+        customerId: debtor.id,
+        customerName: debtor.name,
+        companyId: row.companyId,
+        companyName: companyName(row.companyId),
+        balance: round2(row.balance),
+      });
+    }
+    if (!companyId && Math.abs(balances.unallocated) > 0.005) {
+      rows.push({
+        customerId: debtor.id,
+        customerName: debtor.name,
+        companyId: null,
+        companyName: null,
+        balance: round2(balances.unallocated),
+      });
+    }
+  }
+
+  const summary = ageReceivables(
+    rows,
     invoices.map((row) => ({
       id: row.id,
       customerId: row.customerId,
@@ -426,11 +532,48 @@ async function loadReceivables(companyId: string | null, now: Date) {
     now,
   );
 
-  const overdue90Customers = summary.top.filter(
-    (row) => row.oldestDays !== null && row.oldestDays > 90,
-  ).length;
+  // Counted over every debtor, not over the ten the table prints: the alert used
+  // to report the top-ten slice as if it were the whole book.
+  const oldestInvoiceByCustomer = new Map<string, Date>();
+  for (const invoice of invoices) {
+    const date = new Date(invoice.orderDate);
+    const current = oldestInvoiceByCustomer.get(invoice.customerId);
+    if (!current || date < current) oldestInvoiceByCustomer.set(invoice.customerId, date);
+  }
+  const ageInDays = (date: Date) => Math.max(0, Math.floor((now.getTime() - date.getTime()) / 86_400_000));
+  const owing = new Map<string, number>();
+  for (const row of rows) {
+    if (row.balance <= 0) continue;
+    owing.set(row.customerId, (owing.get(row.customerId) ?? 0) + row.balance);
+  }
+  let overdue30Customers = 0;
+  let overdue30Amount = 0;
+  let overdue90Customers = 0;
+  for (const [customerId, balance] of owing) {
+    const oldest = oldestInvoiceByCustomer.get(customerId);
+    if (!oldest) continue;
+    const days = ageInDays(oldest);
+    if (days > 30) overdue30Customers += 1;
+    if (days > 90) {
+      overdue90Customers += 1;
+      overdue30Amount += balance;
+    }
+  }
 
-  return { ...summary, overdue90Customers };
+  // Money the customer left with us is debt too, on the other side. The card
+  // used to drop every negative balance, so a credit customer simply vanished.
+  const creditRows = rows.filter((row) => row.balance < 0);
+  const creditTotal = round2(creditRows.reduce((sum, row) => sum + row.balance, 0));
+  const creditCustomers = new Set(creditRows.map((row) => row.customerId)).size;
+
+  return {
+    ...summary,
+    overdue30Customers,
+    overdue30Amount: round2(overdue30Amount),
+    overdue90Customers,
+    creditTotal,
+    creditCustomers,
+  };
 }
 
 async function GET__raw(request: Request) {
@@ -556,8 +699,15 @@ async function GET__raw(request: Request) {
     };
 
     // ── Cash ────────────────────────────────────────────────────────────────
+    // A company's picture includes the shared box: the money there is the
+    // group's, and it is where the owner's cash usually sits. Filtering by
+    // company dropped it, so «الجملة آلات» read 100,600 while 20,000 of the
+    // group's cash sat in the box the company actually pays from.
     const treasuries = await prisma.treasury.findMany({
-      where: { isActive: true, ...(companyId ? { companyId } : {}) },
+      where: {
+        isActive: true,
+        ...(companyId ? { OR: [{ companyId }, { companyId: null }] } : {}),
+      },
       select: {
         id: true,
         name: true,
@@ -569,13 +719,19 @@ async function GET__raw(request: Request) {
       },
       orderBy: [{ companyId: "asc" }, { name: "asc" }],
     });
-    const treasuryIds = treasuries.map((treasury) => treasury.id);
 
+    // A transfer between two of our own boxes is not money in or out: counting
+    // both legs inflated both sides of the card. The cash report already leaves
+    // transfers out (src/lib/reports.ts), so the card follows the same rule.
+    // The company filter reads the voucher's own company, not its box's: a
+    // voucher posted on the shared box still belongs to a company, and
+    // filtering by treasury dropped it from that company's month.
     const movementWhere = (from: Date, to: Date) => ({
       status: "POSTED" as const,
       isDeleted: false,
+      voucherType: { not: "TRANSFER" as const },
       transactionDate: { gte: from, lt: to },
-      ...(companyId ? { treasuryId: { in: treasuryIds } } : {}),
+      ...(companyId ? { companyId } : {}),
     });
 
     const [periodMovement, todayMovement] = await Promise.all([
@@ -598,8 +754,36 @@ async function GET__raw(request: Request) {
     const countFor = (rows: typeof periodMovement) =>
       rows.reduce((sum, row) => sum + Number(row._count._all ?? 0), 0);
 
+    const [transfers, pendingIn, pendingOut] = await Promise.all([
+      prisma.$queryRaw<{ count: number; amount: number }[]>`
+        SELECT COUNT(DISTINCT "transferGroupId")::int AS "count",
+               (COALESCE(SUM(amount), 0) / 2)::float8 AS "amount"
+        FROM public."TreasuryTransaction"
+        WHERE "voucherType" = 'TRANSFER'
+          AND status = 'POSTED'
+          AND "isDeleted" = false
+          AND "transferGroupId" IS NOT NULL
+          AND "transactionDate" >= ${period.from}
+          AND "transactionDate" < ${period.to}
+          AND (${companyId}::text IS NULL OR "companyId" = ${companyId}::text)
+      `,
+      prisma.settlement.aggregate({
+        where: { status: "INITIAL", direction: "ADDITION", ...companyFilter },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+      prisma.settlement.aggregate({
+        where: { status: "INITIAL", direction: "SUBTRACTION", ...companyFilter },
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const cashTotal = round2(
+      treasuries.reduce((sum, treasury) => sum + Number(treasury.currentBalance ?? 0), 0),
+    );
     const cash = {
-      total: round2(treasuries.reduce((sum, treasury) => sum + Number(treasury.currentBalance ?? 0), 0)),
+      total: cashTotal,
       treasuries: treasuries.map((treasury) => ({
         id: treasury.id,
         name: treasury.name,
@@ -628,12 +812,31 @@ async function GET__raw(request: Request) {
           .filter((treasury) => Number(treasury.currentBalance ?? 0) < 0)
           .reduce((sum, treasury) => sum + Number(treasury.currentBalance ?? 0), 0),
       ),
+      // Money that moved between our own boxes: reported on its own line so the
+      // reader can see it without it inflating «داخل» and «خارج».
+      transfers: {
+        count: Number(transfers[0]?.count ?? 0),
+        amount: round2(Number(transfers[0]?.amount ?? 0)),
+      },
+      // A settlement that is not verified yet is cash we may or may not have.
+      pendingSettlements: {
+        count: Number(pendingIn._count._all ?? 0) + Number(pendingOut._count._all ?? 0),
+        amount: round2(
+          Number(pendingIn._sum.amount ?? 0) - Number(pendingOut._sum.amount ?? 0),
+        ),
+      },
+      // The shared box, shown apart from the companies' own boxes.
+      sharedTotal: round2(
+        treasuries
+          .filter((treasury) => !treasury.companyId)
+          .reduce((sum, treasury) => sum + Number(treasury.currentBalance ?? 0), 0),
+      ),
     };
 
     // ── Receivables, sales, stock, contracts ────────────────────────────────
     const [receivables, sales, previousSales, stock, activeContracts, expiredContracts, expiring30, expiring60, expiringList, machines, openRequests, negativeStockValue] =
       await Promise.all([
-        show.receivables ? loadReceivables(companyId, now) : Promise.resolve(null),
+        show.receivables ? loadReceivables(companyId, now, companies) : Promise.resolve(null),
         show.sales ? loadSales(companyId, period.from, period.to) : Promise.resolve(null),
         show.sales ? loadSales(companyId, period.previousFrom, period.previousTo) : Promise.resolve(null),
         show.stock ? loadStock(companyId, now) : Promise.resolve(null),
@@ -731,7 +934,10 @@ async function GET__raw(request: Request) {
         : Promise.resolve([]),
       show.payroll ? prisma.employee.count({ where: companyFilter }) : Promise.resolve(0),
       show.investors
-        ? prisma.investor.findMany({ where: companyFilter, select: { investedAmount: true, isActive: true } })
+        ? prisma.investor.findMany({
+            where: companyFilter,
+            select: { investedAmount: true, isActive: true, monthlyProfit: true },
+          })
         : Promise.resolve([]),
       show.investors
         ? prisma.investorDistribution.findMany({
@@ -759,7 +965,7 @@ async function GET__raw(request: Request) {
       show.sales
         ? prisma.$queryRaw<{ month: string; cost: number }[]>`
             SELECT to_char(date_trunc('month', o."orderDate"), 'YYYY-MM') AS "month",
-                   COALESCE(SUM(i.quantity * COALESCE(p."purchasePrice", 0)), 0)::float8 AS "cost"
+                   COALESCE(SUM(i.quantity * COALESCE(i."unitCost", p."purchasePrice", 0)), 0)::float8 AS "cost"
             FROM public."SalesOrderItem" i
             JOIN public."SalesOrder" o ON o.id = i."salesOrderId"
             JOIN public."Product" p ON p.id = i."productId"
@@ -911,9 +1117,85 @@ async function GET__raw(request: Request) {
           }
         : null;
 
+    // ── The strip at the top of the page ───────────────────────────────────
+    // Every figure here is a number the reader acts on, so every one is built
+    // here rather than in the browser: the client only formats what it is given.
+    const [expensesAgg, payrollMonthAgg, driftRows] = await Promise.all([
+      prisma.expense.aggregate({
+        where: { date: { gte: period.from, lt: period.to }, ...companyFilter },
+        _sum: { amount: true },
+      }),
+      prisma.payrollRun.aggregate({
+        where: { createdAt: { gte: period.from, lt: period.to }, ...companyFilter },
+        _sum: { totalNet: true },
+      }),
+      // A box whose stored balance disagrees with its own movements is a book
+      // that needs a correction; the strip says how many, with the total gap.
+      prisma.$queryRaw<{ count: number; amount: number }[]>`
+        SELECT COUNT(*)::int AS "count", COALESCE(SUM(ABS("drift")), 0)::float8 AS "amount"
+        FROM (
+          SELECT t.id,
+                 t."currentBalance" - (
+                   t."openingBalance" + COALESCE(SUM(
+                     CASE WHEN x.direction = 'IN' THEN x.amount
+                          WHEN x.direction = 'OUT' THEN -x.amount ELSE 0 END
+                   ), 0)
+                 ) AS "drift"
+          FROM public."Treasury" t
+          LEFT JOIN public."TreasuryTransaction" x
+            ON x."treasuryId" = t.id AND x.status = 'POSTED' AND x."isDeleted" = false
+          WHERE t."isActive" = true
+            AND (${companyId}::text IS NULL OR t."companyId" = ${companyId}::text OR t."companyId" IS NULL)
+          GROUP BY t.id
+        ) d
+        WHERE ABS("drift") > 0.005
+      `,
+    ]);
+
+    const monthExpenses = round2(Number(expensesAgg._sum.amount ?? 0));
+    const monthPayroll = round2(Number(payrollMonthAgg._sum.totalNet ?? 0));
+    const vatOutput = round2(Number(sales?.totals.vat ?? 0));
+    const driftCount = Number(driftRows[0]?.count ?? 0);
+    const driftAmount = round2(Number(driftRows[0]?.amount ?? 0));
+    const negativeStockCount = Number(stock?.totals.negative ?? 0);
+
+    const top = {
+      cashAvailable: round2(cash.total - Math.abs(cash.pendingSettlements.amount)),
+      cashTotal: cash.total,
+      todayIn: cash.todayIn,
+      todayOut: cash.todayOut,
+      todayNet: round2(cash.todayIn - cash.todayOut),
+      todayCount: cash.todayCount,
+      receivableTotal: round2(receivables?.total ?? 0),
+      receivableOverdue30: round2(receivables?.overdue30Amount ?? 0),
+      receivableOverdue30Customers: Number(receivables?.overdue30Customers ?? 0),
+      creditTotal: round2(receivables?.creditTotal ?? 0),
+      payableTotal: show.purchases ? round2(Number(payableRows[0]?.payable ?? 0)) : 0,
+      payableIsComplete: openingEntries > 0,
+      payrollDue: round2(payrollNetDue),
+      vatOutput,
+      // Purchase invoices carry no tax field yet, so input VAT cannot be read.
+      vatInput: null as number | null,
+      monthRevenue: round2(Number(sales?.totals.revenue ?? 0)),
+      monthCost: round2(Number(sales?.totals.cost ?? 0)),
+      monthExpenses,
+      monthPayroll,
+      monthProfit: round2(
+        Number(sales?.totals.margin ?? 0) - monthExpenses - monthPayroll,
+      ),
+      discrepancies: {
+        count: driftCount + (cash.pendingSettlements.count > 0 ? 1 : 0) + (negativeStockCount > 0 ? 1 : 0),
+        amount: round2(driftAmount + Math.abs(cash.pendingSettlements.amount) + Math.abs(Number(stock?.totals.negativeValue ?? 0))),
+        treasuryDrift: { count: driftCount, amount: driftAmount },
+        pendingSettlements: cash.pendingSettlements,
+        negativeStock: { count: negativeStockCount, amount: Math.abs(Number(stock?.totals.negativeValue ?? 0)) },
+      },
+    };
+
     const payload = {
       role: userRole,
       view: "MANAGEMENT" as const,
+      top,
       generatedAt: now.toISOString(),
       period: {
         key: period.key,
@@ -949,7 +1231,11 @@ async function GET__raw(request: Request) {
         ? {
             count: supplierCount,
             openingPosted: openingEntries > 0,
-            payable: openingEntries > 0 ? round2(Number(payableRows[0]?.payable ?? 0)) : null,
+            // The ledger balance is always reported; `openingPosted` tells the
+            // reader whether the opening supplier balances are in the book. A
+            // hidden figure was worse than a labelled one: the screen showed a
+            // warning where the money should be.
+            payable: round2(Number(payableRows[0]?.payable ?? 0)),
             purchases: round2(
               Number(purchaseTotals?._sum.total ?? 0) + Number(purchaseTotals?._sum.shippingCost ?? 0),
             ),
@@ -975,6 +1261,15 @@ async function GET__raw(request: Request) {
         ? {
             count: investorRows.filter((row) => row.isActive).length,
             capital: round2(investorRows.reduce((sum, row) => sum + Number(row.investedAmount ?? 0), 0)),
+            // The monthly entitlement the investor statement accrues for every
+            // active month (src/lib/investor-statement.ts). The card showed the
+            // capital and the recorded distributions and left this out, which is
+            // the one number the owner asks for every month.
+            monthlyAccrual: round2(
+              investorRows
+                .filter((row) => row.isActive)
+                .reduce((sum, row) => sum + Number(row.monthlyProfit ?? 0), 0),
+            ),
             distributed: round2(paidDistributions.reduce((sum, row) => sum + Number(row.amount ?? 0), 0)),
             pending: round2(
               distributions
