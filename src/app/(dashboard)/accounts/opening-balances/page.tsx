@@ -315,12 +315,20 @@ export default function OpeningBalancesPage() {
   const [adjustAmount, setAdjustAmount] = useState("");
   const [adjustReason, setAdjustReason] = useState("");
   const [adjustBusy, setAdjustBusy] = useState(false);
+  // One id per attempt: a double click or a retried request carries the same id,
+  // so the server answers with the entry it already made instead of a second one.
+  const [adjustRequestId, setAdjustRequestId] = useState("");
   const isEnAdjust = locale === "en";
 
   const openAdjust = (row: OpeningLineRow) => {
     setAdjusting(row);
     setAdjustAmount(String(row.current));
     setAdjustReason("");
+    setAdjustRequestId(
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `adj-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
   };
 
   const adjustDelta = useMemo(() => {
@@ -359,11 +367,21 @@ export default function OpeningBalancesPage() {
           refId: adjusting.refId,
           newAmount: Number(adjustAmount),
           reason: adjustReason.trim(),
+          // The figure the dialog showed: if the line moved since then, the
+          // server refuses instead of correcting by a number nobody saw.
+          expectedCurrent: adjusting.current,
+          clientRequestId: adjustRequestId,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(data?.error || (isEnAdjust ? "The correction did not go through." : "التصحيح متمّش."));
+        // The line moved under him: close the dialog and redraw the screen with
+        // the figures that are on the books now.
+        if (data?.code === "STALE_BALANCE") {
+          setAdjusting(null);
+          await load();
+        }
         return;
       }
       const signed = `${Number(data?.delta ?? adjustDelta) >= 0 ? "+" : "−"}${money(Math.abs(Number(data?.delta ?? adjustDelta)))}`;

@@ -493,10 +493,14 @@ model OpeningBalanceLine {
   secondRefId String?
   amount      Float   @default(0)
   quantity    Float   @default(0)
+  /// The id one correction attempt carries, so a double click or a retried
+  /// request returns the entry it already made instead of posting a second one.
+  clientRequestId String?
 
   company Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
   entry   JournalEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
 
+  @@unique([companyId, clientRequestId])
   @@index([companyId])
   @@index([entryId])
 }

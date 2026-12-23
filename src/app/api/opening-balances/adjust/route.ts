@@ -62,6 +62,11 @@ function correctionLines(
 }
 
 export async function POST(request: Request) {
+  /**
+   * Set once the request names an attempt id, so a race that slips past the
+   * pre-check can still answer with the entry the winner made.
+   */
+  let idempotent: { companyId: string; clientRequestId: string } | null = null;
   try {
     const actor = await requireAction("companies", "edit");
     if (!actor) return authFailure(await requireAuth());
@@ -72,6 +77,20 @@ export async function POST(request: Request) {
     const refId = typeof body?.refId === "string" ? body.refId : "";
     const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
     const newAmount = Number(body?.newAmount);
+    const clientRequestId =
+      typeof body?.clientRequestId === "string" && body.clientRequestId.trim()
+        ? body.clientRequestId.trim()
+        : null;
+    // What the screen showed the accountant when he opened the dialog. The
+    // difference is always computed from the balance as it stands at save time,
+    // never from this figure; but if the balance moved since his screen was
+    // drawn, he is told so instead of quietly correcting by a number he never
+    // saw.
+    const expectedCurrent =
+      body?.expectedCurrent === undefined || body?.expectedCurrent === null
+        ? null
+        : Number(body?.expectedCurrent);
+    if (clientRequestId && companyId) idempotent = { companyId, clientRequestId };
 
     if (!companyId) {
       return NextResponse.json({ error: "اختر الشركة أولاً.", code: "COMPANY_REQUIRED" }, { status: 400 });
@@ -111,6 +130,31 @@ export async function POST(request: Request) {
     }
 
     const result = await auditTransaction(async (tx) => {
+      // A repeated submit (a double click, a retried request) must not post a
+      // second entry: the same attempt id gets the entry the first one made.
+      if (clientRequestId) {
+        const already = await tx.openingBalanceLine.findFirst({
+          where: { companyId, clientRequestId },
+          select: { entryId: true },
+        });
+        if (already) {
+          const entry = await tx.journalEntry.findUnique({
+            where: { id: already.entryId },
+            select: { entryNumber: true },
+          });
+          return {
+            duplicateRequest: true,
+            entryId: already.entryId,
+            entryNumber: entry?.entryNumber ?? "",
+            name: "",
+            original: 0,
+            adjusted: 0,
+            current: newAmount,
+            delta: 0,
+          };
+        }
+      }
+
       // The correction corrects a posting that exists. Without a live opening
       // entry there is nothing to correct, and a fresh posting is the right
       // path, so say that instead of writing a stray entry.
@@ -181,6 +225,14 @@ export async function POST(request: Request) {
         name = customer.name;
         current = round2(Number(ledger?.balance ?? 0));
         delta = round2(newAmount - current);
+        if (expectedCurrent !== null && Number.isFinite(expectedCurrent) && Math.abs(expectedCurrent - current) >= 0.005) {
+          throw new AccountingError(
+            `الرصيد اتغيّر من ${expectedCurrent} لـ${current} بعد ما فتحت الشاشة — حد تاني صحّح السطر. راجع الرقم الجديد وبعدها صحّح.`,
+            "STALE_BALANCE",
+            409,
+          );
+        }
+
         if (Math.abs(delta) < 0.005) {
           throw new AccountingError(
             "الرصيد الصحيح زي المسجّل بالظبط — مفيش فرق يتسجل.",
@@ -222,6 +274,14 @@ export async function POST(request: Request) {
         name = supplier.name;
         current = round2(-Number(ledger?.balance ?? 0));
         delta = round2(newAmount - current);
+        if (expectedCurrent !== null && Number.isFinite(expectedCurrent) && Math.abs(expectedCurrent - current) >= 0.005) {
+          throw new AccountingError(
+            `الرصيد اتغيّر من ${expectedCurrent} لـ${current} بعد ما فتحت الشاشة — حد تاني صحّح السطر. راجع الرقم الجديد وبعدها صحّح.`,
+            "STALE_BALANCE",
+            409,
+          );
+        }
+
         if (Math.abs(delta) < 0.005) {
           throw new AccountingError(
             "الرصيد الصحيح زي المسجّل بالظبط — مفيش فرق يتسجل.",
@@ -248,6 +308,14 @@ export async function POST(request: Request) {
         name = treasury.name;
         current = round2(Number(treasury.currentBalance ?? 0));
         delta = round2(newAmount - current);
+        if (expectedCurrent !== null && Number.isFinite(expectedCurrent) && Math.abs(expectedCurrent - current) >= 0.005) {
+          throw new AccountingError(
+            `الرصيد اتغيّر من ${expectedCurrent} لـ${current} بعد ما فتحت الشاشة — حد تاني صحّح السطر. راجع الرقم الجديد وبعدها صحّح.`,
+            "STALE_BALANCE",
+            409,
+          );
+        }
+
         if (Math.abs(delta) < 0.005) {
           throw new AccountingError(
             "الرصيد الصحيح زي المسجّل بالظبط — مفيش فرق يتسجل.",
@@ -283,7 +351,14 @@ export async function POST(request: Request) {
       // can show «الأصلي · التصحيحات · الحالي» and a later reversal of the
       // original still knows exactly what was changed afterwards.
       await tx.openingBalanceLine.create({
-        data: { companyId, entryId, kind, refId, amount: delta },
+        data: {
+          companyId,
+          entryId,
+          kind,
+          refId,
+          amount: delta,
+          ...(clientRequestId ? { clientRequestId } : {}),
+        },
       });
 
       const entry = await tx.journalEntry.findUnique({
@@ -302,10 +377,31 @@ export async function POST(request: Request) {
       };
     }, { timeout: 30_000, maxWait: 15_000 });
 
-    return NextResponse.json({ ok: true, ...result }, { status: 201 });
+    const repeated = Boolean((result as { duplicateRequest?: boolean }).duplicateRequest);
+    return NextResponse.json({ ok: true, ...result }, { status: repeated ? 200 : 201 });
   } catch (error) {
     if (error instanceof AccountingError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status ?? 400 });
+    }
+    // Two identical submits can both pass the pre-check and race to insert. The
+    // unique index on the attempt id makes one of them lose, and the loser
+    // answers with the winner's entry instead of failing or posting twice.
+    const raced = idempotent as { companyId: string; clientRequestId: string } | null;
+    if ((error as { code?: string })?.code === "P2002" && raced) {
+      const line = await prisma.openingBalanceLine.findFirst({
+        where: { companyId: raced.companyId, clientRequestId: raced.clientRequestId },
+        select: { entryId: true },
+      });
+      if (line) {
+        const entry = await prisma.journalEntry.findUnique({
+          where: { id: line.entryId },
+          select: { entryNumber: true },
+        });
+        return NextResponse.json(
+          { ok: true, duplicateRequest: true, entryId: line.entryId, entryNumber: entry?.entryNumber ?? "" },
+          { status: 200 },
+        );
+      }
     }
     console.error("[opening-balances/adjust] POST failed:", error);
     return NextResponse.json(

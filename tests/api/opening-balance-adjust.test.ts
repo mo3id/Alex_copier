@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const db: Record<string, any> = {
     journalEntry: { findMany: vi.fn(), findUnique: vi.fn() },
-    openingBalanceLine: { findMany: vi.fn(), create: vi.fn() },
+    openingBalanceLine: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     customer: { findFirst: vi.fn(), update: vi.fn() },
     customerLedger: { findUnique: vi.fn(), upsert: vi.fn() },
     supplier: { findFirst: vi.fn() },
@@ -287,5 +287,115 @@ describe("ت9 — correcting one opening-balance line", () => {
     expect(db.journalEntry.findUnique).toHaveBeenCalledTimes(1);
     expect(db.journalEntry.update).toBeUndefined();
     expect(db.journalEntry.delete).toBeUndefined();
+  });
+});
+
+describe("ت9 — two accountants and a repeated submit", () => {
+  beforeEach(() => {
+    db.customer.findFirst.mockResolvedValue({
+      id: "cust-1",
+      name: "عميل تيست",
+      totalDebt: 8000,
+      remainingDebt: 8000,
+    });
+    // The first accountant already corrected this line: the ledger now reads
+    // 8,000 while the second accountant's screen still shows 5,000.
+    db.customerLedger.findUnique.mockResolvedValue({ balance: 8000 });
+    db.openingBalanceLine.findFirst.mockResolvedValue(null);
+  });
+
+  it("refuses a correction saved against a figure that has already moved", async () => {
+    const res = await POST(
+      request({
+        ...base,
+        kind: "CUSTOMER",
+        refId: "cust-1",
+        newAmount: 9000,
+        expectedCurrent: 5000,
+      }),
+    );
+    const json = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(json.code).toBe("STALE_BALANCE");
+    // Both figures are named: the one he saw and the one on the books.
+    expect(json.error).toContain("5000");
+    expect(json.error).toContain("8000");
+    expect(mocks.postJournalEntry).not.toHaveBeenCalled();
+    expect(db.customerLedger.upsert).not.toHaveBeenCalled();
+  });
+
+  it("applies the difference from the balance on the books, not from the screen", async () => {
+    const res = await POST(
+      request({
+        ...base,
+        kind: "CUSTOMER",
+        refId: "cust-1",
+        newAmount: 9000,
+        expectedCurrent: 8000,
+      }),
+    );
+    const json = await res.json();
+
+    expect(res.status).toBe(201);
+    // 9,000 against the live 8,000 — never 4,000 against the stale 5,000.
+    expect(json.delta).toBe(1000);
+    const posted = mocks.postJournalEntry.mock.calls[0][1];
+    expect(posted.lines).toEqual([
+      { accountId: "acc-1100", debit: 1000, credit: 0 },
+      { accountId: "acc-equity", debit: 0, credit: 1000 },
+    ]);
+  });
+
+  it("does not post twice when the same attempt is saved again", async () => {
+    const body = {
+      ...base,
+      kind: "CUSTOMER",
+      refId: "cust-1",
+      newAmount: 9000,
+      expectedCurrent: 8000,
+      clientRequestId: "attempt-1",
+    };
+
+    const first = await POST(request(body));
+    expect(first.status).toBe(201);
+    expect(mocks.postJournalEntry).toHaveBeenCalledTimes(1);
+    expect(db.openingBalanceLine.create).toHaveBeenCalledTimes(1);
+
+    // The retry finds the line the first attempt wrote and answers with its entry.
+    db.openingBalanceLine.findFirst.mockResolvedValue({ entryId: "entry-fix" });
+    const second = await POST(request(body));
+    const json = await second.json();
+
+    expect(second.status).toBe(200);
+    expect(json.duplicateRequest).toBe(true);
+    expect(json.entryNumber).toBe("JE-2026-FIX");
+    expect(mocks.postJournalEntry).toHaveBeenCalledTimes(1);
+    expect(db.openingBalanceLine.create).toHaveBeenCalledTimes(1);
+    expect(db.customerLedger.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("settles a race between two identical submits on the unique index", async () => {
+    const body = {
+      ...base,
+      kind: "CUSTOMER",
+      refId: "cust-1",
+      newAmount: 9000,
+      expectedCurrent: 8000,
+      clientRequestId: "attempt-race",
+    };
+
+    // Both requests pass the pre-check, then one of them loses the insert.
+    db.openingBalanceLine.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ entryId: "entry-fix" });
+    db.openingBalanceLine.create.mockRejectedValueOnce({ code: "P2002" });
+
+    const res = await POST(request(body));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.duplicateRequest).toBe(true);
+    expect(json.entryNumber).toBe("JE-2026-FIX");
   });
 });
