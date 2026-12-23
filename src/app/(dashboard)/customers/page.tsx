@@ -830,19 +830,19 @@ export default function CustomersPage() {
 
       {canViewDebts && (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-          <p className="text-xs font-medium text-amber-600">{t("customers.statsTotalRemaining")}</p>
+        <div className={`rounded-xl border p-3 ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border}`}>
+          <p className="text-xs font-medium text-slate-600">{t("customers.statsTotalRemaining")}</p>
           {/* A failed load must not leave yesterday's totals standing over a
               table that says it could not load. */}
-          <p className="mt-1 text-lg font-bold text-amber-700">{loadError ? "—" : t("ui.p1Egp", { p1: formatNumberAr(stats.totalRemaining) })}</p>
+          <p className="mt-1 text-lg font-bold text-slate-900">{loadError ? "—" : t("ui.p1Egp", { p1: formatNumberAr(stats.totalRemaining) })}</p>
         </div>
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-          <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
-          <p className="mt-1 text-lg font-bold text-red-600">{loadError ? "—" : formatNumberAr(stats.debtorsCount)}</p>
+        <div className={`rounded-xl border p-3 ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border}`}>
+          <p className="text-xs font-medium text-slate-600">{t("customers.statsDebtors")}</p>
+          <p className="mt-1 text-lg font-bold text-slate-900">{loadError ? "—" : formatNumberAr(stats.debtorsCount)}</p>
         </div>
-        <div className="rounded-xl border border-green-200 bg-green-50 p-3">
-          <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
-          <p className="mt-1 text-lg font-bold text-green-700">
+        <div className={`rounded-xl border p-3 ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border}`}>
+          <p className="text-xs font-medium text-slate-600">{t("customers.statsTotalCredit")}</p>
+          <p className="mt-1 text-lg font-bold text-slate-900">
             {loadError ? "—" : stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: formatNumberAr(stats.totalCredit), p2: formatNumberAr(stats.creditCount) }) : "—"}
           </p>
         </div>
