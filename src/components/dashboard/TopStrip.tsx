@@ -3,6 +3,7 @@
 import type { DashboardLabels } from "./labels";
 import type { TopBlock } from "./types";
 import { count, money, moneyExact } from "./ui";
+import { ICON_STROKE, SECTION_THEME, TOP_TILE_SECTION } from "@/components/design/sections";
 
 /**
  * The six numbers a manager reads before anything else.
@@ -97,21 +98,29 @@ export default function TopStrip({
       {visible.map((tile) => {
         const toneClass =
           tile.tone === "positive"
-            ? "text-emerald-700"
+            ? "text-emerald-800"
             : tile.tone === "negative"
-              ? "text-rose-700"
+              ? "text-rose-800"
               : tile.tone === "warning"
-                ? "text-amber-700"
-                : "text-slate-800";
+                ? "text-amber-800"
+                : "text-slate-900";
+        // A tile wears the colour of the section it summarises: the cash tiles
+        // are the treasury's green, what we are owed is the receivables' amber,
+        // what we owe is the suppliers' rose. Same meaning, same colour.
+        const theme = SECTION_THEME[TOP_TILE_SECTION[tile.key] ?? "discrepancies"];
+        const Icon = theme.icon;
         return (
           <div
             key={tile.key}
-            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+            className={`rounded-2xl border px-4 py-3 shadow-sm ${theme.border} ${theme.surface}`}
           >
-            <p className="text-[11px] font-medium text-slate-500">{tile.label}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold text-slate-600">{tile.label}</p>
+              <Icon className={`h-4 w-4 ${theme.accent}`} strokeWidth={ICON_STROKE} aria-hidden />
+            </div>
             <p className={`mt-1 text-xl font-bold tabular-nums ${toneClass}`}>{tile.value}</p>
             {tile.hint ? (
-              <p className="mt-1 text-[10px] leading-relaxed text-slate-400">{tile.hint}</p>
+              <p className="mt-1 text-[10px] leading-relaxed text-slate-500">{tile.hint}</p>
             ) : null}
           </div>
         );

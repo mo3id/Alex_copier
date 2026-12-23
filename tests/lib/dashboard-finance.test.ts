@@ -161,29 +161,46 @@ describe("comparison", () => {
 });
 
 describe("alert ordering", () => {
-  it("puts the biggest amount first, whatever its severity", () => {
+  // Order is by consequence, not by size: a hole in the cash outranks a shelf
+  // that has not moved, however much money the shelf holds. Within one risk the
+  // bigger amount wins.
+  it("puts the higher risk first, whatever the amount", () => {
     const sorted = sortAlertsByMoney([
-      { kind: "LOW_STOCK", severity: "MEDIUM" as const, count: 44, href: "/inventory" },
-      { kind: "NEGATIVE_TREASURY", severity: "HIGH" as const, count: 4, amount: 99_216, href: "/treasury" },
-      { kind: "DEAD_STOCK", severity: "MEDIUM" as const, count: 408, amount: 3_958_750, href: "/inventory" },
+      { kind: "LOW_STOCK", severity: "MEDIUM" as const, count: 44, risk: 6, href: "/inventory" },
+      {
+        kind: "NEGATIVE_TREASURY",
+        severity: "HIGH" as const,
+        count: 4,
+        amount: 99_216,
+        risk: 1,
+        href: "/treasury",
+      },
+      {
+        kind: "DEAD_STOCK",
+        severity: "MEDIUM" as const,
+        count: 408,
+        amount: 3_958_750,
+        risk: 7,
+        href: "/inventory",
+      },
     ]);
     expect(sorted.map((alert) => alert.kind)).toEqual([
-      "DEAD_STOCK",
       "NEGATIVE_TREASURY",
       "LOW_STOCK",
+      "DEAD_STOCK",
     ]);
   });
 
-  it("falls back to severity, then count, when no money is attached", () => {
+  it("breaks a tie on amount, then severity, then count", () => {
     const sorted = sortAlertsByMoney([
-      { kind: "CONTRACTS_EXPIRING", severity: "MEDIUM" as const, count: 42, href: "/contracts" },
-      { kind: "CONTRACTS_EXPIRED", severity: "HIGH" as const, count: 126, href: "/contracts" },
-      { kind: "OPEN_REQUESTS", severity: "MEDIUM" as const, count: 60, href: "/service-requests" },
+      { kind: "CONTRACTS_EXPIRING", severity: "MEDIUM" as const, count: 42, risk: 5, href: "/contracts" },
+      { kind: "CONTRACTS_EXPIRED", severity: "HIGH" as const, count: 126, risk: 4, href: "/contracts" },
+      { kind: "OPEN_REQUESTS", severity: "MEDIUM" as const, count: 60, risk: 8, href: "/service-requests" },
     ]);
     expect(sorted.map((alert) => alert.kind)).toEqual([
       "CONTRACTS_EXPIRED",
-      "OPEN_REQUESTS",
       "CONTRACTS_EXPIRING",
+      "OPEN_REQUESTS",
     ]);
   });
 });

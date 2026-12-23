@@ -837,6 +837,121 @@ async function GET__raw(request: Request) {
       ),
     };
 
+    // ── Each company's own box ─────────────────────────────────────────────
+    // The question the owner asks at month end: the company earned, it moved the
+    // cash out to the shared box, and the month's commitments still have to be
+    // paid. Five grouped queries, no loop over companies.
+    const [companyBalances, companyMovements, companyInvestors, companyPayroll, companyExpenses] =
+      await Promise.all([
+        prisma.treasury.groupBy({
+          by: ["companyId"],
+          where: { isActive: true, companyId: companyId ?? { not: null } },
+          _sum: { currentBalance: true },
+        }),
+        prisma.$queryRaw<
+          {
+            companyId: string;
+            incoming: number;
+            outgoing: number;
+            toShared: number;
+            fromShared: number;
+          }[]
+        >`
+          WITH shared_groups AS (
+            SELECT DISTINCT x."transferGroupId" AS "groupId"
+            FROM public."TreasuryTransaction" x
+            JOIN public."Treasury" t ON t.id = x."treasuryId"
+            WHERE x."transferGroupId" IS NOT NULL
+              AND t."companyId" IS NULL
+              AND x.status = 'POSTED'
+              AND x."isDeleted" = false
+          )
+          SELECT x."companyId" AS "companyId",
+                 COALESCE(SUM(CASE WHEN x.direction = 'IN' THEN x.amount ELSE 0 END), 0)::float8 AS "incoming",
+                 COALESCE(SUM(CASE WHEN x.direction = 'OUT' THEN x.amount ELSE 0 END), 0)::float8 AS "outgoing",
+                 COALESCE(SUM(
+                   CASE WHEN x.direction = 'OUT' AND sg."groupId" IS NOT NULL THEN x.amount ELSE 0 END
+                 ), 0)::float8 AS "toShared",
+                 COALESCE(SUM(
+                   CASE WHEN x.direction = 'IN' AND sg."groupId" IS NOT NULL THEN x.amount ELSE 0 END
+                 ), 0)::float8 AS "fromShared"
+          FROM public."TreasuryTransaction" x
+          LEFT JOIN shared_groups sg ON sg."groupId" = x."transferGroupId"
+          WHERE x.status = 'POSTED'
+            AND x."isDeleted" = false
+            AND x."companyId" IS NOT NULL
+            AND x."transactionDate" >= ${period.from}
+            AND x."transactionDate" < ${period.to}
+            AND (${companyId}::text IS NULL OR x."companyId" = ${companyId}::text)
+          GROUP BY 1
+        `,
+        prisma.investor.groupBy({
+          by: ["companyId"],
+          where: { isActive: true, ...companyFilter },
+          _sum: { monthlyProfit: true },
+        }),
+        prisma.payrollRun.groupBy({
+          by: ["companyId"],
+          where: { createdAt: { gte: period.from, lt: period.to }, ...companyFilter },
+          _sum: { totalNet: true },
+        }),
+        prisma.expense.groupBy({
+          by: ["companyId"],
+          where: { date: { gte: period.from, lt: period.to }, ...companyFilter },
+          _sum: { amount: true },
+        }),
+      ]);
+
+    // Named here rather than reusing the helper further down: this block runs
+    // before that declaration, and a name read before it is assigned throws.
+    const companyLabel = (id: string | null) => {
+      if (!id) return null;
+      const match = companies.find((company) => company.id === id);
+      return match?.nameAr || match?.name || null;
+    };
+
+    const movementsByCompany = new Map(companyMovements.map((row) => [row.companyId, row]));
+    const investorsByCompany = new Map(
+      companyInvestors.map((row) => [row.companyId, Number(row._sum.monthlyProfit ?? 0)]),
+    );
+    const payrollByCompany = new Map(
+      companyPayroll.map((row) => [row.companyId, Number(row._sum.totalNet ?? 0)]),
+    );
+    const expensesByCompany = new Map(
+      companyExpenses.map((row) => [row.companyId, Number(row._sum.amount ?? 0)]),
+    );
+
+    const companyTreasury = companyBalances
+      .filter((row): row is { companyId: string; _sum: { currentBalance: number | null } } =>
+        Boolean(row.companyId),
+      )
+      .map((row) => {
+        const movement = movementsByCompany.get(row.companyId);
+        const closing = round2(Number(row._sum.currentBalance ?? 0));
+        const incoming = round2(Number(movement?.incoming ?? 0));
+        const outgoing = round2(Number(movement?.outgoing ?? 0));
+        const toShared = round2(Number(movement?.toShared ?? 0));
+        const fromShared = round2(Number(movement?.fromShared ?? 0));
+        return {
+          companyId: row.companyId,
+          companyName: companyLabel(row.companyId),
+          closing,
+          incoming,
+          outgoing,
+          toShared,
+          fromShared,
+          // Opening is what the closing figure implies from this period's own
+          // movements: the box has no dated snapshot to read instead.
+          opening: round2(closing - incoming + outgoing),
+          commitments: {
+            investorProfit: round2(investorsByCompany.get(row.companyId) ?? 0),
+            payroll: round2(payrollByCompany.get(row.companyId) ?? 0),
+            expenses: round2(expensesByCompany.get(row.companyId) ?? 0),
+          },
+        };
+      })
+      .sort((a, b) => b.closing - a.closing);
+
     // ── Receivables, sales, stock, contracts ────────────────────────────────
     const [receivables, sales, previousSales, stock, activeContracts, expiredContracts, expiring30, expiring60, expiringList, machines, openRequests, negativeStockValue] =
       await Promise.all([
@@ -1034,6 +1149,7 @@ async function GET__raw(request: Request) {
       alerts.push({
         kind: "NEGATIVE_TREASURY",
         severity: "HIGH",
+        risk: 1,
         count: cash.negative.length,
         amount: Math.abs(cash.negativeTotal),
         href: "/treasury",
@@ -1043,6 +1159,7 @@ async function GET__raw(request: Request) {
       alerts.push({
         kind: "NEGATIVE_STOCK",
         severity: "HIGH",
+        risk: 2,
         count: stock.totals.negative,
         amount: Math.abs(Number(negativeStockValue?.[0]?.value ?? 0)),
         href: "/reports/negative-stock",
@@ -1054,6 +1171,7 @@ async function GET__raw(request: Request) {
         alerts.push({
           kind: "OVERDUE_RECEIVABLES",
           severity: "HIGH",
+          risk: 3,
           count: receivables.overdue90Customers,
           amount: over90,
           href: "/customers",
@@ -1064,6 +1182,7 @@ async function GET__raw(request: Request) {
       alerts.push({
         kind: "CONTRACTS_EXPIRED",
         severity: "HIGH",
+        risk: 4,
         count: expiredContracts,
         href: "/contracts?filter=expired",
       });
@@ -1072,6 +1191,7 @@ async function GET__raw(request: Request) {
       alerts.push({
         kind: "CONTRACTS_EXPIRING",
         severity: "MEDIUM",
+        risk: 5,
         count: expiring30,
         href: "/contracts?filter=expiring",
       });
@@ -1080,6 +1200,7 @@ async function GET__raw(request: Request) {
       alerts.push({
         kind: "LOW_STOCK",
         severity: "MEDIUM",
+        risk: 6,
         count: stock.totals.low,
         href: "/inventory?filter=low",
       });
@@ -1088,6 +1209,7 @@ async function GET__raw(request: Request) {
       alerts.push({
         kind: "DEAD_STOCK",
         severity: "MEDIUM",
+        risk: 7,
         count: stock.totals.deadItems,
         amount: stock.totals.deadValue,
         href: "/inventory",
@@ -1097,6 +1219,7 @@ async function GET__raw(request: Request) {
       alerts.push({
         kind: "OPEN_REQUESTS",
         severity: "MEDIUM",
+        risk: 8,
         count: openRequests,
         href: "/service-requests?scope=open",
       });
@@ -1196,6 +1319,85 @@ async function GET__raw(request: Request) {
       },
     };
 
+    // ── Where the cash came from, and what it went on ──────────────────────
+    // One grouped query per direction; the browser gets named buckets, not a
+    // list of voucher types to add up.
+    const [flowRows, supplierAgeing] = await Promise.all([
+      prisma.treasuryTransaction.groupBy({
+        by: ["direction", "partyType"],
+        where: {
+          status: "POSTED",
+          isDeleted: false,
+          voucherType: { not: "TRANSFER" },
+          transactionDate: { gte: period.from, lt: period.to },
+          ...(companyId ? { companyId } : {}),
+        },
+        _sum: { amount: true },
+      }),
+      // What we owe, by the age of the purchase order that created it. The
+      // supplier balance is the order's own figure (total less what was paid);
+      // transport is paid by the company and never sits in the supplier balance.
+      prisma.$queryRaw<{ bucket: string; amount: number; suppliers: number }[]>`
+        WITH open_orders AS (
+          SELECT p."supplierId" AS "supplierId",
+                 (p.total - p."paidAmount")::float8 AS "outstanding",
+                 CASE
+                   WHEN now() - p."orderDate" <= interval '30 days' THEN '0-30'
+                   WHEN now() - p."orderDate" <= interval '60 days' THEN '31-60'
+                   WHEN now() - p."orderDate" <= interval '90 days' THEN '61-90'
+                   ELSE '90+'
+                 END AS "bucket"
+          FROM public."PurchaseOrder" p
+          WHERE p.status NOT IN ('DRAFT', 'CANCELLED')
+            AND (p.total - p."paidAmount") > 0.01
+            AND (${companyId}::text IS NULL OR p."companyId" = ${companyId}::text)
+        )
+        SELECT "bucket" AS "bucket",
+               COALESCE(SUM("outstanding"), 0)::float8 AS "amount",
+               COUNT(DISTINCT "supplierId")::int AS "suppliers"
+        FROM open_orders
+        GROUP BY 1
+      `,
+    ]);
+
+    const flowBucket = (direction: "IN" | "OUT") => {
+      const rows = flowRows
+        .filter((row) => row.direction === direction)
+        .map((row) => ({ key: row.partyType as string, amount: round2(Number(row._sum.amount ?? 0)) }))
+        .filter((row) => row.amount !== 0)
+        .sort((a, b) => b.amount - a.amount);
+      const total = rows.reduce((sum, row) => sum + row.amount, 0);
+      // The share is part of the figure, not a division the browser performs.
+      return rows.map((row) => ({
+        ...row,
+        pct: total > 0 ? round2((row.amount / total) * 100) : 0,
+      }));
+    };
+
+    const flow = { in: flowBucket("IN"), out: flowBucket("OUT") };
+
+    const AGE_ORDER = ["0-30", "31-60", "61-90", "90+"] as const;
+    const ageingTotal = supplierAgeing.reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
+    const payableAgeing = AGE_ORDER.map((key) => {
+      const row = supplierAgeing.find((entry) => entry.bucket === key);
+      const amount = round2(Number(row?.amount ?? 0));
+      return {
+        key,
+        amount,
+        suppliers: Number(row?.suppliers ?? 0),
+        pct: ageingTotal > 0 ? round2((amount / ageingTotal) * 100) : 0,
+      };
+    });
+
+    const vat = {
+      // Output tax the invoices charged. Input tax needs a tax field on the
+      // purchase invoice, which the schema does not have yet: reported as
+      // unknown rather than as zero, because zero would read as "nothing due".
+      output: vatOutput,
+      input: null as number | null,
+      due: vatOutput,
+    };
+
     const payload = {
       role: userRole,
       view: "MANAGEMENT" as const,
@@ -1217,6 +1419,9 @@ async function GET__raw(request: Request) {
       })),
       permissions: show,
       cash: show.cash ? cash : null,
+      companyTreasury: show.cash ? companyTreasury : null,
+      flow: show.cash ? flow : null,
+      vat: show.sales ? vat : null,
       receivables: receivables
         ? { ...receivables, top: withCompanyNames(receivables.top) }
         : null,
@@ -1243,6 +1448,7 @@ async function GET__raw(request: Request) {
             purchases: round2(
               Number(purchaseTotals?._sum.total ?? 0) + Number(purchaseTotals?._sum.shippingCost ?? 0),
             ),
+            ageing: payableAgeing,
             payments: round2(Number(supplierPayments?._sum.amount ?? 0)),
           }
         : null,

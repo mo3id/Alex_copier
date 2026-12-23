@@ -22,8 +22,9 @@ export default function CashSection({
   periodLabel: string;
 }) {
   return (
-    <Card>
+    <Card section="cash">
       <SectionHeader
+        section="cash"
         title={labels.cash.title}
         subtitle={labels.cash.subtitle}
         action={

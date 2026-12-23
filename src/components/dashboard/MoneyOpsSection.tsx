@@ -31,8 +31,9 @@ export default function MoneyOpsSection({
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
       {suppliers ? (
-        <Card>
+        <Card section="suppliers">
           <SectionHeader
+            section="suppliers"
             title={labels.moneyOps.suppliersTitle}
             action={
               <IntentLink href="/suppliers" className="text-xs font-medium text-blue-600 hover:underline">
@@ -58,13 +59,34 @@ export default function MoneyOpsSection({
             <p className="text-[11px] text-slate-400">
               {count(suppliers.count, locale)} {labels.moneyOps.suppliers}
             </p>
+            {suppliers.ageing.some((row) => row.amount > 0) ? (
+              <div className="rounded-xl border border-white/70 bg-white/70 px-3 py-2">
+                <p className="text-[11px] font-semibold text-slate-700">{labels.moneyOps.ageing}</p>
+                <ul className="mt-1 space-y-1">
+                  {suppliers.ageing.map((row) => (
+                    <li key={row.key}>
+                      <div className="flex items-baseline justify-between gap-2 text-[10.5px] text-slate-600">
+                        <span>{labels.moneyOps.ageingBuckets[row.key] ?? row.key}</span>
+                        <span className="font-semibold tabular-nums text-slate-800">
+                          {moneyExact(row.amount, locale)}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-rose-100">
+                        <div className="h-full bg-rose-400" style={{ width: `${row.pct}%` }} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </Card>
       ) : null}
 
       {payroll ? (
-        <Card>
+        <Card section="payroll">
           <SectionHeader
+            section="payroll"
             title={labels.moneyOps.payrollTitle}
             action={
               <IntentLink href="/hr/payroll" className="text-xs font-medium text-blue-600 hover:underline">
@@ -107,8 +129,9 @@ export default function MoneyOpsSection({
       ) : null}
 
       {investors ? (
-        <Card>
+        <Card section="investors">
           <SectionHeader
+            section="investors"
             title={labels.moneyOps.investorsTitle}
             action={
               <IntentLink href="/investors" className="text-xs font-medium text-blue-600 hover:underline">

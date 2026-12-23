@@ -207,6 +207,12 @@ export interface MoneyAlert {
   /** Money at stake, when the alert has a number behind it. */
   amount?: number;
   href: string;
+  /**
+   * What the alert costs if it is ignored, ranked. A hole in the cash beats a
+   * shelf that has not moved: the list is read top-down and stops where the
+   * reader stops, so the order has to be the order of consequence.
+   */
+  risk: number;
 }
 
 /**
@@ -217,6 +223,10 @@ export interface MoneyAlert {
 export function sortAlertsByMoney<T extends MoneyAlert>(alerts: T[]): T[] {
   const severityRank = { HIGH: 0, MEDIUM: 1 } as const;
   return [...alerts].sort((a, b) => {
+    // Risk first: a negative box outranks a dead shelf however much money the
+    // shelf holds, because the first is cash that is not there.
+    const riskDiff = a.risk - b.risk;
+    if (riskDiff !== 0) return riskDiff;
     const amountDiff = Math.abs(b.amount ?? 0) - Math.abs(a.amount ?? 0);
     if (amountDiff !== 0) return amountDiff;
     const severityDiff = severityRank[a.severity] - severityRank[b.severity];

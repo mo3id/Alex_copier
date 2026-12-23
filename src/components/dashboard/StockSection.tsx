@@ -27,8 +27,9 @@ export default function StockSection({
   const deadShare = data.deadPct;
 
   return (
-    <Card>
+    <Card section="stock">
       <SectionHeader
+        section="stock"
         title={labels.stock.title}
         subtitle={labels.stock.subtitle}
         action={

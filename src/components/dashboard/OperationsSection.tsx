@@ -32,8 +32,9 @@ export default function OperationsSection({
   ];
 
   return (
-    <Card>
+    <Card section="contracts">
       <SectionHeader
+        section="contracts"
         title={labels.operations.title}
         subtitle={labels.operations.subtitle}
         action={

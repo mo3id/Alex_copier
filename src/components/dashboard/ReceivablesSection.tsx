@@ -46,8 +46,9 @@ export default function ReceivablesSection({
   const gap = data.invoicesGap;
 
   return (
-    <Card>
+    <Card section="receivables">
       <SectionHeader
+        section="receivables"
         title={labels.receivables.title}
         subtitle={labels.receivables.subtitle}
         action={

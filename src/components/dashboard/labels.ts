@@ -62,6 +62,49 @@ const AR = {
     pending: "تسويات غير معتمدة",
     sharedTotal: "منها في الخزينة المشتركة",
   },
+  companyTreasury: {
+    title: "خزائن الشركات",
+    subtitle: "حركة كل خزينة شركة في الفترة، والالتزامات اللي عليها",
+    company: "الشركة",
+    opening: "رصيد أول الفترة",
+    incoming: "داخل",
+    outgoing: "خارج",
+    toShared: "تحويل للخزينة المشتركة",
+    fromShared: "وارد من المشتركة",
+    closing: "رصيد الإقفال",
+    commitments: "التزامات الشهر",
+    investorProfit: "ربح المستثمر",
+    payroll: "رواتب",
+    expenses: "مصروفات",
+    net: "المتبقي بعد الالتزامات",
+  },
+  flow: {
+    title: "دخل من فين وخرج على إيه",
+    subtitle: "أذون الاستلام والدفع في الفترة، بدون تحويلات بين الخزائن",
+    in: "دخل",
+    out: "خرج",
+    parties: {
+      CUSTOMER: "تحصيل من عملاء",
+      SUPPLIER: "دفع لموردين",
+      EXPENSE: "مصروفات",
+      ENGINEER: "مهندسون",
+      EMPLOYEE: "سلف ورواتب",
+      INVESTOR: "مستثمرون",
+      MAINTENANCE_CONTRACT: "عقود صيانة",
+      RENTAL: "إيجارات",
+      SETTLEMENT: "تسويات",
+      WORKSHOP: "الورشة",
+      OTHER: "أخرى",
+    } as Record<string, string>,
+  },
+  vat: {
+    title: "ضريبة القيمة المضافة",
+    subtitle: "المخرجات من الفواتير الضريبية في الفترة",
+    output: "ضريبة المخرجات",
+    input: "ضريبة المدخلات",
+    due: "المستحق للمصلحة",
+    inputMissing: "ضريبة المدخلات غير متتبعة — فاتورة المشتريات ليس فيها حقل ضريبة بعد",
+  },
   receivables: {
     title: "مديونية العملاء",
     subtitle: "من دفتر العملاء، موزّعة على عمر الفاتورة",
@@ -148,6 +191,13 @@ const AR = {
     payable: "اللي علينا للموردين",
     openingMissing: "أرصدة الموردين الافتتاحية مش محمّلة في الدفاتر، فالرقم من القيود وحدها — راجعه مع كشف المورد.",
     monthlyAccrual: "ربح شهري مستحق",
+    ageing: "أعمار المستحق",
+    ageingBuckets: {
+      "0-30": "0–30 يومًا",
+      "31-60": "31–60 يومًا",
+      "61-90": "61–90 يومًا",
+      "90+": "أكثر من 90",
+    } as Record<string, string>,
     payrollTitle: "الرواتب",
     employees: "موظف",
     netDue: "رواتب مستحقة الصرف",
@@ -182,6 +232,16 @@ const AR = {
       CONTRACTS_EXPIRING: "عقود تنتهي خلال 30 يومًا",
       LOW_STOCK: "مخزون تحت الحد الأدنى",
       DEAD_STOCK: "مخزون راكد بدون بيع 90 يومًا",
+      OPEN_REQUESTS: "طلبات خدمة مفتوحة",
+    } as Record<string, string>,
+    notes: {
+      NEGATIVE_TREASURY: "الصرف تجاوز المتاح في خزينة — راجع الأذون وسوّي الفرق",
+      NEGATIVE_STOCK: "بضاعة اتباعت وهي مش في المخزن — فرق مخزون لازم يتسوى",
+      OVERDUE_RECEIVABLES: "فلوس عند عملاء عدّت ٩٠ يومًا",
+      CONTRACTS_EXPIRED: "عقود انتهت ولسه شغالة — محتاجة تجديد",
+      CONTRACTS_EXPIRING: "عقود تنتهي خلال ٣٠ يومًا",
+      LOW_STOCK: "أصناف تحت الحد الأدنى",
+      DEAD_STOCK: "بضاعة بدون بيع ٩٠ يومًا",
       OPEN_REQUESTS: "طلبات خدمة مفتوحة",
     } as Record<string, string>,
   },
@@ -252,6 +312,49 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     transfers: "Transfers between boxes",
     pending: "Unverified settlements",
     sharedTotal: "of which in the shared box",
+  },
+  companyTreasury: {
+    title: "Company treasuries",
+    subtitle: "Each company's box this period, and what the month still owes",
+    company: "Company",
+    opening: "Opening",
+    incoming: "In",
+    outgoing: "Out",
+    toShared: "To the shared box",
+    fromShared: "From the shared box",
+    closing: "Closing",
+    commitments: "This month",
+    investorProfit: "Investor profit",
+    payroll: "Payroll",
+    expenses: "Expenses",
+    net: "Left after commitments",
+  },
+  flow: {
+    title: "Where the cash came from, and what it went on",
+    subtitle: "Receipts and payments this period, transfers excluded",
+    in: "In",
+    out: "Out",
+    parties: {
+      CUSTOMER: "Collected from customers",
+      SUPPLIER: "Paid to suppliers",
+      EXPENSE: "Expenses",
+      ENGINEER: "Engineers",
+      EMPLOYEE: "Advances and payroll",
+      INVESTOR: "Investors",
+      MAINTENANCE_CONTRACT: "Maintenance contracts",
+      RENTAL: "Rentals",
+      SETTLEMENT: "Settlements",
+      WORKSHOP: "Workshop",
+      OTHER: "Other",
+    } as Record<string, string>,
+  },
+  vat: {
+    title: "VAT",
+    subtitle: "Output tax on the period's tax invoices",
+    output: "Output VAT",
+    input: "Input VAT",
+    due: "Due to the authority",
+    inputMissing: "Input VAT is not tracked — the purchase invoice has no tax field yet",
   },
   receivables: {
     title: "Customer debt",
@@ -339,6 +442,13 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     payable: "We owe suppliers",
     openingMissing: "Supplier opening balances are not in the book, so this figure comes from the entries alone — check it against the supplier statement.",
     monthlyAccrual: "Monthly profit due",
+    ageing: "Payable ageing",
+    ageingBuckets: {
+      "0-30": "0–30 days",
+      "31-60": "31–60 days",
+      "61-90": "61–90 days",
+      "90+": "Over 90",
+    } as Record<string, string>,
     payrollTitle: "Payroll",
     employees: "employees",
     netDue: "Payroll due",
@@ -375,6 +485,16 @@ const EN: { [K in keyof typeof AR]: unknown } = {
       DEAD_STOCK: "Dead stock, no sale in 90 days",
       OPEN_REQUESTS: "Open service requests",
     } as Record<string, string>,
+    notes: {
+      NEGATIVE_TREASURY: "A box paid out more than it held — review the vouchers and settle it",
+      NEGATIVE_STOCK: "Goods sold that were never in stock — a stock difference to correct",
+      OVERDUE_RECEIVABLES: "Customer money older than 90 days",
+      CONTRACTS_EXPIRED: "Contracts that ended and are still running — renew or close",
+      CONTRACTS_EXPIRING: "Contracts ending within 30 days",
+      LOW_STOCK: "Items below their reorder level",
+      DEAD_STOCK: "Goods with no sale in 90 days",
+      OPEN_REQUESTS: "Open service requests",
+    } as Record<string, string>,
   },
   emptyReasons: {
     cash: "No active treasury recorded",
@@ -403,6 +523,13 @@ export type DashboardLabels = {
     | "todayIn" | "todayOut" | "transfers" | "pending" | "sharedTotal",
     string
   >;
+  companyTreasury: Record<
+    | "title" | "subtitle" | "company" | "opening" | "incoming" | "outgoing" | "toShared"
+    | "fromShared" | "closing" | "commitments" | "investorProfit" | "payroll" | "expenses" | "net",
+    string
+  >;
+  flow: { title: string; subtitle: string; in: string; out: string; parties: Record<string, string> };
+  vat: { title: string; subtitle: string; output: string; input: string; due: string; inputMissing: string };
   receivables: {
     title: string; subtitle: string; total: string; customers: string;
     buckets: Record<"0-30" | "31-60" | "61-90" | "90+" | "no_invoice", string>;
@@ -430,10 +557,18 @@ export type DashboardLabels = {
     | "payrollTitle" | "employees" | "netDue" | "pendingRuns" | "latest" | "noRun"
     | "investorsTitle" | "capital" | "distributed" | "pendingDist" | "lastDistribution"
     | "noDistribution" | "trendTitle" | "trendRevenue" | "trendMargin" | "investorOne"
-    | "monthlyAccrual",
+    | "monthlyAccrual" | "ageing",
     string
-  > & { payrollStatus: Record<string, string> };
-  alerts: { title: string; empty: string; kinds: Record<string, string> };
+  > & {
+    ageingBuckets: Record<string, string>;
+    payrollStatus: Record<string, string>;
+  };
+  alerts: {
+    title: string;
+    empty: string;
+    kinds: Record<string, string>;
+    notes: Record<string, string>;
+  };
   emptyReasons: Record<"cash" | "receivables" | "sales" | "stock" | "moneyOps" | "contracts" | "alerts", string>;
   common: { noData: string; from: string; to: string; item: string; details: string };
 };

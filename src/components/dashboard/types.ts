@@ -171,6 +171,13 @@ export interface OperationsBlock {
   }[];
 }
 
+export interface AgeBucketRow {
+  key: string;
+  amount: number;
+  suppliers: number;
+  pct: number;
+}
+
 export interface SuppliersBlock {
   count: number;
   /** Whether the opening supplier balances are posted in the book. */
@@ -178,6 +185,7 @@ export interface SuppliersBlock {
   payable: number;
   purchases: number;
   payments: number;
+  ageing: AgeBucketRow[];
 }
 
 export interface PayrollBlock {
@@ -195,6 +203,19 @@ export interface InvestorsBlock {
   distributed: number;
   pending: number;
   lastDistributionAt: string | null;
+}
+
+/** Where the cash came from, and what it went on, by party. */
+export interface FlowBlock {
+  in: { key: string; amount: number; pct: number }[];
+  out: { key: string; amount: number; pct: number }[];
+}
+
+export interface VatBlock {
+  output: number;
+  /** null while purchase invoices carry no tax field. */
+  input: number | null;
+  due: number;
 }
 
 export interface TrendPoint {
@@ -246,6 +267,19 @@ export interface TopBlock {
   };
 }
 
+/** One company's own box: what moved, and what the month still has to pay. */
+export interface CompanyTreasuryRow {
+  companyId: string;
+  companyName: string | null;
+  opening: number;
+  incoming: number;
+  outgoing: number;
+  toShared: number;
+  fromShared: number;
+  closing: number;
+  commitments: { investorProfit: number; payroll: number; expenses: number };
+}
+
 export interface ManagementDashboard {
   role: string;
   view: "MANAGEMENT";
@@ -263,6 +297,9 @@ export interface ManagementDashboard {
   companies: CompanyOption[];
   permissions: DashboardPermissions;
   cash: CashBlock | null;
+  companyTreasury: CompanyTreasuryRow[] | null;
+  flow: FlowBlock | null;
+  vat: VatBlock | null;
   receivables: ReceivablesBlock | null;
   sales: SalesBlock | null;
   stock: StockBlock | null;

@@ -21,8 +21,8 @@ export default function AlertsSection({
   locale: string | undefined;
 }) {
   return (
-    <Card>
-      <SectionHeader title={labels.alerts.title} />
+    <Card section="alerts">
+      <SectionHeader section="alerts" title={labels.alerts.title} />
       {alerts.length === 0 ? (
         <p className="text-sm text-slate-400">{labels.alerts.empty}</p>
       ) : (
@@ -39,8 +39,15 @@ export default function AlertsSection({
                       : "border-amber-200 bg-amber-50 text-amber-800"
                   }`}
                 >
-                  <span className="font-medium">
-                    {labels.alerts.kinds[alert.kind] ?? alert.kind} ({count(alert.count, locale)})
+                  <span>
+                    <span className="font-medium">
+                      {labels.alerts.kinds[alert.kind] ?? alert.kind} ({count(alert.count, locale)})
+                    </span>
+                    {labels.alerts.notes[alert.kind] ? (
+                      <span className="mt-0.5 block text-[10.5px] font-normal opacity-80">
+                        {labels.alerts.notes[alert.kind]}
+                      </span>
+                    ) : null}
                   </span>
                   {typeof alert.amount === "number" && alert.amount > 0 ? (
                     <span className="font-bold tabular-nums">{moneyExact(alert.amount, locale)}</span>

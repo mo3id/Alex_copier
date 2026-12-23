@@ -2,7 +2,7 @@
 
 import IntentLink from "@/components/IntentLink";
 import type { DashboardLabels } from "./labels";
-import type { SalesBlock, TrendPoint } from "./types";
+import type { SalesBlock, TrendPoint, VatBlock } from "./types";
 import { Card, SectionHeader, Stat, count, money, moneyExact, percent, signedPercent } from "./ui";
 
 /**
@@ -17,6 +17,7 @@ export default function SalesSection({
   periodLabel,
   showCompanyTable,
   trend,
+  vat,
 }: {
   data: SalesBlock;
   labels: DashboardLabels;
@@ -24,6 +25,7 @@ export default function SalesSection({
   periodLabel: string;
   showCompanyTable: boolean;
   trend: TrendPoint[];
+  vat?: VatBlock | null;
 }) {
   const previousLabel = data.previousIsMonth ? labels.sales.previousMonth : labels.sales.previousPeriod;
   // "1 invoices" / "١ فواتير" read as a bug: one invoice takes the singular.
@@ -33,8 +35,9 @@ export default function SalesSection({
   const marginChange = signedPercent(data.marginChangePct, locale);
 
   return (
-    <Card>
+    <Card section="sales">
       <SectionHeader
+        section="sales"
         title={labels.sales.title}
         subtitle={labels.sales.subtitle}
         action={
@@ -154,6 +157,29 @@ export default function SalesSection({
               <span className="inline-block h-2 w-2 rounded-sm bg-emerald-500/70" /> {labels.moneyOps.trendMargin}
             </span>
           </p>
+        </div>
+      ) : null}
+
+      {vat ? (
+        <div className="mt-3 rounded-xl border border-sky-100 bg-white/70 px-3 py-2">
+          <p className="text-[11px] font-semibold text-slate-700">{labels.vat.title}</p>
+          <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-slate-600">
+            <span>
+              {labels.vat.output}:{" "}
+              <span className="font-semibold tabular-nums text-slate-800">{moneyExact(vat.output, locale)}</span>
+            </span>
+            <span>
+              {labels.vat.input}:{" "}
+              <span className="font-semibold text-amber-700">{labels.common.noData}</span>
+            </span>
+            <span>
+              {labels.vat.due}:{" "}
+              <span className="font-semibold tabular-nums text-slate-800">{moneyExact(vat.due, locale)}</span>
+            </span>
+          </div>
+          {vat.input === null ? (
+            <p className="mt-1 text-[10px] leading-relaxed text-slate-400">{labels.vat.inputMissing}</p>
+          ) : null}
         </div>
       ) : null}
 

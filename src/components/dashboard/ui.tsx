@@ -2,18 +2,27 @@
 
 import type { ReactNode } from "react";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { ICON_STROKE, SECTION_THEME, type SectionKey } from "@/components/design/sections";
 
 /** Shared shells and formatters for the dashboard sections. */
 
 export function Card({
   children,
   className = "",
+  section,
 }: {
   children: ReactNode;
   className?: string;
+  /** Which section this card belongs to: its colour and icon come from there. */
+  section?: SectionKey;
 }) {
+  const theme = section ? SECTION_THEME[section] : null;
   return (
-    <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+    <section
+      className={`rounded-2xl border p-5 shadow-sm ${
+        theme ? `${theme.border} ${theme.surface}` : "border-slate-200 bg-white"
+      } ${className}`}
+    >
       {children}
     </section>
   );
@@ -26,11 +35,26 @@ export function Card({
  * the section and says why there is nothing: the reason is what tells the reader
  * whether to wait for data or go looking for it.
  */
-export function EmptyCard({ title, reason }: { title: string; reason: string }) {
+export function EmptyCard({
+  title,
+  reason,
+  section,
+}: {
+  title: string;
+  reason: string;
+  section?: SectionKey;
+}) {
+  const theme = section ? SECTION_THEME[section] : null;
+  const Icon = theme?.icon;
   return (
-    <section className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-dashed border-slate-200 bg-white/60 px-4 py-2.5">
-      <span className="text-xs font-semibold text-slate-600">{title}</span>
-      <span className="text-[11px] text-slate-400">— {reason}</span>
+    <section
+      className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-dashed px-4 py-2.5 ${
+        theme ? `${theme.border} ${theme.surface}` : "border-slate-200 bg-white/60"
+      }`}
+    >
+      {Icon ? <Icon className={`h-4 w-4 ${theme?.accent}`} strokeWidth={ICON_STROKE} aria-hidden /> : null}
+      <span className="text-xs font-semibold text-slate-700">{title}</span>
+      <span className="text-[11px] text-slate-500">— {reason}</span>
     </section>
   );
 }
@@ -39,16 +63,31 @@ export function SectionHeader({
   title,
   subtitle,
   action,
+  section,
 }: {
   title: string;
   subtitle?: string;
   action?: ReactNode;
+  section?: SectionKey;
 }) {
+  const theme = section ? SECTION_THEME[section] : null;
+  const Icon = theme?.icon;
   return (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <h2 className="text-base font-semibold text-slate-800">{title}</h2>
-        {subtitle ? <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p> : null}
+      <div className="flex items-start gap-2.5">
+        {Icon ? (
+          <span
+            className={`mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+              theme?.chip ?? "bg-slate-100 text-slate-700"
+            }`}
+          >
+            <Icon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+          </span>
+        ) : null}
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          {subtitle ? <p className="mt-0.5 text-xs text-slate-600">{subtitle}</p> : null}
+        </div>
       </div>
       {action}
     </div>

@@ -29,6 +29,8 @@ import type {
   PeriodKey,
 } from "@/components/dashboard/types";
 import { EmptyCard, count } from "@/components/dashboard/ui";
+import CompanyTreasuriesSection from "@/components/dashboard/CompanyTreasuriesSection";
+import FlowSection from "@/components/dashboard/FlowSection";
 
 const PRIORITY_LABELS = (t: TFn): Record<string, string> => ({
   NORMAL: t("ui.normal"),
@@ -351,6 +353,20 @@ export default function Dashboard() {
       (management.stock.totalValue === 0 &&
         management.stock.items === 0 &&
         management.stock.machinesItems === 0),
+    companyTreasury:
+      !management.companyTreasury ||
+      management.companyTreasury.every(
+        (row) =>
+          row.closing === 0 &&
+          row.incoming === 0 &&
+          row.outgoing === 0 &&
+          row.commitments.investorProfit === 0 &&
+          row.commitments.payroll === 0 &&
+          row.commitments.expenses === 0,
+      ),
+    flow:
+      !management.flow ||
+      (management.flow.in.length === 0 && management.flow.out.length === 0),
     moneyOps:
       (!management.suppliers || management.suppliers.count === 0) &&
       (!management.payroll || management.payroll.employees === 0) &&
@@ -384,7 +400,7 @@ export default function Dashboard() {
         {management.cash ? (
           isEmpty.cash ? (
             <div className="xl:col-span-2">
-              <EmptyCard title={labels.cash.title} reason={labels.emptyReasons.cash} />
+              <EmptyCard title={labels.cash.title} reason={labels.emptyReasons.cash} section="cash" />
             </div>
           ) : (
             <div className="xl:col-span-2">
@@ -393,10 +409,38 @@ export default function Dashboard() {
           )
         ) : null}
 
+        {management.companyTreasury ? (
+          isEmpty.companyTreasury ? (
+            <div className="xl:col-span-2">
+              <EmptyCard title={labels.companyTreasury.title} reason={labels.emptyReasons.cash} />
+            </div>
+          ) : (
+            <div className="xl:col-span-2">
+              <CompanyTreasuriesSection
+                rows={management.companyTreasury}
+                labels={labels}
+                locale={locale}
+              />
+            </div>
+          )
+        ) : null}
+
+        {management.flow ? (
+          isEmpty.flow ? (
+            <div className="xl:col-span-2">
+              <EmptyCard title={labels.flow.title} reason={labels.emptyReasons.cash} section="cash" />
+            </div>
+          ) : (
+            <div className="xl:col-span-2">
+              <FlowSection data={management.flow} labels={labels} locale={locale} />
+            </div>
+          )
+        ) : null}
+
         {management.receivables ? (
           isEmpty.receivables ? (
             <div className="xl:col-span-2">
-              <EmptyCard title={labels.receivables.title} reason={labels.emptyReasons.receivables} />
+              <EmptyCard title={labels.receivables.title} reason={labels.emptyReasons.receivables} section="receivables" />
             </div>
           ) : (
             <div className="xl:col-span-2">
@@ -421,13 +465,14 @@ export default function Dashboard() {
               periodLabel={periodLabel}
               showCompanyTable={showCompanyColumn || permissions.companies === true}
               trend={management.trend ?? []}
+              vat={management.vat}
             />
           )
         ) : null}
 
         {management.stock ? (
           isEmpty.stock ? (
-            <EmptyCard title={labels.stock.title} reason={labels.emptyReasons.stock} />
+            <EmptyCard title={labels.stock.title} reason={labels.emptyReasons.stock} section="stock" />
           ) : (
             <StockSection
               data={management.stock}
