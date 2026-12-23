@@ -1334,7 +1334,9 @@
     "estimatedMarginRate": "Estimated margin rate",
     "valueNotRecorded": "Value not recorded",
     "unrecordedContracts": "Contracts with no value",
-    "estimatedMarginNote": "The margin here is a fixed rate per contract type (22% maintenance, 28% maintenance and parts, 25% maintenance and printing, 18% rental, 30% visit, 10% archive), not a profit computed from actual cost. Use it to compare contracts, not as a result. A real profitability report needs each contract's value and actual cost."
+    "estimatedMarginNote": "The margin here is a fixed rate per contract type (22% maintenance, 28% maintenance and parts, 25% maintenance and printing, 18% rental, 30% visit, 10% archive), not a profit computed from actual cost. Use it to compare contracts, not as a result. A real profitability report needs each contract's value and actual cost.",
+    "stockWithoutValue": "Stock without book value",
+    "stockWithoutValueSubtitle": "Quantities on the shelf with no entry behind them"
   },
   "users": {
     "title": "Users"

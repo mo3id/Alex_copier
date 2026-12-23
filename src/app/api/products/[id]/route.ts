@@ -11,6 +11,7 @@ import {
 import { archivedBecauseUsedMessage, productUsage } from "@/lib/record-usage";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canViewCompanyReport } from "@/lib/company-scope";
+import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accounting/journal";
 
 const PRODUCT_TYPES = ["MACHINE", "SPARE_PART"];
 const PRICE_FIELDS = ["purchasePrice", "wholesalePrice", "retailPrice"] as const;
@@ -59,6 +60,15 @@ function extractPricingTiers(body: Record<string, unknown>): Record<string, numb
     tiers[key] = numeric;
   }
   return tiers;
+}
+
+/** A quantity change the books cannot carry without a value behind it. */
+class StockAdjustmentError extends Error {
+  code: string;
+  constructor(message: string, code: string) {
+    super(message);
+    this.code = code;
+  }
 }
 
 async function PUT__raw(
@@ -189,21 +199,69 @@ async function PUT__raw(
             },
           }));
 
+        const existingRow = await tx.warehouseInventory.findUnique({
+          where: { warehouseId_productId: { warehouseId: targetWarehouse.id, productId: updated.id } },
+          select: { quantity: true },
+        });
+        const currentQuantity = Number(existingRow?.quantity ?? 0);
+        // The screen types a balance, the ledger moves a difference: writing
+        // the whole new quantity as a movement double-counted the stock, and
+        // moving the shelf without an entry is stock with no book value (ت22).
+        const delta = quantityValue - currentQuantity;
+        if (delta !== 0) {
+          const unitCost = Number(updated.purchasePrice ?? 0);
+          const value = Math.round(Math.abs(delta) * unitCost * 100) / 100;
+          if (unitCost <= 0 || value <= 0) {
+            throw new StockAdjustmentError(
+              "الكمية بتتغير على الرف وفي الدفاتر مع بعض، والصنف ده مالوش سعر تكلفة. اكتب سعر الشراء الأول عشان الفرق يتقيّم ويتسجل، أو سجّل الحركة من شاشة المخزون.",
+              "STOCK_WITHOUT_VALUE",
+            );
+          }
+          if (body.confirmStockAdjustment !== true) {
+            throw new StockAdjustmentError(
+              `تعديل الكمية من ${currentQuantity} لـ ${quantityValue} معناه تسوية مخزون بقيمة ${value.toLocaleString("en-US")} ج.م. `
+              + `(${delta > 0 ? "زيادة" : "نقص"} ${Math.abs(delta)} × ${unitCost}). `
+              + `هتترحّل على حساب المخزون مقابل حساب تكلفة المبيعات كفرق جرد. لازم تأكيد قبل الحفظ.`,
+              "STOCK_ADJUSTMENT_CONFIRMATION_REQUIRED",
+            );
+          }
+          const inventoryId = await resolveAccountId(tx, updated.companyId, "INVENTORY");
+          const cogsId = await resolveAccountId(tx, updated.companyId, "COGS");
+          await postJournalEntry(tx, {
+            companyId: updated.companyId,
+            date: new Date(),
+            description: `تسوية مخزون صنف: ${updated.name} — ${delta > 0 ? "زيادة" : "نقص"} ${Math.abs(delta)} × ${unitCost}`,
+            referenceType: "STOCK_ADJUSTMENT",
+            referenceId: updated.id,
+            lines: delta > 0
+              ? [
+                  { accountId: inventoryId, debit: value, credit: 0 },
+                  { accountId: cogsId, debit: 0, credit: value },
+                ]
+              : [
+                  { accountId: cogsId, debit: value, credit: 0 },
+                  { accountId: inventoryId, debit: 0, credit: value },
+                ],
+          });
+        }
+
         await tx.warehouseInventory.upsert({
           where: { warehouseId_productId: { warehouseId: targetWarehouse.id, productId: updated.id } },
           update: { quantity: quantityValue },
           create: { warehouseId: targetWarehouse.id, productId: updated.id, quantity: quantityValue },
         });
 
-        await tx.stockMovement.create({
-          data: {
-            warehouseId: targetWarehouse.id,
-            productId: updated.id,
-            quantity: quantityValue,
-            movementType: "ADJUSTMENT",
-            notes: "تحديث الكمية من صفحة المنتجات",
-          },
-        });
+        if (delta !== 0) {
+          await tx.stockMovement.create({
+            data: {
+              warehouseId: targetWarehouse.id,
+              productId: updated.id,
+              quantity: Math.abs(delta),
+              movementType: delta > 0 ? "ADJUSTMENT_IN" : "ADJUSTMENT",
+              notes: `تسوية كمية من صفحة المنتجات — ${currentQuantity} ← ${quantityValue}`,
+            },
+          });
+        }
       }
 
       return updated;
@@ -213,6 +271,12 @@ async function PUT__raw(
   } catch (error) {
     if (error instanceof Error && error.message === "INVALID_QUANTITY") {
       return NextResponse.json({ error: "الكمية يجب أن تكون عددًا صحيحًا غير سالب", code: "INVALID_QUANTITY" }, { status: 400 });
+    }
+    if (error instanceof StockAdjustmentError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: 409 });
+    }
+    if (error instanceof AccountingError) {
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     console.error("[products] PUT failed:", error);
     return NextResponse.json({ error: "تعذر التعديل. لم يتم حفظ أي تغييرات.", code: "UPDATE_FAILED" }, { status: 500 });

@@ -155,7 +155,7 @@ async function GET__raw(request: Request) {
         // internal reference is only a fallback for a row that has no number.
         referenceNumber: order.invoiceNumber || displayOrderReference(order.id, "SO"),
         date: order.orderDate?.toISOString() || order.createdAt.toISOString(),
-        companyName: order.company?.name || "الشركة",
+        companyName: order.company?.nameAr || order.company?.name || "الشركة",
         companyAddress: order.company?.address || undefined,
         companyPhone: order.company?.phone || undefined,
         companyTaxNumber: order.company?.taxNumber || undefined,
@@ -240,7 +240,7 @@ async function GET__raw(request: Request) {
         id: order.id,
         referenceNumber: order.orderNumber || order.invoiceNumber || displayOrderReference(order.id, "PO"),
         date: order.orderDate?.toISOString() || order.createdAt.toISOString(),
-        companyName: order.company?.name || "الشركة",
+        companyName: order.company?.nameAr || order.company?.name || "الشركة",
         companyAddress: order.company?.address || undefined,
         companyPhone: order.company?.phone || undefined,
         companyTaxNumber: order.company?.taxNumber || undefined,
@@ -269,6 +269,7 @@ async function GET__raw(request: Request) {
         where,
         include: {
           customer: true,
+          company: true,
           machines: { include: { machine: true } },
           _count: { select: { visits: true } },
         },
@@ -304,7 +305,12 @@ async function GET__raw(request: Request) {
         id: contract.id,
         referenceNumber: contract.contractNumber,
         date: contract.startDate.toISOString(),
-        companyName: "اليكس كوبير",
+        // The paper carries the company that owns the contract, never a name
+        // typed into the template: the client's own letterhead is the point.
+        companyName: contract.company?.nameAr || contract.company?.name || "",
+        companyAddress: contract.company?.address || undefined,
+        companyPhone: contract.company?.phone || undefined,
+        companyTaxNumber: contract.company?.taxNumber || undefined,
         counterpartyName: contract.customer?.name || "عميل",
         counterpartyAddress: contract.customer?.address || undefined,
         counterpartyPhone: contract.customer?.phone || undefined,
@@ -352,7 +358,7 @@ async function GET__raw(request: Request) {
         id: ret.id,
         referenceNumber: ret.returnNumber?.trim() || `RET-${ret.id.slice(-8).toUpperCase()}`,
         date: ret.createdAt.toISOString(),
-        companyName: ret.company?.name || "الشركة",
+        companyName: ret.company?.nameAr || ret.company?.name || "الشركة",
         companyAddress: ret.company?.address || undefined,
         companyPhone: ret.company?.phone || undefined,
         companyTaxNumber: ret.company?.taxNumber || undefined,

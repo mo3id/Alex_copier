@@ -621,3 +621,122 @@ export async function loadNegativeStock(companyId?: string | null): Promise<Nega
     };
   });
 }
+
+export interface StockWithoutValueRow {
+  id: string;
+  productId: string;
+  productName: string;
+  sku: string | null;
+  warehouseId: string;
+  warehouseName: string;
+  companyId: string;
+  companyName: string;
+  quantity: number;
+  unitCost: number;
+  /** quantity × unitCost: what the shelf claims it is worth. */
+  value: number;
+  /** Why the row is on the list. */
+  reason: "no-cost" | "no-entry" | "no-movement";
+}
+
+/**
+ * Stock that sits in a warehouse with nothing on the books behind it (ت22).
+ *
+ * The rule is one line: every unit on a shelf has a value in the ledger. Three
+ * things break it, and the report names which one it found:
+ *
+ *  - `no-cost`     the item has no cost price at all, so quantity × cost is 0;
+ *  - `no-entry`    the item arrived through a movement that no journal entry
+ *                  covers (an opening quantity or a purchase that never posted);
+ *  - `no-movement` the shelf says there are units and no movement explains them.
+ *
+ * Nothing here writes to the ledger. A company that is waiting for its opening
+ * data is exactly the company this report is for, and posting on its behalf
+ * would be the corruption the guard exists to prevent.
+ */
+export async function loadStockWithoutValue(companyId?: string | null): Promise<StockWithoutValueRow[]> {
+  const stock = await prisma.warehouseInventory.findMany({
+    where: { quantity: { gt: 0 }, ...(companyId ? { warehouse: { companyId } } : {}) },
+    select: {
+      id: true,
+      productId: true,
+      warehouseId: true,
+      quantity: true,
+      product: { select: { name: true, sku: true, purchasePrice: true } },
+      warehouse: { select: { name: true, company: { select: { id: true, name: true, nameAr: true } } } },
+    },
+  });
+  if (stock.length === 0) return [];
+
+  const productIds = [...new Set(stock.map((row) => row.productId))];
+  const [movements, productOpeningEntries, openingLines, purchaseEntries] = await Promise.all([
+    prisma.stockMovement.findMany({
+      where: { productId: { in: productIds }, movementType: { in: ["OPENING_IN", "PURCHASE_IN", "INTER_COMPANY_IN", "ADJUSTMENT_IN", "ADJUSTMENT", "SALE_RETURN_IN", "ENGINEER_RETURN"] } },
+      select: { productId: true, movementType: true, purchaseOrderId: true, referenceId: true },
+    }),
+    prisma.journalEntry.findMany({
+      where: { referenceType: "PRODUCT_OPENING_STOCK", referenceId: { in: productIds } },
+      select: { referenceId: true },
+    }),
+    prisma.openingBalanceLine.findMany({
+      where: { kind: "STOCK", refId: { in: productIds } },
+      select: { refId: true },
+    }),
+    prisma.journalEntry.findMany({
+      where: { referenceType: "PurchaseOrder" },
+      select: { referenceId: true },
+    }),
+  ]);
+
+  const coveredByOpeningEntry = new Set([
+    ...productOpeningEntries.map((entry) => entry.referenceId ?? ""),
+    ...openingLines.map((line) => line.refId),
+  ]);
+  const coveredPurchases = new Set(purchaseEntries.map((entry) => entry.referenceId ?? ""));
+
+  const movementsByProduct = new Map<string, typeof movements>();
+  for (const movement of movements) {
+    const list = movementsByProduct.get(movement.productId) ?? [];
+    list.push(movement);
+    movementsByProduct.set(movement.productId, list);
+  }
+
+  const rows: StockWithoutValueRow[] = [];
+  for (const row of stock) {
+    const unitCost = Number(row.product?.purchasePrice ?? 0);
+    const inbound = movementsByProduct.get(row.productId) ?? [];
+    let reason: StockWithoutValueRow["reason"] | null = null;
+    if (unitCost <= 0) {
+      reason = "no-cost";
+    } else if (inbound.length === 0) {
+      reason = "no-movement";
+    } else {
+      const uncovered = inbound.some((movement) => {
+        if (movement.movementType === "PURCHASE_IN") {
+          return !coveredPurchases.has(movement.purchaseOrderId ?? movement.referenceId ?? "");
+        }
+        if (movement.movementType === "OPENING_IN") {
+          return !coveredByOpeningEntry.has(row.productId);
+        }
+        return false;
+      });
+      if (uncovered) reason = "no-entry";
+    }
+    if (!reason) continue;
+    rows.push({
+      id: row.id,
+      productId: row.productId,
+      productName: row.product?.name ?? row.productId,
+      sku: row.product?.sku ?? null,
+      warehouseId: row.warehouseId,
+      warehouseName: row.warehouse?.name ?? row.warehouseId,
+      companyId: row.warehouse?.company.id ?? "",
+      companyName: row.warehouse?.company.nameAr || row.warehouse?.company.name || "—",
+      quantity: Number(row.quantity),
+      unitCost,
+      value: Math.round(Number(row.quantity) * unitCost * 100) / 100,
+      reason,
+    });
+  }
+  return rows.sort((a, b) => b.value - a.value);
+}

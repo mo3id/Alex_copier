@@ -189,6 +189,12 @@ function parseNumberValue(value: string): number | null {
 export interface ValidateOptions {
   existingKeys?: Set<string>;
   passthroughKeys?: string[];
+  /**
+   * Keep `__row` on the returned row. The customer importer has to match a
+   * validated row back to the company cell and to the conflict the preview
+   * showed, and the row number is the only thing that survives validation.
+   */
+  keepRow?: boolean;
 }
 
 export interface ValidateResult {
@@ -336,7 +342,7 @@ export function validateRecords(
       seenInFile.add(dupKey);
     }
 
-    delete data.__row;
+    if (!options.keepRow) delete data.__row;
     valid.push(data);
   }
 

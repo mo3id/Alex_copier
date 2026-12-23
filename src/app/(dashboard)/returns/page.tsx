@@ -927,6 +927,25 @@ export default function ReturnsPage() {
             </p>
           )}
 
+          {/* ت21 — the return is valued at the order line's price, so the
+              variance account only moves when the cost actually received into
+              inventory differs from that price. The screen used to leave that
+              for the accountant to work out from the journal. */}
+          {form.type === "PURCHASE_RETURN" && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">
+              <p className="font-semibold text-slate-800">إزاي مردود الشراء بيتقيّم في القيود</p>
+              <p>
+                قيمة المرتجع بتتسجل بسعر بند أمر الشراء نفسه (السعر اللي اشتريت بيه)، مش بسعر تاني بتكتبه هنا.
+                المخزون بيتخصم بالتكلفة اللي دخلت بيه فعلاً.
+              </p>
+              <p>
+                الفرق بين الاتنين بيتسجل على حساب «5003 فروق أسعار المشتريات»:
+                لو رجّعت بسعر أعلى من التكلفة اللي دخلت المخزون الحساب بيتقفل دائن، ولو أقل بيتقفل مدين.
+                ولو السعرين زي بعض — وهو الحالة العادية — الحساب مابيتحركش خالص، وده صح مش خطأ.
+              </p>
+            </div>
+          )}
+
           {selectedInvoice ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">

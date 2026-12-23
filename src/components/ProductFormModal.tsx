@@ -148,8 +148,39 @@ export default function ProductFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setError("");
+
+    // An opening quantity posts an opening entry (stock against 3900), so the
+    // person saving it sees the figures and says yes before anything is
+    // written. Without the confirmation the screen used to post it silently.
+    const isEdit = Boolean(editingProduct?.id);
+    const openingQuantity = form.quantity === "" ? 0 : Number(form.quantity);
+    const openingCost = form.purchasePrice === "" ? 0 : Number(form.purchasePrice);
+    let confirmOpeningStock = false;
+    if (!isEdit && openingQuantity > 0 && openingCost > 0) {
+      const value = Math.round(openingQuantity * openingCost * 100) / 100;
+      const approved = window.confirm(
+        `الصنف هيتسجل بكمية ابتدائية ${openingQuantity} × ${openingCost} = ${value.toLocaleString("en-US")} ج.م.\n`
+        + "وهتترحّل كرصيد افتتاحي: مدين حساب المخزون ودائن «3900 أرصدة افتتاحية».\n"
+        + "تحب نكمل؟",
+      );
+      if (!approved) return;
+      confirmOpeningStock = true;
+    }
+
+    // Editing the balance on an existing item is a stock adjustment: the shelf
+    // and the ledger move together, and the difference is a stock-take entry.
+    let confirmStockAdjustment = false;
+    if (isEdit && openingQuantity > 0 && openingCost > 0) {
+      const approved = window.confirm(
+        "تعديل الكمية بيسجل تسوية مخزون: الفرق بيتحسب بسعر الشراء وبيترحّل على حساب المخزون مقابل تكلفة المبيعات (فرق جرد).\n"
+        + "تحب نكمل؟",
+      );
+      if (!approved) return;
+      confirmStockAdjustment = true;
+    }
+
+    setSaving(true);
     try {
       const payload = {
         name: form.name.trim(),
@@ -160,6 +191,8 @@ export default function ProductFormModal({
         description: form.description.trim() || undefined,
         purchasePrice: form.purchasePrice === "" ? null : Number(form.purchasePrice),
         quantity: form.quantity === "" ? undefined : Number(form.quantity),
+        ...(confirmOpeningStock ? { confirmOpeningStock: true } : {}),
+        ...(confirmStockAdjustment ? { confirmStockAdjustment: true } : {}),
         pricingTiers: Object.fromEntries(
           PRICE_TIER_OPTIONS(t).map(({ key }) => [
             key,
@@ -168,7 +201,6 @@ export default function ProductFormModal({
         ),
       };
 
-      const isEdit = Boolean(editingProduct?.id);
       const url = isEdit ? `/api/products/${editingProduct!.id}` : "/api/products";
       const res = await fetch(url, {
         method: isEdit ? "PUT" : "POST",

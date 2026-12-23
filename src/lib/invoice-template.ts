@@ -422,6 +422,20 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
     .map((f) => `<div class="m"><span>${esc(f.label)}</span><b>${esc(f.value)}</b></div>`)
     .join("");
 
+  // A thermal roll has no fixed page: `size:80mm auto` is not valid CSS, so
+  // Chrome fell back to A4 and the receipt printed on a sheet of paper with
+  // three quarters of it blank. The roll is cut at the length the receipt
+  // actually needs, estimated from the rows it carries and rounded up to 5mm.
+  const receiptHeight = (() => {
+    let height = 58; // header, invoice meta and footer
+    height += data.items.length * 9; // two lines per item on a narrow roll
+    if (showPay) height += 18;
+    if (showDebt) height += 14;
+    if (data.notes) height += 10;
+    height += (data.extraFields?.length ?? 0) * 4;
+    return Math.max(80, Math.ceil(height / 5) * 5);
+  })();
+
   return `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
 <head>
@@ -432,7 +446,7 @@ export function generateReceiptHtml(data: InvoiceData, width: ReceiptWidth = 80)
   @font-face { font-family:'Cairo Print'; src:url('/fonts/cairo-arabic.woff2') format('woff2'); font-weight:400 700; font-display:block; unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFC,U+200C-200E,U+2010-2011; }
   @font-face { font-family:'Cairo Print'; src:url('/fonts/cairo-latin.woff2') format('woff2'); font-weight:400 700; font-display:block; unicode-range:U+0000-00FF,U+2000-206F,U+20AC; }
   * { margin:0; padding:0; box-sizing:border-box; }
-  @page { size:${mm}mm auto; margin:2mm; }
+  @page { size:${mm}mm ${receiptHeight}mm; margin:2mm; }
   body { font-family:'Cairo Print','Cairo',sans-serif; font-size:11px; color:#000; background:#e5e7eb; display:flex; justify-content:center; }
   .rc { width:${mm}mm; max-width:100%; background:#fff; padding:2mm 2.5mm 3mm; }
   .ch { text-align:center; padding-bottom:2mm; }

@@ -38,6 +38,7 @@ const REPORTS = [
   { href: "/reports/investors", labelKey: "reports.investorDistribution", descKey: "reports.distributionHistory", icon: "📊" },
   { href: "/reports/spare-parts", labelKey: "reports.sparePartsMatrix", descKey: "reports.compatibilityMatrix", icon: "🔧" },
   { href: "/reports/negative-stock", labelKey: "reports.negativeStockReport", descKey: "reports.negativeStockSubtitle", icon: "📉" },
+  { href: "/reports/stock-without-value", labelKey: "reports.stockWithoutValue", descKey: "reports.stockWithoutValueSubtitle", icon: "🧾" },
   { href: "/reports/company-monthly", labelKey: "reports.companyMonthly", descKey: "reports.companyMonthlySubtitle", icon: "🗓️" },
 ] as const;
 

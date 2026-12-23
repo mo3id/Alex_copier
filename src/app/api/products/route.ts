@@ -157,6 +157,54 @@ async function POST__raw(request: Request) {
       return numeric;
     })();
 
+    // An opening quantity is an opening entry, not a quiet side effect: the
+    // screen asks first, and it never runs after the company has closed its
+    // opening position — a second credit on 3900 would rewrite the opening
+    // equity the accountant already approved.
+    let openingStockValue = 0;
+    if (quantityValue !== null && quantityValue > 0) {
+      const unitCost = Number(prices.values.purchasePrice ?? 0);
+      openingStockValue = Math.round(unitCost * quantityValue * 100) / 100;
+      if (openingStockValue <= 0) {
+        return NextResponse.json(
+          {
+            error: "الكمية الابتدائية محتاجة سعر شراء أكبر من صفر عشان تترحّل بقيمتها على حساب المخزون. اكتب سعر الشراء، أو سجّل الكمية من شاشة الأرصدة الافتتاحية بعد ما تحدد السعر.",
+            code: "OPENING_STOCK_PRICE_REQUIRED",
+          },
+          { status: 400 },
+        );
+      }
+      const [openingEntries, openingReversals] = await Promise.all([
+        prisma.journalEntry.findMany({ where: { companyId, referenceType: "OPENING_BALANCE" }, select: { id: true } }),
+        prisma.journalEntry.findMany({
+          where: { companyId, referenceType: "OPENING_BALANCE_REVERSAL" },
+          select: { referenceId: true },
+        }),
+      ]);
+      const reversedOpeningIds = new Set(openingReversals.map((entry) => entry.referenceId ?? ""));
+      const liveOpening = openingEntries.filter((entry) => !reversedOpeningIds.has(entry.id)).length;
+      if (liveOpening > 0) {
+        return NextResponse.json(
+          {
+            error:
+              "الشركة دي سجّلت أرصدتها الافتتاحية بالفعل، فالكمية الابتدائية مش هتترحّل على «3900 أرصدة افتتاحية» ورا ظهر القيد المعتمد. سجّل الصنف بكمية صفر، وبعدها ضيف الكمية من شاشة الأرصدة الافتتاحية، أو سجّلها بفاتورة شراء.",
+            code: "OPENING_ALREADY_POSTED",
+          },
+          { status: 409 },
+        );
+      }
+      if (body.confirmOpeningStock !== true) {
+        return NextResponse.json(
+          {
+            error: `الصنف هيتسجل بكمية ابتدائية ${quantityValue} × ${unitCost} = ${openingStockValue} ج.م.، وهتترحّل كرصيد افتتاحي: مدين حساب المخزون ودائن «3900 أرصدة افتتاحية». لازم تأكيد قبل الحفظ.`,
+            code: "OPENING_STOCK_CONFIRMATION_REQUIRED",
+            openingStock: { quantity: quantityValue, unitCost, value: openingStockValue },
+          },
+          { status: 409 },
+        );
+      }
+    }
+
     const product = await auditTransaction(async (tx) => {
       const created = await tx.product.create({
         data: {

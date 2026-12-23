@@ -6,6 +6,7 @@ import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { findOrCreateMainWarehouse, PurchaseStockReversalError, receivePurchaseIntoStock, reversePurchaseFromStock, syncPurchaseStockAfterEdit } from "@/lib/stock-movement-helper";
 import { normalizePurchaseItems } from "@/lib/purchase-items";
+import { landedCostByProduct } from "@/lib/purchase-landed-cost";
 import { traceError } from "@/lib/prisma-errors";
 import { computePurchaseTotals, PurchasePricingError } from "@/lib/purchase-pricing";
 import { reversePurchaseShipping, syncPurchaseShipping } from "@/lib/purchase-shipping";
@@ -349,6 +350,7 @@ async function PUT__raw(
           oldItems: existing.items,
           newItems: normalizedItems ?? existing.items,
           refreshPrices: Boolean(normalizedItems),
+          landedCostByProduct: landedCostByProduct(updated.items, updated),
         });
       }
 
@@ -359,6 +361,7 @@ async function PUT__raw(
           warehouseId: warehouse.id,
           items: normalizedItems ?? existing.items,
           orderLabel: existing.orderNumber,
+          landedCostByProduct: landedCostByProduct(updated.items, updated),
         });
       }
 

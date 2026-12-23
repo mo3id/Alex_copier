@@ -15,8 +15,22 @@ interface ImportDialogProps {
   onImported: () => void;
 }
 
+interface ImportConflict {
+  row: number;
+  name: string;
+  phone: string;
+  match: "phone" | "name";
+  existingId: string;
+  existingName: string;
+  existingPhone: string | null;
+  existingBalance: number;
+  openingBalance: number;
+}
+
 interface ImportResponse {
   created: number;
+  updated?: number;
+  skipped?: number;
   errors: ImportError[];
   /** Columns the schema did not recognise: reported, but they do not block the import. */
   warnings?: ImportError[];
@@ -27,7 +41,14 @@ interface ImportResponse {
   /** Rows that carry an opening balance, and what they add up to. */
   withOpeningBalance?: number;
   openingTotal?: number;
+  /** The part of the file's money that sits on customers who already exist. */
+  conflictOpeningTotal?: number;
+  /** Rows the file repeats from the database: the import asks what to do. */
+  conflicts?: ImportConflict[];
+  /** Balances the file carried for a customer whose card already had money. */
+  moneyKept?: string[];
   error?: string;
+  code?: string;
 }
 
 const PREVIEW_LIMIT = 20;
@@ -40,6 +61,12 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
   const [checked, setChecked] = useState(false);
   const [failed, setFailed] = useState(false);
   const [failureMessage, setFailureMessage] = useState("");
+  /**
+   * What to do with each row that repeats a customer who already exists. The
+   * import never decides this on its own: a second account for the same person
+   * splits his debt, and overwriting the balance of a live account is worse.
+   */
+  const [resolutions, setResolutions] = useState<Record<number, "update" | "skip">>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!open) return null;
@@ -67,6 +94,7 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
   const pickFile = (f: File | null) => {
     setFile(f);
     setResult(null);
+    setResolutions({});
     setChecked(false);
     setFailed(false);
     setFailureMessage("");
@@ -95,7 +123,7 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
       const res = await fetch(`/api/${entity}/import`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, mode }),
+        body: JSON.stringify({ ...payload, mode, ...(mode === "commit" ? { resolutions } : {}) }),
       });
       const data: ImportResponse = await res.json();
       if (!res.ok) {
@@ -129,7 +157,9 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
   };
 
   const errorRows = result?.errors ?? [];
-  const canCommit = checked && (result?.ready ?? 0) > 0;
+  const conflicts = result?.conflicts ?? [];
+  const unresolvedConflicts = conflicts.filter((conflict) => !resolutions[conflict.row]);
+  const canCommit = checked && (result?.ready ?? 0) > 0 && unresolvedConflicts.length === 0;
 
   return (
     <FormModal open={open} onClose={onClose} title={title} wide>
@@ -245,6 +275,13 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                 {locale === "ar"
                   ? `${result.total ?? 0} صف · منهم ${result.withOpeningBalance ?? 0} برصيد افتتاحي · إجمالي ${(result.openingTotal ?? 0).toLocaleString("en-US")} ج.م.`
                   : `${result.total ?? 0} rows · ${result.withOpeningBalance ?? 0} with an opening balance · total ${(result.openingTotal ?? 0).toLocaleString("en-US")} EGP.`}
+                {(result.conflictOpeningTotal ?? 0) !== 0 && (
+                  <span className="block mt-1 text-xs">
+                    {locale === "ar"
+                      ? `منهم ${(result.conflictOpeningTotal ?? 0).toLocaleString("en-US")} ج.م. على عملاء موجودين بالفعل — بتتحدد بالقرار اللي تحت (تحديث/تجاهل)، ومش هتتسجل غير بعد ما تختار.`
+                      : `${(result.conflictOpeningTotal ?? 0).toLocaleString("en-US")} EGP of it belongs to customers that already exist: it lands only after you choose update or skip below.`}
+                  </span>
+                )}
                 {(result.withOpeningBalance ?? 0) === 0 && (
                   <span className="block mt-1 text-xs">
                     {locale === "ar"
@@ -252,6 +289,85 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                       : "The file carries no opening balance: the rows land with zero balances, and you can post them from the opening-balances screen."}
                   </span>
                 )}
+              </div>
+            )}
+
+            {conflicts.length > 0 && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                <p className="font-semibold mb-1">
+                  {locale === "ar"
+                    ? `${conflicts.length} صف لعميل موجود بالفعل في النظام — اختار لكل واحد: تحديث بياناته، أو تجاهل الصف.`
+                    : `${conflicts.length} row(s) repeat a customer that already exists — choose update or skip for each.`}
+                </p>
+                <p className="text-xs mb-2">
+                  {locale === "ar"
+                    ? "الاستيراد مش بيعمل عميل تاني بنفس الرقم: تحديث = بيانات الصف تحل مكان بيانات العميل، ورصيده الحالي مايتغيّرش لو عنده رصيد."
+                    : "The import never creates a second customer with the same phone: update replaces his details, and his current balance stays as it is."}
+                </p>
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-start">
+                      <th className="px-1 py-1 text-start">{t("common.rowWord")}</th>
+                      <th className="px-1 py-1 text-start">{locale === "ar" ? "في الملف" : "In the file"}</th>
+                      <th className="px-1 py-1 text-start">{locale === "ar" ? "الموجود" : "Existing"}</th>
+                      <th className="px-1 py-1 text-start">{locale === "ar" ? "سبب التطابق" : "Matched by"}</th>
+                      <th className="px-1 py-1 text-start">{locale === "ar" ? "رصيده الحالي" : "His balance"}</th>
+                      <th className="px-1 py-1 text-start">{locale === "ar" ? "القرار" : "Decision"}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {conflicts.map((conflict) => (
+                      <tr key={conflict.row} className="border-t border-amber-200">
+                        <td className="px-1 py-1">{conflict.row}</td>
+                        <td className="px-1 py-1">
+                          {conflict.name}
+                          {conflict.phone ? <span className="block text-[10px] text-amber-800" dir="ltr">{conflict.phone}</span> : null}
+                        </td>
+                        <td className="px-1 py-1">
+                          {conflict.existingName}
+                          {conflict.existingPhone ? <span className="block text-[10px] text-amber-800" dir="ltr">{conflict.existingPhone}</span> : null}
+                        </td>
+                        <td className="px-1 py-1">
+                          {conflict.match === "phone"
+                            ? (locale === "ar" ? "نفس رقم التليفون" : "Same phone")
+                            : (locale === "ar" ? "نفس الاسم" : "Same name")}
+                        </td>
+                        <td className="px-1 py-1">{conflict.existingBalance.toLocaleString("en-US")}</td>
+                        <td className="px-1 py-1">
+                          <label className="me-2 inline-flex items-center gap-1">
+                            <input
+                              type="radio"
+                              name={`conflict-${conflict.row}`}
+                              checked={resolutions[conflict.row] === "update"}
+                              onChange={() => setResolutions((current) => ({ ...current, [conflict.row]: "update" }))}
+                            />
+                            {locale === "ar" ? "تحديث" : "Update"}
+                          </label>
+                          <label className="inline-flex items-center gap-1">
+                            <input
+                              type="radio"
+                              name={`conflict-${conflict.row}`}
+                              checked={resolutions[conflict.row] === "skip"}
+                              onChange={() => setResolutions((current) => ({ ...current, [conflict.row]: "skip" }))}
+                            />
+                            {locale === "ar" ? "تجاهل" : "Skip"}
+                          </label>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {(result.moneyKept?.length ?? 0) > 0 && (
+              <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+                <p className="font-semibold mb-1">{locale === "ar" ? "أرصدة محفوظة زي ما هي:" : "Balances left untouched:"}</p>
+                <ul className="space-y-0.5">
+                  {(result.moneyKept ?? []).map((line, index) => (
+                    <li key={index}>{line}</li>
+                  ))}
+                </ul>
               </div>
             )}
 

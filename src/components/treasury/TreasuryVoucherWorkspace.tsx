@@ -23,6 +23,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import VoucherPrintMenu from "@/components/treasury/VoucherPrintMenu";
 import { useI18n, type TFn } from "@/i18n/context";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { formatNumberByLocale } from "@/lib/format-number";
@@ -1520,14 +1521,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
-                >
-                  <Printer size={13} />
-                  {t("ui.print")}
-                </button>
+                <VoucherPrintMenu voucherId={lastCreatedVoucher.id} label={`${t("ui.printTheVoucher")} ${lastCreatedVoucher.voucherNumber}`} />
               </div>
             </div>
           )}
@@ -1611,14 +1605,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                               {t("ui.reverse")}
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => window.print()}
-                            title={t("ui.printTheVoucher")}
-                            className="inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
-                          >
-                            <Printer size={11} />
-                          </button>
+                          <VoucherPrintMenu voucherId={tx.id} label={`${t("ui.printTheVoucher")} ${tx.voucherNumber}`} compact />
                         </div>
                       </div>
                     </div>

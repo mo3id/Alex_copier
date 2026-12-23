@@ -3,7 +3,7 @@ import { buildTemplateCsv } from "@/lib/csv";
 
 const mocks = vi.hoisted(() => {
   const tx = {
-    customer: { create: vi.fn() },
+    customer: { create: vi.fn(), update: vi.fn() },
     customerLedger: { createMany: vi.fn() },
   };
   const prisma = {
@@ -48,12 +48,13 @@ describe("POST /api/customers/import", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.prisma.customer.findMany.mockResolvedValue([
-      { name: "عميل موجود", phone: "01000000000" },
+      { id: "cust-existing", name: "عميل موجود", phone: "01000000000", remainingDebt: 0, totalDebt: 0 },
     ]);
     mocks.prisma.company.findMany.mockResolvedValue([]);
     let next = 1;
     mocks.tx.customer.create.mockImplementation(async () => ({ id: `cust_${next++}` }));
     mocks.tx.customerLedger.createMany.mockResolvedValue({ count: 1 });
+    mocks.tx.customer.update.mockResolvedValue({ id: "cust-existing" });
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -184,15 +185,95 @@ describe("POST /api/customers/import", () => {
     expect(mocks.tx.customer.create).not.toHaveBeenCalled();
   });
 
-  it("detects duplicates against existing database rows", async () => {
+  it("ت20: a row whose phone belongs to a customer is a conflict, not a second customer", async () => {
     mocks.requireAuth.mockResolvedValue(manager);
 
-    const csv = buildTemplateCsv(["name", "phone"], [["عميل موجود", "01000000000"]]);
+    // Same number written in another form, and a different spelling of the
+    // name: the phone is the identity, so this is the same person.
+    const csv = buildTemplateCsv(["name", "phone"], [["عميل موجود ٢", "+20 100 000 0000"]]);
+    const res = await POST(makeRequest({ csv, mode: "commit" }));
+    const data = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(data.created).toBe(0);
+    expect(data.conflicts).toHaveLength(1);
+    expect(data.conflicts[0]).toMatchObject({ existingId: "cust-existing", match: "phone" });
+    expect(data.error).toContain("موجود بالفعل");
+    expect(mocks.tx.customer.create).not.toHaveBeenCalled();
+  });
+
+  it("ت20: update keeps the existing customer and writes no second one", async () => {
+    mocks.requireAuth.mockResolvedValue(manager);
+
+    const csv = buildTemplateCsv(["name", "phone"], [["عميل موجود ٢", "01000000000"]]);
+    const res = await POST(makeRequest({ csv, mode: "commit", resolutions: { "2": "update" } }));
+    const data = await res.json();
+
+    expect(data.created).toBe(0);
+    expect(data.updated).toBe(1);
+    expect(mocks.tx.customer.create).not.toHaveBeenCalled();
+    expect(mocks.tx.customer.update).toHaveBeenCalledTimes(1);
+    expect(mocks.tx.customer.update.mock.calls[0][0].where).toEqual({ id: "cust-existing" });
+  });
+
+  it("ت20: skip leaves the existing customer untouched", async () => {
+    mocks.requireAuth.mockResolvedValue(manager);
+
+    const csv = buildTemplateCsv(["name", "phone"], [["عميل موجود ٢", "01000000000"]]);
+    const res = await POST(makeRequest({ csv, mode: "commit", resolutions: { "2": "skip" } }));
+    const data = await res.json();
+
+    expect(data.created).toBe(0);
+    expect(data.skipped).toBe(1);
+    expect(mocks.tx.customer.create).not.toHaveBeenCalled();
+    expect(mocks.tx.customer.update).not.toHaveBeenCalled();
+  });
+
+  it("ت20: the name alone also catches the same customer", async () => {
+    mocks.requireAuth.mockResolvedValue(manager);
+
+    const csv = buildTemplateCsv(["name", "phone"], [["عميل موجود", "01555555555"]]);
+    const res = await POST(makeRequest({ csv, mode: "commit" }));
+    const data = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(data.conflicts[0]).toMatchObject({ existingId: "cust-existing", match: "name" });
+  });
+
+  it("ت19: an opening balance with no company is refused, never imported into no ledger", async () => {
+    mocks.requireAuth.mockResolvedValue(manager);
+
+    const csv = buildTemplateCsv(["name", "phone", "المديونية المتبقية"], [["عميل برصيد", "01009998887", "850"]]);
     const res = await POST(makeRequest({ csv, mode: "commit" }));
     const data = await res.json();
 
     expect(data.created).toBe(0);
-    expect(data.errors[0].message).toContain("موجود بالفعل");
+    expect(data.openingTotal).toBe(0);
+    expect(data.errors[0]).toMatchObject({ field: "companyNames" });
+    expect(data.errors[0].message).toContain("850");
+    expect(mocks.tx.customer.create).not.toHaveBeenCalled();
+  });
+
+  it("ت19: the preview total is the money that actually lands", async () => {
+    mocks.requireAuth.mockResolvedValue(manager);
+    mocks.prisma.company.findMany.mockResolvedValue([{ id: "c1", name: "Co", nameAr: "شركة جملة آلات" }]);
+
+    const csv = buildTemplateCsv(
+      ["name", "phone", "المديونية المتبقية", "الشركات"],
+      [
+        ["عميل بشركة", "01008887776", "750", "شركة جملة آلات"],
+        ["عميل بلا شركة", "01008887775", "100", ""],
+      ],
+    );
+    const res = await POST(makeRequest({ csv, mode: "preview" }));
+    const data = await res.json();
+
+    // 850 in the file, 750 that can reach a ledger: the dialog shows 750 and
+    // the rejected row explains the missing 100.
+    expect(data.withOpeningBalance).toBe(1);
+    expect(data.openingTotal).toBe(750);
+    expect(data.rejected).toBe(1);
+    expect(data.errors[0].message).toContain("100");
     expect(mocks.tx.customer.create).not.toHaveBeenCalled();
   });
 

@@ -220,3 +220,31 @@ td.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta .mv { font-weight: 700; }
 </style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(meta)}<table>${colgroup}<thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
 }
+
+/**
+ * A treasury voucher printed as its own document.
+ *
+ * The voucher screens used to call `window.print()` on the page, which printed
+ * the app header, the empty form and the buttons — and no voucher. The document
+ * comes from the server, so it carries the company's letterhead, the voucher
+ * number, the party and the signature lines, at A4 or on an 80mm roll.
+ */
+export type VoucherDocumentSize = "a4" | "receipt";
+
+export async function printVoucherDocument(
+  voucherId: string,
+  size: VoucherDocumentSize,
+  locale: string,
+  title: string,
+): Promise<void> {
+  const lang = locale === "en" ? "en" : "ar";
+  const params = new URLSearchParams({ size, lang });
+  const response = await fetch(`/api/treasury/vouchers/${voucherId}/print?${params}`, {
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) {
+    throw new Error("Voucher print document unavailable");
+  }
+  await printHtmlDocument(await response.text(), title);
+}

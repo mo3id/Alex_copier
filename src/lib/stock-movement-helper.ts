@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { weightedAverageCost, type LandedCost } from "@/lib/purchase-landed-cost";
 import type { InventoryPolicy } from "@/lib/services/inventory/inventory-settings-service";
 
 // The `tx` inside $transaction (same pattern used across the codebase).
@@ -245,6 +246,12 @@ export async function receivePurchaseIntoStock(
     notes?: string;
     /** The number the accountant reads (PO-2026-000001); the id is the fallback. */
     orderLabel?: string | null;
+    /**
+     * The value the invoice actually posted into inventory, per product. When
+     * it is given, the item's cost is the average of what was on the shelf and
+     * what just arrived — the posted cost, not the line's price (ت4).
+     */
+    landedCostByProduct?: Map<string, LandedCost>;
   }
 ): Promise<void> {
   const valid = args.items.filter((i) => Number.isInteger(i.quantity) && i.quantity > 0);
@@ -295,7 +302,16 @@ export async function receivePurchaseIntoStock(
         notes: `${baseNote}${prevPriceTag}`,
       },
     });
-    if (hasNewPrice) {
+    const landed = args.landedCostByProduct?.get(productId);
+    if (landed) {
+      const nextCost = weightedAverageCost({
+        priorQuantity: available,
+        priorUnitCost: Number(prevPrice ?? 0),
+        receivedQuantity: agg.quantity,
+        receivedValue: landed.value,
+      });
+      await tx.product.update({ where: { id: productId }, data: { purchasePrice: nextCost } });
+    } else if (hasNewPrice) {
       await tx.product.update({ where: { id: productId }, data: { purchasePrice: agg.unitPrice } });
     }
   }
@@ -347,6 +363,8 @@ export interface PurchaseEditStockArgs {
   newItems: PurchaseStockItem[];
   /** Refresh Product.purchasePrice from the edited line prices. */
   refreshPrices?: boolean;
+  /** The value the edited invoice posts into inventory, per product (ت4). */
+  landedCostByProduct?: Map<string, LandedCost>;
 }
 
 /**
@@ -414,7 +432,30 @@ export async function syncPurchaseStockAfterEdit(
       }
     }
     for (const [productId, purchasePrice] of priceByProduct) {
-      await tx.product.update({ where: { id: productId }, data: { purchasePrice } });
+      const landed = args.landedCostByProduct?.get(productId);
+      if (!landed) {
+        await tx.product.update({ where: { id: productId }, data: { purchasePrice } });
+        continue;
+      }
+      // The receipt that just landed is part of the shelf now, so the average
+      // is taken over what was there before it and the value it posted.
+      const row = await tx.warehouseInventory.findUnique({
+        where: { warehouseId_productId: { warehouseId: args.newWarehouseId, productId } },
+        select: { quantity: true },
+      });
+      const onShelf = Number(row?.quantity ?? 0);
+      const current = await tx.product.findUnique({ where: { id: productId }, select: { purchasePrice: true } });
+      await tx.product.update({
+        where: { id: productId },
+        data: {
+          purchasePrice: weightedAverageCost({
+            priorQuantity: onShelf - landed.quantity,
+            priorUnitCost: Number(current?.purchasePrice ?? 0),
+            receivedQuantity: landed.quantity,
+            receivedValue: landed.value,
+          }),
+        },
+      });
     }
   }
 }
