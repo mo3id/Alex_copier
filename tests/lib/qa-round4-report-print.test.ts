@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
+import { buildPrintTable, ROWS_PER_PRINT_PAGE } from "@/lib/print-document";
+
+const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), "utf8");
+
+const rows = (n: number) => Array.from({ length: n }, (_, i) => [`صنف ${i + 1}`, "1,000 ج.م"]);
+
+describe("ورقة التقرير المطبوعة", () => {
+  it("carries a footer on every page: report name, print time, page x of y", () => {
+    const total = ROWS_PER_PRINT_PAGE * 3 + 7;
+    const html = buildPrintTable("قطع الغيار", ["الصنف", "القيمة"], rows(total), "ar", [
+      { label: "الشركة", value: "شركة جملة آلات" },
+    ]);
+    const pages = Math.ceil(total / ROWS_PER_PRINT_PAGE);
+    expect(html.match(/class="foot"/g)?.length).toBe(pages);
+    expect(html).toContain(`صفحة 1 من ${pages}`);
+    expect(html).toContain(`صفحة ${pages} من ${pages}`);
+    expect(html).toContain("قطع الغيار");
+    expect(html).toContain('class="sheet"');
+  });
+
+  it("prints the company and the period it was printed for", () => {
+    const html = buildPrintTable("الموقف النقدي", ["البند", "القيمة"], rows(3), "ar", [
+      { label: "الشركة", value: "شركة جملة آلات" },
+      { label: "الفترة", value: "01/12/2026 — 23/12/2026" },
+    ]);
+    expect(html).toContain("شركة جملة آلات");
+    expect(html).toContain("01/12/2026");
+    expect(html).toContain('class="meta"');
+  });
+
+  it("wraps a long name on paper instead of cutting it", () => {
+    const css = read("src/lib/print-document.ts");
+    expect(css).not.toContain("td.cut { white-space: nowrap");
+    expect(css).toContain("td.cut { white-space: normal");
+  });
+});
+
+describe("التقارير بتمرّر العنوان والبيانات الصح", () => {
+  it("the cash report prints its own name, not «التقارير»", () => {
+    const cash = read("src/app/(dashboard)/reports/cash/page.tsx");
+    expect(cash).toContain('title={t("reports.liveCashPosition")}');
+    expect(cash).not.toContain('title={t("reports.title")}');
+    expect(cash).toContain("getRows={getExport}");
+  });
+
+  it("the satisfaction report prints its own name", () => {
+    const page = read("src/app/(dashboard)/reports/satisfaction/page.tsx");
+    expect(page).toContain('title={t("reports.customerSatisfaction")}');
+    expect(page).not.toContain('title={t("reports.title")}');
+  });
+
+  it("every ReportView sheet carries the company and the period", () => {
+    const view = read("src/components/reports/ReportView.tsx");
+    expect(view).toContain("const printMeta = () =>");
+    expect(view).toContain("meta: printMeta()");
+    expect(view).toContain("getRows={getPrintRows}");
+    expect(view).toContain("getExportRows={getExport}");
+  });
+
+  it("the paper keeps the screen's money formatting, the workbook keeps numbers", () => {
+    const view = read("src/components/reports/ReportView.tsx");
+    expect(view).toContain("numberFormatter(value, locale)");
+    expect(view).toContain("money.test(renderedText)");
+  });
+});

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { formatNumberByLocale } from "@/lib/format-number";
+import { numberFormatter } from "@/components/reports/format";
 import { useI18n } from "@/i18n/context";
 import { SECTION_THEME, type SectionKey } from "@/components/design/sections";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -203,6 +204,20 @@ export default function ReportView<T>({
     setPage(1);
   };
 
+  /**
+   * The sheet carries what a saved paper needs to be read later: which company
+   * and which period. Without it a printed report was a bare table.
+   */
+  const printMeta = () => {
+    const company = companies.find((row) => row.id === companyId);
+    const companyLabel = company ? company.nameAr || company.name || "" : t("common.allCompanies");
+    const period = from || to ? `${from || "…"} — ${to || "…"}` : t("reports.allPeriods");
+    return [
+      { label: t("common.company"), value: companyLabel },
+      { label: t("reports.period"), value: period },
+    ];
+  };
+
   const getExport = () => {
     const exportColumns = columns();
     const rows = filtered.map((row) =>
@@ -219,12 +234,51 @@ export default function ReportView<T>({
         headers: [t("reports.exportItem"), t("reports.exportValue")],
         columnTypes: undefined,
         rows: summaryCards.map((card) => [card.label, card.value]),
+        meta: printMeta(),
       };
     }
     return {
       headers: exportColumns.map((column) => column.header),
       columnTypes: exportColumns.map((column) => column.exportType),
       rows,
+      meta: printMeta(),
+    };
+  };
+
+  /**
+   * The paper keeps the numbers the screen shows: separators, and the currency
+   * on a money column. The workbook keeps the raw figures so they can be summed,
+   * which is why printing and exporting no longer share one row builder: the
+   * sheet printed a bare figure where the screen read «7,000 ج.م.».
+   */
+  const getPrintRows = () => {
+    const printColumns = columns();
+    const money = /(ج\.م|EGP|E£)/;
+    const rows = filtered.map((row) =>
+      printColumns.map((column) => {
+        const value = column.exportValue ? column.exportValue(row) : undefined;
+        const rendered = column.render(row);
+        const renderedText =
+          typeof rendered === "string" || typeof rendered === "number" ? String(rendered) : "";
+        if (typeof value === "number") {
+          // The screen's own text when it already carries the money formatting.
+          return money.test(renderedText) ? renderedText : numberFormatter(value, locale);
+        }
+        if (value !== undefined && value !== null) return String(value);
+        return renderedText;
+      }),
+    );
+    if (rows.length === 0 && summaryCards.length > 0) {
+      return {
+        headers: [t("reports.exportItem"), t("reports.exportValue")],
+        rows: summaryCards.map((card) => [card.label, card.value]),
+        meta: printMeta(),
+      };
+    }
+    return {
+      headers: printColumns.map((column) => column.header),
+      rows,
+      meta: printMeta(),
     };
   };
 
@@ -246,7 +300,7 @@ export default function ReportView<T>({
         </div>
         <div className="flex items-center gap-2">
           <ExportButton filename={filename} getExport={getExport} disabled={nothingToExport} />
-          <ReportPrintButton title={title} filename={filename} getRows={getExport} disabled={nothingToExport} />
+          <ReportPrintButton title={title} filename={filename} getRows={getPrintRows} getExportRows={getExport} disabled={nothingToExport} />
           <RefreshButton onRefresh={refresh} refreshing={refreshing} />
         </div>
       </div>

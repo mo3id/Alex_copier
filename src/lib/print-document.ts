@@ -202,12 +202,32 @@ export function buildPrintTable(
     const className = kinds.numeric[index] ? "n" : kinds.cut[index] ? "cut" : "";
     return `<td dir="auto"${className ? ` class="${className}"` : ""}>${escapeHtml(text)}</td>`;
   };
-  const body = rows.map((row) => `<tr>${headers.map((_, i) => cell(row[i], i)).join("")}</tr>`).join("");
   const widths = printColumnWidths(headers, rows);
   const needed = widths.reduce((sum, width) => sum + width, 0);
   // Wide content needs the wide side of the page, whatever the column count is.
   const landscape = headers.length >= 5 || needed > 95;
   const colgroup = `<colgroup>${widths.map((width) => `<col style="width:${width}ch">`).join("")}</colgroup>`;
+  // The sheet is cut into pages of a known row count instead of leaving the
+  // break to the browser: a footer has to say «صفحة 3 من 11», and only the
+  // document itself can count its pages.
+  const perPage = Math.max(1, ROWS_PER_PRINT_PAGE);
+  const pageCount = Math.max(1, Math.ceil(rows.length / perPage));
+  const printedAt = new Date().toLocaleString(locale === "en" ? "en-GB" : "ar-EG", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const footerLabel = (page: number) =>
+    `<div class="foot"><span>${escapeHtml(title)}</span><span>${escapeHtml(printedAt)}</span><span class="p">${escapeHtml(
+      locale === "en" ? `Page ${page} of ${pageCount}` : `صفحة ${page} من ${pageCount}`,
+    )}</span></div>`;
+  const body = Array.from({ length: pageCount }, (_, pageIndex) => {
+    const slice = rows.slice(pageIndex * perPage, pageIndex * perPage + perPage);
+    const rowsHtml = slice.map((row) => `<tr>${headers.map((_, i) => cell(row[i], i)).join("")}</tr>`).join("");
+    return `<section class="sheet"><table>${colgroup}<thead><tr>${header}</tr></thead><tbody>${rowsHtml}</tbody></table>${footerLabel(pageIndex + 1)}</section>`;
+  }).join("");
   // More columns on one sheet means a smaller body size; the header keeps its weight.
   const bodySize = headers.length >= 9 ? "9pt" : headers.length >= 7 ? "9.5pt" : "10.5pt";
   // The sheet is its own document, so it cannot inherit the app's font: without
@@ -232,12 +252,19 @@ th { background: #dbe8f1; font-weight: 700; print-color-adjust: exact; font-size
 thead { display: table-header-group; }
 tr { break-inside: avoid; }
 td.n { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-td.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Paper has no column width to protect: a long item name wraps onto a second
+   line instead of printing as «…», which left the reader with no way to know
+   what the row was about. */
+td.cut { white-space: normal; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; gap: 3mm 8mm; margin: 0 0 4mm; padding: 2.5mm; border: 1px solid #b9c7d1; background: #f5f8fa; print-color-adjust: exact; }
 .meta .m { display: flex; gap: 2mm; font-size: 10.5pt; }
 .meta .ml { color: #4a6076; }
 .meta .mv { font-weight: 700; }
-</style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(meta)}<table>${colgroup}<thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
+.sheet { break-after: page; }
+.sheet:last-of-type { break-after: auto; }
+.foot { display: flex; justify-content: space-between; gap: 4mm; margin-block-start: 3mm; padding-block-start: 2mm; border-top: 1px solid #b9c7d1; font-size: 9.5pt; color: #4a6076; }
+.foot .p { font-weight: 700; color: #17283a; }
+</style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(meta)}${body}</body></html>`;
 }
 
 /**
