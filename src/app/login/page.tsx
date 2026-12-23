@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Printer, Phone, Lock, LogIn, User, Shield } from "lucide-react";
@@ -27,11 +27,20 @@ const testAccounts = [
 ];
 
 export default function LoginPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+
+  // The guard sends a signed-out reader here with ?expired=1; the sentence has
+  // to say the session ended, not that his permissions were taken away. Read
+  // from the URL on the client only, so the page needs no Suspense boundary.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("expired") !== "1") return;
+    setError(locale === "en" ? "Your session has ended. Please sign in again." : "انتهت جلستك، سجل الدخول من جديد.");
+  }, [locale]);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {

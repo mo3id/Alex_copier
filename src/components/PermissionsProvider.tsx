@@ -101,6 +101,8 @@ function writeCachedPermissions(userId: string | undefined, result: FetchResult 
 interface FetchResult {
   state: PermissionState;
   stamp: string | null;
+  /** The session itself is gone: the reader has to sign in again. */
+  expired?: boolean;
 }
 
 /**
@@ -109,8 +111,11 @@ interface FetchResult {
  */
 async function fetchPermissions(): Promise<FetchResult | null> {
   const res = await fetch("/api/permissions/me", { cache: "no-store" });
-  // A 403 here means the session is valid but the account has lost its access.
-  if (res.status === 401 || res.status === 403) return { state: EMPTY, stamp: null };
+  // A 401 is not «no permissions»: it means the session expired, and telling an
+  // accountant «غير مصرح بالدخول — راجع مدير النظام» sends him to the wrong
+  // person. A 403 is the real thing: a valid session that lost its access.
+  if (res.status === 401) return { state: EMPTY, stamp: null, expired: true };
+  if (res.status === 403) return { state: EMPTY, stamp: null };
   if (!res.ok) return null;
 
   const data = (await res.json()) as {
@@ -163,11 +168,17 @@ export function PermissionsProvider({ children, initial }: { children: ReactNode
       setLoaded(true);
       return;
     }
+    if (result.expired) {
+      // Send him to the sign-in screen with a sentence that says what happened.
+      setLoaded(false);
+      router.replace("/login?expired=1");
+      return;
+    }
     stampRef.current = result.stamp;
     setFetched(result.state);
     setLoaded(true);
     writeCachedPermissions(session?.user?.id, result);
-  }, [session?.user?.id]);
+  }, [session?.user?.id, router]);
 
   const load = useCallback(async () => {
     try {
