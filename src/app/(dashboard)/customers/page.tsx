@@ -1032,7 +1032,7 @@ export default function CustomersPage() {
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
                   <span className="block text-xs text-gray-500">{safeNum(selected.remainingDebt) < 0 ? t("customers.underAccount") : t("ui.remaining_2")}</span>
                   <span className={`mt-1 block text-lg font-bold ${safeNum(selected.remainingDebt) > 0 ? "text-red-600" : "text-green-600"}`}>
-                    {(safeNum(selected.remainingDebt) < 0 ? Math.abs(safeNum(selected.remainingDebt)) : safeNum(selected.remainingDebt)).toLocaleString("en-US")} {t("ui.egp")}
+                    {formatNumberAr(safeNum(selected.remainingDebt) < 0 ? Math.abs(safeNum(selected.remainingDebt)) : safeNum(selected.remainingDebt))} {t("ui.egp")}
                   </span>
                 </div>
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
@@ -1448,7 +1448,7 @@ export default function CustomersPage() {
               <div className="flex justify-between">
                 <span className="text-gray-500">{safeNum(paymentCustomer.remainingDebt) < 0 ? t("customers.underAccount") : t("ui.remaining")}</span>
                 <span className={`font-bold ${safeNum(paymentCustomer.remainingDebt) > 0 ? "text-red-600" : "text-green-600"}`}>
-                  {(safeNum(paymentCustomer.remainingDebt) < 0 ? Math.abs(safeNum(paymentCustomer.remainingDebt)) : safeNum(paymentCustomer.remainingDebt)).toLocaleString("en-US")} {t("ui.egp")}
+                  {formatNumberAr(safeNum(paymentCustomer.remainingDebt) < 0 ? Math.abs(safeNum(paymentCustomer.remainingDebt)) : safeNum(paymentCustomer.remainingDebt))} {t("ui.egp")}
                 </span>
               </div>
             </div>
