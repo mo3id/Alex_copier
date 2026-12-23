@@ -572,16 +572,28 @@ export function describeAuditRow(
   const before = (row.before && typeof row.before === "object" ? row.before : {}) as Record<string, unknown>;
   const after = (row.after && typeof row.after === "object" ? row.after : {}) as Record<string, unknown>;
   const changed = Array.isArray(row.changedFields) ? row.changedFields.filter((f): f is string => typeof f === "string") : [];
-  const keys = changed.length
-    ? changed
-    : Array.from(new Set([...Object.keys(before), ...Object.keys(after)])).filter(
-        (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
-      );
+  const beforeKeys = Object.keys(before);
+  const afterKeys = Object.keys(after);
+  // Both snapshots are on the row: the difference between them is the truth.
+  // The stored `changedFields` was computed from JSON strings, so a Decimal 0
+  // and a number 0 counted as a change, and a row read «عدّل: الرصيد، آخر
+  // تحديث» while nothing but a name had moved. It is only the fallback now,
+  // for rows that carry one snapshot (a create) or none.
+  const keys = beforeKeys.length && afterKeys.length
+    ? Array.from(new Set([...beforeKeys, ...afterKeys])).filter(
+        (key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null),
+      )
+    : changed;
 
-  return keys.filter((field) => !TECHNICAL_FIELDS.has(field)).map((field) => ({
-    field,
-    label: fieldLabel(field, locale),
-    from: formatAuditValue(field, before[field], options),
-    to: formatAuditValue(field, after[field], options),
-  }));
+  return keys
+    .filter((field) => !TECHNICAL_FIELDS.has(field))
+    .map((field) => ({
+      field,
+      label: fieldLabel(field, locale),
+      from: formatAuditValue(field, before[field], options),
+      to: formatAuditValue(field, after[field], options),
+    }))
+    // A field that reads the same before and after did not change: a blank
+    // value and a null, a Decimal and a number, a timestamp written twice.
+    .filter((change) => change.from !== change.to);
 }

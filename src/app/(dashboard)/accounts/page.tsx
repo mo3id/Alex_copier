@@ -165,6 +165,27 @@ export default function AccountsPage() {
     }
   };
 
+  /**
+   * Pausing an account is a books change, not a view preference: the account
+   * disappears from every picker and from automatic posting. It asked nothing
+   * before, so one wrong click on a list row quietly took an account out of
+   * use. It now asks, names the account, and says what happens to its history.
+   */
+  const toggleAccountActive = async (account: AccountRow) => {
+    const pausing = account.isActive;
+    const ok = await confirmAction({
+      title: pausing
+        ? t("ui.confirmPausingAccountP1P2", { p1: account.code, p2: account.name })
+        : t("ui.confirmActivatingAccountP1P2", { p1: account.code, p2: account.name }),
+      message: pausing ? t("ui.pausingAnAccountHidesIt") : t("ui.activatingAnAccountBringsIt"),
+      confirmLabel: pausing ? t("ui.deactivate") : t("ui.activate"),
+      cancelLabel: t("ui.back"),
+      dismissOnBackdrop: false,
+    });
+    if (!ok) return;
+    await patchAccount(account.id, { isActive: !account.isActive });
+  };
+
   const deleteAccount = async (id: string, code: string, name: string) => {
     // Nothing deletes without naming the record and what happens to it.
     const ok = await confirmAction({
@@ -421,7 +442,7 @@ export default function AccountsPage() {
                         <button
                           type="button"
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
-                          onClick={() => void patchAccount(account.id, { isActive: !account.isActive })}
+                          onClick={() => void toggleAccountActive(account)}
                         >
                           {account.isActive ? t("ui.deactivate") : t("ui.activate")}
                         </button>

@@ -185,7 +185,21 @@ export default function AuditLogPage() {
       actionLabel(row.action, locale),
       entityLabel(row.entity, locale),
       row.screen ? screenLabel(row.screen, locale) : "—",
-      (row.changedFields ?? []).join("، "),
+      // The printed and exported log says the same thing as the screen: the
+      // fields that actually moved, with their old and new values. It used to
+      // print the raw stored field list, which carried createdAt/updatedAt and
+      // a balance that had not changed.
+      Array.isArray(row.changes) && row.changes.length
+        ? row.changes
+            .map((change) =>
+              row.action === "CREATE"
+                ? `${change.label}: ${change.to}`
+                : row.action === "DELETE"
+                  ? `${change.label}: ${change.from}`
+                  : `${change.label}: من ${change.from} إلى ${change.to}`,
+            )
+            .join("؛ ")
+        : (row.changedFields ?? []).join("، "),
     ]),
   });
 
