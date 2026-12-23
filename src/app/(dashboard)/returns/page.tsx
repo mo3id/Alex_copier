@@ -714,6 +714,7 @@ export default function ReturnsPage() {
       </div>
 
       <StatsCards
+        section="sales"
         columns={6}
         stats={[
           // Every row in the table is counted exactly once across these cards:

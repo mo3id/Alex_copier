@@ -485,6 +485,7 @@ export default function MachinesPage() {
       </div>
 
       <StatsCards
+        section="stock"
         columns={4}
         stats={[
           { label: t("machines.stats.total"), value: loadError ? "—" : formatNumberAr(stats.total), icon: <Printer size={18} />, tone: "sky" },

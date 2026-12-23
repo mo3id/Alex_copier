@@ -839,6 +839,7 @@ export default function PurchasesPage() {
       </div>
 
       <StatsCards
+        section="suppliers"
         columns={4}
         stats={[
           { label: t("purchases.stats.totalOrders"), value: formatNumberAr(stats.totalOrders), icon: <ShoppingCart size={18} />, tone: "sky" },

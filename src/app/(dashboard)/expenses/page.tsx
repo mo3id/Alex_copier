@@ -517,6 +517,7 @@ export default function FinancePage() {
         </div>
 
         <StatsCards
+        section="companyTreasury"
           columns={4}
           stats={[
             { label: t("finance.stats.count"), value: formatNumberByLocale(stats.count, locale), icon: <Receipt size={18} />, tone: "sky" },

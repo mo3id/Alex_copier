@@ -286,6 +286,7 @@ export default function WarehousesPage() {
       </div>
 
       <StatsCards
+        section="stock"
         columns={4}
         stats={[
           { label: t("warehouses.stats.total"), value: formatNumberAr(stats.total), icon: <WarehouseIcon size={18} />, tone: "sky" },

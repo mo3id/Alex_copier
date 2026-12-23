@@ -418,6 +418,7 @@ export default function SettlementsPage() {
       </div>
 
       <StatsCards
+        section="discrepancies"
         columns={4}
         stats={[
           { label: t("settlements.stats.total"), value: loading ? "…" : formatNumberAr(stats.total), icon: <CheckCircle2 size={18} />, tone: "sky" },

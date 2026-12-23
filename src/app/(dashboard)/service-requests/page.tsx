@@ -413,6 +413,7 @@ export default function ServiceRequestsPage() {
       </div>
 
       <StatsCards
+        section="contracts"
         columns={4}
         stats={[
           { label: t("serviceRequests.stats.total"), value: formatNumberAr(stats.total), icon: <ClipboardList size={18} />, tone: "sky" },

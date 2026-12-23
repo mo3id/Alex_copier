@@ -390,6 +390,7 @@ export default function ProductsPage() {
       </div>
 
       <StatsCards
+        section="stock"
         columns={4}
         stats={[
           { label: t("products.stats.total"), value: formatNumberAr(stats.total), icon: <Package size={18} />, tone: "sky" },

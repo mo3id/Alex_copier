@@ -415,6 +415,7 @@ function EmployeesContent() {
       </div>
 
       <StatsCards
+        section="payroll"
         columns={4}
         stats={[
           { label: t("hr.employees.statTotal"), value: formatNumberByLocale(stats.total, locale), icon: <Users size={18} />, tone: "sky" },

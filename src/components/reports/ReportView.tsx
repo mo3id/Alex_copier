@@ -253,9 +253,16 @@ export default function ReportView<T>({
       {summaryCards.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {summaryCards.map((card) => (
-            <div key={card.label} className={`rounded-2xl border border-slate-200 p-4 shadow-sm ${card.accent}`}>
-              <div className="text-xs font-medium opacity-80">{card.label}</div>
-              <div className="mt-2 text-xl font-bold sm:text-2xl">{card.value}</div>
+            <div
+              key={card.label}
+              className={
+                section
+                  ? `rounded-2xl border p-4 shadow-sm ${SECTION_THEME[section].surface} ${SECTION_THEME[section].border}`
+                  : `rounded-2xl border border-slate-200 p-4 shadow-sm ${card.accent}`
+              }
+            >
+              <div className="text-xs font-medium text-slate-600">{card.label}</div>
+              <div className="mt-2 text-xl font-bold text-slate-900 sm:text-2xl">{card.value}</div>
             </div>
           ))}
         </div>

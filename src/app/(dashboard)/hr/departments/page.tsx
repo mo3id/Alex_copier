@@ -340,6 +340,7 @@ export default function DepartmentsPage() {
       </div>
 
       <StatsCards
+        section="payroll"
         columns={3}
         stats={[
           // Counted the same way as the list below it: the «بدون قسم» bucket is a

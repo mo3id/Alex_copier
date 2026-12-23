@@ -1437,6 +1437,7 @@ export default function SalesPage() {
       </div>
 
       <StatsCards
+        section="sales"
         columns={4}
         stats={[
           { label: t("sales.stats.totalOrders"), value: loading ? "…" : formatNumberAr(stats.totalOrders), icon: <Receipt size={18} />, tone: "sky" },

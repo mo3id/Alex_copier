@@ -2,6 +2,7 @@
 
 import { ReactNode } from "react";
 import { formatNumberAr } from "@/lib/format-number";
+import { SECTION_THEME, type SectionKey } from "@/components/design/sections";
 
 type Tone =
   | "amber"
@@ -46,15 +47,34 @@ const GRID: Record<string, string> = {
   6: "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6",
 };
 
-export default function StatsCards({ stats, columns = 4, loading = false }: { stats: StatItem[]; columns?: 2 | 3 | 4 | 5 | 6; loading?: boolean }) {
+/**
+ * A section's tiles all wear the section's colour. The number stays the loudest
+ * thing in the tile by size and weight, not by hue: five colours inside one
+ * section read as five meanings where there is only one.
+ */
+export default function StatsCards({
+  stats,
+  columns = 4,
+  loading = false,
+  section,
+}: {
+  stats: StatItem[];
+  columns?: 2 | 3 | 4 | 5 | 6;
+  loading?: boolean;
+  section?: SectionKey;
+}) {
   return (
     <div className={`grid grid-cols-1 gap-3 ${GRID[columns]}`}>
       {stats.map((stat, index) => {
+        const theme = section ? SECTION_THEME[section] : null;
         const tone = TONES[stat.tone || "slate"];
+        const card = theme ? `${theme.surface} ${theme.border}` : tone.card;
+        const iconBox = theme ? theme.chip : tone.icon;
+        const valueText = theme ? "text-slate-900" : tone.text;
         return (
-          <div key={index} className={`flex items-center gap-3 rounded-xl border p-3 ${tone.card}`}>
+          <div key={index} className={`flex items-center gap-3 rounded-xl border p-3 ${card}`}>
             {stat.icon && (
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tone.icon}`}>
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconBox}`}>
                 {stat.icon}
               </div>
             )}
@@ -63,7 +83,7 @@ export default function StatsCards({ stats, columns = 4, loading = false }: { st
               {loading ? (
                 <div className="mt-1.5 h-5 w-16 animate-pulse rounded bg-slate-200" aria-label="loading" />
               ) : (
-                <p className={`mt-0.5 break-words text-base font-bold leading-tight tabular-nums sm:text-lg ${tone.text}`}>{typeof stat.value === "number" ? formatNumberAr(stat.value) : stat.value}</p>
+                <p className={`mt-0.5 break-words text-base font-bold leading-tight tabular-nums sm:text-lg ${valueText}`}>{typeof stat.value === "number" ? formatNumberAr(stat.value) : stat.value}</p>
               )}
               {stat.sub && <p className="mt-0.5 text-xs font-medium leading-tight text-slate-400">{stat.sub}</p>}
             </div>

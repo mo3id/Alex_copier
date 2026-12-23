@@ -557,6 +557,7 @@ export default function WorkshopPage() {
         <>
           {/* Stats */}
           <StatsCards
+        section="stock"
             columns={4}
             stats={[
               { label: t("workshop.movements.stats.total"), value: formatNumberAr(stats.total), icon: <ClipboardList size={18} />, tone: "sky" },
