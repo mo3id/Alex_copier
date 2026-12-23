@@ -1559,7 +1559,8 @@
         "warehouses": "warehouses",
         "accounts": "accounts",
         "users": "users"
-      }
+      },
+      "blockedByJournal": "This company has posted journal entries, and the reset refuses them to protect the ledger. The right move is a correcting entry with its reason; the original entry stays in the book."
     },
     "purchases": "Purchases",
     "logo": "Company logo (printed on documents)",

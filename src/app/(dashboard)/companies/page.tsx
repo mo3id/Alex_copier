@@ -547,6 +547,17 @@ export default function CompaniesPage() {
                   </p>
                 </div>
               )}
+              {/*
+                The refusal used to arrive only after the accountant typed the
+                company name: the dialog offered a reset and the server then said
+                «الشركة عندها قيود مرحّلة». The dialog now says it up front and
+                takes the button away, so the screen and the behaviour agree (ت10).
+              */}
+              {(resetPreview?.willClear.journalEntries ?? 0) > 0 && (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">
+                  {t("companies.resetData.blockedByJournal")}
+                </p>
+              )}
               <p className="text-sm text-slate-600">
                 {t("companies.resetData.typeName")}
               </p>
@@ -591,7 +602,11 @@ export default function CompaniesPage() {
               </button>
               <button
                 type="button"
-                disabled={!!resettingId || resetConfirm.trim() !== resetTarget.name.trim()}
+                disabled={
+                  !!resettingId
+                  || resetConfirm.trim() !== resetTarget.name.trim()
+                  || (resetPreview?.willClear.journalEntries ?? 0) > 0
+                }
                 onClick={() => void handleReset()}
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
