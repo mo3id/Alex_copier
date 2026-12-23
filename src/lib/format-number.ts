@@ -30,6 +30,20 @@ export function formatMoneyAr(value: number | string | null | undefined): string
   return `${formatNumberAr(value)} ج.م`;
 }
 
+/**
+ * An amount with its sign.
+ *
+ * A zero is not a change: «+0» and «−0» are noise on a card, and a minus on a
+ * zero reads as a loss that did not happen. The sign is printed for a real
+ * amount only, and the currency keeps its space.
+ */
+export function formatSignedMoneyAr(value: number | string | null | undefined): string {
+  const n = typeof value === "string" ? Number(value) : value;
+  const safe = typeof n === "number" && Number.isFinite(n) ? n : 0;
+  if (Math.abs(safe) < 0.005) return formatMoneyAr(0);
+  return `${safe > 0 ? "+" : "−"}${formatMoneyAr(Math.abs(safe))}`;
+}
+
 /** Whole counts (quantities, days, invoices) never need decimals. */
 export function formatCountAr(value: number | string | null | undefined): string {
   return formatNumberAr(value, { maximumFractionDigits: 0 });

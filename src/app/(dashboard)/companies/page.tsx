@@ -19,7 +19,7 @@ import TablePrintButton from "@/components/TablePrintButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import RowAction from "@/components/RowAction";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, formatSignedMoneyAr } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 
@@ -713,7 +713,7 @@ export default function CompaniesPage() {
                       <div className="flex items-center justify-between text-sm">
                         <span className="min-w-0 pe-2 leading-tight text-gray-500">{t("companies.netReturns")}</span>
                         <span className={`whitespace-nowrap text-base font-bold tabular-nums ${returnsNet >= 0 ? "text-green-600" : "text-red-600"}`}>
-                          {returnsNet > 0 ? "+" : "−"}{formatNumberAr(Math.abs(returnsNet))}
+                          {formatSignedMoneyAr(returnsNet)}
                         </span>
                       </div>
                     )}

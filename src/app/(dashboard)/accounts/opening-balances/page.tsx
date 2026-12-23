@@ -466,7 +466,9 @@ export default function OpeningBalancesPage() {
     return rows.sort((a, b) => a.name.localeCompare(b.name, "ar"));
   }, [state.corrections, state.suggested]);
 
-  const signedMoney = (value: number) => `${value >= 0 ? "+" : "−"}${money(Math.abs(value))}`;
+  // A zero difference is not a change: no sign, no minus.
+  const signedMoney = (value: number) =>
+    Math.abs(value) < 0.005 ? money(0) : `${value > 0 ? "+" : "−"}${money(Math.abs(value))}`;
 
   const customersTitle = locale === "en" ? "Customers — one line per customer" : "العملاء — عميل لكل سطر";
   const customersIntro =
