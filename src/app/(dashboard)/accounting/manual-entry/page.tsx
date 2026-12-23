@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { successMessage } from "@/lib/success-message";
 import { formatNumberAr } from "@/lib/format-number";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
@@ -232,7 +233,7 @@ export default function ManualEntryPage() {
       {error && <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
       {saved && (
         <div className="rounded-lg border border-green-600/40 bg-green-600/10 p-3 text-sm">
-          اتسجل القيد {saved.entryNumber} — {saved.description}
+          {successMessage({ action: "saved", entity: "قيد", reference: saved.entryNumber })} — {saved.description}
         </div>
       )}
     </div>

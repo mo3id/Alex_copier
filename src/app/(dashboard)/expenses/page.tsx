@@ -1,6 +1,7 @@
 "use client";
 
 import { localizeJournalDescription } from "@/lib/journal-description";
+import { successMessage } from "@/lib/success-message";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newClientRequestId } from "@/lib/client-request-id";
 import { signOut } from "next-auth/react";
@@ -487,7 +488,7 @@ export default function FinancePage() {
       setSelected(null);
       await fetchData();
       notifyDataChanged(["expenses", "treasury", "investors"]);
-      toastSuccess(t("common.deletedSuccessfully"));
+      toastSuccess(successMessage({ action: "deleted", entity: "مصروف", locale }));
     } catch {
       toastError(t("common.connectionError"));
     }
@@ -676,7 +677,7 @@ export default function FinancePage() {
                         const newCompanyId = item.companyId || companyId;
                         setCategories((prev) => [...prev, { id: item.id, name: item.name, companyId: newCompanyId }]);
                         patchRow(row.key, { categoryId: item.id, category: item.name });
-                        toastSuccess(t("common.addedSuccessfully"));
+                        toastSuccess(successMessage({ action: "saved", entity: "مصروف", locale }));
                         notifyDataChanged(["expenses"]);
                       }}
                     />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { successMessage } from "@/lib/success-message";
 import Link from "next/link";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -322,7 +323,7 @@ export default function SuppliersPage() {
       // page was reloaded.
       refresh({ force: true });
       notifyDataChanged(["suppliers", "purchases"]);
-      toastSuccess(t("common.savedSuccessfully"));
+      toastSuccess(successMessage({ action: "saved", entity: "مورد", locale }));
     } finally {
       setSaving(false);
     }
@@ -351,7 +352,7 @@ export default function SuppliersPage() {
     notifyDataChanged(["suppliers", "purchases"]);
     // A supplier that still carries live records is archived, not deleted, and
     // the server says why: show that instead of a plain "deleted" toast.
-    toastSuccess(data?.archived && data?.message ? data.message : t("common.deletedSuccessfully"));
+    toastSuccess(data?.archived && data?.message ? data.message : successMessage({ action: "deleted", entity: "مورد", locale }));
   };
 
   const setField = (field: string, value: string) => {

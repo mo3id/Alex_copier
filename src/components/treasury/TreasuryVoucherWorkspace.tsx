@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { successMessage } from "@/lib/success-message";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -722,9 +723,12 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         "hr",
       ]);
       toastSuccess(
-        isReceipt
-          ? t("ui.theReceiptVoucherWasRecorded")
-          : t("ui.thePaymentVoucherWasRecorded"),
+        successMessage({
+          action: "saved",
+          entity: isReceipt ? "إذن استلام" : "إذن صرف",
+          reference: lastCreatedVoucher?.voucherNumber ?? null,
+          locale,
+        }),
       );
     } catch (error) {
       const maybeSaved =

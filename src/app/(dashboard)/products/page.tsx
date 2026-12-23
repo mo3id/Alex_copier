@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { successMessage } from "@/lib/success-message";
 import Link from "next/link";
 import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
@@ -340,7 +341,7 @@ export default function ProductsPage() {
     refresh({ force: true });
     notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
     // The server's sentence carries the exact list of what still references it.
-    toastSuccess(data?.archived ? (data?.message || t("products.archivedNotice")) : t("common.deletedSuccessfully"));
+    toastSuccess(data?.archived ? (data?.message || t("products.archivedNotice")) : successMessage({ action: "deleted", entity: "صنف", locale }));
   };
 
   const toggleActive = async (product: Product) => {
@@ -362,7 +363,7 @@ export default function ProductsPage() {
       return;
     }
     notifyDataChanged(["products", "inventory", "sales", "purchases", "returns"]);
-    toastSuccess(t("common.savedSuccessfully"));
+    toastSuccess(successMessage({ action: "saved", entity: "صنف", locale }));
   };
 
   return (

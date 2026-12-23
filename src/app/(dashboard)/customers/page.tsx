@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { successMessage } from "@/lib/success-message";
 
 import { useEffect, useRef, useState, useMemo } from "react";
 import IntentLink from "@/components/IntentLink";
@@ -509,7 +510,7 @@ export default function CustomersPage() {
     notifyDataChanged(["customers", "sales"]);
     // Archived rather than deleted when live records remain: show the server's
     // reason so nobody believes the history disappeared.
-    toastSuccess(data?.archived && data?.message ? data.message : t("common.deletedSuccessfully"));
+    toastSuccess(data?.archived && data?.message ? data.message : successMessage({ action: "deleted", entity: "عميل", locale }));
   };
 
   const setField = (field: string, value: string) => {

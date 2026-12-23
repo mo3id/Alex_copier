@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { successMessage } from "@/lib/success-message";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
@@ -527,7 +528,7 @@ export default function PurchasesPage() {
         ({ response, data } = await send(acceptance));
       }
       if (!response.ok) { toastError(apiErrorMessage(data as { code?: string; error?: string }, t)); return; }
-      toastSuccess(editingId ? t("common.updatedSuccessfully") : t("common.addedSuccessfully"));
+      toastSuccess(successMessage({ action: editingId ? "updated" : "saved", entity: "فاتورة شراء", locale }));
       // Non-blocking warnings (e.g. missing chart of accounts, negative treasury): the invoice is already saved.
       const savedWarnings = (data as { warnings?: unknown } | null)?.warnings;
       if (Array.isArray(savedWarnings)) savedWarnings.forEach((w) => { if (typeof w === "string") toastInfo(w); });
@@ -760,7 +761,7 @@ export default function PurchasesPage() {
         timeoutMs: 45_000,
       });
       if (!response.ok) { toastError(apiErrorMessage(data as { code?: string; error?: string }, t)); return; }
-      toastSuccess(t("common.updatedSuccessfully"));
+      toastSuccess(successMessage({ action: "updated", entity: "فاتورة شراء", locale }));
       saved = true;
     } catch {
       // network error already reported
@@ -803,7 +804,7 @@ export default function PurchasesPage() {
     setPriceHistoryLoading({});
     refresh();
     notifyDataChanged(["purchases", "products", "inventory", "warehouses", "suppliers"]);
-    toastSuccess(t("common.deletedSuccessfully"));
+    toastSuccess(successMessage({ action: "deleted", entity: "فاتورة شراء", locale }));
   };
 
   const inputClass = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500";

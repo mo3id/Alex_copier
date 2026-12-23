@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { successMessage } from "@/lib/success-message";
 import { newClientRequestId } from "@/lib/client-request-id";
 import { buildReturnLinesFromInvoice } from "@/lib/return-lines";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -566,7 +567,7 @@ export default function ReturnsPage() {
       setReturns((prev) => prev.filter((item) => item.id !== id));
       await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
-      toastSuccess(t("ui.deleted_2"));
+      toastSuccess(successMessage({ action: "deleted", entity: "مرتجع" }));
     } catch {
       toastError(t("ui.anErrorOccurredWhileDeleting_2"));
     }
@@ -650,7 +651,7 @@ export default function ReturnsPage() {
       }
       await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
-      toastSuccess(t("ui.updated"));
+      toastSuccess(successMessage({ action: "updated", entity: "مرتجع" }));
     } catch {
       toastError(t("ui.anErrorOccurredWhileUpdating"));
     }
