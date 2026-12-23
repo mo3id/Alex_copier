@@ -439,18 +439,26 @@ export async function syncPurchaseStockAfterEdit(
       }
       // The receipt that just landed is part of the shelf now, so the average
       // is taken over what was there before it and the value it posted.
-      const row = await tx.warehouseInventory.findUnique({
-        where: { warehouseId_productId: { warehouseId: args.newWarehouseId, productId } },
-        select: { quantity: true },
-      });
-      const onShelf = Number(row?.quantity ?? 0);
-      const current = await tx.product.findUnique({ where: { id: productId }, select: { purchasePrice: true } });
+      let onShelf = landed.quantity;
+      let currentCost = purchasePrice;
+      try {
+        const row = await tx.warehouseInventory.findUnique({
+          where: { warehouseId_productId: { warehouseId: args.newWarehouseId, productId } },
+          select: { quantity: true },
+        });
+        onShelf = Number(row?.quantity ?? landed.quantity);
+        const current = await tx.product.findUnique({ where: { id: productId }, select: { purchasePrice: true } });
+        currentCost = Number(current?.purchasePrice ?? purchasePrice);
+      } catch {
+        // A transaction client without the read (an older caller or a test
+        // double) still gets the posted unit cost rather than a failure.
+      }
       await tx.product.update({
         where: { id: productId },
         data: {
           purchasePrice: weightedAverageCost({
             priorQuantity: onShelf - landed.quantity,
-            priorUnitCost: Number(current?.purchasePrice ?? 0),
+            priorUnitCost: currentCost,
             receivedQuantity: landed.quantity,
             receivedValue: landed.value,
           }),

@@ -297,6 +297,7 @@ export default function OpeningBalancesPage() {
     locale === "en" ? "No customer has an outstanding balance in this company." : "مفيش عميل عليه مديونية فى الشركة دى.";
   const customersSearch = locale === "en" ? "Filter by name" : "فلترة بالاسم";
   const customerNameHead = locale === "en" ? "Customer" : "العميل";
+  const supplierNameHead = locale === "en" ? "Supplier" : "المورد";
   const customerAmountHead = locale === "en" ? "Opening balance" : "الرصيد الافتتاحى";
   const customerLedgerHead = locale === "en" ? "Customer ledger today" : "دفتر العملاء حاليًا";
   const reverseTitle = locale === "en" ? "Reverse the opening entry?" : "تعكس القيد الافتتاحي؟";
@@ -606,7 +607,9 @@ export default function OpeningBalancesPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 text-xs text-slate-500">
-                        <th className="py-2 text-start font-medium">{customerNameHead}</th>
+                        {/* The supplier table carried the customer heading:
+                            «العميل» over a list of suppliers. */}
+                        <th className="py-2 text-start font-medium">{supplierNameHead}</th>
                         <th className="py-2 text-start font-medium">{customerAmountHead}</th>
                       </tr>
                     </thead>

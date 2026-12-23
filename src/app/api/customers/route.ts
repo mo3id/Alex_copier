@@ -357,9 +357,19 @@ async function GET__raw(request?: Request) {
     // keeps it on the same source as the statement instead of the drifted
     // CustomerLedger cache.
     if (wanted.has("companyBalances") && canViewDebts) {
-      const debtRows = shaped as Array<{ id: string; remainingDebt?: number }>;
+      const debtRows = shaped as Array<{
+        id: string;
+        remainingDebt?: number;
+        companyId?: string | null;
+        companyIds?: string[];
+      }>;
       const balances = await buildCustomerCompanyBalances(
-        debtRows.map((customer) => ({ id: customer.id, remainingDebt: customer.remainingDebt ?? 0 })),
+        debtRows.map((customer) => ({
+          id: customer.id,
+          remainingDebt: customer.remainingDebt ?? 0,
+          companyId: customer.companyId ?? null,
+          ledgerCompanyIds: customer.companyIds ?? [],
+        })),
       );
       return NextResponse.json(
         shaped.map((customer) => {

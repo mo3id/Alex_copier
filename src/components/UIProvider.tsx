@@ -276,9 +276,12 @@ export default function UIProvider({ children }: { children: ReactNode }) {
     const errorInfo = kind === "error" ? info ?? latestErrorRef.current ?? undefined : undefined;
     latestErrorRef.current = null;
     setToasts((prev) => [...prev, { id, kind, message, errorInfo }]);
+    // A refusal is read, not glanced at: an error stays twice as long as a
+    // confirmation, so a rejection the accountant has to act on is still on
+    // screen when he looks back at it (ت7).
     setTimeout(() => {
       setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 6000);
+    }, kind === "error" ? 12000 : 6000);
   }, []);
 
   // One subscription handles both API errors (formatted in api-client) and raw

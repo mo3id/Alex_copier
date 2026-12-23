@@ -188,4 +188,17 @@ describe("customer company balances", () => {
     // Statement moved the card-vs-movements gap from unallocatedOpening to cardDifference (closing - remainingDebt).
     expect(balances.unallocated).toBe(-(statement?.cardDifference ?? 0));
   });
+
+  it("puts an opening balance on the company its customer belongs to, not in «غير موزّع»", async () => {
+    seed({ sales: [], payments: [], returns: [], settlements: [], treasuryTxs: [] });
+    // A customer entered with an opening balance of 8,500 and no movements:
+    // his row and his ledger both say جملة آلات.
+    const map = await buildCustomerCompanyBalances([
+      { id: "cust-1", remainingDebt: 8500, companyId: "co-machines", ledgerCompanyIds: ["co-machines"] },
+    ]);
+    const row = map.get("cust-1")!;
+
+    expect(row.unallocated).toBe(0);
+    expect(row.byCompany).toEqual([{ companyId: "co-machines", balance: 8500 }]);
+  });
 });

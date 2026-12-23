@@ -429,7 +429,14 @@ export async function buildCustomerStatement(
   const movementTotal = round2(
     visibleRows.filter((move) => move.finalized).reduce((sum, move) => sum + move.amount, 0),
   );
-  const openingBalance = filtered ? 0 : round2(Number(customer.remainingDebt ?? 0) - movementTotal);
+  // Only a statement with no movements at all needs the account's own opening
+  // figure: there is nothing to reconcile it against, and printing a customer
+  // who simply carries a balance as a «فرق بين الكشف ورصيد بطاقة العميل» is a
+  // phantom difference. As soon as there are movements the statement keeps its
+  // own arithmetic and any drift is shown on its own line, as before.
+  const openingBalance = !filtered && visibleRows.length === 0
+    ? round2(Number(customer.remainingDebt ?? 0))
+    : 0;
 
   const rows: StatementRow[] = [];
   let balance = openingBalance;

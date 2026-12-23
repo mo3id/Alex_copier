@@ -39,7 +39,14 @@ function round2(n: number): number {
 }
 
 export async function buildCustomerCompanyBalances(
-  customers: Array<{ id: string; remainingDebt?: number | null }>,
+  customers: Array<{
+    id: string;
+    remainingDebt?: number | null;
+    /** The company on the customer's own row. */
+    companyId?: string | null;
+    /** The companies his ledger rows belong to. */
+    ledgerCompanyIds?: string[] | null;
+  }>,
 ): Promise<Map<string, CustomerCompanyBalances>> {
   const result = new Map<string, CustomerCompanyBalances>();
   const ids = customers.map((customer) => customer.id);
@@ -115,10 +122,22 @@ export async function buildCustomerCompanyBalances(
       balance: round2(balance),
     }));
     const movementTotal = byCompany.reduce((sum, row) => sum + row.balance, 0);
-    result.set(customer.id, {
-      byCompany,
-      unallocated: round2((customer.remainingDebt ?? 0) - movementTotal),
-    });
+    let unallocated = round2((customer.remainingDebt ?? 0) - movementTotal);
+    // A balance the movements do not explain is not «بلا شركة»: a customer
+    // whose opening balance was posted on his ledger belongs to the company
+    // that ledger names, and the customers list and the trial balance already
+    // put him there. Filing him under «رصيد غير موزّع» said the opposite.
+    if (Math.abs(unallocated) > 0.005) {
+      const home = customer.companyId
+        ?? (customer.ledgerCompanyIds && customer.ledgerCompanyIds.length === 1 ? customer.ledgerCompanyIds[0] : null);
+      if (home) {
+        const existing = byCompany.find((row) => row.companyId === home);
+        if (existing) existing.balance = round2(existing.balance + unallocated);
+        else byCompany.push({ companyId: home, balance: unallocated });
+        unallocated = 0;
+      }
+    }
+    result.set(customer.id, { byCompany, unallocated });
   }
   return result;
 }
