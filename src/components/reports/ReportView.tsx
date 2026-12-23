@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { useI18n } from "@/i18n/context";
+import { SECTION_THEME, type SectionKey } from "@/components/design/sections";
+import { SectionIcon } from "@/components/design/PageSurface";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
@@ -46,6 +48,8 @@ export interface ReportViewProps<T> {
   endpoint: string;
   /** Report heading; falls back to the generic reports title. */
   title: string;
+  /** The section this report belongs to; its icon and tint come from the map. */
+  section?: SectionKey;
   /** Field holding the report's own date, if it has one worth filtering on. */
   dateOf?: (row: T) => string | null;
   searchPlaceholder: string;
@@ -83,6 +87,7 @@ const ALIGN_CLASS = {
 export default function ReportView<T>({
   endpoint,
   title,
+  section,
   dateOf,
   searchPlaceholder,
   searchFields,
@@ -215,8 +220,18 @@ export default function ReportView<T>({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
+      <div
+        className={
+          "flex flex-col gap-3 md:flex-row md:items-center md:justify-between" +
+          (section
+            ? ` rounded-2xl border px-4 py-3 ${SECTION_THEME[section].surface} ${SECTION_THEME[section].border}`
+            : "")
+        }
+      >
+        <div className="flex items-center gap-3">
+          {section ? <SectionIcon section={section} /> : null}
+          <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
+        </div>
         <div className="flex items-center gap-2">
           <ExportButton filename={filename} getExport={getExport} disabled={filtered.length === 0} />
           <ReportPrintButton title={title} filename={filename} getRows={getExport} disabled={filtered.length === 0} />
@@ -247,7 +262,13 @@ export default function ReportView<T>({
       )}
 
       {note && (
-        <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-6 text-sky-900">
+        <div
+          className={
+            section
+              ? `rounded-xl border px-4 py-3 text-xs leading-6 ${SECTION_THEME[section].surface} ${SECTION_THEME[section].border} text-slate-700`
+              : "rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs leading-6 text-sky-900"
+          }
+        >
           {note}
         </div>
       )}

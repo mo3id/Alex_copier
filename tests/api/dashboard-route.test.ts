@@ -4,22 +4,27 @@ const { requireAuth, db } = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   db: {
     company: { findMany: vi.fn() },
-    treasury: { findMany: vi.fn() },
-    treasuryTransaction: { groupBy: vi.fn() },
+    treasury: { findMany: vi.fn(), groupBy: vi.fn() },
+    treasuryTransaction: { groupBy: vi.fn(), findMany: vi.fn() },
     customerLedger: { findMany: vi.fn() },
+    customer: { findMany: vi.fn() },
+    settlement: { aggregate: vi.fn(), findMany: vi.fn() },
+    expense: { aggregate: vi.fn(), groupBy: vi.fn() },
+    investor: { findMany: vi.fn(), groupBy: vi.fn() },
     contract: { count: vi.fn(), findMany: vi.fn() },
     machine: { groupBy: vi.fn() },
     serviceRequest: { count: vi.fn(), groupBy: vi.fn(), findMany: vi.fn() },
     visit: { count: vi.fn() },
     engineer: { findUnique: vi.fn() },
-    returnTransaction: { groupBy: vi.fn() },
+    returnTransaction: { groupBy: vi.fn(), findMany: vi.fn() },
+    salesOrder: { findMany: vi.fn() },
+    customerPayment: { findMany: vi.fn() },
     supplier: { count: vi.fn() },
     journalEntry: { count: vi.fn() },
     purchaseOrder: { aggregate: vi.fn() },
     supplierPayment: { aggregate: vi.fn() },
-    payrollRun: { findMany: vi.fn() },
+    payrollRun: { findMany: vi.fn(), groupBy: vi.fn(), aggregate: vi.fn() },
     employee: { count: vi.fn() },
-    investor: { findMany: vi.fn() },
     investorDistribution: { findMany: vi.fn() },
     $queryRaw: vi.fn(),
   },
@@ -117,6 +122,29 @@ function stubMoneyQueries() {
     .mockResolvedValueOnce([
       { direction: "IN", _sum: { amount: 1_000 }, _count: { _all: 1 } },
     ]);
+  // Every later call is the in/out flow breakdown by party type: none here.
+  db.treasuryTransaction.groupBy.mockResolvedValue([]);
+  // Receivables come from Customer.remainingDebt, the figure the balances screen
+  // prints; the split is done by buildCustomerCompanyBalances over these rows.
+  db.customer.findMany.mockResolvedValue([
+    { id: "cust1", name: "مكتب النور", remainingDebt: 45_000, companyId: "c1", ledgers: [{ companyId: "c1" }] },
+    { id: "cust2", name: "شركة مصر", remainingDebt: 5_000, companyId: "c1", ledgers: [{ companyId: "c1" }] },
+  ]);
+  db.settlement.aggregate.mockResolvedValue({ _sum: { amount: 0 }, _count: { _all: 0 } });
+  // The company split reads the customer's movements; with none recorded, the
+  // whole remainingDebt stays on the customer's own company, which is what the
+  // balances screen shows for these two.
+  db.salesOrder.findMany.mockResolvedValue([]);
+  db.customerPayment.findMany.mockResolvedValue([]);
+  db.settlement.findMany.mockResolvedValue([]);
+  db.treasuryTransaction.findMany.mockResolvedValue([]);
+  db.returnTransaction.findMany.mockResolvedValue([]);
+  db.treasury.groupBy.mockResolvedValue([{ companyId: "c1", _sum: { currentBalance: -20_000 } }]);
+  db.investor.groupBy.mockResolvedValue([]);
+  db.payrollRun.groupBy.mockResolvedValue([]);
+  db.payrollRun.aggregate.mockResolvedValue({ _sum: { totalNet: 17_887.5 } });
+  db.expense.groupBy.mockResolvedValue([]);
+  db.expense.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
   db.customerLedger.findMany.mockResolvedValue([
     {
       customerId: "cust1",
@@ -255,18 +283,19 @@ describe("GET /api/dashboard", () => {
     expect(body.machines).toEqual({ RENTED: 224, SOLD: 2_118 });
   });
 
-  it("orders alerts by the money at stake, not by severity alone", async () => {
+  it("orders alerts by risk first, then by the money at stake", async () => {
     stubMoneyQueries();
 
     const response = await GET(request());
     const body = await response.json();
     const kinds = body.alerts.map((alert: { kind: string }) => alert.kind);
 
-    // Dead stock (200k) outranks the 40k of debt older than 90 days, which
-    // outranks the negative treasury (20k) — the money decides the order.
-    expect(kinds[0]).toBe("DEAD_STOCK");
-    expect(kinds[1]).toBe("OVERDUE_RECEIVABLES");
-    expect(kinds[2]).toBe("NEGATIVE_TREASURY");
+    // Risk first, then the money: a box that is short outranks a dead shelf
+    // whatever the shelf is worth, and within one risk the bigger sum wins.
+    expect(kinds[0]).toBe("NEGATIVE_TREASURY");
+    expect(kinds[1]).toBe("NEGATIVE_STOCK");
+    expect(kinds[2]).toBe("OVERDUE_RECEIVABLES");
+    expect(kinds.indexOf("DEAD_STOCK")).toBeGreaterThan(kinds.indexOf("OVERDUE_RECEIVABLES"));
     expect(kinds.indexOf("LOW_STOCK")).toBeGreaterThan(kinds.indexOf("CONTRACTS_EXPIRED"));
 
     const dead = body.alerts.find((alert: { kind: string }) => alert.kind === "DEAD_STOCK");
@@ -284,9 +313,10 @@ describe("GET /api/dashboard", () => {
     const body = await response.json();
 
     expect(body.companyId).toBe("c2");
-    expect(db.treasury.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ companyId: "c2" }) }),
-    );
+    // His own boxes plus the shared ones; another company's box is never read.
+    const treasuryWhere = db.treasury.findMany.mock.calls[0][0].where;
+    expect(treasuryWhere.OR).toEqual([{ companyId: "c2" }, { companyId: null }]);
+    expect(JSON.stringify(treasuryWhere)).not.toContain("c1");
   });
 
   it("moves the window when the period changes", async () => {
@@ -306,6 +336,19 @@ describe("GET /api/dashboard", () => {
     db.treasury.findMany.mockResolvedValue([]);
     db.treasuryTransaction.groupBy.mockResolvedValue([]);
     db.customerLedger.findMany.mockResolvedValue([]);
+    db.customer.findMany.mockResolvedValue([]);
+    db.settlement.aggregate.mockResolvedValue({ _sum: { amount: null }, _count: { _all: 0 } });
+    db.settlement.findMany.mockResolvedValue([]);
+    db.treasury.groupBy.mockResolvedValue([]);
+    db.expense.aggregate.mockResolvedValue({ _sum: { amount: null } });
+    db.expense.groupBy.mockResolvedValue([]);
+    db.payrollRun.aggregate.mockResolvedValue({ _sum: { totalNet: null } });
+    db.payrollRun.groupBy.mockResolvedValue([]);
+    db.investor.groupBy.mockResolvedValue([]);
+    db.salesOrder.findMany.mockResolvedValue([]);
+    db.customerPayment.findMany.mockResolvedValue([]);
+    db.treasuryTransaction.findMany.mockResolvedValue([]);
+    db.returnTransaction.findMany.mockResolvedValue([]);
     db.returnTransaction.groupBy.mockResolvedValue([]);
     db.contract.count.mockResolvedValue(0);
     db.contract.findMany.mockResolvedValue([]);

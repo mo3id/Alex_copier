@@ -88,6 +88,7 @@ export default function EngineerPerformancePage() {
 
   return (
     <ReportView<Row>
+      section="payroll"
       endpoint="/api/reports/engineers"
       title={t("reports.engineerPerformance")}
       filename="engineer-performance"

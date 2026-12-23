@@ -6,6 +6,8 @@ import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 /**
  * One company, one month, on one sheet.
@@ -196,8 +198,9 @@ export default function CompanyMonthlyReportPage() {
 
   return (
     <div className="space-y-4 p-4 sm:p-6" dir="rtl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${SECTION_THEME.companyTreasury.surface} ${SECTION_THEME.companyTreasury.border}`}>
+        <div className="flex items-center gap-3">
+          <SectionIcon section="companyTreasury" />
           <h1 className="text-xl font-bold text-slate-800">التقرير الشهري للشركة</h1>
           <p className="mt-1 text-xs text-slate-500">
             {companyName ? `${companyName} — ${monthLabel}` : "اختر الشركة والشهر"}

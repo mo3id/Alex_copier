@@ -92,6 +92,7 @@ export default function NegativeStockReportPage() {
   return (
     <div className="space-y-4">
       <ReportView<Row>
+      section="stock"
         endpoint="/api/reports/negative-stock"
         title={t("reports.negativeStockReport")}
         filename="negative-stock"

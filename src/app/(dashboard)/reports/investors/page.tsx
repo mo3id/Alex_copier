@@ -601,6 +601,7 @@ export default function InvestorDistributionPage() {
         </div>
       </div>
       <ReportView<Row>
+      section="investors"
         endpoint="/api/reports/investors"
         title={t("reports.investorDistribution")}
         filename="investor-distribution"

@@ -7,6 +7,8 @@ import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { moneyFormatter, numberFormatter } from "@/components/reports/format";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME, type SectionKey } from "@/components/design/sections";
 
 interface Overview {
   totalContracts: number;
@@ -118,7 +120,10 @@ export default function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-xl font-bold sm:text-2xl">{t("reports.title")}</h1>
+          <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${SECTION_THEME.reports.surface} ${SECTION_THEME.reports.border}`}>
+            <SectionIcon section="reports" />
+            <h1 className="text-xl font-bold sm:text-2xl">{t("reports.title")}</h1>
+          </div>
           <p className="mt-1 text-sm text-slate-500">{t("reports.browseReports")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

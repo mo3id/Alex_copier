@@ -59,6 +59,7 @@ export default function MachineInspectionPage() {
 
   return (
     <ReportView<Row>
+      section="contracts"
       endpoint="/api/reports/inspection"
       title={t("reports.machinesNeedingInspection")}
       filename="machines-needing-inspection"

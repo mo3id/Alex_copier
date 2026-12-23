@@ -74,6 +74,7 @@ export default function ExpiringWarrantiesPage() {
 
   return (
     <ReportView<Row>
+      section="contracts"
       endpoint="/api/reports/warranties"
       title={t("reports.expiringWarranties")}
       filename="expiring-warranties"

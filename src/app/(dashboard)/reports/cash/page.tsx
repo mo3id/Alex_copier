@@ -9,6 +9,8 @@ import TablePrintButton from "@/components/TablePrintButton";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { moneyFormatter } from "@/components/reports/format";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME, type SectionKey } from "@/components/design/sections";
 
 interface TreasurySummaryItem {
   id: string;
@@ -155,7 +157,10 @@ export default function CashPositionPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-xl font-bold sm:text-2xl">{t("reports.liveCashPosition")}</h1>
+        <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${SECTION_THEME.cash.surface} ${SECTION_THEME.cash.border}`}>
+          <SectionIcon section="cash" />
+          <h1 className="text-xl font-bold sm:text-2xl">{t("reports.liveCashPosition")}</h1>
+        </div>
         <div className="flex items-center gap-2">
           <TablePrintButton page="reports" title={t("reports.title")} filename="cash-report" getRows={getExportRows} />
           <ExportButton filename="live-cash-position" getExport={getExportRows} columnTypes={["text", "number"]} disabled={loading} />

@@ -99,6 +99,7 @@ export default function StockWithoutValueReportPage() {
   return (
     <div className="space-y-4">
       <ReportView<Row>
+      section="stock"
         endpoint="/api/reports/stock-without-value"
         title={ar ? "مخزون من غير قيمة دفترية" : "Stock without book value"}
         filename="stock-without-value"

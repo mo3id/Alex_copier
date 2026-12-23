@@ -9,6 +9,8 @@ import TablePrintButton from "@/components/TablePrintButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { numberFormatter } from "@/components/reports/format";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME, type SectionKey } from "@/components/design/sections";
 
 interface SatisfactionSummary {
   averageRating: number;
@@ -89,7 +91,10 @@ export default function CustomerSatisfactionPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h1 className="text-xl font-bold sm:text-2xl">{t("reports.customerSatisfaction")}</h1>
+        <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${SECTION_THEME.receivables.surface} ${SECTION_THEME.receivables.border}`}>
+          <SectionIcon section="receivables" />
+          <h1 className="text-xl font-bold sm:text-2xl">{t("reports.customerSatisfaction")}</h1>
+        </div>
         <div className="flex items-center gap-2">
           <TablePrintButton page="reports" title={t("reports.title")} filename="satisfaction" getRows={getExport} />
           <ExportButton filename="customer-satisfaction" getExport={getExport} disabled={loading} />

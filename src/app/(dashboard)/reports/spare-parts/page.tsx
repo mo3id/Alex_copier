@@ -53,6 +53,7 @@ export default function SparePartsListPage() {
 
   return (
     <ReportView<Row>
+      section="stock"
       endpoint="/api/reports/spare-parts"
       title={t("reports.sparePartsMatrix")}
       filename="spare-parts-list"

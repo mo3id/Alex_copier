@@ -113,6 +113,7 @@ export default function ContractProfitabilityPage() {
 
   return (
     <ReportView<Row>
+      section="contracts"
       endpoint="/api/reports/contracts"
       title={t("reports.contractProfitability")}
       filename="contract-profitability"
