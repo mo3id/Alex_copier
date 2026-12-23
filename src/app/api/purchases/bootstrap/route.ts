@@ -36,7 +36,7 @@ async function GET__raw(request?: Request) {
   const [feed, suppliers, companies, customers, engineers, products, treasuries] = await Promise.all([
     getPurchasesFeed(undefined, supplierFilter || null),
     mayView("suppliers")
-      ? prisma.supplier.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } })
+      ? prisma.supplier.findMany({ select: { id: true, name: true, companyId: true }, orderBy: { name: "asc" } })
       : Promise.resolve([]),
     mayView("companies")
       ? prisma.company.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } })
