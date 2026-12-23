@@ -38,7 +38,7 @@ async function GET__raw(request: Request, { params }: { params: Promise<{ id: st
     where: { id },
     include: {
       treasury: { select: { name: true } },
-      company: { select: { id: true, name: true, nameAr: true, address: true, phone: true, taxNumber: true } },
+      company: { select: { id: true, name: true, nameAr: true, address: true, phone: true, taxNumber: true, logoUrl: true } },
       customer: { select: { name: true } },
       supplier: { select: { name: true } },
       employee: { select: { fullName: true, fullNameAr: true } },

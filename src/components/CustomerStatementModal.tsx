@@ -82,7 +82,13 @@ export function buildCustomerStatementPrintHtml(
   };
 
   const companies = data.companies ?? [];
-  const issuer = companies.length === 1 ? companies[0] : null;
+  /**
+   * The letterhead. A consolidated statement still belongs to the office it is
+   * issued from, so the first company's record is printed as the header and the
+   * other companies are named under it — a sheet with no company block at all
+   * is not a document anyone can file.
+   */
+  const issuer = companies.length > 0 ? companies[0] : null;
 
   /**
    * A customer can run on several companies. On a consolidated statement the
@@ -121,7 +127,25 @@ export function buildCustomerStatementPrintHtml(
     return next;
   });
 
-  const rows: PrintCell[][] = data.rows.map((row, index) => [
+  // The opening balance is a line of the statement, not a footnote: without it
+  // the running balance starts from nothing and the sheet disagrees with the
+  // customer's card for no visible reason.
+  const openingLabel = label("print.openingBalance") === "print.openingBalance" ? "رصيد افتتاحي" : label("print.openingBalance");
+  const openingRow: PrintCell[] = [
+    { text: "—", align: "center", muted: true },
+    { text: "—", align: "start" },
+    { text: openingLabel, align: "start" },
+    { text: "", align: "start" },
+    ...(showCompanyColumn ? [{ text: "", align: "start" as const }] : []),
+    { text: openingLabel, align: "start" },
+    { text: data.openingBalance > 0 ? printNumber(data.openingBalance, lang) : "—", align: "end" },
+    { text: data.openingBalance < 0 ? printNumber(Math.abs(data.openingBalance), lang) : "—", align: "end" },
+    { text: printNumber(data.openingBalance, lang), align: "end", strong: true },
+    ...(showCompanyColumn ? [{ text: "", align: "end" as const }] : []),
+  ];
+  const openingRows: PrintCell[][] = data.openingBalance !== 0 ? [openingRow] : [];
+
+  const rows: PrintCell[][] = [...openingRows, ...data.rows.map((row, index) => [
     { text: printInteger(index + 1, lang), align: "center", muted: true },
     { text: printDate(row.date, lang), align: "start" },
     { text: typeLabel(row.type), align: "start" },
@@ -132,7 +156,7 @@ export function buildCustomerStatementPrintHtml(
     { text: row.credit > 0 ? printNumber(row.credit, lang) : "—", align: "end" },
     { text: printNumber(row.balance, lang), align: "end", strong: true },
     ...(showCompanyColumn ? [{ text: printNumber(companyRunning[index] ?? 0, lang), align: "end" as const }] : []),
-  ]);
+  ] as PrintCell[])];
 
   const totalDebit = data.rows.reduce((sum, row) => sum + (Number(row.debit) || 0), 0);
   const totalCredit = data.rows.reduce((sum, row) => sum + (Number(row.credit) || 0), 0);
@@ -148,7 +172,7 @@ export function buildCustomerStatementPrintHtml(
   if (selectedCount > 0 && selectionLabel) {
     meta.unshift({ label: label("print.period"), value: selectionLabel });
   }
-  if (!issuer && companies.length > 1) {
+  if (companies.length > 1) {
     meta.push({ label: label("print.companyLabel"), value: companies.map((c) => c.nameAr || c.name).join(" · ") });
   }
   meta.push({ label: label("print.sumCount"), value: printInteger(data.rows.length, lang) });

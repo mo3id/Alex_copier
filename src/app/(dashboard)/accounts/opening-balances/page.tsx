@@ -121,7 +121,14 @@ export default function OpeningBalancesPage() {
     fetch("/api/companies")
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        if (Array.isArray(data)) setCompanies(data);
+        if (Array.isArray(data)) {
+          setCompanies(data);
+          // A page that opens with no company selected leaves its own print
+          // button disabled, which reads as «the print does not work». The first
+          // company is the one the tabs show, so it is the one the page starts
+          // on (B8).
+          setCompanyId((current) => current || data[0]?.id || "");
+        }
       })
       .catch(() => {});
   }, []);

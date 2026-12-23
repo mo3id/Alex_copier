@@ -248,3 +248,16 @@ export async function printVoucherDocument(
   }
   await printHtmlDocument(await response.text(), title);
 }
+
+/** One expense printed as its own document (B5). */
+export async function printExpenseDocument(expenseId: string, locale: string, title: string): Promise<void> {
+  const lang = locale === "en" ? "en" : "ar";
+  const response = await fetch(`/api/expenses/${expenseId}/print?lang=${lang}`, {
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) {
+    throw new Error("Expense print document unavailable");
+  }
+  await printHtmlDocument(await response.text(), title);
+}

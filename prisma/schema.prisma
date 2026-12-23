@@ -309,6 +309,9 @@ model Company {
   address       String?
   phone         String?
   email         String?
+  /// The logo printed on every document the company issues. Empty means no
+  /// logo block is printed at all — never a placeholder.
+  logoUrl       String?
   isActive      Boolean  @default(true)
   /// A company that has traded is archived rather than deleted: out of the
   /// lists and the daily work, its books left exactly as they are.

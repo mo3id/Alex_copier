@@ -10,10 +10,11 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import DateRangeFilter, { inDateRange } from "@/components/DateRangeFilter";
-import { Eye, Pencil, Plus, Receipt, Save, Tags, CalendarDays, Wallet, Trash2, X } from "lucide-react";
+import { Eye, Pencil, Plus, Printer, Receipt, Save, Tags, CalendarDays, Wallet, Trash2, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import PrinterLoader from "@/components/PrinterLoader";
+import { printExpenseDocument } from "@/lib/print-document";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { usePermissions } from "@/components/PermissionsProvider";
 import FormModal from "@/components/FormModal";
@@ -840,6 +841,15 @@ export default function FinancePage() {
                         <div className="flex gap-1">
                           <button onClick={() => setSelected(expense)} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-100" title={t("common.view")}>
                             <Eye size={14} />{t("common.view")}
+                          </button>
+                          <button
+                            onClick={() => {
+                              void printExpenseDocument(expense.id, locale, t("common.print")).catch(() => toastError(t("common.printFailed")));
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+                            title={t("common.print")}
+                          >
+                            <Printer size={14} />{t("common.print")}
                           </button>
                           <button onClick={() => openEdit(expense)} className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100" title={t("common.edit")}>
                             <Pencil size={14} />{t("common.edit")}

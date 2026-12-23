@@ -28,6 +28,8 @@ export type PrintAlign = "start" | "center" | "end";
 
 export interface PrintCompany {
   name?: string | null;
+  /** Printed at the top of the company block; nothing is printed when absent. */
+  logoUrl?: string | null;
   nameAr?: string | null;
   address?: string | null;
   phone?: string | null;
@@ -224,7 +226,8 @@ function companyBlock(company: PrintCompany | null | undefined, lang: PrintLang)
     company.taxNumber ? `${esc(printLabels(lang).taxNumber)} ${value(String(company.taxNumber))}` : "",
     company.tradeRegister ? `${esc(printLabels(lang).commercialRegister)} ${value(String(company.tradeRegister))}` : "",
   ].filter(Boolean).join(" · ");
-  return `<div class="c-name">${esc(name)}</div>
+  const logo = company.logoUrl ? `<img class="c-logo" src="${esc(company.logoUrl)}" alt="">` : "";
+  return `<div class="c-logo-row">${logo}<div class="c-name">${esc(name)}</div></div>
       ${contact ? `<div class="c-line">${contact}</div>` : ""}
       ${legal ? `<div class="c-line">${legal}</div>` : ""}`;
 }
@@ -310,6 +313,8 @@ tr { break-inside: avoid; page-break-inside: avoid; }
    slimmer one so the table gets the room. */
 .head { display: flex; justify-content: space-between; gap: 8mm; border-bottom: 2px solid #000; padding-bottom: 3mm; margin-bottom: 4mm; }
 .head-start { max-width: 105mm; }
+.c-logo-row { display: flex; align-items: center; gap: 4mm; }
+.c-logo { height: 14mm; width: auto; max-width: 45mm; object-fit: contain; }
 .c-name { font-size: 13pt; font-weight: 700; }
 .c-line { font-size: 8.5pt; color: #333; }
 .head-end { text-align: end; }

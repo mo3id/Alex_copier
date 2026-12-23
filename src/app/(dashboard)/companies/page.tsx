@@ -26,6 +26,7 @@ interface CompanyData {
   name: string;
   nameAr: string | null;
   taxNumber?: string | null;
+  logoUrl?: string | null;
   tradeRegister?: string | null;
   address?: string | null;
   phone?: string | null;
@@ -60,6 +61,7 @@ const emptyForm = {
   address: "",
   phone: "",
   email: "",
+  logoUrl: "",
 };
 
 export default function CompaniesPage() {
@@ -172,10 +174,39 @@ export default function CompaniesPage() {
       address: company.address || "",
       phone: company.phone || "",
       email: company.email || "",
+      logoUrl: company.logoUrl || "",
     });
     setEditingId(company.id);
     setError("");
     setShowForm(true);
+  };
+
+  /** Upload the logo once, keep the returned URL on the form until it is saved. */
+  const [logoBusy, setLogoBusy] = useState(false);
+  const uploadLogo = async (file: File) => {
+    if (file.size > 2 * 1024 * 1024) {
+      setError("حجم الشعار أكبر من 2 ميجا — استخدم صورة أصغر.");
+      return;
+    }
+    if (!/^image\/(png|jpe?g|webp|svg\+xml)$/i.test(file.type)) {
+      setError("الشعار لازم يكون صورة PNG أو JPG أو WEBP أو SVG.");
+      return;
+    }
+    setLogoBusy(true);
+    setError("");
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/upload", { method: "POST", body });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.url) {
+        setError(apiErrorMessage(data, t));
+        return;
+      }
+      setForm((current) => ({ ...current, logoUrl: String(data.url) }));
+    } finally {
+      setLogoBusy(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -424,6 +455,36 @@ export default function CompaniesPage() {
               />
             </div>
           ))}
+          {/* The logo printed on every document this company issues. Empty
+              means nothing is printed — never a placeholder. */}
+          <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
+            <label className="block text-sm font-medium text-slate-700" htmlFor="company-logo">{t("companies.logo")}</label>
+            <div className="flex flex-wrap items-center gap-3">
+              {form.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={form.logoUrl} alt={t("companies.logo")} className="h-14 w-auto max-w-[160px] rounded border border-gray-200 bg-white object-contain p-1" />
+              ) : (
+                <span className="text-xs text-slate-500">{t("companies.noLogo")}</span>
+              )}
+              <input
+                id="company-logo"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                disabled={logoBusy}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void uploadLogo(file);
+                }}
+                className="text-xs"
+              />
+              {form.logoUrl && (
+                <button type="button" onClick={() => setForm({ ...form, logoUrl: "" })} className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                  {t("companies.removeLogo")}
+                </button>
+              )}
+              {logoBusy && <span className="text-xs text-slate-500">{t("common.loading")}</span>}
+            </div>
+          </div>
           <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
             <label className="block text-sm font-medium text-slate-700" htmlFor="company-field-2">{t("customers.address")}</label>
             <input id="company-field-2"

@@ -151,6 +151,7 @@ async function POST__raw(request: Request) {
         address: optionalText(body.address),
         phone: optionalText(body.phone),
         email,
+        logoUrl: optionalText(body.logoUrl),
       },
     });
     invalidateReference(REFERENCE_TAGS.companies);

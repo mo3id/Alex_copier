@@ -40,7 +40,7 @@ async function PUT__raw(
       }
       data.name = name;
     }
-    for (const field of ["nameAr", "taxNumber", "tradeRegister", "address", "phone", "email"] as const) {
+    for (const field of ["nameAr", "taxNumber", "tradeRegister", "address", "phone", "email", "logoUrl"] as const) {
       if (field in body) {
         const value = body[field];
         data[field] = typeof value === "string" && value.trim() !== "" ? value.trim() : null;

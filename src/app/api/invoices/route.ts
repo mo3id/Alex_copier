@@ -156,6 +156,7 @@ async function GET__raw(request: Request) {
         referenceNumber: order.invoiceNumber || displayOrderReference(order.id, "SO"),
         date: order.orderDate?.toISOString() || order.createdAt.toISOString(),
         companyName: order.company?.nameAr || order.company?.name || "الشركة",
+        companyLogoUrl: order.company?.logoUrl || undefined,
         companyAddress: order.company?.address || undefined,
         companyPhone: order.company?.phone || undefined,
         companyTaxNumber: order.company?.taxNumber || undefined,
@@ -241,6 +242,7 @@ async function GET__raw(request: Request) {
         referenceNumber: order.orderNumber || order.invoiceNumber || displayOrderReference(order.id, "PO"),
         date: order.orderDate?.toISOString() || order.createdAt.toISOString(),
         companyName: order.company?.nameAr || order.company?.name || "الشركة",
+        companyLogoUrl: order.company?.logoUrl || undefined,
         companyAddress: order.company?.address || undefined,
         companyPhone: order.company?.phone || undefined,
         companyTaxNumber: order.company?.taxNumber || undefined,
@@ -308,6 +310,7 @@ async function GET__raw(request: Request) {
         // The paper carries the company that owns the contract, never a name
         // typed into the template: the client's own letterhead is the point.
         companyName: contract.company?.nameAr || contract.company?.name || "",
+        companyLogoUrl: contract.company?.logoUrl || undefined,
         companyAddress: contract.company?.address || undefined,
         companyPhone: contract.company?.phone || undefined,
         companyTaxNumber: contract.company?.taxNumber || undefined,
@@ -359,6 +362,7 @@ async function GET__raw(request: Request) {
         referenceNumber: ret.returnNumber?.trim() || `RET-${ret.id.slice(-8).toUpperCase()}`,
         date: ret.createdAt.toISOString(),
         companyName: ret.company?.nameAr || ret.company?.name || "الشركة",
+        companyLogoUrl: ret.company?.logoUrl || undefined,
         companyAddress: ret.company?.address || undefined,
         companyPhone: ret.company?.phone || undefined,
         companyTaxNumber: ret.company?.taxNumber || undefined,

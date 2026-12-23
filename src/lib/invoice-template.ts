@@ -23,6 +23,7 @@ export interface InvoiceData {
   lang?: InvoiceLang;
   dir?: InvoiceDir;
   companyName: string;
+  companyLogoUrl?: string;
   companyAddress?: string;
   companyPhone?: string;
   companyTaxNumber?: string;
@@ -282,6 +283,8 @@ export function generateInvoiceHtml(data: InvoiceData): string {
   .screen-pad { padding:14px; }
   /* header: one compact band */
   .head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:12px 16px 10px; border-bottom:3px solid ${theme.accent}; }
+  .co { display:flex; align-items:center; gap:10px; }
+  .co-logo { height:52px; width:auto; max-width:150px; object-fit:contain; }
   .co h1 { font-size:17px; font-weight:700; line-height:1.3; }
   .co p { font-size:10.5px; color:#6b7280; margin-top:2px; }
   .doc { text-align:end; }
@@ -335,7 +338,7 @@ export function generateInvoiceHtml(data: InvoiceData): string {
 <body>
 <div class="screen-pad"><div class="inv">
   <div class="head">
-    <div class="co"><h1>${esc(data.companyName)}</h1>${companyLine ? `<p>${esc(companyLine)}</p>` : ""}</div>
+    <div class="co">${data.companyLogoUrl ? `<img class="co-logo" src="${esc(data.companyLogoUrl)}" alt="">` : ""}<div><h1>${esc(data.companyName)}</h1>${companyLine ? `<p>${esc(companyLine)}</p>` : ""}</div></div>
     <div class="doc"><div class="t">${title}</div><div class="n"><span dir="ltr">#${esc(data.referenceNumber || data.id.slice(0, 8))}</span></div><div class="d"><span dir="rtl">${fdate(data.date, c)}</span></div></div>
   </div>
 

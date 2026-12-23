@@ -1561,7 +1561,10 @@
         "users": "users"
       }
     },
-    "purchases": "Purchases"
+    "purchases": "Purchases",
+    "logo": "Company logo (printed on documents)",
+    "noLogo": "No logo — documents print without one",
+    "removeLogo": "Remove logo"
   },
   "warehouses": {
     "title": "Warehouses",
