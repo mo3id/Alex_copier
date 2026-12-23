@@ -677,7 +677,8 @@ export default function FinancePage() {
                         const newCompanyId = item.companyId || companyId;
                         setCategories((prev) => [...prev, { id: item.id, name: item.name, companyId: newCompanyId }]);
                         patchRow(row.key, { categoryId: item.id, category: item.name });
-                        toastSuccess(successMessage({ action: "saved", entity: "مصروف", locale }));
+                        // This saves a بند مصروف, not a مصروف: name the thing it saved.
+                        toastSuccess(successMessage({ action: "saved", entity: "بند مصروف", reference: item.name ?? null, locale }));
                         notifyDataChanged(["expenses"]);
                       }}
                     />

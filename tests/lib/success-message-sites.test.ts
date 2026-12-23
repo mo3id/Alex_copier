@@ -86,3 +86,88 @@ describe("ت14 — a success message names the document", () => {
     expect(successMessage({ action: "deleted", entity: "مورد", reference: "  " })).toBe("تم حذف مورد");
   });
 });
+
+/**
+ * عيب C: the same rule on the treasury vouchers.
+ *
+ * Saving an إذن said «تم حفظ إذن استلام» with no number, because the message
+ * read the state variable holding the PREVIOUS voucher — null on the first
+ * save. It has to read the row the POST just returned.
+ */
+const WORKSPACE = read("src/components/treasury/TreasuryVoucherWorkspace.tsx");
+
+describe("عيب C — the voucher message names the voucher it just saved", () => {
+  it("takes the number from the saved row, not from the previous voucher in state", () => {
+    const lines = WORKSPACE.split("\n");
+    const index = lines.findIndex((row) => row.includes('entity: isReceipt ? "إذن استلام" : "إذن صرف"'));
+    expect(index, "no save message for the treasury voucher").toBeGreaterThanOrEqual(0);
+    const block = lines.slice(index - 4, index + 4).join("\n");
+    expect(block).toContain("reference: savedVoucherNumber");
+    expect(block).not.toContain("lastCreatedVoucher?.voucherNumber");
+  });
+
+  it("captures that number from the created transaction", () => {
+    expect(WORKSPACE).toContain("const savedVoucherNumber = created?.voucherNumber ?? null;");
+  });
+});
+
+/**
+ * The print notes: the Arabic voucher showed «100.00 EGP» beside «100 ج.م»,
+ * because the route passed the stored currency code while the sheet already
+ * carries its own label per language.
+ */
+const VOUCHER_ROUTE = read("src/app/api/treasury/vouchers/[id]/print/route.ts");
+
+describe("طباعة الإذن — العملة تتبع لغة الورقة", () => {
+  it("never hands the sheet a currency for the default EGP", () => {
+    expect(VOUCHER_ROUTE).not.toContain('currency: tx.currency ?? "EGP"');
+    expect(VOUCHER_ROUTE).toContain('tx.currency !== "EGP"');
+  });
+
+  it("the sheet labels the amount itself, in the document's language", () => {
+    const template = read("src/lib/voucher-print.ts");
+    expect(template).toContain("${esc(input.currency ?? L.currency)}");
+    expect(template).toContain('currency: "ج.م"');
+    expect(template).toContain('copyNote: "نسخة من الإذن');
+  });
+});
+
+/**
+ * عيب C, third round: saving a supplier said «تم حفظ مورد» with no name.
+ */
+describe("عيب C — the supplier message names the supplier it just saved", () => {
+  it("passes the saved name", () => {
+    const block = messageBlock(SUPPLIERS, "saved", "مورد");
+    expect(block).toContain("reference: savedName");
+  });
+
+  it("reads that name from the record the API returned", () => {
+    expect(SUPPLIERS).toContain("const savedName = (data as { name?: string | null } | null)?.name ?? form.name.trim() ?? null;");
+  });
+});
+
+/**
+ * The whole screen tree, so the next save that forgets its name fails here
+ * instead of in the office.
+ */
+describe("عيب C — no save message is left without a name", () => {
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(path.join(process.cwd(), dir), { withFileTypes: true }).flatMap((entry) => {
+      const relative = path.join(dir, entry.name);
+      if (entry.isDirectory()) return walk(relative);
+      return entry.name.endsWith(".tsx") ? [relative] : [];
+    });
+
+  it("every successMessage({ action: \"saved\" }) carries a reference", () => {
+    const offenders: string[] = [];
+    for (const file of [...walk("src/app"), ...walk("src/components")]) {
+      const lines = read(file).split("\n");
+      lines.forEach((row, at) => {
+        if (!row.includes('action: "saved"')) return;
+        const block = lines.slice(at, at + 6).join("\n");
+        if (!block.includes("reference:")) offenders.push(`${file}:${at + 1}`);
+      });
+    }
+    expect(offenders).toEqual([]);
+  });
+});

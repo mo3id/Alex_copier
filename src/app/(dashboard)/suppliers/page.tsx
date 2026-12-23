@@ -315,6 +315,9 @@ export default function SuppliersPage() {
         setFormError(apiErrorMessage(data, t));
         return;
       }
+      // Name the supplier on the way out: the screen was saying «تم حفظ مورد»
+      // with no name, and the office saves several in a row.
+      const savedName = (data as { name?: string | null } | null)?.name ?? form.name.trim() ?? null;
       setForm(emptyForm);
       setEditingId(null);
       setShowForm(false);
@@ -323,7 +326,7 @@ export default function SuppliersPage() {
       // page was reloaded.
       refresh({ force: true });
       notifyDataChanged(["suppliers", "purchases"]);
-      toastSuccess(successMessage({ action: "saved", entity: "مورد", locale }));
+      toastSuccess(successMessage({ action: "saved", entity: "مورد", reference: savedName || null, locale }));
     } finally {
       setSaving(false);
     }

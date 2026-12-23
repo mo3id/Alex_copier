@@ -7,6 +7,7 @@ import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
+import { sourceText } from "@/lib/journal-source-label";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
 interface JournalLine { debit: number; credit: number; account: { code: string; name: string } }
@@ -22,21 +23,6 @@ interface JournalEntryRow {
 }
 // The reference type is a database value; the paper and the panel should name it
 // the way the office names it.
-const REFERENCE_LABELS: Record<string, string> = {
-  OpeningBalance: "أرصدة افتتاحية",
-  Sale: "فاتورة بيع",
-  PurchaseOrder: "فاتورة شراء",
-  PurchaseInvoice: "فاتورة شراء",
-  RETURN: "مرتجع",
-  SETTLEMENT: "تسوية",
-  PayrollDisbursement: "صرف رواتب",
-  InterCompanyInvoice: "فاتورة بين الشركات",
-  Expense: "مصروف",
-  ManualEntry: "قيد يدوي",
-};
-const referenceLabel = (type: string | null): string =>
-  type ? REFERENCE_LABELS[type] ?? type : "قيد يدوي";
-
 interface JournalEntryDetail {
   id: string;
   entryNumber: string;
@@ -132,9 +118,7 @@ export default function JournalPage() {
       { label: "البيان", value: detail.description },
       {
         label: "المصدر",
-        value: detail.referenceType
-          ? referenceLabel(detail.referenceType) + (detail.referenceId ? ` — ${detail.referenceId}` : "")
-          : "قيد يدوي",
+        value: sourceText(detail),
       },
       { label: "سجّله", value: detail.postedBy ?? "النظام" },
       { label: "وقت التسجيل", value: new Date(detail.createdAt).toLocaleString("ar-EG-u-nu-latn") },
@@ -559,7 +543,7 @@ export default function JournalPage() {
                         </div>
                         <div>
                           <p className="text-slate-500">المصدر</p>
-                          <p className="mt-0.5 font-semibold text-slate-800">{detail.referenceType ? referenceLabel(detail.referenceType) + (detail.referenceId ? " — " + detail.referenceId : "") : "قيد يدوي"}</p>
+                          <p className="mt-0.5 font-semibold text-slate-800">{sourceText(detail)}</p>
                         </div>
                         <div>
                           <p className="text-slate-500">سجّله</p>
