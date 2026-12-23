@@ -22,6 +22,7 @@ import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider"
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
+import { treasuryKpiText } from "@/lib/treasury-kpi";
 import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/format";
 import InvestorMonthNotice from "@/components/treasury/InvestorMonthNotice";
 import { pickDefaultCompanyId } from "@/lib/default-company";
@@ -529,6 +530,11 @@ export default function TreasuryPage() {
     () => treasuries.reduce((sum, item) => sum + (item.openingBalance || 0), 0),
     [treasuries],
   );
+
+  // ت13: a card must never show 0 while the figures are unknown. Loading draws the
+  // skeleton, a failed load draws an em dash, and only real numbers draw a number.
+  const kpiSkeleton = <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" />;
+  const kpiText = (value: number) => treasuryKpiText(loading, loadError, value, (v) => moneyFormatter(v, locale));
 
   const formCompanyTreasuries = useMemo(() => {
     if (!formCompanyId) return allTreasuries;
@@ -1430,24 +1436,24 @@ export default function TreasuryPage() {
       <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <div className="rounded-2xl border border-slate-200 bg-sky-50 p-4 text-sky-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalBalance")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(totalBalance, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{kpiText(totalBalance) ?? kpiSkeleton}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-violet-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("ui.openingBalance")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : moneyFormatter(totalOpening, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{kpiText(totalOpening) ?? kpiSkeleton}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-emerald-50 p-4 text-emerald-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalIn")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : loadError ? "—" : moneyFormatter(summary.totalIn, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{kpiText(summary.totalIn) ?? kpiSkeleton}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-rose-50 p-4 text-rose-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalOut")}</div>
-          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : loadError ? "—" : moneyFormatter(summary.totalOut, locale)}</div>
+          <div className="mt-1.5 text-xl font-bold sm:text-2xl">{kpiText(summary.totalOut) ?? kpiSkeleton}</div>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("ui.p1ExcludingTheOpeningBalance", { p1: t("treasury.netFlow") })}</div>
           <div className={`mt-1.5 text-xl font-bold sm:text-2xl ${summary.netFlow >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-            {loading ? <span className="inline-block h-6 w-24 animate-pulse rounded bg-white/70 align-middle" /> : loadError ? "—" : moneyFormatter(summary.netFlow, locale)}
+            {kpiText(summary.netFlow) ?? kpiSkeleton}
           </div>
         </div>
       </div>
