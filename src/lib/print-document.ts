@@ -215,7 +215,7 @@ tr { break-inside: avoid; }
 td.n { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { display: flex; flex-wrap: wrap; gap: 3mm 8mm; margin: 0 0 4mm; padding: 2.5mm; border: 1px solid #b9c7d1; background: #f5f8fa; print-color-adjust: exact; }
-.meta .m { display: flex; gap: 2mm; font-size: 9.5pt; }
+.meta .m { display: flex; gap: 2mm; font-size: 10.5pt; }
 .meta .ml { color: #4a6076; }
 .meta .mv { font-weight: 700; }
 </style></head><body><h1>${escapeHtml(title)}</h1>${metaBlock(meta)}<table>${colgroup}<thead><tr>${header}</tr></thead><tbody>${body}</tbody></table></body></html>`;
