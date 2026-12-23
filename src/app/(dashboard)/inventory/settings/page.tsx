@@ -8,6 +8,8 @@ import FilterSelect from "@/components/FilterSelect";
 import { useToast } from "@/components/UIProvider";
 import { apiErrorMessage, readApiError } from "@/lib/api-client";
 import { AlertTriangle, Cog, ShieldCheck } from "lucide-react";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface InventorySettings {
   id: string;
@@ -191,10 +193,12 @@ export default function InventorySettingsPage() {
 
   return (
     <div dir={dir} className="space-y-5">
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm ${SECTION_THEME.stock.surface} ${SECTION_THEME.stock.border} sm:flex-row sm:items-center sm:justify-between`}>
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
+          <div className="flex items-center gap-3">
+            <SectionIcon section="stock" size="sm" />
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">{t("inventory.settingsTitle")}</h1>
+          </div>
           <p className="mt-1 text-sm text-slate-500">{t("inventory.settingsSubtitle")}</p>
         </div>
         <RefreshButton onRefresh={() => reload(needsCompany ? undefined : companyId)} refreshing={loading} />

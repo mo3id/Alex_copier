@@ -21,6 +21,8 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface EngineerArea {
   id: string;
@@ -414,10 +416,12 @@ export default function EngineersPage() {
   return (
     <div dir={dir} className="space-y-5">
       <AddFormBoundary />
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm ${SECTION_THEME.payroll.surface} ${SECTION_THEME.payroll.border} sm:flex-row sm:items-center sm:justify-between`}>
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
+          <div className="flex items-center gap-3">
+            <SectionIcon section="payroll" size="sm" />
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("engineers.title")}</h1>
+          </div>
         </div>
         {canAdd && (
         <button

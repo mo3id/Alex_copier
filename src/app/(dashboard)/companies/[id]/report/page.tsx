@@ -13,6 +13,8 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface ReportData {
   company: {
@@ -600,10 +602,12 @@ export default function CompanyReportPage() {
               <ArrowLeft size={18} />
             </button>
             <div>
-              <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
+              <div className="flex items-center gap-3">
+                <SectionIcon section="companyTreasury" size="sm" />
               <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
                 {report?.company?.nameAr || report?.company?.name || t("ui.financialReport")}
               </h1>
+              </div>
               <p className="text-sm text-gray-500">{t("ui.financialReportP1ToP2", { p1: from, p2: to })}</p>
             </div>
           </div>

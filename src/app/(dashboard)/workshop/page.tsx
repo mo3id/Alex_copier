@@ -26,6 +26,8 @@ import { getEgyptDateTimeLocal, formatEgyptDateTime,  formatEgyptDateISO } from 
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { usePermissions } from "@/components/PermissionsProvider";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -504,12 +506,14 @@ export default function WorkshopPage() {
   return (
     <div dir={dir} className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm ${SECTION_THEME.stock.surface} ${SECTION_THEME.stock.border} sm:flex-row sm:items-center sm:justify-between`}>
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
+          <div className="flex items-center gap-3">
+            <SectionIcon section="stock" size="sm" />
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("workshop.movements.title")}
           </h1>
+          </div>
         </div>
         {activeTab === "movements" && canAdd && (
           <button

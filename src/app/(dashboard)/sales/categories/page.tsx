@@ -21,6 +21,8 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatNumberAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 interface Company { id: string; name: string; }
 interface Category {
@@ -154,18 +156,20 @@ export default function SalesCategoriesPage() {
   return (
     <div dir={dir} className="space-y-5">
       <AddFormBoundary />
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm ${SECTION_THEME.sales.surface} ${SECTION_THEME.sales.border} sm:flex-row sm:items-center sm:justify-between`}>
         <div>
           <div className="flex items-center gap-2">
             <button onClick={() => router.push("/sales")} className="inline-flex items-center justify-center rounded-lg border border-gray-300 p-2 text-gray-600 transition hover:bg-gray-50" title={t("common.back")}>
               <ArrowRight size={18} />
             </button>
-            <p className="text-xs font-medium tracking-[0.2em] text-blue-600 uppercase">ERP</p>
+            <div className="flex items-center gap-3">
+              <SectionIcon section="sales" size="sm" />
           </div>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("sales.salesCategories")}
             <span className="ms-2 text-sm font-medium text-gray-400">({formatNumberAr(filtered.length)})</span>
           </h1>
+            </div>
         </div>
         {canAdd && (<button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"><Plus size={16} />{t("sales.addCategory")}</button>)}
       </div>

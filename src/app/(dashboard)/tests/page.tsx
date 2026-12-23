@@ -31,6 +31,8 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { formatEgyptDateTimeISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { SlowRequestHint } from "@/components/ListSkeleton";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 const PAGE_SIZE = 25;
 
@@ -576,9 +578,10 @@ export default function CopierTestsPage() {
 
   return (
     <div dir={dir} className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm ${SECTION_THEME.discrepancies.surface} ${SECTION_THEME.discrepancies.border} sm:flex-row sm:items-center sm:justify-between`}>
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-violet-600 uppercase">ERP</p>
+          <div className="flex items-center gap-3">
+            <SectionIcon section="discrepancies" size="sm" />
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">
             {t("copierTests.pageTitle")}
             {/* The count is its own element with a separator inside the text, so it
@@ -587,6 +590,7 @@ export default function CopierTestsPage() {
               {`· ${formatNum(total)}`}
             </span>
           </h1>
+          </div>
           <p className="mt-1 text-sm text-gray-500">{t("copierTests.subtitle")}</p>
         </div>
         {canWrite && (
