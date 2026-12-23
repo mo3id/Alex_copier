@@ -294,18 +294,18 @@ export default function CustomerBalancesPage() {
           <div className="rounded-xl border border-red-200 bg-red-50 p-3">
             <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
             <p className="mt-1 text-lg font-bold text-red-600">
-              {t("ui.p1P2Egp_5", { p1: stats.debtorsCount, p2: stats.totalDebt.toLocaleString("en-US") })}
+              {t("ui.p1P2Egp_5", { p1: stats.debtorsCount, p2: formatNumberAr(stats.totalDebt) })}
             </p>
           </div>
           <div className="rounded-xl border border-green-200 bg-green-50 p-3">
             <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
             <p className="mt-1 text-lg font-bold text-green-700">
-              {stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: stats.totalCredit.toLocaleString("en-US"), p2: formatNumberAr(stats.creditCount) }) : "—"}
+              {stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: formatNumberAr(stats.totalCredit), p2: formatNumberAr(stats.creditCount) }) : "—"}
             </p>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
             <p className="text-xs font-medium text-amber-600">{statsTotalLabel}</p>
-            <p className="mt-1 text-lg font-bold text-amber-700">{t("ui.p1Egp_2", { p1: stats.net.toLocaleString("en-US") })}</p>
+            <p className="mt-1 text-lg font-bold text-amber-700">{t("ui.p1Egp_2", { p1: formatNumberAr(stats.net) })}</p>
           </div>
         </div>
 
@@ -427,17 +427,17 @@ export default function CustomerBalancesPage() {
                         <td className="px-4 py-3 text-sm font-medium">{c.name}</td>
                         <td className="px-4 py-3 text-sm"><span dir="ltr">{c.phone || "—"}</span></td>
                         <td className="px-4 py-3 text-sm font-medium">
-                          {c.totalDebt > 0 ? t("ui.p1Egp", { p1: c.totalDebt.toLocaleString("en-US") }) : "—"}
+                          {c.totalDebt > 0 ? t("ui.p1Egp", { p1: formatNumberAr(c.totalDebt) }) : "—"}
                         </td>
                         <td className="px-4 py-3 text-sm">
                           {balance > 0 ? (
-                            <span className="font-semibold text-red-600">{t("ui.p1Egp_2", { p1: balance.toLocaleString("en-US") })}</span>
+                            <span className="font-semibold text-red-600">{t("ui.p1Egp_2", { p1: formatNumberAr(balance) })}</span>
                           ) : (
                             <span className="font-semibold text-green-600">
                               <span className="me-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">
                                 {t("customers.underAccount")}
                               </span>
-                              {t("ui.p1Egp_2", { p1: Math.abs(balance).toLocaleString("en-US") })}
+                              {t("ui.p1Egp_2", { p1: formatNumberAr(Math.abs(balance)) })}
                             </span>
                           )}
                         </td>
@@ -446,7 +446,7 @@ export default function CustomerBalancesPage() {
                             <div className="flex flex-col items-start gap-0.5">
                               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200/60 shadow-xs">
                                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                                <span>{t("ui.p1Egp_2", { p1: c.payments[0].amount.toLocaleString("en-US") })}</span>
+                                <span>{t("ui.p1Egp_2", { p1: formatNumberAr(c.payments[0].amount) })}</span>
                               </span>
                               <span className="text-[11px] font-medium text-slate-500 tracking-tight ps-1" dir="ltr">
                                 {dateFmt(c.payments[0].paymentDate)}
@@ -504,15 +504,15 @@ export default function CustomerBalancesPage() {
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-300 pt-2 text-xs font-medium text-slate-800">
               <div className="rounded border border-red-200 bg-red-50/50 p-2">
                 <span className="block text-[10px] text-red-600 font-bold">{t("customers.statsDebtors")}</span>
-                <span className="text-sm font-bold text-red-700">{t("ui.p1CustomersP2Egp", { p1: formatNumberAr(stats.debtorsCount), p2: stats.totalDebt.toLocaleString("en-US") })}</span>
+                <span className="text-sm font-bold text-red-700">{t("ui.p1CustomersP2Egp", { p1: formatNumberAr(stats.debtorsCount), p2: formatNumberAr(stats.totalDebt) })}</span>
               </div>
               <div className="rounded border border-green-200 bg-green-50/50 p-2">
                 <span className="block text-[10px] text-green-700 font-bold">{t("customers.statsTotalCredit")}</span>
-                <span className="text-sm font-bold text-green-800">{t("ui.p1CustomersP2Egp", { p1: formatNumberAr(stats.creditCount), p2: stats.totalCredit.toLocaleString("en-US") })}</span>
+                <span className="text-sm font-bold text-green-800">{t("ui.p1CustomersP2Egp", { p1: formatNumberAr(stats.creditCount), p2: formatNumberAr(stats.totalCredit) })}</span>
               </div>
               <div className="rounded border border-slate-300 bg-slate-50 p-2">
                 <span className="block text-[10px] text-slate-600 font-bold">{t("ui.p1Net", { p1: statsTotalLabel })}</span>
-                <span className="text-sm font-black text-slate-900">{t("ui.p1Egp_2", { p1: stats.net.toLocaleString("en-US") })}</span>
+                <span className="text-sm font-black text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(stats.net) })}</span>
               </div>
             </div>
           </div>
@@ -544,21 +544,21 @@ export default function CustomerBalancesPage() {
                       <td className="py-2 px-2 font-mono text-slate-600" dir="ltr">{c.phone || "—"}</td>
                       <td className="py-2 px-2 text-slate-600">{TYPE_LABELS(t)[c.customerType] || c.customerType}</td>
                       <td className="py-2 px-2 text-end font-medium text-slate-700">
-                        {c.totalDebt > 0 ? t("ui.p1Egp", { p1: c.totalDebt.toLocaleString("en-US") }) : "—"}
+                        {c.totalDebt > 0 ? t("ui.p1Egp", { p1: formatNumberAr(c.totalDebt) }) : "—"}
                       </td>
                       <td className="py-2 px-2 text-end font-bold">
                         {balance > 0 ? (
-                          <span className="text-red-700">{t("ui.p1Egp_2", { p1: balance.toLocaleString("en-US") })}</span>
+                          <span className="text-red-700">{t("ui.p1Egp_2", { p1: formatNumberAr(balance) })}</span>
                         ) : (
                           <span className="text-green-700 font-bold">
-                            {t("ui.p1Egp_10", { p1: Math.abs(balance).toLocaleString("en-US") })}
+                            {t("ui.p1Egp_10", { p1: formatNumberAr(Math.abs(balance)) })}
                           </span>
                         )}
                       </td>
                       <td className="py-2 px-2 text-slate-700">
                         {c.payments?.[0] ? (
                           <div>
-                            <span className="font-bold text-emerald-800">{t("ui.p1Egp_2", { p1: c.payments[0].amount.toLocaleString("en-US") })}</span>
+                            <span className="font-bold text-emerald-800">{t("ui.p1Egp_2", { p1: formatNumberAr(c.payments[0].amount) })}</span>
                             <span className="text-[10px] text-slate-500 ms-1" dir="ltr">({dateFmt(c.payments[0].paymentDate)})</span>
                           </div>
                         ) : c.lastPaymentDate ? (
@@ -572,8 +572,8 @@ export default function CustomerBalancesPage() {
               <tfoot>
                 <tr className="border-t-2 border-slate-900 bg-slate-100 font-bold text-slate-900">
                   <td colSpan={4} className="py-2.5 px-2 text-start">{t("ui.grandTotalP1Customers", { p1: formatNumberAr(filtered.length) })}</td>
-                  <td className="py-2.5 px-2 text-end">{t("ui.p1Egp_2", { p1: filtered.reduce((s, c) => s + (c.totalDebt || 0), 0).toLocaleString("en-US") })}</td>
-                  <td className="py-2.5 px-2 text-end text-red-700 font-black">{t("ui.p1Egp_2", { p1: stats.net.toLocaleString("en-US") })}</td>
+                  <td className="py-2.5 px-2 text-end">{t("ui.p1Egp_2", { p1: formatNumberAr(filtered.reduce((s, c) => s + (c.totalDebt || 0), 0)) })}</td>
+                  <td className="py-2.5 px-2 text-end text-red-700 font-black">{t("ui.p1Egp_2", { p1: formatNumberAr(stats.net) })}</td>
                   <td className="py-2.5 px-2"></td>
                 </tr>
               </tfoot>

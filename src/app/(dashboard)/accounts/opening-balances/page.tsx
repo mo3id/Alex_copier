@@ -6,7 +6,7 @@ import { ArrowRight, Plus, Scale, Trash2 } from "lucide-react";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
-import { formatNumberByLocale } from "@/lib/format-number";
+import { formatNumberByLocale, formatNumberAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import Pagination from "@/components/Pagination";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
@@ -622,7 +622,7 @@ export default function OpeningBalancesPage() {
                               </div>
                               <div className="text-[11px] text-slate-500">
                                 {locale === "en" ? "Supplier ledger today" : "دفتر الموردين حاليًا"}:{" "}
-                                <span dir="ltr">{Math.round(Number(supplier.ledger ?? 0)).toLocaleString("en-US")}</span>
+                                <span dir="ltr">{formatNumberAr(Math.round(Number(supplier.ledger ?? 0)))}</span>
                               </div>
                             </td>
                             <td className="py-2 pe-2">
@@ -684,7 +684,7 @@ export default function OpeningBalancesPage() {
                               </div>
                               <div className="text-[11px] text-slate-500">
                                 {customerLedgerHead}:{" "}
-                                <span dir="ltr">{Math.round(Number(customer.ledger ?? 0)).toLocaleString("en-US")}</span>
+                                <span dir="ltr">{formatNumberAr(Math.round(Number(customer.ledger ?? 0)))}</span>
                               </div>
                             </td>
                             <td className="py-2 pe-2">

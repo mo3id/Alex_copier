@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { formatNumberAr } from "@/lib/format-number";
 import { buildSupplierStatement } from "@/lib/supplier-statement";
 import { buildInvestorStatement } from "@/lib/investor-statement";
 import type { TreasuryPartyType, TreasuryVoucherType } from "@/generated/prisma/client";
@@ -53,7 +54,7 @@ function round2(n: number): number {
 }
 
 function fmtMoney(n: number): string {
-  return `${round2(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ج.م`;
+  return `${formatNumberAr(round2(n), { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ج.م`;
 }
 
 function activeNonReversedIds<T extends { id: string; reversedTransactionId: string | null }>(rows: T[]): T[] {

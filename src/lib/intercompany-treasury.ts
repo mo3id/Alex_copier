@@ -6,6 +6,7 @@ import {
   validateTreasuryForCompany,
   type PrismaTx,
 } from "@/lib/treasury";
+import { formatNumberAr } from "@/lib/format-number";
 
 /** Treasury vouchers of an internal sale carry this prefix in their description. */
 export const icTreasuryPrefix = (invoiceNumber: string) => `[IC] ${invoiceNumber}`;
@@ -66,7 +67,7 @@ export async function postInterCompanyTreasury(
   }
   if (payingTreasury.currentBalance < input.amount && !input.confirmNegativeTreasury) {
     const fmt = (n: number) =>
-      `${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م`;
+      `${formatNumberAr(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م`;
     const balance = fmt(payingTreasury.currentBalance);
     const amount = fmt(input.amount);
     throw new TreasuryError(
