@@ -1439,23 +1439,23 @@ export default function TreasuryPage() {
 
       {/* KPI Cards */}
       <div className="no-print grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <div className="rounded-2xl border border-slate-200 bg-sky-50 p-4 text-sky-800 shadow-sm">
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 text-slate-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalBalance")}</div>
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{kpiText(totalBalance) ?? kpiSkeleton}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-violet-50 p-4 text-violet-800 shadow-sm">
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 text-slate-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("ui.openingBalance")}</div>
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{kpiText(totalOpening) ?? kpiSkeleton}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-emerald-50 p-4 text-emerald-800 shadow-sm">
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 text-slate-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalIn")}</div>
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{kpiText(summary.totalIn) ?? kpiSkeleton}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-rose-50 p-4 text-rose-800 shadow-sm">
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 text-slate-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("treasury.totalOut")}</div>
           <div className="mt-1.5 text-xl font-bold sm:text-2xl">{kpiText(summary.totalOut) ?? kpiSkeleton}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-800 shadow-sm">
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 text-slate-800 shadow-sm">
           <div className="text-xs font-medium opacity-80">{t("ui.p1ExcludingTheOpeningBalance", { p1: t("treasury.netFlow") })}</div>
           <div className={`mt-1.5 text-xl font-bold sm:text-2xl ${summary.netFlow >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
             {kpiText(summary.netFlow) ?? kpiSkeleton}
