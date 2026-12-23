@@ -31,6 +31,8 @@ import { notifyDataChanged } from "@/lib/data-events";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { SERVICE_REQUEST_STATUS_LABELS } from "@/lib/service-request-status";
+import { SectionIcon } from "@/components/design/PageSurface";
+import { SECTION_THEME } from "@/components/design/sections";
 
 const PRIORITY_LABELS = (t: TFn): Record<string, string> => ({
   NORMAL: t("ui.normal"),
@@ -396,10 +398,12 @@ export default function ServiceRequestsPage() {
   return (
     <div dir={dir} className="space-y-5">
       <AddFormBoundary />
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`flex flex-col gap-3 rounded-2xl border p-5 shadow-sm${" "} ${SECTION_THEME.contracts.surface} ${SECTION_THEME.contracts.border} sm:flex-row sm:items-center sm:justify-between`}>
         <div>
-          <p className="text-xs font-medium tracking-[0.2em] text-sky-600 uppercase">ERP</p>
+          <div className="flex items-center gap-3">
+            <SectionIcon section="contracts" size="sm" />
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl lg:text-3xl">{t("serviceRequests.title")}</h1>
+          </div>
         </div>
         {canManageRequests && (
           <button onClick={() => { void refresh(); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700">
