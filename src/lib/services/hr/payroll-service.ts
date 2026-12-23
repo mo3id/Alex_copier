@@ -1339,22 +1339,31 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
     throw new Error("لا يوجد صافي رواتب للصرف في هذا الكشف");
   }
 
-  const validation = await validatePayrollAccountMapping(run.companyId);
-  if (!validation.isValid) {
-    throw new Error(
-      `فشل صرف الرواتب! يجب أولاً تحديد الحسابات المحاسبية المرتبطة في شاشة الإعدادات:\n- ${validation.missingAccounts.join("\n- ")}`
-    );
+  // Salaries are paid out of the company treasury, so the treasury is resolved
+  // first and the ledger follows it: the money leaves a real cash box and lands
+  // on that box's own account. A bank account in the HR settings used to be the
+  // account credited while the cash box moved — two different places for one
+  // payment.
+  const payrollTreasury = options.treasuryId
+    ? await prisma.treasury.findFirst({
+        where: { id: options.treasuryId, companyId: run.companyId, isActive: true },
+        select: { id: true, name: true, accountId: true },
+      })
+    : await requireCompanyTreasury(prisma as never, run.companyId);
+  if (!payrollTreasury) {
+    throw new Error("مفيش خزينة تابعة لشركة الكشف تصرف منها الرواتب. اضبط خزينة الشركة الأول.");
   }
 
+  const validation = await validatePayrollAccountMapping(run.companyId);
   const { accountIds } = validation;
   if (!accountIds.salariesPayable) {
     throw new Error("حساب مستحقات الرواتب غير محدد في إعدادات الموارد البشرية");
   }
-  if (!accountIds.treasury) {
-    throw new Error("حساب الخزينة / البنك غير محدد في إعدادات الموارد البشرية");
-  }
 
-  const treasuryAccountId = options.treasuryAccountId || accountIds.treasury;
+  const treasuryAccountId = payrollTreasury.accountId || options.treasuryAccountId || accountIds.treasury;
+  if (!treasuryAccountId) {
+    throw new Error("الخزينة اللي هتصرف منها الرواتب مش مربوطة بحساب في دليل الحسابات. اربطها من شاشة الخزائن الأول.");
+  }
 
   // The treasury account has to belong to the same company as the run —
   // otherwise the disbursement would move money in one company's books to
@@ -1403,15 +1412,6 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
       // account drifted apart with every salary run and no payment voucher
       // existed for the money. Post the voucher the same way every other cash
       // movement does, so the box, the voucher list and the ledger agree.
-      const payrollTreasury = options.treasuryId
-        ? await tx.treasury.findFirst({
-            where: { id: options.treasuryId, companyId: run.companyId },
-            select: { id: true },
-          })
-        : await requireCompanyTreasury(tx, run.companyId);
-      if (!payrollTreasury) {
-        throw new Error("الخزينة المختارة للصرف مش تابعة لشركة الكشف");
-      }
       await postTreasuryTransaction(tx, {
         accounting: "skip",
         companyId: run.companyId,
@@ -1433,7 +1433,8 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
           totalPaid: amount,
           disbursedAt: new Date(),
           disbursedBy: actorId || null,
-          disbursementMethod: options.disbursementMethod || "CASH",
+          // Salaries leave the treasury, never a bank account.
+          disbursementMethod: "CASH",
           treasuryAccountId: treasuryAccount.id,
           disbursementJournalEntryId: journalEntry.id,
         },
