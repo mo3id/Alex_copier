@@ -133,6 +133,8 @@ const AR = {
     gapLabel: "فرق عن الفواتير المفتوحة",
     gapWarning:
       "فرق بين دفتر العملاء والفواتير المفتوحة: {gap}. الفواتير اللي عليها باقي أقدم أو أحدث من رصيد الدفتر، فالتقادم مبني على توزيع الرصيد على أقدم الفواتير أولًا — راجعه قبل الاعتماد على أعمار الديون.",
+    openingGapNote:
+      "الفرق هنا هو أرصدة افتتاحية مسجّلة بدون فواتير: كل المديونية {opening} جاية من رصيد افتتاحي، ومفيش فاتورة تتقارن بيها. مفيش تعارض في الأرقام، بس أعمار الديون مش معروفة لحد ما تتحوّل لفواتير.",
   },
   sales: {
     title: "المبيعات والهامش",
@@ -252,7 +254,10 @@ const AR = {
     stock: "لا توجد بضاعة مسجّلة في المستودعات",
     moneyOps: "لا يوجد موردون ولا كشوف رواتب ولا مستثمرون بعد",
     contracts: "لا توجد عقود ولا طلبات خدمة",
-    alerts: "كل الأرقام متطابقة — مفيش تنبيهات",
+    alerts: "مفيش تنبيهات مطلوبة — كل حاجة في حدودها",
+    companyTreasury:
+      "مفيش خزينة مربوطة بشركة: الخزائن المسجّلة مشتركة، فمفيش خزينة خاصة بشركة تتعرض هنا",
+    flow: "مفيش دخل ولا خرج على الخزائن في الفترة المختارة",
   },
   common: {
     noData: "لا توجد بيانات",
@@ -382,6 +387,8 @@ const EN: { [K in keyof typeof AR]: unknown } = {
       "This is the customer balance the customers screen prints, split by company from the movements — one source, not two.",
     credit: "Credit balances (their money with us)",
     gapLabel: "Gap vs open invoices",
+    openingGapNote:
+      "The difference here is opening balances with no invoice behind them: all {opening} of the debt is an opening balance, so there is no invoice to age it against. The figures do not disagree; the age of the debt is unknown until it becomes invoices.",
     gapWarning:
       "Customer ledger and open invoices disagree by {gap}. The invoices behind it are older or newer than the ledger balance, so ageing is applied to the oldest invoices first — review it before relying on the ageing.",
   },
@@ -503,7 +510,10 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     stock: "No goods recorded in the warehouses",
     moneyOps: "No suppliers, payroll runs or investors yet",
     contracts: "No contracts and no service requests",
-    alerts: "Every figure agrees — nothing to flag",
+    alerts: "Nothing to flag — everything is within its limits",
+    companyTreasury:
+      "No company-owned box: the boxes on record are shared, so there is no per-company box to show here",
+    flow: "No money came in or went out of the boxes in the chosen period",
   },
   common: { noData: "No data", from: "from", to: "to", item: "items", details: "Details" },
 };
@@ -534,7 +544,7 @@ export type DashboardLabels = {
     title: string; subtitle: string; total: string; customers: string;
     buckets: Record<"0-30" | "31-60" | "61-90" | "90+" | "no_invoice", string>;
     topTitle: string; customer: string; amount: string; oldest: string; days: string;
-    noInvoice: string; openInvoices: string; reconciliation: string; empty: string; ledgerNote: string; gapLabel: string; gapWarning: string; credit: string;
+    noInvoice: string; openInvoices: string; reconciliation: string; empty: string; ledgerNote: string; gapLabel: string; gapWarning: string; openingGapNote: string; credit: string;
   };
   sales: Record<
     | "title" | "subtitle" | "revenue" | "cost" | "margin" | "marginPct" | "orders" | "returns"
@@ -569,7 +579,7 @@ export type DashboardLabels = {
     kinds: Record<string, string>;
     notes: Record<string, string>;
   };
-  emptyReasons: Record<"cash" | "receivables" | "sales" | "stock" | "moneyOps" | "contracts" | "alerts", string>;
+  emptyReasons: Record<"cash" | "receivables" | "sales" | "stock" | "moneyOps" | "contracts" | "alerts" | "companyTreasury" | "flow", string>;
   common: { noData: string; from: string; to: string; item: string; details: string };
 };
 

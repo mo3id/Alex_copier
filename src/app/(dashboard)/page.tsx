@@ -412,7 +412,7 @@ export default function Dashboard() {
         {management.companyTreasury ? (
           isEmpty.companyTreasury ? (
             <div className="xl:col-span-2">
-              <EmptyCard title={labels.companyTreasury.title} reason={labels.emptyReasons.cash} />
+              <EmptyCard title={labels.companyTreasury.title} reason={labels.emptyReasons.companyTreasury} section="companyTreasury" />
             </div>
           ) : (
             <div className="xl:col-span-2">
@@ -428,7 +428,7 @@ export default function Dashboard() {
         {management.flow ? (
           isEmpty.flow ? (
             <div className="xl:col-span-2">
-              <EmptyCard title={labels.flow.title} reason={labels.emptyReasons.cash} section="cash" />
+              <EmptyCard title={labels.flow.title} reason={labels.emptyReasons.flow} section="companyTreasury" />
             </div>
           ) : (
             <div className="xl:col-span-2">
