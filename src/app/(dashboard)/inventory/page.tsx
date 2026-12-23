@@ -262,6 +262,7 @@ export default function InventoryPage() {
       {/* These five are the whole stock, never the filtered slice: a shortage
           does not stop existing because someone narrowed the table. */}
       <StatsCards
+        section="stock"
         columns={5}
         stats={[
           { label: t("inventory.stats.items"), value: formatNumberAr(stats.items), icon: <Package size={18} />, tone: "sky" },

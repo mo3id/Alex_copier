@@ -388,6 +388,7 @@ export default function CompaniesPage() {
           separate cards. Net profit still subtracts both, so the three
           figures add up on screen. */}
       <StatsCards
+        section="companyTreasury"
         columns={5}
         stats={[
           {

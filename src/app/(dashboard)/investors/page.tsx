@@ -631,6 +631,7 @@ export default function InvestorsPage() {
         </div>
 
         <StatsCards
+        section="investors"
           columns={3}
           stats={[
             { label: t("investors.stats.total"), value: formatNumberAr(stats.total), icon: <Users size={18} />, tone: "sky" },

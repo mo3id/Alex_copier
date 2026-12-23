@@ -398,6 +398,7 @@ export default function SuppliersPage() {
       </div>
 
       <StatsCards
+        section="suppliers"
         columns={4}
         stats={[
           { label: t("suppliers.stats.total"), value: formatNumberAr(stats.total), icon: <Truck size={18} />, tone: "sky" },

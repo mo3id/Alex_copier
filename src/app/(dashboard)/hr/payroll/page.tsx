@@ -1633,6 +1633,7 @@ export default function ComprehensivePayrollPage() {
           )}
 
           <StatsCards
+        section="payroll"
             columns={5}
             stats={[
               { label: t("ui.totalRuns"), value: formatNumberByLocale(runs.length, locale), icon: <Banknote size={18} />, tone: "sky" },

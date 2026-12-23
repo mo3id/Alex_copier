@@ -371,6 +371,7 @@ export default function LeavesPage() {
       </div>
 
       <StatsCards
+        section="payroll"
         columns={4}
         stats={[
           { label: t("hr.leaves.statTotal"), value: formatNumberByLocale(stats.total, locale), icon: <Calendar size={18} />, tone: "sky" },

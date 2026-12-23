@@ -302,6 +302,7 @@ export default function AttendancePage() {
       </div>
 
       <StatsCards
+        section="payroll"
         columns={4}
         stats={[
           { label: t("hr.attendance.statToday"), value: formatNumberByLocale(filteredTodayEmployees.total, locale), icon: <Users size={18} />, tone: "sky" },

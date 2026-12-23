@@ -592,6 +592,7 @@ export default function ContractsPage() {
       </div>
 
       <StatsCards
+        section="contracts"
         loading={loading}
         columns={4}
         stats={[

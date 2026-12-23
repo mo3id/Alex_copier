@@ -337,6 +337,7 @@ export default function TradeInsPage() {
       </div>
 
       <StatsCards
+        section="sales"
         columns={4}
         stats={[
           { label: t("tradeIns.total"), value: formatNumberAr(stats.total), icon: <Package size={18} />, tone: "sky" },

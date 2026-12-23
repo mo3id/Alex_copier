@@ -434,6 +434,7 @@ export default function EngineersPage() {
       </div>
 
       <StatsCards
+        section="payroll"
         columns={4}
         stats={[
           { label: t("engineers.stats.total"), value: formatNumberAr(stats.total), icon: <Users size={18} />, tone: "sky" },

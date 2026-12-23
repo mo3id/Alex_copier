@@ -507,6 +507,7 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
       {users.length > 0 && (
         <div className="mb-6">
           <StatsCards
+        section="discrepancies"
             columns={4}
             stats={[
               { label: t("settings.stats.totalUsers"), value: formatCountAr(users.length), icon: <Users size={18} />, tone: "sky" },
