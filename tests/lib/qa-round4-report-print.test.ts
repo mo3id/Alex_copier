@@ -106,3 +106,30 @@ describe("التقارير بتمرّر العنوان والبيانات الص
     expect(view).toContain("money.test(renderedText)");
   });
 });
+
+describe("الورقة بتعرض كل عمود على الشاشة", () => {
+  it("keeps a column that is zero or the same on every row", () => {
+    const headers = ["المهندس", "الحساب", "المناطق", "المهارات", "طلبات مفتوحة", "طلبات محلولة", "زيارات", "متوسط التقييم", "الراتب الأساسي"];
+    const rows = [
+      ["أحمد", "مستحق", "الإسكندرية", "طباعة", "0", "0", "0", "0", "4,000"],
+      ["محمد", "مستحق", "القاهرة", "طباعة", "0", "0", "0", "0", "4,000"],
+    ];
+    const sheet = buildPrintTable("أداء المهندسين", headers, rows, "ar", [], { keepAllColumns: true });
+    for (const header of headers) expect(sheet).toContain(`>${header}</th>`);
+    expect(sheet.match(/<th scope="col">/g)?.length).toBe(9);
+  });
+
+  it("the report print button asks for all of them", () => {
+    expect(read("src/components/reports/ReportPrintButton.tsx")).toContain("{ keepAllColumns: true }");
+  });
+
+  it("a list sheet may still lift a constant column, a report may not", () => {
+    const headers = ["الصنف", "الشركة", "النوع", "الكمية", "السعر"];
+    const rows = [
+      ["أ", "شركة واحدة", "قطعة", "1", "10"],
+      ["ب", "شركة واحدة", "قطعة", "2", "20"],
+    ];
+    const sheet = buildPrintTable("قائمة", headers, rows, "ar");
+    expect(sheet).not.toContain(">الشركة</th>");
+  });
+});

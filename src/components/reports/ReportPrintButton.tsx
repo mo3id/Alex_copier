@@ -90,7 +90,12 @@ export default function ReportPrintButton({ page, title, filename, getRows, getE
   const print = async (data: Rows) => {
     setBusy(true);
     try {
-      await printHtmlDocument(buildPrintTable(title, data.headers, data.rows, locale, data.meta), title);
+      // Every column the screen shows, in the same order: a report sheet is the
+      // report, not a summary of it.
+      await printHtmlDocument(
+        buildPrintTable(title, data.headers, data.rows, locale, data.meta, { keepAllColumns: true }),
+        title,
+      );
     } catch {
       toast.error(t("common.printFailed"));
     } finally {

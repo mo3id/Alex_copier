@@ -191,8 +191,20 @@ export function buildPrintTable(
   rawRows: string[][],
   locale: string,
   rawMeta?: PrintMetaField[],
+  options: {
+    /**
+     * A report sheet shows every column the screen shows, in the same order,
+     * even when a column is zero or holds the same value on every row: the
+     * column is part of the report, not decoration. Moving it into the header
+     * block (or dropping it when it was always zero) printed an engineers'
+     * performance sheet with no performance figures on it.
+     */
+    keepAllColumns?: boolean;
+  } = {},
 ): string {
-  const { headers, rows, constants } = splitConstantColumns(rawHeaders, rawRows);
+  const { headers, rows, constants } = options.keepAllColumns
+    ? { headers: rawHeaders, rows: rawRows, constants: [] as PrintMetaField[] }
+    : splitConstantColumns(rawHeaders, rawRows);
   const meta = [...(rawMeta ?? []), ...constants];
   const lang = locale === "en" ? "en" : "ar";
   const dir = lang === "ar" ? "rtl" : "ltr";
