@@ -1825,6 +1825,10 @@ model TreasuryTransaction {
   returnTransactionId   String?
   workshopBookId        String?
   transferGroupId       String?
+  /// The payroll run this voucher pays out. Payroll posted a voucher with no
+  /// link back to its run, so the run could not tell whether the cash really
+  /// left the box or was returned by a reversal voucher.
+  payrollRunId          String?
   reversedTransactionId String?             @unique
   // Nullable so a user can be deleted once every voucher he created or posted
   // is itself deleted: the dead row keeps its audit trail and loses the link,
@@ -1872,6 +1876,7 @@ model TreasuryTransaction {
   @@index([loanId])
   @@index([purchaseOrderId])
   @@index([returnTransactionId])
+  @@index([payrollRunId])
 }
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•

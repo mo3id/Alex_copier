@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => {
     employeeBonus: { updateMany: vi.fn() },
     employeePenalty: { updateMany: vi.fn() },
     approvalLog: { create: vi.fn() },
+    // The guard asks the treasury what actually left the box for this run.
+    treasuryTransaction: { findMany: vi.fn(async () => []) },
     $transaction: vi.fn(),
   };
   return { db };

@@ -1186,9 +1186,41 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
   // which puts the cash back in the books, but the money already left the
   // treasury — so the two drift apart with no voucher to explain it. The
   // payment is undone first, then the run is cancelled.
-  if (run.disbursedAt || run.disbursementJournalEntryId || Number(run.totalPaid ?? 0) > 0) {
+  // The question is not "was a payout entry posted?" but "did money actually
+  // leave the box for this sheet?". A payout that was reversed with a voucher
+  // put the cash back, so the sheet is unpaid again and can be cancelled.
+  //
+  // Net = the run's own payout vouchers minus the reversal vouchers posted
+  // against them. Payroll used to post its payout voucher with no link to the
+  // run, so a run disbursed before that link existed cannot be measured: it
+  // keeps the old refusal instead of guessing zero.
+  const payoutVouchers = await prisma.treasuryTransaction.findMany({
+    where: { payrollRunId: run.id, direction: "OUT", status: "POSTED", isDeleted: false },
+    select: { id: true, amount: true },
+  });
+  const payoutReversals = payoutVouchers.length
+    ? await prisma.treasuryTransaction.findMany({
+        where: { reversedTransactionId: { in: payoutVouchers.map((voucher) => voucher.id) }, status: "POSTED", isDeleted: false },
+        select: { amount: true },
+      })
+    : [];
+  const paidOut = payoutVouchers.reduce((sum, voucher) => sum + Number(voucher.amount ?? 0), 0);
+  const returned = payoutReversals.reduce((sum, voucher) => sum + Number(voucher.amount ?? 0), 0);
+  const netOut = Math.round((paidOut - returned) * 100) / 100;
+
+  if (payoutVouchers.length === 0 && (run.disbursedAt || run.disbursementJournalEntryId || Number(run.totalPaid ?? 0) > 0)) {
     throw new PayrollRefusal(
-      "الكشف ده اتصرف فعلًا والفلوس خرجت من الخزينة. اعمل سند عكسي لصرف الرواتب الأول، وبعدها الغِ الكشف — إلغاؤه دلوقتي بيمسح قيد الصرف من غير ما يرجّع النقد، فالدفاتر هتختلف عن الخزينة.",
+      "الكشف ده اتصرف قبل ما نربط سند الصرف بالكشف، فمش قادرين نتأكد إن الفلوس رجعت للخزينة ولا لأ. راجع سند صرف الرواتب في الخزينة: لو خرجت فلوس، اعمل سند عكسي الأول وبعدها الغِ الكشف.",
+      "PAYROLL_ALREADY_PAID",
+      409,
+    );
+  }
+  if (netOut > 0) {
+    const partial = returned > 0;
+    throw new PayrollRefusal(
+      partial
+        ? `خرج من الخزينة على الكشف ده ${netOut} ج.م لسه ما رجعوش (اتصرف ${paidOut} ورجع ${returned} بسند عكسي). كمّل العكس لباقي المبلغ، وبعدها الغِ الكشف.`
+        : `الكشف ده اتصرف فعلًا وخرج من الخزينة ${netOut} ج.م. اعمل سند عكسي لصرف الرواتب الأول، وبعدها الغِ الكشف — إلغاؤه دلوقتي بيمسح قيد الصرف من غير ما يرجّع النقد، فالدفاتر هتختلف عن الخزينة.`,
       "PAYROLL_ALREADY_PAID",
       409,
     );
@@ -1430,7 +1462,7 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
       // account drifted apart with every salary run and no payment voucher
       // existed for the money. Post the voucher the same way every other cash
       // movement does, so the box, the voucher list and the ledger agree.
-      await postTreasuryTransaction(tx, {
+      const payoutVoucher = await postTreasuryTransaction(tx, {
         accounting: "skip",
         companyId: run.companyId,
         treasuryId: payrollTreasury.id,
@@ -1444,6 +1476,15 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
         partyType: "OTHER",
         createdBy: actorId || "system",
       });
+      // The voucher says which run it pays, so the cancel guard can add up what
+      // really left the box for this sheet instead of trusting that a payout
+      // entry exists. Set after posting: the voucher writer owns its own shape.
+      if (payoutVoucher?.id) {
+        await tx.treasuryTransaction.update({
+          where: { id: payoutVoucher.id },
+          data: { payrollRunId: run.id },
+        });
+      }
 
       const paidRun = await tx.payrollRun.update({
         where: { id: runId },
