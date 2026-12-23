@@ -579,7 +579,11 @@ export function describeAuditRow(
   // and a number 0 counted as a change, and a row read «عدّل: الرصيد، آخر
   // تحديث» while nothing but a name had moved. It is only the fallback now,
   // for rows that carry one snapshot (a create) or none.
-  const keys = beforeKeys.length && afterKeys.length
+  // A create has an after and no before, a delete the other way round: either
+  // snapshot is enough to say what the row carried, so the diff is used whenever
+  // one of them exists. Only a row with no snapshots at all falls back to the
+  // stored field list.
+  const keys = beforeKeys.length || afterKeys.length
     ? Array.from(new Set([...beforeKeys, ...afterKeys])).filter(
         (key) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null),
       )

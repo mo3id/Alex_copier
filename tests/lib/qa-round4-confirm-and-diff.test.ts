@@ -55,6 +55,16 @@ describe("٢) سجل التعديلات بيعرض اللي اتغير بس", ()
     expect(changes[0].from).not.toBe(changes[0].to);
   });
 
+  it("lists what a delete removed, from its single snapshot", () => {
+    const changes = describeAuditRow({
+      action: "DELETE",
+      changedFields: null,
+      before: { name: "عميل تيست", phone: "0100" },
+      after: null,
+    });
+    expect(changes.map((change) => change.field).sort()).toEqual(["name", "phone"]);
+  });
+
   it("still lists what a create added", () => {
     const changes = describeAuditRow({
       action: "CREATE",
