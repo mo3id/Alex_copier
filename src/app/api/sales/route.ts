@@ -235,7 +235,19 @@ async function GET__raw(request: Request) {
   }
 }
 
+/** The order as the screen expects it back, used by the create path and by a repeated submit. */
+const SALE_ORDER_INCLUDE = {
+  customer: true,
+  company: true,
+  engineer: true,
+  items: { include: { product: true, tradeInProduct: true } },
+  tradeInItems: { include: { product: true } },
+  installments: true,
+} as const;
+
 async function POST__raw(request: Request) {
+  /** Set once the request names a client id, so the catch can answer a race the same way. */
+  let idempotentKey: { companyId: string; clientRequestId: string } | null = null;
   try {
     const actor = await requireAction("sales", "add");
     if (!actor) {
@@ -244,6 +256,22 @@ async function POST__raw(request: Request) {
     }
     const body = await request.json();
     const { items, installments, tradeIns: rawTradeIns, ...raw } = body;
+
+    // A repeated submit must not create a second invoice: the same form sends
+    // the same client id, and the second attempt gets the invoice the first one
+    // already made — one invoice, one stock movement, one debt.
+    const clientRequestId =
+      typeof raw.clientRequestId === "string" && raw.clientRequestId.trim() ? raw.clientRequestId.trim() : null;
+    if (clientRequestId && typeof raw.companyId === "string" && raw.companyId) {
+      idempotentKey = { companyId: raw.companyId, clientRequestId };
+      const already = await prisma.salesOrder.findFirst({
+        where: { companyId: raw.companyId, clientRequestId },
+        include: SALE_ORDER_INCLUDE,
+      });
+      if (already) {
+        return NextResponse.json({ ...already, duplicateRequest: true, negativeStockShortfalls: [] }, { status: 200 });
+      }
+    }
 
     if (!raw.companyId || !raw.customerId || !raw.orderType || !raw.paymentMethod || !Array.isArray(items) || items.length === 0) {
       // Name the field that is missing instead of listing every requirement:
@@ -502,6 +530,7 @@ async function POST__raw(request: Request) {
       const order = await tx.salesOrder.create({
         data: {
           invoiceNumber,
+          ...(idempotentKey ? { clientRequestId: idempotentKey.clientRequestId } : {}),
           companyId,
           customerId,
           engineerId,
@@ -706,6 +735,18 @@ async function POST__raw(request: Request) {
       { status: 201 },
     );
   } catch (error) {
+    // Two identical submits can both pass the check above and race to insert.
+    // The unique index lets only one through; the loser answers with the order
+    // the winner created instead of a database error.
+    if (idempotentKey && (error as { code?: string })?.code === "P2002") {
+      const already = await prisma.salesOrder.findFirst({
+        where: idempotentKey,
+        include: SALE_ORDER_INCLUDE,
+      });
+      if (already) {
+        return NextResponse.json({ ...already, duplicateRequest: true, negativeStockShortfalls: [] }, { status: 200 });
+      }
+    }
     // A company without a chart of accounts used to answer 500 here. The sale
     // cannot post without its accounts, so say which step opens the way.
     if (error instanceof AccountingError) {

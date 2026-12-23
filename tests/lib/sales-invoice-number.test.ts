@@ -27,7 +27,9 @@ describe("sales invoices carry a sequential number", () => {
   it("writes the number on the order it creates", () => {
     const route = src("app/api/sales/route.ts");
     expect(route).toMatch(/nextDocumentNumber\(tx as never, "SALE", new Date\(raw\.orderDate\)\)/);
-    expect(route).toMatch(/invoiceNumber,\n\s+companyId,/);
+    // The order carries the number it just took, and the company it belongs to.
+    // A conditional spread (the client request id) may sit between them.
+    expect(route).toMatch(/invoiceNumber,[\s\S]{0,200}?companyId,/);
   });
 });
 

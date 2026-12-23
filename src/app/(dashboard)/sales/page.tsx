@@ -269,6 +269,13 @@ const ORDER_KIND_LABEL = (t: TFn): Record<OrderKind, string> => ({
   inter: t("ui.internalSale"),
 });
 
+/** A request id for one invoice attempt; the API turns a repeat into the same invoice. */
+function newSaleRequestId(): string {
+  const c = typeof crypto !== "undefined" ? crypto : undefined;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  return `sale-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export default function SalesPage() {
   const { t, dir, locale } = useI18n();
   const { canAct } = usePermissions();
@@ -445,6 +452,8 @@ export default function SalesPage() {
   const PAGE_SIZE = 25;
   const [total, setTotal] = useState(0);
   const [serverStats, setServerStats] = useState({ totalOrders: 0, totalValue: 0, paid: 0, unpaid: 0 });
+  /** The id this invoice attempt sends, reused until the invoice is saved. */
+  const saleClientRequestId = useRef<string>("");
 
   // The list request carries the filters and the page: the server decides which
   // orders come back and how many match, so the cards and the table agree.
@@ -1149,6 +1158,10 @@ export default function SalesPage() {
     const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate, defaultVatRate);
     const payload = {
       ...form,
+      // One id per invoice attempt: if the save is sent twice (double click, a
+      // retried request), the server answers with the invoice it already made
+      // instead of taking the stock and the debt again.
+      ...(editingId ? {} : { clientRequestId: saleClientRequestId.current || (saleClientRequestId.current = newSaleRequestId()) }),
       orderType: effectiveOrderType,
       engineerId: form.engineerId || undefined,
       discount: parseFloat(form.discount) || 0,
@@ -1208,6 +1221,7 @@ export default function SalesPage() {
     setFormMode("regular");
     setSaving(false);
     setShowForm(false);
+    saleClientRequestId.current = "";
     setPriceHistory({});
     setPriceHistoryLoading({});
     await fetchData();

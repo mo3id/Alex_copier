@@ -1217,6 +1217,11 @@ model SalesOrder {
   /// Sequential invoice number (SO-2026-000001). Rows created before numbering
   /// existed leave it null and keep the reference derived from their id.
   invoiceNumber String?          @unique
+
+    /// The id the invoice form sends with the order, so a repeated submit
+    /// (double click, retried request) returns the invoice it already made
+    /// instead of taking the stock and the debt a second time.
+    clientRequestId String?
   companyId     String
   customerId    String
   engineerId    String?
@@ -1246,6 +1251,8 @@ model SalesOrder {
   tradeInItems  TradeInItem[]
   installments  Installment[]
   returns       ReturnTransaction[]
+    @@unique([companyId, clientRequestId])
+
 }
 
 /// An item the customer handed over in a trade-in invoice.
