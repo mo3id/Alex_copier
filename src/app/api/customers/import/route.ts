@@ -184,10 +184,6 @@ async function POST__raw(request: Request) {
       });
       return false;
     });
-    if (errors.length > 0 || openingErrors.length > 0 || kept.length === 0) {
-      return NextResponse.json(summary([...errors, ...openingErrors]));
-    }
-
     // Rows the file repeats from the database: offered as update-or-skip, never
     // silently created as a second customer.
     const conflictRows = new Map<number, CustomerImportConflict>();
@@ -224,6 +220,12 @@ async function POST__raw(request: Request) {
         openingRows += 1;
         openingTotal += opening;
       }
+    }
+
+    // A rejected row still gets a preview the accountant can read: the money
+    // that lands and the money that does not, side by side.
+    if (errors.length > 0 || openingErrors.length > 0 || kept.length === 0) {
+      return NextResponse.json(summary([...errors, ...openingErrors]));
     }
 
     const rawResolutions = (body?.resolutions ?? {}) as Record<string, unknown>;

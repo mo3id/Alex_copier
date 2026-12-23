@@ -91,13 +91,13 @@ export function weightedAverageCost(input: {
   receivedQuantity: number;
   receivedValue: number;
 }): number {
-  const priorQuantity = Number(input.priorQuantity) || 0;
   const receivedQuantity = Number(input.receivedQuantity) || 0;
   const receivedValue = Number(input.receivedValue) || 0;
-  const totalQuantity = priorQuantity + receivedQuantity;
-  if (totalQuantity <= 0) return 0;
   // A shelf that was sold below zero carries no value to average with: the
   // goods that just arrived are all there is.
-  const priorValue = priorQuantity > 0 ? priorQuantity * (Number(input.priorUnitCost) || 0) : 0;
+  const priorQuantity = Math.max(0, Number(input.priorQuantity) || 0);
+  const totalQuantity = priorQuantity + receivedQuantity;
+  if (totalQuantity <= 0) return 0;
+  const priorValue = priorQuantity * (Number(input.priorUnitCost) || 0);
   return round2((priorValue + receivedValue) / totalQuantity);
 }

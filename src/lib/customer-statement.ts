@@ -421,7 +421,15 @@ export async function buildCustomerStatement(
   // to make the closing match the customer card would hide a real difference
   // behind a number nobody can trace; the difference is shown on its own line
   // instead, so a clean customer reads clean and a dirty one says so.
-  const openingBalance = 0;
+  // The account's opening figure is what the card says minus what the
+  // movements prove, and it is printed as its own line — the same way the
+  // supplier statement does it. Leaving it at zero made a customer who has an
+  // opening balance and no movements print a phantom
+  // «فرق بين الكشف ورصيد بطاقة العميل» of the whole balance.
+  const movementTotal = round2(
+    visibleRows.filter((move) => move.finalized).reduce((sum, move) => sum + move.amount, 0),
+  );
+  const openingBalance = filtered ? 0 : round2(Number(customer.remainingDebt ?? 0) - movementTotal);
 
   const rows: StatementRow[] = [];
   let balance = openingBalance;

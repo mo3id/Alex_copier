@@ -342,7 +342,8 @@ export function validateRecords(
       seenInFile.add(dupKey);
     }
 
-    if (!options.keepRow) delete data.__row;
+    if (options.keepRow) data.__row = rowNum;
+    else delete data.__row;
     valid.push(data);
   }
 

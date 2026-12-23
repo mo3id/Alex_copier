@@ -90,7 +90,11 @@ export function buildPayrollPrintHtml(runs: PayrollRunDetail[], locale: string):
 
   const columns: PrintColumn[] = [
     { label: label("print.colIndex"), align: "center", width: "12mm", nowrap: true },
-    { label: label("print.colEmployee"), align: "start", width: "52mm" },
+    { label: label("print.colEmployee"), align: "start", width: "46mm" },
+    // The code used to be appended to the name in the same cell, and on a
+    // landscape sheet it broke onto a second line inside the column. It has its
+    // own narrow, non-wrapping column now (B9).
+    { label: lang === "ar" ? "الكود" : "Code", align: "center", width: "16mm", nowrap: true },
     { label: label("print.colBasic"), align: "end" },
     { label: label("print.colAllowances"), align: "end" },
     { label: label("print.colOvertime"), align: "end" },
@@ -116,10 +120,11 @@ export function buildPayrollPrintHtml(runs: PayrollRunDetail[], locale: string):
     const rows: PrintCell[][] = items.map((item, index) => [
       { text: printInteger(index + 1, lang), align: "center", muted: true },
       {
-        text: `${item.Employee?.fullNameAr || item.Employee?.fullName || "-"}${item.Employee?.code ? ` (${item.Employee.code})` : ""}`,
+        text: item.Employee?.fullNameAr || item.Employee?.fullName || "-",
         align: "start",
         strong: true,
       },
+      { text: item.Employee?.code || "—", align: "center" },
       { text: printNumber(item.basicSalary, lang), align: "end" },
       { text: printNumber(item.allowancesAmount, lang), align: "end" },
       { text: printNumber(item.overtimeAmount, lang), align: "end" },
@@ -135,7 +140,7 @@ export function buildPayrollPrintHtml(runs: PayrollRunDetail[], locale: string):
     ]);
 
     const totals: PrintCell[] = [
-      { text: labels.total, align: "start", strong: true, span: 2 },
+      { text: labels.total, align: "start", strong: true, span: 3 },
       { text: printNumber(sum((i) => i.basicSalary), lang), align: "end" },
       { text: printNumber(sum((i) => i.allowancesAmount), lang), align: "end" },
       { text: printNumber(sum((i) => i.overtimeAmount), lang), align: "end" },

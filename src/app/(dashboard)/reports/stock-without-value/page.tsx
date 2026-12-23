@@ -104,7 +104,7 @@ export default function StockWithoutValueReportPage() {
         filename="stock-without-value"
         columns={columns}
         summary={summary}
-        refreshDeps={["inventory", "products", "purchases", "opening-balances"]}
+        refreshDeps={["inventory", "products", "purchases"]}
         searchPlaceholder={`${t("common.search")} ${t("reports.sparePart")} / SKU...`}
         searchFields={(r) => [r.productName, r.sku, r.warehouseName, r.companyName]}
       />

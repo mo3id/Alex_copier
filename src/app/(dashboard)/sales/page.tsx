@@ -1173,7 +1173,16 @@ export default function SalesPage() {
       ...(formMode === "tradeIn" && { tradeIns }),
     };
     setSaving(true);
-    await submitSale(payload, false);
+    // The button must come back whatever happens: a 409 the screen does not
+    // know how to ask about, a dropped connection, or a thrown helper used to
+    // leave «جارٍ الحفظ...» spinning with the invoice never saved (B10).
+    try {
+      await submitSale(payload, false);
+    } catch {
+      toastError(t("common.connectionError"));
+    } finally {
+      setSaving(false);
+    }
   };
 
   /**
@@ -1336,14 +1345,20 @@ export default function SalesPage() {
     }
     const safeTaxRate = resolveTaxRate(interForm.isTaxInvoice, interForm.taxRate, defaultVatRate);
     setSavingInter(true);
-    await submitInterSale({
+    try {
+      await submitInterSale({
       ...interForm,
       discount: parseFloat(interForm.discount) || 0,
       paidAmount: parseFloat(interForm.paidAmount) || 0,
       internalPaidAmount: parseFloat(interForm.internalPaidAmount) || 0,
       taxRate: safeTaxRate,
-      items,
-    }, false);
+        items,
+      }, false);
+    } catch {
+      toastError(t("common.connectionError"));
+    } finally {
+      setSavingInter(false);
+    }
   };
 
   /** Same replay-once contract as submitSale, for the inter-company invoice. */
