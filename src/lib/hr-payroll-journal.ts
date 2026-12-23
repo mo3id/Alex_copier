@@ -42,16 +42,22 @@ export async function postPayrollRunJournal(
 
   // Resolved by what the account means, not by its number: one company numbers
   // its salaries-payable account 2101, another keeps 2101 for VAT.
+  // Names are tried in order, one query each: an OR over all of them let the
+  // store answer with whichever row it found first, so the same run could book
+  // its accrual on 2101 «مستحقات العاملين» once and on 2002 «أجور مستحقة» the
+  // next time — and the rebuild below then reversed and re-posted it.
   const pick = async (names: string[], codes: string[]) => {
-    const named = await tx.account.findFirst({
-      where: {
-        companyId: run.companyId,
-        isActive: true,
-        OR: names.map((name) => ({ name: { contains: name, mode: "insensitive" as const } })),
-      },
-      select: { id: true },
-    });
-    if (named) return named;
+    for (const name of names) {
+      const named = await tx.account.findFirst({
+        where: {
+          companyId: run.companyId,
+          isActive: true,
+          OR: [{ name: { contains: name, mode: "insensitive" as const } }],
+        },
+        select: { id: true },
+      });
+      if (named) return named;
+    }
     for (const code of codes) {
       const byCode = await tx.account.findFirst({
         where: { companyId: run.companyId, code, isActive: true },
@@ -86,6 +92,41 @@ export async function postPayrollRunJournal(
     );
   }
 
+  const lines = [
+    { accountId: expense!.id, debit: gross },
+    { accountId: liability!.id, credit: payable > 0 ? payable : gross },
+    ...(recovered > 0 && advances ? [{ accountId: advances.id, credit: recovered }] : []),
+    ...(withheld > 0 && withheldAccount ? [{ accountId: withheldAccount.id, credit: withheld }] : []),
+  ];
+
+  // A run that is posted twice with the same numbers keeps the entry it already
+  // has: approving a run, or any other pass over the same figures, used to
+  // reverse the first accrual and post an identical one, so one payroll run
+  // left three entries in the journal (the accrual, its reversal, and the same
+  // accrual again) and an accountant reading it had to work out why.
+  const existing = await tx.journalEntry.findMany({
+    where: { companyId: run.companyId, referenceType: PAYROLL_JE_REF, referenceId: run.id },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, items: { select: { accountId: true, debit: true, credit: true } } },
+  });
+  const latest = existing[0];
+  const sameEntry =
+    existing.length === 1 &&
+    latest &&
+    latest.items.length === lines.length &&
+    lines.every((line) =>
+      latest.items.some(
+        (item) =>
+          item.accountId === line.accountId &&
+          Math.round(Number(item.debit ?? 0) * 100) === Math.round((line.debit ?? 0) * 100) &&
+          Math.round(Number(item.credit ?? 0) * 100) === Math.round((line.credit ?? 0) * 100),
+      ),
+    );
+  if (sameEntry) {
+    await tx.payrollRun.update({ where: { id: run.id }, data: { journalEntryId: latest.id } });
+    return;
+  }
+
   // A rebuild never deletes what the ledger already said. Locking a run after
   // the mapping or the numbers moved used to delete the approval entry and post
   // a new one in its place, so the same entry number showed 2101 + 2005 before
@@ -101,12 +142,6 @@ export async function postPayrollRunJournal(
   });
   void reversed;
 
-  const lines = [
-    { accountId: expense!.id, debit: gross },
-    { accountId: liability!.id, credit: payable > 0 ? payable : gross },
-    ...(recovered > 0 && advances ? [{ accountId: advances.id, credit: recovered }] : []),
-    ...(withheld > 0 && withheldAccount ? [{ accountId: withheldAccount.id, credit: withheld }] : []),
-  ];
   const entryId = await postJournalEntry(tx, {
     companyId: run.companyId,
     date: run.date,
