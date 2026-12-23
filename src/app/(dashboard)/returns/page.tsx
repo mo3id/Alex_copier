@@ -700,12 +700,12 @@ export default function ReturnsPage() {
         stats={[
           // Every row in the table is counted exactly once across these cards:
           // approved + rejected + reversed = the rows below.
-          { label: t("returns.totalReturns"), value: totals.approvedCount.toLocaleString("en-US"), icon: <Undo2 size={18} />, tone: "violet" },
-          { label: t("returns.salesReturns"), value: totals.saleReturns.toLocaleString("en-US"), icon: <BadgeCheck size={18} />, tone: "green" },
-          { label: t("returns.purchaseReturns"), value: totals.purchaseReturns.toLocaleString("en-US"), icon: <Ban size={18} />, tone: "rose" },
-          { label: t("returns.approvedValue"), value: t("ui.p1Egp", { p1: totals.totalValue.toLocaleString("en-US") }), icon: <RotateCcw size={18} />, tone: "amber" },
-          { label: t("returns.rejectedReturns"), value: t("ui.p1P2Egp_3", { p1: totals.rejectedCount.toLocaleString("en-US"), p2: totals.rejectedValue.toLocaleString("en-US") }), icon: <Ban size={18} />, tone: "slate" },
-          { label: t("returns.reversedReturns"), value: t("ui.p1P2Egp_3", { p1: totals.reversedCount.toLocaleString("en-US"), p2: totals.reversedValue.toLocaleString("en-US") }), icon: <Undo2 size={18} />, tone: "purple" },
+          { label: t("returns.totalReturns"), value: formatNumberAr(totals.approvedCount), icon: <Undo2 size={18} />, tone: "violet" },
+          { label: t("returns.salesReturns"), value: formatNumberAr(totals.saleReturns), icon: <BadgeCheck size={18} />, tone: "green" },
+          { label: t("returns.purchaseReturns"), value: formatNumberAr(totals.purchaseReturns), icon: <Ban size={18} />, tone: "rose" },
+          { label: t("returns.approvedValue"), value: t("ui.p1Egp", { p1: formatNumberAr(totals.totalValue) }), icon: <RotateCcw size={18} />, tone: "amber" },
+          { label: t("returns.rejectedReturns"), value: t("ui.p1P2Egp_3", { p1: formatNumberAr(totals.rejectedCount), p2: formatNumberAr(totals.rejectedValue) }), icon: <Ban size={18} />, tone: "slate" },
+          { label: t("returns.reversedReturns"), value: t("ui.p1P2Egp_3", { p1: formatNumberAr(totals.reversedCount), p2: formatNumberAr(totals.reversedValue) }), icon: <Undo2 size={18} />, tone: "purple" },
         ]}
       />
 
@@ -912,7 +912,7 @@ export default function ReturnsPage() {
                       <option key={invoice.id} value={invoice.id}>
                         {invoiceNumberLabel(invoice)}
                         {date ? ` — ${new Date(date).toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo" })}` : ""}
-                        {invoice.total != null ? t("ui.p1Egp_5", { p1: Number(invoice.total).toLocaleString("en-US") }) : ""}
+                        {invoice.total != null ? t("ui.p1Egp_5", { p1: formatNumberAr(Number(invoice.total)) }) : ""}
                       </option>
                     );
                   })}

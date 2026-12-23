@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatNumberAr } from "@/lib/format-number";
 import { useI18n, type TFn } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
@@ -160,7 +161,7 @@ export default function ProductFormModal({
     if (!isEdit && openingQuantity > 0 && openingCost > 0) {
       const value = Math.round(openingQuantity * openingCost * 100) / 100;
       const approved = window.confirm(
-        `الصنف هيتسجل بكمية ابتدائية ${openingQuantity} × ${openingCost} = ${value.toLocaleString("en-US")} ج.م.\n`
+        `الصنف هيتسجل بكمية ابتدائية ${openingQuantity} × ${openingCost} = ${formatNumberAr(value)} ج.م.\n`
         + "وهتترحّل كرصيد افتتاحي: مدين حساب المخزون ودائن «3900 أرصدة افتتاحية».\n"
         + "تحب نكمل؟",
       );

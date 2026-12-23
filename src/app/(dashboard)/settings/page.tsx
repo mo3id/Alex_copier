@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import { formatCountAr } from "@/lib/format-number";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/context";
 import { useSessionUser } from "@/components/SessionUserProvider";
@@ -507,10 +508,10 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
           <StatsCards
             columns={4}
             stats={[
-              { label: t("settings.stats.totalUsers"), value: users.length.toLocaleString("en-US"), icon: <Users size={18} />, tone: "sky" },
-              { label: t("settings.stats.activeUsers"), value: users.filter((u) => u.isActive).length.toLocaleString("en-US"), icon: <UserCheck size={18} />, tone: "green" },
-              { label: t("settings.stats.engineers"), value: users.filter((u) => u.role === "ENGINEER").length.toLocaleString("en-US"), icon: <Wrench size={18} />, tone: "amber" },
-              { label: t("settings.stats.inactiveUsers"), value: users.filter((u) => !u.isActive).length.toLocaleString("en-US"), icon: <UserX size={18} />, tone: "rose" },
+              { label: t("settings.stats.totalUsers"), value: formatCountAr(users.length), icon: <Users size={18} />, tone: "sky" },
+              { label: t("settings.stats.activeUsers"), value: formatCountAr(users.filter((u) => u.isActive).length), icon: <UserCheck size={18} />, tone: "green" },
+              { label: t("settings.stats.engineers"), value: formatCountAr(users.filter((u) => u.role === "ENGINEER").length), icon: <Wrench size={18} />, tone: "amber" },
+              { label: t("settings.stats.inactiveUsers"), value: formatCountAr(users.filter((u) => !u.isActive).length), icon: <UserX size={18} />, tone: "rose" },
             ]}
           />
         </div>

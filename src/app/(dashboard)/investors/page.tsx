@@ -359,7 +359,7 @@ export default function InvestorsPage() {
     if (!statementInvestorId) return;
     const confirmed = await confirmAction({
       title: t("ui.deleteAndReverseTheInvestor"),
-      message: t("ui.areYouSureYouWant_12", { p1: entry.docNumber || "", p2: entry.debit.toLocaleString("en-US") }),
+      message: t("ui.areYouSureYouWant_12", { p1: entry.docNumber || "", p2: formatNumberAr(entry.debit) }),
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
@@ -592,7 +592,7 @@ export default function InvestorsPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const money = (n: number) => (n || 0).toLocaleString("en-US");
+  const money = (n: number) => formatNumberAr((n || 0));
   const inp =
     "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
@@ -629,8 +629,8 @@ export default function InvestorsPage() {
         <StatsCards
           columns={3}
           stats={[
-            { label: t("investors.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <Users size={18} />, tone: "sky" },
-            { label: t("investors.stats.active"), value: stats.active.toLocaleString("en-US"), icon: <UserCheck size={18} />, tone: "green" },
+            { label: t("investors.stats.total"), value: formatNumberAr(stats.total), icon: <Users size={18} />, tone: "sky" },
+            { label: t("investors.stats.active"), value: formatNumberAr(stats.active), icon: <UserCheck size={18} />, tone: "green" },
             { label: t("investors.totalInvested"), value: t("ui.p1Egp", { p1: money(stats.totalInvested) }), icon: <Wallet size={18} />, tone: "amber" },
             { label: t("investors.totalMonthlyProfit"), value: t("ui.p1Egp", { p1: money(stats.totalMonthlyProfit) }), icon: <TrendingUp size={18} />, tone: "green" },
             { label: t("ui.netProfitsDueToThe"), value: t("ui.p1Egp", { p1: money(stats.totalProfitDue) }), icon: <Receipt size={18} />, tone: "amber" },
@@ -1001,7 +1001,7 @@ export default function InvestorsPage() {
           <GuardedDeleteDialog
         open={Boolean(deleteTarget)}
         title={t("ui.deleteTheInvestorP1", { p1: deleteTarget?.name || "" })}
-        subject={deleteTarget ? t("ui.postedTreasuryMovementsP1Totalling", { p1: deleteTarget.postedCount.toLocaleString("en-US"), p2: deleteTarget.postedTotal.toLocaleString("en-US") }) : undefined}
+        subject={deleteTarget ? t("ui.postedTreasuryMovementsP1Totalling", { p1: formatNumberAr(deleteTarget.postedCount), p2: formatNumberAr(deleteTarget.postedTotal) }) : undefined}
         consequences={[
           t("ui.theInvestorWillBeRemoved"),
           t("ui.everyPostedTreasuryMovementIn"),

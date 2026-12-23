@@ -432,10 +432,10 @@ export default function EngineersPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("engineers.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <Users size={18} />, tone: "sky" },
-          { label: t("engineers.stats.active"), value: stats.active.toLocaleString("en-US"), icon: <UserCheck size={18} />, tone: "green" },
-          { label: t("engineers.stats.salaries"), value: t("ui.p1Egp", { p1: stats.salaries.toLocaleString("en-US") }), icon: <Wallet size={18} />, tone: "purple" },
-          { label: t("engineers.stats.openRequests"), value: stats.openRequests.toLocaleString("en-US"), icon: <ClipboardList size={18} />, tone: "amber" },
+          { label: t("engineers.stats.total"), value: formatNumberAr(stats.total), icon: <Users size={18} />, tone: "sky" },
+          { label: t("engineers.stats.active"), value: formatNumberAr(stats.active), icon: <UserCheck size={18} />, tone: "green" },
+          { label: t("engineers.stats.salaries"), value: t("ui.p1Egp", { p1: formatNumberAr(stats.salaries) }), icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("engineers.stats.openRequests"), value: formatNumberAr(stats.openRequests), icon: <ClipboardList size={18} />, tone: "amber" },
         ]}
       />
 

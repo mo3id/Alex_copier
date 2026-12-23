@@ -284,10 +284,10 @@ export default function WarehousesPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("warehouses.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <WarehouseIcon size={18} />, tone: "sky" },
-          { label: t("warehouses.stats.main"), value: stats.main.toLocaleString("en-US"), icon: <Building2 size={18} />, tone: "green" },
-          { label: t("warehouses.stats.items"), value: stats.items.toLocaleString("en-US"), icon: <Package size={18} />, tone: "purple" },
-          { label: t("warehouses.stats.companies"), value: stats.companiesCount.toLocaleString("en-US"), icon: <Box size={18} />, tone: "amber" },
+          { label: t("warehouses.stats.total"), value: formatNumberAr(stats.total), icon: <WarehouseIcon size={18} />, tone: "sky" },
+          { label: t("warehouses.stats.main"), value: formatNumberAr(stats.main), icon: <Building2 size={18} />, tone: "green" },
+          { label: t("warehouses.stats.items"), value: formatNumberAr(stats.items), icon: <Package size={18} />, tone: "purple" },
+          { label: t("warehouses.stats.companies"), value: formatNumberAr(stats.companiesCount), icon: <Box size={18} />, tone: "amber" },
         ]}
       />
 

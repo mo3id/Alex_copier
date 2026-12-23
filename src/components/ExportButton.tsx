@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatNumberAr } from "@/lib/format-number";
 import { Download, Loader2 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { useToast } from "@/components/UIProvider";
@@ -57,8 +58,8 @@ export default function ExportButton({ filename, getExport, disabled, columnType
       });
       toast.success(
         locale === "ar"
-          ? `تم تصدير ${payload.rows.length.toLocaleString("en-US")} صف إلى الملف`
-          : `Exported ${payload.rows.length.toLocaleString("en-US")} rows`,
+          ? `تم تصدير ${formatNumberAr(payload.rows.length)} صف إلى الملف`
+          : `Exported ${formatNumberAr(payload.rows.length)} rows`,
       );
     } catch {
       // The page used to swallow this: the user clicked and nothing happened.

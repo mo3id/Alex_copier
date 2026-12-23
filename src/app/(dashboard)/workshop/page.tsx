@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatNumberAr } from "@/lib/format-number";
 import { useI18n, type TFn } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
@@ -554,10 +555,10 @@ export default function WorkshopPage() {
           <StatsCards
             columns={4}
             stats={[
-              { label: t("workshop.movements.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <ClipboardList size={18} />, tone: "sky" },
-              { label: t("workshop.movements.stats.sales"), value: stats.sales.toLocaleString("en-US"), icon: <CircleCheckBig size={18} />, tone: "green" },
-              { label: t("workshop.movements.stats.replacements"), value: stats.replacements.toLocaleString("en-US"), icon: <Wrench size={18} />, tone: "orange" },
-              { label: t("workshop.movements.stats.returns"), value: stats.returns.toLocaleString("en-US"), icon: <SearchCheck size={18} />, tone: "amber" },
+              { label: t("workshop.movements.stats.total"), value: formatNumberAr(stats.total), icon: <ClipboardList size={18} />, tone: "sky" },
+              { label: t("workshop.movements.stats.sales"), value: formatNumberAr(stats.sales), icon: <CircleCheckBig size={18} />, tone: "green" },
+              { label: t("workshop.movements.stats.replacements"), value: formatNumberAr(stats.replacements), icon: <Wrench size={18} />, tone: "orange" },
+              { label: t("workshop.movements.stats.returns"), value: formatNumberAr(stats.returns), icon: <SearchCheck size={18} />, tone: "amber" },
             ]}
           />
 
@@ -871,10 +872,10 @@ export default function WorkshopPage() {
           <StatsCards
             columns={4}
             stats={[
-              { label: t("workshop.stats.total"), value: machineStats.total.toLocaleString("en-US"), icon: <Hammer size={18} />, tone: "sky" },
-              { label: t("workshop.stats.inspecting"), value: machineStats.inspecting.toLocaleString("en-US"), icon: <SearchCheck size={18} />, tone: "amber" },
-              { label: t("workshop.stats.maintaining"), value: machineStats.maintaining.toLocaleString("en-US"), icon: <Wrench size={18} />, tone: "orange" },
-              { label: t("workshop.stats.ready"), value: machineStats.ready.toLocaleString("en-US"), icon: <CircleCheckBig size={18} />, tone: "green" },
+              { label: t("workshop.stats.total"), value: formatNumberAr(machineStats.total), icon: <Hammer size={18} />, tone: "sky" },
+              { label: t("workshop.stats.inspecting"), value: formatNumberAr(machineStats.inspecting), icon: <SearchCheck size={18} />, tone: "amber" },
+              { label: t("workshop.stats.maintaining"), value: formatNumberAr(machineStats.maintaining), icon: <Wrench size={18} />, tone: "orange" },
+              { label: t("workshop.stats.ready"), value: formatNumberAr(machineStats.ready), icon: <CircleCheckBig size={18} />, tone: "green" },
             ]}
           />
 

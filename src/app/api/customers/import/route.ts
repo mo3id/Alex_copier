@@ -1,4 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { formatNumberAr } from "@/lib/format-number";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
@@ -180,7 +181,7 @@ async function POST__raw(request: Request) {
       openingErrors.push({
         row: Number(row.__row ?? 0),
         field: "companyNames",
-        message: `الصف فيه رصيد افتتاحي ${opening.toLocaleString("en-US")} ج.م. ومفيش شركة — الرصيد مش هيوصل لدفتر أي شركة. اكتب اسم الشركة، أو صفّر الرصيد واستيرد العميل وبعدها سجّل رصيده من شاشة الأرصدة الافتتاحية.`,
+        message: `الصف فيه رصيد افتتاحي ${formatNumberAr(opening)} ج.م. ومفيش شركة — الرصيد مش هيوصل لدفتر أي شركة. اكتب اسم الشركة، أو صفّر الرصيد واستيرد العميل وبعدها سجّل رصيده من شاشة الأرصدة الافتتاحية.`,
       });
       return false;
     });
@@ -294,7 +295,7 @@ async function POST__raw(request: Request) {
           }
           if (moneyUntouched && opening !== 0) {
             moneyKept.push(
-              `صف ${rowNumber}: «${conflict.existingName}» رصيده الحالي ${conflict.existingBalance.toLocaleString("en-US")} ج.م. — اتحدّثت بياناته ورصيده زي ما هو، والرصيد اللي في الملف (${opening.toLocaleString("en-US")}) ماتسجلش.`,
+              `صف ${rowNumber}: «${conflict.existingName}» رصيده الحالي ${formatNumberAr(conflict.existingBalance)} ج.م. — اتحدّثت بياناته ورصيده زي ما هو، والرصيد اللي في الملف (${formatNumberAr(opening)}) ماتسجلش.`,
             );
           }
           updated += 1;

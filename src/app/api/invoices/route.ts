@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { formatNumberAr } from "@/lib/format-number";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { displayOrderReference } from "@/lib/order-reference";
@@ -108,10 +109,10 @@ async function GET__raw(request: Request) {
 
       // Show every item the customer handed over on the printed invoice.
       const tradeInLines = order.tradeInItems.map((line) =>
-        `${line.product?.name || "صنف مستبدل"} × ${line.quantity} — ${(line.quantity * line.unitValue).toLocaleString("en-US")} ج.م`
+        `${line.product?.name || "صنف مستبدل"} × ${line.quantity} — ${formatNumberAr((line.quantity * line.unitValue))} ج.م`
       );
       for (const legacy of order.items.filter((it) => it.tradeInProduct)) {
-        tradeInLines.push(`${legacy.tradeInProduct!.name} × 1 — ${Number(legacy.tradeInValue || 0).toLocaleString("en-US")} ج.م`);
+        tradeInLines.push(`${legacy.tradeInProduct!.name} × 1 — ${formatNumberAr(Number(legacy.tradeInValue || 0))} ج.م`);
       }
 
       // T1/T2/T3: payment split, customer account, source warehouse
@@ -329,7 +330,7 @@ async function GET__raw(request: Request) {
           { label: "الفترة", value: CYCLE_LABELS[contract.billingCycle] || contract.billingCycle },
           { label: "تاريخ البداية", value: new Date(contract.startDate).toLocaleDateString("ar-EG-u-nu-latn") },
           { label: "تاريخ النهاية", value: new Date(contract.endDate).toLocaleDateString("ar-EG-u-nu-latn") },
-          { label: "المبلغ المدفوع", value: `${contract.amountPaid.toLocaleString("en-US")} ج.م` },
+          { label: "المبلغ المدفوع", value: `${formatNumberAr(contract.amountPaid)} ج.م` },
           ...(machineNames ? [{ label: "الأجهزة", value: machineNames }] : []),
         ],
         notes: contract.notes || undefined,

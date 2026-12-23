@@ -490,7 +490,7 @@ export default function CustomersPage() {
         if (links.salesOrders) parts.push(t("ui.p1SalesInvoices", { p1: links.salesOrders }));
         if (links.settlements) parts.push(t("ui.p1Settlements", { p1: links.settlements }));
         if (parts.length) detail += t("ui.theCustomerIsLinkedTo", { p1: parts.join(t("ui.listSeparator")) });
-        if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += t("ui.theCustomerSCurrentBalance", { p1: Number(links.remainingDebt).toLocaleString("en-US") });
+        if (Math.abs(Number(links.remainingDebt) || 0) > 0.01) detail += t("ui.theCustomerSCurrentBalance", { p1: formatNumberAr(Number(links.remainingDebt)) });
       }
     } catch {
       // The delete itself still reports the real reason if the check fails.
@@ -825,7 +825,7 @@ export default function CustomersPage() {
           <p className="text-xs font-medium text-amber-600">{t("customers.statsTotalRemaining")}</p>
           {/* A failed load must not leave yesterday's totals standing over a
               table that says it could not load. */}
-          <p className="mt-1 text-lg font-bold text-amber-700">{loadError ? "—" : t("ui.p1Egp", { p1: stats.totalRemaining.toLocaleString("en-US") })}</p>
+          <p className="mt-1 text-lg font-bold text-amber-700">{loadError ? "—" : t("ui.p1Egp", { p1: formatNumberAr(stats.totalRemaining) })}</p>
         </div>
         <div className="rounded-xl border border-red-200 bg-red-50 p-3">
           <p className="text-xs font-medium text-red-500">{t("customers.statsDebtors")}</p>
@@ -834,7 +834,7 @@ export default function CustomersPage() {
         <div className="rounded-xl border border-green-200 bg-green-50 p-3">
           <p className="text-xs font-medium text-green-600">{t("customers.statsTotalCredit")}</p>
           <p className="mt-1 text-lg font-bold text-green-700">
-            {loadError ? "—" : stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: stats.totalCredit.toLocaleString("en-US"), p2: formatNumberAr(stats.creditCount) }) : "—"}
+            {loadError ? "—" : stats.creditCount > 0 ? t("ui.p1EgpP2", { p1: formatNumberAr(stats.totalCredit), p2: formatNumberAr(stats.creditCount) }) : "—"}
           </p>
         </div>
       </div>
@@ -869,7 +869,7 @@ export default function CustomersPage() {
                     <input type="checkbox" checked={checked} onChange={() => toggleCompany(company.id)} className="mt-0.5" />
                     <span>
                       <span className="block font-medium text-slate-800">{company.nameAr || company.name}</span>
-                      {editingId && <span className="block text-xs text-slate-500">{t("ui.p1P2Egp_4", { p1: t("customers.balancePerCompany"), p2: bal.toLocaleString("en-US") })}</span>}
+                      {editingId && <span className="block text-xs text-slate-500">{t("ui.p1P2Egp_4", { p1: t("customers.balancePerCompany"), p2: formatNumberAr(bal) })}</span>}
                     </span>
                   </label>
                 );
@@ -1027,7 +1027,7 @@ export default function CustomersPage() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-3">
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
                   <span className="block text-xs text-gray-500">{t("ui.totalDebt")}</span>
-                  <span className="mt-1 block text-lg font-bold text-slate-800">{t("ui.p1Egp_2", { p1: safeNum(selected.totalDebt).toLocaleString("en-US") })}</span>
+                  <span className="mt-1 block text-lg font-bold text-slate-800">{t("ui.p1Egp_2", { p1: formatNumberAr(safeNum(selected.totalDebt)) })}</span>
                 </div>
                 <div className="rounded-lg bg-white p-3 border border-amber-200">
                   <span className="block text-xs text-gray-500">{safeNum(selected.remainingDebt) < 0 ? t("customers.underAccount") : t("ui.remaining_2")}</span>
@@ -1040,7 +1040,7 @@ export default function CustomersPage() {
                   {selected.payments?.[0] ? (
                     <div className="mt-1">
                       <span className="block text-lg font-bold text-emerald-700">
-                        {t("ui.p1Egp_2", { p1: selected.payments[0].amount.toLocaleString("en-US") })}
+                        {t("ui.p1Egp_2", { p1: formatNumberAr(selected.payments[0].amount) })}
                       </span>
                       <span className="text-xs text-gray-500 font-medium" dir="ltr">
                         {dateOnly(selected.payments[0].paymentDate)}
@@ -1074,7 +1074,7 @@ export default function CustomersPage() {
                       return (
                         <div key={p.id} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs border border-amber-100">
                           <span className="shrink-0 whitespace-nowrap text-gray-600">{date(p.paymentDate)}</span>
-                          <span className="shrink-0 whitespace-nowrap font-bold text-green-700">{t("ui.p1Egp_3", { p1: p.amount.toLocaleString("en-US") })}</span>
+                          <span className="shrink-0 whitespace-nowrap font-bold text-green-700">{t("ui.p1Egp_3", { p1: formatNumberAr(p.amount) })}</span>
                           {p.company && <span className="hidden max-w-[100px] truncate text-blue-600 sm:inline">{p.company.nameAr || p.company.name}</span>}
                           {p.notes && <span className="min-w-0 flex-1 truncate text-gray-400" title={p.notes}>{p.notes}</span>}
                           {locked && (
@@ -1115,7 +1115,7 @@ export default function CustomersPage() {
               )}
               {selected.remainingDebt < 0 && (
                 <div className="rounded-lg bg-emerald-100 p-2 text-center text-sm font-semibold text-emerald-700">
-                  {t("ui.p1P2EgpP3", { p1: t("customers.creditAvailable"), p2: Math.abs(selected.remainingDebt).toLocaleString("en-US"), p3: t("customers.creditHint") })}
+                  {t("ui.p1P2EgpP3", { p1: t("customers.creditAvailable"), p2: formatNumberAr(Math.abs(selected.remainingDebt)), p3: t("customers.creditHint") })}
                 </div>
               )}
             </div>
@@ -1332,7 +1332,7 @@ export default function CustomersPage() {
                     </td>
                     <td className="px-4 py-3 text-sm">{customer.engineer?.name ? (<span className="inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">{customer.engineer.name}</span>) : (<span className="text-gray-400">—</span>)}</td>
                     {canViewDebts && (
-                    <td className="px-4 py-3 text-sm font-medium">{safeNum(customer.totalDebt) > 0 ? t("ui.p1Egp", { p1: safeNum(customer.totalDebt).toLocaleString("en-US") }) : "—"}</td>
+                    <td className="px-4 py-3 text-sm font-medium">{safeNum(customer.totalDebt) > 0 ? t("ui.p1Egp", { p1: formatNumberAr(safeNum(customer.totalDebt)) }) : "—"}</td>
                     )}
                     {canViewDebts && (
                     <td className="px-4 py-3 text-sm">
@@ -1348,11 +1348,11 @@ export default function CustomersPage() {
                             title={scoped ? t("ui.theCustomerSBalanceIn", { p1: companyName(companyTab) }) : t("ui.theCustomerSTotalBalance")}
                           >
                             {balance > 0 ? (
-                              <>{t("ui.p1Egp_2", { p1: balance.toLocaleString("en-US") })}</>
+                              <>{t("ui.p1Egp_2", { p1: formatNumberAr(balance) })}</>
                             ) : (
                               <>
                                 <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-700">{t("customers.underAccount")}</span>
-                                {t("ui.p1Egp_2", { p1: Math.abs(balance).toLocaleString("en-US") })}
+                                {t("ui.p1Egp_2", { p1: formatNumberAr(Math.abs(balance)) })}
                               </>
                             )}
                           </span>
@@ -1444,7 +1444,7 @@ export default function CustomersPage() {
           )}
           {paymentCustomer && safeNum(paymentCustomer.totalDebt) > 0 && (
             <div className="rounded-lg bg-gray-50 p-3 text-sm">
-              <div className="flex justify-between"><span className="text-gray-500">{t("ui.totalDebt_2")}</span><span className="font-medium">{t("ui.p1Egp_2", { p1: safeNum(paymentCustomer.totalDebt).toLocaleString("en-US") })}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">{t("ui.totalDebt_2")}</span><span className="font-medium">{t("ui.p1Egp_2", { p1: formatNumberAr(safeNum(paymentCustomer.totalDebt)) })}</span></div>
               <div className="flex justify-between">
                 <span className="text-gray-500">{safeNum(paymentCustomer.remainingDebt) < 0 ? t("customers.underAccount") : t("ui.remaining")}</span>
                 <span className={`font-bold ${safeNum(paymentCustomer.remainingDebt) > 0 ? "text-red-600" : "text-green-600"}`}>
@@ -1491,12 +1491,12 @@ export default function CustomersPage() {
                 const remainingBefore = paymentCustomer.remainingDebt + (editingPayment ? Number(editingPayment.amount) || 0 : 0);
                 const after = remainingBefore - parseFloat(paymentAmount || "0");
                 if (after > 0) {
-                  return <p className="text-xs text-gray-500">{t("ui.remainingAfterThePaymentP1", { p1: after.toLocaleString("en-US") })}</p>;
+                  return <p className="text-xs text-gray-500">{t("ui.remainingAfterThePaymentP1", { p1: formatNumberAr(after) })}</p>;
                 }
                 if (after < 0) {
                   return (
                     <p className="rounded-lg bg-emerald-50 px-2 py-1.5 text-xs font-semibold text-emerald-700">
-                      {t("ui.p1P2Egp_4", { p1: t("customers.creditHint"), p2: Math.abs(after).toLocaleString("en-US") })}
+                      {t("ui.p1P2Egp_4", { p1: t("customers.creditHint"), p2: formatNumberAr(Math.abs(after)) })}
                     </p>
                   );
                 }

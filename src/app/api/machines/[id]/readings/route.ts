@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { formatNumberAr } from "@/lib/format-number";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction } from "@/lib/auth-helpers";
@@ -147,7 +148,7 @@ async function POST__raw(
     if (!isRestart && previous && black.value != null && black.value < previous.reading) {
       return NextResponse.json(
         {
-          error: `القراءة ${black.value.toLocaleString("en-US")} أقل من آخر قراءة مسجلة ${previous.reading.toLocaleString("en-US")}. لو الماكينة اتبدلت والعداد بدأ من جديد، استخدم «بدء عداد جديد» واكتب السبب.`,
+          error: `القراءة ${formatNumberAr(black.value)} أقل من آخر قراءة مسجلة ${formatNumberAr(previous.reading)}. لو الماكينة اتبدلت والعداد بدأ من جديد، استخدم «بدء عداد جديد» واكتب السبب.`,
           code: "COUNTER_LOWER_THAN_PREVIOUS",
           previous: { reading: previous.reading, readingDate: previous.readingDate },
         },
@@ -157,7 +158,7 @@ async function POST__raw(
     if (!isRestart && previous && previous.colorReading != null && color.value != null && color.value < previous.colorReading) {
       return NextResponse.json(
         {
-          error: `عداد الألوان ${color.value.toLocaleString("en-US")} أقل من آخر قراءة مسجلة ${previous.colorReading.toLocaleString("en-US")}. لو العداد بدأ من جديد، استخدم «بدء عداد جديد» واكتب السبب.`,
+          error: `عداد الألوان ${formatNumberAr(color.value)} أقل من آخر قراءة مسجلة ${formatNumberAr(previous.colorReading)}. لو العداد بدأ من جديد، استخدم «بدء عداد جديد» واكتب السبب.`,
           code: "COUNTER_LOWER_THAN_PREVIOUS",
           previous: { colorReading: previous.colorReading, readingDate: previous.readingDate },
         },

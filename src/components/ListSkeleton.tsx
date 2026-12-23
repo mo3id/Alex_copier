@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatNumberAr } from "@/lib/format-number";
 import { useI18n } from "@/i18n/context";
 
 /**
@@ -83,7 +84,7 @@ export function StatValue({ value, loading, format }: { value: number | string |
   if (loading || value === null || value === undefined) {
     return <span className="inline-block h-6 w-16 rounded bg-slate-200/70" aria-label="…" />;
   }
-  const text = typeof value === "number" ? (format ? format(value) : value.toLocaleString("en-US")) : value;
+  const text = typeof value === "number" ? (format ? format(value) : formatNumberAr(value)) : value;
   return <>{text}</>;
 }
 

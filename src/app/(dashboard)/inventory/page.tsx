@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { formatNumberAr } from "@/lib/format-number";
 import TablePrintButton from "@/components/TablePrintButton";
 import Link from "next/link";
 import { useI18n, type TFn } from "@/i18n/context";
@@ -258,13 +259,13 @@ export default function InventoryPage() {
       <StatsCards
         columns={5}
         stats={[
-          { label: t("inventory.stats.items"), value: stats.items.toLocaleString("en-US"), icon: <Package size={18} />, tone: "sky" },
-          { label: t("inventory.stats.totalQty"), value: stats.totalQty.toLocaleString("en-US"), icon: <Boxes size={18} />, tone: "green" },
-          { label: t("inventory.stats.warehouses"), value: stats.warehouses.toLocaleString("en-US"), icon: <Warehouse size={18} />, tone: "purple" },
-          { label: t("inventory.stats.outOfStock"), value: stats.outOfStock.toLocaleString("en-US"), icon: <AlertTriangle size={18} />, tone: "amber" },
+          { label: t("inventory.stats.items"), value: formatNumberAr(stats.items), icon: <Package size={18} />, tone: "sky" },
+          { label: t("inventory.stats.totalQty"), value: formatNumberAr(stats.totalQty), icon: <Boxes size={18} />, tone: "green" },
+          { label: t("inventory.stats.warehouses"), value: formatNumberAr(stats.warehouses), icon: <Warehouse size={18} />, tone: "purple" },
+          { label: t("inventory.stats.outOfStock"), value: formatNumberAr(stats.outOfStock), icon: <AlertTriangle size={18} />, tone: "amber" },
           // Kept apart from "out of stock": zero is a shortage, below zero is a
           // deficit the books still carry until a purchase covers it.
-          { label: t("inventory.stats.negativeStock"), value: stats.negative.toLocaleString("en-US"), icon: <TrendingDown size={18} />, tone: "rose" },
+          { label: t("inventory.stats.negativeStock"), value: formatNumberAr(stats.negative), icon: <TrendingDown size={18} />, tone: "rose" },
         ]}
       />
 
@@ -470,8 +471,8 @@ export default function InventoryPage() {
           <div className="flex flex-wrap gap-2 md:ms-auto mt-2 md:mt-0">
             <span className="text-xs text-slate-500">
               {t("ui.shownOfTotal", {
-                p1: (serverStats?.shown ?? total).toLocaleString("en-US"),
-                p2: (serverStats?.items ?? total).toLocaleString("en-US"),
+                p1: formatNumberAr((serverStats?.shown ?? total)),
+                p2: formatNumberAr((serverStats?.items ?? total)),
               })}
             </span>
             <RefreshButton onRefresh={refresh} refreshing={refreshing} />

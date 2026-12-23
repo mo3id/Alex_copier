@@ -2811,7 +2811,7 @@ export default function TreasuryPage() {
                 {editAudits.length === 0 ? <div className="text-xs text-slate-500">{t("ui.noPreviousEdits")}</div> : (
                   <div className="space-y-2 max-h-48 overflow-auto">{editAudits.map((a) => (
                     <div key={a.id} className="rounded-lg bg-slate-50 p-2 text-xs">
-                      <div className="font-semibold">{a.action} - {new Date(a.createdAt).toLocaleString("en-US")}</div>
+                      <div className="font-semibold">{a.action} - {new Date(a.createdAt).toLocaleString("ar-EG-u-nu-latn")}</div>
                       <div>{t("ui.byP1P2", { p1: a.actorName || a.actorId, p2: a.reason ? t("ui.reason") + a.reason : "" })}</div>
                       <div className="text-slate-500 break-all">{t("ui.beforeP1", { p1: JSON.stringify(a.oldValues || {}) })}</div>
                       <div className="text-slate-500 break-all">{t("ui.afterP1", { p1: JSON.stringify(a.newValues || {}) })}</div>

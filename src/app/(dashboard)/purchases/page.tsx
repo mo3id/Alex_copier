@@ -828,10 +828,10 @@ export default function PurchasesPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("purchases.stats.totalOrders"), value: stats.totalOrders.toLocaleString("en-US"), icon: <ShoppingCart size={18} />, tone: "sky" },
-          { label: t("purchases.stats.totalValue"), value: t("ui.p1Egp", { p1: stats.totalValue.toLocaleString("en-US") }), icon: <Wallet size={18} />, tone: "purple" },
-          { label: t("purchases.stats.received"), value: stats.received.toLocaleString("en-US"), icon: <Truck size={18} />, tone: "green" },
-          { label: t("purchases.stats.pending"), value: stats.pending.toLocaleString("en-US"), icon: <ShoppingCart size={18} />, tone: "amber" },
+          { label: t("purchases.stats.totalOrders"), value: formatNumberAr(stats.totalOrders), icon: <ShoppingCart size={18} />, tone: "sky" },
+          { label: t("purchases.stats.totalValue"), value: t("ui.p1Egp", { p1: formatNumberAr(stats.totalValue) }), icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("purchases.stats.received"), value: formatNumberAr(stats.received), icon: <Truck size={18} />, tone: "green" },
+          { label: t("purchases.stats.pending"), value: formatNumberAr(stats.pending), icon: <ShoppingCart size={18} />, tone: "amber" },
         ]}
       />
 
@@ -1064,7 +1064,7 @@ export default function PurchasesPage() {
                 />
                 <p className="text-xs text-amber-800">{t("ui.itLowersTheInvoiceTotal")}</p>
                 {invoicePricing.discountAmount > 0 && (
-                  <p className="text-xs font-bold text-amber-900">{t("ui.discountValueP1Egp", { p1: invoicePricing.discountAmount.toLocaleString("en-US") })}</p>
+                  <p className="text-xs font-bold text-amber-900">{t("ui.discountValueP1Egp", { p1: formatNumberAr(invoicePricing.discountAmount) })}</p>
                 )}
               </div>
               <div className="space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
@@ -1093,13 +1093,13 @@ export default function PurchasesPage() {
             </div>
             {invoicePricing.error && <p className="mt-2 text-xs font-medium text-red-600">{invoicePricing.error}</p>}
             <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-white p-3 text-sm sm:grid-cols-4 lg:grid-cols-7">
-              <div><span className="block text-xs text-slate-500">{t("ui.totalOfTheLines")}</span><b>{invoicePricing.subtotal.toLocaleString("en-US")}</b></div>
-              <div><span className="block text-xs text-slate-500">{t("ui.discount")}</span><b className="text-amber-700">- {invoicePricing.discountAmount.toLocaleString("en-US")}</b></div>
-              <div><span className="block text-xs text-slate-500">{t("ui.invoiceNetToTheSupplier")}</span><b>{invoicePricing.netTotal.toLocaleString("en-US")}</b></div>
-              <div><span className="block text-xs text-slate-500">{t("ui.transportCosts")}</span><b>{invoicePricing.shippingCost.toLocaleString("en-US")}</b></div>
-              <div><span className="block text-xs text-slate-500">{t("ui.totalCost")}</span><b className="text-indigo-700">{invoicePricing.totalCost.toLocaleString("en-US")}</b></div>
-              <div><span className="block text-xs text-slate-500">{t("ui.paidToTheSupplier")}</span><b className="text-emerald-700">{livePurchaseTotals.paid.toLocaleString("en-US")}</b></div>
-              <div><span className="block text-xs text-slate-500">{t("ui.remainingToTheSupplier")}</span><b className="text-purple-800">{livePurchaseTotals.remaining.toLocaleString("en-US")}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.totalOfTheLines")}</span><b>{formatNumberAr(invoicePricing.subtotal)}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.discount")}</span><b className="text-amber-700">- {formatNumberAr(invoicePricing.discountAmount)}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.invoiceNetToTheSupplier")}</span><b>{formatNumberAr(invoicePricing.netTotal)}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.transportCosts")}</span><b>{formatNumberAr(invoicePricing.shippingCost)}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.totalCost")}</span><b className="text-indigo-700">{formatNumberAr(invoicePricing.totalCost)}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.paidToTheSupplier")}</span><b className="text-emerald-700">{formatNumberAr(livePurchaseTotals.paid)}</b></div>
+              <div><span className="block text-xs text-slate-500">{t("ui.remainingToTheSupplier")}</span><b className="text-purple-800">{formatNumberAr(livePurchaseTotals.remaining)}</b></div>
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4">
@@ -1137,7 +1137,7 @@ export default function PurchasesPage() {
                   <label className="block text-sm font-medium text-slate-700">{t("ui.theAmountPaidToThe")}</label>
                   <div className="flex items-center justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
                     <span>{t("ui.paidFullyInCash")}</span>
-                    <span>{t("ui.p1Egp_2", { p1: livePurchaseTotals.total.toLocaleString("en-US") })}</span>
+                    <span>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseTotals.total) })}</span>
                   </div>
                 </div>
               ) : (
@@ -1177,7 +1177,7 @@ export default function PurchasesPage() {
                   />
                   {livePurchaseTotals.isOverpaid && (
                     <p className="text-xs font-medium text-red-600">
-                      {t("ui.warningTheAmountPaidP1_2", { p1: livePurchaseTotals.paid.toLocaleString("en-US"), p2: livePurchaseTotals.total.toLocaleString("en-US") })}
+                      {t("ui.warningTheAmountPaidP1_2", { p1: formatNumberAr(livePurchaseTotals.paid), p2: formatNumberAr(livePurchaseTotals.total) })}
                     </p>
                   )}
                 </div>
@@ -1208,19 +1208,19 @@ export default function PurchasesPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center sm:text-start">
                   <div className="rounded-lg bg-white/80 p-2.5 border border-purple-200">
                     <span className="text-xs text-slate-500 block">{t("ui.purchaseOrderTotal")}</span>
-                    <span className="text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: livePurchaseTotals.total.toLocaleString("en-US") })}</span>
+                    <span className="text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseTotals.total) })}</span>
                   </div>
                   <div className="rounded-lg bg-white/80 p-2.5 border border-purple-200">
                     <span className="text-xs text-slate-500 block">{t("ui.paidUpFrontToThe")}</span>
-                    <span className="text-sm font-bold text-emerald-700">{t("ui.p1Egp_2", { p1: livePurchaseTotals.paid.toLocaleString("en-US") })}</span>
+                    <span className="text-sm font-bold text-emerald-700">{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseTotals.paid) })}</span>
                   </div>
                   <div className="rounded-lg bg-purple-100 p-2.5 border border-purple-300">
                     <span className="text-xs text-purple-800 font-medium block">{t("ui.remainingToTheSupplierBefore")}</span>
-                    <span className="text-base font-extrabold text-purple-950">{t("ui.p1Egp_2", { p1: livePurchaseTotals.remaining.toLocaleString("en-US") })}</span>
+                    <span className="text-base font-extrabold text-purple-950">{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseTotals.remaining) })}</span>
                   </div>
                 </div>
                 <p className="mt-2 text-xs text-purple-800 leading-relaxed">
-                  {t("ui.theRemainingAmount_2")}<strong>{t("ui.p1Egp_2", { p1: livePurchaseTotals.remaining.toLocaleString("en-US") })}</strong>{t("ui.willBeEnteredInThe")}
+                  {t("ui.theRemainingAmount_2")}<strong>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseTotals.remaining) })}</strong>{t("ui.willBeEnteredInThe")}
                 </p>
               </div>
             )}
@@ -1338,8 +1338,8 @@ export default function PurchasesPage() {
                             </span>
                             {!isCashSettled && (
                               <div className="text-[11px] font-medium text-purple-800">
-                                <span>{t("ui.remainingP1Egp", { p1: due.toLocaleString("en-US") })}</span>
-                                {paid > 0 && <span className="text-gray-400 block text-[10px]">{t("ui.paidP1Egp", { p1: paid.toLocaleString("en-US") })}</span>}
+                                <span>{t("ui.remainingP1Egp", { p1: formatNumberAr(due) })}</span>
+                                {paid > 0 && <span className="text-gray-400 block text-[10px]">{t("ui.paidP1Egp", { p1: formatNumberAr(paid) })}</span>}
                               </div>
                             )}
                           </div>
@@ -1550,8 +1550,8 @@ export default function PurchasesPage() {
                   const due = Math.max(0, viewingTotals.netTotal - paid);
                   return (
                     <p className={`text-sm font-semibold ${due <= 0 ? "text-emerald-700" : "text-amber-700"}`}>
-                      {due <= 0 ? t("ui.paidInFull_2") : t("ui.creditP1EgpRemaining", { p1: due.toLocaleString("en-US") })}
-                      {paid > 0 && due > 0 ? t("ui.paidP1Egp_2", { p1: paid.toLocaleString("en-US") }) : ""}
+                      {due <= 0 ? t("ui.paidInFull_2") : t("ui.creditP1EgpRemaining", { p1: formatNumberAr(due) })}
+                      {paid > 0 && due > 0 ? t("ui.paidP1Egp_2", { p1: formatNumberAr(paid) }) : ""}
                     </p>
                   );
                 })()}
@@ -1559,10 +1559,10 @@ export default function PurchasesPage() {
             </div>
             {((viewingOrder.discountAmount ?? 0) > 0 || (viewingOrder.shippingCost ?? 0) > 0) && (
               <div className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-4">
-                <div><span className="block text-xs text-gray-500">{t("ui.discount")}</span><b className="text-amber-700">{t("ui.p1Egp_2", { p1: viewingTotals.discountAmount.toLocaleString("en-US") })}</b></div>
-                <div><span className="block text-xs text-gray-500">{t("ui.invoiceNetToTheSupplier")}</span><b>{t("ui.p1Egp_2", { p1: viewingTotals.netTotal.toLocaleString("en-US") })}</b></div>
-                <div><span className="block text-xs text-gray-500">{t("ui.transportCostsFromTheTreasury")}</span><b>{t("ui.p1Egp_2", { p1: viewingTotals.shippingCost.toLocaleString("en-US") })}</b></div>
-                <div><span className="block text-xs text-gray-500">{t("ui.totalCost")}</span><b className="text-indigo-700">{t("ui.p1Egp_2", { p1: viewingTotals.totalCost.toLocaleString("en-US") })}</b></div>
+                <div><span className="block text-xs text-gray-500">{t("ui.discount")}</span><b className="text-amber-700">{t("ui.p1Egp_2", { p1: formatNumberAr(viewingTotals.discountAmount) })}</b></div>
+                <div><span className="block text-xs text-gray-500">{t("ui.invoiceNetToTheSupplier")}</span><b>{t("ui.p1Egp_2", { p1: formatNumberAr(viewingTotals.netTotal) })}</b></div>
+                <div><span className="block text-xs text-gray-500">{t("ui.transportCostsFromTheTreasury")}</span><b>{t("ui.p1Egp_2", { p1: formatNumberAr(viewingTotals.shippingCost) })}</b></div>
+                <div><span className="block text-xs text-gray-500">{t("ui.totalCost")}</span><b className="text-indigo-700">{t("ui.p1Egp_2", { p1: formatNumberAr(viewingTotals.totalCost) })}</b></div>
               </div>
             )}
             <div className="overflow-x-auto rounded-lg border border-gray-200">
@@ -1588,7 +1588,7 @@ export default function PurchasesPage() {
                 <tfoot className="bg-slate-50">
                   <tr>
                     <td colSpan={3} className="px-3 py-2 text-end text-sm font-medium text-slate-700">{t("purchases.total")}</td>
-                    <td className="px-3 py-2 text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: viewingTotals.netTotal.toLocaleString("en-US") })}</td>
+                    <td className="px-3 py-2 text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(viewingTotals.netTotal) })}</td>
                   </tr>
                   {(() => {
                     const pm = viewingOrder.paymentMethod || "CREDIT";
@@ -1598,12 +1598,12 @@ export default function PurchasesPage() {
                       <>
                         <tr>
                           <td colSpan={3} className="px-3 py-1.5 text-end text-xs font-medium text-emerald-700">{t("ui.theAmountPaidToThe")}</td>
-                          <td className="px-3 py-1.5 text-xs font-bold text-emerald-800">{t("ui.p1Egp_2", { p1: paid.toLocaleString("en-US") })}</td>
+                          <td className="px-3 py-1.5 text-xs font-bold text-emerald-800">{t("ui.p1Egp_2", { p1: formatNumberAr(paid) })}</td>
                         </tr>
                         <tr>
                           <td colSpan={3} className="px-3 py-1.5 text-end text-xs font-medium text-purple-700">{t("ui.remainingToTheSupplierCredit")}</td>
                           <td className={`px-3 py-1.5 text-xs font-bold ${due > 0 ? "text-purple-950 font-extrabold" : "text-emerald-700"}`}>
-                            {due > 0 ? t("ui.p1Egp", { p1: due.toLocaleString("en-US") }) : t("ui.p1EgpNet", { p1: formatNumberAr(0) })}
+                            {due > 0 ? t("ui.p1Egp", { p1: formatNumberAr(due) }) : t("ui.p1EgpNet", { p1: formatNumberAr(0) })}
                           </td>
                         </tr>
                       </>
@@ -1772,16 +1772,16 @@ export default function PurchasesPage() {
                 <label className="block text-sm font-medium text-slate-700">{t("ui.amountPaidByTheCustomer", { p1: interForm.paymentMethod !== "CASH" ? t("ui.theCreditDownPayment") : "" })}</label>
                 {interForm.paymentMethod === "CASH" ? (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">
-                    {t("ui.p1EgpPaidFullyIn", { p1: livePurchaseIcTotals.customerTotal.toLocaleString("en-US") })}
+                    {t("ui.p1EgpPaidFullyIn", { p1: formatNumberAr(livePurchaseIcTotals.customerTotal) })}
                   </div>
                 ) : (
                   <input type="number" min="0" step="0.01" placeholder={t("ui.0FullyOnCredit")} value={interForm.paidAmount} onChange={(e) => setInterForm({ ...interForm, paidAmount: e.target.value })} className={inputClass} />
                 )}
                 {interForm.paymentMethod !== "CASH" && (
                   <div className="flex justify-between text-xs text-amber-800 bg-amber-50 rounded-lg p-2 border border-amber-200">
-                    <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.customerTotal.toLocaleString("en-US") })}</b></span>
-                    <span>{t("ui.paid_3")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.custPaid.toLocaleString("en-US") })}</b></span>
-                    <span>{t("ui.remaining")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.custRemaining.toLocaleString("en-US") })}</b></span>
+                    <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseIcTotals.customerTotal) })}</b></span>
+                    <span>{t("ui.paid_3")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseIcTotals.custPaid) })}</b></span>
+                    <span>{t("ui.remaining")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseIcTotals.custRemaining) })}</b></span>
                   </div>
                 )}
               </div>
@@ -1796,16 +1796,16 @@ export default function PurchasesPage() {
                 <label className="block text-sm font-medium text-slate-700">{t("ui.paidInTheInternalSale", { p1: interForm.internalPaymentMethod !== "CASH" ? t("ui.theCreditDownPayment") : "" })}</label>
                 {interForm.internalPaymentMethod === "CASH" ? (
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800">
-                    {t("ui.p1EgpPaidFullyIn", { p1: livePurchaseIcTotals.internalTotal.toLocaleString("en-US") })}
+                    {t("ui.p1EgpPaidFullyIn", { p1: formatNumberAr(livePurchaseIcTotals.internalTotal) })}
                   </div>
                 ) : (
                   <input type="number" min="0" step="0.01" placeholder={t("ui.0FullyOnCredit")} value={interForm.internalPaidAmount} onChange={(e) => setInterForm({ ...interForm, internalPaidAmount: e.target.value })} className={inputClass} />
                 )}
                 {interForm.internalPaymentMethod !== "CASH" && (
                   <div className="flex justify-between text-xs text-purple-800 bg-purple-50 rounded-lg p-2 border border-purple-200">
-                    <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.internalTotal.toLocaleString("en-US") })}</b></span>
-                    <span>{t("ui.paid_4")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.intPaid.toLocaleString("en-US") })}</b></span>
-                    <span>{t("ui.remaining")} <b>{t("ui.p1Egp_2", { p1: livePurchaseIcTotals.intRemaining.toLocaleString("en-US") })}</b></span>
+                    <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseIcTotals.internalTotal) })}</b></span>
+                    <span>{t("ui.paid_4")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseIcTotals.intPaid) })}</b></span>
+                    <span>{t("ui.remaining")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(livePurchaseIcTotals.intRemaining) })}</b></span>
                   </div>
                 )}
               </div>

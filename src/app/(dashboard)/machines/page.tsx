@@ -483,12 +483,12 @@ export default function MachinesPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("machines.stats.total"), value: loadError ? "—" : stats.total.toLocaleString("en-US"), icon: <Printer size={18} />, tone: "sky" },
-          { label: t("machines.stats.sold"), value: loadError ? "—" : stats.sold.toLocaleString("en-US"), icon: <BadgeCheck size={18} />, tone: "green" },
-          { label: t("machines.stats.rented"), value: loadError ? "—" : stats.rented.toLocaleString("en-US"), icon: <BadgeCheck size={18} />, tone: "sky" },
-          { label: t("machines.stats.inWarehouse"), value: loadError ? "—" : stats.inWarehouse.toLocaleString("en-US"), icon: <Boxes size={18} />, tone: "slate" },
-          { label: t("machines.stats.underMaintenance"), value: loadError ? "—" : stats.underMaintenance.toLocaleString("en-US"), icon: <Hammer size={18} />, tone: "amber" },
-          { label: t("machines.stats.scrapped"), value: loadError ? "—" : stats.scrapped.toLocaleString("en-US"), icon: <Hammer size={18} />, tone: "rose" },
+          { label: t("machines.stats.total"), value: loadError ? "—" : formatNumberAr(stats.total), icon: <Printer size={18} />, tone: "sky" },
+          { label: t("machines.stats.sold"), value: loadError ? "—" : formatNumberAr(stats.sold), icon: <BadgeCheck size={18} />, tone: "green" },
+          { label: t("machines.stats.rented"), value: loadError ? "—" : formatNumberAr(stats.rented), icon: <BadgeCheck size={18} />, tone: "sky" },
+          { label: t("machines.stats.inWarehouse"), value: loadError ? "—" : formatNumberAr(stats.inWarehouse), icon: <Boxes size={18} />, tone: "slate" },
+          { label: t("machines.stats.underMaintenance"), value: loadError ? "—" : formatNumberAr(stats.underMaintenance), icon: <Hammer size={18} />, tone: "amber" },
+          { label: t("machines.stats.scrapped"), value: loadError ? "—" : formatNumberAr(stats.scrapped), icon: <Hammer size={18} />, tone: "rose" },
         ]}
       />
 

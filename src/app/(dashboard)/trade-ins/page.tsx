@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/i18n/context";
-import { formatNumberByLocale } from "@/lib/format-number";
+import { formatNumberByLocale, formatNumberAr } from "@/lib/format-number";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
@@ -335,11 +335,11 @@ export default function TradeInsPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("tradeIns.total"), value: stats.total.toLocaleString("en-US"), icon: <Package size={18} />, tone: "sky" },
-          { label: t("tradeIns.stockTotal"), value: stats.stockUnits.toLocaleString("en-US"), icon: <Boxes size={18} />, tone: "violet" },
-          { label: t("tradeIns.totalValue"), value: `${stats.totalValue.toLocaleString("en-US")} ${t("tradeIns.currency")}`, icon: <Wallet size={18} />, tone: "emerald" },
-          { label: t("tradeIns.active"), value: stats.active.toLocaleString("en-US"), icon: <CircleCheck size={18} />, tone: "green" },
-          { label: t("tradeIns.classified"), value: stats.classified.toLocaleString("en-US"), icon: <Tag size={18} />, tone: "purple" },
+          { label: t("tradeIns.total"), value: formatNumberAr(stats.total), icon: <Package size={18} />, tone: "sky" },
+          { label: t("tradeIns.stockTotal"), value: formatNumberAr(stats.stockUnits), icon: <Boxes size={18} />, tone: "violet" },
+          { label: t("tradeIns.totalValue"), value: `${formatNumberAr(stats.totalValue)} ${t("tradeIns.currency")}`, icon: <Wallet size={18} />, tone: "emerald" },
+          { label: t("tradeIns.active"), value: formatNumberAr(stats.active), icon: <CircleCheck size={18} />, tone: "green" },
+          { label: t("tradeIns.classified"), value: formatNumberAr(stats.classified), icon: <Tag size={18} />, tone: "purple" },
         ]}
       />
 
@@ -473,7 +473,7 @@ export default function TradeInsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className="whitespace-nowrap font-bold text-amber-600">
-                          {(product.tradeInValue || 0).toLocaleString("en-US")} {t("tradeIns.currency")}
+                          {formatNumberAr((product.tradeInValue || 0))} {t("tradeIns.currency")}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-slate-700">{mainWarehouseOf(product)?.name || "—"}</td>
@@ -551,7 +551,7 @@ export default function TradeInsPage() {
               <div><span className="text-xs font-medium text-slate-500">{t("tradeIns.productName")}</span><p className="mt-1 text-sm font-medium text-slate-900">{showView.name}</p></div>
               <div><span className="text-xs font-medium text-slate-500">{t("tradeIns.machineSerialFull")}</span><p dir="ltr" className="mt-1 text-start font-mono text-sm text-slate-900">{machineLabel(showView) || "—"}</p></div>
               <div><span className="text-xs font-medium text-slate-500">{t("tradeIns.condition")}</span><p className="mt-1 text-sm text-slate-900">{showView.condition ? conditionText[showView.condition] : t("tradeIns.unclassified")}</p></div>
-              <div><span className="text-xs font-medium text-slate-500">{t("tradeIns.tradeInValue")}</span><p className="mt-1 text-lg font-bold text-amber-600">{(showView.tradeInValue || 0).toLocaleString("en-US")} {t("tradeIns.currency")}</p></div>
+              <div><span className="text-xs font-medium text-slate-500">{t("tradeIns.tradeInValue")}</span><p className="mt-1 text-lg font-bold text-amber-600">{formatNumberAr((showView.tradeInValue || 0))} {t("tradeIns.currency")}</p></div>
               <div><span className="text-xs font-medium text-slate-500">{t("common.type")}</span><p className="mt-1 text-sm text-slate-900">{typeLabel(t, showView.productType)}</p></div>
               <div><span className="text-xs font-medium text-slate-500">{t("tradeIns.holdingCompany")}</span><p className="mt-1 text-sm text-slate-900">{showView.company?.nameAr || showView.company?.name || "—"}</p></div>
               <div><span className="text-xs font-medium text-slate-500">{t("tradeIns.warehouse")}</span><p className="mt-1 text-sm text-slate-900">{mainWarehouseOf(showView)?.name || "—"}</p></div>

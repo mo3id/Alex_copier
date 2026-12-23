@@ -1,6 +1,7 @@
 "use client";
 
 import { printHtmlDocument } from "@/lib/print-document";
+import { formatNumberAr } from "@/lib/format-number";
 import type { PrintCompany } from "@/lib/print-layout";
 import { useState } from "react";
 import {
@@ -155,7 +156,7 @@ export default function InvestorStatementModal({
   const handleDeleteProfit = async (entry: InvestorStatementEntry) => {
     const confirmed = await confirmAction({
       title: t("ui.deleteTheProfitAccrual"),
-      message: t("ui.areYouSureYouWant_14", { p1: entry.label, p2: entry.credit.toLocaleString("en-US").replace(/\u061C/g, "") }),
+      message: t("ui.areYouSureYouWant_14", { p1: entry.label, p2: formatNumberAr(entry.credit).replace(/\u061C/g, "") }),
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;
@@ -198,7 +199,7 @@ export default function InvestorStatementModal({
             <ArrowUpRight size={14} className="text-blue-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-blue-900">
-            {t("ui.p1Egp_2", { p1: statement.totalProfits.toLocaleString("en-US").replace(/\u061C/g, "") })}
+            {t("ui.p1Egp_2", { p1: formatNumberAr(statement.totalProfits).replace(/\u061C/g, "") })}
           </span>
           <span className="text-[11px] text-blue-600 font-medium">
             {t("ui.p1ProfitItemsDue", { p1: statement.profitsCount })}
@@ -211,7 +212,7 @@ export default function InvestorStatementModal({
             <ArrowDownLeft size={14} className="text-emerald-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-emerald-900">
-            {t("ui.p1Egp_2", { p1: statement.totalPaid.toLocaleString("en-US").replace(/\u061C/g, "") })}
+            {t("ui.p1Egp_2", { p1: formatNumberAr(statement.totalPaid).replace(/\u061C/g, "") })}
           </span>
           <span className="text-[11px] text-emerald-600 font-medium">
             {t("ui.p1PaymentsFromTheTreasury", { p1: statement.paymentsCount })}
@@ -224,7 +225,7 @@ export default function InvestorStatementModal({
             <Receipt size={14} className="text-amber-600" />
           </div>
           <span className="mt-1 block text-lg font-black text-amber-900">
-            {t("ui.p1Egp_2", { p1: Math.abs(statement.balance).toLocaleString("en-US").replace(/\u061C/g, "") })}
+            {t("ui.p1Egp_2", { p1: formatNumberAr(Math.abs(statement.balance)).replace(/\u061C/g, "") })}
           </span>
           <span className="text-[11px] text-amber-700 font-medium">
             {statement.balance > 0 ? t("ui.remainingToTheInvestor") : statement.balance < 0 ? t("ui.aDownPaymentOnAccount") : t("ui.balancedAccount")}
@@ -238,7 +239,7 @@ export default function InvestorStatementModal({
           </div>
           <span className="mt-1 block text-base font-bold text-slate-800">
             {statement.lastPaymentAmount
-              ? t("ui.p1Egp", { p1: statement.lastPaymentAmount.toLocaleString("en-US").replace(/\u061C/g, "") })
+              ? t("ui.p1Egp", { p1: formatNumberAr(statement.lastPaymentAmount).replace(/\u061C/g, "") })
               : t("ui.none")}
           </span>
           <span className="text-[11px] text-slate-500 font-mono">
@@ -255,48 +256,48 @@ export default function InvestorStatementModal({
           </span>
         )}
         <span>
-          {t("ui.capital")} <b className="text-slate-900">{t("ui.p1Egp_2", { p1: statement.investedAmount.toLocaleString("en-US").replace(/\u061C/g, "") })}</b>
+          {t("ui.capital")} <b className="text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(statement.investedAmount).replace(/\u061C/g, "") })}</b>
         </span>
         <span>
-          {t("ui.monthlyProfit_2")} <b className="text-emerald-700">{t("ui.p1Egp_2", { p1: statement.monthlyProfit.toLocaleString("en-US").replace(/\u061C/g, "") })}</b>
+          {t("ui.monthlyProfit_2")} <b className="text-emerald-700">{t("ui.p1Egp_2", { p1: formatNumberAr(statement.monthlyProfit).replace(/\u061C/g, "") })}</b>
         </span>
         {statement.month.entitlement > 0 && (
           <>
             <span>
               {t("ui.monthEntitlement")}{" "}
               <b className="text-emerald-700">
-                {t("ui.p1Egp_2", { p1: statement.month.entitlement.toLocaleString("en-US").replace(/\u061C/g, "") })}
+                {t("ui.p1Egp_2", { p1: formatNumberAr(statement.month.entitlement).replace(/\u061C/g, "") })}
               </b>
             </span>
             <span>
               {t("ui.monthCarriedOver")}{" "}
               <b className="text-amber-700">
-                {t("ui.p1Egp_2", { p1: statement.month.carriedOver.toLocaleString("en-US").replace(/\u061C/g, "") })}
+                {t("ui.p1Egp_2", { p1: formatNumberAr(statement.month.carriedOver).replace(/\u061C/g, "") })}
               </b>
             </span>
             <span>
               {t("ui.monthTotalDue")}{" "}
               <b className="text-sky-800">
-                {t("ui.p1Egp_2", { p1: statement.month.totalDue.toLocaleString("en-US").replace(/\u061C/g, "") })}
+                {t("ui.p1Egp_2", { p1: formatNumberAr(statement.month.totalDue).replace(/\u061C/g, "") })}
               </b>
             </span>
             <span>
               {t("ui.monthPaid")}{" "}
               <b className="text-slate-900">
-                {t("ui.p1Egp_2", { p1: statement.month.paid.toLocaleString("en-US").replace(/\u061C/g, "") })}
+                {t("ui.p1Egp_2", { p1: formatNumberAr(statement.month.paid).replace(/\u061C/g, "") })}
               </b>
             </span>
             <span>
               {t("ui.monthRemaining")}{" "}
               <b className={statement.month.remaining >= 0 ? "text-emerald-700" : "text-rose-700"}>
-                {t("ui.p1Egp_2", { p1: statement.month.remaining.toLocaleString("en-US").replace(/\u061C/g, "") })}
+                {t("ui.p1Egp_2", { p1: formatNumberAr(statement.month.remaining).replace(/\u061C/g, "") })}
               </b>
             </span>
           </>
         )}
         {statement.totalCapitalDeposited > 0 && (
           <span>
-            {t("ui.treasuryDeposits")} <b className="text-purple-700">{t("ui.p1Egp_2", { p1: statement.totalCapitalDeposited.toLocaleString("en-US").replace(/\u061C/g, "") })}</b>
+            {t("ui.treasuryDeposits")} <b className="text-purple-700">{t("ui.p1Egp_2", { p1: formatNumberAr(statement.totalCapitalDeposited).replace(/\u061C/g, "") })}</b>
           </span>
         )}
       </div>
@@ -463,13 +464,13 @@ export default function InvestorStatementModal({
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-emerald-700">
-                    {e.debit > 0 ? t("ui.p1Egp", { p1: e.debit.toLocaleString("en-US").replace(/\u061C/g, "") }) : "—"}
+                    {e.debit > 0 ? t("ui.p1Egp", { p1: formatNumberAr(e.debit).replace(/\u061C/g, "") }) : "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-bold text-blue-700">
-                    {e.credit > 0 ? t("ui.p1Egp", { p1: e.credit.toLocaleString("en-US").replace(/\u061C/g, "") }) : "—"}
+                    {e.credit > 0 ? t("ui.p1Egp", { p1: formatNumberAr(e.credit).replace(/\u061C/g, "") }) : "—"}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-end font-black text-amber-800">
-                    {t("ui.p1Egp_2", { p1: e.runningBalance.toLocaleString("en-US").replace(/\u061C/g, "") })}
+                    {t("ui.p1Egp_2", { p1: formatNumberAr(e.runningBalance).replace(/\u061C/g, "") })}
                   </td>
                   {showActions && (
                     <td className="whitespace-nowrap px-2 py-2.5 text-center">
@@ -516,13 +517,13 @@ export default function InvestorStatementModal({
                   {t("ui.grandTotalP1Movements", { p1: statement.entries.length })}
                 </td>
                 <td className="px-3 py-2.5 text-end text-emerald-800">
-                  {t("ui.p1Egp_2", { p1: statement.totalPaid.toLocaleString("en-US").replace(/\u061C/g, "") })}
+                  {t("ui.p1Egp_2", { p1: formatNumberAr(statement.totalPaid).replace(/\u061C/g, "") })}
                 </td>
                 <td className="px-3 py-2.5 text-end text-blue-800">
-                  {t("ui.p1Egp_2", { p1: statement.totalProfits.toLocaleString("en-US").replace(/\u061C/g, "") })}
+                  {t("ui.p1Egp_2", { p1: formatNumberAr(statement.totalProfits).replace(/\u061C/g, "") })}
                 </td>
                 <td className="px-3 py-2.5 text-end font-black text-amber-900">
-                  {t("ui.p1Egp_2", { p1: Math.abs(statement.balance).toLocaleString("en-US").replace(/\u061C/g, "") })}{statement.balance < 0 ? t("ui.downPayment_2") : ""}
+                  {t("ui.p1Egp_2", { p1: formatNumberAr(Math.abs(statement.balance)).replace(/\u061C/g, "") })}{statement.balance < 0 ? t("ui.downPayment_2") : ""}
                 </td>
                 {showActions && <td className="px-2 py-2.5" />}
               </tr>

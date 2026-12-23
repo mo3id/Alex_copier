@@ -1,4 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { formatNumberAr } from "@/lib/format-number";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -19,7 +20,7 @@ import { canViewCompanyReport } from "@/lib/company-scope";
 function stockReversalRefusal(error: PurchaseStockReversalError) {
   const product = error.productName ? `الصنف «${error.productName}»` : "أحد الأصناف";
   const warehouse = error.warehouseName ? ` في مستودع «${error.warehouseName}»` : " في مستودع الاستلام";
-  const format = (value: number) => value.toLocaleString("en-US");
+  const format = (value: number) => formatNumberAr(value);
   return NextResponse.json({
     code: "INSUFFICIENT_STOCK",
     error: `لم يتم عكس استلام أمر الشراء. المتاح من ${product}${warehouse} ${format(error.available)}، والمطلوب للعكس ${format(error.requested)}. راجع حركات الصنف في مستودع الاستلام مع مسؤول المخزون قبل إعادة المحاولة.`,

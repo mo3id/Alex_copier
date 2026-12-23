@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { formatNumberAr } from "@/lib/format-number";
 import { useI18n } from "@/i18n/context";
 import { buildTemplateCsv, downloadFile } from "@/lib/csv";
 import { getColumns, type EntityKey, type ImportError } from "@/lib/import-schemas";
@@ -273,13 +274,13 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                 }`}
               >
                 {locale === "ar"
-                  ? `${result.total ?? 0} صف · منهم ${result.withOpeningBalance ?? 0} برصيد افتتاحي · إجمالي ${(result.openingTotal ?? 0).toLocaleString("en-US")} ج.م.`
-                  : `${result.total ?? 0} rows · ${result.withOpeningBalance ?? 0} with an opening balance · total ${(result.openingTotal ?? 0).toLocaleString("en-US")} EGP.`}
+                  ? `${result.total ?? 0} صف · منهم ${result.withOpeningBalance ?? 0} برصيد افتتاحي · إجمالي ${formatNumberAr((result.openingTotal ?? 0))} ج.م.`
+                  : `${result.total ?? 0} rows · ${result.withOpeningBalance ?? 0} with an opening balance · total ${formatNumberAr((result.openingTotal ?? 0))} EGP.`}
                 {(result.conflictOpeningTotal ?? 0) !== 0 && (
                   <span className="block mt-1 text-xs">
                     {locale === "ar"
-                      ? `منهم ${(result.conflictOpeningTotal ?? 0).toLocaleString("en-US")} ج.م. على عملاء موجودين بالفعل — بتتحدد بالقرار اللي تحت (تحديث/تجاهل)، ومش هتتسجل غير بعد ما تختار.`
-                      : `${(result.conflictOpeningTotal ?? 0).toLocaleString("en-US")} EGP of it belongs to customers that already exist: it lands only after you choose update or skip below.`}
+                      ? `منهم ${formatNumberAr((result.conflictOpeningTotal ?? 0))} ج.م. على عملاء موجودين بالفعل — بتتحدد بالقرار اللي تحت (تحديث/تجاهل)، ومش هتتسجل غير بعد ما تختار.`
+                      : `${formatNumberAr((result.conflictOpeningTotal ?? 0))} EGP of it belongs to customers that already exist: it lands only after you choose update or skip below.`}
                   </span>
                 )}
                 {(result.withOpeningBalance ?? 0) === 0 && (
@@ -332,7 +333,7 @@ export default function ImportDialog({ open, onClose, entity, title, onImported 
                             ? (locale === "ar" ? "نفس رقم التليفون" : "Same phone")
                             : (locale === "ar" ? "نفس الاسم" : "Same name")}
                         </td>
-                        <td className="px-1 py-1">{conflict.existingBalance.toLocaleString("en-US")}</td>
+                        <td className="px-1 py-1">{formatNumberAr(conflict.existingBalance)}</td>
                         <td className="px-1 py-1">
                           <label className="me-2 inline-flex items-center gap-1">
                             <input

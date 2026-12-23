@@ -388,32 +388,32 @@ export default function CompaniesPage() {
         stats={[
           {
             label: t("companies.statsCount"),
-            value: filtered.length.toLocaleString("en-US"),
-            sub: `${t("pagination.of")} ${companies.length.toLocaleString("en-US")}`,
+            value: formatNumberAr(filtered.length),
+            sub: `${t("pagination.of")} ${formatNumberAr(companies.length)}`,
             icon: <Building2 size={18} />,
             tone: "sky",
           },
           {
             label: t("companies.revenue"),
-            value: t("ui.p1Egp", { p1: totalSales.toLocaleString("en-US") }),
+            value: t("ui.p1Egp", { p1: formatNumberAr(totalSales) }),
             icon: <TrendingUp size={18} />,
             tone: "green",
           },
           {
             label: t("ui.costOfGoodsSold"),
-            value: t("ui.p1Egp", { p1: totalCogs.toLocaleString("en-US") }),
+            value: t("ui.p1Egp", { p1: formatNumberAr(totalCogs) }),
             icon: <TrendingDown size={18} />,
             tone: "amber",
           },
           {
             label: t("ui.operatingExpenses"),
-            value: t("ui.p1Egp", { p1: totalExpenses.toLocaleString("en-US") }),
+            value: t("ui.p1Egp", { p1: formatNumberAr(totalExpenses) }),
             icon: <TrendingDown size={18} />,
             tone: "red",
           },
           {
             label: t("companies.netProfit"),
-            value: t("ui.p1Egp", { p1: totalNetProfit.toLocaleString("en-US") }),
+            value: t("ui.p1Egp", { p1: formatNumberAr(totalNetProfit) }),
             icon: <Wallet size={18} />,
             tone: totalNetProfit >= 0 ? "emerald" : "rose",
           },
@@ -694,21 +694,21 @@ export default function CompaniesPage() {
                   <div className="space-y-2 border-b border-slate-100 pb-3">
                     <div className="flex flex-col gap-0.5 text-sm">
                       <span className="min-w-0 leading-tight text-gray-500">{t("companies.totalRevenue")}</span>
-                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-green-600">+{company.totalSales.toLocaleString("en-US")}</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-green-600">+{formatNumberAr(company.totalSales)}</span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-sm">
                       <span className="min-w-0 leading-tight text-gray-500">{t("ui.costOfGoodsSold")}</span>
-                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{(company.costOfGoodsSold ?? 0).toLocaleString("en-US")}</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{formatNumberAr((company.costOfGoodsSold ?? 0))}</span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-sm">
                       <span className="min-w-0 leading-tight text-gray-500">{t("ui.operatingExpenses")}</span>
-                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{(company.totalExpenses || 0).toLocaleString("en-US")}</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{formatNumberAr((company.totalExpenses || 0))}</span>
                     </div>
                     {returnsNet !== 0 && (
                       <div className="flex items-center justify-between text-sm">
                         <span className="min-w-0 pe-2 leading-tight text-gray-500">{t("companies.netReturns")}</span>
                         <span className={`whitespace-nowrap text-base font-bold tabular-nums ${returnsNet >= 0 ? "text-green-600" : "text-red-600"}`}>
-                          {returnsNet > 0 ? "+" : "−"}{Math.abs(returnsNet).toLocaleString("en-US")}
+                          {returnsNet > 0 ? "+" : "−"}{formatNumberAr(Math.abs(returnsNet))}
                         </span>
                       </div>
                     )}
@@ -718,7 +718,7 @@ export default function CompaniesPage() {
                       {t("companies.netProfit")}
                     </span>
                     <span className={`shrink-0 whitespace-nowrap text-xl font-bold tabular-nums ${company.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-                      {t("ui.p1Egp_2", { p1: company.netProfit.toLocaleString("en-US") })}
+                      {t("ui.p1Egp_2", { p1: formatNumberAr(company.netProfit) })}
                     </span>
                   </div>
                 </div>

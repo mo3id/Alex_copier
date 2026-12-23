@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatNumberAr } from "@/lib/format-number";
 import { Save, Wallet, AlertCircle, Trash2, Link2 } from "lucide-react";
 import FormModal from "@/components/FormModal";
 import SubmitButton from "@/components/SubmitButton";
@@ -212,7 +213,7 @@ export default function RecordSupplierPaymentModal({
       toastSuccess(
         payment
           ? t("payments.updated")
-          : t("ui.aPaymentOfP1Egp", { p1: numAmount.toLocaleString("en-US"), p2: supplier.name }),
+          : t("ui.aPaymentOfP1Egp", { p1: formatNumberAr(numAmount), p2: supplier.name }),
       );
       notifyDataChanged(["suppliers", "purchases", "payments"]);
       onSuccess();
@@ -287,21 +288,21 @@ export default function RecordSupplierPaymentModal({
             <div className="rounded-lg bg-white p-2 border border-amber-100">
               <span className="block text-[11px] text-gray-500">{t("ui.theCurrentBalanceDue")}</span>
               <span className="text-sm font-black text-amber-900">
-                {t("ui.p1Egp_2", { p1: currentBalance.toLocaleString("en-US") })}
+                {t("ui.p1Egp_2", { p1: formatNumberAr(currentBalance) })}
               </span>
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100">
               <span className="block text-[11px] text-gray-500">{t("ui.theAmountEnteredForThe")}</span>
               <span className="text-sm font-bold text-emerald-700">
-                {numAmount > 0 ? t("ui.p1Egp", { p1: numAmount.toLocaleString("en-US") }) : "—"}
+                {numAmount > 0 ? t("ui.p1Egp", { p1: formatNumberAr(numAmount) }) : "—"}
               </span>
             </div>
 
             <div className="rounded-lg bg-white p-2 border border-amber-100 col-span-2 sm:col-span-1">
               <span className="block text-[11px] text-gray-500">{t("ui.remainingAfterThePayment_2")}</span>
               <span className={`text-sm font-black ${newBalance <= 0 ? "text-emerald-700" : "text-amber-900"}`}>
-                {t("ui.p1Egp_2", { p1: newBalance.toLocaleString("en-US") })}
+                {t("ui.p1Egp_2", { p1: formatNumberAr(newBalance) })}
               </span>
             </div>
           </div>
@@ -309,7 +310,7 @@ export default function RecordSupplierPaymentModal({
           {newBalance < 0 && (
             <div className="space-y-2 pt-1">
               <p className="text-[11px] text-emerald-700 font-medium">
-                {t("ui.noteTheAmountIsMore_2", { p1: Math.abs(newBalance).toLocaleString("en-US") })}
+                {t("ui.noteTheAmountIsMore_2", { p1: formatNumberAr(Math.abs(newBalance)) })}
               </p>
               <label className="flex items-center gap-2 rounded-lg border border-amber-300 bg-white p-2 text-xs font-semibold text-amber-900 cursor-pointer">
                 <input

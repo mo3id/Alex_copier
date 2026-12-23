@@ -1,4 +1,5 @@
 import { parseMinStock } from "@/lib/stock-level";
+import { formatNumberAr } from "@/lib/format-number";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -219,7 +220,7 @@ async function PUT__raw(
           }
           if (body.confirmStockAdjustment !== true) {
             throw new StockAdjustmentError(
-              `تعديل الكمية من ${currentQuantity} لـ ${quantityValue} معناه تسوية مخزون بقيمة ${value.toLocaleString("en-US")} ج.م. `
+              `تعديل الكمية من ${currentQuantity} لـ ${quantityValue} معناه تسوية مخزون بقيمة ${formatNumberAr(value)} ج.م. `
               + `(${delta > 0 ? "زيادة" : "نقص"} ${Math.abs(delta)} × ${unitCost}). `
               + `هتترحّل على حساب المخزون مقابل حساب تكلفة المبيعات كفرق جرد. لازم تأكيد قبل الحفظ.`,
               "STOCK_ADJUSTMENT_CONFIRMATION_REQUIRED",

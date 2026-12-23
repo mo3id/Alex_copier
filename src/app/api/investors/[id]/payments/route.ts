@@ -1,4 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { formatNumberAr } from "@/lib/format-number";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -214,7 +215,7 @@ async function POST__raw(
     if (overage > 0.005 && body.confirmAdvance !== true) {
       return NextResponse.json(
         {
-          error: `المبلغ (${paymentAmount.toLocaleString("en-US")} ج.م) أكبر من المستحق للمستثمر (${dueBalance.toLocaleString("en-US")} ج.م). الفرق ${overage.toLocaleString("en-US")} ج.م هيتحسب دفعة مقدمة — أكّد المتابعة كدفعة مقدمة.`,
+          error: `المبلغ (${formatNumberAr(paymentAmount)} ج.م) أكبر من المستحق للمستثمر (${formatNumberAr(dueBalance)} ج.م). الفرق ${formatNumberAr(overage)} ج.م هيتحسب دفعة مقدمة — أكّد المتابعة كدفعة مقدمة.`,
           code: "ADVANCE_CONFIRMATION_REQUIRED",
           dueBalance,
           overage,

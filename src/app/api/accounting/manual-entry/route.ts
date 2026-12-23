@@ -1,4 +1,5 @@
 import { withApiErrors } from "@/lib/api-errors";
+import { formatNumberAr } from "@/lib/format-number";
 import { NextResponse } from "next/server";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
@@ -103,7 +104,7 @@ async function POST__raw(request: Request) {
     if (Math.abs(totalDebit - totalCredit) > 0.005) {
       return NextResponse.json(
         {
-          error: `القيد غير متوازن — مدين ${totalDebit.toLocaleString("en-US")} مقابل دائن ${totalCredit.toLocaleString("en-US")}`,
+          error: `القيد غير متوازن — مدين ${formatNumberAr(totalDebit)} مقابل دائن ${formatNumberAr(totalCredit)}`,
           code: "UNBALANCED",
           totalDebit,
           totalCredit,
@@ -152,7 +153,7 @@ async function POST__raw(request: Request) {
           action: "MANUAL_JOURNAL_ENTRY",
           entityType: "JournalEntry",
           entityId: entryId,
-          notes: `قيد تسوية يدوي بمبلغ ${totalDebit.toLocaleString("en-US")} — ${reason}`,
+          notes: `قيد تسوية يدوي بمبلغ ${formatNumberAr(totalDebit)} — ${reason}`,
         },
       });
 

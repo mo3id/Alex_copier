@@ -525,7 +525,7 @@ export default function SalesPage() {
         const price = getProductTierPrice(product, "newCustomer");
         return {
           value: product.id,
-          label: t("ui.p1P2P3_3", { p1: product.name, p2: kind, p3: price > 0 ? t("ui.p1Egp_6", { p1: price.toLocaleString("en-US") }) : "" }),
+          label: t("ui.p1P2P3_3", { p1: product.name, p2: kind, p3: price > 0 ? t("ui.p1Egp_6", { p1: formatNumberAr(price) }) : "" }),
         };
       });
   }, [products, form.companyId, itemRows]);
@@ -1256,8 +1256,8 @@ export default function SalesPage() {
     const hasCollections = order.paymentMethod !== "CASH" && collected > 0.005;
     const collectionsLine = hasCollections
       ? (dir === "rtl"
-          ? `\nعلى الفاتورة تحصيل ${collected.toLocaleString("en-US")} ج.م. — هنعكس سندات القبض ونرجّع المبلغ من الخزينة في نفس الخطوة.`
-          : `\nIt has ${collected.toLocaleString("en-US")} EGP collected on it; the receipts will be reversed and the cash taken back out of the treasury in the same step.`)
+          ? `\nعلى الفاتورة تحصيل ${formatNumberAr(collected)} ج.م. — هنعكس سندات القبض ونرجّع المبلغ من الخزينة في نفس الخطوة.`
+          : `\nIt has ${formatNumberAr(collected)} EGP collected on it; the receipts will be reversed and the cash taken back out of the treasury in the same step.`)
       : "";
     const deleteMessage = order.isIntercompany
       ? (dir === "rtl"
@@ -1431,10 +1431,10 @@ export default function SalesPage() {
       <StatsCards
         columns={4}
         stats={[
-          { label: t("sales.stats.totalOrders"), value: loading ? "…" : stats.totalOrders.toLocaleString("en-US"), icon: <Receipt size={18} />, tone: "sky" },
-          { label: t("sales.stats.totalValue"), value: loading ? "…" : t("ui.p1Egp", { p1: stats.totalValue.toLocaleString("en-US") }), icon: <Wallet size={18} />, tone: "green" },
-          { label: t("sales.stats.paid"), value: loading ? "…" : stats.paid.toLocaleString("en-US"), icon: <Receipt size={18} />, tone: "blue" },
-          { label: t("sales.stats.unpaid"), value: loading ? "…" : stats.unpaid.toLocaleString("en-US"), icon: <Receipt size={18} />, tone: "amber" },
+          { label: t("sales.stats.totalOrders"), value: loading ? "…" : formatNumberAr(stats.totalOrders), icon: <Receipt size={18} />, tone: "sky" },
+          { label: t("sales.stats.totalValue"), value: loading ? "…" : t("ui.p1Egp", { p1: formatNumberAr(stats.totalValue) }), icon: <Wallet size={18} />, tone: "green" },
+          { label: t("sales.stats.paid"), value: loading ? "…" : formatNumberAr(stats.paid), icon: <Receipt size={18} />, tone: "blue" },
+          { label: t("sales.stats.unpaid"), value: loading ? "…" : formatNumberAr(stats.unpaid), icon: <Receipt size={18} />, tone: "amber" },
         ]}
       />
 
@@ -1479,7 +1479,7 @@ export default function SalesPage() {
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-amber-800">{t("ui.tradeInItemP1", { p1: index + 1 })}</span>
                         <div className="flex items-center gap-3">
-                          <span className="text-xs font-semibold text-slate-700">{t("ui.totalP1Egp", { p1: lineTotal.toLocaleString("en-US") })}</span>
+                          <span className="text-xs font-semibold text-slate-700">{t("ui.totalP1Egp", { p1: formatNumberAr(lineTotal) })}</span>
                           {tradeInRows.length > 1 && (
                             <button type="button" onClick={() => setTradeInRows(tradeInRows.filter((_, i) => i !== index))} className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100" aria-label={t("ui.deleteTheTradeInItem")}>×</button>
                           )}
@@ -1589,7 +1589,7 @@ export default function SalesPage() {
                 const credit = Math.abs(sel.remainingDebt ?? 0);
                 return (
                   <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-xs font-semibold text-green-700 md:col-span-2">
-                    {t("ui.p1P2Egp_4", { p1: t("sales.creditNotice"), p2: credit.toLocaleString("en-US") })}
+                    {t("ui.p1P2Egp_4", { p1: t("sales.creditNotice"), p2: formatNumberAr(credit) })}
                   </div>
                 );
               }
@@ -1688,10 +1688,10 @@ export default function SalesPage() {
 
               {liveSalesTotals.subtotal > 0 && (
                 <div className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm space-y-1">
-                  <div className="flex justify-between text-slate-600"><span>{t("ui.totalBeforeDiscountAndTax")}</span><span>{t("ui.p1Egp_2", { p1: liveSalesTotals.subtotal.toLocaleString("en-US") })}</span></div>
-                  {liveSalesTotals.orderDiscount > 0 && <div className="flex justify-between text-slate-600"><span>{t("ui.discount")}</span><span>{t("ui.p1Egp_7", { p1: liveSalesTotals.orderDiscount.toLocaleString("en-US") })}</span></div>}
-                  {liveSalesTotals.taxAmount > 0 && <div className="flex justify-between text-amber-700"><span>{t("ui.valueAddedTaxP1", { p1: liveSalesTotals.taxRate })}</span><span>{t("ui.p1Egp_8", { p1: (Math.round(liveSalesTotals.taxAmount * 100) / 100).toLocaleString("en-US") })}</span></div>}
-                  <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900"><span>{t("ui.invoiceTotal")}</span><span>{t("ui.p1Egp_2", { p1: liveSalesTotals.total.toLocaleString("en-US") })}</span></div>
+                  <div className="flex justify-between text-slate-600"><span>{t("ui.totalBeforeDiscountAndTax")}</span><span>{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.subtotal) })}</span></div>
+                  {liveSalesTotals.orderDiscount > 0 && <div className="flex justify-between text-slate-600"><span>{t("ui.discount")}</span><span>{t("ui.p1Egp_7", { p1: formatNumberAr(liveSalesTotals.orderDiscount) })}</span></div>}
+                  {liveSalesTotals.taxAmount > 0 && <div className="flex justify-between text-amber-700"><span>{t("ui.valueAddedTaxP1", { p1: liveSalesTotals.taxRate })}</span><span>{t("ui.p1Egp_8", { p1: formatNumberAr((Math.round(liveSalesTotals.taxAmount * 100) / 100)) })}</span></div>}
+                  <div className="flex justify-between border-t border-slate-200 pt-1 font-bold text-slate-900"><span>{t("ui.invoiceTotal")}</span><span>{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.total) })}</span></div>
                 </div>
               )}
 
@@ -1700,7 +1700,7 @@ export default function SalesPage() {
                   <label className="block text-sm font-medium text-slate-700">{t("ui.amountPaid")}</label>
                   <div className="flex items-center justify-between rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
                     <span>{t("ui.paidFullyInCash")}</span>
-                    <span>{t("ui.p1Egp_2", { p1: liveSalesTotals.netPayable.toLocaleString("en-US") })}</span>
+                    <span>{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.netPayable) })}</span>
                   </div>
                 </div>
               ) : (
@@ -1742,7 +1742,7 @@ export default function SalesPage() {
                   />
                   {liveSalesTotals.isOverpaid && (
                     <p className="text-xs font-medium text-red-600">
-                      {t("ui.warningTheAmountPaidP1", { p1: liveSalesTotals.paid.toLocaleString("en-US"), p2: liveSalesTotals.netPayable.toLocaleString("en-US") })}
+                      {t("ui.warningTheAmountPaidP1", { p1: formatNumberAr(liveSalesTotals.paid), p2: formatNumberAr(liveSalesTotals.netPayable) })}
                     </p>
                   )}
                 </div>
@@ -1754,19 +1754,19 @@ export default function SalesPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center sm:text-start">
                   <div className="rounded-lg bg-white/80 p-2.5 border border-amber-200">
                     <span className="text-xs text-slate-500 block">{t("ui.totalInvoiceDue")}</span>
-                    <span className="text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: liveSalesTotals.netPayable.toLocaleString("en-US") })}</span>
+                    <span className="text-sm font-bold text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.netPayable) })}</span>
                   </div>
                   <div className="rounded-lg bg-white/80 p-2.5 border border-amber-200">
                     <span className="text-xs text-slate-500 block">{t("ui.paidUpFrontOfThe")}</span>
-                    <span className="text-sm font-bold text-emerald-700">{t("ui.p1Egp_2", { p1: liveSalesTotals.paid.toLocaleString("en-US") })}</span>
+                    <span className="text-sm font-bold text-emerald-700">{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.paid) })}</span>
                   </div>
                   <div className="rounded-lg bg-amber-100 p-2.5 border border-amber-300">
                     <span className="text-xs text-amber-800 font-medium block">{t("ui.remainingOnCreditADebt")}</span>
-                    <span className="text-base font-extrabold text-amber-950">{t("ui.p1Egp_2", { p1: liveSalesTotals.remaining.toLocaleString("en-US") })}</span>
+                    <span className="text-base font-extrabold text-amber-950">{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.remaining) })}</span>
                   </div>
                 </div>
                 <p className="mt-2 text-xs text-amber-800 leading-relaxed">
-                  {t("ui.theRemainingAmount")}<strong>{t("ui.p1Egp_2", { p1: liveSalesTotals.remaining.toLocaleString("en-US") })}</strong>{t("ui.willBePostedToThe")}
+                  {t("ui.theRemainingAmount")}<strong>{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.remaining) })}</strong>{t("ui.willBePostedToThe")}
                 </p>
               </div>
             )}
@@ -1776,9 +1776,9 @@ export default function SalesPage() {
             <div className="rounded-xl border border-amber-200 bg-gradient-to-l from-amber-50 to-white p-4">
               <h4 className="mb-3 text-sm font-bold text-amber-800">{t("ui.accountSummary_2")}</h4>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between text-slate-600"><span>{t("ui.totalItemsReceived")}</span><span className="font-medium">{t("ui.p1Egp_2", { p1: liveSalesTotals.subtotal.toLocaleString("en-US") })}</span></div>
-                <div className="flex justify-between text-amber-700"><span>{t("ui.valueOfTheTradeIn", { p1: tradeInRows.filter((row) => row.productId || row.name.trim() || Number(row.value) > 0).length })}</span><span className="font-bold">{t("ui.p1Egp_7", { p1: liveSalesTotals.tradeInVal.toLocaleString("en-US") })}</span></div>
-                <div className="border-t border-amber-200 pt-2 flex justify-between text-slate-800 font-semibold"><span>{t("ui.netDueAfterTheTrade")}</span><span>{t("ui.p1Egp_2", { p1: liveSalesTotals.netPayable.toLocaleString("en-US") })}</span></div>
+                <div className="flex justify-between text-slate-600"><span>{t("ui.totalItemsReceived")}</span><span className="font-medium">{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.subtotal) })}</span></div>
+                <div className="flex justify-between text-amber-700"><span>{t("ui.valueOfTheTradeIn", { p1: tradeInRows.filter((row) => row.productId || row.name.trim() || Number(row.value) > 0).length })}</span><span className="font-bold">{t("ui.p1Egp_7", { p1: formatNumberAr(liveSalesTotals.tradeInVal) })}</span></div>
+                <div className="border-t border-amber-200 pt-2 flex justify-between text-slate-800 font-semibold"><span>{t("ui.netDueAfterTheTrade")}</span><span>{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.netPayable) })}</span></div>
               </div>
             </div>
           )}
@@ -2061,16 +2061,16 @@ export default function SalesPage() {
               <label className="block text-sm font-medium text-slate-700">{t("ui.amountPaidByTheCustomer", { p1: interForm.paymentMethod !== "CASH" ? t("ui.theCreditDownPayment") : "" })}</label>
               {interForm.paymentMethod === "CASH" ? (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
-                  {t("ui.p1EgpPaidFullyIn", { p1: liveInterTotals.customerTotal.toLocaleString("en-US") })}
+                  {t("ui.p1EgpPaidFullyIn", { p1: formatNumberAr(liveInterTotals.customerTotal) })}
                 </div>
               ) : (
                 <input type="number" min="0" step="0.01" placeholder={t("ui.0FullyOnCredit")} value={interForm.paidAmount} onChange={(e) => setInterForm({ ...interForm, paidAmount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               )}
               {interForm.paymentMethod !== "CASH" && (
                 <div className="flex justify-between text-xs text-amber-800 bg-amber-50 rounded-lg p-2 border border-amber-200">
-                  <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: liveInterTotals.customerTotal.toLocaleString("en-US") })}</b></span>
-                  <span>{t("ui.paid_3")} <b>{t("ui.p1Egp_2", { p1: liveInterTotals.custPaid.toLocaleString("en-US") })}</b></span>
-                  <span>{t("ui.remainingOnCredit")} <b className="text-amber-950 font-bold">{t("ui.p1Egp_2", { p1: liveInterTotals.custRemaining.toLocaleString("en-US") })}</b></span>
+                  <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(liveInterTotals.customerTotal) })}</b></span>
+                  <span>{t("ui.paid_3")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(liveInterTotals.custPaid) })}</b></span>
+                  <span>{t("ui.remainingOnCredit")} <b className="text-amber-950 font-bold">{t("ui.p1Egp_2", { p1: formatNumberAr(liveInterTotals.custRemaining) })}</b></span>
                 </div>
               )}
             </div>
@@ -2085,16 +2085,16 @@ export default function SalesPage() {
               <label className="block text-sm font-medium text-slate-700">{t("ui.paidInTheInternalSale", { p1: interForm.internalPaymentMethod !== "CASH" ? t("ui.theCreditDownPayment") : "" })}</label>
               {interForm.internalPaymentMethod === "CASH" ? (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-bold text-emerald-800">
-                  {t("ui.p1EgpPaidFullyIn", { p1: liveInterTotals.internalTotal.toLocaleString("en-US") })}
+                  {t("ui.p1EgpPaidFullyIn", { p1: formatNumberAr(liveInterTotals.internalTotal) })}
                 </div>
               ) : (
                 <input type="number" min="0" step="0.01" placeholder={t("ui.0FullyOnCredit")} value={interForm.internalPaidAmount} onChange={(e) => setInterForm({ ...interForm, internalPaidAmount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
               )}
               {interForm.internalPaymentMethod !== "CASH" && (
                 <div className="flex justify-between text-xs text-indigo-800 bg-indigo-50 rounded-lg p-2 border border-indigo-200">
-                  <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: liveInterTotals.internalTotal.toLocaleString("en-US") })}</b></span>
-                  <span>{t("ui.paid_4")} <b>{t("ui.p1Egp_2", { p1: liveInterTotals.intPaid.toLocaleString("en-US") })}</b></span>
-                  <span>{t("ui.remainingOnCredit")} <b className="text-indigo-950 font-bold">{t("ui.p1Egp_2", { p1: liveInterTotals.intRemaining.toLocaleString("en-US") })}</b></span>
+                  <span>{t("ui.total_2")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(liveInterTotals.internalTotal) })}</b></span>
+                  <span>{t("ui.paid_4")} <b>{t("ui.p1Egp_2", { p1: formatNumberAr(liveInterTotals.intPaid) })}</b></span>
+                  <span>{t("ui.remainingOnCredit")} <b className="text-indigo-950 font-bold">{t("ui.p1Egp_2", { p1: formatNumberAr(liveInterTotals.intRemaining) })}</b></span>
                 </div>
               )}
             </div>
@@ -2276,29 +2276,29 @@ export default function SalesPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                       <div className="bg-white p-2 rounded-lg border border-slate-200">
                         <span className="text-slate-500 block">{t("ui.total")}</span>
-                        <span className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: total.toLocaleString("en-US") })}</span>
+                        <span className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(total) })}</span>
                       </div>
                       {tradeIn > 0 && (
                         <div className="bg-white p-2 rounded-lg border border-amber-200 text-amber-700">
                           <span className="block">{t("ui.tradeInDiscount")}</span>
-                          <span className="font-bold">{t("ui.p1Egp_4", { p1: tradeIn.toLocaleString("en-US") })}</span>
+                          <span className="font-bold">{t("ui.p1Egp_4", { p1: formatNumberAr(tradeIn) })}</span>
                         </div>
                       )}
                       <div className="bg-white p-2 rounded-lg border border-emerald-200 text-emerald-800">
                         <span className="block">{t("ui.amountPaid_2")}</span>
-                        <span className="font-bold">{t("ui.p1Egp_2", { p1: paid.toLocaleString("en-US") })}</span>
+                        <span className="font-bold">{t("ui.p1Egp_2", { p1: formatNumberAr(paid) })}</span>
                       </div>
                       {returned > 0 && (
                         <div className="bg-white p-2 rounded-lg border border-slate-200">
                           <span className="text-slate-500 block">{t("ui.salesReturns")}</span>
-                          <span className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: returned.toLocaleString("en-US") })}</span>
+                          <span className="font-bold text-slate-900">{t("ui.p1Egp_2", { p1: formatNumberAr(returned) })}</span>
                         </div>
                       )}
                       <div className={`p-2 rounded-lg border font-bold ${
                         remaining <= 0 ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-amber-100 border-amber-300 text-amber-950"
                       }`}>
                         <span className="block text-[11px] font-normal">{t("ui.remainingOnCredit")}</span>
-                        <span>{remaining <= 0 ? t("ui.p1EgpNet", { p1: formatNumberAr(0) }) : t("ui.p1Egp", { p1: remaining.toLocaleString("en-US") })}</span>
+                        <span>{remaining <= 0 ? t("ui.p1EgpNet", { p1: formatNumberAr(0) }) : t("ui.p1Egp", { p1: formatNumberAr(remaining) })}</span>
                       </div>
                     </div>
                   </div>
@@ -2514,8 +2514,8 @@ export default function SalesPage() {
                               </span>
                               {!isSettled && (
                                 <div className="text-[11px] font-medium text-amber-800">
-                                  <span>{t("ui.remainingP1Egp", { p1: remaining.toLocaleString("en-US") })}</span>
-                                  {paid > 0 && <span className="text-gray-400 block text-[10px]">{t("ui.paidP1Egp", { p1: paid.toLocaleString("en-US") })}</span>}
+                                  <span>{t("ui.remainingP1Egp", { p1: formatNumberAr(remaining) })}</span>
+                                  {paid > 0 && <span className="text-gray-400 block text-[10px]">{t("ui.paidP1Egp", { p1: formatNumberAr(paid) })}</span>}
                                 </div>
                               )}
                             </div>

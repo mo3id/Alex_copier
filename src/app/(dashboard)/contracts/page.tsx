@@ -591,10 +591,10 @@ export default function ContractsPage() {
         loading={loading}
         columns={4}
         stats={[
-          { label: t("contracts.stats.total"), value: stats.total.toLocaleString("en-US"), icon: <FileText size={18} />, tone: "sky" },
-          { label: t("contracts.stats.active"), value: stats.active.toLocaleString("en-US"), icon: <BadgeCheck size={18} />, tone: "green" },
-          { label: t("contracts.stats.expiringSoon"), value: stats.expiringSoon.toLocaleString("en-US"), icon: <Clock size={18} />, tone: "amber" },
-          { label: t("contracts.stats.totalValue"), value: t("ui.p1Egp", { p1: stats.totalValue.toLocaleString("en-US") }), icon: <Wallet size={18} />, tone: "purple" },
+          { label: t("contracts.stats.total"), value: formatNumberAr(stats.total), icon: <FileText size={18} />, tone: "sky" },
+          { label: t("contracts.stats.active"), value: formatNumberAr(stats.active), icon: <BadgeCheck size={18} />, tone: "green" },
+          { label: t("contracts.stats.expiringSoon"), value: formatNumberAr(stats.expiringSoon), icon: <Clock size={18} />, tone: "amber" },
+          { label: t("contracts.stats.totalValue"), value: t("ui.p1Egp", { p1: formatNumberAr(stats.totalValue) }), icon: <Wallet size={18} />, tone: "purple" },
         ]}
       />
 
