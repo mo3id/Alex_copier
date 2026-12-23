@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Printer, FileSpreadsheet } from "lucide-react";
+import { Printer, FileSpreadsheet, FileText, X } from "lucide-react";
 import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
@@ -20,6 +20,40 @@ interface JournalEntryRow {
   totalDebit: number;
   totalCredit: number;
 }
+// The reference type is a database value; the paper and the panel should name it
+// the way the office names it.
+const REFERENCE_LABELS: Record<string, string> = {
+  OpeningBalance: "أرصدة افتتاحية",
+  Sale: "فاتورة بيع",
+  PurchaseOrder: "فاتورة شراء",
+  PurchaseInvoice: "فاتورة شراء",
+  RETURN: "مرتجع",
+  SETTLEMENT: "تسوية",
+  PayrollDisbursement: "صرف رواتب",
+  InterCompanyInvoice: "فاتورة بين الشركات",
+  Expense: "مصروف",
+  ManualEntry: "قيد يدوي",
+};
+const referenceLabel = (type: string | null): string =>
+  type ? REFERENCE_LABELS[type] ?? type : "قيد يدوي";
+
+interface JournalEntryDetail {
+  id: string;
+  entryNumber: string;
+  date: string;
+  description: string;
+  referenceType: string | null;
+  referenceId: string | null;
+  isVerified: boolean;
+  createdAt: string;
+  items: JournalLine[];
+  totalDebit: number;
+  totalCredit: number;
+  postedBy: string | null;
+  postedAt: string | null;
+  postedAction: string | null;
+}
+
 interface TrialRow {
   accountId: string; code: string; name: string; accountType: string;
   openingDebit: number; openingCredit: number;
@@ -60,6 +94,60 @@ export default function JournalPage() {
   const [groups, setGroups] = useState<Array<{ key: string; debit: number; credit: number; entries: number }>>([]);
 
   const [entries, setEntries] = useState<JournalEntryRow[]>([]);
+  const [detail, setDetail] = useState<JournalEntryDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
+
+  const openDetail = useCallback(async (id: string) => {
+    setDetailError("");
+    setDetail(null);
+    setDetailLoading(true);
+    try {
+      const query = new URLSearchParams({ entryId: id });
+      if (companyId) query.set("companyId", companyId);
+      const res = await fetch(`/api/accounting/journal?${query.toString()}`, { cache: "no-store" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDetailError(body?.error ?? "تعذر فتح القيد.");
+        return;
+      }
+      setDetail(body.entry as JournalEntryDetail);
+    } catch {
+      setDetailError("تعذر فتح القيد.");
+    } finally {
+      setDetailLoading(false);
+    }
+  }, [companyId]);
+
+  const closeDetail = useCallback(() => {
+    setDetail(null);
+    setDetailError("");
+  }, []);
+
+  const printEntry = useCallback(() => {
+    if (!detail) return;
+    const meta = [
+      { label: "رقم القيد", value: detail.entryNumber },
+      { label: "التاريخ", value: new Date(detail.date).toLocaleDateString("ar-EG-u-nu-latn") },
+      { label: "البيان", value: detail.description },
+      {
+        label: "المصدر",
+        value: detail.referenceType
+          ? referenceLabel(detail.referenceType) + (detail.referenceId ? ` — ${detail.referenceId}` : "")
+          : "قيد يدوي",
+      },
+      { label: "سجّله", value: detail.postedBy ?? "اتولّد من مستند" },
+      { label: "وقت التسجيل", value: new Date(detail.createdAt).toLocaleString("ar-EG-u-nu-latn") },
+    ];
+    const rows = detail.items.map((line) => [
+      `${line.account.code} — ${line.account.name}`,
+      line.debit ? formatNumberAr(line.debit) : "—",
+      line.credit ? formatNumberAr(line.credit) : "—",
+    ]);
+    rows.push(["الإجمالي", formatNumberAr(detail.totalDebit), formatNumberAr(detail.totalCredit)]);
+    const html = buildPrintTable(`قيد ${detail.entryNumber}`, ["الحساب", "مدين", "دائن"], rows, locale, meta);
+    void printHtmlDocument(html, `قيد ${detail.entryNumber}`);
+  }, [detail, locale]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -403,8 +491,16 @@ export default function JournalPage() {
                   <span className="mx-2 text-slate-300">·</span>
                   <span className="text-sm text-slate-700">{entry.description}</span>
                 </div>
-                <span className="rounded-md bg-white px-2 py-0.5 text-xs text-slate-500 ring-1 ring-slate-200">
-                  {new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn")}
+                <span className="flex items-center gap-2">
+                  <span className="rounded-md bg-white px-2 py-0.5 text-xs text-slate-500 ring-1 ring-slate-200">
+                    {new Date(entry.date).toLocaleDateString("ar-EG-u-nu-latn")}
+                  </span>
+                  <button
+                    onClick={() => void openDetail(entry.id)}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <FileText size={13} /> تفاصيل القيد
+                  </button>
                 </span>
               </div>
               <table className="w-full text-sm">
@@ -434,6 +530,80 @@ export default function JournalPage() {
               </table>
             </div>
           ))}
+          {(detail || detailLoading || detailError) && (
+            <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true" dir="rtl">
+              <div className="mt-8 w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-800">{detail ? "قيد " + detail.entryNumber : "تفاصيل القيد"}</p>
+                    {detail && <p className="mt-0.5 truncate text-xs text-slate-500">{detail.description}</p>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={printEntry} disabled={!detail} className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">
+                      <Printer size={14} /> طباعة القيد
+                    </button>
+                    <button onClick={closeDetail} title="إغلاق" className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100">
+                      <X size={15} />
+                    </button>
+                  </div>
+                </div>
+                <div className="px-4 py-3">
+                  {detailLoading && <p className="text-sm text-slate-500">جارٍ فتح القيد…</p>}
+                  {detailError && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{detailError}</p>}
+                  {detail && (
+                    <>
+                      <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-xs sm:grid-cols-4">
+                        <div>
+                          <p className="text-slate-500">التاريخ</p>
+                          <p className="mt-0.5 font-semibold text-slate-800">{new Date(detail.date).toLocaleDateString("ar-EG-u-nu-latn")}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500">المصدر</p>
+                          <p className="mt-0.5 font-semibold text-slate-800">{detail.referenceType ? referenceLabel(detail.referenceType) + (detail.referenceId ? " — " + detail.referenceId : "") : "قيد يدوي"}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500">سجّله</p>
+                          <p className="mt-0.5 font-semibold text-slate-800">{detail.postedBy ?? "اتولّد من مستند"}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-500">وقت التسجيل</p>
+                          <p className="mt-0.5 font-semibold text-slate-800">{new Date(detail.createdAt).toLocaleString("ar-EG-u-nu-latn")}</p>
+                        </div>
+                      </div>
+                      <table className="mt-3 w-full text-sm">
+                        <thead>
+                          <tr className="text-xs text-slate-500">
+                            <th className="px-2 py-1.5 text-right font-medium">الحساب</th>
+                            <th className="px-2 py-1.5 text-left font-medium text-emerald-700">مدين</th>
+                            <th className="px-2 py-1.5 text-left font-medium text-rose-700">دائن</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {detail.items.map((line, i) => (
+                            <tr key={i} className={i % 2 === 1 ? "bg-slate-50/60" : ""}>
+                              <td className="px-2 py-1.5 text-right text-slate-700">{line.account.code} — {line.account.name}</td>
+                              <td className="px-2 py-1.5 text-left tabular-nums text-emerald-700">{line.debit ? formatNumberAr(line.debit) : "—"}</td>
+                              <td className="px-2 py-1.5 text-left tabular-nums text-rose-700">{line.credit ? formatNumberAr(line.credit) : "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-800">
+                            <td className="px-2 py-1.5 text-right">الإجمالي</td>
+                            <td className="px-2 py-1.5 text-left tabular-nums">{formatNumberAr(detail.totalDebit)}</td>
+                            <td className="px-2 py-1.5 text-left tabular-nums">{formatNumberAr(detail.totalCredit)}</td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                      <p className={Math.round(detail.totalDebit) === Math.round(detail.totalCredit) ? "mt-2 text-xs font-semibold text-emerald-700" : "mt-2 text-xs font-semibold text-rose-700"}>
+                        {Math.round(detail.totalDebit) === Math.round(detail.totalCredit) ? "القيد متوازن" : "القيد غير متوازن"}
+                      </p>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40">{t("ui.previous")}</button>
             <button disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40">{t("ui.next")}</button>

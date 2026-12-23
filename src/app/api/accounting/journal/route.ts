@@ -20,6 +20,54 @@ async function GET__raw(request: Request) {
     return NextResponse.json({ error: "اختر الشركة أولاً.", code: "COMPANY_REQUIRED" }, { status: 400 });
   }
 
+  // One entry on its own, for the detail panel and the single-entry print.
+  // The list already carries its lines, but it does not carry when the entry was
+  // written or who posted it, and printing one entry must not mean printing the
+  // whole journal.
+  const entryId = (searchParams.get("entryId") ?? "").trim();
+  if (entryId) {
+    const entry = await prisma.journalEntry.findFirst({
+      where: { id: entryId, companyId },
+      select: {
+        id: true,
+        entryNumber: true,
+        date: true,
+        description: true,
+        referenceType: true,
+        referenceId: true,
+        isVerified: true,
+        createdAt: true,
+        items: {
+          select: { debit: true, credit: true, account: { select: { code: true, name: true } } },
+          orderBy: { debit: "desc" },
+        },
+      },
+    });
+    if (!entry) {
+      return NextResponse.json(
+        { error: "القيد غير موجود في الشركة المختارة.", code: "ENTRY_NOT_FOUND" },
+        { status: 404 },
+      );
+    }
+    const posted = await prisma.approvalLog.findFirst({
+      where: { entityType: "JournalEntry", entityId: entry.id },
+      orderBy: { createdAt: "desc" },
+      select: { action: true, createdAt: true, user: { select: { name: true } } },
+    });
+    const totalDebit = Math.round(entry.items.reduce((sum, line) => sum + line.debit, 0) * 100) / 100;
+    const totalCredit = Math.round(entry.items.reduce((sum, line) => sum + line.credit, 0) * 100) / 100;
+    return NextResponse.json({
+      entry: {
+        ...entry,
+        totalDebit,
+        totalCredit,
+        postedBy: posted?.user?.name ?? null,
+        postedAt: posted?.createdAt ?? null,
+        postedAction: posted?.action ?? null,
+      },
+    });
+  }
+
   const page = Math.max(1, Number(searchParams.get("page") ?? 1) || 1);
   const pageSize = Math.min(100, Math.max(10, Number(searchParams.get("pageSize") ?? 25) || 25));
   // The period is resolved on the server, so the rows, the totals and the
