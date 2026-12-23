@@ -21,6 +21,7 @@ import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import RefreshButton from "@/components/RefreshButton";
 import PrinterLoader from "@/components/PrinterLoader";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 const PAGE_SIZE = 25;
 
@@ -454,7 +455,7 @@ export default function CustomerTestsPage() {
           </button>
           <div className="min-w-0">
             <h1 className="flex items-center gap-2 text-lg font-bold text-gray-900">
-              <Camera size={18} className="shrink-0 text-violet-600" />
+              <SectionIcon section="receivables" size="sm" />
               <span className="truncate">{customer?.name ?? t("copierTests.title")}</span>
             </h1>
             <p className="text-xs text-gray-500">{t("copierTests.customerTestsSubtitle")}</p>

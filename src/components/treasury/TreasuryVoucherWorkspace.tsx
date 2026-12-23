@@ -42,6 +42,7 @@ import RefreshButton from "@/components/RefreshButton";
 import PrinterLoader from "@/components/PrinterLoader";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 interface Treasury {
   id: string;
@@ -835,7 +836,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           </div>
           <div>
             <p className="text-xs font-semibold tracking-wider text-slate-500">{t("ui.treasury")}</p>
-            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+            <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 sm:text-2xl"><SectionIcon section="cash" size="sm" />
               {isReceipt ? t("ui.cashReceiptReceiptVoucher") : t("ui.cashPaymentPaymentVoucher")}
             </h1>
             <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">

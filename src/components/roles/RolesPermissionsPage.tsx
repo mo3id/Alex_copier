@@ -18,6 +18,7 @@ import { isIrreducibleRole, roleLabel } from "@/lib/permissions";
 import PrinterLoader from "@/components/PrinterLoader";
 import CompanyAccessSection from "@/components/roles/CompanyAccessSection";
 import FormModal from "@/components/FormModal";
+import { SectionIcon } from "@/components/design/PageSurface";
 
 interface Diff {
   pagesOn: number;
@@ -443,7 +444,7 @@ export default function RolesPermissionsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-slate-900 dark:text-slate-50">{t("roles.title")}</h1>
+          <h1 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-50"><SectionIcon section="discrepancies" size="sm" />{t("roles.title")}</h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{t("roles.subtitle")}</p>
         </div>
           <div className="flex flex-wrap items-center gap-2">
