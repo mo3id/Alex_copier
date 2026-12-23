@@ -71,6 +71,8 @@ describe("التقارير بتمرّر العنوان والبيانات الص
     expect(view).toContain("meta: printMeta()");
     expect(view).toContain("getRows={getPrintRows}");
     expect(view).toContain("getExportRows={getExport}");
+    // The label has to exist in the messages: a missing key printed the raw key.
+    expect(view).toContain('t("reports.allCompanies")');
   });
 
   it("the paper keeps the screen's money formatting, the workbook keeps numbers", () => {

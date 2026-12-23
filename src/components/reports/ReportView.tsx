@@ -210,7 +210,7 @@ export default function ReportView<T>({
    */
   const printMeta = () => {
     const company = companies.find((row) => row.id === companyId);
-    const companyLabel = company ? company.nameAr || company.name || "" : t("common.allCompanies");
+    const companyLabel = company ? company.nameAr || company.name || "" : t("reports.allCompanies");
     const period = from || to ? `${from || "…"} — ${to || "…"}` : t("reports.allPeriods");
     return [
       { label: t("common.company"), value: companyLabel },
