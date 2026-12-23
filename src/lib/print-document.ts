@@ -137,6 +137,19 @@ export function printColumnKinds(
 }
 
 /**
+ * Does a constant column say something worth printing? A dash, an empty cell and
+ * a zero do not: they are the shape of "nothing here", and on paper they read as
+ * a broken number rather than as a column that never varied.
+ */
+function carriesAValue(value: string): boolean {
+  const text = value.trim();
+  if (text === "" || text === "—" || text === "-" || text === "–") return false;
+  const numeric = Number(text.replace(/[\s,٬]/g, ""));
+  if (Number.isFinite(numeric) && numeric === 0) return false;
+  return true;
+}
+
+/**
  * A column that says the same thing on every row is not information on paper —
  * a report filtered to one company prints "الشركة: شركة القطاعي" on 500 rows and
  * pushes everything else narrower. Such a column moves into the header block,
@@ -153,8 +166,14 @@ function splitConstantColumns(
     const values = rows.map((row) => (row[column] ?? "").trim());
     const first = values[0];
     const constant = first !== "" && values.every((value) => value === first);
-    if (constant) constants.push({ label: header, value: first });
-    else keep.push(column);
+    if (constant) {
+      // A constant zero is not a fact about the report, it is the absence of one:
+      // printing «سعر الجملة 0» in the header reads as broken data, so a column
+      // that is always zero simply leaves the sheet.
+      if (carriesAValue(first)) constants.push({ label: header, value: first });
+    } else {
+      keep.push(column);
+    }
   });
   // Never trade a readable table for a header block: keep at least three columns.
   if (keep.length < 3) return { headers, rows, constants: [] };
