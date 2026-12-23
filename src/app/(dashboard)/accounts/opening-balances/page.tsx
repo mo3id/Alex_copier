@@ -390,12 +390,23 @@ export default function OpeningBalancesPage() {
         }
         return;
       }
-      const signed = `${Number(data?.delta ?? adjustDelta) >= 0 ? "+" : "−"}${money(Math.abs(Number(data?.delta ?? adjustDelta)))}`;
-      toast.success(
-        isEnAdjust
-          ? `Opening balance corrected for ${data?.name ?? adjusting.name} by ${signed} EGP — entry ${data?.entryNumber || "—"}.`
-          : `تم تسجيل تصحيح رصيد افتتاحي لـ${data?.name ?? adjusting.name} بفرق ${signed} ج.م — قيد رقم ${data?.entryNumber || "—"}.`,
-      );
+      const entryNumber = String(data?.entryNumber || "—");
+      if (data?.duplicateRequest) {
+        // The same attempt already went through: say so instead of reporting a
+        // second correction with a zero difference.
+        toast.success(
+          isEnAdjust
+            ? `This correction was already recorded — entry ${entryNumber}.`
+            : `التصحيح ده اتسجل بالفعل — قيد رقم ${entryNumber}.`,
+        );
+      } else {
+        const signed = `${Number(data?.delta ?? adjustDelta) >= 0 ? "+" : "−"}${money(Math.abs(Number(data?.delta ?? adjustDelta)))}`;
+        toast.success(
+          isEnAdjust
+            ? `Opening balance corrected for ${data?.name || adjusting.name} by ${signed} EGP — entry ${entryNumber}.`
+            : `تم تسجيل تصحيح رصيد افتتاحي لـ${data?.name || adjusting.name} بفرق ${signed} ج.م — قيد رقم ${entryNumber}.`,
+        );
+      }
       setAdjusting(null);
       await load();
     } catch {
@@ -569,7 +580,10 @@ export default function OpeningBalancesPage() {
         return;
       }
       setDone(String(data?.entryId ?? ""));
-      setState((current) => ({ ...current, alreadyPosted: true }));
+      // Reload rather than just flipping the flag: the correction panel is built
+      // from the stored lines, and the posting has only now written them.
+      await load();
+      setDone(String(data?.entryId ?? ""));
       toast.success(t("openingBalances.posted"));
     } catch {
       toast.error(t("openingBalances.postFailed"));
