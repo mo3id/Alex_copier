@@ -21,6 +21,7 @@ import ReceivablesSection from "@/components/dashboard/ReceivablesSection";
 import SalesSection from "@/components/dashboard/SalesSection";
 import StockSection from "@/components/dashboard/StockSection";
 import { dashboardLabels } from "@/components/dashboard/labels";
+import TopStrip from "@/components/dashboard/TopStrip";
 import type {
   DashboardPayload,
   EngineerDashboard,
@@ -339,6 +340,18 @@ export default function Dashboard() {
     <div dir={locale === "en" ? "ltr" : "rtl"}>
       {header}
       {failureBanner}
+
+      <TopStrip
+        data={management.top}
+        labels={labels}
+        locale={locale}
+        show={{
+          cash: Boolean(management.cash),
+          receivables: Boolean(management.receivables),
+          payable: Boolean(management.suppliers || management.payroll),
+          sales: Boolean(management.sales),
+        }}
+      />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {management.cash ? (

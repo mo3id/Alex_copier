@@ -568,6 +568,10 @@ async function loadReceivables(
 
   return {
     ...summary,
+    // The gap between what the statements carry and what the invoices still
+    // show is reported as a figure; the card used to subtract two numbers in
+    // the browser, which is how two screens end up disagreeing.
+    invoicesGap: round2(summary.openInvoicesTotal - summary.total),
     overdue30Customers,
     overdue30Amount: round2(overdue30Amount),
     overdue90Customers,

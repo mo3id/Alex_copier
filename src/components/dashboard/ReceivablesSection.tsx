@@ -41,7 +41,9 @@ export default function ReceivablesSection({
     amount: data.buckets.find((bucket) => bucket.key === key)?.amount ?? 0,
   })).filter((row) => row.amount > 0);
 
-  const gap = Math.round((data.openInvoicesTotal - data.total) * 100) / 100;
+  // Computed on the server with the same numbers it reports: subtracting two
+  // rounded figures in the browser is how the card and the report drift apart.
+  const gap = data.invoicesGap;
 
   return (
     <Card>

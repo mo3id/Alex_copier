@@ -50,6 +50,12 @@ export interface CashBlock {
   todayCount: number;
   negative: { id: string; name: string; balance: number }[];
   negativeTotal: number;
+  /** Transfers between our own boxes, reported apart from in/out. */
+  transfers: { count: number; amount: number };
+  /** Settlements not verified yet: cash that may or may not be ours. */
+  pendingSettlements: { count: number; amount: number };
+  /** The boxes that belong to no company, i.e. the group's shared cash. */
+  sharedTotal: number;
 }
 
 export interface DebtorRow {
@@ -70,6 +76,13 @@ export interface ReceivablesBlock {
   openInvoicesTotal: number;
   uncoveredInvoices: number;
   overdue90Customers: number;
+  overdue30Customers: number;
+  overdue30Amount: number;
+  /** Open invoices minus the balance the statements carry. */
+  invoicesGap: number;
+  /** Money customers left with us: the other side of the same coin. */
+  creditTotal: number;
+  creditCustomers: number;
 }
 
 export interface CompanySalesRow {
@@ -77,6 +90,7 @@ export interface CompanySalesRow {
   companyName: string | null;
   orders: number;
   netSales: number;
+  vat: number;
   returns: number;
   tradeIn: number;
   revenue: number;
@@ -88,6 +102,7 @@ export interface CompanySalesRow {
 export interface SalesBlock {
   orders: number;
   netSales: number;
+  vat: number;
   returns: number;
   tradeIn: number;
   revenue: number;
@@ -109,17 +124,31 @@ export interface SalesBlock {
 export interface CompanyStockRow {
   companyId: string;
   companyName: string | null;
+  /** Spare parts on the shelf. */
   value: number;
   items: number;
+  /** Machines standing in the warehouse. */
+  machinesValue: number;
+  machinesItems: number;
+  /** Both together: what the shelf is worth. */
+  totalValue: number;
   deadValue: number;
   deadItems: number;
 }
 
 export interface StockBlock {
+  /** Spare parts only. */
   value: number;
   items: number;
+  machinesValue: number;
+  machinesItems: number;
+  /** Spare parts plus machines: the figure the card leads with. */
+  totalValue: number;
   deadValue: number;
   deadItems: number;
+  /** Dead value against the goods actually held, so it never exceeds 100. */
+  deadPct: number | null;
+  positiveValue: number;
   low: number;
   negative: number;
   negativeValue: number;
@@ -144,8 +173,9 @@ export interface OperationsBlock {
 
 export interface SuppliersBlock {
   count: number;
+  /** Whether the opening supplier balances are posted in the book. */
   openingPosted: boolean;
-  payable: number | null;
+  payable: number;
   purchases: number;
   payments: number;
 }
@@ -160,6 +190,8 @@ export interface PayrollBlock {
 export interface InvestorsBlock {
   count: number;
   capital: number;
+  /** What the investor statement accrues for an active month, all investors. */
+  monthlyAccrual: number;
   distributed: number;
   pending: number;
   lastDistributionAt: string | null;
@@ -179,9 +211,45 @@ export interface DashboardAlertRow {
   href: string;
 }
 
+/**
+ * The strip at the top of the page. Every figure is built on the server: the
+ * browser formats what it is given and computes nothing of its own, so the
+ * number on the screen and the number in the report are the same number.
+ */
+export interface TopBlock {
+  cashAvailable: number;
+  cashTotal: number;
+  todayIn: number;
+  todayOut: number;
+  todayNet: number;
+  todayCount: number;
+  receivableTotal: number;
+  receivableOverdue30: number;
+  receivableOverdue30Customers: number;
+  creditTotal: number;
+  payableTotal: number;
+  payableIsComplete: boolean;
+  payrollDue: number;
+  vatOutput: number;
+  vatInput: number | null;
+  monthRevenue: number;
+  monthCost: number;
+  monthExpenses: number;
+  monthPayroll: number;
+  monthProfit: number;
+  discrepancies: {
+    count: number;
+    amount: number;
+    treasuryDrift: { count: number; amount: number };
+    pendingSettlements: { count: number; amount: number };
+    negativeStock: { count: number; amount: number };
+  };
+}
+
 export interface ManagementDashboard {
   role: string;
   view: "MANAGEMENT";
+  top: TopBlock;
   generatedAt: string;
   period: {
     key: PeriodKey;

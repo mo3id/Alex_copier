@@ -41,13 +41,16 @@ export default function MoneyOpsSection({
             }
           />
           <div className="space-y-2">
-            {suppliers.openingPosted && suppliers.payable !== null ? (
-              <Stat label={labels.moneyOps.payable} value={moneyExact(suppliers.payable, locale)} tone={suppliers.payable > 0 ? "warning" : "default"} />
-            ) : (
+            <Stat
+              label={labels.moneyOps.payable}
+              value={moneyExact(suppliers.payable, locale)}
+              tone={suppliers.payable > 0 ? "warning" : "default"}
+            />
+            {!suppliers.openingPosted ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
                 {labels.moneyOps.openingMissing}
               </p>
-            )}
+            ) : null}
             <div className="grid grid-cols-2 gap-2">
               <Stat label={labels.moneyOps.purchases} value={money(suppliers.purchases, locale)} />
               <Stat label={labels.moneyOps.payments} value={money(suppliers.payments, locale)} />
@@ -118,6 +121,10 @@ export default function MoneyOpsSection({
               <Stat label={labels.moneyOps.capital} value={money(investors.capital, locale)} />
               <Stat label={labels.moneyOps.distributed} value={money(investors.distributed, locale)} />
             </div>
+            <Stat
+              label={labels.moneyOps.monthlyAccrual}
+              value={moneyExact(investors.monthlyAccrual, locale)}
+            />
             <Stat
               label={labels.moneyOps.pendingDist}
               value={moneyExact(investors.pending, locale)}

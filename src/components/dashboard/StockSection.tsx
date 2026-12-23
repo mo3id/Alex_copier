@@ -22,7 +22,9 @@ export default function StockSection({
   locale: string | undefined;
   showCompanyTable: boolean;
 }) {
-  const deadShare = data.value > 0 ? (data.deadValue / data.value) * 100 : null;
+  // Every share on this card arrives computed: a percentage the browser works
+  // out of two rounded numbers can disagree with the report that made them.
+  const deadShare = data.deadPct;
 
   return (
     <Card>
@@ -37,7 +39,14 @@ export default function StockSection({
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={labels.stock.value} value={money(data.value, locale)} hint={`${count(data.items, locale)} ${labels.stock.items}`} />
+        <Stat
+          label={labels.stock.value}
+          value={money(data.totalValue, locale)}
+          hint={`${labels.stock.parts}: ${money(data.value, locale)} · ${labels.stock.machines}: ${money(
+            data.machinesValue,
+            locale,
+          )}`}
+        />
         <Stat
           label={labels.stock.dead}
           value={money(data.deadValue, locale)}

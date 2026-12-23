@@ -22,6 +22,22 @@ const AR = {
     last90: "آخر 90 يومًا",
     today: "اليوم",
   },
+  top: {
+    cashAvailable: "النقدية المتاحة",
+    todayNet: "صافي حركة النهاردة",
+    receivable: "مستحق لنا",
+    payable: "مستحق علينا",
+    monthProfit: "صافي الشهر",
+    discrepancies: "يحتاج مراجعة",
+    todayIn: "داخل",
+    todayOut: "خارج",
+    receivableHint: "منها متأخر +30 يومًا",
+    payableHint: "موردون + رواتب + ضريبة",
+    profitHint: "بعد المصروفات والرواتب",
+    discrepanciesHint: "خزائن لا تطابق حركاتها · تسويات معلقة · مخزون سالب",
+    clean: "كل الأرقام متطابقة",
+    customers: "عميل",
+  },
   cash: {
     title: "الخزينة والسيولة",
     subtitle: "أرصدة الخزائن الآن، وحركة الفترة المختارة",
@@ -42,6 +58,9 @@ const AR = {
     negativeBody: "الصرف تجاوز المتاح. راجع الأذون وسوّي الفرق قبل ما يتراكم.",
     empty: "لا توجد خزائن لهذه الشركة",
     details: "الخزينة",
+    transfers: "تحويلات بين الخزائن",
+    pending: "تسويات غير معتمدة",
+    sharedTotal: "منها في الخزينة المشتركة",
   },
   receivables: {
     title: "مديونية العملاء",
@@ -66,7 +85,8 @@ const AR = {
       "الفرق بين دفتر العملاء والفواتير المفتوحة يحتاج مراجعة: الفواتير اللي عليها باقي أقدم من رصيد الدفتر أو أحدث منه، فالتقادم مبني على توزيع الرصيد على أقدم الفواتير أولًا.",
     empty: "لا مديونية على العملاء في هذه الشركة",
     ledgerNote:
-      "الرقم من دفتر العملاء. لو ظهر فرق بينه وبين الفواتير المفتوحة بيتكتب تحت كارت «الفواتير المفتوحة» بالاسم والقيمة.",
+      "الرقم من أرصدة العملاء نفسها اللي شاشة العملاء بتطبعها، موزّعة على الشركات بالحركات — مصدر واحد مش اتنين.",
+    credit: "دائن للعملاء (فلوس عندنا لهم)",
     gapLabel: "فرق عن الفواتير المفتوحة",
     gapWarning:
       "فرق بين دفتر العملاء والفواتير المفتوحة: {gap}. الفواتير اللي عليها باقي أقدم أو أحدث من رصيد الدفتر، فالتقادم مبني على توزيع الرصيد على أقدم الفواتير أولًا — راجعه قبل الاعتماد على أعمار الديون.",
@@ -93,6 +113,8 @@ const AR = {
     title: "المخزون",
     subtitle: "بسعر التكلفة، وكل الأرقام لحظية",
     value: "قيمة المخزون",
+    parts: "قطع غيار",
+    machines: "ماكينات في المستودع",
     dead: "مخزون راكد",
     deadHint: "بدون أي بيع في آخر 90 يومًا",
     low: "تحت الحد الأدنى",
@@ -124,7 +146,8 @@ const AR = {
     purchases: "مشتريات الفترة",
     payments: "مدفوعات الموردين",
     payable: "اللي علينا للموردين",
-    openingMissing: "أرصدة الموردين الافتتاحية مش مسجلة، فالمعروض مدفوعات الفترة بس — مش رصيد الحساب.",
+    openingMissing: "أرصدة الموردين الافتتاحية مش محمّلة في الدفاتر، فالرقم من القيود وحدها — راجعه مع كشف المورد.",
+    monthlyAccrual: "ربح شهري مستحق",
     payrollTitle: "الرواتب",
     employees: "موظف",
     netDue: "رواتب مستحقة الصرف",
@@ -181,6 +204,22 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     last90: "Last 90 days",
     today: "Today",
   },
+  top: {
+    cashAvailable: "Cash available",
+    todayNet: "Today's net movement",
+    receivable: "Owed to us",
+    payable: "We owe",
+    monthProfit: "Month profit",
+    discrepancies: "Needs review",
+    todayIn: "In",
+    todayOut: "Out",
+    receivableHint: "of which overdue 30+ days",
+    payableHint: "suppliers + payroll + tax",
+    profitHint: "after expenses and payroll",
+    discrepanciesHint: "boxes that disagree with their movements · pending settlements · negative stock",
+    clean: "Every figure agrees",
+    customers: "customers",
+  },
   cash: {
     title: "Treasury and liquidity",
     subtitle: "Balances now, and movement for the selected period",
@@ -201,6 +240,9 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     negativeBody: "Payments went past what was available. Review the vouchers and settle the gap.",
     empty: "No treasuries for this company",
     details: "Treasury",
+    transfers: "Transfers between boxes",
+    pending: "Unverified settlements",
+    sharedTotal: "of which in the shared box",
   },
   receivables: {
     title: "Customer debt",
@@ -225,7 +267,8 @@ const EN: { [K in keyof typeof AR]: unknown } = {
       "The gap between the customer ledger and the open invoices needs a review: the ledger balance is applied to the oldest invoices first.",
     empty: "No customer debt in this company",
     ledgerNote:
-      "This figure comes from the customer ledger. Any gap against the open invoices is shown under the open-invoices card, with its value.",
+      "This is the customer balance the customers screen prints, split by company from the movements — one source, not two.",
+    credit: "Credit balances (their money with us)",
     gapLabel: "Gap vs open invoices",
     gapWarning:
       "Customer ledger and open invoices disagree by {gap}. The invoices behind it are older or newer than the ledger balance, so ageing is applied to the oldest invoices first — review it before relying on the ageing.",
@@ -252,6 +295,8 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     title: "Stock",
     subtitle: "At cost, live figures",
     value: "Stock value",
+    parts: "Spare parts",
+    machines: "Machines in the warehouse",
     dead: "Dead stock",
     deadHint: "No sale in the last 90 days",
     low: "Below minimum",
@@ -283,7 +328,8 @@ const EN: { [K in keyof typeof AR]: unknown } = {
     purchases: "Purchases this period",
     payments: "Paid to suppliers",
     payable: "We owe suppliers",
-    openingMissing: "Supplier opening balances are not recorded, so this shows the period's payments only — not the account balance.",
+    openingMissing: "Supplier opening balances are not in the book, so this figure comes from the entries alone — check it against the supplier statement.",
+    monthlyAccrual: "Monthly profit due",
     payrollTitle: "Payroll",
     employees: "employees",
     netDue: "Payroll due",
@@ -326,18 +372,24 @@ const EN: { [K in keyof typeof AR]: unknown } = {
 
 export type DashboardLabels = {
   filters: { company: string; period: string; allCompanies: string };
+  top: Record<
+    | "cashAvailable" | "todayNet" | "receivable" | "payable" | "monthProfit"
+    | "discrepancies" | "todayIn" | "todayOut" | "receivableHint" | "payableHint"
+    | "profitHint" | "discrepanciesHint" | "clean" | "customers",
+    string
+  >;
   periods: Record<"all" | "month" | "last_month" | "last30" | "last90" | "today", string>;
   cash: Record<
     | "title" | "subtitle" | "total" | "totalHint" | "in" | "out" | "net" | "movements" | "today" | "todayEmpty"
     | "treasury" | "company" | "shared" | "negativeTitle" | "negativeBody" | "empty" | "details"
-    | "todayIn" | "todayOut",
+    | "todayIn" | "todayOut" | "transfers" | "pending" | "sharedTotal",
     string
   >;
   receivables: {
     title: string; subtitle: string; total: string; customers: string;
     buckets: Record<"0-30" | "31-60" | "61-90" | "90+" | "no_invoice", string>;
     topTitle: string; customer: string; amount: string; oldest: string; days: string;
-    noInvoice: string; openInvoices: string; reconciliation: string; empty: string; ledgerNote: string; gapLabel: string; gapWarning: string;
+    noInvoice: string; openInvoices: string; reconciliation: string; empty: string; ledgerNote: string; gapLabel: string; gapWarning: string; credit: string;
   };
   sales: Record<
     | "title" | "subtitle" | "revenue" | "cost" | "margin" | "marginPct" | "orders" | "returns"
@@ -345,7 +397,7 @@ export type DashboardLabels = {
     string
   >;
   stock: Record<
-    | "title" | "subtitle" | "value" | "dead" | "deadHint" | "low" | "negative" | "items"
+    | "title" | "subtitle" | "value" | "parts" | "machines" | "dead" | "deadHint" | "low" | "negative" | "items"
     | "deadShare" | "byCompany" | "company",
     string
   >;
@@ -359,7 +411,8 @@ export type DashboardLabels = {
     | "suppliersTitle" | "suppliers" | "purchases" | "payments" | "payable" | "openingMissing"
     | "payrollTitle" | "employees" | "netDue" | "pendingRuns" | "latest" | "noRun"
     | "investorsTitle" | "capital" | "distributed" | "pendingDist" | "lastDistribution"
-    | "noDistribution" | "trendTitle" | "trendRevenue" | "trendMargin" | "investorOne",
+    | "noDistribution" | "trendTitle" | "trendRevenue" | "trendMargin" | "investorOne"
+    | "monthlyAccrual",
     string
   > & { payrollStatus: Record<string, string> };
   alerts: { title: string; empty: string; kinds: Record<string, string> };
