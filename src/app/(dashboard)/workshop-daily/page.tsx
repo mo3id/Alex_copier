@@ -523,6 +523,11 @@ export default function WorkshopDailyPage() {
       notifyDataChanged(["workshop"]);
       toastSuccess(t("common.success"));
       toastInfo(t("workshopDaily.closedNext"));
+    } catch {
+      // A close that never reaches the server (offline, timeout, proxy) used to
+      // leave the dialog exactly as it was with no word about why: the day
+      // stayed open and nothing said so. Say it on the form.
+      setCloseError(t("ui.anErrorOccurredWhileContacting"));
     } finally {
       setClosing(false);
     }
