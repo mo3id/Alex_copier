@@ -352,7 +352,11 @@ export default function SuppliersPage() {
     notifyDataChanged(["suppliers", "purchases"]);
     // A supplier that still carries live records is archived, not deleted, and
     // the server says why: show that instead of a plain "deleted" toast.
-    toastSuccess(data?.archived && data?.message ? data.message : successMessage({ action: "deleted", entity: "مورد", locale }));
+    toastSuccess(
+      data?.archived && data?.message
+        ? data.message
+        : successMessage({ action: "deleted", entity: "مورد", reference: record?.name ?? null, locale }),
+    );
   };
 
   const setField = (field: string, value: string) => {

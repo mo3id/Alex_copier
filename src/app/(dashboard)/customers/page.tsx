@@ -510,7 +510,11 @@ export default function CustomersPage() {
     notifyDataChanged(["customers", "sales"]);
     // Archived rather than deleted when live records remain: show the server's
     // reason so nobody believes the history disappeared.
-    toastSuccess(data?.archived && data?.message ? data.message : successMessage({ action: "deleted", entity: "عميل", locale }));
+    toastSuccess(
+      data?.archived && data?.message
+        ? data.message
+        : successMessage({ action: "deleted", entity: "عميل", reference: customer?.name ?? null, locale }),
+    );
   };
 
   const setField = (field: string, value: string) => {

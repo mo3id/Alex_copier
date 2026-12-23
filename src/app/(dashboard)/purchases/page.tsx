@@ -528,7 +528,14 @@ export default function PurchasesPage() {
         ({ response, data } = await send(acceptance));
       }
       if (!response.ok) { toastError(apiErrorMessage(data as { code?: string; error?: string }, t)); return; }
-      toastSuccess(successMessage({ action: editingId ? "updated" : "saved", entity: "فاتورة شراء", locale }));
+      // Name the invoice the way the list and the printed sheet name it: the
+      // office needs the number to find the document it just created.
+      toastSuccess(successMessage({
+        action: editingId ? "updated" : "saved",
+        entity: "فاتورة شراء",
+        reference: (data as { orderNumber?: string | null } | null)?.orderNumber ?? null,
+        locale,
+      }));
       // Non-blocking warnings (e.g. missing chart of accounts, negative treasury): the invoice is already saved.
       const savedWarnings = (data as { warnings?: unknown } | null)?.warnings;
       if (Array.isArray(savedWarnings)) savedWarnings.forEach((w) => { if (typeof w === "string") toastInfo(w); });
@@ -804,7 +811,8 @@ export default function PurchasesPage() {
     setPriceHistoryLoading({});
     refresh();
     notifyDataChanged(["purchases", "products", "inventory", "warehouses", "suppliers"]);
-    toastSuccess(successMessage({ action: "deleted", entity: "فاتورة شراء", locale }));
+    // The same reference the confirm dialog showed, not a bare «تم حذف».
+    toastSuccess(successMessage({ action: "deleted", entity: "فاتورة شراء", reference: orderRef, locale }));
   };
 
   const inputClass = "w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500";
