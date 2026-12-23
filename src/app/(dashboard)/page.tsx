@@ -28,7 +28,7 @@ import type {
   ManagementDashboard,
   PeriodKey,
 } from "@/components/dashboard/types";
-import { count } from "@/components/dashboard/ui";
+import { EmptyCard, count } from "@/components/dashboard/ui";
 
 const PRIORITY_LABELS = (t: TFn): Record<string, string> => ({
   NORMAL: t("ui.normal"),
@@ -334,6 +334,33 @@ export default function Dashboard() {
   // ── Management: the money ────────────────────────────────────────────────
   const management = data as ManagementDashboard;
   const permissions = management.permissions ?? {};
+
+  // A section with nothing to say costs one line, not a card. On a client's
+  // screen a card of zeros reads as a broken page; the line says why it is empty
+  // so the reader knows whether to wait for data or go looking for it.
+  const isEmpty = {
+    cash: !management.cash || management.cash.treasuries.length === 0,
+    receivables:
+      !management.receivables ||
+      (management.receivables.total === 0 &&
+        management.receivables.creditTotal === 0 &&
+        management.receivables.openInvoicesTotal === 0),
+    sales: !management.sales || management.sales.orders === 0,
+    stock:
+      !management.stock ||
+      (management.stock.totalValue === 0 &&
+        management.stock.items === 0 &&
+        management.stock.machinesItems === 0),
+    moneyOps:
+      (!management.suppliers || management.suppliers.count === 0) &&
+      (!management.payroll || management.payroll.employees === 0) &&
+      (!management.investors || management.investors.count === 0),
+    contracts:
+      management.contracts.active === 0 &&
+      management.contracts.expiredButActive === 0 &&
+      management.contracts.openRequests === 0,
+    alerts: (management.alerts ?? []).length === 0,
+  };
   const showCompanyColumn = (management.companies?.length ?? 0) > 1 && management.companyId === null;
 
   return (
@@ -355,68 +382,106 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {management.cash ? (
-          <div className="xl:col-span-2">
-            <CashSection data={management.cash} labels={labels} locale={locale} periodLabel={periodLabel} />
-          </div>
+          isEmpty.cash ? (
+            <div className="xl:col-span-2">
+              <EmptyCard title={labels.cash.title} reason={labels.emptyReasons.cash} />
+            </div>
+          ) : (
+            <div className="xl:col-span-2">
+              <CashSection data={management.cash} labels={labels} locale={locale} periodLabel={periodLabel} />
+            </div>
+          )
         ) : null}
 
         {management.receivables ? (
-          <div className="xl:col-span-2">
-            <ReceivablesSection
-              data={management.receivables}
-              labels={labels}
-              locale={locale}
-              showCompanyColumn={showCompanyColumn}
-            />
-          </div>
+          isEmpty.receivables ? (
+            <div className="xl:col-span-2">
+              <EmptyCard title={labels.receivables.title} reason={labels.emptyReasons.receivables} />
+            </div>
+          ) : (
+            <div className="xl:col-span-2">
+              <ReceivablesSection
+                data={management.receivables}
+                labels={labels}
+                locale={locale}
+                showCompanyColumn={showCompanyColumn}
+              />
+            </div>
+          )
         ) : null}
 
         {management.sales ? (
-          <SalesSection
-            data={management.sales}
-            labels={labels}
-            locale={locale}
-            periodLabel={periodLabel}
-            showCompanyTable={showCompanyColumn || permissions.companies === true}
-            trend={management.trend ?? []}
-          />
+          isEmpty.sales ? (
+            <EmptyCard title={labels.sales.title} reason={labels.emptyReasons.sales} />
+          ) : (
+            <SalesSection
+              data={management.sales}
+              labels={labels}
+              locale={locale}
+              periodLabel={periodLabel}
+              showCompanyTable={showCompanyColumn || permissions.companies === true}
+              trend={management.trend ?? []}
+            />
+          )
         ) : null}
 
         {management.stock ? (
-          <StockSection
-            data={management.stock}
-            labels={labels}
-            locale={locale}
-            showCompanyTable={showCompanyColumn || permissions.companies === true}
-          />
+          isEmpty.stock ? (
+            <EmptyCard title={labels.stock.title} reason={labels.emptyReasons.stock} />
+          ) : (
+            <StockSection
+              data={management.stock}
+              labels={labels}
+              locale={locale}
+              showCompanyTable={showCompanyColumn || permissions.companies === true}
+            />
+          )
         ) : null}
 
         {management.suppliers || management.payroll || management.investors ? (
-          <div className="xl:col-span-2">
-            <MoneyOpsSection
-              suppliers={management.suppliers}
-              payroll={management.payroll}
-              investors={management.investors}
-              labels={labels}
-              locale={locale}
-            />
-          </div>
+          isEmpty.moneyOps ? (
+            <div className="xl:col-span-2">
+              <EmptyCard title={labels.moneyOps.suppliersTitle} reason={labels.emptyReasons.moneyOps} />
+            </div>
+          ) : (
+            <div className="xl:col-span-2">
+              <MoneyOpsSection
+                suppliers={management.suppliers}
+                payroll={management.payroll}
+                investors={management.investors}
+                labels={labels}
+                locale={locale}
+              />
+            </div>
+          )
         ) : null}
 
         {permissions.contracts ? (
-          <div className="xl:col-span-2">
-            <OperationsSection
-              data={management.contracts}
-              machines={management.machines ?? {}}
-              labels={labels}
-              locale={locale}
-            />
-          </div>
+          isEmpty.contracts ? (
+            <div className="xl:col-span-2">
+              <EmptyCard title={labels.operations.title} reason={labels.emptyReasons.contracts} />
+            </div>
+          ) : (
+            <div className="xl:col-span-2">
+              <OperationsSection
+                data={management.contracts}
+                machines={management.machines ?? {}}
+                labels={labels}
+                locale={locale}
+              />
+            </div>
+          )
         ) : null}
 
-        <div className="xl:col-span-2">
-          <AlertsSection alerts={management.alerts ?? []} labels={labels} locale={locale} />
-        </div>
+        {isEmpty.alerts ? (
+          <div className="xl:col-span-2">
+            <EmptyCard title={labels.alerts.title} reason={labels.emptyReasons.alerts} />
+          </div>
+        ) : (
+          <div className="xl:col-span-2">
+            <AlertsSection alerts={management.alerts ?? []} labels={labels} locale={locale} />
+          </div>
+        )}
 
         <div className="xl:col-span-2">{quickActions}</div>
       </div>

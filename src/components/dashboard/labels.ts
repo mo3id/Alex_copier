@@ -185,6 +185,15 @@ const AR = {
       OPEN_REQUESTS: "طلبات خدمة مفتوحة",
     } as Record<string, string>,
   },
+  emptyReasons: {
+    cash: "لا توجد خزائن نشطة مسجّلة",
+    receivables: "لا توجد أرصدة على العملاء",
+    sales: "لا توجد فواتير في الفترة المختارة",
+    stock: "لا توجد بضاعة مسجّلة في المستودعات",
+    moneyOps: "لا يوجد موردون ولا كشوف رواتب ولا مستثمرون بعد",
+    contracts: "لا توجد عقود ولا طلبات خدمة",
+    alerts: "كل الأرقام متطابقة — مفيش تنبيهات",
+  },
   common: {
     noData: "لا توجد بيانات",
     from: "من",
@@ -367,6 +376,15 @@ const EN: { [K in keyof typeof AR]: unknown } = {
       OPEN_REQUESTS: "Open service requests",
     } as Record<string, string>,
   },
+  emptyReasons: {
+    cash: "No active treasury recorded",
+    receivables: "No customer balances",
+    sales: "No invoices in the chosen period",
+    stock: "No goods recorded in the warehouses",
+    moneyOps: "No suppliers, payroll runs or investors yet",
+    contracts: "No contracts and no service requests",
+    alerts: "Every figure agrees — nothing to flag",
+  },
   common: { noData: "No data", from: "from", to: "to", item: "items", details: "Details" },
 };
 
@@ -416,6 +434,7 @@ export type DashboardLabels = {
     string
   > & { payrollStatus: Record<string, string> };
   alerts: { title: string; empty: string; kinds: Record<string, string> };
+  emptyReasons: Record<"cash" | "receivables" | "sales" | "stock" | "moneyOps" | "contracts" | "alerts", string>;
   common: { noData: string; from: string; to: string; item: string; details: string };
 };
 

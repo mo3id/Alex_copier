@@ -19,6 +19,22 @@ export function Card({
   );
 }
 
+/**
+ * An empty section costs one line, not a card.
+ *
+ * A card of zeros on a client's screen reads as a broken page. The line names
+ * the section and says why there is nothing: the reason is what tells the reader
+ * whether to wait for data or go looking for it.
+ */
+export function EmptyCard({ title, reason }: { title: string; reason: string }) {
+  return (
+    <section className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-dashed border-slate-200 bg-white/60 px-4 py-2.5">
+      <span className="text-xs font-semibold text-slate-600">{title}</span>
+      <span className="text-[11px] text-slate-400">— {reason}</span>
+    </section>
+  );
+}
+
 export function SectionHeader({
   title,
   subtitle,
