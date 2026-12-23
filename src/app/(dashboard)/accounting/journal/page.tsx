@@ -136,7 +136,7 @@ export default function JournalPage() {
           ? referenceLabel(detail.referenceType) + (detail.referenceId ? ` — ${detail.referenceId}` : "")
           : "قيد يدوي",
       },
-      { label: "سجّله", value: detail.postedBy ?? "اتولّد من مستند" },
+      { label: "سجّله", value: detail.postedBy ?? "النظام" },
       { label: "وقت التسجيل", value: new Date(detail.createdAt).toLocaleString("ar-EG-u-nu-latn") },
     ];
     const rows = detail.items.map((line) => [
@@ -563,7 +563,7 @@ export default function JournalPage() {
                         </div>
                         <div>
                           <p className="text-slate-500">سجّله</p>
-                          <p className="mt-0.5 font-semibold text-slate-800">{detail.postedBy ?? "اتولّد من مستند"}</p>
+                          <p className="mt-0.5 font-semibold text-slate-800">{detail.postedBy ?? "النظام"}</p>
                         </div>
                         <div>
                           <p className="text-slate-500">وقت التسجيل</p>
