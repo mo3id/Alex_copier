@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { authFailure } from "@/lib/api-errors";
 import { describeAuditRow } from "@/lib/audit-readability";
+import { startOfEgyptDay } from "@/lib/datetime";
 
 /**
  * The change log, read-only.
@@ -183,8 +184,11 @@ export async function GET(request: Request) {
   }
   if (from || to) {
     const createdAt: Record<string, Date> = {};
-    if (from) createdAt.gte = new Date(`${from}T00:00:00`);
-    if (to) createdAt.lte = new Date(`${to}T23:59:59.999`);
+    // The office filters by Cairo days and the server runs in UTC: parsing the
+    // bare date on the server put the window two hours off (a 00:30 Cairo row
+    // fell into the previous day). Anchor both ends to the Egypt day.
+    if (from) createdAt.gte = startOfEgyptDay(new Date(`${from}T12:00:00Z`));
+    if (to) createdAt.lt = new Date(startOfEgyptDay(new Date(`${to}T12:00:00Z`)).getTime() + 24 * 60 * 60 * 1000);
     where.createdAt = createdAt;
   }
 
