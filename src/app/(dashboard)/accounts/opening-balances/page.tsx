@@ -61,6 +61,24 @@ interface OpeningState {
   suggested: Suggestion | null;
   products: OpeningProduct[];
   warehouses: OpeningWarehouse[];
+  /** A correction corrects a posting that exists, so it needs a live entry. */
+  canCorrect?: boolean;
+  /**
+   * What each posted line was opened with, and what corrections did to it
+   * afterwards: `${kind}:${refId}` -> the two figures. The original never moves,
+   * so the screen can show both.
+   */
+  corrections?: Record<string, { original: number; adjusted: number }>;
+}
+
+/** One posted opening line, as the correction panel lists it. */
+interface OpeningLineRow {
+  kind: "CUSTOMER" | "SUPPLIER" | "TREASURY";
+  refId: string;
+  name: string;
+  original: number;
+  adjusted: number;
+  current: number;
 }
 
 const EMPTY_SUGGESTION: Suggestion = {
@@ -153,6 +171,8 @@ export default function OpeningBalancesPage() {
         suggested,
         products: Array.isArray(data?.products) ? data.products : [],
         warehouses: Array.isArray(data?.warehouses) ? data.warehouses : [],
+        canCorrect: Boolean(data?.canCorrect),
+        corrections: (data?.corrections ?? {}) as Record<string, { original: number; adjusted: number }>,
       });
       setCustomerLines(
         Object.fromEntries(
@@ -287,6 +307,130 @@ export default function OpeningBalancesPage() {
   const debit = numbers.customers + numbers.stock + numbers.cash;
   const difference = Math.round((debit - numbers.suppliers) * 100) / 100;
   const money = (value: number) => formatNumberByLocale(Math.round(value * 100) / 100, locale);
+
+  // ت9: correcting one line of a posted opening balance. The original entry is
+  // never touched — the correction posts the difference as its own entry and
+  // moves the one line it belongs to.
+  const [adjusting, setAdjusting] = useState<OpeningLineRow | null>(null);
+  const [adjustAmount, setAdjustAmount] = useState("");
+  const [adjustReason, setAdjustReason] = useState("");
+  const [adjustBusy, setAdjustBusy] = useState(false);
+  const isEnAdjust = locale === "en";
+
+  const openAdjust = (row: OpeningLineRow) => {
+    setAdjusting(row);
+    setAdjustAmount(String(row.current));
+    setAdjustReason("");
+  };
+
+  const adjustDelta = useMemo(() => {
+    if (!adjusting) return 0;
+    const value = Number(adjustAmount);
+    if (!Number.isFinite(value)) return 0;
+    return Math.round((value - adjusting.current) * 100) / 100;
+  }, [adjusting, adjustAmount]);
+
+  const submitAdjust = useCallback(async () => {
+    if (!adjusting || !companyId) return;
+    if (Math.abs(adjustDelta) < 0.005) {
+      toast.error(
+        isEnAdjust
+          ? "The correct figure is the figure already posted — there is no difference to record."
+          : "الرصيد الصحيح زي المسجّل بالظبط — مفيش فرق يتسجل.",
+      );
+      return;
+    }
+    if (adjustReason.trim().length < 3) {
+      toast.error(
+        isEnAdjust
+          ? "Write the reason for the correction — it posts a journal entry."
+          : "اكتب سبب التصحيح — التصحيح بيسجّل قيد في اليومية، ولازم يبقى واضح ليه.",
+      );
+      return;
+    }
+    setAdjustBusy(true);
+    try {
+      const res = await fetch("/api/opening-balances/adjust", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          kind: adjusting.kind,
+          refId: adjusting.refId,
+          newAmount: Number(adjustAmount),
+          reason: adjustReason.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data?.error || (isEnAdjust ? "The correction did not go through." : "التصحيح متمّش."));
+        return;
+      }
+      const signed = `${Number(data?.delta ?? adjustDelta) >= 0 ? "+" : "−"}${money(Math.abs(Number(data?.delta ?? adjustDelta)))}`;
+      toast.success(
+        isEnAdjust
+          ? `Opening balance corrected for ${data?.name ?? adjusting.name} by ${signed} EGP — entry ${data?.entryNumber || "—"}.`
+          : `تم تسجيل تصحيح رصيد افتتاحي لـ${data?.name ?? adjusting.name} بفرق ${signed} ج.م — قيد رقم ${data?.entryNumber || "—"}.`,
+      );
+      setAdjusting(null);
+      await load();
+    } catch {
+      toast.error(isEnAdjust ? "The correction did not go through." : "التصحيح متمّش.");
+    } finally {
+      setAdjustBusy(false);
+    }
+  }, [adjusting, companyId, adjustAmount, adjustReason, adjustDelta, isEnAdjust, load, money, toast]);
+
+  // The lines that were actually posted, with what each one was opened with and
+  // what earlier corrections did to it. Built from the stored lines, not from
+  // today's figures, so a line cannot appear that the entry never carried.
+  const openingLineRows = useMemo<OpeningLineRow[]>(() => {
+    const corrections = state.corrections ?? {};
+    const customers = state.suggested?.customers ?? [];
+    const suppliers = state.suggested?.suppliers ?? [];
+    const treasuries = state.suggested?.treasuries ?? [];
+    const rows: OpeningLineRow[] = [];
+    for (const [key, bucket] of Object.entries(corrections)) {
+      const [kind, refId] = key.split(":");
+      const round = (value: number) => Math.round(value * 100) / 100;
+      if (kind === "CUSTOMER") {
+        const row = customers.find((customer) => customer.id === refId);
+        rows.push({
+          kind: "CUSTOMER",
+          refId,
+          name: row?.name ?? "—",
+          original: bucket.original,
+          adjusted: bucket.adjusted,
+          current: round(Number(row?.ledger ?? row?.balance ?? 0)),
+        });
+      } else if (kind === "SUPPLIER") {
+        const row = suppliers.find((supplier) => supplier.id === refId);
+        rows.push({
+          kind: "SUPPLIER",
+          refId,
+          name: row?.name ?? "—",
+          original: bucket.original,
+          adjusted: bucket.adjusted,
+          // A supplier ledger holds a credit as a negative balance.
+          current: round(-Number(row?.ledger ?? 0)),
+        });
+      } else if (kind === "TREASURY") {
+        const row = treasuries.find((treasury) => treasury.id === refId);
+        rows.push({
+          kind: "TREASURY",
+          refId,
+          name: row?.name ?? "—",
+          original: bucket.original,
+          adjusted: bucket.adjusted,
+          current: round(Number(row?.balance ?? 0)),
+        });
+      }
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  }, [state.corrections, state.suggested]);
+
+  const signedMoney = (value: number) => `${value >= 0 ? "+" : "−"}${money(Math.abs(value))}`;
+
   const customersTitle = locale === "en" ? "Customers — one line per customer" : "العملاء — عميل لكل سطر";
   const customersIntro =
     locale === "en"
@@ -547,6 +691,91 @@ export default function OpeningBalancesPage() {
           </button>
           )}
           <p className="mt-2 text-xs text-emerald-700">{reverseConfirm}</p>
+
+          {state.canCorrect && openingLineRows.length > 0 && (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-start text-slate-800">
+              <div className="mb-1 text-sm font-semibold">تصحيح سطر مسجّل</div>
+              <p className="mb-3 text-xs text-slate-500">
+                لو رقم اتكتب غلط في سطر واحد، صحّحه من هنا. التصحيح بيسجّل قيد تسوية بالفرق بس، والقيد الأصلي بيفضل زي ما هو — مش بنمسح ولا بنعدّل قيد اتسجل.
+              </p>
+              <div className="divide-y divide-slate-100">
+                {openingLineRows.map((row) => (
+                  <div
+                    key={`${row.kind}:${row.refId}`}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-slate-800">{row.name}</div>
+                      <div className="text-xs text-slate-500">
+                        الأصلي: {money(row.original)} · التصحيحات: {signedMoney(row.adjusted)} · الحالي: {money(row.current)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openAdjust(row)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      تصحيح
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {adjusting && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+              <div className="w-full max-w-lg rounded-2xl bg-white p-5 text-start shadow-xl">
+                <h3 className="mb-3 text-base font-bold text-slate-900">تصحيح رصيد افتتاحي — {adjusting.name}</h3>
+                <p className="mb-3 text-sm text-slate-600">
+                  الرصيد المسجّل حاليًا: <span className="font-semibold text-slate-900">{money(adjusting.current)}</span> ج.م
+                </p>
+                <label className="mb-3 block">
+                  <span className="mb-1 block text-sm font-medium text-slate-700">الرصيد الصحيح</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={adjustAmount}
+                    onChange={(event) => setAdjustAmount(event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                  />
+                </label>
+                <p className="mb-3 text-sm text-slate-700">
+                  الفرق: <span className="font-semibold text-slate-900">{signedMoney(adjustDelta)}</span> ج.م
+                </p>
+                <label className="mb-3 block">
+                  <span className="mb-1 block text-sm font-medium text-slate-700">السبب</span>
+                  <textarea
+                    rows={2}
+                    value={adjustReason}
+                    onChange={(event) => setAdjustReason(event.target.value)}
+                    placeholder="مثال: الرقم اتكتب غلط في الورقة، والتصحيح من كشف المورد"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                  />
+                </label>
+                <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  التصحيح بيسجّل قيد تسوية جديد بالفرق بس. القيد الافتتاحي الأصلي بيفضل زي ما هو — مش بنمسح ولا بنعدّل قيد اتسجل. التصحيح بيتسجل في اليومية برقم قيد، وتقدر تطبعه من هناك.
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAdjusting(null)}
+                    className="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void submitAdjust()}
+                    disabled={adjustBusy}
+                    className="flex-1 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
+                  >
+                    {adjustBusy ? "بيتسجل..." : "تسجيل التصحيح"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <>

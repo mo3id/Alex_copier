@@ -26,6 +26,9 @@ const mocks = vi.hoisted(() => {
     // opening quantity for stock that a purchase or a sale already created.
     stockMovement: { findMany: vi.fn() },
     account: { findFirst: vi.fn(), findMany: vi.fn() },
+    // What each posted line was opened with and what corrections did to it,
+    // read by the GET so the screen can show «الأصلي · التصحيحات · الحالي».
+    openingBalanceLine: { findMany: vi.fn().mockResolvedValue([]) },
   };
   return {
     tx,

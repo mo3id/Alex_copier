@@ -145,7 +145,28 @@ export async function GET(request: Request) {
   // An entry that has been reversed is history: the screen opens again so the
   // manager can post the corrected numbers.
   const reversedOpeningIds = new Set(reversalEntries.map((entry) => entry.referenceId ?? ""));
-  const posted = postedEntries.filter((entry) => !reversedOpeningIds.has(entry.id)).length;
+  const liveOpeningIds = postedEntries
+    .filter((entry) => !reversedOpeningIds.has(entry.id))
+    .map((entry) => entry.id);
+  const posted = liveOpeningIds.length;
+
+  // What each line was posted with, and what corrections did to it afterwards.
+  // A correction is its own entry, so the original figure never changes: the
+  // screen needs both numbers to show the accountant «الأصلي · التصحيحات ·
+  // الحالي» instead of a figure that quietly moved.
+  const openingLines = await prisma.openingBalanceLine.findMany({
+    where: { companyId },
+    select: { entryId: true, kind: true, refId: true, amount: true },
+  });
+  const liveOpeningIdSet = new Set(liveOpeningIds);
+  const corrections: Record<string, { original: number; adjusted: number }> = {};
+  for (const line of openingLines) {
+    const key = `${line.kind}:${line.refId}`;
+    const bucket = corrections[key] ?? { original: 0, adjusted: 0 };
+    if (liveOpeningIdSet.has(line.entryId)) bucket.original = Math.round((bucket.original + Number(line.amount ?? 0)) * 100) / 100;
+    else bucket.adjusted = Math.round((bucket.adjusted + Number(line.amount ?? 0)) * 100) / 100;
+    corrections[key] = bucket;
+  }
 
   const supplierLedgerBySupplier = new Map<string, number>();
   for (const row of supplierLedgers) supplierLedgerBySupplier.set(row.supplierId, Number(row.balance ?? 0));
@@ -225,6 +246,10 @@ export async function GET(request: Request) {
     companyId,
     accounts,
     alreadyPosted: posted > 0,
+    // A correction corrects a posting that exists, so the screen only offers it
+    // once there is a live opening entry to correct.
+    canCorrect: posted > 0,
+    corrections,
     suggested: {
       customersTotal: Math.round(customers.reduce((s, c) => s + Number(c.balance ?? 0), 0) * 100) / 100,
       suppliersCount: suppliers.length,
