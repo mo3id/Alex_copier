@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => {
   const db: Record<string, any> = {
     payrollRun: { findUnique: vi.fn(), update: vi.fn() },
     treasury: { findFirst: vi.fn() },
+    // The payout voucher is linked back to its run after it posts.
+    treasuryTransaction: { update: vi.fn() },
     account: { findFirst: vi.fn() },
     journalEntry: { create: vi.fn() },
     approvalLog: { create: vi.fn() },
