@@ -223,13 +223,32 @@ export async function buildCustomerStatement(
       });
     }
   }
+  // A collection against a contract is not a movement of the customer's
+  // receivable, so it gets no line of its own: a zero-value «تحصيل عقد» row put
+  // the same money on the statement twice and moved nothing. Its source is said
+  // in the payment's own description instead, once, where the money is.
+  const contractReceipts = (treasuryCustomerTxs as Array<Record<string, unknown>>)
+    .filter((t) => t.voucherType === "RECEIPT" && Boolean(t.contractId) && !t.reversedTransactionId)
+    .slice();
+  const contractNoteFor = (amount: number): string | null => {
+    const index = contractReceipts.findIndex((t) => Math.abs(Number(t.amount) - amount) < 0.01);
+    if (index === -1) return null;
+    const [receipt] = contractReceipts.splice(index, 1);
+    const ref = String(receipt.voucherNumber ?? receipt.contractId ?? "");
+    return isEn ? `Contract collection ${ref}` : `تحصيل عقد ${ref}`;
+  };
+
   for (const p of payments) {
+    const contractNote = contractNoteFor(Number(p.amount));
+    const paymentDescription = contractNote
+      ? `${p.notes ? `${p.notes} · ` : ""}${contractNote}`
+      : p.notes;
     moves.push({
       id: p.id,
       type: "PAYMENT",
       date: p.createdAt.toISOString(),
       ref: p.notes,
-      description: p.notes,
+      description: paymentDescription,
       debit: 0,
       credit: p.amount,
       amount: -p.amount,
@@ -321,21 +340,8 @@ export async function buildCustomerStatement(
       // already shows it. Printing it again as a zero-value «تحصيل عقد» line put
       // the same collection on the statement twice — once as nothing, once as
       // the payment — and told the reader a plain collection was a contract one.
-      if (!(t as { contractId?: string | null }).contractId) continue;
-      moves.push({
-        id: `treasury-${t.id}`,
-        type: "CONTRACT_COLLECTION",
-        date: when.toISOString(),
-        ref: t.voucherNumber,
-        description: t.description ?? (isEn ? "Contract collection" : "تحصيل عقد"),
-        debit: t.amount,
-        credit: t.amount,
-        amount: 0,
-        balance: 0,
-        sort: when.getTime(),
-        finalized: true,
-        companyId: t.companyId ?? null,
-      });
+      // No line at all: the source is named in the payment row that carries the
+      // money (see contractNoteFor above).
       continue;
     }
     if (t.voucherType !== "PAYMENT") continue;

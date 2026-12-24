@@ -465,6 +465,32 @@ describe("QA defect 16/18: statement totals and invoice numbers", () => {
     expect(rows.filter((row) => row.type === "PAYMENT")).toHaveLength(1);
   });
 
+  it("has no line that moves nothing, and names the contract on the payment", async () => {
+    seed({
+      findUnique: customer(),
+      sales: [sale("so-1", 100, { invoiceNumber: "SO-2026-000001" })],
+      payments: [payment("p-1", 250, { notes: "تحصيل من العميل" })],
+      treasuryTxs: [
+        receipt("t-1", 250, "تحصيل عقد صيانة", { contractId: "contract-9" }),
+        receipt("t-2", 100, "تحصيل من العميل — كاش"),
+      ],
+    });
+
+    const s = await buildCustomerStatement("cust-1");
+    const rows = s?.rows ?? [];
+    // No debit = credit row at all: the contract collection is not a movement.
+    for (const row of rows) {
+      expect(row.debit === row.credit && row.debit !== 0).toBe(false);
+      expect(row.debit === 0 && row.credit === 0).toBe(false);
+    }
+    // The money appears once, and its line says where it came from.
+    const paymentRows = rows.filter((row) => row.type === "PAYMENT");
+    expect(paymentRows).toHaveLength(1);
+    expect(String(paymentRows[0].description)).toContain("تحصيل عقد");
+    expect(String(paymentRows[0].description)).toContain("RCV-t-1");
+    expect(rows.filter((row) => row.type === "CONTRACT_COLLECTION")).toHaveLength(0);
+  });
+
   it("does not count informational receipts or credit notes in the headline totals", async () => {
     seed({
       findUnique: customer(),
