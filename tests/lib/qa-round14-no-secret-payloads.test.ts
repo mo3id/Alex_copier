@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
+import { isSensitiveField } from "@/lib/audit-readability";
+
 /**
  * The change log was sending a user row's passwordHash, tokenVersion and
  * displayPassword to the browser inside the raw before/after snapshots. The
@@ -18,7 +20,15 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 const API_FILES = walk(path.join(process.cwd(), "src/app/api"));
-const SECRET_COLUMNS = ["passwordHash", "displayPassword", "tokenVersion"];
+const SECRET_COLUMNS = [
+  "passwordHash",
+  "displayPassword",
+  "tokenVersion",
+  // A customer's statement link: the token is a way in, and its dates say when.
+  "statementToken",
+  "statementTokenCreatedAt",
+  "statementTokenExpiresAt",
+];
 
 describe("مفيش أسرار في أي رد من الـAPI", () => {
   it("كل قراءة لجدول المستخدمين بتسمّي أعمدتها", () => {
@@ -70,6 +80,15 @@ describe("مفيش أسرار في أي رد من الـAPI", () => {
     const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/audit-log/route.ts"), "utf8");
     expect(route).toContain("const { before: _before, after: _after, ...rest } = row;");
     expect(route).toContain("...rest,");
+    // The snapshots are where a customer's statement token lived, and they are
+    // not part of the answer at all.
+    expect(route).not.toMatch(/NextResponse\.json\(\s*readable[\s\S]{0,40}before/);
+  });
+
+  it("توكِن كشف الحساب وأعمدة المستخدم السرية كلهم بيتشالوا من الجملة", () => {
+    for (const column of SECRET_COLUMNS) {
+      expect(isSensitiveField(column), column).toBe(true);
+    }
   });
 
   it("الحسابات مش بتتعدل من شركة تانية", () => {

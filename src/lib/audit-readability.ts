@@ -25,6 +25,7 @@ export const ACTION_LABELS: Record<string, { ar: string; en: string }> = {
   CANCEL: { ar: "ألغى", en: "Cancelled" },
   LOGIN: { ar: "دخل", en: "Signed in" },
   LOGIN_SUCCESS: { ar: "تسجيل دخول ناجح", en: "Signed in" },
+  PASSWORD_REVEAL: { ar: "كشف كلمة مرور", en: "Password revealed" },
   LOGIN_FAILED: { ar: "محاولة دخول فاشلة", en: "Failed sign-in" },
   LOGIN_BLOCKED: { ar: "دخول موقوف", en: "Sign-in blocked" },
   LOGOUT: { ar: "خرج", en: "Signed out" },
