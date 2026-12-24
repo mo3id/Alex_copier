@@ -19,6 +19,8 @@ import FormModal from "@/components/FormModal";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
 import { apiErrorMessage } from "@/lib/api-client";
+import { FormFieldError } from "@/components/FormFieldError";
+import { clearFieldError, contactFieldErrors, fieldErrorsFrom, type FieldErrors } from "@/lib/contact-field-errors";
 import { fetchPhoneOwners } from "@/lib/phone-duplicate-client";
 import { phoneDuplicateWarning } from "@/lib/phone-duplicate";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -100,6 +102,8 @@ export default function SuppliersPage() {
   const [selected, setSelected] = useState<Supplier | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState("");
+  // A refused field keeps its own line under the input until it is corrected.
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -212,6 +216,7 @@ export default function SuppliersPage() {
     setForm(emptyForm);
     setEditingId(null);
     setFormError("");
+    setFieldErrors({});
     setShowForm(true);
   };
 
@@ -230,6 +235,7 @@ export default function SuppliersPage() {
     });
     setEditingId(supplier.id);
     setFormError("");
+    setFieldErrors({});
     setShowForm(true);
   };
 
@@ -293,10 +299,14 @@ export default function SuppliersPage() {
       setFormError(t("common.required"));
       return;
     }
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      setFormError(t("errors.INVALID_EMAIL"));
+    // The phone and email rules answer here first, under the field they refuse.
+    const contactErrors = contactFieldErrors({ phone: form.phone, email: form.email });
+    if (Object.keys(contactErrors).length > 0) {
+      setFieldErrors(contactErrors);
+      setFormError("");
       return;
     }
+    setFieldErrors({});
     // The same warning as the customer form: the number is how the office knows
     // a party, so a second card on the same number is named before the save.
     const phoneOwners = await fetchPhoneOwners(form.phone, { supplierId: editingId });
@@ -314,6 +324,12 @@ export default function SuppliersPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        const named = fieldErrorsFrom(data);
+        if (Object.keys(named).length > 0) {
+          setFieldErrors(named);
+          setFormError("");
+          return;
+        }
         setFormError(apiErrorMessage(data, t));
         return;
       }
@@ -428,12 +444,13 @@ export default function SuppliersPage() {
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700" htmlFor="supplier-field-3">{t("suppliers.phone")}</label>
-            <input id="supplier-field-3" type="text" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="supplier-field-3" type="text" value={form.phone} onChange={(e) => { setField("phone", e.target.value); setFieldErrors((prev) => clearFieldError(prev, "phone")); }} aria-invalid={Boolean(fieldErrors.phone)} aria-describedby={fieldErrors.phone ? "supplier-phone-error" : undefined} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <FormFieldError id="supplier-phone-error" message={fieldErrors.phone} />
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700" htmlFor="supplier-field-4">{t("suppliers.email")}</label>
-            <input id="supplier-field-4" type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            {formError && form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && <p className="text-xs text-red-600" role="alert">{t("errors.INVALID_EMAIL")}</p>}
+            <input id="supplier-field-4" type="email" value={form.email} onChange={(e) => { setField("email", e.target.value); setFieldErrors((prev) => clearFieldError(prev, "email")); }} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "supplier-email-error" : undefined} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <FormFieldError id="supplier-email-error" message={fieldErrors.email} />
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700" htmlFor="supplier-field-5">{t("suppliers.address")}</label>

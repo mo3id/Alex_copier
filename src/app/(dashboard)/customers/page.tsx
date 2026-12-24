@@ -35,6 +35,8 @@ import { notifyDataChanged } from "@/lib/data-events";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { isCreditUsedNote } from "@/lib/customer-credit";
 import { NO_COMPANY_TAB, UNALLOCATED_TAB, balanceForCompanyTab, customerCompanyIds, sumCustomerCompanyTabs } from "@/lib/customer-company-tabs";
+import { FormFieldError } from "@/components/FormFieldError";
+import { clearFieldError, contactFieldErrors, fieldErrorsFrom, type FieldErrors } from "@/lib/contact-field-errors";
 import { SIMILAR_NAME_STYLES, similarNameGroups } from "@/lib/customer-name-match";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { formatNumberAr } from "@/lib/format-number";
@@ -158,6 +160,8 @@ export default function CustomersPage() {
   const [editingBalances, setEditingBalances] = useState<Record<string, number>>({});
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
+  // A refused field keeps its own line under the input until it is corrected.
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -408,6 +412,7 @@ export default function CustomersPage() {
     });
     setEditingId(customer.id);
     setError("");
+    setFieldErrors({});
     setShowForm(true);
   };
 
@@ -417,10 +422,14 @@ export default function CustomersPage() {
       setError(t("common.required"));
       return;
     }
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      setError(t("errors.INVALID_EMAIL"));
+    // The phone and email rules answer here first, under the field they refuse.
+    const contactErrors = contactFieldErrors({ phone: form.phone, email: form.email });
+    if (Object.keys(contactErrors).length > 0) {
+      setFieldErrors(contactErrors);
+      setError("");
       return;
     }
+    setFieldErrors({});
     // A number that is already on another card splits one person's debts over
     // two accounts, so the form names the owner before it saves. It warns and
     // never blocks: branches share a switchboard, and the office decides.
@@ -447,6 +456,13 @@ export default function CustomersPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        // A route that names the field puts its refusal under that input.
+        const named = fieldErrorsFrom(data);
+        if (Object.keys(named).length > 0) {
+          setFieldErrors(named);
+          setError("");
+          return;
+        }
         setError(apiErrorMessage(data, t));
         return;
       }
@@ -892,12 +908,13 @@ export default function CustomersPage() {
           </div>
           <div className="space-y-1.5">
             <label htmlFor="customer-phone" className="block text-sm font-medium text-slate-700">{t("customers.phone")} <span className="text-rose-600">*</span></label>
-            <input id="customer-phone" name="phone" type="text" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="customer-phone" name="phone" type="text" value={form.phone} onChange={(e) => { setField("phone", e.target.value); setFieldErrors((prev) => clearFieldError(prev, "phone")); }} aria-invalid={Boolean(fieldErrors.phone)} aria-describedby={fieldErrors.phone ? "customer-phone-error" : undefined} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <FormFieldError id="customer-phone-error" message={fieldErrors.phone} />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="customer-email" className="block text-sm font-medium text-slate-700">{t("customers.email")}</label>
-            <input id="customer-email" name="email" type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            {error && form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && <p className="text-xs text-red-600" role="alert">{t("errors.INVALID_EMAIL")}</p>}
+            <input id="customer-email" name="email" type="email" value={form.email} onChange={(e) => { setField("email", e.target.value); setFieldErrors((prev) => clearFieldError(prev, "email")); }} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "customer-email-error" : undefined} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <FormFieldError id="customer-email-error" message={fieldErrors.email} />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="customer-address" className="block text-sm font-medium text-slate-700">{t("customers.address")}</label>

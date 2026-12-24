@@ -45,6 +45,8 @@ interface User {
 
 import { isGroupLevelAdminRole, isRolesAdminRole, ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
 import { CUSTOM_ROLE_PREFIX, roleValueOf } from "@/lib/user-role-value";
+import { FormFieldError } from "@/components/FormFieldError";
+import { clearFieldError, contactFieldErrors, fieldErrorsFrom, type FieldErrors } from "@/lib/contact-field-errors";
 import RowAction from "@/components/RowAction";
 import { SectionIcon } from "@/components/design/PageSurface";
 
@@ -131,6 +133,8 @@ const [modalOpen, setModalOpen] = useState(false);
   const [revealingPasswords, setRevealingPasswords] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  // A refused field keeps its own line under the input until it is corrected.
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notifEnvOverride, setNotifEnvOverride] = useState(false);
@@ -233,6 +237,7 @@ setUsersLoaded(true);
     setForm(isGeneralManager ? emptyForm : { ...emptyForm, companyId: companies[0]?.id ?? "" });
     setShowPassword(false);
     setFormError("");
+    setFieldErrors({});
     setModalOpen(true);
   };
 
@@ -250,6 +255,7 @@ setUsersLoaded(true);
     });
     setShowPassword(false);
     setFormError("");
+    setFieldErrors({});
     setModalOpen(true);
   };
 
@@ -263,6 +269,14 @@ setUsersLoaded(true);
       setFormError("اختر الشركة — الحقل مطلوب. المستخدم لازم يكون تابع لشركة واحدة.");
       return;
     }
+    // The phone rule answers here first, under the field it refuses.
+    const contactErrors = contactFieldErrors({ phone: form.phone });
+    if (Object.keys(contactErrors).length > 0) {
+      setFieldErrors(contactErrors);
+      setFormError("");
+      return;
+    }
+    setFieldErrors({});
     setSaving(true);
     setFormError("");
     try {
@@ -295,6 +309,12 @@ setUsersLoaded(true);
       const data = await res.json();
 
       if (!res.ok) {
+        const named = fieldErrorsFrom(data);
+        if (Object.keys(named).length > 0) {
+          setFieldErrors(named);
+          setFormError("");
+          return;
+        }
         setFormError(apiErrorMessage(data, t, "settings.actionFailed"));
         return;
       }
@@ -861,10 +881,16 @@ setUsers((prev) => prev.filter((u) => u.id !== user.id));
                   inputMode="tel"
                   autoComplete="tel"
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, phone: e.target.value });
+                    setFieldErrors((prev) => clearFieldError(prev, "phone"));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  aria-describedby={fieldErrors.phone ? "user-phone-error" : undefined}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
                   placeholder="01xxxxxxxxx"
                 />
+                <FormFieldError id="user-phone-error" message={fieldErrors.phone} />
               </div>
 
               <div>

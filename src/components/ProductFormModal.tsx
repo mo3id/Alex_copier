@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { formatNumberAr } from "@/lib/format-number";
 import { useI18n, type TFn } from "@/i18n/context";
 import { apiErrorMessage } from "@/lib/api-client";
+import { FormFieldError } from "@/components/FormFieldError";
+import { clearFieldError, type FieldErrors } from "@/lib/contact-field-errors";
 import { notifyDataChanged } from "@/lib/data-events";
 import SubmitButton from "@/components/SubmitButton";
 import { Save, X } from "lucide-react";
@@ -134,6 +136,8 @@ export default function ProductFormModal({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // A refusal the route ties to one field is printed under that field.
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   // Handle escape key
   useEffect(() => {
@@ -211,6 +215,23 @@ export default function ProductFormModal({
 
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        // The route names the code; the code names the field. The message stays
+        // under that input until the value is corrected.
+        const fieldByCode: Record<string, string> = {
+          NAME_REQUIRED: "name",
+          DUPLICATE_PRODUCT_NAME: "name",
+          COMPANY_REQUIRED: "companyId",
+          COMPANY_NOT_FOUND: "companyId",
+          INVALID_PRODUCT_TYPE: "productType",
+          INVALID_PRICE: "retailPrice",
+          INVALID_MIN_STOCK: "minStock",
+        };
+        const field = fieldByCode[String((data as { code?: string } | null)?.code ?? "")];
+        if (field) {
+          setFieldErrors({ [field]: apiErrorMessage(data, t) });
+          setError("");
+          return;
+        }
         setError(apiErrorMessage(data, t));
         return;
       }
@@ -266,10 +287,16 @@ export default function ProductFormModal({
               <input
                 type="text"
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, name: e.target.value });
+                  setFieldErrors((prev) => clearFieldError(prev, "name"));
+                }}
+                aria-invalid={Boolean(fieldErrors.name)}
+                aria-describedby={fieldErrors.name ? "product-name-error" : undefined}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               />
+              <FormFieldError id="product-name-error" message={fieldErrors.name} />
             </div>
             <div className="space-y-1.5">
               <label className="mb-1 block text-sm font-medium text-slate-700">
@@ -291,7 +318,12 @@ export default function ProductFormModal({
               </label>
               <select
                 value={form.companyId}
-                onChange={(e) => setForm({ ...form, companyId: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, companyId: e.target.value });
+                  setFieldErrors((prev) => clearFieldError(prev, "companyId"));
+                }}
+                aria-invalid={Boolean(fieldErrors.companyId)}
+                aria-describedby={fieldErrors.companyId ? "product-company-error" : undefined}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               >
@@ -302,6 +334,7 @@ export default function ProductFormModal({
                   </option>
                 ))}
               </select>
+              <FormFieldError id="product-company-error" message={fieldErrors.companyId} />
             </div>
             <div className="space-y-1.5">
               <label className="mb-1 block text-sm font-medium text-slate-700">SKU</label>

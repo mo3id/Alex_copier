@@ -18,6 +18,8 @@ import TablePrintButton from "@/components/TablePrintButton";
 import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import { FormFieldError } from "@/components/FormFieldError";
+import { clearFieldError, contactFieldErrors, fieldErrorsFrom, type FieldErrors } from "@/lib/contact-field-errors";
 import { isValidEmployeeCode, nextEmployeeCode, normalizeDigits } from "@/lib/hr-employee-code";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import { Plus, Eye, Pencil, Trash2, Users, UserCheck, Wallet, Briefcase } from "lucide-react";
@@ -73,6 +75,8 @@ function EmployeesContent() {
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState("");
+  // A refused field keeps its own line under the input until it is corrected.
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const [formData, setFormData] = useState({
     code: "",
@@ -155,6 +159,7 @@ function EmployeesContent() {
   const openAddModal = () => {
     setEditingEmployee(null);
     setFormError("");
+    setFieldErrors({});
     const nextCode = nextEmployeeCode(employees.map((e) => e.code));
     setFormData({
       code: nextCode,
@@ -182,6 +187,7 @@ function EmployeesContent() {
   const openEditModal = (emp: Employee) => {
     setEditingEmployee(emp);
     setFormError("");
+    setFieldErrors({});
     setFormData({
       code: emp.code,
       fingerprintId: emp.fingerprintId || "",
@@ -219,6 +225,16 @@ function EmployeesContent() {
       return;
     }
 
+    // The phone and email rules are answered here first, so the refusal lands
+    // under the field instead of a toast over a dialog that looks saved.
+    const contactErrors = contactFieldErrors({ phone: formData.phone, email: formData.email });
+    if (Object.keys(contactErrors).length > 0) {
+      setFieldErrors(contactErrors);
+      setFormError("");
+      return;
+    }
+    setFieldErrors({});
+
     startTransition(async () => {
       try {
         const payload = {
@@ -238,6 +254,14 @@ function EmployeesContent() {
 
         const data = await res.json();
         if (!res.ok) {
+          // The route names the field it refused; that refusal belongs under
+          // the input, not in a toast that disappears.
+          const named = fieldErrorsFrom(data);
+          if (Object.keys(named).length > 0) {
+            setFieldErrors(named);
+            setFormError("");
+            return;
+          }
           throw new Error(data.error || t("hr.employees.toastSaveError"));
         }
 
@@ -634,9 +658,15 @@ function EmployeesContent() {
                 <input
                   type="text"
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, phone: e.target.value });
+                    setFieldErrors((prev) => clearFieldError(prev, "phone"));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  aria-describedby={fieldErrors.phone ? "employee-phone-error" : undefined}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 />
+                <FormFieldError id="employee-phone-error" message={fieldErrors.phone} />
               </div>
 
               <div>
@@ -644,9 +674,15 @@ function EmployeesContent() {
                 <input
                   type="email"
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, email: e.target.value });
+                    setFieldErrors((prev) => clearFieldError(prev, "email"));
+                  }}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? "employee-email-error" : undefined}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 />
+                <FormFieldError id="employee-email-error" message={fieldErrors.email} />
               </div>
 
               <div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
+import { fieldErrorsFrom } from "@/lib/contact-field-errors";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import { successMessage } from "@/lib/success-message";
@@ -316,6 +317,10 @@ export default function SalesPage() {
   /** Quantity on hand per warehouse per product, so the line can show its own store's figure. */
   const [stockByWarehouse, setStockByWarehouse] = useState<Record<string, Record<string, number>>>({});
   const [qtyErrors, setQtyErrors] = useState<Record<number, string>>({});
+  // A half-filled line names the row it is on; the header fields name
+  // themselves. Both stay under the field until the value is fixed.
+  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
+  const [formFieldErrors, setFormFieldErrors] = useState<{ company?: string; customer?: string; treasury?: string; items?: string; tradeIn?: string }>({});
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
   const [showInterForm, setShowInterForm] = useState(false);
@@ -1046,6 +1051,8 @@ export default function SalesPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setQtyErrors({});
+    setRowErrors({});
+    setFormFieldErrors({});
     // Empty leftover rows are ignored, but a half-filled line must be fixed
     // rather than silently dropped from the saved invoice.
     const completeRows: ItemRow[] = [];
@@ -1054,13 +1061,11 @@ export default function SalesPage() {
       if (!row.productId && !row.quantity.trim() && !row.unitPrice.trim() && !row.discount.trim()) continue;
       if (!row.quantity.trim()) {
         setQtyErrors({ [index]: t("ui.theQuantityIsRequired") });
-        toastError(t("ui.theQuantityIsRequired"));
         return;
       }
       const quantity = Number(row.quantity);
       if (!Number.isInteger(quantity) || quantity <= 0) {
         setQtyErrors({ [index]: t("ui.theQuantityIsInvalid") });
-        toastError(t("ui.theQuantityIsInvalid"));
         return;
       }
       const unitPrice = Number(row.unitPrice);
@@ -1070,14 +1075,13 @@ export default function SalesPage() {
         Number.isFinite(unitPrice) &&
         unitPrice >= 0;
       if (!valid) {
-        toastError(`${t("sales.incompleteRow")} ${index + 1}`);
+        setRowErrors({ [index]: `${t("sales.incompleteRow")} ${index + 1}` });
         return;
       }
       completeRows.push(row);
     }
     if (!completeRows.length) {
-      setQtyErrors({ 0: t("ui.theQuantityIsRequired") });
-      toastError(t("ui.theQuantityIsRequired"));
+      setFormFieldErrors({ items: t("ui.addAtLeastOneItem") });
       return;
     }
     const items = completeRows.map((row) => ({
@@ -1117,7 +1121,7 @@ export default function SalesPage() {
         const quantity = Number(row.quantity);
         const value = Number(row.value);
         if ((!row.productId && !row.name.trim()) || !Number.isInteger(quantity) || quantity <= 0 || !Number.isFinite(value) || value < 0) {
-          toastError(t("ui.theTradeInItemS", { p1: index + 1 }));
+          setFormFieldErrors({ tradeIn: t("ui.theTradeInItemS", { p1: index + 1 }) });
           return;
         }
         tradeIns.push({
@@ -1132,7 +1136,7 @@ export default function SalesPage() {
         });
       }
       if (tradeIns.length === 0) {
-        toastError(t("ui.addAtLeastOneItem"));
+        setFormFieldErrors({ tradeIn: t("ui.addAtLeastOneItem") });
         return;
       }
     }
@@ -1142,7 +1146,7 @@ export default function SalesPage() {
     // reconcile a branch or a bank account from a silent fallback.
     const cashComingIn = form.paymentMethod === "CASH" || (parseFloat(form.paidAmount) || 0) > 0;
     if (formMode !== "tradeIn" && cashComingIn && !form.treasuryId) {
-      toastError(t("ui.chooseTheTreasuryToPayFrom").replace("هتتصرف منها الدفعة", "هتتحصّل فيها"));
+      setFormFieldErrors({ treasury: t("ui.chooseTheTreasuryToPayFrom").replace("هتتصرف منها الدفعة", "هتتحصّل فيها") });
       return;
     }
 
@@ -1220,6 +1224,15 @@ export default function SalesPage() {
         }))
       ) {
         await submitSale({ ...payload, confirmZeroPrice: true }, true);
+        return;
+      }
+      // A route that names a field puts its refusal under that field; a toast
+      // over a form that still looks filled in tells nobody what to correct.
+      const named = fieldErrorsFrom(data);
+      const namedKey = Object.keys(named)[0];
+      if (namedKey) {
+        setFormFieldErrors({ [namedKey]: named[namedKey] });
+        setSaving(false);
         return;
       }
       toastError(apiErrorMessage(data, t));
@@ -1554,12 +1567,13 @@ export default function SalesPage() {
             </div>
           )}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("companies.selectCompany")}</label><select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value, customerId: "" })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required><option value="">{t("companies.selectCompany")}</option>{companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}</select></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("companies.selectCompany")}</label><select value={form.companyId} onChange={(e) => { setForm({ ...form, companyId: e.target.value, customerId: "" }); setFormFieldErrors((prev) => ({ ...prev, company: undefined })); }} aria-invalid={Boolean(formFieldErrors.company)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required><option value="">{t("companies.selectCompany")}</option>{companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}</select>{formFieldErrors.company && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.company}</p>}</div>
             <SelectWithAdd
               label={t("sales.customer")}
               value={form.customerId}
               onChange={(v) => {
                 setForm({ ...form, customerId: v });
+                setFormFieldErrors((prev) => ({ ...prev, customer: undefined }));
                 void loadCustomerBalance(v);
               }}
               options={(form.companyId
@@ -1599,6 +1613,7 @@ export default function SalesPage() {
               }
               return null;
             })()}
+            {formFieldErrors.customer && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.customer}</p>}
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.engineerOptional")}</label><SearchableSelect value={form.engineerId} onChange={(v) => setForm({ ...form, engineerId: v })} options={engineers.map((engineer) => ({ value: engineer.id, label: engineer.name }))} placeholder={t("ui.engineerOptional")} /></div>
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.orderType")}</label><select value={form.orderType} onChange={(e) => setForm({ ...form, orderType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="MACHINE_SALE">{ORDER_TYPE_LABELS(t).MACHINE_SALE}</option><option value="SPARE_PART_SALE">{ORDER_TYPE_LABELS(t).SPARE_PART_SALE}</option></select></div>
             <SelectWithAdd
@@ -1674,7 +1689,8 @@ export default function SalesPage() {
                   <label className="block text-sm font-medium text-slate-700">{t("ui.treasury_2")} <span className="text-red-500">*</span></label>
                   <select
                     value={form.treasuryId}
-                    onChange={(e) => setForm({ ...form, treasuryId: e.target.value })}
+                    onChange={(e) => { setForm({ ...form, treasuryId: e.target.value }); setFormFieldErrors((prev) => ({ ...prev, treasury: undefined })); }}
+                    aria-invalid={Boolean(formFieldErrors.treasury)}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required
                   >
@@ -1687,6 +1703,7 @@ export default function SalesPage() {
                         </option>
                       ))}
                   </select>
+                  {formFieldErrors.treasury && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.treasury}</p>}
                 </div>
               )}
 
@@ -1790,6 +1807,7 @@ export default function SalesPage() {
           <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label><textarea placeholder={t("common.notes")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" rows={2} /></div>
 
           <div className="rounded-xl border border-gray-200 bg-slate-50 p-4">
+            {formFieldErrors.items && <p role="alert" className="mb-2 text-xs font-medium text-red-600">{formFieldErrors.items}</p>}
             <div className="mb-4 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-700">{t("sales.items")}</h3><button type="button" onClick={addItemRow} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800"><Plus size={16} />{t("purchases.addRow")}</button></div>
             {!form.companyId && (
               <p className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50">{t("sales.selectCompanyFirst")}</p>
@@ -1836,7 +1854,7 @@ export default function SalesPage() {
                           options={rowProductOptions}
                           placeholder={form.companyId ? t("purchases.selectProduct") : t("sales.selectCompanyFirstShort")}
                           onCustomAdd={() => {
-                            if (!form.companyId) { toastError(t("sales.selectCompany")); return; }
+                            if (!form.companyId) { setFormFieldErrors({ company: t("sales.selectCompany") }); return; }
                             setActiveProductRowIdx(index);
                             setIsIntercompanyProductAdd(false);
                             setShowProductModal(true);
@@ -1923,7 +1941,9 @@ export default function SalesPage() {
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.qty")}</label>
                         <input aria-label={t("sales.qty")} type="number" min="1" value={row.quantity} onChange={(e) => { updateItemRow(index, { quantity: e.target.value }); if (qtyErrors[index]) setQtyErrors((prev) => { const next = { ...prev }; delete next[index]; return next; }); }} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${qtyErrors[index] ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
-                        {qtyErrors[index] && <p className="mt-1 text-xs font-medium text-red-600">{qtyErrors[index]}</p>}
+                        {(qtyErrors[index] || rowErrors[index]) && (
+                          <p className="mt-1 text-xs font-medium text-red-600" role="alert">{qtyErrors[index] || rowErrors[index]}</p>
+                        )}
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{t("ui.free")}</span>}</label>

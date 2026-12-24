@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/i18n/context";
 import { ListErrorState } from "@/components/ListSkeleton";
+import { FormFieldError } from "@/components/FormFieldError";
 import Pagination from "@/components/Pagination";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import ExportButton from "@/components/ExportButton";
@@ -453,9 +454,7 @@ export default function EngineersPage() {
           <div className="space-y-1.5">
             <label htmlFor="engineer-phone" className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
             <input id="engineer-phone" type="tel" dir="ltr" value={form.phone} onChange={(e) => setField("phone", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="01xxxxxxxxx" aria-invalid={Boolean(fieldErrors.accountPhone)} aria-describedby={fieldErrors.accountPhone ? "engineer-phone-error" : undefined} />
-            {fieldErrors.accountPhone && (
-              <p id="engineer-phone-error" className="text-xs font-medium text-red-600">{fieldErrors.accountPhone}</p>
-            )}
+            <FormFieldError id="engineer-phone-error" message={fieldErrors.accountPhone} />
           </div>
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("engineers.linkedAccount")}</label>
