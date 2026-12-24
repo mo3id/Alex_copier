@@ -44,6 +44,12 @@ interface SearchableSelectProps {
    * an unnamed button.
    */
   ariaLabel?: string;
+  /**
+   * The id of the visible label that belongs to this field. When it is set the
+   * control takes its name from that label element, so the name is the text the
+   * person reads on screen rather than a string kept in step by hand.
+   */
+  labelledBy?: string;
 }
 
 function normalize(s: string) {
@@ -73,6 +79,7 @@ export default function SearchableSelect({
   remoteSearch,
   valueLabel,
   ariaLabel,
+  labelledBy,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -415,7 +422,8 @@ export default function SearchableSelect({
         aria-expanded={open}
         aria-controls={`${inputId}-listbox`}
         aria-disabled={disabled}
-        aria-label={ariaLabel}
+        aria-label={labelledBy ? undefined : ariaLabel}
+        aria-labelledby={labelledBy}
         onClick={handleToggle}
         onKeyDown={(e) => {
           if (disabled) return;

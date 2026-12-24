@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Plus, X, Loader2 } from "lucide-react";
 import SearchableSelect from "./SearchableSelect";
 import { useI18n } from "@/i18n/context";
@@ -47,6 +47,8 @@ export interface SelectWithAddProps {
   remoteSearch?: (query: string) => Promise<{ value: string; label: string }[]>;
   /** Label of the current value while the remote list does not hold it. */
   valueLabel?: string;
+  /** The field's id, when the form wants to name it; generated otherwise. */
+  id?: string;
 }
 
 export default function SelectWithAdd({
@@ -72,7 +74,14 @@ export default function SelectWithAdd({
   onCustomAdd,
   remoteSearch,
   valueLabel,
+  id,
 }: SelectWithAddProps) {
+  // The visible label and the picker share one id, so the field's name is the
+  // text the person reads above it — not a string kept in step by hand.
+  const autoId = useId();
+  const fieldId = id || `${autoId}-field`;
+  const labelId = `${fieldId}-label`;
+
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [quickAddForm, setQuickAddForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -192,13 +201,15 @@ export default function SelectWithAdd({
   return (
     <div className={`space-y-1.5 ${className}`}>
       {label && !hideLabel && (
-        <label className="block text-sm font-medium text-slate-700">
+        <label id={labelId} htmlFor={fieldId} className="block text-sm font-medium text-slate-700">
           {label}
           {required && <span className="text-red-500 ms-0.5">*</span>}
         </label>
       )}
       <div className="flex items-center gap-1.5">
         <SearchableSelect
+          id={fieldId}
+          labelledBy={label && !hideLabel ? labelId : undefined}
           value={value}
           onChange={onChange}
           options={options}

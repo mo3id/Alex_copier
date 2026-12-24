@@ -53,6 +53,19 @@ describe("a label above a field belongs to that field", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("the shared pickers take their name from the label on screen", () => {
+    // A picker is a div with role="button", which no htmlFor can name; it takes
+    // its name from the label element by id, so the name is the text above it.
+    const picker = readFileSync("src/components/SearchableSelect.tsx", "utf8");
+    expect(picker).toContain("aria-labelledby={labelledBy}");
+    expect(picker).toContain("aria-label={labelledBy ? undefined : ariaLabel}");
+
+    const wrapper = readFileSync("src/components/SelectWithAdd.tsx", "utf8");
+    expect(wrapper).toContain("<label id={labelId} htmlFor={fieldId}");
+    expect(wrapper).toContain("labelledBy={label && !hideLabel ? labelId : undefined}");
+    expect(wrapper).toContain("id={fieldId}");
+  });
+
   it("the employee form's name field is labelled by its own name", () => {
     const page = readFileSync("src/app/(dashboard)/hr/employees/page.tsx", "utf8");
     expect(page).toMatch(/htmlFor="labelFullName"[\s\S]{0,400}?<input id="labelFullName"/);
