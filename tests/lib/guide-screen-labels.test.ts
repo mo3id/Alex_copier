@@ -25,7 +25,9 @@ describe("the guides name the screen's own buttons and fields", () => {
     // «التأكيد قبل أي حذف»، «رسائل خطأ شائعة»، «الأرقام في النظام»، «كل شاشة
     // ولماذا»، و«لوحة الموارد البشرية» (شاشة بلا أزرار). They stay prose-only
     // rather than borrowing another screen's buttons.
-    expect(covered.length).toBe(106);
+    // 105 after the duplicate «expenses» guide was removed (2026-12-24): two
+    // guides shared one id, so the page help only ever showed one of them.
+    expect(covered.length).toBe(105);
     const missing = sections.filter((section) => !guideScreenLabels(section.screens)).map((section) => section.id);
     expect(missing.sort()).toEqual(
       ["common-errors", "delete-confirmation", "hr-dashboard", "numbers-style", "one-action", "screens-reference"].sort(),

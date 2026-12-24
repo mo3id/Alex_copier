@@ -27,7 +27,9 @@ describe("company scope", () => {
     expect(isGroupLevelActor(accountantUser)).toBe(true);
     expect(isGroupLevelActor(companyUser)).toBe(false);
     // A restricted role with no company is NOT group-level any more: the emptiest
-    // setting used to be the widest access. See company-scope-least-access.test.ts.
+    // setting used to be the widest access. Rule changed deliberately on
+    // 2026-12-24 (least access for an account with no company). See
+    // company-scope-least-access.test.ts.
     expect(isGroupLevelActor(companyLessUser)).toBe(false);
   });
 
