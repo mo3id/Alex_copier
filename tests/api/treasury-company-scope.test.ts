@@ -43,6 +43,9 @@ const mocks = vi.hoisted(() => {
         delete: vi.fn(),
       },
       auditLog: { create: vi.fn(async () => ({ id: "audit-1" })) },
+      // The vouchers a delete would take with it: empty unless a test says
+      // otherwise, so no test writes a change-log row by accident.
+      treasuryTransaction: { findMany: vi.fn(async () => []) },
       $transaction: vi.fn(),
     },
     tx,
@@ -181,6 +184,50 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
       expect.objectContaining({
         data: expect.objectContaining({ companyId: null, code: "GROUP-MAIN", isDefault: true }),
       }),
+    );
+  });
+
+  it("writes what the cascade removes to the change log before deleting", async () => {
+    // The relation cascades, so a cancelled voucher's row disappears with the
+    // treasury. The change log keeps its number, kind, amount, state, date and
+    // company, so the delete leaves a trace even though the row does not.
+    mocks.requireAction.mockResolvedValue(gmUser);
+    mocks.prisma.treasury.findUnique.mockResolvedValue({
+      id: "tr-test-2",
+      name: "تيست 2 خزنة 24/12",
+      code: "CASH-7297-KY",
+      companyId: "company1",
+      _count: { transactions: 0 },
+    });
+    mocks.prisma.treasuryTransaction.findMany.mockResolvedValue([
+      {
+        voucherNumber: "TRF-2026-0002",
+        voucherType: "TRANSFER",
+        direction: "OUT",
+        amount: 500,
+        status: "CANCELLED",
+        transactionDate: new Date("2026-12-24"),
+        companyId: "company1",
+        description: "تحويل ملغي",
+      },
+    ]);
+    mocks.prisma.treasury.delete.mockResolvedValue({ id: "tr-test-2" });
+
+    const res = await deleteTreasury(
+      new Request("http://localhost/api/treasury/tr-test-2", { method: "DELETE" }),
+      { params: Promise.resolve({ id: "tr-test-2" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(mocks.prisma.auditLog.create).toHaveBeenCalledTimes(1);
+    const row = mocks.prisma.auditLog.create.mock.calls[0][0].data;
+    expect(row).toMatchObject({ entity: "Treasury", action: "DELETE", entityId: "tr-test-2" });
+    const before = row.before as { deletedRecords: Array<{ voucherNumber: string; amount: number; status: string }>; deletedCount: number };
+    expect(before.deletedCount).toBe(1);
+    expect(before.deletedRecords[0]).toMatchObject({ voucherNumber: "TRF-2026-0002", amount: 500, status: "CANCELLED" });
+    // The log is written before the treasury goes, not after.
+    expect(mocks.prisma.auditLog.create.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.prisma.treasury.delete.mock.invocationCallOrder[0],
     );
   });
 

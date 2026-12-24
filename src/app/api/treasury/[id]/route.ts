@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { recordAudit } from "@/lib/audit";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { canAccessSharedTreasury, canActInTreasuryCompany } from "@/lib/company-scope";
@@ -129,6 +130,49 @@ async function DELETE__raw(
       },
       { status: 409 },
     );
+  }
+
+  // The relation cascades, so every cancelled or soft-deleted voucher this
+  // treasury holds goes with it. Those rows are the only record of what was
+  // cancelled and why, so they are written to the change log first: the log keeps
+  // the number, the kind, the amount, the state, the date and the company of each
+  // one, and the delete leaves a trace even though the rows do not.
+  const doomed = await prisma.treasuryTransaction.findMany({
+    where: { treasuryId: id, OR: [{ isDeleted: true }, { status: "CANCELLED" }] },
+    take: 200,
+    select: {
+      voucherNumber: true,
+      voucherType: true,
+      direction: true,
+      amount: true,
+      status: true,
+      transactionDate: true,
+      companyId: true,
+      description: true,
+    },
+  });
+  if (doomed.length > 0) {
+    await recordAudit(prisma as never, {
+      entity: "Treasury",
+      entityId: id,
+      action: "DELETE",
+      companyId: existing.companyId ?? doomed[0]?.companyId ?? null,
+      before: {
+        treasury: { name: existing.name, code: existing.code ?? null },
+        reason: "حذف خزينة — السندات الملغية والمحذوفة اتمسحت معاها",
+        deletedRecords: doomed.map((row) => ({
+          voucherNumber: row.voucherNumber,
+          voucherType: row.voucherType,
+          direction: row.direction,
+          amount: row.amount,
+          status: row.status,
+          date: row.transactionDate,
+          companyId: row.companyId,
+          description: row.description,
+        })),
+        deletedCount: doomed.length,
+      },
+    });
   }
 
   await prisma.treasury.delete({ where: { id } });

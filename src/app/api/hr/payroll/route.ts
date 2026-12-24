@@ -210,10 +210,23 @@ async function POST__raw(request: Request) {
       const scoped = await scopedRecord(actor, "كشف الرواتب", () => prisma.payrollRun.findUnique({ where: { id: runId } }));
       if ("response" in scoped) return scoped.response;
 
-      const updated = await approvePayrollRun(runId, actorId);
-      notifyPayrollApproved({ month: updated.Period.month, year: updated.Period.year, actorId }).catch(() => {});
+      try {
+        const updated = await approvePayrollRun(runId, actorId);
+        notifyPayrollApproved({ month: updated.Period.month, year: updated.Period.year, actorId }).catch(() => {});
 
-      return NextResponse.json(updated);
+        return NextResponse.json(updated);
+      } catch (error) {
+        // The refusal names the accounts that are missing, and the screen needs
+        // to know which company to open so the button can take the accountant
+        // there instead of leaving them to hunt for the tab.
+        return NextResponse.json(
+          {
+            error: errorMessage(error, "تعذر اعتماد كشف الرواتب. أعد المحاولة."),
+            companyId: "record" in scoped ? scoped.record.companyId : null,
+          },
+          { status: 400 },
+        );
+      }
     }
 
     // ─── LOCK ─────────────────────────────────────

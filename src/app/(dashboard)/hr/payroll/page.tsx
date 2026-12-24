@@ -808,7 +808,15 @@ export default function ComprehensivePayrollPage() {
         body: JSON.stringify({ action: "approve", runId }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || t("ui.failedToApproveTheRun"));
+      if (!res.ok) {
+        const message = String(data.error || t("ui.failedToApproveTheRun"));
+        // The accounts are the reason more often than not, and the refusal names
+        // them: it stays on the page with the way to fix it.
+        if (message.includes("حسابات الرواتب") || message.includes("الحسابات")) {
+          setAccountsNeeded({ message, companyId: String(data.companyId ?? "") });
+        }
+        throw new Error(message);
+      }
       toastSuccess(t("ui.thePayrollRunWasApproved"));
       notifyDataChanged(["hr", "treasury"]);
       fetchRuns();
@@ -863,6 +871,7 @@ export default function ComprehensivePayrollPage() {
       confirmLabel: t("ui.delete"),
     });
     if (!ok) return;
+    setDeleteBlocked(null);
     try {
       const res = await fetch(`/api/hr/payroll/${runId}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
@@ -903,6 +912,9 @@ export default function ComprehensivePayrollPage() {
   // A delete refused because the sheet moved money: the reason and the way
   // through stay on the page, not in a toast that disappears.
   const [deleteBlocked, setDeleteBlocked] = useState<{ runId: string; message: string; label: string } | null>(null);
+  // A refusal that names the missing payroll accounts, kept on the page with a
+  // button that opens the tab where they are linked.
+  const [accountsNeeded, setAccountsNeeded] = useState<{ message: string; companyId: string } | null>(null);
   const [printRunTarget, setPrintRunTarget] = useState<PayrollRun | null>(null);
   const [printRunScope, setPrintRunScope] = useState("__current__");
   const [printRunBusy, setPrintRunBusy] = useState(false);
@@ -1637,6 +1649,36 @@ export default function ComprehensivePayrollPage() {
                   type="button"
                   onClick={() => setDeleteBlocked(null)}
                   className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                >
+                  {t("ui.close")}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {accountsNeeded && (
+            <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+              <p className="font-semibold">حسابات الرواتب مش مكتملة</p>
+              <p className="mt-1 whitespace-pre-line">{accountsNeeded.message}</p>
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Straight to the tab that fixes it, on the same company the
+                    // refusal named: a toast alone leaves an accountant hunting
+                    // for the screen.
+                    if (accountsNeeded.companyId) setSettingsCompanyId(accountsNeeded.companyId);
+                    switchTab("settings");
+                    setAccountsNeeded(null);
+                  }}
+                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                >
+                  اختار الحسابات
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountsNeeded(null)}
+                  className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
                 >
                   {t("ui.close")}
                 </button>
