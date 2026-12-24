@@ -95,6 +95,21 @@ async function DELETE__raw(
     );
   }
 
+  // The default treasury is the one every screen posts to when nobody picks a
+  // box, so deleting it leaves the company unable to take money. It is changed
+  // in the company settings, never deleted from a card. (A wrong id reached this
+  // route once and removed the default treasury; the guard makes that impossible
+  // whatever the screen sends.)
+  if (existing.isDefault) {
+    return NextResponse.json(
+      {
+        error: `الخزينة «${existing.name}» هي الخزينة الافتراضية، ومش بتتحذف. لو مش عايزها افتراضية، غيّر الافتراضية من إعدادات الشركة الأول، وبعدها تقدر تحذفها.`,
+        code: "DEFAULT_TREASURY_PROTECTED",
+      },
+      { status: 409 },
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const force = searchParams.get("force") === "true";
 

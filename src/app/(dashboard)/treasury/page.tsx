@@ -978,13 +978,14 @@ export default function TreasuryPage() {
   // A refused delete stays on the page: reason, treasury name and count.
   const [deleteBlocked, setDeleteBlocked] = useState<{ name: string; message: string } | null>(null);
 
-  const handleDeleteTreasury = async (tr: TreasuryItem) => {
-    // The screen used to refuse here, from a count that included cancelled and
-    // deleted vouchers — so an empty treasury could never be removed, no request
-    // was even sent, and the refusal named a different treasury (the default
-    // one) with its own count. The server owns this decision: it counts the
-    // vouchers that still move money, names the treasury being deleted, and
-    // answers with the reason. The screen only asks first.
+  const handleDeleteTreasury = async (treasuryId: string) => {
+    // The row is looked up by the id the button was rendered with, and every
+    // later step — the name in the question, the url, the banner — reads from
+    // that same row. A delete that names one treasury and sends another's id is
+    // how the default treasury was removed while an empty test treasury stayed:
+    // the two must come from one object or not at all.
+    const tr = treasuries.find((row) => row.id === treasuryId);
+    if (!tr) return;
     const confirmed = await confirmAction({
       title: t("ui.deleteTheTreasury"),
       message: t("ui.areYouSureYouWant_9", { p1: tr.name }),
@@ -994,7 +995,7 @@ export default function TreasuryPage() {
     setDeleteBlocked(null);
 
     try {
-      const res = await fetch(`/api/treasury/${tr.id}?force=true`, {
+      const res = await fetch(`/api/treasury/${treasuryId}?force=true`, {
         method: "DELETE",
       });
       const data = await res.json().catch(() => ({}));
@@ -1527,7 +1528,7 @@ export default function TreasuryPage() {
                         onClick={(event) => {
                           event.stopPropagation();
                           event.preventDefault();
-                          void handleDeleteTreasury(tr);
+                          void handleDeleteTreasury(tr.id);
                         }}
                         onKeyDown={(event) => event.stopPropagation()}
                         title={t("ui.deleteTheTreasuryP1", { p1: tr.name })}

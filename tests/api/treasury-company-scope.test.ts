@@ -187,6 +187,30 @@ describe("treasury company scoping, shared treasury, and deletion", () => {
     );
   });
 
+  it("refuses to delete the default treasury, whatever the screen sends", async () => {
+    // A wrong id once reached this route and removed the default treasury, which
+    // is the box every screen posts to when nobody picks one.
+    mocks.requireAction.mockResolvedValue(gmUser);
+    mocks.prisma.treasury.findUnique.mockResolvedValue({
+      id: "tr-default",
+      name: "خزينة شركة الجملة آلات",
+      companyId: "company1",
+      isDefault: true,
+      _count: { transactions: 0 },
+    });
+
+    const res = await deleteTreasury(
+      new Request("http://localhost/api/treasury/tr-default?force=true", { method: "DELETE" }),
+      { params: Promise.resolve({ id: "tr-default" }) },
+    );
+
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.code).toBe("DEFAULT_TREASURY_PROTECTED");
+    expect(String(body.error)).toContain("خزينة شركة الجملة آلات");
+    expect(mocks.prisma.treasury.delete).not.toHaveBeenCalled();
+  });
+
   it("writes what the cascade removes to the change log before deleting", async () => {
     // The relation cascades, so a cancelled voucher's row disappears with the
     // treasury. The change log keeps its number, kind, amount, state, date and

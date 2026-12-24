@@ -21,7 +21,7 @@ describe("deleting a treasury from the screen", () => {
 
   it("sends the delete and shows the server's own answer", () => {
     const handler = source.slice(source.indexOf("const handleDeleteTreasury"));
-    expect(handler).toContain("/api/treasury/${tr.id}?force=true");
+    expect(handler).toContain("/api/treasury/${treasuryId}?force=true");
     // The refusal text is the server's, not a sentence the screen invents.
     expect(handler).toContain("data.error");
   });
@@ -33,5 +33,16 @@ describe("deleting a treasury from the screen", () => {
     expect(handler).toContain("setDeleteBlocked({");
     expect(handler).toContain("name: tr.name");
     expect(source).toContain("deleteBlocked.message");
+  });
+
+  it("deletes the treasury whose button was pressed, and names that one", () => {
+    // The question, the url and the banner all read from one row, resolved by the
+    // id the button was rendered with: a delete that names one treasury and sends
+    // another's id removed the default treasury while a test treasury stayed.
+    const handler = source.slice(source.indexOf("const handleDeleteTreasury"));
+    expect(handler).toContain("const handleDeleteTreasury = async (treasuryId: string)");
+    expect(handler).toContain("treasuries.find((row) => row.id === treasuryId)");
+    expect(handler).toContain("/api/treasury/${treasuryId}?force=true");
+    expect(source).toContain("void handleDeleteTreasury(tr.id)");
   });
 });
