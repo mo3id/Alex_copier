@@ -4444,7 +4444,9 @@
   "guides": {
     "contentsNav": "Guides contents",
     "contents": "Contents",
-    "all": "All"
+    "all": "All",
+    "showingOne": "Showing one explanation: {p1}",
+    "backToAll": "Back to all explanations"
   },
   "payrollStatus": {
     "draft": "Draft",

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { guides } from "@/lib/guides-content";
+import { START_HERE } from "@/lib/guides-start-here";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { Panel, PanelBox, SectionIcon } from "@/components/design/PageSurface";
 
@@ -50,48 +51,19 @@ function GuideList({
   );
 }
 
-/**
- * The operations a new person needs on their first day. 216 explanations answer
- * every question and none of them says where to start, so the page opens with the
- * handful of things the office does every day: one click narrows the list to that
- * operation instead of leaving the reader to search a reference.
- */
-const START_HERE: Record<"ar" | "en", { title: string; hint: string; tasks: { label: string; term: string }[] }> = {
-  ar: {
-    title: "ابدأ من هنا",
-    hint: "أكتر العمليات اللي بتتعمل كل يوم. اضغط على العملية، وهتشوف شرحها لوحده.",
-    tasks: [
-      { label: "فاتورة بيع", term: "فاتورة بيع" },
-      { label: "مرتجع مبيعات", term: "مرتجع" },
-      { label: "استلام نقدية من عميل", term: "استلام نقدية" },
-      { label: "صرف نقدية", term: "صرف نقدية" },
-      { label: "مصروف", term: "مصروف" },
-      { label: "تسوية نقدية", term: "تسوية" },
-      { label: "كشف حساب عميل", term: "كشف حساب" },
-      { label: "جرد وتعديل مخزون", term: "مخزون" },
-    ],
-  },
-  en: {
-    title: "Start here",
-    hint: "The operations the office runs every day. Pick one to see just that explanation.",
-    tasks: [
-      { label: "Sales invoice", term: "sales invoice" },
-      { label: "Sales return", term: "return" },
-      { label: "Collect from a customer", term: "collection" },
-      { label: "Pay cash out", term: "payment" },
-      { label: "Expense", term: "expense" },
-      { label: "Cash settlement", term: "settlement" },
-      { label: "Customer statement", term: "statement" },
-      { label: "Stock count", term: "stock" },
-    ],
-  },
-};
 
 export default function GuidesPage() {
   const { locale, dir, t } = useI18n();
   const [query, setQuery] = useState("");
   /** Which part of the contents is on screen; empty means all of it. */
   const [category, setCategory] = useState("");
+  /**
+   * The guides a «ابدأ من هنا» tile opens. The tile used to drop a word into the
+   * search box, so «فاتورة بيع» gave four explanations and «مرتجع مبيعات»
+   * searched for «مرتجع» alone and gave twenty, half of them unrelated — while
+   * the page promised the reader would see that one explanation.
+   */
+  const [focusedIds, setFocusedIds] = useState<string[] | null>(null);
   const content = guides[locale];
 
   /** The table of contents: one entry per category, in the order they appear. */
@@ -101,6 +73,9 @@ export default function GuidesPage() {
   );
 
   const sections = useMemo(() => {
+    if (focusedIds && focusedIds.length > 0) {
+      return content.sections.filter((section) => focusedIds.includes(section.id));
+    }
     const needle = query.trim().toLocaleLowerCase();
     return content.sections.filter((section) => {
       if (category && section.category !== category) return false;
@@ -115,7 +90,7 @@ export default function GuidesPage() {
         section.note || "",
       ].some((value) => value.toLocaleLowerCase().includes(needle));
     });
-  }, [content.sections, query, category]);
+  }, [content.sections, query, category, focusedIds]);
 
   const startHere = START_HERE[locale] ?? START_HERE.ar;
 
@@ -134,6 +109,21 @@ export default function GuidesPage() {
         </div>
       </div>
 
+      {focusedIds && focusedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm">
+          <p className="text-sm font-semibold text-slate-700">
+            {t("guides.showingOne", { p1: sections.map((section) => section.title).join(t("ui.listSeparator")) })}
+          </p>
+          <button
+            type="button"
+            onClick={() => setFocusedIds(null)}
+            className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+          >
+            {t("guides.backToAll")}
+          </button>
+        </div>
+      )}
+
       <section className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 shadow-sm sm:p-5">
         <h2 className="text-base font-bold text-slate-900">{startHere.title}</h2>
         <p className="mt-1 text-sm leading-6 text-slate-600">{startHere.hint}</p>
@@ -144,7 +134,8 @@ export default function GuidesPage() {
               type="button"
               onClick={() => {
                 setCategory("");
-                setQuery(task.term);
+                setQuery("");
+                setFocusedIds(task.ids);
               }}
               className="rounded-full border border-indigo-200 bg-white px-3.5 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
             >
@@ -164,7 +155,10 @@ export default function GuidesPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setCategory("")}
+            onClick={() => {
+              setCategory("");
+              setFocusedIds(null);
+            }}
             aria-pressed={category === ""}
             className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
               category === ""
@@ -197,7 +191,10 @@ export default function GuidesPage() {
           <Search size={18} className="shrink-0 text-slate-400" />
           <input
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              if (event.target.value.trim()) setFocusedIds(null);
+            }}
             placeholder={content.search}
             aria-label={content.search}
             className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"

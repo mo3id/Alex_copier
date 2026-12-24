@@ -4444,7 +4444,9 @@
   "guides": {
     "contentsNav": "فهرس الشروحات",
     "contents": "الفهرس",
-    "all": "الكل"
+    "all": "الكل",
+    "showingOne": "بتشوف شرح واحد بس: {p1}",
+    "backToAll": "ارجع لكل الشروحات"
   },
   "payrollStatus": {
     "draft": "مسودة",

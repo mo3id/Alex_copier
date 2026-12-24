@@ -24,6 +24,9 @@ export const ACTION_LABELS: Record<string, { ar: string; en: string }> = {
   DISBURSE: { ar: "صرف", en: "Paid out" },
   CANCEL: { ar: "ألغى", en: "Cancelled" },
   LOGIN: { ar: "دخل", en: "Signed in" },
+  LOGIN_SUCCESS: { ar: "تسجيل دخول ناجح", en: "Signed in" },
+  LOGIN_FAILED: { ar: "محاولة دخول فاشلة", en: "Failed sign-in" },
+  LOGIN_BLOCKED: { ar: "دخول موقوف", en: "Sign-in blocked" },
   LOGOUT: { ar: "خرج", en: "Signed out" },
   PRINT: { ar: "طبع", en: "Printed" },
   EXPORT: { ar: "صدّر", en: "Exported" },
@@ -91,6 +94,8 @@ export const ENTITY_LABELS: Record<string, { ar: string; en: string }> = {
   OpeningBalanceLine: { ar: "بند رصيد افتتاحي", en: "Opening balance line" },
   ProblemDetail: { ar: "تفصيل مشكلة", en: "Problem detail" },
   Session: { ar: "جلسة دخول", en: "Session" },
+  LOGIN: { ar: "دخول", en: "Sign-in" },
+  login: { ar: "دخول", en: "Sign-in" },
   SupplierLedger: { ar: "دفتر المورد", en: "Supplier ledger" },
   TradeInItem: { ar: "صنف استبدال", en: "Trade-in item" },
   Visit: { ar: "زيارة صيانة", en: "Service visit" },
@@ -148,6 +153,11 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   endDate: { ar: "تاريخ النهاية", en: "End date" },
   reason: { ar: "السبب", en: "Reason" },
   isActive: { ar: "نشط", en: "Active" },
+  role: { ar: "الدور", en: "Role" },
+  roleId: { ar: "الدور", en: "Role" },
+  displayPassword: { ar: "كلمة المرور", en: "Password" },
+  passwordHash: { ar: "كلمة المرور", en: "Password" },
+  tokenVersion: { ar: "إصدار الجلسة", en: "Session version" },
   isDeleted: { ar: "محذوف", en: "Deleted" },
   deleteReason: { ar: "سبب الحذف", en: "Delete reason" },
   companyId: { ar: "الشركة", en: "Company" },
@@ -334,6 +344,18 @@ export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
   INITIAL: { ar: "أولي", en: "Initial" },
   VERIFIED: { ar: "متحقق", en: "Verified" },
   ACTIVE: { ar: "نشط", en: "Active" },
+  GENERAL_MANAGER: { ar: "المدير العام", en: "General manager" },
+  COMPANY_MANAGER: { ar: "مدير شركة", en: "Company manager" },
+  ACCOUNTANT: { ar: "محاسب", en: "Accountant" },
+  ENGINEER: { ar: "مهندس", en: "Engineer" },
+  SALES_EMPLOYEE: { ar: "مبيعات", en: "Sales" },
+  WORKSHOP_MANAGER: { ar: "مدير ورشة", en: "Workshop manager" },
+  MAINTENANCE_MANAGER: { ar: "مدير صيانة", en: "Maintenance manager" },
+  EMPLOYEE: { ar: "موظف", en: "Employee" },
+  LOGIN_SUCCESS: { ar: "تسجيل دخول ناجح", en: "Signed in" },
+  LOGIN_FAILED: { ar: "دخول فاشل", en: "Failed sign-in" },
+  LOGIN: { ar: "دخول", en: "Sign-in" },
+  LOGOUT: { ar: "خروج", en: "Sign-out" },
   INACTIVE: { ar: "موقوف", en: "Inactive" },
   RECEIPT: { ar: "قبض", en: "Receipt" },
   PAYMENT: { ar: "صرف", en: "Payment" },
@@ -392,8 +414,23 @@ export const VALUE_LABELS: Record<string, { ar: string; en: string }> = {
  */
 export const TECHNICAL_FIELDS = new Set(["id", "createdAt", "updatedAt", "deletedAt", "clientRequestId"]);
 
+/**
+ * Secrets never reach the change log's reader.
+ *
+ * The log keeps the whole row so the record is faithful, and a user row carries
+ * `passwordHash`, `tokenVersion` and `displayPassword`: the screen printed
+ * «password Hash» and «token Version» to an accountant. The record keeps them;
+ * the sentence about the change does not.
+ */
+export const SENSITIVE_FIELDS = /(password|passcode|token|secret|hash|salt|otp|pin|recovery)/i;
+
+export function isSensitiveField(field: string): boolean {
+  return SENSITIVE_FIELDS.test(field);
+}
+
 /** The screen a change was made from, named the way the menu names it. */
 const SCREEN_LABELS: Array<[string, { ar: string; en: string }]> = [
+  ["login", { ar: "تسجيل الدخول", en: "Sign-in" }],
   ["/hr/payroll", { ar: "كشوف الرواتب", en: "Payroll" }],
   ["/hr/attendance", { ar: "التحضير والبصمة", en: "Attendance" }],
   ["/hr/leaves", { ar: "الإجازات والاستئذانات", en: "Leave" }],
@@ -535,6 +572,7 @@ export function formatAuditValue(
     const entries = Object.entries(value as Record<string, unknown>);
     if (entries.length === 0) return empty;
     return entries
+      .filter(([key]) => !isSensitiveField(key))
       .map(([key, inner]) => `${fieldLabel(key, locale)}: ${formatAuditValue(key, inner, options)}`)
       .join(" · ");
   }
@@ -591,6 +629,7 @@ export function describeAuditRow(
 
   return keys
     .filter((field) => !TECHNICAL_FIELDS.has(field))
+    .filter((field) => !isSensitiveField(field))
     .map((field) => ({
       field,
       label: fieldLabel(field, locale),
