@@ -97,3 +97,48 @@ describe("sales refuse without a main warehouse (Phase 1)", () => {
     expect(mocks.db.$transaction).not.toHaveBeenCalled();
   });
 });
+
+describe("an invoice that was paid down cannot be edited below what it took", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requirePageAccess.mockResolvedValue(gm);
+    mocks.db.company.findUnique.mockResolvedValue({ id: "co1" });
+    mocks.db.customer.findUnique.mockResolvedValue({ id: "c1", remainingDebt: 0 });
+    mocks.db.product.count.mockResolvedValue(1);
+    mocks.db.warehouse.findFirst.mockResolvedValue({ id: "wh1" });
+    mocks.db.salesOrder.findUnique.mockResolvedValue({
+      id: "o1",
+      customerId: "c1",
+      companyId: "co1",
+      paymentMethod: "CREDIT",
+      total: 1000,
+      paidAmount: 1000,
+      creditUsed: 0,
+      tradeInTotal: 0,
+      orderDate: "2026-09-01",
+      items: [],
+      installments: [],
+      returns: [],
+    });
+  });
+
+  it("refuses a new total below the amount already collected", async () => {
+    const res = await PUT(
+      jsonReq("http://localhost/api/sales/o1", "PUT", {
+        companyId: "co1",
+        customerId: "c1",
+        orderType: "SPARE_PART_SALE",
+        paymentMethod: "CREDIT",
+        items: [{ productId: "p1", quantity: 1, unitPrice: 500 }],
+      }),
+      { params: Promise.resolve({ id: "o1" }) },
+    );
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.code).toBe("TOTAL_BELOW_PAID");
+    expect(body.paidAmount).toBe(1000);
+    expect(String(body.error)).toContain("مدفوع");
+    // Nothing was written: the cash and the invoice still agree.
+    expect(mocks.db.$transaction).not.toHaveBeenCalled();
+  });
+});

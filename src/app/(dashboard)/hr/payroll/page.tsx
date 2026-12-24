@@ -50,6 +50,7 @@ import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import {
   canApprovePayrollRun, canLockPayrollRun,
+  effectivePayrollStatus,
   isPayrollMonthUnfinished,
   latestPeriodEmployeeCount,
   payrollStatusLabel,
@@ -112,6 +113,8 @@ interface PayrollRun {
   createdAt: string;
   totalPaid?: number;
   disbursedAt?: string | null;
+  /** The accrual entry this run posted. A run that has one is posted. */
+  journalEntryId?: string | null;
   /** What actually left the treasury for this sheet, read from the vouchers. */
   paidFromTreasury?: number;
   payoutVouchers?: { id: string; voucherNumber: string | null; amount: number; date: string }[];
@@ -1692,13 +1695,16 @@ export default function ComprehensivePayrollPage() {
                               blank for anything that was not lockable, next to a
                               "غير مؤهل للقفل" note, so the user could not tell
                               what the run actually was. */}
+                          {/* The state shown is the one the sheet is really in: a
+                              run whose accrual is in the journal is posted, even
+                              when its status column still says APPROVED. */}
                           <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                            {payrollStatusLabel(t, r.status)}
+                            {payrollStatusLabel(t, effectivePayrollStatus(r))}
                           </span>
-                          {r.status === "LOCKED" && (
+                          {effectivePayrollStatus(r) === "LOCKED" && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
                               <Lock size={12} />
-                              {payrollStatusLabel(t, r.status)}
+                              {payrollStatusLabel(t, effectivePayrollStatus(r))}
                             </span>
                           )}
                           {(r.disbursedAt || (r.paidFromTreasury ?? 0) > 0) && (
@@ -1715,7 +1721,7 @@ export default function ComprehensivePayrollPage() {
                             <RowAction label={t("ui.viewTheLines")} icon={<Eye size={18} />} onClick={() => handleViewRunDetails(r.id)} tone="primary" />
                             <RowAction label={t("ui.printThePayrollRun")} icon={<Printer size={18} />} onClick={() => { setPrintRunTarget(r); setPrintRunScope("__current__"); }} disabled={printingPayroll} />
 
-                            {canApprovePayrollRun(r.status) && (
+                            {canApprovePayrollRun(effectivePayrollStatus(r)) && (
                               <button
                                 onClick={() => handleApproveRun(r.id)}
                                 className="px-3 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"
@@ -1726,7 +1732,7 @@ export default function ComprehensivePayrollPage() {
                               </button>
                             )}
 
-                            {canLockPayrollRun(r.status) && (
+                            {canLockPayrollRun(effectivePayrollStatus(r)) && (
                               <button
                                 onClick={() => handleLockRun(r.id)}
                                 className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"
@@ -1736,13 +1742,13 @@ export default function ComprehensivePayrollPage() {
                               </button>
                             )}
 
-                            {r.status !== "LOCKED" && !canLockPayrollRun(r.status) && !canApprovePayrollRun(r.status) && (
+                            {r.status !== "LOCKED" && !canLockPayrollRun(effectivePayrollStatus(r)) && !canApprovePayrollRun(effectivePayrollStatus(r)) && (
                               <span className="text-xs text-gray-400" title={t("ui.theRunMustBeCalculated")}>
                                 {t("ui.notEligibleForLocking")}
                               </span>
                             )}
 
-                            {canDeleteRun && (r.status === "LOCKED" || r.status === "APPROVED" || Boolean(r.disbursedAt)) && (
+                            {canDeleteRun && (effectivePayrollStatus(r) === "LOCKED" || r.status === "APPROVED" || Boolean(r.disbursedAt)) && (
                               <button
                                 onClick={() => {
                                   const period = r.Period ? t("ui.monthP1P2", { p1: r.Period.month, p2: r.Period.year }) : "";
@@ -1756,7 +1762,7 @@ export default function ComprehensivePayrollPage() {
                               </button>
                             )}
 
-                            {r.status !== "LOCKED" && canDeleteRun && (
+                            {effectivePayrollStatus(r) !== "LOCKED" && canDeleteRun && (
                               <RowAction label={t("ui.deleteTheRun")} icon={<Trash2 size={16} />} onClick={() => handleDeleteRun(r.id)} tone="danger" />
                             )}
 
@@ -1764,7 +1770,7 @@ export default function ComprehensivePayrollPage() {
                                 flag: a sheet that was paid can never show the
                                 pay button again, and the voucher is one click
                                 away instead. */}
-                            {r.status === "LOCKED" && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (
+                            {effectivePayrollStatus(r) === "LOCKED" && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (
                               <button
                                 onClick={() => handleDisburseRun(r.id)}
                                 className="px-3 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"

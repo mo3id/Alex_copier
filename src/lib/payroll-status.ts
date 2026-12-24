@@ -66,3 +66,23 @@ export function sumDisbursedPayrollNet(runs: { totalNet: number; disbursedAt?: u
     0,
   );
 }
+
+/**
+ * Approving a run posts its accrual, so a run can be in the journal while its
+ * status column still says APPROVED. The screen showed that run as «معتمد» with
+ * «قفل وترحيل» still on it, and the payout step never opened: the run was
+ * posted in fact and stuck in appearance. The sheet's state is read from the
+ * entry it actually has.
+ */
+export function effectivePayrollStatus(run: { status: string; journalEntryId?: string | null }): string {
+  if (run.status === "LOCKED") return "LOCKED";
+  if (run.journalEntryId && (run.status === "APPROVED" || run.status === "CALCULATED" || run.status === "DRAFT")) {
+    return "LOCKED";
+  }
+  return run.status;
+}
+
+/** True when the accrual is in the journal, whatever the status column says. */
+export function isPayrollRunPosted(run: { status: string; journalEntryId?: string | null }): boolean {
+  return effectivePayrollStatus(run) === "LOCKED";
+}

@@ -235,6 +235,23 @@ async function PUT__raw(
     const taxable = subtotal - orderDiscount;
     const total = Math.round((taxable + taxable * Math.max(0, resolvedTaxRate) / 100) * 100) / 100;
 
+    // An invoice that has been paid down cannot be edited to a total below what
+    // was already collected: the treasury keeps the cash, the invoice would say
+    // it is owed less than it took, and nothing refunds the difference. The
+    // screen refuses instead, and says what to do first.
+    const alreadyPaid = Number(existing.paidAmount) || 0;
+    if (alreadyPaid > 0.01 && total + 0.01 < alreadyPaid) {
+      return NextResponse.json(
+        {
+          error: `الفاتورة مدفوع عليها ${alreadyPaid.toFixed(2)} ج.م، فمينفعش إجماليها يبقى ${total.toFixed(2)} ج.م. اعكس أو عدّل الدفعة الأول، أو خلّي الإجمالي أكبر من أو يساوي المدفوع.`,
+          code: "TOTAL_BELOW_PAID",
+          paidAmount: Math.round(alreadyPaid * 100) / 100,
+          requestedTotal: total,
+        },
+        { status: 409 },
+      );
+    }
+
     // Returned items on an edited invoice: order-level lines first, legacy
     // per-line `tradeIn` only as a fallback for old invoices.
     let tradeIns;

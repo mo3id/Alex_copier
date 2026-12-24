@@ -274,8 +274,16 @@ export default function PurchasesPage() {
     void loadOrders();
   }, [loadOrders]);
 
+  // The table has its own request (loadOrders), and the refresh path only
+  // re-ran the pickers' bootstrap: after saving an order the list stayed as it
+  // was, and the «تحديث» button did nothing for it either, so the accountant
+  // saved twice or reloaded the page. One refresh now re-runs both.
+  const refreshPage = useCallback(async () => {
+    await Promise.all([fetchData(), loadOrders()]);
+  }, [fetchData, loadOrders]);
+
   const { refresh, refreshing } = useAutoRefresh(
-    fetchData,
+    refreshPage,
     ["purchases", "products", "inventory", "warehouses", "suppliers", "returns"],
     { immediate: true },
   );

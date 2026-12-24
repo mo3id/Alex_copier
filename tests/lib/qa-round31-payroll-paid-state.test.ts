@@ -38,7 +38,7 @@ describe("the list reports what the treasury says", () => {
 
 describe("the screen cannot offer a second payment", () => {
   it("the pay button needs an unpaid sheet by both measures", () => {
-    expect(page).toContain('{r.status === "LOCKED" && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (');
+    expect(page).toContain('{effectivePayrollStatus(r) === "LOCKED" && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (');
   });
 
   it("the paid pill carries the voucher, its amount and its date", () => {

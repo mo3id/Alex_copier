@@ -1376,8 +1376,19 @@ export async function disbursePayrollRun(options: DisbursePayrollOptions) {
   });
 
   if (!run) throw new Error("كشف الرواتب غير موجود");
-  if (run.status !== "LOCKED") {
+  // A run whose accrual is already in the journal is posted, even if its status
+  // column still says APPROVED (approving posts the entry). Refusing it left the
+  // sheet locked in fact and unpaid in appearance, so the status is repaired
+  // here and the payout goes ahead.
+  const posted = run.status === "LOCKED" || Boolean(run.journalEntryId);
+  if (!posted) {
     throw new Error("يجب قفل كشف الرواتب واعتماده قبل الصرف");
+  }
+  if (run.status !== "LOCKED") {
+    await prisma.payrollRun.update({
+      where: { id: run.id },
+      data: { status: "LOCKED", lockedAt: run.lockedAt ?? new Date(), lockedBy: run.lockedBy ?? actorId ?? null },
+    });
   }
   if (run.disbursedAt) {
     throw new Error("تم صرف هذا الكشف مسبقاً");

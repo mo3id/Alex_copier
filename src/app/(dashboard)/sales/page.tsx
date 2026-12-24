@@ -754,7 +754,14 @@ export default function SalesPage() {
     }
   };
 
-  const { refresh, refreshing } = useAutoRefresh(fetchData, ["sales", "products", "inventory", "customers", "companies", "trade-ins"]);
+  // Same as the purchases list: the table has its own request, so a refresh
+  // has to re-run both the pickers' bootstrap and the list itself, or a saved
+  // invoice and the «تحديث» button leave the table as it was.
+  const refreshPage = useCallback(async () => {
+    await Promise.all([fetchData(), loadOrders()]);
+  }, [fetchData, loadOrders]);
+
+  const { refresh, refreshing } = useAutoRefresh(refreshPage, ["sales", "products", "inventory", "customers", "companies", "trade-ins"]);
 
   useEffect(() => { fetchData(); }, []);
 
