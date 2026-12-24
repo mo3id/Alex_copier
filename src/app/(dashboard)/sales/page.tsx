@@ -1,6 +1,14 @@
 "use client";
 
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
+import {
+  appendItemRow,
+  itemRowsSubtotal,
+  makeSalesItemRow,
+  nextRowId,
+  removeItemRow,
+  type SalesItemRow,
+} from "@/lib/sales-item-rows";
 import { fieldErrorsFrom } from "@/lib/contact-field-errors";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -109,15 +117,7 @@ interface TradeInRow {
   serialNumber: string;
   notes: string;
 }
-interface ItemRow {
-  productId: string;
-  quantity: string;
-  unitPrice: string;
-  discount: string;
-  priceTier: string;
-  /** The store this line ships from; empty means the company's main warehouse. */
-  warehouseId: string;
-}
+type ItemRow = SalesItemRow;
 
 const makeBlankInterForm = () => ({
   fromCompanyId: "",
@@ -311,7 +311,7 @@ export default function SalesPage() {
   // contract form pre-filled with this invoice's customer and total.
   const [contractFor, setContractFor] = useState<SalesOrder | null>(null);
   const [form, setForm] = useState({ companyId: "", customerId: "", engineerId: "", categoryId: "", orderType: "MACHINE_SALE", paymentMethod: "CASH", isTaxInvoice: false, discount: "", discountType: "FIXED", taxRate: "0", notes: "", paidAmount: "", treasuryId: "" });
-  const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", discount: "", priceTier: "newCustomer", warehouseId: "" }]);
+  const [itemRows, setItemRows] = useState<ItemRow[]>([makeSalesItemRow("newCustomer")]);
   /** The stores the invoice can ship from, for the chosen company. */
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; companyId: string; isMain: boolean }[]>([]);
   /** Quantity on hand per warehouse per product, so the line can show its own store's figure. */
@@ -348,12 +348,7 @@ export default function SalesPage() {
   }, [form.companyId, form.treasuryId, treasuries]);
 
   const liveSalesTotals = useMemo(() => {
-    const subtotal = itemRows.reduce((sum, row) => {
-      const q = parseFloat(row.quantity) || 0;
-      const p = parseFloat(row.unitPrice) || 0;
-      const d = parseFloat(row.discount) || 0;
-      return sum + (q > 0 && p >= 0 ? q * p - Math.min(d, q * p) : 0);
-    }, 0);
+    const subtotal = itemRowsSubtotal(itemRows);
     const tradeInVal =
       formMode === "tradeIn"
         ? tradeInRows.reduce(
@@ -779,23 +774,19 @@ export default function SalesPage() {
 
   const mainWarehouseId = warehouses.find((w) => w.isMain)?.id ?? warehouses[0]?.id ?? "";
 
-  const makeBlankItemRow = (priceTier: string): ItemRow => ({
-    productId: "",
-    quantity: "",
-    unitPrice: "",
-    discount: "",
-    priceTier,
-    warehouseId: "",
-  });
+  const makeBlankItemRow = (priceTier: string): ItemRow => makeSalesItemRow(priceTier);
 
   const addItemRow = () => {
     // A new line follows the tier of the invoice's last priced line, so adding
     // an item to an existing sale keeps the same pricing instead of resetting
-    // to "new customer".
-    const lastTier = [...itemRows].reverse().find((row) => row.productId)?.priceTier;
-    const tier = lastTier && lastTier !== "custom" ? lastTier : defaultTier;
+    // to "new customer". The update reads the list React holds: adding twice
+    // against the same render used to drop the first line.
     pendingRowFocus.current = itemRows.length;
-    setItemRows([...itemRows, makeBlankItemRow(tier)]);
+    setItemRows((rows) => {
+      const lastTier = [...rows].reverse().find((row) => row.productId)?.priceTier;
+      const tier = lastTier && lastTier !== "custom" ? lastTier : defaultTier;
+      return appendItemRow(rows, tier);
+    });
   };
 
   const updateTradeInRow = (index: number, patch: Partial<TradeInRow>) =>
@@ -957,6 +948,7 @@ export default function SalesPage() {
         ? order.items.map((item) => {
             const product = products.find((p) => p.id === item.productId);
             return {
+              rowId: nextRowId(),
               productId: item.productId,
               quantity: String(item.quantity),
               unitPrice: String(item.unitPrice),
@@ -1834,7 +1826,7 @@ export default function SalesPage() {
               const phLoading = row.productId ? Boolean(priceHistoryLoading[row.productId]) : false;
               const lastSaleTierLabel = ph?.lastSaleTier && PRICE_TIER_LABELS(t)[ph.lastSaleTier] ? PRICE_TIER_LABELS(t)[ph.lastSaleTier] : null;
               return (
-                <div key={index} data-sales-item-row={index}>
+                <div key={row.rowId} data-sales-item-row={index}>
                   <div className="rounded-lg border border-gray-200 bg-white p-4">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr_1fr_auto]">
                       <div>
@@ -1956,7 +1948,7 @@ export default function SalesPage() {
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.discount")}</label>
                         <input aria-label={t("sales.discount")} type="number" min="0" step="0.01" value={row.discount} onChange={(e) => updateItemRow(index, { discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
-                      {itemRows.length > 1 && <button type="button" aria-label={t("ui.deleteTheLine")} onClick={() => setItemRows(itemRows.filter((_, i) => i !== index))} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100">×</button>}
+                      {itemRows.length > 1 && <button type="button" aria-label={t("ui.deleteTheLine")} onClick={() => setItemRows((rows) => removeItemRow(rows, index))} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100">×</button>}
                     </div>
                     {selectedProduct && (
                       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-blue-50/60 px-3 py-2">
