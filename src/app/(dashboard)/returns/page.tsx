@@ -114,6 +114,8 @@ interface ReturnRecord {
   unitPrice: number;
   total: number;
   reason: string | null;
+  /** How an approved return paid the money back: CREDIT or CASH. */
+  settlement?: string | null;
   priceTier: string | null;
   createdAt: string;
   customerId?: string | null;
@@ -660,8 +662,15 @@ export default function ReturnsPage() {
         .catch(() => undefined);
       return;
     }
-    const record = returns.find((item) => item.id === id);
-    if (!record) return;
+    // The numbers come from the record itself, not from the list row: a row
+    // that arrived without its invoice (a fresh save, a stale list) used to fall
+    // through to the plain confirmation and approve on credit without ever
+    // offering the choice.
+    const record = await loadReturnRecord(id);
+    if (!record) {
+      toastError(t("common.error"));
+      return;
+    }
     // No excess paid means nothing to choose: the return only clears debt.
     if (settlementSplitFor(record).cash <= 0) {
       if (!(await confirmAction({ message: t("ui.approvingTheReturnPostsThe") }))) return;
@@ -670,6 +679,21 @@ export default function ReturnsPage() {
     }
     setSettlement("credit");
     setSettleTarget(record);
+  };
+
+  /** The return as the server holds it, with its invoice and what was paid. */
+  const loadReturnRecord = async (id: string): Promise<ReturnRecord | null> => {
+    const known = returns.find((item) => item.id === id);
+    if (known?.salesOrder || known?.purchaseOrder) return known;
+    try {
+      const res = await fetch(`/api/returns/${id}`, { cache: "no-store" });
+      if (!res.ok) return known ?? null;
+      const fresh = (await res.json()) as ReturnRecord;
+      setReturns((prev) => prev.map((item) => (item.id === id ? { ...item, ...fresh } : item)));
+      return fresh;
+    } catch {
+      return known ?? null;
+    }
   };
 
   /** What an approval pays back in cash and what it clears from the balance. */
@@ -1236,6 +1260,16 @@ export default function ReturnsPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.customerSupplier")}</span><span className="mt-1 block font-medium">{viewingReturn.customer?.name || viewingReturn.supplier?.name || "—"}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.orderRef")}</span><span className="mt-1 block font-medium" dir="ltr">{displayReturnOrderRef(viewingReturn)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.quantity")}</span><span className="mt-1 block font-medium">{viewingReturn.quantity}</span></div>
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                <span className="block text-xs text-gray-500">{t("ui.howWasItSettled")}</span>
+                <span className="mt-1 block font-medium">
+                  {viewingReturn.settlement === "CASH"
+                    ? t(viewingReturn.type === "PURCHASE_RETURN" ? "ui.settlementSupplierCash" : "ui.settlementCash")
+                    : viewingReturn.settlement === "CREDIT"
+                      ? t(viewingReturn.type === "PURCHASE_RETURN" ? "ui.settlementSupplierCredit" : "ui.settlementCredit")
+                      : "—"}
+                </span>
+              </div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.unitPrice")}</span><span className="mt-1 block font-medium">{formatNumberAr(viewingReturn.unitPrice)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("returns.total")}</span><span className="mt-1 block font-bold">{formatNumberAr(viewingReturn.total)}</span></div>
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3"><span className="block text-xs text-gray-500">{t("common.status")}</span><span className={`mt-1 block rounded-full px-2 py-0.5 text-xs font-medium inline-block w-fit ${statusClasses[viewingReturn.status]}`}>{RETURN_STATUS_LABELS(t)[viewingReturn.status]}</span></div>

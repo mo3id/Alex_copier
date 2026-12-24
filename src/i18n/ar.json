@@ -4472,7 +4472,8 @@
     "reverseLineCashOut": "ويتشال سند الصرف {p1} ج.م من الخزينة",
     "reverseLineCashIn": "ويتشال سند القبض {p1} ج.م",
     "reverseLineDebt": "ويرجع دين «{p1}» {p2} ج.م",
-    "reverseLineConfirm": "متابعة؟"
+    "reverseLineConfirm": "متابعة؟",
+    "howWasItSettled": "طريقة التسوية"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

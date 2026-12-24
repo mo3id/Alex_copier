@@ -225,9 +225,11 @@ async function GET__raw(
         supplier: true,
         product: true,
         warehouse: true,
-        salesOrder: { select: { id: true } },
+        // The invoice numbers travel with the record: the approval dialog needs
+        // them to say what the return is worth before anything is confirmed.
+        salesOrder: { select: { id: true, invoiceNumber: true, total: true, paidAmount: true, creditUsed: true } },
         salesOrderItem: { select: { id: true, unitPrice: true, quantity: true, discount: true } },
-        purchaseOrder: { select: { id: true } },
+        purchaseOrder: { select: { id: true, orderNumber: true, total: true, paidAmount: true } },
         purchaseOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
       },
     });
@@ -779,6 +781,9 @@ async function PUT__raw(
         ...(status && { status: status === "REJECTED" && existing.status === "APPROVED" ? "REVERSED" : status }),
         ...(reason !== undefined && { reason }),
         ...(approvedWarehouseId && { warehouseId: approvedWarehouseId }),
+        // How the money came back, so the return's own details say it and a
+        // reversal knows what it is undoing.
+        ...(status === "APPROVED" ? { settlement: settlement.toUpperCase() } : {}),
       },
       include: {
         company: true,

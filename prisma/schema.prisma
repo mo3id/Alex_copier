@@ -1003,6 +1003,10 @@ model ReturnTransaction {
   taxAmount           Float        @default(0)
   reason              String?
   status              ReturnStatus @default(PENDING)
+  /// How an approved return gave the money back: CREDIT (a balance with the
+  /// customer/supplier) or CASH (a voucher out of / into the treasury). Null on
+  /// a return that was never approved.
+  settlement          String?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 

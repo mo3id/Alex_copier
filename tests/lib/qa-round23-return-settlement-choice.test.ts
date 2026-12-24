@@ -144,6 +144,22 @@ describe("the approval path uses the choice", () => {
     expect(page).toContain('t("ui.settlementCashLine"');
   });
 
+  it("the record is loaded before the dialog, so the choice cannot be skipped", () => {
+    const page = read("src/app/(dashboard)/returns/page.tsx");
+    // A list row without its invoice used to fall through to the plain
+    // confirmation and approve on credit without ever asking.
+    expect(page).toContain("const record = await loadReturnRecord(id);");
+    expect(page).toContain("const loadReturnRecord = async (id: string)");
+    expect(page).toContain("`/api/returns/${id}`");
+  });
+
+  it("the approval records which way it was settled", () => {
+    const route = read("src/app/api/returns/[id]/route.ts");
+    expect(route).toContain('...(status === "APPROVED" ? { settlement: settlement.toUpperCase() } : {}),');
+    const page = read("src/app/(dashboard)/returns/page.tsx");
+    expect(page).toContain('t("ui.howWasItSettled")');
+  });
+
   it("no excess paid means no question", () => {
     const page = read("src/app/(dashboard)/returns/page.tsx");
     expect(page).toContain("if (settlementSplitFor(record).cash <= 0)");

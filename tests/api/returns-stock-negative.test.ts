@@ -216,11 +216,15 @@ describe("returns negative-stock guards (Phase 1)", () => {
     );
     // Credit is the default: the whole return comes off the customer's account
     // and nothing leaves the treasury. The same approval asked for cash posts
-    // the voucher instead (covered in qa-round23).
+    // the voucher instead (covered below).
     expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ update: { balance: { decrement: 100 } } }),
     );
     expect(treasury.postTreasuryTransaction).not.toHaveBeenCalled();
+    // The row records how the money came back, so the details say it.
+    expect(mocks.db.returnTransaction.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ settlement: "CREDIT" }) }),
+    );
   });
 
   it("splits a return on a partly paid invoice between cash and customer debt", async () => {
@@ -286,6 +290,9 @@ describe("returns negative-stock guards (Phase 1)", () => {
     expect(treasury.postTreasuryTransaction).toHaveBeenCalledWith(
       mocks.db,
       expect.objectContaining({ amount: 100, direction: "OUT" }),
+    );
+    expect(mocks.db.returnTransaction.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ settlement: "CASH" }) }),
     );
     expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ update: { balance: { decrement: 400 } } }),
