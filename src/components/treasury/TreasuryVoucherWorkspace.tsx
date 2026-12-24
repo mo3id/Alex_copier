@@ -44,6 +44,8 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import { SectionIcon } from "@/components/design/PageSurface";
 import DateField from "@/components/DateField";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
+import { apiErrorMessage } from "@/lib/api-client";
 
 interface Treasury {
   id: string;
@@ -175,6 +177,13 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
   const isReceipt = voucherType === "RECEIPT";
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  // What the voucher will move, before it moves it. The receipt and payment
+  // screens posted straight away while the expense screen showed the effect
+  // first, so the same money was previewed on one screen and not on the next.
+  const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactError, setImpactError] = useState<string | null>(null);
+  const pendingPayloadRef = useRef<Record<string, unknown> | null>(null);
 
   const [companies, setCompanies] = useState<Company[]>([]);
   const [allTreasuries, setAllTreasuries] = useState<Treasury[]>([]);
@@ -622,8 +631,6 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       voucherRequestIdRef.current = globalThis.crypto.randomUUID();
     }
 
-    setSubmitting(true);
-    try {
       const payload = {
         companyId: formCompanyId,
         treasuryId: formTreasuryId || undefined,
@@ -655,6 +662,40 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         clientRequestId: voucherRequestIdRef.current,
       };
 
+
+      // Nothing posts until the window has shown what this voucher will move.
+      // The preview runs the same save and rolls it back, so the figures on
+      // screen are the figures the save will write.
+      await openImpact(payload);
+  };
+
+  const openImpact = async (payload: Record<string, unknown>) => {
+    pendingPayloadRef.current = payload;
+    setImpactPreview(null);
+    setImpactError(null);
+    setImpactLoading(true);
+    try {
+      const res = await fetch("/api/treasury/transactions/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setImpactError(apiErrorMessage(data, t, "ui.couldNotPrepareTheEffect"));
+        return;
+      }
+      setImpactPreview(data as ImpactPreview);
+    } catch {
+      setImpactError(t("ui.anErrorOccurredWhileContacting"));
+    } finally {
+      setImpactLoading(false);
+    }
+  };
+
+  const submitPayload = async (payload: Record<string, unknown>) => {
+    setSubmitting(true);
+    try {
       let res = await fetch("/api/treasury/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -773,6 +814,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       setSubmitting(false);
     }
   };
+
 
   const submitReverseVoucher = async () => {
     if (!reverseTx || reversing) return;
@@ -1710,6 +1752,24 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           </div>
         </div>
       )}
+      <ImpactPreviewDialog
+        open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}
+        preview={impactPreview}
+        loading={impactLoading}
+        busy={submitting}
+        error={impactError}
+        onCancel={() => {
+          if (submitting) return;
+          pendingPayloadRef.current = null;
+          setImpactPreview(null);
+          setImpactError(null);
+        }}
+        onConfirm={() => {
+          const payload = pendingPayloadRef.current;
+          if (payload) void submitPayload(payload);
+        }}
+      />
+
     </div>
   );
 }
