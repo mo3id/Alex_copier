@@ -113,7 +113,70 @@ async function discover() {
     select: { id: true, entryNumber: true, referenceType: true, referenceId: true, description: true },
   });
 
-  return { workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal };
+  // Journal pairs left behind by the test rounds: a document created and
+  // deleted inside tonight's test window leaves its entry and the reversal that
+  // cancelled it. The document is gone, so the search above cannot see it, and
+  // the pair nets to zero — that is what makes it safe to remove with the rest.
+  const WINDOW_START = new Date("2026-12-24T16:00:00Z"); // 18:00 EET
+  const WINDOW_END = new Date("2026-12-24T19:00:00Z"); // 21:00 EET
+  const windowEntries = await prisma.journalEntry.findMany({
+    where: { createdAt: { gte: WINDOW_START, lte: WINDOW_END }, referenceId: { not: null } },
+    include: { items: { select: { accountId: true, debit: true, credit: true } } },
+  });
+  const groups = new Map<string, typeof windowEntries>();
+  for (const entry of windowEntries) {
+    const key = `${entry.companyId ?? "-"}|${entry.referenceId}`;
+    const list = groups.get(key) ?? [];
+    list.push(entry);
+    groups.set(key, list);
+  }
+
+  const documentExists = async (referenceType: string | null, referenceId: string): Promise<boolean | null> => {
+    if (!referenceType) return null;
+    if (referenceType.startsWith("SALES_ORDER")) {
+      return Boolean(await prisma.salesOrder.findUnique({ where: { id: referenceId }, select: { id: true } }));
+    }
+    if (referenceType.startsWith("PurchaseOrder")) {
+      return Boolean(await prisma.purchaseOrder.findUnique({ where: { id: referenceId }, select: { id: true } }));
+    }
+    if (referenceType.startsWith("EXPENSE_VOUCHER") || referenceType.startsWith("TREASURY_TX")) {
+      return Boolean(await prisma.treasuryTransaction.findUnique({ where: { id: referenceId }, select: { id: true } }));
+    }
+    if (referenceType.startsWith("SETTLEMENT")) {
+      return Boolean(await prisma.settlement.findUnique({ where: { id: referenceId }, select: { id: true } }));
+    }
+    // A type this script does not know is not something it removes.
+    return null;
+  };
+
+  const orphanPairs: { id: string; entryNumber: string; referenceType: string | null; referenceId: string; companyId: string | null; amount: number; createdAt: Date }[] = [];
+  for (const [key, list] of groups) {
+    const referenceId = list[0].referenceId as string;
+    const net = new Map<string, number>();
+    for (const entry of list) {
+      for (const line of entry.items) {
+        const amount = (Number(line.debit) || 0) - (Number(line.credit) || 0);
+        net.set(line.accountId, Math.round(((net.get(line.accountId) ?? 0) + amount) * 100) / 100);
+      }
+    }
+    const cancels = [...net.values()].every((value) => Math.abs(value) < 0.01);
+    if (!cancels) continue;
+    const exists = await documentExists(list[0].referenceType, referenceId);
+    if (exists !== false) continue;
+    for (const entry of list) {
+      orphanPairs.push({
+        id: entry.id,
+        entryNumber: entry.entryNumber ?? entry.id,
+        referenceType: entry.referenceType,
+        referenceId,
+        companyId: entry.companyId,
+        amount: entry.items.reduce((sum, line) => sum + (Number(line.debit) || 0), 0),
+        createdAt: entry.createdAt,
+      });
+    }
+  }
+
+  return { workshopBook, customers, suppliers, products, orders, purchases, expenses, payments, vouchers, orphan, journal, orphanPairs };
 }
 
 async function main() {
@@ -138,7 +201,17 @@ async function main() {
   line("customer payments", found.payments.map((r) => `${r.id} ${money(Number(r.amount))} ${r.notes ?? ""}`));
   line("treasury vouchers", found.vouchers.map((r) => `${r.voucherNumber} ${r.direction} ${money(Number(r.amount))} ${r.description}${r.reversedTransactionId ? " [عكس]" : ""}${r.isDeleted ? " [محذوف]" : ""}`));
   line("orphan entry + correction", found.orphan.map((r) => `${r.entryNumber} ${r.referenceType}`));
-  const journalIds = new Set([...found.journal.map((j) => j.id), ...found.orphan.map((o) => o.id)]);
+  line(
+    "journal pairs whose document is gone (tonight's test window)",
+    found.orphanPairs.map(
+      (r) => `${r.entryNumber} ${r.createdAt.toISOString().slice(11, 16)} ${money(r.amount)} ${r.referenceType} ${r.referenceId} company ${r.companyId ?? "—"}`,
+    ),
+  );
+  const journalIds = new Set([
+    ...found.journal.map((j) => j.id),
+    ...found.orphan.map((o) => o.id),
+    ...found.orphanPairs.map((o) => o.id),
+  ]);
   line("journal entries", [...journalIds].map((id) => id));
 
   console.log("\n— verification it will print after the purge —");
@@ -176,7 +249,13 @@ async function main() {
       await tx.workshopTransaction.deleteMany({ where: { bookId: found.workshopBook.id } });
       await tx.workshopDailyBook.delete({ where: { id: found.workshopBook.id } });
     }
-    const journalIds = [...new Set([...found.journal.map((e) => e.id), ...found.orphan.map((e) => e.id)])];
+    const journalIds = [
+      ...new Set([
+        ...found.journal.map((e) => e.id),
+        ...found.orphan.map((e) => e.id),
+        ...found.orphanPairs.map((e) => e.id),
+      ]),
+    ];
     if (journalIds.length) {
       await tx.journalEntryItem.deleteMany({ where: { journalEntryId: { in: journalIds } } });
       await tx.journalEntry.deleteMany({ where: { id: { in: journalIds } } });
