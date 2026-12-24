@@ -4538,7 +4538,10 @@
     "ui.nothingWasCollectedSoNoCashIsReversed": "مفيش تحصيل على الفاتورة، فمفيش فلوس هتخرج من الخزينة",
     "ui.thePurchaseInvoiceIsDeleted": "فاتورة الشراء هتتحذف نهائيًا",
     "ui.theSupplierPaymentItPaidIsReversed": "دفعة المورد اللي اتحركت مع الفاتورة هترجع زي ما كانت",
-    "ui.theShippingCostItPaidIsReversed": "مصاريف الشحن اللي اتحركت هترجع زي ما كانت"
+    "ui.theShippingCostItPaidIsReversed": "مصاريف الشحن اللي اتحركت هترجع زي ما كانت",
+    "ui.theExpenseIsDeleted": "المصروف هيتحذف نهائيًا",
+    "ui.theTreasuryVoucherItPostedIsReversed": "سند الخزينة اللي اترحّل مع المصروف هترجّع حركته: {p1} ج.م",
+    "ui.itHasNoTreasuryVoucherSoNoCashMoves": "المصروف ده مش مربوط بسند خزينة، فمفيش فلوس هتترجع"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

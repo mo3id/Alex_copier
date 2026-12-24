@@ -65,6 +65,43 @@ export function formatEgyptDateISO(date: Date | string | null | undefined): stri
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * The business day: today's calendar day in Cairo, as `yyyy-mm-dd`.
+ *
+ * `new Date().toISOString().split("T")[0]` is the server's UTC day, and between
+ * midnight and 02:00 in Cairo that is still yesterday — a document created at
+ * 00:30 was dated the day before, and a workshop movement dated today was
+ * refused as "future". A date-only value is a calendar day, so the day it
+ * belongs to is decided in Cairo, never by the machine running the code.
+ */
+export function egyptTodayISO(now: Date = new Date()): string {
+  return formatEgyptDateISO(now);
+}
+
+/**
+ * The instant a date-only value starts at, read as Cairo wall clock.
+ *
+ * The app stores a date-only value as the moment that day begins in Cairo, and
+ * every read of it goes back through `formatEgyptDateISO`, so the calendar day
+ * survives the round trip whatever the server's own timezone is.
+ */
+export function egyptDayStart(dateOnly: string): Date {
+  return parseEgyptDateTimeLocal(`${dateOnly.trim().slice(0, 10)}T00:00`);
+}
+
+/**
+ * Is this calendar day after today's business day in Cairo?
+ *
+ * Compared as days, not as instants: comparing an instant against "now" made a
+ * movement dated today look like tomorrow for the two hours after Cairo
+ * midnight, because UTC was still on the previous day.
+ */
+export function isAfterEgyptToday(dateOnly: string, now: Date = new Date()): boolean {
+  const day = dateOnly.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  return day > egyptTodayISO(now);
+}
+
 /** Cairo wall-clock timestamp, represented without an offset for spreadsheets. */
 export function formatEgyptDateTimeISO(date: string | null | undefined): string {
   if (!date) return "";

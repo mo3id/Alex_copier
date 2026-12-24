@@ -19,6 +19,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import { AddFormBoundary, useAutoAddForm } from "@/hooks/useAutoAddForm";
 import { usePermissions } from "@/components/PermissionsProvider";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import StatsCards from "@/components/StatsCards";
 import SubmitButton from "@/components/SubmitButton";
@@ -505,40 +506,46 @@ export default function FinancePage() {
   };
 
   const handleDelete = async (id: string) => {
-    // Name the record: the dialog has to say which expense is going.
-    const record = expenses.find((row) => row.id === id);
-    const recordLabel = record
-      ? t("ui.p1ForP2", { p1: record.description || (typeof record.category === "string" ? record.category : ""), p2: formatNumberAr(record.amount) })
-      : "";
-    const confirmed = await confirmAction({
-      title: dir === "rtl" ? t("ui.confirmDeletingTheExpenseP1", { p1: recordLabel }) : `Confirm expense deletion${recordLabel}`,
-      message:
-        dir === "rtl"
-          ? t("ui.expenseP1WillBeDeleted", { p1: recordLabel })
-          : `Expense${recordLabel} will be deleted; its linked treasury voucher will be reversed and the treasury balance updated.`,
-      confirmLabel: t("common.delete"),
-    });
-    if (!confirmed) return;
+    // Name the record and say what the money does: a delete that only says
+    // «سيتم الحذف» leaves the reader guessing about the voucher.
+    setDeleteTarget(expenses.find((row) => row.id === id) ?? null);
+  };
+
+  const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const deleteExpense = async (reason: string) => {
+    const record = deleteTarget;
+    if (!record) return;
+    const id = record.id;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
       const { response, data } = await apiFetch<{ error?: string }>(`/api/expenses/${id}`, {
         method: "DELETE",
         action: "delete expense",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
       });
       if (response.status === 401) {
         signOut({ callbackUrl: "/login" });
         return;
       }
       if (!response.ok) {
-        toastError(apiErrorMessage(data, t));
+        setDeleteError(apiErrorMessage(data, t));
         return;
       }
+      setDeleteTarget(null);
       setExpenses((prev) => prev.filter((e) => e.id !== id));
       setSelected(null);
       await fetchData();
       notifyDataChanged(["expenses", "treasury", "investors"]);
       toastSuccess(successMessage({ action: "deleted", entity: "مصروف", locale }));
     } catch {
-      toastError(t("common.connectionError"));
+      setDeleteError(t("common.connectionError"));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -932,6 +939,36 @@ export default function FinancePage() {
           <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filtered.length} pageSize={PAGE_SIZE} />
         </div>
       </div>
+      <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("common.delete")}
+        subject={
+          deleteTarget
+            ? `${deleteTarget.description || deleteTarget.category || ""} · ${formatNumberAr(Number(deleteTarget.amount ?? 0))} ج.م`
+            : undefined
+        }
+        consequences={
+          deleteTarget
+            ? [
+                t("ui.theExpenseIsDeleted"),
+                deleteTarget.treasuryTransaction
+                  ? t("ui.theTreasuryVoucherItPostedIsReversed", {
+                      p1: formatNumberAr(Number(deleteTarget.amount ?? 0)),
+                    })
+                  : t("ui.itHasNoTreasuryVoucherSoNoCashMoves"),
+              ]
+            : []
+        }
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void deleteExpense(reason)}
+      />
+
       <FormModal open={Boolean(linkingExpense)} onClose={() => setLinkingExpense(null)} title={t("ui.linkTheExpenseToAn")}>
         <div className="space-y-3">
           <p className="text-sm text-slate-600">{t("ui.chooseTheInvestorThisPayment")}</p>

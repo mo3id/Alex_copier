@@ -5,6 +5,7 @@ import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireRole } from "@/lib/auth-helpers";
 import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { postJournalEntry } from "@/lib/accounting/journal";
+import { egyptDayStart, isAfterEgyptToday } from "@/lib/datetime";
 
 /**
  * A manual adjustment entry.
@@ -64,13 +65,14 @@ async function POST__raw(request: Request) {
         { status: 400 },
       );
     }
-    const date = dateRaw ? new Date(`${dateRaw}T00:00:00`) : new Date();
+    // A date-only entry is a calendar day in Cairo, not an instant on the
+    // server's clock: parsed the old way, an entry made at 00:30 landed on
+    // yesterday's date.
+    const date = dateRaw ? egyptDayStart(String(dateRaw)) : new Date();
     if (Number.isNaN(date.getTime())) {
       return NextResponse.json({ error: "تاريخ القيد غير صحيح", code: "INVALID_DATE" }, { status: 400 });
     }
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    if (date.getTime() > today.getTime()) {
+    if (dateRaw && isAfterEgyptToday(String(dateRaw))) {
       return NextResponse.json({ error: "لا يمكن تسجيل قيد بتاريخ في المستقبل", code: "FUTURE_DATE" }, { status: 400 });
     }
     if (lines.length < 2) {

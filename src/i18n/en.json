@@ -4538,7 +4538,10 @@
     "ui.nothingWasCollectedSoNoCashIsReversed": "Nothing was collected on it, so no cash leaves the treasury",
     "ui.thePurchaseInvoiceIsDeleted": "The purchase invoice is deleted permanently",
     "ui.theSupplierPaymentItPaidIsReversed": "The supplier payment it moved is reversed",
-    "ui.theShippingCostItPaidIsReversed": "The shipping cost it paid is reversed"
+    "ui.theShippingCostItPaidIsReversed": "The shipping cost it paid is reversed",
+    "ui.theExpenseIsDeleted": "The expense is deleted permanently",
+    "ui.theTreasuryVoucherItPostedIsReversed": "The treasury voucher it posted is reversed: {p1} EGP",
+    "ui.itHasNoTreasuryVoucherSoNoCashMoves": "It is not linked to a treasury voucher, so no cash moves"
   },
   "guides": {
     "contentsNav": "Guides contents",

@@ -21,6 +21,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
+import { egyptTodayISO } from "@/lib/datetime";
 
 interface Employee {
   id: string;
@@ -76,8 +77,8 @@ export default function LeavesPage() {
   const [formData, setFormData] = useState({
     employeeId: "",
     category: "ANNUAL",
-    startDate: new Date().toISOString().split("T")[0],
-    endDate: new Date().toISOString().split("T")[0],
+    startDate: egyptTodayISO(),
+    endDate: egyptTodayISO(),
     reason: "",
   });
 
@@ -122,8 +123,8 @@ export default function LeavesPage() {
     setFormData({
       employeeId: employees[0]?.id || "",
       category: "ANNUAL",
-      startDate: new Date().toISOString().split("T")[0],
-      endDate: new Date().toISOString().split("T")[0],
+      startDate: egyptTodayISO(),
+      endDate: egyptTodayISO(),
       reason: "",
     });
     setShowAddModal(true);

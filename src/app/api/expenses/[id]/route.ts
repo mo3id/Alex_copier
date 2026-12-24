@@ -276,7 +276,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -286,6 +286,9 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    // The dialog asks why; the reason is kept with the expense it removes.
+    const body = (await request.json().catch(() => null)) as { reason?: unknown } | null;
+    const deleteReason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
     const existing = await prisma.expense.findUnique({
       where: { id },
       select: {
@@ -324,6 +327,7 @@ async function DELETE__raw(
           voucher: voucher
             ? { id: voucher.id, reversed: Boolean(voucher.reversedTransactionId), softDeleted: voucher.isDeleted }
             : null,
+          deleteReason: deleteReason || null,
         },
       });
       if (voucher && !voucher.isDeleted && !voucher.reversedTransactionId) {

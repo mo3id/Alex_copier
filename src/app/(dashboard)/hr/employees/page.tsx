@@ -28,6 +28,7 @@ import RowAction from "@/components/RowAction";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import DateField from "@/components/DateField";
+import { egyptTodayISO } from "@/lib/datetime";
 
 interface JobTitle { id: string; title: string; titleAr?: string | null; }
 interface Shift { id: string; name: string; startTime: string; endTime: string; }
@@ -87,7 +88,7 @@ function EmployeesContent() {
     nationalId: "",
     phone: "",
     email: "",
-    hireDate: new Date().toISOString().split("T")[0],
+    hireDate: egyptTodayISO(),
     employmentType: "FULL_TIME",
     status: "ACTIVE",
     baseSalary: "0",
@@ -170,7 +171,7 @@ function EmployeesContent() {
       nationalId: "",
       phone: "",
       email: "",
-      hireDate: new Date().toISOString().split("T")[0],
+      hireDate: egyptTodayISO(),
       employmentType: "FULL_TIME",
       status: "ACTIVE",
       baseSalary: "0",

@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import { egyptTodayISO } from "@/lib/datetime";
 
 interface SummaryData {
   totalEmployees: number;
@@ -47,7 +48,7 @@ export default function HRDashboardPage() {
   useEffect(() => {
     async function fetchStats() {
       try {
-        const todayStr = new Date().toISOString().split("T")[0];
+        const todayStr = egyptTodayISO();
         const [empRes, attRes, leaveRes] = await Promise.all([
           fetch("/api/hr/employees"),
           fetch(`/api/hr/attendance?startDate=${todayStr}&endDate=${todayStr}`),

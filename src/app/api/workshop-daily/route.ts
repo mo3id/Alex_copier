@@ -15,6 +15,7 @@ import {
   weekStart,
   WEEK_DAYS,
 } from "@/lib/workshop-daily";
+import { egyptDayStart, egyptTodayISO, isAfterEgyptToday } from "@/lib/datetime";
 
 // `createdBy`/`confirmedBy` are scalar user-id columns, not relations, so they
 // cannot appear here — include only accepts relation fields. The caller maps
@@ -251,14 +252,17 @@ async function POST__raw(request: Request) {
     // A movement can be booked on a past day: the book of that day is reopened
     // so the day can be closed again with the right totals.
     // ═══════════════════════════════════════════════════════════
-    const today = startOfDay(new Date());
+    // The business day is Cairo's, not the server's: at 00:30 in Cairo UTC is
+    // still on yesterday, and a movement dated today was refused as "future".
+    const todayISO = egyptTodayISO();
+    const today = egyptDayStart(todayISO);
     let targetDate = today;
     if (body.bookDate !== undefined && body.bookDate !== null && body.bookDate !== "") {
       const parsed = parseDayInput(body.bookDate);
       if (!parsed) {
         return NextResponse.json({ error: "تاريخ الحركة غير صالح", code: "DATE_INVALID" }, { status: 400 });
       }
-      if (parsed.getTime() > today.getTime()) {
+      if (isAfterEgyptToday(String(body.bookDate))) {
         return NextResponse.json(
           { error: "لا يمكن إضافة حركة بتاريخ مستقبلي", code: "FUTURE_DATE_NOT_ALLOWED" },
           { status: 400 },
