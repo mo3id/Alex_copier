@@ -6,6 +6,7 @@ import SearchableSelect from "./SearchableSelect";
 import { useI18n } from "@/i18n/context";
 import { notifyDataChanged, type DataEntity } from "@/lib/data-events";
 import { buildQuickAddPayload } from "@/lib/quick-add-payload";
+import { singularArabicLabel } from "@/lib/quick-add-label";
 
 export interface QuickAddField {
   key: string;
@@ -181,7 +182,11 @@ export default function SelectWithAdd({
   // The label is sometimes the field's placeholder («اختر المورد»), and gluing
   // «إضافة» onto that produced «إضافة اختر المورد». Use the dialog's own title
   // when the caller gives one, and never repeat the word «اختر» in a button.
-  const addTitle = quickAddTitle || (label ? t("ui.p1P2", { p1: t("common.add"), p2: label.replace(/^اختر\s+/, "") }) : t("common.add"));
+  const addTitle =
+    quickAddTitle
+    || (label
+      ? t("ui.p1P2", { p1: t("common.add"), p2: singularArabicLabel(label.replace(/^اختر\s+/, "")) })
+      : t("common.add"));
   const titleText = buttonTitle || addTitle;
 
   return (

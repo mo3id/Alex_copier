@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseDayStart, parseDayEnd } from "@/lib/date-input";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
@@ -79,8 +80,10 @@ async function GET__raw(request: Request) {
     if (from || to) {
       // testDate is nullable (imported rows) — bound those by their createdAt.
       const bounds: Record<string, Date> = {};
-      if (from) bounds.gte = new Date(`${from}T00:00:00.000Z`);
-      if (to) bounds.lte = new Date(`${to}T23:59:59.999Z`);
+      const start = parseDayStart(from);
+      const end = parseDayEnd(to);
+      if (start) bounds.gte = start;
+      if (end) bounds.lte = end;
       where.AND = [
         { OR: [{ testDate: bounds }, { AND: [{ testDate: null }, { createdAt: bounds }] }] },
       ];

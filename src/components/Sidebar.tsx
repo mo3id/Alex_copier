@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/context";
@@ -184,6 +184,15 @@ export default function Sidebar() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const pathname = usePathname();
   const router = useRouter();
+  // The list is longer than the screen, and the last group («الإدارة») sat below
+  // the fold with no sign that there was more: the scrollbar was styled under a
+  // class name that no longer exists, so nothing showed the list could scroll.
+  // The scrollbar is visible again and the open screen is brought into view.
+  const navRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const active = navRef.current?.querySelector('[data-active="true"]');
+    active?.scrollIntoView({ block: "nearest" });
+  }, [pathname]);
   const { t, locale } = useI18n();
   const { can, canAct, ready, roleKey } = usePermissions();
   const isRolesAdmin = isRolesAdminRole(roleKey);
@@ -273,7 +282,7 @@ export default function Sidebar() {
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 sidebar-scroll">
+      <nav ref={navRef} className="flex-1 overflow-y-auto overflow-x-hidden py-4 sidebar-scroll">
         {navGroups.map((group, groupIndex) => {
           // Hold the nav back until permissions arrive, otherwise the full list
           // flashes on every page load for users who should see far less.
@@ -334,6 +343,7 @@ export default function Sidebar() {
                         // the keyboard: the screen the user is heading to is
                         // still warm, and the other twelve are not built at all.
                         prefetch={false}
+                        data-active={active ? "true" : undefined}
                         onMouseEnter={() => router.prefetch(item.href)}
                         onFocus={() => router.prefetch(item.href)}
                         onClick={() => setMobileOpen(false)}

@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { displayOrderReference } from "@/lib/order-reference";
 import { postJournalEntry, resolveAccountId, type JournalLine, AccountingError } from "@/lib/accounting/journal";
 import { prisma } from "@/lib/prisma";
+import { parseDayStart, parseDayEnd } from "@/lib/date-input";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { recalculatePaymentStatus } from "@/lib/payment-status";
@@ -56,8 +57,10 @@ async function GET__raw(request: Request) {
     const toParam = searchParams.get("to");
     const pageParam = searchParams.get("page");
     const pageSize = Math.min(Math.max(Number(searchParams.get("pageSize") ?? 25) || 25, 5), 200);
-    const from = fromParam ? new Date(`${fromParam}T00:00:00.000Z`) : null;
-    const to = toParam ? new Date(`${toParam}T23:59:59.999Z`) : null;
+    // A bound the screen sent in an unreadable shape is dropped, not turned
+    // into an Invalid Date that kills the whole list with a 500.
+    const from = parseDayStart(fromParam);
+    const to = parseDayEnd(toParam);
     const listWhere = {
       ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
       ...(customerFilter ? { customerId: customerFilter } : {}),

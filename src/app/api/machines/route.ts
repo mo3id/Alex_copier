@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseDateInput } from "@/lib/date-input";
 import type { Prisma } from "@/generated/prisma/client";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
@@ -279,6 +280,27 @@ async function POST__raw(request: Request) {
         );
       }
       data[key] = numeric;
+    }
+
+    // A date from the form is a string; Prisma wants a Date. Passing it through
+    // made every machine created with a purchase date fail as a 500 (two real
+    // reports on 22/12), and the screen could not tell why.
+    for (const key of ["purchaseDate", "saleDate"] as const) {
+      if (!(key in data)) continue;
+      const parsed = parseDateInput(data[key]);
+      if (!parsed.ok) {
+        return NextResponse.json(
+          {
+            error:
+              key === "purchaseDate"
+                ? "تاريخ الشراء غير صالح — راجعه أو سيبه فاضي"
+                : "تاريخ البيع غير صالح — راجعه أو سيبه فاضي",
+            code: "INVALID_DATE",
+          },
+          { status: 400 },
+        );
+      }
+      data[key] = parsed.value;
     }
 
     for (const key of ["deliveryBlack", "deliveryColor"] as const) {

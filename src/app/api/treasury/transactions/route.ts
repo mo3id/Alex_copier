@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
+import { parseDayStart, parseDayEnd } from "@/lib/date-input";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
@@ -76,10 +77,8 @@ async function GET__raw(request: Request) {
 
   // UTC, like the report: one timezone for every period boundary so a list does
   // not change shape when the app runs on a host in another offset.
-  const from = fromParam ? new Date(`${fromParam}T00:00:00.000Z`) : null;
-  const to = toParam
-    ? new Date(`${toParam}T23:59:59.999Z`)
-    : null;
+  const from = parseDayStart(fromParam);
+  const to = parseDayEnd(toParam);
 
   const where: Record<string, unknown> = {
     ...(includeDeleted ? {} : { isDeleted: false }),

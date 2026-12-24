@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseDayStart, parseDayEnd } from "@/lib/date-input";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifySettlementPendingVerification } from "@/lib/notifications";
@@ -29,8 +30,8 @@ async function GET__raw(request: Request) {
     // that happened to be loaded.
     const q = (searchParams.get("q") ?? "").trim();
     const status = (searchParams.get("status") ?? "").trim();
-    const from = searchParams.get("from");
-    const to = searchParams.get("to");
+    const from = parseDayStart(searchParams.get("from"));
+    const to = parseDayEnd(searchParams.get("to"));
     const settlements = await prisma.settlement.findMany({
       where: {
         ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}),
@@ -38,8 +39,8 @@ async function GET__raw(request: Request) {
         ...(from || to
           ? {
               createdAt: {
-                ...(from ? { gte: new Date(`${from}T00:00:00.000Z`) } : {}),
-                ...(to ? { lte: new Date(`${to}T23:59:59.999Z`) } : {}),
+                ...(from ? { gte: from } : {}),
+                ...(to ? { lte: to } : {}),
               },
             }
           : {}),

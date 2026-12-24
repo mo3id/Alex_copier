@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { parseDateInput } from "@/lib/date-input";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { canViewCompanyReport } from "@/lib/company-scope";
@@ -113,6 +114,16 @@ async function PUT__raw(
     for (const key of ["deliveryBlack", "deliveryColor"] as const) {
       if (data[key] != null && data[key] !== "") data[key] = Number(data[key]);
       else if (key in data) data[key] = null;
+    }
+    // Same as the create route: a date typed on the screen arrives as a string
+    // and Prisma refuses it, so editing a machine's purchase date failed too.
+    for (const key of ["purchaseDate", "saleDate"] as const) {
+      if (!(key in data)) continue;
+      const parsed = parseDateInput(data[key]);
+      if (!parsed.ok) {
+        return NextResponse.json({ error: "تاريخ غير صالح — راجعه أو سيبه فاضي", code: "INVALID_DATE" }, { status: 400 });
+      }
+      data[key] = parsed.value;
     }
 
     const machine = await prisma.machine.update({
