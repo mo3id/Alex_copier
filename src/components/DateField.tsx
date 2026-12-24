@@ -145,7 +145,11 @@ export default function DateField({
       name={name}
       type="text"
       inputMode="numeric"
+      // A date reads left to right even on a right-to-left screen: without the
+      // explicit alignment the field showed «/12/2026» and cut the day off at
+      // the edge while it was focused.
       dir="ltr"
+      style={{ textAlign: "left" }}
       autoComplete={autoComplete}
       placeholder={placeholder}
       required={required}
@@ -172,7 +176,7 @@ export default function DateField({
       }}
       className={
         className ??
-        "w-full rounded-lg border border-gray-300 px-3 py-2 pe-9 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        "w-full rounded-lg border border-gray-300 px-3 py-2 pe-9 text-start text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
       }
     />
     <input
