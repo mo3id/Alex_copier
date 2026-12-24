@@ -59,7 +59,9 @@ export default function EngineerPerformancePage() {
         header: t("reports.avgRating"),
         align: "end",
         render: (r) => (r.avgRating > 0 ? `★ ${numberFormatter(Math.round(r.avgRating * 10) / 10, locale)}` : "—"),
-        exportValue: (r) => Math.round(r.avgRating * 10) / 10,
+        // No ratings is not a rating of zero: the file said 0 and a manager
+        // reading it believed the engineer was rated badly.
+        exportValue: (r) => (r.avgRating > 0 ? Math.round(r.avgRating * 10) / 10 : "—"),
       },
       { key: "baseSalary", header: t("reports.baseSalary"), align: "end", render: (r) => moneyFormatter(r.baseSalary, locale), exportValue: (r) => r.baseSalary },
     ],
