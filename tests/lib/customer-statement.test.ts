@@ -442,6 +442,29 @@ describe("QA defect 16/18: statement totals and invoice numbers", () => {
     ...overrides,
   });
 
+  it("does not print a plain collection as a zero-value contract collection", async () => {
+    // A receipt that names no invoice and belongs to no contract used to print as
+    // «تحصيل عقد» with debit = credit: the same money appeared twice on the
+    // statement, once as nothing, and a normal collection was called a contract
+    // one.
+    seed({
+      findUnique: customer(),
+      sales: [sale("so-1", 100, { invoiceNumber: "SO-2026-000001" })],
+      payments: [payment("p-1", 100)],
+      treasuryTxs: [receipt("t-1", 100, "تحصيل من العميل — كاش")],
+    });
+
+    const s = await buildCustomerStatement("cust-1");
+    const rows = s?.rows ?? [];
+    expect(rows.filter((row) => row.type === "CONTRACT_COLLECTION")).toHaveLength(0);
+    // Nothing on the statement moves nothing.
+    for (const row of rows) {
+      expect(row.debit === 0 && row.credit === 0).toBe(false);
+    }
+    // The money is still there, once, as the payment.
+    expect(rows.filter((row) => row.type === "PAYMENT")).toHaveLength(1);
+  });
+
   it("does not count informational receipts or credit notes in the headline totals", async () => {
     seed({
       findUnique: customer(),

@@ -316,6 +316,12 @@ export async function buildCustomerStatement(
         continue;
       }
       if (named && named.cash) continue;
+      // A receipt that names no invoice of this customer and is not tied to a
+      // contract is the customer's own money, and the customer's payment row
+      // already shows it. Printing it again as a zero-value «تحصيل عقد» line put
+      // the same collection on the statement twice — once as nothing, once as
+      // the payment — and told the reader a plain collection was a contract one.
+      if (!(t as { contractId?: string | null }).contractId) continue;
       moves.push({
         id: `treasury-${t.id}`,
         type: "CONTRACT_COLLECTION",
