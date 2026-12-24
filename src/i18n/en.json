@@ -4489,7 +4489,12 @@
     "reverseLineCashIn": "the receipt voucher of {p1} EGP is cancelled",
     "reverseLineDebt": "and «{p1}» is owed {p2} EGP again",
     "reverseLineConfirm": "Continue?",
-    "howWasItSettled": "How it was settled"
+    "howWasItSettled": "How it was settled",
+    "calculatingTheEffect": "Working out what this will change…",
+    "couldNotPrepareTheEffect": "Could not work out the effect of this save",
+    "watchOut": "Watch out",
+    "backToEdit": "Back to edit",
+    "confirmAndSave": "Confirm and save"
   },
   "guides": {
     "contentsNav": "Guides contents",
