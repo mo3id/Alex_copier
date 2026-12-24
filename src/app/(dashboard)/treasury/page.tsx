@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import IntentLink from "@/components/IntentLink";
 import { useI18n, type TFn } from "@/i18n/context";
-import { formatNumberByLocale } from "@/lib/format-number";
+import { formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import RefreshButton from "@/components/RefreshButton";
@@ -1627,7 +1627,7 @@ export default function TreasuryPage() {
                 <span
                   className={`font-bold ${row.direction === "IN" ? "text-emerald-700" : "text-rose-700"}`}
                 >
-                  {row.direction === "IN" ? "+" : "−"}
+                  {signPrefixAr(row.amount, row.direction === "IN" ? "+" : "−")}
                   {moneyFormatter(row.amount, locale)}
                 </span>
               </div>
@@ -1741,7 +1741,7 @@ export default function TreasuryPage() {
                         className={`whitespace-nowrap px-4 py-3 text-end font-bold ${tx.direction === "IN" ? "text-emerald-700" : "text-rose-600"
                           }`}
                       >
-                        {tx.direction === "IN" ? "+" : "-"}
+                        {signPrefixAr(tx.amount, tx.direction === "IN" ? "+" : "−")}
                         {moneyFormatter(tx.amount, locale)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-end font-medium text-slate-700">

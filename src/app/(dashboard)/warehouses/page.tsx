@@ -21,7 +21,7 @@ import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, signPrefixAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -462,7 +462,7 @@ export default function WarehousesPage() {
                           </td>
                           <td className="px-4 py-3">
                             <span className={`text-sm font-semibold ${isIncoming(m.movementType) ? "text-green-600" : "text-red-600"}`}>
-                              {isIncoming(m.movementType) ? "+" : "-"}{m.quantity}
+                              {signPrefixAr(m.quantity, isIncoming(m.movementType) ? "+" : "−")}{m.quantity}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-sm text-gray-500">{m.notes || "—"}</td>

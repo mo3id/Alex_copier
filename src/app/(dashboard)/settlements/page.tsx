@@ -29,7 +29,7 @@ import RefreshButton from "@/components/RefreshButton";
 import StatsCards from "@/components/StatsCards";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
-import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
+import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { customersForCompany } from "@/lib/customer-company-tabs";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -609,7 +609,7 @@ export default function SettlementsPage() {
                         </span>
                       </td>
                       <td className={`whitespace-nowrap px-4 py-3 text-sm font-medium ${s.direction === "SUBTRACTION" ? "text-red-600" : "text-slate-900"}`}>
-                        {s.direction === "SUBTRACTION" ? "−" : "+"}{formatNumberAr(s.amount)}
+                        {signPrefixAr(s.amount, s.direction === "SUBTRACTION" ? "−" : "+")}{formatNumberAr(s.amount)}
                       </td>
                       <td className="px-4 py-3 text-sm">{PAYMENT_METHOD_LABELS(t)[s.paymentMethod] || s.paymentMethod}</td>
                       <td className="px-4 py-3 text-sm">{formatSettlementReason(s.reason)}</td>

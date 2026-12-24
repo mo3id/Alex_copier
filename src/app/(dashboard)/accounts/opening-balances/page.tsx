@@ -8,7 +8,7 @@ import { ArrowRight, Plus, Scale, Trash2 } from "lucide-react";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
 import { useI18n } from "@/i18n/context";
-import { formatNumberByLocale, formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
 import Pagination from "@/components/Pagination";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
@@ -402,7 +402,9 @@ export default function OpeningBalancesPage() {
             : `التصحيح ده اتسجل بالفعل — قيد رقم ${entryNumber}.`,
         );
       } else {
-        const signed = `${Number(data?.delta ?? adjustDelta) >= 0 ? "+" : "−"}${money(Math.abs(Number(data?.delta ?? adjustDelta)))}`;
+        const deltaValue = Number(data?.delta ?? adjustDelta);
+        // A correction of zero is not a direction: no sign on it.
+        const signed = `${signPrefixAr(deltaValue, deltaValue >= 0 ? "+" : "−")}${money(Math.abs(deltaValue))}`;
         toast.success(
           isEnAdjust
             ? `Opening balance corrected for ${data?.name || adjusting.name} by ${signed} EGP — entry ${entryNumber}.`
@@ -468,7 +470,7 @@ export default function OpeningBalancesPage() {
 
   // A zero difference is not a change: no sign, no minus.
   const signedMoney = (value: number) =>
-    Math.abs(value) < 0.005 ? money(0) : `${value > 0 ? "+" : "−"}${money(Math.abs(value))}`;
+    Math.abs(value) < 0.005 ? money(0) : `${signPrefixAr(value, value > 0 ? "+" : "−")}${money(Math.abs(value))}`;
 
   const customersTitle = locale === "en" ? "Customers — one line per customer" : "العملاء — عميل لكل سطر";
   const customersIntro =

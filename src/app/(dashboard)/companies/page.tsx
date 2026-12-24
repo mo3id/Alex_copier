@@ -699,15 +699,15 @@ export default function CompaniesPage() {
                   <div className="space-y-2 border-b border-slate-100 pb-3">
                     <div className="flex flex-col gap-0.5 text-sm">
                       <span className="min-w-0 leading-tight text-gray-500">{t("companies.totalRevenue")}</span>
-                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-green-600">+{formatNumberAr(company.totalSales)}</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-green-600">{formatSignedMoneyAr(company.totalSales)}</span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-sm">
                       <span className="min-w-0 leading-tight text-gray-500">{t("ui.costOfGoodsSold")}</span>
-                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{formatNumberAr((company.costOfGoodsSold ?? 0))}</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">{formatSignedMoneyAr(-(company.costOfGoodsSold ?? 0))}</span>
                     </div>
                     <div className="flex flex-col gap-0.5 text-sm">
                       <span className="min-w-0 leading-tight text-gray-500">{t("ui.operatingExpenses")}</span>
-                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">−{formatNumberAr((company.totalExpenses || 0))}</span>
+                      <span className="whitespace-nowrap text-base font-bold tabular-nums text-red-600">{formatSignedMoneyAr(-(company.totalExpenses || 0))}</span>
                     </div>
                     {returnsNet !== 0 && (
                       <div className="flex items-center justify-between text-sm">

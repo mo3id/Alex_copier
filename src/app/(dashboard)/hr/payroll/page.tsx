@@ -52,7 +52,7 @@ import {
   sumCalculatedPayrollNet,
   sumDisbursedPayrollNet,
 } from "@/lib/payroll-status";
-import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
+import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import {
   Banknote,
@@ -3214,9 +3214,9 @@ export default function ComprehensivePayrollPage() {
                       </td>
                       <td className="p-2 font-black text-blue-700 text-sm">{t("ui.p1Egp_2", { p1: fmt(item.netSalary) })}</td>
                       <td className="p-2 font-medium">{fmt(item.basicSalary)}</td>
-                      <td className="p-2 text-emerald-600">+{fmt(item.allowancesAmount)}</td>
-                      <td className="p-2 text-emerald-600">+{fmt(item.overtimeAmount)}</td>
-                      <td className="p-2 text-emerald-600 font-bold">+{fmt(item.bonusesAmount)}</td>
+                      <td className="p-2 text-emerald-600">{signPrefixAr(item.allowancesAmount)}{fmt(item.allowancesAmount)}</td>
+                      <td className="p-2 text-emerald-600">{signPrefixAr(item.overtimeAmount)}{fmt(item.overtimeAmount)}</td>
+                      <td className="p-2 text-emerald-600 font-bold">{signPrefixAr(item.bonusesAmount)}{fmt(item.bonusesAmount)}</td>
                       <td className="p-2 text-rose-600">-{fmt(Number(item.absenceAmount || 0) + Number(item.lateAmount || 0))}</td>
                       <td className="p-2 text-rose-600 font-bold">-{fmt(item.penaltiesAmount)}</td>
                       <td className="p-2 text-rose-600 font-bold">-{fmt(Number(item.advancesAmount || 0) + Number(item.loansAmount || 0))}</td>
@@ -3252,9 +3252,9 @@ export default function ComprehensivePayrollPage() {
                         <td className="p-2">{t("ui.totalP1", { p1: formatNumberAr(selectedRunDetails.Items.length) })}</td>
                         <td className="p-2 text-blue-800">{t("ui.p1Egp_2", { p1: fmt(sums.net) })}</td>
                         <td className="p-2">{fmt(sums.basic)}</td>
-                        <td className="p-2 text-emerald-700">+{fmt(sums.allowances)}</td>
-                        <td className="p-2 text-emerald-700">+{fmt(sums.overtime)}</td>
-                        <td className="p-2 text-emerald-700">+{fmt(sums.bonuses)}</td>
+                        <td className="p-2 text-emerald-700">{signPrefixAr(sums.allowances)}{fmt(sums.allowances)}</td>
+                        <td className="p-2 text-emerald-700">{signPrefixAr(sums.overtime)}{fmt(sums.overtime)}</td>
+                        <td className="p-2 text-emerald-700">{signPrefixAr(sums.bonuses)}{fmt(sums.bonuses)}</td>
                         <td className="p-2 text-rose-700">-{fmt(sums.absLate)}</td>
                         <td className="p-2 text-rose-700">-{fmt(sums.penalties)}</td>
                         <td className="p-2 text-rose-700">-{fmt(sums.advLoans)}</td>

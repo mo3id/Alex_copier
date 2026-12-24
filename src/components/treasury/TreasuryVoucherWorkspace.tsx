@@ -27,7 +27,7 @@ import {
 import VoucherPrintMenu from "@/components/treasury/VoucherPrintMenu";
 import { useI18n, type TFn } from "@/i18n/context";
 import { formatEgyptDateISO } from "@/lib/datetime";
-import { formatNumberByLocale } from "@/lib/format-number";
+import { formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import { notifyDataChanged } from "@/lib/data-events";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -1599,7 +1599,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
                       </div>
                       <div className="shrink-0 text-end">
                         <p className={`font-bold ${isReceipt ? "text-emerald-700" : "text-rose-700"}`}>
-                          {isReceipt ? "+" : "-"}
+                          {signPrefixAr(tx.amount, isReceipt ? "+" : "−")}
                           {moneyFormatter(tx.amount, locale)}
                         </p>
                         <div className="mt-0.5 text-[10px] text-slate-400">

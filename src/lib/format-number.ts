@@ -37,6 +37,24 @@ export function formatMoneyAr(value: number | string | null | undefined): string
  * zero reads as a loss that did not happen. The sign is printed for a real
  * amount only, and the currency keeps its space.
  */
+/**
+ * The sign to print before a value that is added or subtracted, and nothing at
+ * all for zero.
+ *
+ * Nine cards on the companies page read «إجمالي الإيرادات +0» and «تكلفة
+ * البضاعة المباعة −0» because the sign was typed into the markup next to the
+ * number. A zero has no direction, so it takes no sign; every screen that adds
+ * or subtracts asks this instead of writing the sign itself.
+ */
+export function signPrefixAr(
+  value: number | string | null | undefined,
+  sign: "+" | "−" = "+",
+): string {
+  const n = typeof value === "string" ? Number(value) : value;
+  const safe = typeof n === "number" && Number.isFinite(n) ? n : 0;
+  return Math.abs(safe) < 0.005 ? "" : sign;
+}
+
 export function formatSignedMoneyAr(value: number | string | null | undefined): string {
   const n = typeof value === "string" ? Number(value) : value;
   const safe = typeof n === "number" && Number.isFinite(n) ? n : 0;

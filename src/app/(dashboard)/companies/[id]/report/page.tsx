@@ -11,7 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { formatEgyptDateISO } from "@/lib/datetime";
-import { formatNumberAr } from "@/lib/format-number";
+import { formatNumberAr, signPrefixAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -1128,7 +1128,7 @@ export default function CompanyReportPage() {
                       <tr key={row.id} className="border-t border-gray-100 hover:bg-slate-50/50">
                         <td className="px-4 py-3 text-sm"><DateTimeCell value={row.createdAt} /></td>
                         <td className="px-4 py-3 text-sm font-medium">{row.id.slice(0, 8)}</td>
-                        <td className={`px-4 py-3 text-sm font-bold ${row.direction === "SUBTRACTION" ? "text-red-600" : "text-purple-700"}`}>{row.direction === "SUBTRACTION" ? "−" : "+"}{moneyFormatter.format(row.amount)}</td>
+                        <td className={`px-4 py-3 text-sm font-bold ${row.direction === "SUBTRACTION" ? "text-red-600" : "text-purple-700"}`}>{signPrefixAr(row.amount, row.direction === "SUBTRACTION" ? "−" : "+")}{moneyFormatter.format(row.amount)}</td>
                         <td className="px-4 py-3 text-sm">{row.collector?.name || "—"}</td>
                         <td className="px-4 py-3 text-sm">{statusBadge(row.status, t)}</td>
                       </tr>
