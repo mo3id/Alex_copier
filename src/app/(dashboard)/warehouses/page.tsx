@@ -311,8 +311,8 @@ export default function WarehousesPage() {
       <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); }} title={editingId ? t("warehouses.editWarehouse") : t("warehouses.addWarehouse")}>
         <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("warehouses.company")}</label>
-            <select
+            <label htmlFor="company" className="block text-sm font-medium text-slate-700">{t("warehouses.company")}</label>
+            <select id="company"
               value={form.companyId}
               onChange={(e) => {
                 const companyId = e.target.value;

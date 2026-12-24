@@ -337,8 +337,8 @@ export default function ProductFormModal({
               <FormFieldError id="product-company-error" message={fieldErrors.companyId} />
             </div>
             <div className="space-y-1.5">
-              <label className="mb-1 block text-sm font-medium text-slate-700">SKU</label>
-              <input
+              <label htmlFor="SKU" className="mb-1 block text-sm font-medium text-slate-700">SKU</label>
+              <input id="SKU"
                 type="text"
                 dir="ltr"
                 value={form.sku}
@@ -347,8 +347,8 @@ export default function ProductFormModal({
               />
             </div>
             <div className="space-y-1.5">
-              <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.egsCode")}</label>
-              <input
+              <label htmlFor="egsCode" className="mb-1 block text-sm font-medium text-slate-700">{t("ui.egsCode")}</label>
+              <input id="egsCode"
                 type="text"
                 dir="ltr"
                 placeholder={t("ui.optional")}
@@ -367,8 +367,8 @@ export default function ProductFormModal({
             </p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.purchasePrice")}</label>
-                <input
+                <label htmlFor="purchasePrice" className="mb-1 block text-sm font-medium text-slate-700">{t("products.purchasePrice")}</label>
+                <input id="purchasePrice"
                   type="number"
                   min="0"
                   step="0.01"
@@ -378,8 +378,8 @@ export default function ProductFormModal({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.currentQuantity")}</label>
-                <input
+                <label htmlFor="currentQuantity" className="mb-1 block text-sm font-medium text-slate-700">{t("ui.currentQuantity")}</label>
+                <input id="currentQuantity"
                   type="number"
                   min="0"
                   step="1"
@@ -396,8 +396,8 @@ export default function ProductFormModal({
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {PRICE_TIER_OPTIONS(t).map(({ key, label }) => (
                 <div key={key} className="space-y-1.5">
-                  <label className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
-                  <input
+                  <label htmlFor="label" className="mb-1 block text-xs font-medium text-slate-600">{label}</label>
+                  <input id="label"
                     type="number"
                     min="0"
                     step="0.01"
@@ -416,8 +416,8 @@ export default function ProductFormModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.description")}</label>
-            <input
+            <label htmlFor="description" className="mb-1 block text-sm font-medium text-slate-700">{t("products.description")}</label>
+            <input id="description"
               type="text"
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}

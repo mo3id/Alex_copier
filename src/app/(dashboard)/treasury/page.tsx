@@ -1921,8 +1921,8 @@ export default function TreasuryPage() {
             <form onSubmit={handleVoucherSubmit} noValidate className="space-y-3.5">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
-                  <select
+                  <label htmlFor="company_3-2" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
+                  <select id="company_3-2"
                     value={formCompanyId}
                     onChange={(e) => {
                       const cid = e.target.value;
@@ -2176,8 +2176,8 @@ export default function TreasuryPage() {
                     <div className="space-y-2">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-slate-600">{t("ui.deductionMonthFromTheSalary")}</label>
-                          <select
+                          <label htmlFor="deductionMonthFromTheSalary" className="mb-1 block text-[11px] font-semibold text-slate-600">{t("ui.deductionMonthFromTheSalary")}</label>
+                          <select id="deductionMonthFromTheSalary"
                             value={formDeductMonth}
                             onChange={(e) => setFormDeductMonth(e.target.value)}
                             className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
@@ -2190,8 +2190,8 @@ export default function TreasuryPage() {
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] font-semibold text-slate-600">{t("ui.deductionYear_2")}</label>
-                          <input
+                          <label htmlFor="deductionYear_2" className="mb-1 block text-[11px] font-semibold text-slate-600">{t("ui.deductionYear_2")}</label>
+                          <input id="deductionYear_2"
                             type="number"
                             min={2000}
                             max={2100}
@@ -2535,8 +2535,8 @@ export default function TreasuryPage() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.amount")}</label>
-                  <input
+                  <label htmlFor="amount-2" className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.amount")}</label>
+                  <input id="amount-2"
                     type="number"
                     step="0.01"
                     min="0.01"
@@ -2559,8 +2559,8 @@ export default function TreasuryPage() {
                     )}
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.date")}</label>
-                  <input
+                  <label htmlFor="date" className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.date")}</label>
+                  <input id="date"
                     type="date"
                     required
                     value={formDate}
@@ -2586,8 +2586,8 @@ export default function TreasuryPage() {
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.description")}</label>
-                <input
+                <label htmlFor="description" className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.description")}</label>
+                <input id="description"
                   type="text"
                   required
                   value={formDescription}
@@ -2650,8 +2650,8 @@ export default function TreasuryPage() {
             {errorMsg && <div className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</div>}
             <form noValidate onSubmit={handleTransferSubmit} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
-                <select
+                <label htmlFor="company_3-3" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
+                <select id="company_3-3"
                   value={formCompanyId}
                   onChange={(e) => {
                     const cid = e.target.value;
@@ -2703,8 +2703,8 @@ export default function TreasuryPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.amount")}</label>
-                  <input
+                  <label htmlFor="amount" className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.amount")}</label>
+                  <input id="amount"
                     type="number"
                     step="0.01"
                     min="0.01"
@@ -2715,8 +2715,8 @@ export default function TreasuryPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.date")}</label>
-                  <input
+                  <label htmlFor="date-2" className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.date")}</label>
+                  <input id="date-2"
                     type="date"
                     required
                     value={trDate}
@@ -2726,8 +2726,8 @@ export default function TreasuryPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.description")}</label>
-                <input
+                <label htmlFor="description-2" className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.description")}</label>
+                <input id="description-2"
                   type="text"
                   value={trDescription}
                   onChange={(e) => setTrDescription(e.target.value)}
@@ -2774,8 +2774,8 @@ export default function TreasuryPage() {
             {errorMsg && <div className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</div>}
             <form noValidate onSubmit={handleAddTreasury} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
-                <select
+                <label htmlFor="company_3" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.company_3")}</label>
+                <select id="company_3"
                   value={formCompanyId}
                   onChange={(e) => setFormCompanyId(e.target.value)}
                   required={!isGroupManager}
@@ -2790,8 +2790,8 @@ export default function TreasuryPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.treasuryName")}</label>
-                <input
+                <label htmlFor="treasuryName" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.treasuryName")}</label>
+                <input id="treasuryName"
                   type="text"
                   required
                   value={newTrName}
@@ -2802,8 +2802,8 @@ export default function TreasuryPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.codeOptional")}</label>
-                  <input
+                  <label htmlFor="codeOptional" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.codeOptional")}</label>
+                  <input id="codeOptional"
                     type="text"
                     value={newTrCode}
                     onChange={(e) => setNewTrCode(e.target.value)}
@@ -2812,8 +2812,8 @@ export default function TreasuryPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.type")}</label>
-                  <select
+                  <label htmlFor="type" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.type")}</label>
+                  <select id="type"
                     value={newTrType}
                     onChange={(e) => setNewTrType(e.target.value as "CASH" | "BANK" | "CUSTODY")}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
@@ -2825,8 +2825,8 @@ export default function TreasuryPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.openingBalance")}</label>
-                <input
+                <label htmlFor="openingBalance" className="mb-1 block text-xs font-semibold text-slate-600">{t("ui.openingBalance")}</label>
+                <input id="openingBalance"
                   type="number"
                   step="0.01"
                   value={newTrOpening}

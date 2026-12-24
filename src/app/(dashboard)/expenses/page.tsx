@@ -612,8 +612,8 @@ export default function FinancePage() {
               <div className="space-y-2">
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-slate-700">{t("common.date")}</label>
-                    <input
+                    <label htmlFor="date" className="block text-sm font-medium text-slate-700">{t("common.date")}</label>
+                    <input id="date"
                       type="date"
                       value={expenseDate}
                       onChange={(e) => setExpenseDate(e.target.value)}
@@ -621,8 +621,8 @@ export default function FinancePage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-slate-700">{t("ui.theTreasuryPaid")}</label>
-                    <select
+                    <label htmlFor="theTreasuryPaid" className="block text-sm font-medium text-slate-700">{t("ui.theTreasuryPaid")}</label>
+                    <select id="theTreasuryPaid"
                       value={treasuryId}
                       onChange={(e) => setTreasuryId(e.target.value)}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -634,8 +634,8 @@ export default function FinancePage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-sm font-medium text-slate-700">{t("ui.investorOptional")}</label>
-                    <select
+                    <label htmlFor="investorOptional" className="block text-sm font-medium text-slate-700">{t("ui.investorOptional")}</label>
+                    <select id="investorOptional"
                       value={investorId}
                       onChange={(e) => setInvestorId(e.target.value)}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -661,15 +661,15 @@ export default function FinancePage() {
             {!editingId && companyId && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">{t("ui.theTreasuryPaid")}</label>
-                  <select value={treasuryId} onChange={(e) => setTreasuryId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <label htmlFor="theTreasuryPaid-2" className="block text-sm font-medium text-slate-700">{t("ui.theTreasuryPaid")}</label>
+                  <select id="theTreasuryPaid-2" value={treasuryId} onChange={(e) => setTreasuryId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                     <option value="">{t("ui.theCompanySDefaultTreasury")}</option>
                     {treasuries.filter((x) => x.companyId === companyId || x.companyId === null).map((x) => (<option key={x.id} value={x.id}>{treasuryOptionLabel(x)}</option>))}
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">{t("ui.investorOptional")}</label>
-                  <select value={investorId} onChange={(e) => setInvestorId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <label htmlFor="investorOptional-2" className="block text-sm font-medium text-slate-700">{t("ui.investorOptional")}</label>
+                  <select id="investorOptional-2" value={investorId} onChange={(e) => setInvestorId(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                     <option value="">{t("ui.noInvestorLink")}</option>
                     {investors.filter((x) => x.companyId === companyId).map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
                   </select>

@@ -548,8 +548,8 @@ export default function DepartmentsPage() {
             )}
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptCompanyLabel")}</label>
-              <select
+              <label htmlFor="deptCompanyLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptCompanyLabel")}</label>
+              <select id="deptCompanyLabel"
                 value={deptForm.companyId}
                 onChange={(e) => setDeptForm({ ...deptForm, companyId: e.target.value })}
                 disabled={!!editingDeptId}
@@ -564,8 +564,8 @@ export default function DepartmentsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptCodeLabel")}</label>
-              <input
+              <label htmlFor="deptCodeLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptCodeLabel")}</label>
+              <input id="deptCodeLabel"
                 type="text"
                 required
                 value={deptForm.code}
@@ -576,8 +576,8 @@ export default function DepartmentsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptNameLabel")}</label>
-              <input
+              <label htmlFor="deptNameLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptNameLabel")}</label>
+              <input id="deptNameLabel"
                 type="text"
                 required
                 value={deptForm.name}
@@ -588,8 +588,8 @@ export default function DepartmentsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptNameArLabel")}</label>
-              <input
+              <label htmlFor="deptNameArLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.deptNameArLabel")}</label>
+              <input id="deptNameArLabel"
                 type="text"
                 value={deptForm.nameAr}
                 onChange={(e) => setDeptForm({ ...deptForm, nameAr: e.target.value })}
@@ -627,8 +627,8 @@ export default function DepartmentsPage() {
             )}
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobCodeLabel")}</label>
-              <input
+              <label htmlFor="jobCodeLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobCodeLabel")}</label>
+              <input id="jobCodeLabel"
                 type="text"
                 required
                 value={jobForm.code}
@@ -639,8 +639,8 @@ export default function DepartmentsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobTitleLabel")}</label>
-              <input
+              <label htmlFor="jobTitleLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobTitleLabel")}</label>
+              <input id="jobTitleLabel"
                 type="text"
                 required
                 value={jobForm.title}
@@ -651,8 +651,8 @@ export default function DepartmentsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobTitleArLabel")}</label>
-              <input
+              <label htmlFor="jobTitleArLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobTitleArLabel")}</label>
+              <input id="jobTitleArLabel"
                 type="text"
                 value={jobForm.titleAr}
                 onChange={(e) => setJobForm({ ...jobForm, titleAr: e.target.value })}
@@ -662,8 +662,8 @@ export default function DepartmentsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobDeptLabel")}</label>
-              <select
+              <label htmlFor="jobDeptLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.departments.jobDeptLabel")}</label>
+              <select id="jobDeptLabel"
                 value={jobForm.departmentId}
                 onChange={(e) => setJobForm({ ...jobForm, departmentId: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500"

@@ -599,8 +599,8 @@ export default function JournalPage() {
       {tab === "ledger" && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
-            <label className="text-xs text-slate-500">الحساب</label>
-            <select
+            <label htmlFor="الحساب" className="text-xs text-slate-500">الحساب</label>
+            <select id="الحساب"
               value={ledgerAccountId}
               onChange={(event) => { setLedgerAccountId(event.target.value); setLedgerPage(1); }}
               className="min-w-[240px] rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-700"

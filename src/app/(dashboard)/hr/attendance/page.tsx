@@ -463,8 +463,8 @@ export default function AttendancePage() {
             )}
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelEmployee")}</label>
-              <select
+              <label htmlFor="labelEmployee" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelEmployee")}</label>
+              <select id="labelEmployee"
                 required
                 value={formData.employeeId}
                 onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
@@ -480,8 +480,8 @@ export default function AttendancePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelDate")}</label>
-              <input
+              <label htmlFor="labelDate" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelDate")}</label>
+              <input id="labelDate"
                 type="date"
                 required
                 value={formData.date}
@@ -492,8 +492,8 @@ export default function AttendancePage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelInTime")}</label>
-                <input
+                <label htmlFor="labelInTime" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelInTime")}</label>
+                <input id="labelInTime"
                   type="time"
                   value={formData.inTime}
                   onChange={(e) => setFormData({ ...formData, inTime: e.target.value })}
@@ -502,8 +502,8 @@ export default function AttendancePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelOutTime")}</label>
-                <input
+                <label htmlFor="labelOutTime" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelOutTime")}</label>
+                <input id="labelOutTime"
                   type="time"
                   value={formData.outTime}
                   onChange={(e) => setFormData({ ...formData, outTime: e.target.value })}
@@ -513,8 +513,8 @@ export default function AttendancePage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelStatus")}</label>
-              <select
+              <label htmlFor="labelStatus" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelStatus")}</label>
+              <select id="labelStatus"
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"

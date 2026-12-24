@@ -1078,8 +1078,8 @@ export default function ReturnsPage() {
         <form noValidate onSubmit={handleCreate} className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-700">{t("common.company")}</label>
-              <select className={inputClass} value={form.companyId} onChange={(e) => handleCompanyChange(e.target.value)} required>
+              <label htmlFor="company" className="block text-sm font-medium text-gray-700">{t("common.company")}</label>
+              <select id="company" className={inputClass} value={form.companyId} onChange={(e) => handleCompanyChange(e.target.value)} required>
                 <option value="">{t("common.selectOption")}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
@@ -1088,8 +1088,8 @@ export default function ReturnsPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-700">{t("common.type")}</label>
-              <select className={inputClass} value={form.type} onChange={(e) => handleTypeChange(e.target.value as "SALE_RETURN" | "PURCHASE_RETURN")}>
+              <label htmlFor="type" className="block text-sm font-medium text-gray-700">{t("common.type")}</label>
+              <select id="type" className={inputClass} value={form.type} onChange={(e) => handleTypeChange(e.target.value as "SALE_RETURN" | "PURCHASE_RETURN")}>
                 <option value="SALE_RETURN">{RETURN_TYPE_LABELS(t).SALE_RETURN}</option>
                 <option value="PURCHASE_RETURN">{RETURN_TYPE_LABELS(t).PURCHASE_RETURN}</option>
               </select>
@@ -1259,8 +1259,8 @@ export default function ReturnsPage() {
                         </p>
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-gray-600">{t("returns.quantity")}</label>
-                        <input
+                        <label htmlFor="quantity" className="block text-xs font-medium text-gray-600">{t("returns.quantity")}</label>
+                        <input id="quantity"
                           type="number"
                           min={1}
                           max={available || undefined}
@@ -1276,8 +1276,8 @@ export default function ReturnsPage() {
                         )}
                       </div>
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-gray-600">{t("returns.unitPrice")}</label>
-                        <input
+                        <label htmlFor="unitPrice" className="block text-xs font-medium text-gray-600">{t("returns.unitPrice")}</label>
+                        <input id="unitPrice"
                           type="number"
                           min={0}
                           step="0.01"
@@ -1321,8 +1321,8 @@ export default function ReturnsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-gray-700">{t("common.notes")}</label>
-            <textarea rows={3} className={inputClass} value={form.reason} onChange={(e) => setForm((prev) => ({ ...prev, reason: e.target.value }))} placeholder={t("returns.reasonPlaceholder")} />
+            <label htmlFor="notes" className="block text-sm font-medium text-gray-700">{t("common.notes")}</label>
+            <textarea id="notes" rows={3} className={inputClass} value={form.reason} onChange={(e) => setForm((prev) => ({ ...prev, reason: e.target.value }))} placeholder={t("returns.reasonPlaceholder")} />
           </div>
 
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
@@ -1470,7 +1470,7 @@ export default function ReturnsPage() {
               <p><span className="text-gray-500">{t("returns.total")}:</span> <span className="font-bold">{formatNumberAr(editingReturn.total)}</span></p>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-gray-700">{t("common.status")}</label>
+              <label htmlFor="edit-status" className="block text-sm font-medium text-gray-700">{t("common.status")}</label>
               <select className={inputClass} defaultValue={editingReturn.status} id="edit-status">
                 <option value="PENDING">{RETURN_STATUS_LABELS(t).PENDING}</option>
                 <option value="APPROVED">{RETURN_STATUS_LABELS(t).APPROVED}</option>
@@ -1522,8 +1522,8 @@ export default function ReturnsPage() {
                 )}
                 {settlement === "cash" && (
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("ui.treasury_2")}</label>
-            <select
+            <label htmlFor="treasury_2" className="block text-sm font-medium text-slate-700">{t("ui.treasury_2")}</label>
+            <select id="treasury_2"
               value={approveTreasuryId}
               onChange={(e) => setApproveTreasuryId(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"

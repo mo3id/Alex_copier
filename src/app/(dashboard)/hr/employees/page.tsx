@@ -584,8 +584,8 @@ function EmployeesContent() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelCode")}</label>
-                <input
+                <label htmlFor="labelCode" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelCode")}</label>
+                <input id="labelCode"
                   type="text"
                   required
                   value={formData.code}
@@ -595,8 +595,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelFingerprint")}</label>
-                <input
+                <label htmlFor="labelFingerprint" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelFingerprint")}</label>
+                <input id="labelFingerprint"
                   type="text"
                   value={formData.fingerprintId}
                   onChange={(e) => setFormData({ ...formData, fingerprintId: e.target.value })}
@@ -606,8 +606,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelCompany")}</label>
-                <select
+                <label htmlFor="labelCompany" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelCompany")}</label>
+                <select id="labelCompany"
                   value={formData.companyId}
                   onChange={(e) => setFormData({ ...formData, companyId: e.target.value })}
                   required
@@ -623,8 +623,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelFullName")}</label>
-                <input
+                <label htmlFor="labelFullName" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelFullName")}</label>
+                <input id="labelFullName"
                   type="text"
                   required
                   value={formData.fullName}
@@ -634,8 +634,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelFullNameAr")}</label>
-                <input
+                <label htmlFor="labelFullNameAr" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelFullNameAr")}</label>
+                <input id="labelFullNameAr"
                   type="text"
                   value={formData.fullNameAr}
                   onChange={(e) => setFormData({ ...formData, fullNameAr: e.target.value })}
@@ -644,8 +644,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelNationalId")}</label>
-                <input
+                <label htmlFor="labelNationalId" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelNationalId")}</label>
+                <input id="labelNationalId"
                   type="text"
                   value={formData.nationalId}
                   onChange={(e) => setFormData({ ...formData, nationalId: e.target.value })}
@@ -654,8 +654,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelPhone")}</label>
-                <input
+                <label htmlFor="labelPhone" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelPhone")}</label>
+                <input id="labelPhone"
                   type="text"
                   value={formData.phone}
                   onChange={(e) => {
@@ -670,8 +670,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelEmail")}</label>
-                <input
+                <label htmlFor="labelEmail" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelEmail")}</label>
+                <input id="labelEmail"
                   type="email"
                   value={formData.email}
                   onChange={(e) => {
@@ -686,8 +686,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelHireDate")}</label>
-                <input
+                <label htmlFor="labelHireDate" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelHireDate")}</label>
+                <input id="labelHireDate"
                   type="date"
                   required
                   value={formData.hireDate}
@@ -697,8 +697,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelJobTitle")}</label>
-                <select
+                <label htmlFor="labelJobTitle" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelJobTitle")}</label>
+                <select id="labelJobTitle"
                   value={formData.jobTitleId}
                   onChange={(e) => setFormData({ ...formData, jobTitleId: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
@@ -713,8 +713,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelBaseSalary")}</label>
-                <input
+                <label htmlFor="labelBaseSalary" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelBaseSalary")}</label>
+                <input id="labelBaseSalary"
                   type="number"
                   min="0"
                   step="0.01"
@@ -726,8 +726,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelEmploymentType")}</label>
-                <select
+                <label htmlFor="labelEmploymentType" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelEmploymentType")}</label>
+                <select id="labelEmploymentType"
                   value={formData.employmentType}
                   onChange={(e) => setFormData({ ...formData, employmentType: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
@@ -740,8 +740,8 @@ function EmployeesContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelWorkStatus")}</label>
-                <select
+                <label htmlFor="labelWorkStatus" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelWorkStatus")}</label>
+                <select id="labelWorkStatus"
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
@@ -755,8 +755,8 @@ function EmployeesContent() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelNotes")}</label>
-              <textarea
+              <label htmlFor="labelNotes" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelNotes")}</label>
+              <textarea id="labelNotes"
                 rows={2}
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}

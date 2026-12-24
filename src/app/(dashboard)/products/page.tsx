@@ -456,15 +456,15 @@ export default function ProductsPage() {
                 )}
               </div>
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700">{t("products.type")}</label>
-                <select value={form.productType} onChange={(e) => setForm({ ...form, productType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                <label htmlFor="type" className="mb-1 block text-sm font-medium text-slate-700">{t("products.type")}</label>
+                <select id="type" value={form.productType} onChange={(e) => setForm({ ...form, productType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
                   <option value="SPARE_PART">{t("products.sparePart")}</option>
                   <option value="MACHINE">{t("products.machine")}</option>
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="mb-1 block text-sm font-medium text-slate-700">{t("warehouses.company")}</label>
-                <select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                <label htmlFor="company" className="mb-1 block text-sm font-medium text-slate-700">{t("warehouses.company")}</label>
+                <select id="company" value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
                   <option value="">{t("common.selectOption")}</option>
                   {companies.map((company) => (
                     <option key={company.id} value={company.id}>{company.nameAr || company.name}</option>

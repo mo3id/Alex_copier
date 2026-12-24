@@ -1795,8 +1795,8 @@ export default function SalesPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("ui.paymentMethod")} <span className="text-red-500">*</span></label>
-                <select
+                <label htmlFor="paymentMethod" className="block text-sm font-medium text-slate-700">{t("ui.paymentMethod")} <span className="text-red-500">*</span></label>
+                <select id="paymentMethod"
                   value={form.paymentMethod === "CREDIT" ? "CREDIT" : form.paymentMethod}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -1814,8 +1814,8 @@ export default function SalesPage() {
                   could never be reconciled. */}
               {(form.paymentMethod === "CASH" || (parseFloat(form.paidAmount) || 0) > 0) && (
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">{t("ui.treasury_2")} <span className="text-red-500">*</span></label>
-                  <select
+                  <label htmlFor="treasury_2" className="block text-sm font-medium text-slate-700">{t("ui.treasury_2")} <span className="text-red-500">*</span></label>
+                  <select id="treasury_2"
                     value={form.treasuryId}
                     onChange={(e) => { setForm({ ...form, treasuryId: e.target.value }); setFormFieldErrors((prev) => ({ ...prev, treasury: undefined })); }}
                     aria-invalid={Boolean(formFieldErrors.treasury)}
@@ -2041,8 +2041,8 @@ export default function SalesPage() {
                         )}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.warehouse")}</label>
-                        <select
+                        <label htmlFor="warehouse" className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.warehouse")}</label>
+                        <select id="warehouse"
                           aria-label={t("ui.warehouse")}
                           value={rowWarehouseId}
                           onChange={(e) => updateItemRow(index, { warehouseId: e.target.value })}
@@ -2063,26 +2063,26 @@ export default function SalesPage() {
                         )}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.priceTier")}</label>
-                        <select aria-label={t("ui.priceTier")} value={row.priceTier} onChange={(e) => updateItemRow(index, { priceTier: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="legacyCustomer">{t("ui.existingCustomer")}</option><option value="newCustomer">{t("ui.newCustomer")}</option><option value="jumlaMachines">{t("ui.jumlaMachinesCo")}</option><option value="jumlaParts">{t("ui.jumlaSparePartsCo")}</option><option value="sectori">{t("ui.sectoriCompany")}</option><option value="engineer">{t("ui.engineer")}</option><option value="custom">{t("ui.freePriceOptional")}</option></select>
+                        <label htmlFor="priceTier" className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.priceTier")}</label>
+                        <select id="priceTier" aria-label={t("ui.priceTier")} value={row.priceTier} onChange={(e) => updateItemRow(index, { priceTier: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="legacyCustomer">{t("ui.existingCustomer")}</option><option value="newCustomer">{t("ui.newCustomer")}</option><option value="jumlaMachines">{t("ui.jumlaMachinesCo")}</option><option value="jumlaParts">{t("ui.jumlaSparePartsCo")}</option><option value="sectori">{t("ui.sectoriCompany")}</option><option value="engineer">{t("ui.engineer")}</option><option value="custom">{t("ui.freePriceOptional")}</option></select>
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.qty")}</label>
-                        <input aria-label={t("sales.qty")} type="number" min="1" value={row.quantity} onChange={(e) => { updateItemRow(index, { quantity: e.target.value }); if (qtyErrors[index]) setQtyErrors((prev) => { const next = { ...prev }; delete next[index]; return next; }); }} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${qtyErrors[index] ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
+                        <label htmlFor="qty" className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.qty")}</label>
+                        <input id="qty" aria-label={t("sales.qty")} type="number" min="1" value={row.quantity} onChange={(e) => { updateItemRow(index, { quantity: e.target.value }); if (qtyErrors[index]) setQtyErrors((prev) => { const next = { ...prev }; delete next[index]; return next; }); }} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${qtyErrors[index] ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
                         {(qtyErrors[index] || rowErrors[index]) && (
                           <p className="mt-1 text-xs font-medium text-red-600" role="alert">{qtyErrors[index] || rowErrors[index]}</p>
                         )}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{t("ui.free")}</span>}</label>
-                        <input aria-label={t("sales.unitPrice")} type="number" min="0" step="0.01" value={row.unitPrice} onChange={(e) => updateItemRow(index, { unitPrice: e.target.value })} placeholder={row.priceTier === "custom" ? t("ui.writeThePriceFreely") : undefined} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${row.priceTier === "custom" ? "border-amber-400 bg-amber-50/50 focus:border-amber-500 focus:ring-amber-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
+                        <label htmlFor="unitPrice" className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.unitPrice")}{row.priceTier === "custom" && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{t("ui.free")}</span>}</label>
+                        <input id="unitPrice" aria-label={t("sales.unitPrice")} type="number" min="0" step="0.01" value={row.unitPrice} onChange={(e) => updateItemRow(index, { unitPrice: e.target.value })} placeholder={row.priceTier === "custom" ? t("ui.writeThePriceFreely") : undefined} className={`w-full rounded-lg border px-3 py-2.5 text-sm focus:outline-none focus:ring-2 ${row.priceTier === "custom" ? "border-amber-400 bg-amber-50/50 focus:border-amber-500 focus:ring-amber-500" : "border-gray-300 focus:border-blue-500 focus:ring-blue-500"}`} />
                         {row.productId && row.priceTier !== "custom" && !(Number(row.unitPrice) > 0) && (
                           <p className="mt-1 text-xs text-amber-700">{t("ui.thisTierSPriceIs")}</p>
                         )}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.discount")}</label>
-                        <input aria-label={t("sales.discount")} type="number" min="0" step="0.01" value={row.discount} onChange={(e) => updateItemRow(index, { discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <label htmlFor="discount" className="mb-1.5 block text-sm font-medium text-slate-700">{t("sales.discount")}</label>
+                        <input id="discount" aria-label={t("sales.discount")} type="number" min="0" step="0.01" value={row.discount} onChange={(e) => updateItemRow(index, { discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
                       {itemRows.length > 1 && <button type="button" aria-label={t("ui.deleteTheLine")} onClick={() => setItemRows((rows) => removeItemRow(rows, index))} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100">×</button>}
                     </div>
@@ -2124,22 +2124,22 @@ export default function SalesPage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("sales.fromCompany")}</label>
-              <select value={interForm.fromCompanyId} onChange={(e) => setInterForm({ ...interForm, fromCompanyId: e.target.value, fromTreasuryId: "", toCompanyId: e.target.value === interForm.toCompanyId ? "" : interForm.toCompanyId })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+              <label htmlFor="fromCompany" className="block text-sm font-medium text-slate-700">{t("sales.fromCompany")}</label>
+              <select id="fromCompany" value={interForm.fromCompanyId} onChange={(e) => setInterForm({ ...interForm, fromCompanyId: e.target.value, fromTreasuryId: "", toCompanyId: e.target.value === interForm.toCompanyId ? "" : interForm.toCompanyId })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
                 <option value="">{t("companies.selectCompany")}</option>
                 {companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("sales.toCompany")}</label>
-              <select value={interForm.toCompanyId} onChange={(e) => handleInterToCompanyChange(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+              <label htmlFor="toCompany" className="block text-sm font-medium text-slate-700">{t("sales.toCompany")}</label>
+              <select id="toCompany" value={interForm.toCompanyId} onChange={(e) => handleInterToCompanyChange(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
                 <option value="">{t("companies.selectCompany")}</option>
                 {companies.filter((c) => c.id !== interForm.fromCompanyId).map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("ui.theSellingCompanySTreasury")}{interForm.fromCompanyId ? ` — ${companies.find((c) => c.id === interForm.fromCompanyId)?.name ?? ""}` : ""}</label>
-              <select value={interForm.fromTreasuryId} onChange={(e) => setInterForm({ ...interForm, fromTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <label htmlFor="theSellingCompanySTreasury" className="block text-sm font-medium text-slate-700">{t("ui.theSellingCompanySTreasury")}{interForm.fromCompanyId ? ` — ${companies.find((c) => c.id === interForm.fromCompanyId)?.name ?? ""}` : ""}</label>
+              <select id="theSellingCompanySTreasury" value={interForm.fromTreasuryId} onChange={(e) => setInterForm({ ...interForm, fromTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">{t("ui.theDefaultTreasury")}</option>
                 {treasuries.filter((x) => !interForm.fromCompanyId || x.companyId === interForm.fromCompanyId || x.companyId === null).map((x) => (
                   <option key={x.id} value={x.id}>
@@ -2149,8 +2149,8 @@ export default function SalesPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("ui.theBuyingCompanySTreasury")}{interForm.toCompanyId ? ` — ${companies.find((c) => c.id === interForm.toCompanyId)?.name ?? ""}` : ""}</label>
-              <select value={interForm.toTreasuryId} onChange={(e) => setInterForm({ ...interForm, toTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <label htmlFor="theBuyingCompanySTreasury" className="block text-sm font-medium text-slate-700">{t("ui.theBuyingCompanySTreasury")}{interForm.toCompanyId ? ` — ${companies.find((c) => c.id === interForm.toCompanyId)?.name ?? ""}` : ""}</label>
+              <select id="theBuyingCompanySTreasury" value={interForm.toTreasuryId} onChange={(e) => setInterForm({ ...interForm, toTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">{t("ui.theDefaultTreasury")}</option>
                 {treasuries.filter((x) => !interForm.toCompanyId || x.companyId === interForm.toCompanyId || x.companyId === null).map((x) => (
                   <option key={x.id} value={x.id}>
@@ -2185,15 +2185,15 @@ export default function SalesPage() {
               }}
             />
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("sales.orderType")}</label>
-              <select value={interForm.orderType} onChange={(e) => setInterForm({ ...interForm, orderType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <label htmlFor="orderType" className="block text-sm font-medium text-slate-700">{t("sales.orderType")}</label>
+              <select id="orderType" value={interForm.orderType} onChange={(e) => setInterForm({ ...interForm, orderType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="MACHINE_SALE">{ORDER_TYPE_LABELS(t).MACHINE_SALE}</option>
                 <option value="SPARE_PART_SALE">{ORDER_TYPE_LABELS(t).SPARE_PART_SALE}</option>
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("sales.category")}</label>
-              <select value={interForm.categoryId} onChange={(e) => setInterForm({ ...interForm, categoryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <label htmlFor="category" className="block text-sm font-medium text-slate-700">{t("sales.category")}</label>
+              <select id="category" value={interForm.categoryId} onChange={(e) => setInterForm({ ...interForm, categoryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">{t("sales.noCategory")}</option>
                 {salesCategories.filter((c, i, all) => (!interForm.toCompanyId || c.companyId === interForm.toCompanyId) && (interForm.toCompanyId || all.findIndex((o) => o.name === c.name) === i)).map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
@@ -2203,8 +2203,8 @@ export default function SalesPage() {
               <SearchableSelect value={interForm.engineerId} onChange={(v) => setInterForm({ ...interForm, engineerId: v })} options={engineers.map((engineer) => ({ value: engineer.id, label: engineer.name }))} placeholder={t("ui.engineerOptional")} />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("sales.paymentMethod")} ({t("sales.customer")})</label>
-              <select value={interForm.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setInterForm({ ...interForm, paymentMethod: e.target.value, paidAmount: e.target.value === "CASH" ? "" : interForm.paidAmount })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <label htmlFor="paymentMethod-2" className="block text-sm font-medium text-slate-700">{t("sales.paymentMethod")} ({t("sales.customer")})</label>
+              <select id="paymentMethod-2" value={interForm.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setInterForm({ ...interForm, paymentMethod: e.target.value, paidAmount: e.target.value === "CASH" ? "" : interForm.paidAmount })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="CASH">{PAYMENT_METHOD_LABELS(t).CASH}</option>
                 <option value="CREDIT">{PAYMENT_METHOD_LABELS(t).CREDIT}</option>
               </select>
@@ -2227,8 +2227,8 @@ export default function SalesPage() {
               )}
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("sales.interCompanyPayment")} ({t("sales.toCompany")})</label>
-              <select value={interForm.internalPaymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setInterForm({ ...interForm, internalPaymentMethod: e.target.value, internalPaidAmount: e.target.value === "CASH" ? "" : interForm.internalPaidAmount })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <label htmlFor="interCompanyPayment" className="block text-sm font-medium text-slate-700">{t("sales.interCompanyPayment")} ({t("sales.toCompany")})</label>
+              <select id="interCompanyPayment" value={interForm.internalPaymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setInterForm({ ...interForm, internalPaymentMethod: e.target.value, internalPaidAmount: e.target.value === "CASH" ? "" : interForm.internalPaidAmount })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="CREDIT">{PAYMENT_METHOD_LABELS(t).CREDIT}</option>
                 <option value="CASH">{PAYMENT_METHOD_LABELS(t).CASH}</option>
               </select>
@@ -2260,14 +2260,14 @@ export default function SalesPage() {
             </div>
             {interForm.isTaxInvoice && <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")}</label><input type="number" min="0" step="0.01" value={interForm.taxRate} onChange={(e) => setInterForm({ ...interForm, taxRate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>}
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label>
-              <input type="number" min="0" value={interForm.discount} onChange={(e) => setInterForm({ ...interForm, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <label htmlFor="discount-2" className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label>
+              <input id="discount-2" type="number" min="0" value={interForm.discount} onChange={(e) => setInterForm({ ...interForm, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
-            <textarea value={interForm.notes} onChange={(e) => setInterForm({ ...interForm, notes: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" rows={2} />
+            <label htmlFor="notes" className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
+            <textarea id="notes" value={interForm.notes} onChange={(e) => setInterForm({ ...interForm, notes: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" rows={2} />
           </div>
 
           <div className="rounded-lg border border-gray-200 bg-slate-50 p-4">
@@ -2350,23 +2350,23 @@ export default function SalesPage() {
                       )}
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.qty")}</label>
-                      <input type="number" min="1" required value={row.quantity} onChange={(e) => updateInterRow(index, { quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      <label htmlFor="qty-2" className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.qty")}</label>
+                      <input id="qty-2" type="number" min="1" required value={row.quantity} onChange={(e) => updateInterRow(index, { quantity: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.interCompanyPrice")}</label>
-                      <input type="number" min="0.01" step="0.01" required value={row.internalPrice} onChange={(e) => updateInterRow(index, { internalPrice: e.target.value })} className="w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <label htmlFor="interCompanyPrice" className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.interCompanyPrice")}</label>
+                      <input id="interCompanyPrice" type="number" min="0.01" step="0.01" required value={row.internalPrice} onChange={(e) => updateInterRow(index, { internalPrice: e.target.value })} className="w-full rounded-lg border border-indigo-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                       {hasMissingTierPrice && (
                         <p className="mt-1 text-[11px] font-medium text-amber-600">{t("ui.theTierPriceIsNot")}</p>
                       )}
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.unitPrice")}</label>
-                      <input type="number" min="0" step="0.01" required value={row.customerPrice} onChange={(e) => updateInterRow(index, { customerPrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      <label htmlFor="unitPrice-2" className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.unitPrice")}</label>
+                      <input id="unitPrice-2" type="number" min="0" step="0.01" required value={row.customerPrice} onChange={(e) => updateInterRow(index, { customerPrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.costPrice")}</label>
-                      <input type="number" min="0" step="0.01" value={row.costPrice} onChange={(e) => updateInterRow(index, { costPrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      <label htmlFor="costPrice" className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.costPrice")}</label>
+                      <input id="costPrice" type="number" min="0" step="0.01" value={row.costPrice} onChange={(e) => updateInterRow(index, { costPrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
                     {interRows.length > 1 && <button type="button" onClick={() => setInterRows((rows) => removeRowAt(rows, index))} className="rounded-lg border border-red-200 bg-red-50 px-2 text-red-600 transition hover:bg-red-100">×</button>}
                   </div>

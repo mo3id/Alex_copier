@@ -549,8 +549,8 @@ export default function LeavesPage() {
             )}
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelEmployee")}</label>
-              <select
+              <label htmlFor="labelEmployee" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelEmployee")}</label>
+              <select id="labelEmployee"
                 required
                 value={formData.employeeId}
                 onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
@@ -566,8 +566,8 @@ export default function LeavesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelType")}</label>
-              <select
+              <label htmlFor="labelType" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelType")}</label>
+              <select id="labelType"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
@@ -583,8 +583,8 @@ export default function LeavesPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelStartDate")}</label>
-                <input
+                <label htmlFor="labelStartDate" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelStartDate")}</label>
+                <input id="labelStartDate"
                   type="date"
                   required
                   value={formData.startDate}
@@ -594,8 +594,8 @@ export default function LeavesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelEndDate")}</label>
-                <input
+                <label htmlFor="labelEndDate" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelEndDate")}</label>
+                <input id="labelEndDate"
                   type="date"
                   required
                   value={formData.endDate}
@@ -611,8 +611,8 @@ export default function LeavesPage() {
             )}
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelReason")}</label>
-              <textarea
+              <label htmlFor="labelReason" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelReason")}</label>
+              <textarea id="labelReason"
                 rows={3}
                 value={formData.reason}
                 onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
@@ -648,8 +648,8 @@ export default function LeavesPage() {
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.rejectReasonLabel")}</label>
-              <textarea
+              <label htmlFor="rejectReasonLabel" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.rejectReasonLabel")}</label>
+              <textarea id="rejectReasonLabel"
                 rows={3}
                 required
                 value={rejectReasonInput}

@@ -76,8 +76,8 @@ export default function AccountingMappingCard({ companies }: { companies: { id: 
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <label className="text-sm text-slate-600">{t("common.company")}</label>
-        <select
+        <label htmlFor="company" className="text-sm text-slate-600">{t("common.company")}</label>
+        <select id="company"
           value={companyId}
           onChange={(e) => setCompanyId(e.target.value)}
           className="min-w-[180px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"

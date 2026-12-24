@@ -62,8 +62,8 @@ export default function ContractTypeChooser({
       <div className="space-y-4">
         <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">{t("contracts.createContractHint")}</p>
         <div className="space-y-1.5">
-          <label className="block text-sm font-medium text-slate-700">{t("contracts.type")}</label>
-          <select
+          <label htmlFor="type" className="block text-sm font-medium text-slate-700">{t("contracts.type")}</label>
+          <select id="type"
             value={contractType}
             onChange={(e) => setContractType(e.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"

@@ -342,8 +342,8 @@ export default function RecordInvestorPaymentModal({
         {/* Treasury & Payment Method */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">{t("ui.treasuryPaid")}</label>
-            <select
+            <label htmlFor="treasuryPaid" className="block font-medium text-slate-700">{t("ui.treasuryPaid")}</label>
+            <select id="treasuryPaid"
               value={treasuryId}
               onChange={(e) => setTreasuryId(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -359,8 +359,8 @@ export default function RecordInvestorPaymentModal({
 
           {!payment && (
             <div className="space-y-1.5">
-              <label className="block font-medium text-slate-700">{t("ui.paymentMethod_3")}</label>
-              <select
+              <label htmlFor="paymentMethod_3" className="block font-medium text-slate-700">{t("ui.paymentMethod_3")}</label>
+              <select id="paymentMethod_3"
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -378,8 +378,8 @@ export default function RecordInvestorPaymentModal({
         {/* Amount & Date */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">{t("ui.amountPaidEgp")}</label>
-            <input
+            <label htmlFor="amountPaidEgp" className="block font-medium text-slate-700">{t("ui.amountPaidEgp")}</label>
+            <input id="amountPaidEgp"
               type="number"
               min="0.01"
               step="0.01"
@@ -393,8 +393,8 @@ export default function RecordInvestorPaymentModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">{t("ui.paymentDate_3")}</label>
-            <input
+            <label htmlFor="paymentDate_3" className="block font-medium text-slate-700">{t("ui.paymentDate_3")}</label>
+            <input id="paymentDate_3"
               type="date"
               value={paymentDate}
               onChange={(e) => setPaymentDate(e.target.value)}

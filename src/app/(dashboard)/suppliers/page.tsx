@@ -491,8 +491,8 @@ export default function SuppliersPage() {
             <input id="supplier-field-6" type="text" value={form.taxNumber} onChange={(e) => setField("taxNumber", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("common.company")}<span className="ms-1 text-red-600" aria-hidden="true">*</span></label>
-            <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+            <label htmlFor="company" className="block text-sm font-medium text-slate-700">{t("common.company")}<span className="ms-1 text-red-600" aria-hidden="true">*</span></label>
+            <select id="company" value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
               <option value="">{t("companies.selectCompany")}</option>{companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}
             </select>
             {formError && !form.companyId && <p className="text-xs text-red-600" role="alert">{t("common.required")}</p>}

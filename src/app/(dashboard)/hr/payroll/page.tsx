@@ -2678,8 +2678,8 @@ export default function ComprehensivePayrollPage() {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.standardDaysInAMonth")}</label>
-                    <input
+                    <label htmlFor="standardDaysInAMonth" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.standardDaysInAMonth")}</label>
+                    <input id="standardDaysInAMonth"
                       type="number"
                       value={settings.standardWorkingDays}
                       onChange={(e) => setSettings({ ...settings, standardWorkingDays: parseInt(e.target.value) || 30 })}
@@ -2687,8 +2687,8 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.workingHoursPerDay")}</label>
-                    <input
+                    <label htmlFor="workingHoursPerDay" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.workingHoursPerDay")}</label>
+                    <input id="workingHoursPerDay"
                       type="number"
                       step="0.5"
                       value={settings.dailyWorkingHours}
@@ -2697,8 +2697,8 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.unauthorisedAbsenceDeductionMultiplier")}</label>
-                    <input
+                    <label htmlFor="unauthorisedAbsenceDeductionMultiplier" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.unauthorisedAbsenceDeductionMultiplier")}</label>
+                    <input id="unauthorisedAbsenceDeductionMultiplier"
                       type="number"
                       step="0.1"
                       value={settings.absenceDeductionMultiplier}
@@ -2708,8 +2708,8 @@ export default function ComprehensivePayrollPage() {
                     <span className="text-[11px] text-gray-400">{t("ui.10OneDayFor")}</span>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.latenessGraceMinutes")}</label>
-                    <input
+                    <label htmlFor="latenessGraceMinutes" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.latenessGraceMinutes")}</label>
+                    <input id="latenessGraceMinutes"
                       type="number"
                       value={settings.lateGraceMinutes}
                       onChange={(e) => setSettings({ ...settings, lateGraceMinutes: parseInt(e.target.value) || 0 })}
@@ -2717,8 +2717,8 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.daytimeOvertimeMultiplier")}</label>
-                    <input
+                    <label htmlFor="daytimeOvertimeMultiplier" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.daytimeOvertimeMultiplier")}</label>
+                    <input id="daytimeOvertimeMultiplier"
                       type="number"
                       step="0.1"
                       value={settings.overtimeWeekdayRate}
@@ -2727,8 +2727,8 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.holidayOvertimeMultiplier")}</label>
-                    <input
+                    <label htmlFor="holidayOvertimeMultiplier" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.holidayOvertimeMultiplier")}</label>
+                    <input id="holidayOvertimeMultiplier"
                       type="number"
                       step="0.1"
                       value={settings.overtimeWeekendRate}
@@ -2747,8 +2747,8 @@ export default function ComprehensivePayrollPage() {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.maximumAdvanceOfSalary")}</label>
-                    <input
+                    <label htmlFor="maximumAdvanceOfSalary" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.maximumAdvanceOfSalary")}</label>
+                    <input id="maximumAdvanceOfSalary"
                       type="number"
                       value={settings.maxAdvancePercentOfSalary}
                       onChange={(e) => setSettings({ ...settings, maxAdvancePercentOfSalary: parseFloat(e.target.value) || 50 })}
@@ -2766,8 +2766,8 @@ export default function ComprehensivePayrollPage() {
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.employeeSocialInsuranceShare")}</label>
-                    <input
+                    <label htmlFor="employeeSocialInsuranceShare" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.employeeSocialInsuranceShare")}</label>
+                    <input id="employeeSocialInsuranceShare"
                       type="number"
                       step="0.05"
                       value={settings.insuranceEmployeeRate}
@@ -2776,8 +2776,8 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.companySocialInsuranceShare")}</label>
-                    <input
+                    <label htmlFor="companySocialInsuranceShare" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.companySocialInsuranceShare")}</label>
+                    <input id="companySocialInsuranceShare"
                       type="number"
                       step="0.05"
                       value={settings.insuranceCompanyRate}
@@ -2786,8 +2786,8 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.minimumInsurableWage")}</label>
-                    <input
+                    <label htmlFor="minimumInsurableWage" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.minimumInsurableWage")}</label>
+                    <input id="minimumInsurableWage"
                       type="number"
                       value={settings.insuranceMinSalary}
                       onChange={(e) => setSettings({ ...settings, insuranceMinSalary: parseFloat(e.target.value) || 2000 })}
@@ -2795,8 +2795,8 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.maximumInsurableWage")}</label>
-                    <input
+                    <label htmlFor="maximumInsurableWage" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.maximumInsurableWage")}</label>
+                    <input id="maximumInsurableWage"
                       type="number"
                       value={settings.insuranceMaxSalary}
                       onChange={(e) => setSettings({ ...settings, insuranceMaxSalary: parseFloat(e.target.value) || 12600 })}
@@ -2804,8 +2804,8 @@ export default function ComprehensivePayrollPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.annualPersonalTaxExemptionEgp")}</label>
-                    <input
+                    <label htmlFor="annualPersonalTaxExemptionEgp" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.annualPersonalTaxExemptionEgp")}</label>
+                    <input id="annualPersonalTaxExemptionEgp"
                       type="number"
                       value={settings.taxPersonalExemption}
                       onChange={(e) => setSettings({ ...settings, taxPersonalExemption: parseFloat(e.target.value) || 20000 })}
@@ -2840,8 +2840,8 @@ export default function ComprehensivePayrollPage() {
         <form noValidate onSubmit={handleCalculatePayroll} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.month")}</label>
-              <select
+              <label htmlFor="month" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.month")}</label>
+              <select id="month"
                 value={calcMonth}
                 onChange={(e) => setCalcMonth(parseInt(e.target.value))}
                 className="w-full border rounded-lg p-2.5 text-sm"
@@ -2854,8 +2854,8 @@ export default function ComprehensivePayrollPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
-              <input
+              <label htmlFor="year" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
+              <input id="year"
                 type="number"
                 value={calcYear}
                 onChange={(e) => setCalcYear(parseInt(e.target.value))}
@@ -2867,8 +2867,8 @@ export default function ComprehensivePayrollPage() {
           <div className="space-y-3">
             {companyOptions.length > 1 && (
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.company_2")}</label>
-                <select
+                <label htmlFor="company_2" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.company_2")}</label>
+                <select id="company_2"
                   value={calcCompanyId}
                   onChange={(e) => setCalcCompanyId(e.target.value)}
                   className="w-full border rounded-lg p-2.5 text-sm"
@@ -2881,8 +2881,8 @@ export default function ComprehensivePayrollPage() {
               </div>
             )}
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.runScope")}</label>
-              <select
+              <label htmlFor="runScope" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.runScope")}</label>
+              <select id="runScope"
                 value={calcScopeType}
                 onChange={(e) => {
                   setCalcScopeType(e.target.value as "MONTHLY" | "DEPT" | "EMP");
@@ -2897,8 +2897,8 @@ export default function ComprehensivePayrollPage() {
             </div>
             {calcScopeType === "DEPT" && (
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.department")}</label>
-                <select
+                <label htmlFor="department" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.department")}</label>
+                <select id="department"
                   value={calcScopeId}
                   onChange={(e) => setCalcScopeId(e.target.value)}
                   className="w-full border rounded-lg p-2.5 text-sm"
@@ -2962,8 +2962,8 @@ export default function ComprehensivePayrollPage() {
         <div className="space-y-4" dir="rtl">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.month")}</label>
-              <select
+              <label htmlFor="month-2" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.month")}</label>
+              <select id="month-2"
                 value={ocMonth}
                 onChange={(e) => { setOcMonth(parseInt(e.target.value)); setOcPreview(null); }}
                 className="w-full border rounded-lg p-2.5 text-sm"
@@ -2974,8 +2974,8 @@ export default function ComprehensivePayrollPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
-              <input
+              <label htmlFor="year-2" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
+              <input id="year-2"
                 type="number"
                 value={ocYear}
                 onChange={(e) => { setOcYear(parseInt(e.target.value)); setOcPreview(null); }}
@@ -2985,8 +2985,8 @@ export default function ComprehensivePayrollPage() {
           </div>
           {companyOptions.length > 1 && (
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.company_3")}</label>
-              <select
+              <label htmlFor="company_3" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.company_3")}</label>
+              <select id="company_3"
                 value={ocCompanyId}
                 onChange={(e) => {
                   const companyId = e.target.value;
@@ -3105,8 +3105,8 @@ export default function ComprehensivePayrollPage() {
           <div className="space-y-4 max-h-[75vh] overflow-y-auto p-1">
             <div className="flex flex-col sm:flex-row gap-2 sm:items-end sm:justify-between bg-white border border-gray-200 rounded-xl p-3">
               <div className="flex-1 min-w-[220px]">
-                <label className="block text-xs font-semibold text-gray-600 mb-1">{t("ui.filterByCompanyForPrinting")}</label>
-                <select
+                <label htmlFor="filterByCompanyForPrinting" className="block text-xs font-semibold text-gray-600 mb-1">{t("ui.filterByCompanyForPrinting")}</label>
+                <select id="filterByCompanyForPrinting"
                   value={printCompanyId}
                   onChange={(e) => setPrintCompanyId(e.target.value)}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
@@ -3448,8 +3448,8 @@ export default function ComprehensivePayrollPage() {
 
           {advTreasuryOptions.length > 0 && (
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.treasuryPaid")}</label>
-              <select
+              <label htmlFor="treasuryPaid" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.treasuryPaid")}</label>
+              <select id="treasuryPaid"
                 value={advTreasuryId}
                 onChange={(e) => setAdvTreasuryId(e.target.value)}
                 className="w-full border rounded-lg p-2.5 text-sm bg-white"
@@ -3477,8 +3477,8 @@ export default function ComprehensivePayrollPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.advanceAmountEgp")}</label>
-              <input
+              <label htmlFor="advanceAmountEgp" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.advanceAmountEgp")}</label>
+              <input id="advanceAmountEgp"
                 type="number"
                 step="0.01"
                 min="0.01"
@@ -3501,8 +3501,8 @@ export default function ComprehensivePayrollPage() {
               })()}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.advanceAndPaymentDate")}</label>
-              <input
+              <label htmlFor="advanceAndPaymentDate" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.advanceAndPaymentDate")}</label>
+              <input id="advanceAndPaymentDate"
                 type="date"
                 value={advRequestDate}
                 onChange={(e) => setAdvRequestDate(e.target.value)}
@@ -3524,8 +3524,8 @@ export default function ComprehensivePayrollPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionYear")}</label>
-              <input
+              <label htmlFor="deductionYear" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionYear")}</label>
+              <input id="deductionYear"
                 type="number"
                 value={advYear}
                 onChange={(e) => setAdvYear(parseInt(e.target.value))}
@@ -3535,8 +3535,8 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.reasonForTheAdvanceRequest")}</label>
-            <input
+            <label htmlFor="reasonForTheAdvanceRequest" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.reasonForTheAdvanceRequest")}</label>
+            <input id="reasonForTheAdvanceRequest"
               type="text"
               value={advReason}
               onChange={(e) => setAdvReason(e.target.value)}
@@ -3727,8 +3727,8 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.bonusTitleItem")}</label>
-            <input
+            <label htmlFor="bonusTitleItem" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.bonusTitleItem")}</label>
+            <input id="bonusTitleItem"
               type="text"
               value={bonusTitle}
               onChange={(e) => setBonusTitle(e.target.value)}
@@ -3740,8 +3740,8 @@ export default function ComprehensivePayrollPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.calculationMethod")}</label>
-              <select
+              <label htmlFor="calculationMethod" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.calculationMethod")}</label>
+              <select id="calculationMethod"
                 value={bonusCalcType}
                 onChange={(e) => setBonusCalcType(e.target.value as BonusCalcType)}
                 className="w-full border rounded-lg p-2.5 text-sm"
@@ -3753,8 +3753,8 @@ export default function ComprehensivePayrollPage() {
             <div>
               {bonusCalcType === "FIXED_AMOUNT" ? (
                 <>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.amountEgp")}</label>
-                  <input
+                  <label htmlFor="amountEgp" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.amountEgp")}</label>
+                  <input id="amountEgp"
                     type="number"
                     step="0.01"
                     value={bonusAmount}
@@ -3766,8 +3766,8 @@ export default function ComprehensivePayrollPage() {
                 </>
               ) : (
                 <>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.percentage")}</label>
-                  <input
+                  <label htmlFor="percentage" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.percentage")}</label>
+                  <input id="percentage"
                     type="number"
                     step="0.1"
                     value={bonusPercentage}
@@ -3783,8 +3783,8 @@ export default function ComprehensivePayrollPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.paymentMonth")}</label>
-              <select
+              <label htmlFor="paymentMonth" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.paymentMonth")}</label>
+              <select id="paymentMonth"
                 value={bonusMonth}
                 onChange={(e) => setBonusMonth(parseInt(e.target.value))}
                 className="w-full border rounded-lg p-2.5 text-sm"
@@ -3797,8 +3797,8 @@ export default function ComprehensivePayrollPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
-              <input
+              <label htmlFor="year-3" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
+              <input id="year-3"
                 type="number"
                 value={bonusYear}
                 onChange={(e) => setBonusYear(parseInt(e.target.value))}
@@ -3808,8 +3808,8 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.notesReasonForThePayment")}</label>
-            <input
+            <label htmlFor="notesReasonForThePayment" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.notesReasonForThePayment")}</label>
+            <input id="notesReasonForThePayment"
               type="text"
               value={bonusReason}
               onChange={(e) => setBonusReason(e.target.value)}
@@ -3865,8 +3865,8 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.penaltyTitle")}</label>
-            <input
+            <label htmlFor="penaltyTitle" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.penaltyTitle")}</label>
+            <input id="penaltyTitle"
               type="text"
               value={penaltyTitle}
               onChange={(e) => setPenaltyTitle(e.target.value)}
@@ -3878,8 +3878,8 @@ export default function ComprehensivePayrollPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionMethod")}</label>
-              <select
+              <label htmlFor="deductionMethod" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionMethod")}</label>
+              <select id="deductionMethod"
                 value={penaltyCalcType}
                 onChange={(e) => setPenaltyCalcType(e.target.value as PenaltyCalcType)}
                 className="w-full border rounded-lg p-2.5 text-sm"
@@ -3891,8 +3891,8 @@ export default function ComprehensivePayrollPage() {
             <div>
               {penaltyCalcType === "DAILY_RATE" ? (
                 <>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.numberOfDaysDeducted")}</label>
-                  <input
+                  <label htmlFor="numberOfDaysDeducted" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.numberOfDaysDeducted")}</label>
+                  <input id="numberOfDaysDeducted"
                     type="number"
                     step="0.25"
                     min="0.25"
@@ -3904,8 +3904,8 @@ export default function ComprehensivePayrollPage() {
                 </>
               ) : (
                 <>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.amountDeductedEgp")}</label>
-                  <input
+                  <label htmlFor="amountDeductedEgp" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.amountDeductedEgp")}</label>
+                  <input id="amountDeductedEgp"
                     type="number"
                     step="0.01"
                     value={penaltyAmount}
@@ -3921,8 +3921,8 @@ export default function ComprehensivePayrollPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionMonth_2")}</label>
-              <select
+              <label htmlFor="deductionMonth_2" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.deductionMonth_2")}</label>
+              <select id="deductionMonth_2"
                 value={penaltyMonth}
                 onChange={(e) => setPenaltyMonth(parseInt(e.target.value))}
                 className="w-full border rounded-lg p-2.5 text-sm"
@@ -3935,8 +3935,8 @@ export default function ComprehensivePayrollPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
-              <input
+              <label htmlFor="year-4" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.year")}</label>
+              <input id="year-4"
                 type="number"
                 value={penaltyYear}
                 onChange={(e) => setPenaltyYear(parseInt(e.target.value))}
@@ -3946,8 +3946,8 @@ export default function ComprehensivePayrollPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.reasonForTheAdministrativePenalty")}</label>
-            <textarea
+            <label htmlFor="reasonForTheAdministrativePenalty" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.reasonForTheAdministrativePenalty")}</label>
+            <textarea id="reasonForTheAdministrativePenalty"
               value={penaltyReason}
               onChange={(e) => setPenaltyReason(e.target.value)}
               required
@@ -3986,8 +3986,8 @@ export default function ComprehensivePayrollPage() {
             {t("ui.printingUsesTheDataOf")}
           </p>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.printScope")}</label>
-            <select
+            <label htmlFor="printScope" className="mb-1 block text-sm font-medium text-slate-700">{t("ui.printScope")}</label>
+            <select id="printScope"
               value={printRunScope}
               onChange={(e) => setPrintRunScope(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -4030,8 +4030,8 @@ export default function ComprehensivePayrollPage() {
             </ul>
           </div>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.reasonForCancelling")} <span className="text-rose-600">*</span></label>
-            <textarea
+            <label htmlFor="reasonForCancelling" className="mb-1 block text-sm font-medium text-slate-700">{t("ui.reasonForCancelling")} <span className="text-rose-600">*</span></label>
+            <textarea id="reasonForCancelling"
               rows={3}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}

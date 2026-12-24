@@ -1040,8 +1040,8 @@ export default function WorkshopDailyPage() {
           </div>
           {!editingTx && (
             <div className="space-y-1.5">
-              <label className="mb-1 block text-sm font-medium">{t("workshopDaily.transactionDate")}</label>
-              <input
+              <label htmlFor="transactionDate" className="mb-1 block text-sm font-medium">{t("workshopDaily.transactionDate")}</label>
+              <input id="transactionDate"
                 type="date"
                 value={txDate}
                 max={todayKey}
@@ -1053,8 +1053,8 @@ export default function WorkshopDailyPage() {
           )}
           {direction === "IN" && (
             <div className="space-y-1.5">
-              <label className="mb-1 block text-sm font-medium">{t("workshopDaily.revenueType")} <span className="text-red-500">*</span></label>
-              <select value={revenueType} onChange={(e) => { setRevenueType(e.target.value); if (e.target.value !== "CASH_COLLECTION") setCustomerId(""); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              <label htmlFor="revenueType" className="mb-1 block text-sm font-medium">{t("workshopDaily.revenueType")} <span className="text-red-500">*</span></label>
+              <select id="revenueType" value={revenueType} onChange={(e) => { setRevenueType(e.target.value); if (e.target.value !== "CASH_COLLECTION") setCustomerId(""); }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none">
                 <option value="">{t("workshopDaily.selectRevenueType")}</option>
                 <option value="SERVICE_REVENUE">{t("workshopDaily.serviceRevenue")}</option>
                 <option value="CASH_COLLECTION">{t("workshopDaily.cashCollection")}</option>
@@ -1106,12 +1106,12 @@ export default function WorkshopDailyPage() {
             />
           )}
           <div className="space-y-1.5">
-            <label className="mb-1 block text-sm font-medium">{t("ui.p1Egp_11", { p1: t("workshopDaily.amount") })}</label>
-            <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} dir="ltr" placeholder="200" className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <label htmlFor="amount" className="mb-1 block text-sm font-medium">{t("ui.p1Egp_11", { p1: t("workshopDaily.amount") })}</label>
+            <input id="amount" type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} dir="ltr" placeholder="200" className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div className="space-y-1.5">
-            <label className="mb-1 block text-sm font-medium">{t("workshopDaily.reason")}</label>
-            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("workshopDaily.reasonPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <label htmlFor="reason" className="mb-1 block text-sm font-medium">{t("workshopDaily.reason")}</label>
+            <input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("workshopDaily.reasonPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={closeForm} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
@@ -1237,8 +1237,8 @@ export default function WorkshopDailyPage() {
           {canAdd && (
             <form noValidate onSubmit={handleCategoryCreate} className="flex items-end gap-2">
               <div className="flex-1 space-y-1.5">
-                <label className="mb-1 block text-sm font-medium">{t("workshopDaily.categoryName")}</label>
-                <input
+                <label htmlFor="categoryName" className="mb-1 block text-sm font-medium">{t("workshopDaily.categoryName")}</label>
+                <input id="categoryName"
                   value={catName}
                   onChange={(e) => setCatName(e.target.value)}
                   placeholder={t("workshopDaily.categoryNamePlaceholder")}
@@ -1293,8 +1293,8 @@ export default function WorkshopDailyPage() {
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{rejectError}</div>
           )}
           <div className="space-y-1.5">
-            <label className="mb-1 block text-sm font-medium">{t("workshopDaily.rejectReason")} <span className="text-red-500">*</span></label>
-            <input value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder={t("workshopDaily.rejectReasonPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <label htmlFor="rejectReason" className="mb-1 block text-sm font-medium">{t("workshopDaily.rejectReason")} <span className="text-red-500">*</span></label>
+            <input id="rejectReason" value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder={t("workshopDaily.rejectReasonPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={() => setRejectTarget(null)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
@@ -1310,8 +1310,8 @@ export default function WorkshopDailyPage() {
           )}
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-800">{t("workshopDaily.reverseHint")}</p>
           <div className="space-y-1.5">
-            <label className="mb-1 block text-sm font-medium">{t("workshopDaily.reverseReason")} <span className="text-red-500">*</span></label>
-            <input value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} placeholder={t("workshopDaily.reverseReasonPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <label htmlFor="reverseReason" className="mb-1 block text-sm font-medium">{t("workshopDaily.reverseReason")} <span className="text-red-500">*</span></label>
+            <input id="reverseReason" value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} placeholder={t("workshopDaily.reverseReasonPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={() => setReverseTarget(null)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>
@@ -1332,12 +1332,12 @@ export default function WorkshopDailyPage() {
             <p className="pt-1 text-xs text-gray-500">{t("workshopDaily.closeDayHint")}</p>
           </div>
           <div className="space-y-1.5">
-            <label className="mb-1 block text-sm font-medium">{t("workshopDaily.handoverTo")} <span className="text-red-500">*</span></label>
-            <input value={handoverTo} onChange={(e) => setHandoverTo(e.target.value)} placeholder={t("workshopDaily.handoverToPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <label htmlFor="handoverTo" className="mb-1 block text-sm font-medium">{t("workshopDaily.handoverTo")} <span className="text-red-500">*</span></label>
+            <input id="handoverTo" value={handoverTo} onChange={(e) => setHandoverTo(e.target.value)} placeholder={t("workshopDaily.handoverToPlaceholder")} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div className="space-y-1.5">
-            <label className="mb-1 block text-sm font-medium">{t("workshopDaily.handoverNote")}</label>
-            <input value={handoverNote} onChange={(e) => setHandoverNote(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <label htmlFor="handoverNote" className="mb-1 block text-sm font-medium">{t("workshopDaily.handoverNote")}</label>
+            <input id="handoverNote" value={handoverNote} onChange={(e) => setHandoverNote(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={() => setShowClose(false)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>

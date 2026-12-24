@@ -933,8 +933,8 @@ export default function PurchasesPage() {
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("companies.selectCompany")}</label>
-              <select value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className={inputClass} required>
+              <label htmlFor="selectCompany" className="block text-sm font-medium text-slate-700">{t("companies.selectCompany")}</label>
+              <select id="selectCompany" value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })} className={inputClass} required>
                 <option value="">{t("companies.selectCompany")}</option>
                 {companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
               </select>
@@ -967,16 +967,16 @@ export default function PurchasesPage() {
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("ui.supplierStatementInvoiceNumber")}</label>
-              <input type="text" value={form.invoiceNumber} onChange={(e) => setForm({ ...form, invoiceNumber: e.target.value })} className={inputClass} placeholder={t("ui.optionalHelpsPreventDuplicates")} maxLength={120} />
+              <label htmlFor="supplierStatementInvoiceNumber" className="block text-sm font-medium text-slate-700">{t("ui.supplierStatementInvoiceNumber")}</label>
+              <input id="supplierStatementInvoiceNumber" type="text" value={form.invoiceNumber} onChange={(e) => setForm({ ...form, invoiceNumber: e.target.value })} className={inputClass} placeholder={t("ui.optionalHelpsPreventDuplicates")} maxLength={120} />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("purchases.orderDate")}</label>
-              <input type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} className={inputClass} required />
+              <label htmlFor="orderDate" className="block text-sm font-medium text-slate-700">{t("purchases.orderDate")}</label>
+              <input id="orderDate" type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} className={inputClass} required />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("purchases.orderStatus")}</label>
-              <select value={form.status || "RECEIVED"} onChange={(e) => setForm({ ...form, status: e.target.value })} className={inputClass}>
+              <label htmlFor="orderStatus" className="block text-sm font-medium text-slate-700">{t("purchases.orderStatus")}</label>
+              <select id="orderStatus" value={form.status || "RECEIVED"} onChange={(e) => setForm({ ...form, status: e.target.value })} className={inputClass}>
                 {Object.entries(STATUS_LABELS(t)).map(([value, label]) => (<option key={value} value={value}>{label}</option>))}
               </select>
               {form.status === "RECEIVED" ? (
@@ -1069,8 +1069,8 @@ export default function PurchasesPage() {
                         />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.warehouse")}</label>
-                        <select
+                        <label htmlFor="warehouse" className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.warehouse")}</label>
+                        <select id="warehouse"
                           aria-label={t("ui.warehouse")}
                           value={row.warehouseId || mainWarehouseId}
                           onChange={(e) => updateRow(idx, "warehouseId", e.target.value)}
@@ -1086,12 +1086,12 @@ export default function PurchasesPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.quantity")}</label>
-                        <input type="number" placeholder={t("purchases.quantity")} value={row.quantity} onChange={(e) => updateRow(idx, "quantity", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400" min="1" />
+                        <label htmlFor="quantity" className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.quantity")}</label>
+                        <input id="quantity" type="number" placeholder={t("purchases.quantity")} value={row.quantity} onChange={(e) => updateRow(idx, "quantity", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400" min="1" />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.unitPrice")}</label>
-                        <input type="number" placeholder={t("purchases.unitPrice")} value={row.unitPrice} onChange={(e) => updateRow(idx, "unitPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400" min="0" step="0.01" />
+                        <label htmlFor="unitPrice" className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.unitPrice")}</label>
+                        <input id="unitPrice" type="number" placeholder={t("purchases.unitPrice")} value={row.unitPrice} onChange={(e) => updateRow(idx, "unitPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-400" min="0" step="0.01" />
                       </div>
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.lineTotal")}</label>
@@ -1153,8 +1153,8 @@ export default function PurchasesPage() {
                 )}
               </div>
               <div className="space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3">
-                <label className="block text-sm font-medium text-slate-700">{t("ui.transportCostsPaidByThe")}</label>
-                <input
+                <label htmlFor="transportCostsPaidByThe" className="block text-sm font-medium text-slate-700">{t("ui.transportCostsPaidByThe")}</label>
+                <input id="transportCostsPaidByThe"
                   type="number"
                   min="0"
                   step="0.01"
@@ -1202,8 +1202,8 @@ export default function PurchasesPage() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("ui.paymentMethod")} <span className="text-red-500">*</span></label>
-                <select
+                <label htmlFor="paymentMethod" className="block text-sm font-medium text-slate-700">{t("ui.paymentMethod")} <span className="text-red-500">*</span></label>
+                <select id="paymentMethod"
                   value={form.paymentMethod}
                   onChange={(e) => {
                     const pm = e.target.value;
@@ -1311,8 +1311,8 @@ export default function PurchasesPage() {
             )}
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
-            <textarea placeholder={t("common.notes")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputClass} rows={2} />
+            <label htmlFor="notes" className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
+            <textarea id="notes" placeholder={t("common.notes")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={inputClass} rows={2} />
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"><X size={16} className="ms-1 inline-block" />{t("common.cancel")}</button>
@@ -1801,15 +1801,15 @@ export default function PurchasesPage() {
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("purchases.sellerCompany")}</label>
-                <select value={interForm.fromCompanyId} onChange={(e) => setInterForm({ ...interForm, fromCompanyId: e.target.value })} className={inputClass} required>
+                <label htmlFor="sellerCompany" className="block text-sm font-medium text-slate-700">{t("purchases.sellerCompany")}</label>
+                <select id="sellerCompany" value={interForm.fromCompanyId} onChange={(e) => setInterForm({ ...interForm, fromCompanyId: e.target.value })} className={inputClass} required>
                   <option value="">{t("purchases.sellerCompany")}</option>
                   {companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("purchases.buyerCompany")}</label>
-                <select value={interForm.toCompanyId} onChange={(e) => setInterForm({ ...interForm, toCompanyId: e.target.value })} className={inputClass} required>
+                <label htmlFor="buyerCompany" className="block text-sm font-medium text-slate-700">{t("purchases.buyerCompany")}</label>
+                <select id="buyerCompany" value={interForm.toCompanyId} onChange={(e) => setInterForm({ ...interForm, toCompanyId: e.target.value })} className={inputClass} required>
                   <option value="">{t("purchases.buyerCompany")}</option>
                   {companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                 </select>
@@ -1851,15 +1851,15 @@ export default function PurchasesPage() {
                 <SearchableSelect value={interForm.engineerId} onChange={(v) => setInterForm({ ...interForm, engineerId: v })} options={engineers.map((en) => ({ value: en.id, label: en.name }))} placeholder={t("ui.engineerOptional")} />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("sales.orderType")}</label>
-                <select value={interForm.orderType} onChange={(e) => setInterForm({ ...interForm, orderType: e.target.value })} className={inputClass}>
+                <label htmlFor="orderType" className="block text-sm font-medium text-slate-700">{t("sales.orderType")}</label>
+                <select id="orderType" value={interForm.orderType} onChange={(e) => setInterForm({ ...interForm, orderType: e.target.value })} className={inputClass}>
                   <option value="MACHINE_SALE">{t("sales.machineSale")}</option>
                   <option value="SPARE_PART_SALE">{t("sales.sparePartSale")}</option>
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("sales.paymentMethod")} ({t("sales.customer")})</label>
-                <select value={interForm.paymentMethod} onChange={(e) => setInterForm({ ...interForm, paymentMethod: e.target.value, paidAmount: e.target.value === "CASH" ? "" : interForm.paidAmount })} className={inputClass}>
+                <label htmlFor="paymentMethod-2" className="block text-sm font-medium text-slate-700">{t("sales.paymentMethod")} ({t("sales.customer")})</label>
+                <select id="paymentMethod-2" value={interForm.paymentMethod} onChange={(e) => setInterForm({ ...interForm, paymentMethod: e.target.value, paidAmount: e.target.value === "CASH" ? "" : interForm.paidAmount })} className={inputClass}>
                   <option value="CREDIT">{t("sales.credit")}</option>
                   <option value="CASH">{t("sales.cash")}</option>
                 </select>
@@ -1882,8 +1882,8 @@ export default function PurchasesPage() {
                 )}
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("purchases.internalPaymentMethod")}</label>
-                <select value={interForm.internalPaymentMethod} onChange={(e) => setInterForm({ ...interForm, internalPaymentMethod: e.target.value, internalPaidAmount: e.target.value === "CASH" ? "" : interForm.internalPaidAmount })} className={inputClass}>
+                <label htmlFor="internalPaymentMethod" className="block text-sm font-medium text-slate-700">{t("purchases.internalPaymentMethod")}</label>
+                <select id="internalPaymentMethod" value={interForm.internalPaymentMethod} onChange={(e) => setInterForm({ ...interForm, internalPaymentMethod: e.target.value, internalPaidAmount: e.target.value === "CASH" ? "" : interForm.internalPaidAmount })} className={inputClass}>
                   <option value="CREDIT">{t("sales.credit")}</option>
                   <option value="CASH">{t("sales.cash")}</option>
                 </select>
@@ -1912,12 +1912,12 @@ export default function PurchasesPage() {
                 {t("ui.taxInvoice")}
               </label>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")} (%)</label>
-                <input type="number" value={interForm.taxRate} onChange={(e) => setInterForm({ ...interForm, taxRate: e.target.value })} className={inputClass} />
+                <label htmlFor="taxRate" className="block text-sm font-medium text-slate-700">{t("sales.taxRate")} (%)</label>
+                <input id="taxRate" type="number" value={interForm.taxRate} onChange={(e) => setInterForm({ ...interForm, taxRate: e.target.value })} className={inputClass} />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label>
-                <input type="number" value={interForm.discount} onChange={(e) => setInterForm({ ...interForm, discount: e.target.value })} className={inputClass} />
+                <label htmlFor="discount" className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label>
+                <input id="discount" type="number" value={interForm.discount} onChange={(e) => setInterForm({ ...interForm, discount: e.target.value })} className={inputClass} />
               </div>
             </div>
             <div className="space-y-2">
@@ -1982,20 +1982,20 @@ export default function PurchasesPage() {
                         />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.quantity")}</label>
-                        <input type="number" placeholder={t("purchases.quantity")} value={row.quantity} onChange={(e) => updateInterRow(idx, "quantity", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <label htmlFor="quantity-2" className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.quantity")}</label>
+                        <input id="quantity-2" type="number" placeholder={t("purchases.quantity")} value={row.quantity} onChange={(e) => updateInterRow(idx, "quantity", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.internalPrice")}</label>
-                        <input type="number" placeholder={t("ui.internalPrice")} value={row.internalPrice} onChange={(e) => updateInterRow(idx, "internalPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <label htmlFor="internalPrice" className="mb-1.5 block text-sm font-medium text-slate-700">{t("ui.internalPrice")}</label>
+                        <input id="internalPrice" type="number" placeholder={t("ui.internalPrice")} value={row.internalPrice} onChange={(e) => updateInterRow(idx, "internalPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.customerPrice")}</label>
-                        <input type="number" placeholder={t("purchases.customerPrice")} value={row.customerPrice} onChange={(e) => updateInterRow(idx, "customerPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <label htmlFor="customerPrice" className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.customerPrice")}</label>
+                        <input id="customerPrice" type="number" placeholder={t("purchases.customerPrice")} value={row.customerPrice} onChange={(e) => updateInterRow(idx, "customerPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.costPrice")}</label>
-                        <input type="number" placeholder={t("purchases.costPrice")} value={row.costPrice} onChange={(e) => updateInterRow(idx, "costPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                        <label htmlFor="costPrice" className="mb-1.5 block text-sm font-medium text-slate-700">{t("purchases.costPrice")}</label>
+                        <input id="costPrice" type="number" placeholder={t("purchases.costPrice")} value={row.costPrice} onChange={(e) => updateInterRow(idx, "costPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
                       {interRows.length > 1 && (
                         <button type="button" onClick={() => setInterRows((rows) => removeRowAt(rows, idx))} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"><Trash2 size={16} /></button>
@@ -2006,8 +2006,8 @@ export default function PurchasesPage() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
-              <textarea placeholder={t("common.notes")} value={interForm.notes} onChange={(e) => setInterForm({ ...interForm, notes: e.target.value })} className={inputClass} rows={2} />
+              <label htmlFor="notes-2" className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
+              <textarea id="notes-2" placeholder={t("common.notes")} value={interForm.notes} onChange={(e) => setInterForm({ ...interForm, notes: e.target.value })} className={inputClass} rows={2} />
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => { setShowIcForm(false); setEditingIc(null); }} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"><X size={15} />{t("common.cancel")}</button>

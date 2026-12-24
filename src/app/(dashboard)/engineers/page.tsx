@@ -457,8 +457,8 @@ export default function EngineersPage() {
             <FormFieldError id="engineer-phone-error" message={fieldErrors.accountPhone} />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("engineers.linkedAccount")}</label>
-            <select
+            <label htmlFor="linkedAccount" className="block text-sm font-medium text-slate-700">{t("engineers.linkedAccount")}</label>
+            <select id="linkedAccount"
               value={form.userId}
               onChange={(e) => handleUserSelection(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"

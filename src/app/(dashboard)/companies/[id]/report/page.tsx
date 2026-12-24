@@ -626,8 +626,8 @@ export default function CompanyReportPage() {
 
         <div className="no-print flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("ui.fromDate")}</label>
-            <input
+            <label htmlFor="fromDate" className="block text-sm font-medium text-slate-700">{t("ui.fromDate")}</label>
+            <input id="fromDate"
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
@@ -635,8 +635,8 @@ export default function CompanyReportPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("ui.toDate")}</label>
-            <input
+            <label htmlFor="toDate" className="block text-sm font-medium text-slate-700">{t("ui.toDate")}</label>
+            <input id="toDate"
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}

@@ -613,8 +613,8 @@ export default function WorkshopPage() {
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
-                  <label className="text-xs font-medium text-gray-500">{t("workshop.movements.dateFrom")}:</label>
-                  <input
+                  <label htmlFor="dateFrom" className="text-xs font-medium text-gray-500">{t("workshop.movements.dateFrom")}:</label>
+                  <input id="dateFrom"
                     type="date"
                     value={dateFrom}
                     onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
@@ -622,8 +622,8 @@ export default function WorkshopPage() {
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="text-xs font-medium text-gray-500">{t("workshop.movements.dateTo")}:</label>
-                  <input
+                  <label htmlFor="dateTo" className="text-xs font-medium text-gray-500">{t("workshop.movements.dateTo")}:</label>
+                  <input id="dateTo"
                     type="date"
                     value={dateTo}
                     onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
@@ -762,8 +762,8 @@ export default function WorkshopPage() {
           >
             <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("workshop.movements.date")} *</label>
-                <input
+                <label htmlFor="date" className="block text-sm font-medium text-slate-700">{t("workshop.movements.date")} *</label>
+                <input id="date"
                   type="datetime-local"
                   value={form.date}
                   onChange={(e) => setField("date", e.target.value)}
@@ -818,8 +818,8 @@ export default function WorkshopPage() {
                 }}
               />
               <div className="md:col-span-2 lg:col-span-3 space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("workshop.movements.description")} *</label>
-                <textarea
+                <label htmlFor="description" className="block text-sm font-medium text-slate-700">{t("workshop.movements.description")} *</label>
+                <textarea id="description"
                   value={form.description}
                   onChange={(e) => setField("description", e.target.value)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -829,8 +829,8 @@ export default function WorkshopPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("workshop.movements.requestedBy")}</label>
-                <input
+                <label htmlFor="requestedBy" className="block text-sm font-medium text-slate-700">{t("workshop.movements.requestedBy")}</label>
+                <input id="requestedBy"
                   type="text"
                   value={form.requestedBy}
                   onChange={(e) => setField("requestedBy", e.target.value)}
@@ -838,8 +838,8 @@ export default function WorkshopPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("workshop.movements.movementType")} *</label>
-                <select
+                <label htmlFor="movementType" className="block text-sm font-medium text-slate-700">{t("workshop.movements.movementType")} *</label>
+                <select id="movementType"
                   value={form.movementType}
                   onChange={(e) => setField("movementType", e.target.value)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -996,8 +996,8 @@ export default function WorkshopPage() {
           >
             <form noValidate onSubmit={(e) => handleScrap(e, scrapTarget!)} className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2 space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("workshop.reason")}</label>
-                <textarea
+                <label htmlFor="reason" className="block text-sm font-medium text-slate-700">{t("workshop.reason")}</label>
+                <textarea id="reason"
                   value={scrapForm.reason}
                   onChange={(e) => setScrapForm({ ...scrapForm, reason: e.target.value })}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -1006,8 +1006,8 @@ export default function WorkshopPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("workshop.approvedBy")}</label>
-                <input
+                <label htmlFor="approvedBy" className="block text-sm font-medium text-slate-700">{t("workshop.approvedBy")}</label>
+                <input id="approvedBy"
                   type="text"
                   value={scrapForm.approvedBy}
                   onChange={(e) => setScrapForm({ ...scrapForm, approvedBy: e.target.value })}
@@ -1016,8 +1016,8 @@ export default function WorkshopPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("workshop.scrapValue")}</label>
-                <input
+                <label htmlFor="scrapValue" className="block text-sm font-medium text-slate-700">{t("workshop.scrapValue")}</label>
+                <input id="scrapValue"
                   type="number"
                   min="0"
                   step="0.01"

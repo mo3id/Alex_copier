@@ -606,8 +606,8 @@ export default function ContractsPage() {
     <FormModal open={showForm} onClose={() => { setShowForm(false); setEditingId(null); setForm(makeBlankContractForm()); }} title={editingId ? `${t("common.edit")} — ${editingContract?.contractNumber || editingId}` : t("contracts.addContract")} wide>
         <form noValidate onSubmit={editingId ? handleUpdate : handleCreate} className="space-y-5">
           <div>
-            <label className="mb-1 block text-sm font-medium">{t("common.company")} *</label>
-            <select required value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value, treasuryId: "" })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
+            <label htmlFor="company" className="mb-1 block text-sm font-medium">{t("common.company")} *</label>
+            <select id="company" required value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value, treasuryId: "" })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm">
               <option value="">{t("common.selectOption")}</option>
               {companies.map((company) => <option key={company.id} value={company.id}>{company.nameAr || company.name}</option>)}
             </select>
@@ -638,8 +638,8 @@ export default function ContractsPage() {
                 }}
               />
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("contracts.type")}</label>
-                <select value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <label htmlFor="type" className="block text-sm font-medium text-slate-700">{t("contracts.type")}</label>
+                <select id="type" value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="ARCHIVE">{TYPE_LABELS(t).ARCHIVE}</option>
                   <option value="RENTAL">{TYPE_LABELS(t).RENTAL}</option>
                   <option value="VISIT">{TYPE_LABELS(t).VISIT}</option>
@@ -651,8 +651,8 @@ export default function ContractsPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("ui.period")}</label>
-                <select value={form.billingCycle} onChange={(e) => {
+                <label htmlFor="period" className="block text-sm font-medium text-slate-700">{t("ui.period")}</label>
+                <select id="period" value={form.billingCycle} onChange={(e) => {
                   const nextCycle = e.target.value;
                   const nextStart = form.startDate || todayInputDate();
                   updateEndDateFromCycle(nextStart, nextCycle);
@@ -680,8 +680,8 @@ export default function ContractsPage() {
                 )}
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("contracts.value")}</label>
-                <input type="number" min="0" step="0.01" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+                <label htmlFor="value" className="block text-sm font-medium text-slate-700">{t("contracts.value")}</label>
+                <input id="value" type="number" min="0" step="0.01" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="contract-amount-paid" className="block text-sm font-medium text-slate-700">{t("ui.paid_6")}</label>
@@ -708,15 +708,15 @@ export default function ContractsPage() {
                 )}
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-medium text-slate-700">{t("ui.paymentType_2")}</label>
-                <select value={form.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <label htmlFor="paymentType_2" className="block text-sm font-medium text-slate-700">{t("ui.paymentType_2")}</label>
+                <select id="paymentType_2" value={form.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                   {PAYMENT_METHOD_OPTIONS.map((key) => (<option key={key} value={key}>{PAYMENT_METHOD_LABELS(t)[key]}</option>))}
                 </select>
               </div>
               {!editingId && (
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-medium text-slate-700">{t("ui.treasuryCollection")}</label>
-                  <select
+                  <label htmlFor="treasuryCollection" className="block text-sm font-medium text-slate-700">{t("ui.treasuryCollection")}</label>
+                  <select id="treasuryCollection"
                     value={form.treasuryId}
                     onChange={(e) => setForm({ ...form, treasuryId: e.target.value })}
                     className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -759,8 +759,8 @@ export default function ContractsPage() {
             </div>}
 
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
-              <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" rows={3} />
+              <label htmlFor="notes" className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
+              <textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" rows={3} />
             </div>
 
             <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">

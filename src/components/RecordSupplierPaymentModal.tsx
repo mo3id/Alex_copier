@@ -345,8 +345,8 @@ export default function RecordSupplierPaymentModal({
         {/* Company & Payment Method */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">{t("ui.companyBranch")}</label>
-            <select
+            <label htmlFor="companyBranch" className="block font-medium text-slate-700">{t("ui.companyBranch")}</label>
+            <select id="companyBranch"
               value={companyId}
               onChange={(e) => setCompanyId(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -361,8 +361,8 @@ export default function RecordSupplierPaymentModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">{t("ui.paymentMethod_4")}</label>
-            <select
+            <label htmlFor="paymentMethod_4" className="block font-medium text-slate-700">{t("ui.paymentMethod_4")}</label>
+            <select id="paymentMethod_4"
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -382,8 +382,8 @@ export default function RecordSupplierPaymentModal({
 
         {/* Treasury that pays the voucher */}
         <div className="space-y-1.5">
-          <label className="block font-medium text-slate-700">{t("ui.treasury_2")}</label>
-          <select
+          <label htmlFor="treasury_2" className="block font-medium text-slate-700">{t("ui.treasury_2")}</label>
+          <select id="treasury_2"
             value={treasuryId}
             onChange={(e) => setTreasuryId(e.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -425,8 +425,8 @@ export default function RecordSupplierPaymentModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">{t("ui.paymentDate_4")}</label>
-            <input
+            <label htmlFor="paymentDate_4" className="block font-medium text-slate-700">{t("ui.paymentDate_4")}</label>
+            <input id="paymentDate_4"
               type="date"
               value={paymentDate}
               onChange={(e) => setPaymentDate(e.target.value)}
@@ -439,8 +439,8 @@ export default function RecordSupplierPaymentModal({
         {/* Receipt / Doc Number & Notes */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">{t("ui.voucherReceiptChequeNumber")}</label>
-            <input
+            <label htmlFor="voucherReceiptChequeNumber" className="block font-medium text-slate-700">{t("ui.voucherReceiptChequeNumber")}</label>
+            <input id="voucherReceiptChequeNumber"
               type="text"
               value={docNumber}
               onChange={(e) => setDocNumber(e.target.value)}
@@ -450,8 +450,8 @@ export default function RecordSupplierPaymentModal({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block font-medium text-slate-700">{t("ui.descriptionAndPaymentNotes")}</label>
-            <input
+            <label htmlFor="descriptionAndPaymentNotes" className="block font-medium text-slate-700">{t("ui.descriptionAndPaymentNotes")}</label>
+            <input id="descriptionAndPaymentNotes"
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}

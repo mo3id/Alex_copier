@@ -651,8 +651,8 @@ export default function InvestorsPage() {
         >
           <form noValidate onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("investors.name")}</label>
-              <input
+              <label htmlFor="name" className="block text-sm font-medium text-slate-700">{t("investors.name")}</label>
+              <input id="name"
                 type="text"
                 placeholder={t("investors.name")}
                 value={form.name}
@@ -662,8 +662,8 @@ export default function InvestorsPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
-              <input
+              <label htmlFor="phone" className="block text-sm font-medium text-slate-700">{t("customers.phone")}</label>
+              <input id="phone"
                 type="text"
                 placeholder={t("customers.phone")}
                 value={form.phone}
@@ -672,8 +672,8 @@ export default function InvestorsPage() {
               />
             </div>
             <div className="space-y-1.5 md:col-span-2">
-              <label className="block text-sm font-medium text-slate-700">{t("investors.company")} *</label>
-              <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className={inp} required>
+              <label htmlFor="company" className="block text-sm font-medium text-slate-700">{t("investors.company")} *</label>
+              <select id="company" value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className={inp} required>
                 <option value="">{t("investors.selectCompany")}</option>
                 {activeCompanies.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -683,8 +683,8 @@ export default function InvestorsPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("investors.investedAmount")}</label>
-              <input
+              <label htmlFor="investedAmount" className="block text-sm font-medium text-slate-700">{t("investors.investedAmount")}</label>
+              <input id="investedAmount"
                 type="number"
                 min="0"
                 step="0.01"
@@ -717,8 +717,8 @@ export default function InvestorsPage() {
                   never a silent default. The server refuses the save without it. */}
               {form.postCapitalReceipt && !editingInvestor && (
                 <div className="space-y-1.5 pt-1">
-                  <label className="block text-sm font-medium text-slate-700">{t("investors.capitalTreasury")}</label>
-                  <select
+                  <label htmlFor="capitalTreasury" className="block text-sm font-medium text-slate-700">{t("investors.capitalTreasury")}</label>
+                  <select id="capitalTreasury"
                     className={inp}
                     value={form.treasuryId}
                     onChange={(e) => setField("treasuryId", e.target.value)}

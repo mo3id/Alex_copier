@@ -554,8 +554,8 @@ export default function SettlementsPage() {
       <FormModal open={showForm} onClose={() => setShowForm(false)} title={t("settlements.newSettlement")} wide>
         <form noValidate onSubmit={openImpact} className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t("common.company")}</label>
-            <select
+            <label htmlFor="company" className="block text-sm font-medium text-slate-700 mb-1">{t("common.company")}</label>
+            <select id="company"
               value={form.companyId}
               onChange={(e) => {
                 const nextCompanyId = e.target.value;
@@ -614,12 +614,12 @@ export default function SettlementsPage() {
             <SearchableSelect value={form.engineerId} onChange={(v) => setForm({ ...form, engineerId: v })} options={engineers.map((e) => ({ value: e.id, label: e.name }))} placeholder={t("settlements.selectEngineer")} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.amount")}</label>
-            <input type="number" placeholder={t("settlements.amount")} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={INPUT} required min="0" step="0.01" />
+            <label htmlFor="amount" className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.amount")}</label>
+            <input id="amount" type="number" placeholder={t("settlements.amount")} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className={INPUT} required min="0" step="0.01" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t("ui.treasury")}</label>
-            <select
+            <label htmlFor="treasury" className="block text-sm font-medium text-slate-700 mb-1">{t("ui.treasury")}</label>
+            <select id="treasury"
               value={form.treasuryId}
               onChange={(e) => setForm({ ...form, treasuryId: e.target.value })}
               className={INPUT}
@@ -636,22 +636,22 @@ export default function SettlementsPage() {
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.paymentMethod")}</label>
-            <select value={form.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className={INPUT}>
+            <label htmlFor="paymentMethod" className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.paymentMethod")}</label>
+            <select id="paymentMethod" value={form.paymentMethod === "CASH" ? "CASH" : "CREDIT"} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className={INPUT}>
               <option value="CASH">{PAYMENT_METHOD_LABELS(t).CASH}</option>
               <option value="CREDIT">{PAYMENT_METHOD_LABELS(t).CREDIT}</option>
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.direction")}</label>
-            <select value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value })} className={INPUT}>
+            <label htmlFor="direction" className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.direction")}</label>
+            <select id="direction" value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value })} className={INPUT}>
               <option value="ADDITION">{t("settlements.directionAddition")}</option>
               <option value="SUBTRACTION">{t("settlements.directionSubtraction")}</option>
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.reason")}</label>
-            <input type="text" placeholder={t("settlements.reason")} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={INPUT} required />
+            <label htmlFor="reason" className="block text-sm font-medium text-slate-700 mb-1">{t("settlements.reason")}</label>
+            <input id="reason" type="text" placeholder={t("settlements.reason")} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={INPUT} required />
           </div>
           <div className="md:col-span-2 flex gap-2">
             <SubmitButton loading={saving} label={t("common.save")} loadingLabel={t("common.saving")} className="bg-sky-600 hover:bg-sky-700 text-white"><Save size={16} /></SubmitButton>
@@ -893,8 +893,8 @@ export default function SettlementsPage() {
               <li>{t("ui.direction_2")} <span className="font-medium">{t(unverifyTarget.direction === "SUBTRACTION" ? "settlements.directionSubtraction" : "settlements.directionAddition")}</span></li>
             </ul>
             <div>
-              <label className="mb-1 block text-sm font-medium text-slate-700">{t("ui.reasonForUnverifying")}</label>
-              <textarea
+              <label htmlFor="reasonForUnverifying" className="mb-1 block text-sm font-medium text-slate-700">{t("ui.reasonForUnverifying")}</label>
+              <textarea id="reasonForUnverifying"
                 value={unverifyReason}
                 onChange={(e) => setUnverifyReason(e.target.value)}
                 rows={3}

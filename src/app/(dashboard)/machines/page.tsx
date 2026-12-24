@@ -532,16 +532,16 @@ export default function MachinesPage() {
             )}
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("machines.manufacturer")}</label>
-            <input type="text" value={form.manufacturer} onChange={(e) => setField("manufacturer", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="manufacturer" className="block text-sm font-medium text-slate-700">{t("machines.manufacturer")}</label>
+            <input id="manufacturer" type="text" value={form.manufacturer} onChange={(e) => setField("manufacturer", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("machines.model")}</label>
-            <input type="text" value={form.model} onChange={(e) => setField("model", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="model" className="block text-sm font-medium text-slate-700">{t("machines.model")}</label>
+            <input id="model" type="text" value={form.model} onChange={(e) => setField("model", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("ui.product")}</label>
-            <select value={form.productId} onChange={(e) => setField("productId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <label htmlFor="product" className="block text-sm font-medium text-slate-700">{t("ui.product")}</label>
+            <select id="product" value={form.productId} onChange={(e) => setField("productId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="">{t("ui.noProduct")}</option>
               {productOptions.map((product) => (
                 <option key={product.id} value={product.id}>
@@ -558,20 +558,20 @@ export default function MachinesPage() {
             </label>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("ui.paperSize")}</label>
-            <select value={form.paperSize} onChange={(e) => setField("paperSize", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <label htmlFor="paperSize" className="block text-sm font-medium text-slate-700">{t("ui.paperSize")}</label>
+            <select id="paperSize" value={form.paperSize} onChange={(e) => setField("paperSize", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="A4">A4</option>
               <option value="A3">A3</option>
               <option value="A3_A4">A3/A4</option>
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("ui.purchaseDate")}</label>
-            <input type="date" value={form.purchaseDate} onChange={(e) => setField("purchaseDate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="purchaseDate" className="block text-sm font-medium text-slate-700">{t("ui.purchaseDate")}</label>
+            <input id="purchaseDate" type="date" value={form.purchaseDate} onChange={(e) => setField("purchaseDate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("ui.purchasePrice")}</label>
-            <input type="number" value={form.purchasePrice} onChange={(e) => setField("purchasePrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="purchasePrice" className="block text-sm font-medium text-slate-700">{t("ui.purchasePrice")}</label>
+            <input id="purchasePrice" type="number" value={form.purchasePrice} onChange={(e) => setField("purchasePrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <SelectWithAdd
             label={t("ui.currentOwner")}
@@ -612,8 +612,8 @@ export default function MachinesPage() {
             }}
           />
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("ui.company_3")}</label>
-            <select value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <label htmlFor="company_3" className="block text-sm font-medium text-slate-700">{t("ui.company_3")}</label>
+            <select id="company_3" value={form.companyId} onChange={(e) => setField("companyId", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="">{t("ui.noCompany")}</option>
               {companyOptions.map((c) => (
                 <option key={c.id} value={c.id}>{c.nameAr || c.name}</option>
@@ -636,8 +636,8 @@ export default function MachinesPage() {
             </label>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
-            <input type="text" value={form.notes} onChange={(e) => setField("notes", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label htmlFor="notes" className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
+            <input id="notes" type="text" value={form.notes} onChange={(e) => setField("notes", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end md:col-span-2 lg:col-span-3">
             <button type="button" onClick={closeForm} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50">{t("common.cancel")}</button>

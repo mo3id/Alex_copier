@@ -460,8 +460,8 @@ export default function ServiceRequestsPage() {
             </div>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("serviceRequests.priority")}</label>
-            <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={inputClass}>
+            <label htmlFor="priority" className="block text-sm font-medium text-slate-700">{t("serviceRequests.priority")}</label>
+            <select id="priority" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className={inputClass}>
               <option value="NORMAL">{PRIORITY_LABELS(t).NORMAL}</option>
               <option value="IMPORTANT">{PRIORITY_LABELS(t).IMPORTANT}</option>
               <option value="URGENT">{PRIORITY_LABELS(t).URGENT}</option>
@@ -469,8 +469,8 @@ export default function ServiceRequestsPage() {
             </select>
           </div>
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-slate-700">{t("common.description")}</label>
-            <textarea placeholder={t("common.description")} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputClass} rows={3} required />
+            <label htmlFor="description" className="block text-sm font-medium text-slate-700">{t("common.description")}</label>
+            <textarea id="description" placeholder={t("common.description")} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputClass} rows={3} required />
           </div>
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"><X size={16} className="ms-1 inline-block" />{t("common.cancel")}</button>
