@@ -31,6 +31,13 @@ describe("the settlement screen", () => {
     expect(page).toContain("mismatch.difference");
   });
 
+  it("closes the preview before the card opens, so nothing paints over it", () => {
+    // Three fixed dialogs share z-50 on this page; the preview used to sit on top
+    // of the card and swallow its clicks.
+    expect(page).toContain('setImpactPreview(null);\n        setImpactError(null);\n        setImpactLoading(false);\n        setImpactBusy(false);');
+    expect(page).toContain("z-[60]");
+  });
+
   it("offers both choices and sends the chosen one", () => {
     expect(page).toContain('resolveMismatch("CREDIT_BALANCE")');
     expect(page).toContain('resolveMismatch("CASH_REFUND")');

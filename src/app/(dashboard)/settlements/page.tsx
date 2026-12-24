@@ -218,6 +218,13 @@ export default function SettlementsPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409 && data?.code === "SETTLEMENT_AMOUNT_MISMATCH") {
+        // One dialog on screen at a time: the preview card is still open behind
+        // this answer, and at the same z-index it painted over the card, so the
+        // two buttons existed but nothing could be clicked. Close it first.
+        setImpactPreview(null);
+        setImpactError(null);
+        setImpactLoading(false);
+        setImpactBusy(false);
         // Never a bare refusal: the three numbers and the two choices.
         setMismatch({
           expected: Number(data.expected ?? 0),
@@ -903,7 +910,7 @@ export default function SettlementsPage() {
       </FormModal>
 
       {mismatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={t("settlements.mismatchTitle")}>
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={t("settlements.mismatchTitle")}>
           <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
             <h2 className="text-base font-bold text-slate-900">{t("settlements.mismatchTitle")}</h2>
             <p className="mt-2 text-sm text-slate-700">{mismatch.message}</p>
