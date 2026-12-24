@@ -1682,6 +1682,18 @@ export default function SalesPage() {
               </div>
             </div>
           )}
+          {/* An empty company list used to be a dead form: no company to pick,
+              so the treasury and warehouse fields never enabled and nothing
+              said why. Say it, and say who fixes it. */}
+          {companies.length === 0 && (
+            <div role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <p className="font-semibold">مفيش شركة متاحة لحسابك.</p>
+              <p className="mt-1 text-xs">
+                الفاتورة محتاجة شركة، والخزائن والمخازن بتفتح بعد اختيارها. لو حسابك مربوط بشركة، اطلب من المدير
+                يتأكد من ربط الحساب بالشركة من شاشة المستخدمين؛ ولو الحساب لمجموعة شركات، اطلب منه صلاحية عرض الشركات.
+              </p>
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("companies.selectCompany")}</label><select value={form.companyId} onChange={(e) => { setForm({ ...form, companyId: e.target.value, customerId: "" }); setFormFieldErrors((prev) => ({ ...prev, company: undefined })); }} aria-invalid={Boolean(formFieldErrors.company)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required><option value="">{t("companies.selectCompany")}</option>{companies.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}</select>{formFieldErrors.company && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.company}</p>}</div>
             <SelectWithAdd
