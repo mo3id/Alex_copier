@@ -47,6 +47,7 @@ import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { notifyDataChanged } from "@/lib/data-events";
 import { displayOrderReference, salesOrderReference } from "@/lib/order-reference";
+import { itemsCountLabel, netAfterTradeIn } from "@/lib/arabic-plural";
 import { salesInvoiceRemaining } from "@/lib/sales-invoice-remaining";
 import { customersForCompany } from "@/lib/customer-company-tabs";
 import { formatNumberAr } from "@/lib/format-number";
@@ -380,7 +381,10 @@ export default function SalesPage() {
     const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate, defaultVatRate);
     const taxAmount = (taxable * Math.max(0, safeTaxRate)) / 100;
     const total = Math.round((taxable + taxAmount) * 100) / 100;
-    const netPayable = Math.max(0, total - tradeInVal);
+    // The customer's side of a trade-in can exceed the sale: the difference is
+    // his money, so it stays negative instead of being flattened to zero.
+    const netAfterTradeInValue = netAfterTradeIn(total, tradeInVal);
+    const netPayable = Math.max(0, netAfterTradeInValue);
 
     const isCredit = form.paymentMethod !== "CASH";
     const paidInput = isCredit
@@ -400,6 +404,7 @@ export default function SalesPage() {
       taxRate: safeTaxRate,
       total,
       tradeInVal,
+      netAfterTradeIn: netAfterTradeInValue,
       netPayable,
       paid: safePaid,
       remaining,
@@ -1864,8 +1869,8 @@ export default function SalesPage() {
               <h4 className="mb-3 text-sm font-bold text-amber-800">{t("ui.accountSummary_2")}</h4>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-slate-600"><span>{t("ui.totalItemsReceived")}</span><span className="font-medium">{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.subtotal) })}</span></div>
-                <div className="flex justify-between text-amber-700"><span>{t("ui.valueOfTheTradeIn", { p1: tradeInRows.filter((row) => row.productId || row.name.trim() || Number(row.value) > 0).length })}</span><span className="font-bold">{t("ui.p1Egp_7", { p1: formatNumberAr(liveSalesTotals.tradeInVal) })}</span></div>
-                <div className="border-t border-amber-200 pt-2 flex justify-between text-slate-800 font-semibold"><span>{t("ui.netDueAfterTheTrade")}</span><span>{t("ui.p1Egp_2", { p1: formatNumberAr(liveSalesTotals.netPayable) })}</span></div>
+                <div className="flex justify-between text-amber-700"><span>{t("ui.valueOfTheTradeIn", { p1: itemsCountLabel(tradeInRows.filter((row) => row.productId || row.name.trim() || Number(row.value) > 0).length) })}</span><span className="font-bold">{t("ui.p1Egp_7", { p1: formatNumberAr(liveSalesTotals.tradeInVal) })}</span></div>
+                <div className="border-t border-amber-200 pt-2 flex justify-between text-slate-800 font-semibold"><span>{liveSalesTotals.netAfterTradeIn < 0 ? t("ui.dueToTheCustomerAfterTheTrade") : t("ui.netDueAfterTheTrade")}</span><span>{t("ui.p1Egp_2", { p1: formatNumberAr(Math.abs(liveSalesTotals.netAfterTradeIn)) })}</span></div>
               </div>
             </div>
           )}
