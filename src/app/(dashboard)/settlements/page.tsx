@@ -120,6 +120,8 @@ export default function SettlementsPage() {
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
   const [unverifyBusy, setUnverifyBusy] = useState(false);
+  // The button stays locked until the reason says something, and it says so.
+  const unverifyTooShort = unverifyReason.trim().length < 3;
   const [deleteTarget, setDeleteTarget] = useState<Settlement | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -927,15 +929,27 @@ export default function SettlementsPage() {
                 value={unverifyReason}
                 onChange={(e) => setUnverifyReason(e.target.value)}
                 rows={3}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                aria-invalid={unverifyTooShort}
+                aria-describedby={unverifyTooShort ? "unverify-reason-hint" : undefined}
+                className={`w-full rounded-lg border px-3 py-2 text-sm ${unverifyTooShort ? "border-rose-300 bg-rose-50/40" : "border-gray-300"}`}
                 placeholder={t("ui.exampleItWasCalculatedOn")}
               />
+              {/* The same line the delete dialog shows, so the two dialogs behave
+                  the same way: a locked button always says why it is locked. */}
+              {unverifyTooShort && unverifyReason.trim().length > 0 && (
+                <p id="unverify-reason-hint" className="mt-1 text-xs font-medium text-rose-600">
+                  {t("ui.writeAReasonOfAt", { p1: 3 })}
+                </p>
+              )}
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {unverifyTooShort && !unverifyBusy && (
+                <span className="me-auto text-xs font-medium text-rose-600">{t("ui.theButtonStaysLockedUntil")}</span>
+              )}
               <button type="button" onClick={() => { setUnverifyTarget(null); setUnverifyReason(""); }} disabled={unverifyBusy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
                 {t("common.cancel")}
               </button>
-              <button type="button" onClick={() => void handleUnverify()} disabled={unverifyBusy} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
+              <button type="button" onClick={() => void handleUnverify()} disabled={unverifyBusy || unverifyTooShort} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60">
                 {unverifyBusy ? t("ui.cancelling") : t("ui.unverify")}
               </button>
             </div>
