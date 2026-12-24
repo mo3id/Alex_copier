@@ -4494,7 +4494,8 @@
     "couldNotPrepareTheEffect": "مش قادرين نعرض أثر العملية دلوقتي",
     "watchOut": "خد بالك",
     "backToEdit": "رجوع للتعديل",
-    "confirmAndSave": "تأكيد الحفظ"
+    "confirmAndSave": "تأكيد الحفظ",
+    "balanceBeforeThisStatement": "الرصيد قبل بداية الكشف"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

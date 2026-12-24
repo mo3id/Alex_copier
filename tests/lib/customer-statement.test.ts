@@ -125,6 +125,18 @@ describe("customer-statement", () => {
     expect(s?.closingBalance).toBe(0);
   });
 
+  it("gives a customer who carries a balance and has no movements an opening line", async () => {
+    // The card says 8,500 and the statement has nothing to show: without an
+    // opening line the screen reads «0 حركة» next to «مديونية 8,500», which no
+    // accountant can tie out. The opening figure is the balance itself.
+    seed({ findUnique: customer({ totalDebt: 8500, remainingDebt: 8500 }) });
+
+    const s = await buildCustomerStatement("cust-1");
+    expect(s?.rows).toHaveLength(0);
+    expect(s?.openingBalance).toBe(8500);
+    expect(s?.closingBalance).toBe(8500);
+  });
+
   it("counts CREDIT sales as debit and no credit", async () => {
     seed({
       findUnique: customer({ totalDebt: 8000, remainingDebt: 8000 }),

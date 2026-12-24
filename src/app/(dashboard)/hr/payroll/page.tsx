@@ -3397,15 +3397,8 @@ export default function ComprehensivePayrollPage() {
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => handlePrintPayroll(selectedRunDetails)}
-                disabled={printingPayroll}
-                className="inline-flex items-center gap-2 px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold disabled:opacity-50"
-              >
-                <Printer size={14} />
-                {t("ui.printThePayrollRun")}
-              </button>
+              {/* One print button per dialog: this second one carried the same
+                  label as the one above and did the same thing. */}
               <button
                 type="button"
                 onClick={() => setSelectedRunDetails(null)}

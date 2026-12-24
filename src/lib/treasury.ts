@@ -1963,7 +1963,10 @@ async function softDeleteSingleTreasuryTransaction(
     referenceTypes: [TREASURY_JE_REF, "TREASURY_TX_REVERSAL"],
     referenceId: transactionId,
     companyId: voucherEffectCompanyId(original),
-    reason: `عكس قيد حذف السند ${original.voucherNumber} — ${reason}`,
+    // The ledger entry says what it is, not why somebody clicked delete: the
+    // operator's wording belongs in the voucher's audit trail (written below),
+    // not in the official journal.
+    reason: `عكس قيد حذف السند ${original.voucherNumber}`,
     reversalReferenceType: "TREASURY_TX_DELETE_REVERSAL",
   });
 

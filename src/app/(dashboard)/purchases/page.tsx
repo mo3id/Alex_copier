@@ -1,5 +1,6 @@
 "use client";
 
+import { purchaseOrderTotals } from "@/lib/purchase-order-preview";
 import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { appendRow, nextRowId, removeRowAt } from "@/lib/sales-item-rows";
@@ -633,18 +634,8 @@ export default function PurchasesPage() {
   };
 
   // Live order totals (ERP-style preview before save).
-  const orderTotals = useMemo(() => {
-    const lines = itemRows.map((r) => {
-      const qty = parseInt(r.quantity);
-      const price = parseFloat(r.unitPrice);
-      const lineTotal = Number.isFinite(qty) && Number.isFinite(price) && qty > 0 && price >= 0 ? qty * price : 0;
-      return { valid: lineTotal > 0 && r.productId !== "", lineTotal };
-    });
-    return {
-      itemsCount: lines.filter((l) => l.valid).length,
-      grandTotal: lines.reduce((s, l) => s + l.lineTotal, 0),
-    };
-  }, [itemRows]);
+  // A line counts only once it names a product — in the count and in the money.
+  const orderTotals = useMemo(() => purchaseOrderTotals(itemRows), [itemRows]);
 
   // A purchase can only bring in the selected company's products; keep lines
   // that already exist on a legacy order selectable so editing them still works.

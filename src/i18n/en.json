@@ -4494,7 +4494,8 @@
     "couldNotPrepareTheEffect": "Could not work out the effect of this save",
     "watchOut": "Watch out",
     "backToEdit": "Back to edit",
-    "confirmAndSave": "Confirm and save"
+    "confirmAndSave": "Confirm and save",
+    "balanceBeforeThisStatement": "Balance before this statement"
   },
   "guides": {
     "contentsNav": "Guides contents",

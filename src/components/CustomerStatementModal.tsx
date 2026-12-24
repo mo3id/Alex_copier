@@ -468,7 +468,11 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                       : t("ui.theCardSaysTheyOwe")}
                   </div>
                 )}
-                <Stat label={t("ui.numberOfMovements")} value={formatNumberByLocale(data.rows.length, locale, { maximumFractionDigits: 0 })} tone="text-slate-700" />
+                <Stat
+                  label={t("ui.numberOfMovements")}
+                  value={formatNumberByLocale(data.rows.length + (data.openingBalance !== 0 ? 1 : 0), locale, { maximumFractionDigits: 0 })}
+                  tone="text-slate-700"
+                />
               </div>
               {companyParts.length > 1 && (
                 <div className="mx-4 mb-3 rounded-xl border border-slate-200">
@@ -508,7 +512,7 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                   {t("ui.thereIsAnOpeningBalance", { p1: money(data.unallocatedOpening) })}
                 </p>
               )}
-              {data.rows.length === 0 ? (
+              {data.rows.length === 0 && data.openingBalance === 0 ? (
                 <p className="border-t border-slate-200 p-10 text-center text-sm text-slate-500">{t("ui.thisCustomerSAccountHas")}</p>
               ) : (
                 <div className="overflow-x-auto">
@@ -521,6 +525,22 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
+                      {/* A balance with no movement behind it needs its own line:
+                          «0 حركة» next to «مديونية 8,500» is a statement nobody
+                          can tie out. */}
+                      {data.openingBalance !== 0 && (
+                        <tr className="bg-amber-50/60">
+                          <td className="px-3 py-2 whitespace-nowrap text-slate-500">—</td>
+                          <td className="px-3 py-2 font-medium text-amber-900">{t("print.openingBalance")}</td>
+                          <td className="px-3 py-2" dir="ltr">—</td>
+                          {showCompanyColumn && <td className="px-3 py-2 text-xs text-gray-600">—</td>}
+                          <td className="px-3 py-2 text-xs text-amber-900">{t("ui.balanceBeforeThisStatement")}</td>
+                          <td className="px-3 py-2 text-blue-700">{data.openingBalance > 0 ? money(data.openingBalance) : "—"}</td>
+                          <td className="px-3 py-2 text-green-700">{data.openingBalance < 0 ? money(Math.abs(data.openingBalance)) : "—"}</td>
+                          <td className="px-3 py-2 font-semibold">{money(data.openingBalance)}</td>
+                          {showCompanyColumn && <td className="px-3 py-2 text-gray-500">—</td>}
+                        </tr>
+                      )}
                       {data.rows.map((r) => (
                         <tr key={r.id}>
                           <td className="px-3 py-2 whitespace-nowrap">{dateText(r.date)}</td>
