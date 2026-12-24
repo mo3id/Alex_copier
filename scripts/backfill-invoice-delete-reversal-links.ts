@@ -110,39 +110,38 @@ async function main() {
       select: { id: true, voucherNumber: true, amount: true, transactionDate: true, customerPaymentId: true, description: true },
     });
 
-    if (matches.length === 0) {
-      candidates.push({ ...base, receipt: null, verdict: "SKIP", reason: "مفيش سند قبض ساري بنفس المبلغ والعميل والشركة" });
+    // A receipt that already has a reversal pointing at it is marked correctly,
+    // so it is not a candidate at all — that is what removes a voucher the new
+    // code path wrote from this list.
+    const alreadyMarked = new Set(
+      (
+        await prisma.treasuryTransaction.findMany({
+          where: { reversedTransactionId: { in: matches.map((match) => match.id) } },
+          select: { reversedTransactionId: true },
+        })
+      ).map((row) => row.reversedTransactionId as string),
+    );
+    const liveMatches = matches.filter((match) => !alreadyMarked.has(match.id));
+
+    if (liveMatches.length === 0) {
+      candidates.push({ ...base, receipt: null, verdict: "SKIP", reason: "مفيش سند قبض ساري بنفس المبلغ والعميل والشركة (المرشّحون كلهم متعلّمين معكوسين بالفعل)" });
       continue;
     }
-    if (matches.length > 1) {
+    if (liveMatches.length > 1) {
       candidates.push({
         ...base,
-        receipt: { ...matches[0], amount: Number(matches[0].amount) },
+        receipt: { ...liveMatches[0], amount: Number(liveMatches[0].amount) },
         verdict: "SKIP",
         reason:
-          `أكتر من سند مرشّح (${matches.length}): ` +
-          matches
+          `أكتر من سند مرشّح (${liveMatches.length}): ` +
+          liveMatches
             .map((m) => `${m.voucherNumber} بتاريخ ${day(m.transactionDate)} — ${m.description ?? ""}`)
             .join("  ||  "),
       });
       continue;
     }
 
-    const receipt = matches[0];
-    // A receipt that already has a reversal pointing at it is not ours to mark.
-    const alreadyReversed = await prisma.treasuryTransaction.findFirst({
-      where: { reversedTransactionId: receipt.id },
-      select: { id: true, voucherNumber: true },
-    });
-    if (alreadyReversed) {
-      candidates.push({
-        ...base,
-        receipt: { ...receipt, amount: Number(receipt.amount) },
-        verdict: "SKIP",
-        reason: `السند ${receipt.voucherNumber} متعكس بالفعل بالسند ${alreadyReversed.voucherNumber}`,
-      });
-      continue;
-    }
+    const receipt = liveMatches[0];
 
     candidates.push({
       ...base,
