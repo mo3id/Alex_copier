@@ -33,6 +33,15 @@ export interface CompanyScopedActor {
 const GROUP_LEVEL_ROLES = ["GENERAL_MANAGER", "ACCOUNTANT"];
 
 /**
+ * Roles that are restricted by assignment, not by company: an engineer sees
+ * only their own customers, requests and tests, and that restriction is applied
+ * by `engineer-scope.ts`. Company scope says nothing about them, so they are
+ * not narrowed here — narrowing an engineer to a company they do not have would
+ * blank their own screens.
+ */
+const ASSIGNMENT_SCOPED_ROLES = ["ENGINEER"];
+
+/**
  * A group-level user: no company of their own, or the general manager.
  * The general manager owns the group, so a company they belong to is only
  * their home company — not a limit on where they may work.
@@ -61,6 +70,42 @@ export function isGroupLevelActor(actor: CompanyScopedActor): boolean {
 /** The scope value that matches no company at all. */
 export const NO_COMPANY_SCOPE = "__no_company__";
 
+/**
+ * The scope value that means "every company". It is a value, not `null`, so a
+ * caller cannot mistake "unrestricted" for "I could not work this out" — and
+ * only a verified group-level user ever produces it.
+ */
+export const ALL_COMPANIES = "__all_companies__";
+
+/**
+ * An explicit company scope. Two shapes only, so a caller that reads `.ids`
+ * can never accidentally treat "all" as an empty list, and a caller that
+ * forgets the unknown case gets the narrow one.
+ */
+export type CompanyScope = { all: true; ids: null } | { all: false; ids: string[] };
+
+/**
+ * The company scope of an actor, stated explicitly.
+ *
+ * - a group-level role: every company, or exactly the one it asked for;
+ * - a company-scoped role: its own company, and only that — a request for
+ *   another company is ignored, not honoured;
+ * - a role that is company-scoped with no company set: **no companies**. That
+ *   case used to answer "every company", which handed the emptiest setting the
+ *   widest access. It is the shape that showed a القطاعي user every customer.
+ * - an actor carrying no role at all: the internal/system case, unscoped.
+ */
+export function companyScope(
+  actor: CompanyScopedActor,
+  requested?: string | null
+): CompanyScope {
+  if (isGroupLevelActor(actor) || ASSIGNMENT_SCOPED_ROLES.includes(actor.role ?? "")) {
+    return requested ? { all: false, ids: [requested] } : { all: true, ids: null };
+  }
+  const own = actor.companyId ?? null;
+  return own ? { all: false, ids: [own] } : { all: false, ids: [] };
+}
+
 /** True when the actor may read from or write to this company. */
 export function canActOnCompany(
   actor: CompanyScopedActor,
@@ -75,16 +120,21 @@ export function canActOnCompany(
 }
 
 /**
- * The company a list query is limited to. `null` means "every company" and
- * only a group-level user ever gets it; a company-scoped user is always
- * limited to their own company, whatever the request asked for.
+ * The company a list query is limited to, as a single value.
+ *
+ * `null` still means "every company", but it is only ever returned for a
+ * verified group-level user. Every other case is a real company id, or
+ * `NO_COMPANY_SCOPE` — a value that matches no row — so a query that forgets to
+ * handle the unknown case comes back empty instead of returning the group.
+ * New code should use `companyScope`, which states the two cases apart.
  */
 export function companyScopeFilter(
   actor: CompanyScopedActor,
   requested?: string | null
 ): string | null {
-  if (!isGroupLevelActor(actor)) return actor.companyId ?? null;
-  return requested || null;
+  const scope = companyScope(actor, requested);
+  if (scope.all) return null;
+  return scope.ids[0] ?? NO_COMPANY_SCOPE;
 }
 
 /**
@@ -96,7 +146,11 @@ export function resolveCompanyId(
   actor: CompanyScopedActor,
   requested?: string | null
 ): string | null {
-  if (!isGroupLevelActor(actor)) return actor.companyId ?? requested ?? null;
+  // A company-scoped role with no company set writes into no company at all —
+  // `null`, so the route's own "choose a company" refusal answers. It used to
+  // fall through to whatever the body asked for, which let the emptiest setting
+  // write into any company in the group.
+  if (!isGroupLevelActor(actor)) return actor.companyId ?? null;
   return requested || actor.companyId || null;
 }
 
@@ -227,9 +281,11 @@ export function resolveTreasuryListScope(
   }
 
   const own = actor.companyId ?? null;
+  // A company-scoped role with no company set lists nothing. `null` here means
+  // every company, and that is the group-level reading above.
   return {
     forbidden: false,
-    companyIds: own ? [own] : null,
+    companyIds: own ? [own] : [],
     singleCompanyId: own,
     includeShared: includeSharedParam,
   };
@@ -259,7 +315,8 @@ export function resolveTreasuryTargetCompany(
     if (req) return explicit.includes(req) ? req : req; // caller checks canActInTreasuryCompany
     return actor.companyId && explicit.includes(actor.companyId) ? actor.companyId : explicit[0];
   }
-  return actor.companyId ?? req ?? null;
+  // No grants and no home company: no company, not "whatever was asked for".
+  return actor.companyId ?? null;
 }
 
 /**

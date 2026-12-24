@@ -4,6 +4,7 @@ import { postJournalEntry, resolveAccountId, AccountingError } from "@/lib/accou
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import {
   distributeCustomerPaymentToOrders,
@@ -96,6 +97,17 @@ async function POST__raw(
       if (!company) {
         return NextResponse.json({ error: "الشركة غير موجودة", code: "COMPANY_NOT_FOUND" }, { status: 404 });
       }
+    }
+
+    // The customer list is shared across the group (client decision, 21/12), so
+    // a customer is not "another company's record" — but the money is: the
+    // collection is booked into a company's treasury and reduces that company's
+    // balance. A user scoped to one company must not collect into another.
+    if (!canActOnCompany(actor as CompanyScopedActor, companyId)) {
+      return NextResponse.json(
+        { error: "التحصيل ده هيتسجل في شركة مش ضمن نطاق حسابك. اختار شركتك من قائمة الشركات.", code: "CROSS_COMPANY" },
+        { status: 403 },
+      );
     }
 
     // A payment that only lowers the debt books no cash: the debt and the
