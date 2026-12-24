@@ -64,7 +64,11 @@ async function GET__raw(request: Request) {
     if (receiptStatus === "received") where.receivedAt = { not: null };
     if (receiptStatus === "pending") where.receivedAt = null;
 
-    const [total, movements] = await Promise.all([
+    // The four cards above the table count the rows the table is showing, so
+    // they are computed from the same `where` the list uses. They used to be
+    // counted in the page from whatever the first load had fetched, which left
+    // «إجمالي الحركات» at 4 while the filtered table showed 3.
+    const [total, movements, byType] = await Promise.all([
       prisma.workshopPartMovement.count({ where }),
       prisma.workshopPartMovement.findMany({
         where,
@@ -78,7 +82,23 @@ async function GET__raw(request: Request) {
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
+      prisma.workshopPartMovement.groupBy({
+        by: ["movementType"],
+        where,
+        _count: { _all: true },
+      }),
     ]);
+
+    // A «مستلم» filter already means nothing is pending; asking for the
+    // unreceived rows inside that filter would answer the wrong question.
+    const pendingReceipt =
+      receiptStatus === "received"
+        ? 0
+        : await prisma.workshopPartMovement.count({ where: { ...where, receivedAt: null } });
+
+    const typeRows = byType as unknown as { movementType: string; _count: { _all: number } }[];
+    const countOfType = (type: string) =>
+      typeRows.find((row) => row.movementType === type)?._count?._all ?? 0;
 
     return NextResponse.json({
       data: movements,
@@ -87,6 +107,13 @@ async function GET__raw(request: Request) {
         pageSize,
         total,
         totalPages: Math.ceil(total / pageSize),
+      },
+      stats: {
+        total,
+        sales: countOfType("SALE"),
+        replacements: countOfType("REPLACEMENT"),
+        returns: countOfType("RETURN"),
+        pendingReceipt,
       },
     });
   } catch {

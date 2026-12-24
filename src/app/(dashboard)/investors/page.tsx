@@ -417,18 +417,19 @@ export default function InvestorsPage() {
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
+  // The cards count the rows under them: filtered, not every investor loaded.
   const stats = useMemo(() => {
-    const totalInvested = investors.reduce((sum, i) => sum + (i.investedAmount || 0), 0);
-    const totalMonthlyProfit = investors.reduce((sum, i) => sum + (i.monthlyProfit || 0), 0);
-    const totalProfitDue = investors.reduce((sum, i) => sum + (i.profitBalance ?? 0), 0);
+    const totalInvested = filtered.reduce((sum, i) => sum + (i.investedAmount || 0), 0);
+    const totalMonthlyProfit = filtered.reduce((sum, i) => sum + (i.monthlyProfit || 0), 0);
+    const totalProfitDue = filtered.reduce((sum, i) => sum + (i.profitBalance ?? 0), 0);
     return {
-      total: investors.length,
-      active: investors.filter((i) => i.isActive).length,
+      total: filtered.length,
+      active: filtered.filter((i) => i.isActive).length,
       totalInvested,
       totalMonthlyProfit,
       totalProfitDue,
     };
-  }, [investors]);
+  }, [filtered]);
 
   const resetFilters = () => {
     setSearch("");

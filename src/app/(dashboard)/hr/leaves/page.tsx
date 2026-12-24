@@ -294,14 +294,15 @@ export default function LeavesPage() {
   const safePage = Math.min(page, totalPages);
   const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
+  // Counted over the filtered rows, so a status filter and the cards agree.
   const stats = useMemo(() => {
     return {
-      total: leaves.length,
-      pending: leaves.filter((l) => l.status === "PENDING").length,
-      approved: leaves.filter((l) => l.status === "APPROVED").length,
-      rejected: leaves.filter((l) => l.status === "REJECTED").length,
+      total: filtered.length,
+      pending: filtered.filter((l) => l.status === "PENDING").length,
+      approved: filtered.filter((l) => l.status === "APPROVED").length,
+      rejected: filtered.filter((l) => l.status === "REJECTED").length,
     };
-  }, [leaves]);
+  }, [filtered]);
 
   const getLeaveTypeLabel = (cat: string) => {
     switch (cat) {

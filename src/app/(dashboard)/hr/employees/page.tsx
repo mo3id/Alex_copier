@@ -368,7 +368,7 @@ function EmployeesContent() {
     // employees only, inside the company on screen. Summing every row — the
     // terminated ones included, and every company — made the employees page and
     // the payroll sheet quote two different numbers for the same people (ت12).
-    const scoped = employees.filter((emp) => !companyFilter || emp.companyId === companyFilter);
+    const scoped = filtered;
     const activeEmployees = scoped.filter((emp) => emp.status === "ACTIVE");
     const totalBaseSalary = activeEmployees.reduce((sum, e) => sum + (e.baseSalary || 0), 0);
     const jobTitlesCount = new Set(scoped.filter((e) => e.jobTitleId).map((e) => e.jobTitleId)).size;
@@ -378,7 +378,7 @@ function EmployeesContent() {
       totalBaseSalary,
       jobTitlesCount,
     };
-  }, [employees, companyFilter]);
+  }, [filtered]);
 
   if (loading) return <PrinterLoader label={t("hr.employees.loading")} />;
 

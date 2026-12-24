@@ -22,7 +22,7 @@ import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import SearchableSelect from "@/components/SearchableSelect";
 import SelectWithAdd from "@/components/SelectWithAdd";
-import { getEgyptDateTimeLocal, formatEgyptDateTime,  formatEgyptDateISO } from "@/lib/datetime";
+import { getEgyptDateTimeLocal, formatEgyptDateTime, formatEgyptDateTimeISO, formatEgyptDateISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { usePermissions } from "@/components/PermissionsProvider";
@@ -130,6 +130,16 @@ export default function WorkshopPage() {
   // Movements state
   const [movements, setMovements] = useState<Movement[]>([]);
   const [movementsLoading, setMovementsLoading] = useState(true);
+  // The cards and the pager come from the server, so they count the filtered
+  // rows the table is showing — not whatever page happened to load first.
+  const [movementStats, setMovementStats] = useState({
+    total: 0,
+    sales: 0,
+    replacements: 0,
+    returns: 0,
+    pendingReceipt: 0,
+  });
+  const [movementTotal, setMovementTotal] = useState(0);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -184,6 +194,8 @@ export default function WorkshopPage() {
       }
       const data = await res.json();
       setMovements(Array.isArray(data.data) ? data.data : []);
+      setMovementTotal(Number(data.pagination?.total ?? 0));
+      if (data.stats) setMovementStats(data.stats);
     } catch {
       setLoadError(t("common.loadFailed"));
       setMovements([]);
@@ -242,27 +254,24 @@ export default function WorkshopPage() {
 
   const { refresh, refreshing } = useAutoRefresh(fetchMovements, ["workshop"]);
 
+  // A filter or page change is a new query, not a local slice: the server
+  // applies every filter, so the cards, the rows and the pager always describe
+  // the same set. Mount is skipped here because it already fetched above.
+  const firstMovementFilterRun = useRef(true);
+  useEffect(() => {
+    if (firstMovementFilterRun.current) {
+      firstMovementFilterRun.current = false;
+      return;
+    }
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, movementTypeFilter, engineerFilter, customerFilter, dateFrom, dateTo, receiptFilter, page]);
+
   // ─── Filtering ────────────────────────────────────────────────────────────
 
-  const filteredMovements = useMemo(() => {
-    return movements.filter((m) => {
-      if (search) {
-        const q = search.toLowerCase();
-        const match =
-          m.description?.toLowerCase().includes(q) ||
-          m.customerName?.toLowerCase().includes(q) ||
-          m.engineerName?.toLowerCase().includes(q) ||
-          m.requestedBy?.toLowerCase().includes(q);
-        if (!match) return false;
-      }
-      if (movementTypeFilter && m.movementType !== movementTypeFilter) return false;
-      if (engineerFilter && m.engineerId !== engineerFilter) return false;
-      if (customerFilter && m.customerId !== customerFilter) return false;
-      if (receiptFilter === "received" && !m.receivedAt) return false;
-      if (receiptFilter === "pending" && m.receivedAt) return false;
-      return true;
-    });
-  }, [movements, search, movementTypeFilter, engineerFilter, customerFilter, receiptFilter]);
+  // The server filtered and paged this list; filtering it again here made the
+  // date fields do nothing at all and let the cards drift from the rows.
+  const filteredMovements = movements;
 
   const filteredMachines = useMemo(() => {
     return machines.filter(
@@ -277,14 +286,7 @@ export default function WorkshopPage() {
 
   // ─── Stats ────────────────────────────────────────────────────────────────
 
-  const stats = useMemo(() => {
-    const total = movements.length;
-    const sales = movements.filter((m) => m.movementType === "SALE").length;
-    const replacements = movements.filter((m) => m.movementType === "REPLACEMENT").length;
-    const returns = movements.filter((m) => m.movementType === "RETURN").length;
-    const pending = movements.filter((m) => !m.receivedAt).length;
-    return { total, sales, replacements, returns, pending };
-  }, [movements]);
+  const stats = movementStats;
 
   const machineStats = useMemo(() => {
     const maintaining = filteredMachines.filter((m) => m.status === "UNDER_MAINTENANCE").length;
@@ -299,9 +301,9 @@ export default function WorkshopPage() {
 
   // ─── Pagination ───────────────────────────────────────────────────────────
 
-  const totalPages = Math.max(1, Math.ceil(filteredMovements.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(movementTotal / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pagedMovements = filteredMovements.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pagedMovements = filteredMovements;
 
   const machineTotalPages = Math.max(1, Math.ceil(filteredMachines.length / MACHINE_PAGE_SIZE));
   const machineSafePage = Math.min(machinePage, machineTotalPages);
@@ -329,12 +331,15 @@ export default function WorkshopPage() {
       m.customerName || m.customer?.name || "",
       m.description || "",
       m.requestedBy || "",
-      m.movementType === "SALE" ? "✓" : "",
-      m.movementType === "REPLACEMENT" ? "✓" : "",
-      m.movementType === "RETURN" ? "✓" : "",
+      // The workbook needs a value, not the screen's tick glyph: 1 in the
+      // movement's own column sums and counts like a number should.
+      m.movementType === "SALE" ? "1" : "",
+      m.movementType === "REPLACEMENT" ? "1" : "",
+      m.movementType === "RETURN" ? "1" : "",
       m.performedByName || m.performedBy?.name || "",
       m.receivedByName || m.receivedBy?.name || "",
-      m.receivedAt ? new Date(m.receivedAt).toISOString() : "",
+      // Cairo date and time as a real date cell, not the raw UTC instant.
+      m.receivedAt ? formatEgyptDateTimeISO(m.receivedAt) : "",
     ]),
   });
 
@@ -636,7 +641,7 @@ export default function WorkshopPage() {
                 <div className="flex flex-wrap gap-2 ms-auto">
                   <RefreshButton onRefresh={refresh} refreshing={refreshing} />
                   <TablePrintButton page="workshop" title={t("workshop.title")} filename="workshop" getRows={exportMovements} />
-                  <ExportButton filename="workshop-movements" getExport={exportMovements} columnTypes={["date", "text", "text", "text", "text", "number", "number", "number", "text", "text", "text"]} disabled={filteredMovements.length === 0} />
+                  <ExportButton filename="workshop-movements" getExport={exportMovements} columnTypes={["date", "text", "text", "text", "text", "number", "number", "number", "text", "text", "datetime"]} disabled={filteredMovements.length === 0} />
                 </div>
               </div>
             </div>
@@ -726,7 +731,7 @@ export default function WorkshopPage() {
                 </table>
               </div>
             )}
-            <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={filteredMovements.length} pageSize={PAGE_SIZE} />
+            <Pagination currentPage={safePage} totalPages={totalPages} onPageChange={setPage} totalItems={movementTotal} pageSize={PAGE_SIZE} />
           </div>
 
           {/* Delete confirmation: the shared guarded-delete dialog */}
