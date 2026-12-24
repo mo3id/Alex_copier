@@ -34,14 +34,29 @@ export function makeSalesItemRow(priceTier: string, rowId: string = nextRowId())
   return { rowId, productId: "", quantity: "", unitPrice: "", discount: "", priceTier, warehouseId: "" };
 }
 
-/** The list with one more blank line at the end. */
-export function appendItemRow(rows: SalesItemRow[], priceTier: string): SalesItemRow[] {
-  return [...rows, makeSalesItemRow(priceTier)];
+/** Any editable list whose rows carry their own identity. */
+export interface RowWithId {
+  rowId: string;
 }
 
-/** The list without the line at `index`. */
-export function removeItemRow(rows: SalesItemRow[], index: number): SalesItemRow[] {
+/** The list with one more row at the end. */
+export function appendRow<T extends RowWithId>(rows: T[], blank: T): T[] {
+  return [...rows, blank];
+}
+
+/** The list without the row at `index`. */
+export function removeRowAt<T extends RowWithId>(rows: T[], index: number): T[] {
   return rows.filter((_, rowIndex) => rowIndex !== index);
+}
+
+/** The list with one more blank invoice line at the end. */
+export function appendItemRow(rows: SalesItemRow[], priceTier: string): SalesItemRow[] {
+  return appendRow(rows, makeSalesItemRow(priceTier));
+}
+
+/** The list without the invoice line at `index`. */
+export function removeItemRow(rows: SalesItemRow[], index: number): SalesItemRow[] {
+  return removeRowAt(rows, index);
 }
 
 /** One line changed; every other line keeps its object identity. */

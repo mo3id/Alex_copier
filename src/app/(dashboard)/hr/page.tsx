@@ -165,11 +165,11 @@ export default function HRDashboardPage() {
           {t("hr.dashboard.sectionsTitle")}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {quickLinks.map((item, idx) => {
+          {quickLinks.map((item) => {
             const Icon = item.icon;
             return (
               <div
-                key={idx}
+                key={item.href}
                 className="p-5 border border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50/30 transition-all flex flex-col justify-between"
               >
                 <div className="flex items-start gap-3">

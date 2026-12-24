@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { appendRow, nextRowId, removeRowAt } from "@/lib/sales-item-rows";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import { successMessage } from "@/lib/success-message";
@@ -54,12 +55,22 @@ interface PurchaseOrder {
   discountType?: string | null; discountValue?: number; discountAmount?: number; shippingCost?: number; shippingTreasuryId?: string | null; paymentTreasuryId?: string | null;
 }
 interface ItemRow {
+  /** Stable identity, so deleting a line does not move the others onto it. */
+  rowId: string;
   productId: string;
   quantity: string;
   unitPrice: string;
   /** The store this line is received into; empty means the company's main one. */
   warehouseId: string;
 }
+
+const blankItemRow = (): ItemRow => ({
+  rowId: nextRowId(),
+  productId: "",
+  quantity: "",
+  unitPrice: "",
+  warehouseId: "",
+});
 
 interface PriceHistory {
   lastSalePrice: number | null;
@@ -77,7 +88,8 @@ interface InterCompanyInvoice {
   engineer?: { id: string; name: string } | null;
   orderType?: string; paymentMethod?: string; paidAmount?: number; taxRate?: number; discount?: number; discountType?: string;
 }
-interface InterRow { productId: string; quantity: string; internalPrice: string; customerPrice: string; costPrice: string; }
+interface InterRow { rowId: string; productId: string; quantity: string; internalPrice: string; customerPrice: string; costPrice: string; }
+const blankInterRow = (): InterRow => ({ rowId: nextRowId(), productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" });
 interface PurchasesListResponse {
   orders: PurchaseOrder[];
   total: number;
@@ -163,7 +175,7 @@ export default function PurchasesPage() {
   const [dateTo, setDateTo] = useState("");
   const [form, setForm] = useState({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CREDIT", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
   const [treasuries, setTreasuries] = useState<{ id: string; name: string; companyId: string | null }[]>([]);
-  const [itemRows, setItemRows] = useState<ItemRow[]>([{ productId: "", quantity: "", unitPrice: "", warehouseId: "" }]);
+  const [itemRows, setItemRows] = useState<ItemRow[]>(() => [blankItemRow()]);
   /** The stores the receipt can be received into, for the chosen company. */
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; companyId: string; isMain: boolean }[]>([]);
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
@@ -190,7 +202,7 @@ export default function PurchasesPage() {
     internalPaymentMethod: "CREDIT", paidAmount: "", internalPaidAmount: "", isTaxInvoice: false, taxRate: "0",
     discount: "0", notes: "",
   });
-  const [interRows, setInterRows] = useState<InterRow[]>([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]);
+  const [interRows, setInterRows] = useState<InterRow[]>(() => [blankInterRow()]);
   const [showIcForm, setShowIcForm] = useState(false);
   const [showProductModal, setShowProductModal] = useState(false);
   const [activeProductRowIdx, setActiveProductRowIdx] = useState<number | null>(null);
@@ -271,7 +283,7 @@ export default function PurchasesPage() {
   const openCreateOrder = () => {
     setEditingId(null);
     setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CREDIT", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
-    setItemRows([{ productId: "", quantity: "", unitPrice: "", warehouseId: "" }]);
+    setItemRows([blankItemRow()]);
     setPriceHistory({});
     setPriceHistoryLoading({});
     setShowForm(true);
@@ -357,9 +369,9 @@ export default function PurchasesPage() {
 
   const addRow = () => {
     pendingRowFocus.current = itemRows.length;
-    setItemRows([...itemRows, { productId: "", quantity: "", unitPrice: "", warehouseId: "" }]);
+    setItemRows((rows) => appendRow(rows, blankItemRow()));
   };
-  const removeRow = (index: number) => { if (itemRows.length > 1) setItemRows(itemRows.filter((_, i) => i !== index)); };
+  const removeRow = (index: number) => setItemRows((rows) => (rows.length > 1 ? removeRowAt(rows, index) : rows));
 
   // Bring the freshly added line into view and put the cursor on its product
   // picker — with a long invoice the new empty row was easy to miss.
@@ -395,8 +407,9 @@ export default function PurchasesPage() {
   const mainWarehouseId = warehouses.find((w) => w.isMain)?.id ?? warehouses[0]?.id ?? "";
 
   const updateRow = (index: number, field: keyof ItemRow, value: string) => {
-    const updated = [...itemRows];
-    const row = { ...updated[index], [field]: value };
+    const current = itemRows[index];
+    if (!current) return;
+    const row: ItemRow = { ...current, [field]: value };
     // Picking a product resets the price to that product's card price; the
     // price history below then upgrades it to what was actually paid last time.
     if (field === "productId") {
@@ -409,8 +422,7 @@ export default function PurchasesPage() {
             ? String(product.purchasePrice)
             : "";
     }
-    updated[index] = row;
-    setItemRows(updated);
+    setItemRows((rows) => rows.map((line, lineIndex) => (lineIndex === index ? row : line)));
     if (field === "productId" && value) loadPriceHistory([value], form.companyId, true);
   };
 
@@ -557,7 +569,7 @@ export default function PurchasesPage() {
   const resetOrderForm = () => {
     submitIdempotencyRef.current = null;
     setForm({ companyId: "", supplierId: "", invoiceNumber: "", notes: "", status: "DRAFT", orderDate: formatEgyptDateISO(new Date()), paymentMethod: "CREDIT", paidAmount: "", discountType: "AMOUNT", discountValue: "", shippingCost: "", shippingTreasuryId: "", paymentTreasuryId: "" });
-    setItemRows([{ productId: "", quantity: "", unitPrice: "", warehouseId: "" }]);
+    setItemRows([blankItemRow()]);
     setEditingId(null);
     setShowForm(false);
     setPriceHistory({});
@@ -692,8 +704,8 @@ export default function PurchasesPage() {
     });
     setItemRows(
       order.items.length > 0
-        ? order.items.map((it) => ({ productId: it.productId, quantity: String(it.quantity), unitPrice: String(it.unitPrice), warehouseId: (it as { warehouseId?: string | null }).warehouseId ?? "" }))
-        : [{ productId: "", quantity: "", unitPrice: "", warehouseId: "" }]
+        ? order.items.map((it) => ({ rowId: nextRowId(), productId: it.productId, quantity: String(it.quantity), unitPrice: String(it.unitPrice), warehouseId: (it as { warehouseId?: string | null }).warehouseId ?? "" }))
+        : [blankItemRow()]
     );
     setShowForm(true);
     loadPriceHistory(
@@ -703,9 +715,7 @@ export default function PurchasesPage() {
   };
 
   const updateInterRow = (index: number, field: keyof InterRow, value: string) => {
-    const updated = [...interRows];
-    updated[index] = { ...updated[index], [field]: value };
-    setInterRows(updated);
+    setInterRows((rows) => rows.map((row, rowIndex) => (rowIndex === index ? { ...row, [field]: value } : row)));
   };
 
   const openEditIc = (ic: InterCompanyInvoice) => {
@@ -734,6 +744,7 @@ export default function PurchasesPage() {
             const product = products.find((p) => p.id === it.productId);
             const internalPrice = product ? getProductTierPrice(product, tier) : 0;
             return {
+              rowId: nextRowId(),
               productId: it.productId,
               quantity: String(it.quantity),
               internalPrice: String(internalPrice),
@@ -741,7 +752,7 @@ export default function PurchasesPage() {
               costPrice: String(product?.purchasePrice || ""),
             };
           })
-        : [{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]
+        : [blankInterRow()]
     );
     setShowIcForm(true);
   };
@@ -939,7 +950,7 @@ export default function PurchasesPage() {
                 const price = parseFloat(row.unitPrice);
                 const lineTotal = Number.isFinite(qty) && Number.isFinite(price) && qty > 0 && price >= 0 ? qty * price : 0;
                 return (
-                  <div key={idx} data-purchase-item-row={idx} className="rounded-lg border border-gray-200 bg-white p-4">
+                  <div key={row.rowId} data-purchase-item-row={idx} className="rounded-lg border border-gray-200 bg-white p-4">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_140px_110px_140px_140px_auto]">
                       <div>
                         <SelectWithAdd
@@ -981,17 +992,21 @@ export default function PurchasesPage() {
                           notifyEntities={["products", "inventory"]}
                           onQuickAddSuccess={(item) => {
                             setProducts((prev) => (prev.some((p) => p.id === item.id) ? prev : [...prev, item]));
-                            const updated = [...itemRows];
                             const purchasePriceNum = item.purchasePrice != null ? Number(item.purchasePrice) : null;
-                            updated[idx] = {
-                              ...updated[idx],
-                              productId: item.id,
-                              unitPrice:
-                                purchasePriceNum != null && !Number.isNaN(purchasePriceNum) && purchasePriceNum > 0
-                                  ? String(purchasePriceNum)
-                                  : updated[idx].unitPrice,
-                            };
-                            setItemRows(updated);
+                            setItemRows((rows) =>
+                              rows.map((line, lineIndex) =>
+                                lineIndex === idx
+                                  ? {
+                                      ...line,
+                                      productId: item.id,
+                                      unitPrice:
+                                        purchasePriceNum != null && !Number.isNaN(purchasePriceNum) && purchasePriceNum > 0
+                                          ? String(purchasePriceNum)
+                                          : line.unitPrice,
+                                    }
+                                  : line,
+                              ),
+                            );
                             if (item.id) loadPriceHistory([item.id], form.companyId);
                             toastSuccess(t("ui.theProductWasAddedAnd"));
                           }}
@@ -1841,11 +1856,11 @@ export default function PurchasesPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-medium text-slate-700">{t("purchases.items")}</h3>
-                <button type="button" onClick={() => setInterRows([...interRows, { productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }])} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800"><Plus size={16} />{t("purchases.addRow")}</button>
+                <button type="button" onClick={() => setInterRows((rows) => appendRow(rows, blankInterRow()))} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800"><Plus size={16} />{t("purchases.addRow")}</button>
               </div>
               <div className="space-y-3">
                 {interRows.map((row, idx) => (
-                  <div key={idx} className="rounded-lg border border-gray-200 bg-white p-4">
+                  <div key={row.rowId} className="rounded-lg border border-gray-200 bg-white p-4">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_100px_140px_140px_140px_auto]">
                       <div>
                         <SelectWithAdd
@@ -1916,7 +1931,7 @@ export default function PurchasesPage() {
                         <input type="number" placeholder={t("purchases.costPrice")} value={row.costPrice} onChange={(e) => updateInterRow(idx, "costPrice", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                       </div>
                       {interRows.length > 1 && (
-                        <button type="button" onClick={() => setInterRows(interRows.filter((_, i) => i !== idx))} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"><Trash2 size={16} /></button>
+                        <button type="button" onClick={() => setInterRows((rows) => removeRowAt(rows, idx))} className="mt-7 inline-flex h-11 w-11 items-center justify-center self-start rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100"><Trash2 size={16} /></button>
                       )}
                     </div>
                   </div>
@@ -1948,32 +1963,40 @@ export default function PurchasesPage() {
           setProducts((prev) => (prev.some((p) => p.id === newProduct.id) ? prev : [...prev, newProduct]));
           if (activeProductRowIdx !== null) {
             if (isIntercompanyProductAdd) {
-              const updated = [...interRows];
-              if (updated[activeProductRowIdx]) {
+              if (interRows[activeProductRowIdx]) {
                 const purchasePriceNum = newProduct.purchasePrice != null ? Number(newProduct.purchasePrice) : null;
-                updated[activeProductRowIdx] = {
-                  ...updated[activeProductRowIdx],
-                  productId: newProduct.id,
-                  costPrice:
-                    purchasePriceNum != null && !Number.isNaN(purchasePriceNum) && purchasePriceNum > 0
-                      ? String(purchasePriceNum)
-                      : updated[activeProductRowIdx].costPrice,
-                };
-                setInterRows(updated);
+                setInterRows((rows) =>
+                  rows.map((line, lineIndex) =>
+                    lineIndex === activeProductRowIdx
+                      ? {
+                          ...line,
+                          productId: newProduct.id,
+                          costPrice:
+                            purchasePriceNum != null && !Number.isNaN(purchasePriceNum) && purchasePriceNum > 0
+                              ? String(purchasePriceNum)
+                              : line.costPrice,
+                        }
+                      : line,
+                  ),
+                );
               }
             } else {
-              const updated = [...itemRows];
-              if (updated[activeProductRowIdx]) {
+              if (itemRows[activeProductRowIdx]) {
                 const purchasePriceNum = newProduct.purchasePrice != null ? Number(newProduct.purchasePrice) : null;
-                updated[activeProductRowIdx] = {
-                  ...updated[activeProductRowIdx],
-                  productId: newProduct.id,
-                  unitPrice:
-                    purchasePriceNum != null && !Number.isNaN(purchasePriceNum) && purchasePriceNum > 0
-                      ? String(purchasePriceNum)
-                      : updated[activeProductRowIdx].unitPrice,
-                };
-                setItemRows(updated);
+                setItemRows((rows) =>
+                  rows.map((line, lineIndex) =>
+                    lineIndex === activeProductRowIdx
+                      ? {
+                          ...line,
+                          productId: newProduct.id,
+                          unitPrice:
+                            purchasePriceNum != null && !Number.isNaN(purchasePriceNum) && purchasePriceNum > 0
+                              ? String(purchasePriceNum)
+                              : line.unitPrice,
+                        }
+                      : line,
+                  ),
+                );
                 if (newProduct.id) {
                   loadPriceHistory([newProduct.id], form.companyId);
                 }

@@ -7,9 +7,13 @@ import { SectionIcon } from "@/components/design/PageSurface";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
 interface AccountOption { id: string; code: string; name: string; isActive: boolean }
-interface Row { accountId: string; debit: string; credit: string }
+interface Row { rowId: string; accountId: string; debit: string; credit: string }
 
-const emptyRow = (): Row => ({ accountId: "", debit: "", credit: "" });
+let rowCounter = 0;
+const emptyRow = (): Row => {
+  rowCounter += 1;
+  return { rowId: `entry-line-${rowCounter}`, accountId: "", debit: "", credit: "" };
+};
 
 /**
  * A manual adjustment entry.
@@ -160,7 +164,7 @@ export default function ManualEntryPage() {
           </thead>
           <tbody>
             {rows.map((row, index) => (
-              <tr key={index} className="border-t">
+              <tr key={row.rowId} className="border-t">
                 <td className="p-2">
                   <select
                     className="w-full rounded-lg border p-2"

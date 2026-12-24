@@ -3,7 +3,9 @@
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
 import {
   appendItemRow,
+  appendRow,
   itemRowsSubtotal,
+  removeRowAt,
   makeSalesItemRow,
   nextRowId,
   removeItemRow,
@@ -108,6 +110,7 @@ interface TradeInOrderItem {
 }
 /** One item the customer hands over in a replacement invoice. */
 interface TradeInRow {
+  rowId: string;
   productId: string;
   name: string;
   brand: string;
@@ -139,6 +142,7 @@ const makeBlankInterForm = () => ({
 });
 
 const makeBlankTradeInRow = (): TradeInRow => ({
+  rowId: nextRowId(),
   productId: "",
   name: "",
   brand: "",
@@ -150,6 +154,7 @@ const makeBlankTradeInRow = (): TradeInRow => ({
 });
 
 interface InterItemRow {
+  rowId: string;
   productId: string;
   quantity: string;
   internalPrice: string;
@@ -326,7 +331,7 @@ export default function SalesPage() {
   const [showInterForm, setShowInterForm] = useState(false);
   const [interForm, setInterForm] = useState(makeBlankInterForm);
   const [treasuries, setTreasuries] = useState<Treasury[]>([]);
-  const [interRows, setInterRows] = useState<InterItemRow[]>([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]);
+  const [interRows, setInterRows] = useState<InterItemRow[]>([{ rowId: nextRowId(), productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]);
   const [showProductModal, setShowProductModal] = useState(false);
   const [activeProductRowIdx, setActiveProductRowIdx] = useState<number | null>(null);
   const itemRowsRef = useRef<HTMLDivElement | null>(null);
@@ -911,6 +916,7 @@ export default function SalesPage() {
               const internalPrice = product ? getProductTierPrice(product, tier) : 0;
               const costPrice = product?.purchasePrice || 0;
               return {
+                rowId: nextRowId(),
                 productId: item.productId,
                 quantity: String(item.quantity),
                 internalPrice: String(internalPrice),
@@ -918,7 +924,7 @@ export default function SalesPage() {
                 costPrice: String(costPrice || ""),
               };
             })
-          : [{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]
+          : [{ rowId: nextRowId(), productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]
       );
       setShowInterForm(true);
       return;
@@ -967,6 +973,7 @@ export default function SalesPage() {
     );
     if (hasTradeIn) {
       const restored: TradeInRow[] = (order.tradeInItems || []).map((line) => ({
+        rowId: nextRowId(),
         productId: line.product?.id || "",
         name: line.product?.name || "",
         brand: line.product?.brand || "",
@@ -982,6 +989,7 @@ export default function SalesPage() {
         for (const item of order.items.filter((it) => it.tradeInProduct)) {
           const tip = item.tradeInProduct!;
           restored.push({
+            rowId: nextRowId(),
             productId: tip.id || "",
             name: tip.name || "",
             brand: tip.brand || "",
@@ -1401,7 +1409,7 @@ export default function SalesPage() {
       return;
     }
     setInterForm(makeBlankInterForm());
-    setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]);
+    setInterRows([{ rowId: nextRowId(), productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]);
     setEditingId(null);
     setSavingInter(false);
     setShowInterForm(false);
@@ -1436,7 +1444,7 @@ export default function SalesPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => { void refresh(); setFormMode("regular"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700"><Plus size={16} />{t("sales.addOrder")}</button>
           <button onClick={() => { void refresh(); setFormMode("tradeIn"); setShowForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-600"><RotateCcw size={16} />{t("ui.addATradeInInvoice")}</button>
-          <button onClick={() => { setEditingId(null); setFormMode("regular"); setInterForm(makeBlankInterForm()); setInterRows([{ productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]); setShowInterForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
+          <button onClick={() => { setEditingId(null); setFormMode("regular"); setInterForm(makeBlankInterForm()); setInterRows([{ rowId: nextRowId(), productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }]); setShowInterForm(true); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><ArrowLeftRight size={16} />{t("sales.interCompanySale")}</button>
           <IntentLink href="/sales/categories" className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"><Tags size={16} />{t("sales.salesCategories")}</IntentLink>
         </div>
       </div>
@@ -1484,13 +1492,13 @@ export default function SalesPage() {
                 {tradeInRows.map((row, index) => {
                   const lineTotal = (parseFloat(row.quantity) || 0) * (parseFloat(row.value) || 0);
                   return (
-                    <div key={index} data-trade-in-row={index} className="rounded-lg border border-amber-200 bg-white p-3">
+                    <div key={row.rowId} data-trade-in-row={index} className="rounded-lg border border-amber-200 bg-white p-3">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-amber-800">{t("ui.tradeInItemP1", { p1: index + 1 })}</span>
                         <div className="flex items-center gap-3">
                           <span className="text-xs font-semibold text-slate-700">{t("ui.totalP1Egp", { p1: formatNumberAr(lineTotal) })}</span>
                           {tradeInRows.length > 1 && (
-                            <button type="button" onClick={() => setTradeInRows(tradeInRows.filter((_, i) => i !== index))} className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100" aria-label={t("ui.deleteTheTradeInItem")}>×</button>
+                            <button type="button" onClick={() => setTradeInRows((rows) => removeRowAt(rows, index))} className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:bg-red-100" aria-label={t("ui.deleteTheTradeInItem")}>×</button>
                           )}
                         </div>
                       </div>
@@ -2137,7 +2145,7 @@ export default function SalesPage() {
           <div className="rounded-lg border border-gray-200 bg-slate-50 p-4">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-700">{t("sales.items")}</h3>
-              <button type="button" onClick={() => setInterRows([...interRows, { productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }])} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800"><Plus size={16} />{t("purchases.addRow")}</button>
+              <button type="button" onClick={() => setInterRows((rows) => appendRow(rows, { rowId: nextRowId(), productId: "", quantity: "", internalPrice: "", customerPrice: "", costPrice: "" }))} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-800"><Plus size={16} />{t("purchases.addRow")}</button>
             </div>
             <div className="space-y-3">
               {interRows.map((row, index) => {
@@ -2148,7 +2156,7 @@ export default function SalesPage() {
                 const tierPrice = selectedProduct && interForm.toCompanyId ? getProductTierPrice(selectedProduct, targetTier) : null;
                 const hasMissingTierPrice = tierPrice !== null && tierPrice <= 0;
                 return (
-                  <div key={index} className="grid gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:grid-cols-[1.2fr_90px_130px_130px_110px_auto]">
+                  <div key={row.rowId} className="grid gap-2 rounded-lg border border-gray-200 bg-white p-3 sm:grid-cols-[1.2fr_90px_130px_130px_110px_auto]">
                     <div>
                       <SelectWithAdd
                         label={t("sales.product")}
@@ -2232,7 +2240,7 @@ export default function SalesPage() {
                       <label className="mb-1 block text-[11px] font-medium text-gray-500">{t("sales.costPrice")}</label>
                       <input type="number" min="0" step="0.01" value={row.costPrice} onChange={(e) => updateInterRow(index, { costPrice: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
-                    {interRows.length > 1 && <button type="button" onClick={() => setInterRows(interRows.filter((_, i) => i !== index))} className="rounded-lg border border-red-200 bg-red-50 px-2 text-red-600 transition hover:bg-red-100">×</button>}
+                    {interRows.length > 1 && <button type="button" onClick={() => setInterRows((rows) => removeRowAt(rows, index))} className="rounded-lg border border-red-200 bg-red-50 px-2 text-red-600 transition hover:bg-red-100">×</button>}
                   </div>
                 );
               })}
