@@ -46,7 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var l=localStorage.getItem('locale');if(l==='en'){document.documentElement.dir='ltr';document.documentElement.lang='en'}else if(l==='ar'){document.documentElement.dir='rtl';document.documentElement.lang='ar'}}catch(e){}})()`,
+            __html: `(function(){try{var l=localStorage.getItem('locale');if(l==='en'){document.documentElement.dir='ltr';document.documentElement.lang='en'}else if(l==='ar'){document.documentElement.dir='rtl';document.documentElement.lang='ar'}}catch(e){/* storage can be blocked; the server-rendered direction stands */}})()`,
           }}
         />
       </head>

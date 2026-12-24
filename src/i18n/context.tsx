@@ -37,7 +37,10 @@ function readLocaleFromStorage(): Locale {
   try {
     const stored = localStorage.getItem("locale");
     if (stored === "ar" || stored === "en") return stored;
-  } catch {}
+  } catch {
+    // Storage can be blocked (private mode, a locked-down browser). The
+    // language then falls back to Arabic, which is the default anyway.
+  }
   return "ar";
 }
 
@@ -75,7 +78,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLocale = useCallback((newLocale: Locale) => {
     try {
       localStorage.setItem("locale", newLocale);
-    } catch {}
+    } catch {
+      // The cookie below still carries the choice to the server; only the
+      // browser copy is lost, so the screen keeps working.
+    }
     document.documentElement.dir = newLocale === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = newLocale;
     writeLocaleCookie(newLocale);

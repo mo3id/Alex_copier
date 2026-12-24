@@ -4440,7 +4440,8 @@
     "cogsFromPurchasesNote": "This company has no inventory accounts yet, so the cost is taken from total purchases. Review the chart of accounts to cost what was actually sold.",
     "netProfitHint": "Net revenue − cost of goods sold − expenses + collections − payroll",
     "transfersFromMainTreasury": "Transfers from the main treasury",
-    "transfersToMainTreasury": "Transfers to the main treasury"
+    "transfersToMainTreasury": "Transfers to the main treasury",
+    "theServerDidNotAnswerInTime": "The server did not answer within 30 seconds. Check the connection and retry — the delete is not confirmed."
   },
   "guides": {
     "contentsNav": "Guides contents",

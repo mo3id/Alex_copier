@@ -1,4 +1,4 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, deleteFailureResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
@@ -156,8 +156,7 @@ async function DELETE__raw(
         { status: 409 },
       );
     }
-    console.error("[users] DELETE failed:", error);
-    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
+    return deleteFailureResponse(error);
   }
 }
 

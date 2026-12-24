@@ -130,6 +130,100 @@ export function unknownFieldBody(field: string, requestId = createRequestId()): 
   };
 }
 
+/**
+ * The record type a foreign-key refusal is really about, in Arabic.
+ *
+ * Prisma names the constraint (`SalesOrder_customerId_fkey`) but never in words
+ * a person reads. A delete that is refused because an invoice still points at
+ * the customer has to say "أوامر بيع", not "بيانات أخرى" — otherwise the person
+ * is left guessing what to remove first.
+ */
+const FK_RELATION_LABELS: Record<string, string> = {
+  SalesOrder: "أوامر بيع",
+  SalesOrderItem: "بنود أوامر البيع",
+  PurchaseOrder: "أوامر شراء",
+  PurchaseOrderItem: "بنود أوامر الشراء",
+  ServiceRequest: "طلبات صيانة",
+  Contract: "عقود",
+  Machine: "ماكينات",
+  MachineReading: "قراءات ماكينات",
+  MachineReplacement: "استبدال ماكينات",
+  TreasuryTransaction: "سندات خزينة",
+  Settlement: "تسويات",
+  CustomerLedger: "حركات حساب العميل",
+  CustomerPayment: "دفعات عملاء",
+  CustomerLocation: "عناوين العملاء",
+  CustomerStatementToken: "لينكات كشوف العملاء",
+  SupplierPayment: "دفعات موردين",
+  WarehouseInventory: "أرصدة المخزون",
+  StockMovement: "حركات المخزون",
+  ReturnTransaction: "مرتجعات",
+  JournalEntry: "قيود اليومية",
+  JournalEntryItem: "سطور قيود اليومية",
+  OpeningBalanceLine: "سطور الرصيد الافتتاحي",
+  Product: "أصناف",
+  Employee: "موظفين",
+  User: "مستخدمين",
+  Expense: "مصروفات",
+  Advance: "سلف",
+  Loan: "قروض",
+  Attendance: "حضور",
+  Leave: "إجازات",
+  Bonus: "مكافآت",
+  Penalty: "جزاءات",
+  PayrollRun: "مسير رواتب",
+  InvestorDistribution: "توزيعات مستثمرين",
+  InvestorProfit: "أرباح مستثمرين",
+  JobTitle: "مسميات وظيفية",
+  Department: "إدارات",
+  WorkshopMovement: "حركات الورشة",
+  WorkshopDaily: "يوميات الورشة",
+  TestRecord: "اختبارات",
+  AccountingRoleMap: "أدوار محاسبية مربوطة",
+  Account: "حسابات",
+};
+
+/** The record type behind a foreign-key failure, when Prisma names it. */
+export function foreignKeyRelation(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null;
+  const meta = (error as { meta?: unknown }).meta;
+  const fieldName =
+    meta && typeof meta === "object" ? (meta as { field_name?: unknown; constraint?: unknown }).field_name : null;
+  if (typeof fieldName !== "string" || !fieldName) return null;
+  // `SalesOrder_customerId_fkey` -> `SalesOrder`
+  const model = fieldName.split("_")[0];
+  if (!model) return null;
+  return FK_RELATION_LABELS[model] ?? null;
+}
+
+/**
+ * The answer a failed delete owes the screen.
+ *
+ * A delete that cannot go through must say why in Arabic and name the record
+ * type holding it: a constraint the user cannot see is a delete button that
+ * does nothing. Anything the catalogue understands (a foreign key, a missing
+ * row, a timeout) is answered from it; only an unknown fault falls back to the
+ * generic line, and even that one says the record is still there.
+ */
+export function deleteFailureResponse(error: unknown): NextResponse {
+  const body = normalizeError(error);
+  if (body.code !== "INTERNAL_ERROR" && body.code !== "UNEXPECTED" && body.code !== "VALIDATION_FAILED") {
+    return NextResponse.json(body, { status: body.status });
+  }
+  const fallback = {
+    error: "تعذر الحذف. السجل ما زال موجوداً.",
+    code: "DELETE_FAILED",
+    status: 500,
+    requestId: body.requestId,
+    messageAr: "تعذر الحذف. السجل ما زال موجوداً.",
+    messageEn: "The delete did not go through. The record is still there.",
+    hintAr: "أعد المحاولة. لو تكرر، ابعت رقم المتابعة من نافذة تفاصيل الخطأ.",
+    hintEn: "Retry. If it repeats, send the reference number from the error dialog.",
+  };
+  console.error(`[api-error] ${body.requestId} DELETE_FAILED`, error);
+  return NextResponse.json(fallback, { status: 500 });
+}
+
 /** Convert any thrown value into a safe, detailed, bilingual envelope. */
 export function normalizeError(error: unknown): ApiErrorBody {
   const field = unknownFieldName(error);
@@ -139,12 +233,16 @@ export function normalizeError(error: unknown): ApiErrorBody {
   // Never echo the raw thrown message: Prisma/driver text is English, can carry
   // SQL or file paths, and would break the Arabic-first promise. The catalogue
   // already has a detailed bilingual message for every code we understand.
+  const relation = rawCode === "P2003" ? foreignKeyRelation(error) : null;
+  const ar = relation
+    ? `مش ممكن تتم العملية لأن السجل مرتبط بـ${relation}. شيل الارتباط الأول (أو أرشفه) وبعدين أعد المحاولة.`
+    : definition.ar;
   return {
-    error: definition.ar,
+    error: ar,
     code: rawCode,
     status: definition.status,
     requestId: createRequestId(),
-    messageAr: definition.ar,
+    messageAr: ar,
     messageEn: definition.en,
     ...(definition.hintAr ? { hintAr: definition.hintAr } : {}),
     ...(definition.hintEn ? { hintEn: definition.hintEn } : {}),

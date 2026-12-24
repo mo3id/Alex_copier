@@ -1,6 +1,6 @@
 import { parseMinStock } from "@/lib/stock-level";
 import { formatNumberAr } from "@/lib/format-number";
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, deleteFailureResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction, claimAudit, recordAudit } from "@/lib/audit";
@@ -362,8 +362,7 @@ async function DELETE__raw(
     });
     return NextResponse.json({ message: "تم حذف المنتج", archived: false });
   } catch (error) {
-    console.error("[products] DELETE failed:", error);
-    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
+    return deleteFailureResponse(error);
   }
 }
 

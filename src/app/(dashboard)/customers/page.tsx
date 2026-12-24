@@ -523,22 +523,56 @@ export default function CustomersPage() {
       title: `${t("common.delete")}: ${customer?.name || id}`,
       message: `${t("common.deleteConfirm")}${detail}`,
     }))) return;
-    const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      toastError(apiErrorMessage(data, t));
-      return;
+
+    const send = async (confirmBalance: boolean) => {
+      // A delete that hangs is a button that does nothing, so the request gives
+      // up and says so instead of spinning in silence.
+      const res = await fetch(`/api/customers/${id}${confirmBalance ? "?confirmBalance=1" : ""}`, {
+        method: "DELETE",
+        signal: AbortSignal.timeout(30_000),
+      });
+      const body = await res.json().catch(() => null);
+      return { res, body };
+    };
+
+    try {
+      let { res, body } = await send(false);
+      // The server asks a second time when the card still carries money: the
+      // balance goes off the statement with the customer, so the question is
+      // asked with the number in it. Without this the delete could never go
+      // through from the screen — it was refused and the refusal was the only
+      // thing that happened.
+      if (!res.ok && body?.needsConfirmation) {
+        const confirmed = await confirmAction({
+          title: `${t("common.delete")}: ${customer?.name || id}`,
+          message: apiErrorMessage(body, t),
+          confirmLabel: t("common.delete"),
+          dismissOnBackdrop: false,
+        });
+        if (!confirmed) return;
+        ({ res, body } = await send(true));
+      }
+      if (!res.ok) {
+        toastError(apiErrorMessage(body, t));
+        return;
+      }
+      setSelected(null);
+      refresh();
+      notifyDataChanged(["customers", "sales"]);
+      // Archived rather than deleted when live records remain: show the server's
+      // reason so nobody believes the history disappeared.
+      toastSuccess(
+        body?.archived && body?.message
+          ? body.message
+          : successMessage({ action: "deleted", entity: "عميل", reference: customer?.name ?? null, locale }),
+      );
+    } catch (error) {
+      toastError(
+        error instanceof Error && error.name === "TimeoutError"
+          ? t("ui.theServerDidNotAnswerInTime") 
+          : t("common.error"),
+      );
     }
-    setSelected(null);
-    refresh();
-    notifyDataChanged(["customers", "sales"]);
-    // Archived rather than deleted when live records remain: show the server's
-    // reason so nobody believes the history disappeared.
-    toastSuccess(
-      data?.archived && data?.message
-        ? data.message
-        : successMessage({ action: "deleted", entity: "عميل", reference: customer?.name ?? null, locale }),
-    );
   };
 
   const setField = (field: string, value: string) => {

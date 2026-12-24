@@ -1064,7 +1064,7 @@ export default function TreasuryPage() {
     setEditReason("");
     setEditError("");
     setEditAudits([]);
-    try { const r = await fetch("/api/treasury/transactions/" + tx.id); if (r.ok) { const d = await r.json(); setEditAudits(Array.isArray(d.audits) ? d.audits : []); } } catch { }
+    try { const r = await fetch("/api/treasury/transactions/" + tx.id); if (r.ok) { const d = await r.json(); setEditAudits(Array.isArray(d.audits) ? d.audits : []); } } catch { /* the audit list is context for the edit dialog, not something the save depends on */ }
   };
 
   const handleEditTx = async () => {

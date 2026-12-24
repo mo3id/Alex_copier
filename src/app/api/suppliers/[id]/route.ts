@@ -1,4 +1,4 @@
-import { withApiErrors, authFailure, unknownFieldBody, unknownFieldName } from "@/lib/api-errors";
+import { withApiErrors, authFailure, unknownFieldBody, unknownFieldName, deleteFailureResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { archivedBecauseUsedMessage, supplierUsage } from "@/lib/record-usage";
@@ -285,8 +285,7 @@ async function DELETE__raw(
     await prisma.supplier.delete({ where: { id } });
     return NextResponse.json({ message: "تم حذف المورد", archived: false });
   } catch (error) {
-    console.error("Failed to delete supplier:", error);
-    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
+    return deleteFailureResponse(error);
   }
 }
 

@@ -1,4 +1,4 @@
-import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { withApiErrors, authFailure, deleteFailureResponse } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -258,8 +258,7 @@ async function DELETE__raw(
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("DELETE /api/hr/employees/[id] error:", error);
-    return NextResponse.json({ error: "تعذر الحذف. السجل ما زال موجوداً.", code: "DELETE_FAILED" }, { status: 500 });
+    return deleteFailureResponse(error);
   }
 }
 
