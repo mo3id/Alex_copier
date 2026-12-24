@@ -29,7 +29,7 @@ import { treasuryMoneyFormatter as moneyFormatter } from "@/components/reports/f
 import InvestorMonthNotice from "@/components/treasury/InvestorMonthNotice";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
-import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
+import VoucherDeleteDialog from "@/components/treasury/VoucherDeleteDialog";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import {
@@ -293,8 +293,9 @@ export default function TreasuryPage() {
   const [reverseReason, setReverseReason] = useState("");
   const [reverseError, setReverseError] = useState("");
   const [deleteTx, setDeleteTx] = useState<TreasuryTxItem | null>(null);
-  const [deleteReason, setDeleteReason] = useState("");
-  const [deleteError, setDeleteError] = useState("");
+  // A refused voucher delete leaves a banner that stays after the dialog closes:
+  // the answer has to outlive the click, or it reads as a click that did nothing.
+  const [voucherDeleteBlocked, setVoucherDeleteBlocked] = useState<{ name: string; message: string } | null>(null);
 
   // Reference lists for modals
   const [customers, setCustomers] = useState<SimpleOption[]>([]);
@@ -1141,8 +1142,6 @@ export default function TreasuryPage() {
 
   const handleDeleteTx = async (tx: TreasuryTxItem) => {
     setDeleteTx(tx);
-    setDeleteReason("");
-    setDeleteError("");
     // A reversal whose original is already gone is deleted on its own and does
     // move the balance, so the dialog must not promise a zero-effect pair
     // delete. Ask the server before promising anything.
@@ -1158,40 +1157,6 @@ export default function TreasuryPage() {
       }
     } catch {
       // Keep the generic wording if the detail cannot be read.
-    }
-  };
-
-  const submitDeleteTx = async (reasonFromDialog?: string) => {
-    if (!deleteTx) return;
-    const reason = (reasonFromDialog ?? deleteReason).trim();
-    if (reason.length < 3) {
-      setDeleteError(t("ui.theDeletionReasonIsRequired"));
-      return;
-    }
-    setDeleteError("");
-    try {
-      const res = await fetch(`/api/treasury/transactions/${deleteTx.id}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        const message = data?.error || t("ui.couldNotDeleteTheVoucher");
-        const hint = typeof data?.hintAr === "string" ? data.hintAr : "";
-        const reference = typeof data?.requestId === "string" ? t("ui.followUpNumberP1", { p1: data.requestId }) : "";
-        setDeleteError([message, hint, reference].filter(Boolean).join(" "));
-        return;
-      }
-      setDeleteTx(null);
-      // One refresh path: fetchData loads the treasuries and the ledger together
-      // and drops a response that a newer request has already overtaken. The
-      // second fetch that used to run here raced it and could land last with an
-      // empty list, blanking the cards until a manual refresh.
-      await fetchData();
-      toastSuccess(t("ui.theVoucherWasDeleted"));
-    } catch {
-      setDeleteError(t("ui.theConnectionDroppedWhileDeleting"));
     }
   };
 
@@ -1389,6 +1354,22 @@ export default function TreasuryPage() {
           <button
             type="button"
             onClick={() => setDeleteBlocked(null)}
+            className="mt-2 rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+          >
+            {t("ui.got")}
+          </button>
+        </div>
+      )}
+
+      {voucherDeleteBlocked && (
+        <div role="alert" className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">
+          <p className="font-semibold">
+            السند {voucherDeleteBlocked.name ? `«${voucherDeleteBlocked.name}»` : ""} مااتحذفش
+          </p>
+          <p className="mt-1 whitespace-pre-line">{voucherDeleteBlocked.message}</p>
+          <button
+            type="button"
+            onClick={() => setVoucherDeleteBlocked(null)}
             className="mt-2 rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
           >
             {t("ui.got")}
@@ -2877,24 +2858,21 @@ export default function TreasuryPage() {
         </div>
       )}
 
-      <GuardedDeleteDialog
-        open={Boolean(deleteTx)}
-        title={t("ui.deleteVoucherP1", { p1: deleteTx?.voucherNumber ?? "" })}
-        consequences={[
-          deleteTx?.reversalOriginalDeleted
-            ? t("ui.theOriginalVoucherOfThis")
-            : (deleteTx?.isReversed || deleteTx?.reversedTransactionId)
-            ? t("ui.thisVoucherIsPartOf")
-            : deleteTx?.voucherType === "TRANSFER"
-              ? t("ui.thisIsATransferVoucher")
-              : t("ui.theFinancialEffectWillBe"),
-        ]}
-        confirmLabel={t("ui.confirmTheDeletion")}
-        busyLabel={t("ui.deleting")}
-        placeholder={t("ui.writeTheReasonForDeleting")}
-        error={deleteError || null}
-        onCancel={() => setDeleteTx(null)}
-        onConfirm={(reason) => void submitDeleteTx(reason)}
+      <VoucherDeleteDialog
+        voucher={deleteTx}
+        onClose={() => setDeleteTx(null)}
+        onRefused={(message, voucher) => {
+          setVoucherDeleteBlocked({ name: voucher.voucherNumber || "", message });
+          toastError(message);
+        }}
+        onDeleted={async () => {
+          setVoucherDeleteBlocked(null);
+          setDeleteTx(null);
+          // One refresh path: fetchData loads the treasuries and the ledger
+          // together and drops a response that a newer request has overtaken.
+          await fetchData();
+          toastSuccess(t("ui.theVoucherWasDeleted"));
+        }}
       />
 
     </div>
