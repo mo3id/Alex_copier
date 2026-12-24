@@ -4535,7 +4535,10 @@
     "ui.theBalanceOfP1IsPutBack": "رصيد {p1} هيرجع زي ما كان",
     "ui.itIsStillWaitingForApprovalSoNothingMoved": "المرتجع لسه بانتظار الاعتماد: مفيش مخزون ولا خزينة اتحركوا، فمفيش حاجة هتترجع",
     "ui.theSaleInvoiceIsDeleted": "فاتورة البيع هتتحذف نهائيًا",
-    "ui.nothingWasCollectedSoNoCashIsReversed": "مفيش تحصيل على الفاتورة، فمفيش فلوس هتخرج من الخزينة"
+    "ui.nothingWasCollectedSoNoCashIsReversed": "مفيش تحصيل على الفاتورة، فمفيش فلوس هتخرج من الخزينة",
+    "ui.thePurchaseInvoiceIsDeleted": "فاتورة الشراء هتتحذف نهائيًا",
+    "ui.theSupplierPaymentItPaidIsReversed": "دفعة المورد اللي اتحركت مع الفاتورة هترجع زي ما كانت",
+    "ui.theShippingCostItPaidIsReversed": "مصاريف الشحن اللي اتحركت هترجع زي ما كانت"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

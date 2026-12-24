@@ -4535,7 +4535,10 @@
     "ui.theBalanceOfP1IsPutBack": "The balance of {p1} is put back",
     "ui.itIsStillWaitingForApprovalSoNothingMoved": "It is still waiting for approval: no stock or cash moved, so nothing is reversed",
     "ui.theSaleInvoiceIsDeleted": "The sale invoice is deleted permanently",
-    "ui.nothingWasCollectedSoNoCashIsReversed": "Nothing was collected on it, so no cash leaves the treasury"
+    "ui.nothingWasCollectedSoNoCashIsReversed": "Nothing was collected on it, so no cash leaves the treasury",
+    "ui.thePurchaseInvoiceIsDeleted": "The purchase invoice is deleted permanently",
+    "ui.theSupplierPaymentItPaidIsReversed": "The supplier payment it moved is reversed",
+    "ui.theShippingCostItPaidIsReversed": "The shipping cost it paid is reversed"
   },
   "guides": {
     "contentsNav": "Guides contents",

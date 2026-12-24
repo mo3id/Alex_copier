@@ -20,6 +20,7 @@ import { Eye, PackageCheck, Pencil, Plus, Printer, Save, ShoppingCart, Trash2, T
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import ProductFormModal from "@/components/ProductFormModal";
 import StatsCards from "@/components/StatsCards";
 import SelectWithAdd from "@/components/SelectWithAdd";
@@ -849,31 +850,43 @@ export default function PurchasesPage() {
   };
 
 
-  const handleDelete = async (id: string) => {
-    const target = orders.find((o) => o.id === id);
-    const orderRef = target
-      ? target.orderNumber || `PO-${target.id.slice(0, 8).toUpperCase()}`
-      : id;
-    const supplierLabel = target?.supplier?.name ? t("ui.forTheSupplierP1", { p1: target.supplier.name }) : "";
-    if (!(await confirmAction({
-      title: dir === "rtl" ? t("ui.deletePurchaseOrderP1", { p1: orderRef }) : `Delete purchase order ${orderRef}`,
-      message: dir === "rtl"
-        ? t("ui.areYouSureYouWant_10", { p1: orderRef, p2: supplierLabel })
-        : `Delete purchase order ${orderRef}? Stock will be restored, the purchase shipping voucher reversed, and the supplier balance updated.`,
-    }))) return;
+  const [deleteTarget, setDeleteTarget] = useState<PurchaseOrder | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (id: string) => {
+    setDeleteTarget(orders.find((o) => o.id === id) ?? null);
+  };
+
+  const deleteOrder = async (reason: string) => {
+    const target = deleteTarget;
+    if (!target) return;
+    const id = target.id;
+    const orderRef = target.orderNumber || `PO-${target.id.slice(0, 8).toUpperCase()}`;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
       const { response, data } = await apiFetch(`/api/purchases/${id}`, {
         method: "DELETE",
         action: "delete purchase invoice",
         timeoutMs: 45_000,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
       });
-      if (!response.ok) { toastError(apiErrorMessage(data as { code?: string; error?: string }, t)); return; }
+      if (!response.ok) {
+        setDeleteError(apiErrorMessage(data as { code?: string; error?: string }, t));
+        setDeleteBusy(false);
+        return;
+      }
     } catch {
       // A delete that got no answer used to leave the screen exactly as it was,
       // with no word: the accountant thought it worked and it had not.
-      toastError(noAnswerMessage(t("ui.deletePurchaseOrderP1", { p1: orderRef }), t));
+      setDeleteError(noAnswerMessage(t("ui.deletePurchaseOrderP1", { p1: orderRef }), t));
+      setDeleteBusy(false);
       return;
     }
+    setDeleteTarget(null);
+    setDeleteBusy(false);
     setPriceHistory({});
     setPriceHistoryLoading({});
     refresh();
@@ -1604,6 +1617,46 @@ export default function PurchasesPage() {
       </div>
       </>
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("common.delete")}
+        subject={
+          deleteTarget
+            ? `${deleteTarget.orderNumber || `PO-${deleteTarget.id.slice(0, 8).toUpperCase()}`} · ${formatNumberAr(Number(deleteTarget.total ?? 0))} ج.م${
+                deleteTarget.supplier?.name ? ` · ${deleteTarget.supplier.name}` : ""
+              }`
+            : undefined
+        }
+        consequences={
+          deleteTarget
+            ? [
+                t("ui.thePurchaseInvoiceIsDeleted"),
+                ...deleteTarget.items.map((line) =>
+                  t("ui.theStockItMovedIsPutBack", {
+                    p1: line.product?.name ?? "—",
+                    p2: formatNumberAr(Number(line.quantity ?? 0)),
+                  }),
+                ),
+                Number(deleteTarget.paidAmount ?? 0) > 0.005
+                  ? t("ui.theSupplierPaymentItPaidIsReversed")
+                  : t("ui.nothingWasCollectedSoNoCashIsReversed"),
+                Number(deleteTarget.shippingCost ?? 0) > 0.005
+                  ? t("ui.theShippingCostItPaidIsReversed")
+                  : t("ui.nothingWasCollectedSoNoCashIsReversed"),
+                t("ui.theBalanceOfP1IsPutBack", { p1: deleteTarget.supplier?.name ?? "—" }),
+              ]
+            : []
+        }
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void deleteOrder(reason)}
+      />
 
       {viewingOrder && (
         <FormModal open={!!viewingOrder} onClose={() => setViewingOrder(null)} title={t("ui.viewPurchaseInvoice")}>

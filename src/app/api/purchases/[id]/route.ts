@@ -464,7 +464,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -474,6 +474,9 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    // The dialog asks why; the reason goes beside the invoice it removes.
+    const body = (await request.json().catch(() => null)) as { reason?: unknown } | null;
+    const deleteReason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
     const existing = await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, status: true, companyId: true, orderNumber: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     // The list is scoped to the reader's company; the single record must be too.
@@ -496,7 +499,12 @@ async function DELETE__raw(
         where: { id },
         include: { supplier: true, items: { include: { product: true } } },
       });
-      await recordAudit(tx, { entity: "PurchaseOrder", entityId: id, action: "DELETE", before });
+      await recordAudit(tx, {
+        entity: "PurchaseOrder",
+        entityId: id,
+        action: "DELETE",
+        before: { ...(before ?? {}), deleteReason: deleteReason || null },
+      });
 
       await tx.purchaseOrder.delete({ where: { id } });
     }, { maxWait: 10000, timeout: 50000 });
