@@ -129,8 +129,13 @@ describe("the form names the store the chosen line came from", () => {
 
   it("the list routes fall back exactly the way the create route does", () => {
     // Create: the sold line's warehouse, else the company's main warehouse.
-    expect(post).toContain("const soldLineWarehouseId = (salesItem as { warehouseId?: string | null }).warehouseId ?? null;");
-    expect(post).toContain("where: { companyId: salesOrder.companyId, isMain: true },");
+    // This branch is the single-invoice return, which still lives in the route;
+    // the multi-line creation moved to src/lib/returns-create.ts.
+    expect(read("src/app/api/returns/route.ts")).toContain(
+      "const soldLineWarehouseId = (salesItem as { warehouseId?: string | null }).warehouseId ?? null;",
+    );
+    // The single-invoice fallback still lives in the route.
+    expect(read("src/app/api/returns/route.ts")).toContain("where: { companyId: salesOrder.companyId, isMain: true },");
     for (const route of [salesList, purchaseList]) {
       expect(route).toContain("?? mainWarehouse?.name ?? null");
       expect(route).toContain("isMain: true");
