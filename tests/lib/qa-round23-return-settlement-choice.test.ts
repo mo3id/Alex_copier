@@ -56,6 +56,33 @@ describe("cash pays the excess out of the treasury", () => {
   });
 });
 
+describe("the cases the old split pinned, kept", () => {
+  it("pays no cash on an invoice that was never paid", () => {
+    const split = returnSettlementSplit({ returnTotal: 200, invoiceTotal: 500, paidAmount: 0, settlement: "cash" });
+    expect(split.cash).toBe(0);
+    expect(split.toDebt).toBe(200);
+  });
+
+  it("pays the whole return in cash when the invoice was paid in full", () => {
+    const split = returnSettlementSplit({ returnTotal: 200, invoiceTotal: 500, paidAmount: 500, settlement: "cash" });
+    expect(split.cash).toBe(200);
+    expect(split.toDebt).toBe(0);
+  });
+
+  it("counts an earlier approved return first so the same money is not paid twice", () => {
+    // 500 paid, 300 already returned: only 200 of cash is left to give back.
+    const split = returnSettlementSplit({
+      returnTotal: 300,
+      invoiceTotal: 500,
+      paidAmount: 500,
+      earlierReturnsTotal: 300,
+      settlement: "cash",
+    });
+    expect(split.cash).toBe(200);
+    expect(split.toBalance).toBe(100);
+  });
+});
+
 describe("an unpaid invoice has nothing to choose", () => {
   it("clears the debt only", () => {
     const split = returnSettlementSplit({
@@ -128,6 +155,17 @@ describe("the approval path uses the choice", () => {
     // return back to the balance and a cash one gives back only the debt part.
     const route = read("src/app/api/returns/[id]/route.ts");
     expect(route).toContain("const debtRestore = existing.type === \"SALE_RETURN\" ? Math.max(0, existing.total - cashRefunded) : existing.total;");
+  });
+
+  it("purchase returns offer the supplier the same choice", () => {
+    const page = read("src/app/(dashboard)/returns/page.tsx");
+    expect(page).toContain('t("ui.settlementSupplierCredit")');
+    expect(page).toContain('t("ui.settlementSupplierCash")');
+    // The treasury is only asked for when cash is coming back.
+    expect(page).toContain('settlement === "cash" && !approveTreasuryId');
+    const route = read("src/app/api/returns/[id]/route.ts");
+    expect(route).toContain("const purchaseSplit = returnSettlementSplit(");
+    expect(route).toContain('if (settlement === "cash" && refundCash > 0)');
   });
 
   it("the guides explain both choices", () => {

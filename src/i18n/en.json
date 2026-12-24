@@ -4460,7 +4460,12 @@
     "settlementCash": "Cash refund from the treasury",
     "settlementCashHint": "A payment voucher is posted for what was actually paid, and the cash leaves the treasury.",
     "settlementCreditLine": "{p1} EGP becomes credit on the customer's account, and {p2} EGP is cleared from his balance.",
-    "settlementCashLine": "{p1} EGP is refunded in cash with a payment voucher, and {p2} EGP is cleared from his balance."
+    "settlementCashLine": "{p1} EGP is refunded in cash with a payment voucher, and {p2} EGP is cleared from his balance.",
+    "howIsTheSupplierPaidBack": "How does the supplier pay us back?",
+    "settlementSupplierCredit": "Credit with the supplier",
+    "settlementSupplierCreditHint": "No cash comes in. The value comes off what we owe him, and the excess stays as credit we spend on a later invoice.",
+    "settlementSupplierCash": "Cash refund into the treasury",
+    "settlementSupplierCashHint": "A receipt voucher from the supplier for what we actually paid above what is still owed, and the cash enters the treasury."
   },
   "guides": {
     "contentsNav": "Guides contents",

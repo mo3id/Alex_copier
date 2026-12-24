@@ -26,6 +26,8 @@ export interface ReturnSettlementInput {
   paidAmount?: number | null;
   /** How much of that payment was under-account credit, not cash. */
   creditUsed?: number | null;
+  /** Value of earlier approved returns on the same invoice. */
+  earlierReturnsTotal?: number | null;
   settlement?: ReturnSettlement | null;
 }
 
@@ -47,21 +49,29 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 export function returnSettlementSplit(input: ReturnSettlementInput): ReturnSettlementSplit {
   const returnTotal = Math.max(0, round2(Number(input.returnTotal) || 0));
   const invoiceTotal = Math.max(0, Number(input.invoiceTotal) || 0);
+  const earlier = Math.max(0, Number(input.earlierReturnsTotal) || 0);
   const cashPaid = Math.max(0, (Number(input.paidAmount) || 0) - (Number(input.creditUsed) || 0));
-  const nonCashPool = Math.max(0, invoiceTotal - cashPaid);
 
   // A return with no invoice behind it is a pure credit note: the whole value
-  // comes off the customer's balance and nothing leaves the treasury.
+  // comes off the party's balance and nothing leaves the treasury.
   if (invoiceTotal <= 0) {
     return { cash: 0, toDebt: returnTotal, toBalance: returnTotal, excess: 0, hasChoice: false };
   }
+
+  // Money already paid back on this invoice cannot be paid twice, so earlier
+  // approved returns come off both pools first.
+  const cashLeft = Math.max(0, cashPaid - earlier);
+  const nonCashPool = Math.max(0, invoiceTotal - cashPaid - earlier);
 
   const toDebt = round2(Math.min(returnTotal, nonCashPool));
   const excess = round2(returnTotal - toDebt);
   const settlement: ReturnSettlement = input.settlement === "cash" ? "cash" : "credit";
 
   if (settlement === "cash") {
-    return { cash: excess, toDebt, toBalance: toDebt, excess, hasChoice: excess > 0 };
+    const cash = round2(Math.min(excess, cashLeft));
+    // Anything the customer paid that cannot come back as cash (already
+    // refunded once) stays on his account, so the entry always balances.
+    return { cash, toDebt, toBalance: round2(toDebt + (excess - cash)), excess, hasChoice: excess > 0 };
   }
   return { cash: 0, toDebt, toBalance: round2(toDebt + excess), excess, hasChoice: excess > 0 };
 }

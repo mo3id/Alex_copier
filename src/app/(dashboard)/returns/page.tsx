@@ -1312,7 +1312,30 @@ export default function ReturnsPage() {
         title={t("ui.approvingTheReturnPostsThe")}
       >
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">{t("ui.theRefundGoesBackToThe")}</p>
+          {(() => {
+            return (
+              <>
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium text-gray-700">{t("ui.howIsTheSupplierPaidBack")}</legend>
+                  <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${settlement === "credit" ? "border-emerald-400 bg-emerald-50" : "border-gray-200"}`}>
+                    <input type="radio" name="purchase-settlement" value="credit" checked={settlement === "credit"} onChange={() => setSettlement("credit")} className="mt-1" />
+                    <span>
+                      <span className="block font-semibold text-slate-800">{t("ui.settlementSupplierCredit")}</span>
+                      <span className="block text-xs text-slate-600">{t("ui.settlementSupplierCreditHint")}</span>
+                    </span>
+                  </label>
+                  <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${settlement === "cash" ? "border-emerald-400 bg-emerald-50" : "border-gray-200"}`}>
+                    <input type="radio" name="purchase-settlement" value="cash" checked={settlement === "cash"} onChange={() => setSettlement("cash")} className="mt-1" />
+                    <span>
+                      <span className="block font-semibold text-slate-800">{t("ui.settlementSupplierCash")}</span>
+                      <span className="block text-xs text-slate-600">{t("ui.settlementSupplierCashHint")}</span>
+                    </span>
+                  </label>
+                </fieldset>
+                {settlement === "cash" && (
+                  <p className="text-sm text-slate-600">{t("ui.theRefundGoesBackToThe")}</p>
+                )}
+                {settlement === "cash" && (
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-slate-700">{t("ui.treasury_2")}</label>
             <select
@@ -1334,6 +1357,10 @@ export default function ReturnsPage() {
             </select>
             <p className="text-[11px] text-slate-500">{t("ui.cashComesBackOnlyUpToWhat")}</p>
           </div>
+                )}
+              </>
+            );
+          })()}
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-3">
             <button
               onClick={() => setApproveTarget(null)}
@@ -1344,13 +1371,18 @@ export default function ReturnsPage() {
             <button
               onClick={async () => {
                 if (!approveTarget) return;
-                if (!approveTreasuryId) {
+                if (settlement === "cash" && !approveTreasuryId) {
                   toastError(t("ui.chooseTheTreasury"));
                   return;
                 }
                 const target = approveTarget;
                 setApproveTarget(null);
-                await handleStatusChange(target.id, "APPROVED", {}, { treasuryId: approveTreasuryId });
+                await handleStatusChange(
+                  target.id,
+                  "APPROVED",
+                  {},
+                  { ...(settlement === "cash" && approveTreasuryId ? { treasuryId: approveTreasuryId } : {}), settlement },
+                );
               }}
               className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
             >

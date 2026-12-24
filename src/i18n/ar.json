@@ -4460,7 +4460,12 @@
     "settlementCash": "استرداد نقدي من الخزينة",
     "settlementCashHint": "بيتعمل سند صرف بالمبلغ اللي اتدفع فعلًا وبيخرج من الخزينة.",
     "settlementCreditLine": "هيتحوّل {p1} ج.م رصيد دائن للعميل، ويتشال {p2} ج.م من دينه.",
-    "settlementCashLine": "هيترد {p1} ج.م نقدًا بسند صرف من الخزينة، ويتشال {p2} ج.م من دينه."
+    "settlementCashLine": "هيترد {p1} ج.م نقدًا بسند صرف من الخزينة، ويتشال {p2} ج.م من دينه.",
+    "howIsTheSupplierPaidBack": "إزاي المورد هيرجّع حقنا؟",
+    "settlementSupplierCredit": "رصيد دائن للمورد",
+    "settlementSupplierCreditHint": "مفيش كاش بيدخل الخزينة. المبلغ يتشال من اللي علينا للمورد، والزيادة تفضل رصيد لنا عنده يتخصم من فاتورة جاية.",
+    "settlementSupplierCash": "استرداد نقدي من الخزينة",
+    "settlementSupplierCashHint": "سند قبض من المورد بالمبلغ اللي دفعناه فعلًا وزيادة عن الباقي، وبيتدخل الخزينة."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

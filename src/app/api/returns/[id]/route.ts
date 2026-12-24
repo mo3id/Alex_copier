@@ -12,7 +12,6 @@ import {
   postSimpleReturnEffects,
   reverseSimpleReturnEffects,
 } from "@/lib/returns-simple";
-import { splitReturnRefund } from "@/lib/return-refund";
 import { returnSettlementSplit } from "@/lib/return-settlement";
 import { TreasuryError, postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction, validateTreasuryForCompany } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
@@ -485,9 +484,10 @@ async function PUT__raw(
             // so the pool they leave behind is what this one can split.
             const split = returnSettlementSplit({
               returnTotal: existing.total,
-              invoiceTotal: order ? Math.max(0, (order.total ?? 0) - (previous?._sum.total ?? 0)) : 0,
+              invoiceTotal: order?.total ?? 0,
               paidAmount: order?.paidAmount ?? 0,
               creditUsed: order?.creditUsed ?? 0,
+              earlierReturnsTotal: previous?._sum.total ?? 0,
               settlement,
             });
             const refundCash = split.cash;
@@ -652,13 +652,24 @@ async function PUT__raw(
                   _sum: { total: true },
                 })
               : null;
-            const { refundCash, refundToDebt } = splitReturnRefund({
-              total: existing.total,
-              cashPaid: Number(purchaseOrder?.paidAmount ?? 0),
+            // The same choice the customer side has, in the supplier's words:
+            // «رصيد دائن للمورد» (the default — nothing comes into the treasury,
+            // the value comes off what we owe him and the excess stays as credit
+            // we spend on a later invoice) or «استرداد نقدي من الخزينة».
+            const purchaseSplit = returnSettlementSplit({
+              returnTotal: existing.total,
+              invoiceTotal: Number(purchaseOrder?.total ?? 0),
+              paidAmount: Number(purchaseOrder?.paidAmount ?? 0),
+              creditUsed: 0,
               earlierReturnsTotal: Number(earlierReturns?._sum.total ?? 0),
+              settlement,
             });
+            const refundCash = purchaseSplit.cash;
+            // The payable is relieved by the whole value on credit, and by the
+            // unpaid part only when the cash comes back.
+            const refundToDebt = purchaseSplit.toBalance;
 
-            if (refundCash > 0) {
+            if (settlement === "cash" && refundCash > 0) {
               // The cash can come back into any of the company's boxes; the
               // default is only the fallback when the screen did not say.
               const requestedTreasuryId =
