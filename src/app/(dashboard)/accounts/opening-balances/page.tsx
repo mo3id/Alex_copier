@@ -15,6 +15,7 @@ import Pagination from "@/components/Pagination";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { Printer, Download } from "lucide-react";
 import { exportRowsToCsv } from "@/lib/csv";
+import DateField from "@/components/DateField";
 
 interface Suggestion {
   customersTotal: number;
@@ -951,10 +952,9 @@ export default function OpeningBalancesPage() {
             </div>
             <label className="block sm:col-span-2 xl:col-span-1">
               <span className="mb-1 block text-sm font-medium text-slate-700">{t("openingBalances.date")}</span>
-              <input
-                type="date"
+              <DateField
                 value={date}
-                onChange={(event) => setDate(event.target.value)}
+                onChange={(iso) => setDate(iso)}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
               />
             </label>

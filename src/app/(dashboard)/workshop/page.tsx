@@ -28,6 +28,7 @@ import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/List
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -614,19 +615,17 @@ export default function WorkshopPage() {
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
                   <label htmlFor="dateFrom" className="text-xs font-medium text-gray-500">{t("workshop.movements.dateFrom")}:</label>
-                  <input id="dateFrom"
-                    type="date"
+                  <DateField id="dateFrom"
                     value={dateFrom}
-                    onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+                    onChange={(iso) => { setDateFrom(iso); setPage(1); }}
                     className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
                 <div className="flex items-center gap-2">
                   <label htmlFor="dateTo" className="text-xs font-medium text-gray-500">{t("workshop.movements.dateTo")}:</label>
-                  <input id="dateTo"
-                    type="date"
+                  <DateField id="dateTo"
                     value={dateTo}
-                    onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+                    onChange={(iso) => { setDateTo(iso); setPage(1); }}
                     className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>

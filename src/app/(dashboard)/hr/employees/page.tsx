@@ -27,6 +27,7 @@ import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import RowAction from "@/components/RowAction";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 interface JobTitle { id: string; title: string; titleAr?: string | null; }
 interface Shift { id: string; name: string; startTime: string; endTime: string; }
@@ -687,11 +688,10 @@ function EmployeesContent() {
 
               <div>
                 <label htmlFor="labelHireDate" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.employees.labelHireDate")}</label>
-                <input id="labelHireDate"
-                  type="date"
+                <DateField id="labelHireDate"
                   required
                   value={formData.hireDate}
-                  onChange={(e) => setFormData({ ...formData, hireDate: e.target.value })}
+                  onChange={(iso) => setFormData({ ...formData, hireDate: iso })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>

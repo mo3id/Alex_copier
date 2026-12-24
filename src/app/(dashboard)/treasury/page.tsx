@@ -57,6 +57,7 @@ import {
   Pencil,
   FileText,
 } from "lucide-react";
+import DateField from "@/components/DateField";
 
 interface TreasuryItem {
   id: string;
@@ -1621,16 +1622,14 @@ export default function TreasuryPage() {
           <option value="PAYMENT">{t("ui.paymentVouchers")}</option>
           <option value="TRANSFER">{t("ui.transfers")}</option>
         </select>
-        <input
-          type="date"
+        <DateField
           value={fromDate}
-          onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
+          onChange={(iso) => { setFromDate(iso); setPage(1); }}
           className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         />
-        <input
-          type="date"
+        <DateField
           value={toDate}
-          onChange={(e) => { setToDate(e.target.value); setPage(1); }}
+          onChange={(iso) => { setToDate(iso); setPage(1); }}
           className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
         />
         <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600">
@@ -2560,11 +2559,10 @@ export default function TreasuryPage() {
                 </div>
                 <div>
                   <label htmlFor="date" className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.date")}</label>
-                  <input id="date"
-                    type="date"
+                  <DateField id="date"
                     required
                     value={formDate}
-                    onChange={(e) => setFormDate(e.target.value)}
+                    onChange={(iso) => setFormDate(iso)}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
@@ -2716,11 +2714,10 @@ export default function TreasuryPage() {
                 </div>
                 <div>
                   <label htmlFor="date-2" className="mb-1 block text-xs font-semibold text-slate-600">{t("treasury.date")}</label>
-                  <input id="date-2"
-                    type="date"
+                  <DateField id="date-2"
                     required
                     value={trDate}
-                    onChange={(e) => setTrDate(e.target.value)}
+                    onChange={(iso) => setTrDate(iso)}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                   />
                 </div>
@@ -2887,7 +2884,7 @@ export default function TreasuryPage() {
             </div>
             <div className="space-y-3">
               <div><label htmlFor="edit-voucher-amount" className="text-xs font-medium text-slate-600">{t("ui.amount")}</label><input id="edit-voucher-amount" type="number" value={editAmount} onChange={(e) => setEditAmount(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
-              <div><label htmlFor="edit-voucher-date" className="text-xs font-medium text-slate-600">{t("ui.date")}</label><input id="edit-voucher-date" type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
+              <div><label htmlFor="edit-voucher-date" className="text-xs font-medium text-slate-600">{t("ui.date")}</label><DateField id="edit-voucher-date" value={editDate} onChange={(iso) => setEditDate(iso)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               <div><label className="text-xs font-medium text-slate-600">{t("ui.treasury")}</label><select value={editTreasuryId} onChange={(e) => setEditTreasuryId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{treasuries.map(tr => <option key={tr.id} value={tr.id}>{tr.name}</option>)}</select></div>
               <div><label className="text-xs font-medium text-slate-600">{t("ui.description")}</label><input value={editDesc} onChange={(e) => setEditDesc(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" /></div>
               <div><label className="text-xs font-medium text-slate-600">{t("ui.reasonForTheEditRequired")}</label><textarea value={editReason} onChange={(e) => setEditReason(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" rows={2} /></div>

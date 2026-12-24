@@ -12,6 +12,7 @@ import { getEgyptDateTimeLocal } from "@/lib/datetime";
 import { Plus, Save, Trash2, X } from "lucide-react";
 import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
+import DateField from "@/components/DateField";
 
 interface Row {
   id: string;
@@ -200,10 +201,9 @@ function DistributionForm() {
             </label>
             <label className="space-y-1 text-xs font-semibold text-slate-700">
               <span>{t("reports.cycleDate")}</span>
-              <input
-                type="date"
+              <DateField
                 value={cycleDate}
-                onChange={(event) => setCycleDate(event.target.value)}
+                onChange={(iso) => setCycleDate(iso)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal"
               />
             </label>

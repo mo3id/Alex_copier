@@ -8,6 +8,7 @@ import Pagination from "@/components/Pagination";
 import { formatNumberAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { SectionIcon } from "@/components/design/PageSurface";
+import DateField from "@/components/DateField";
 
 interface TreasuryOption {
   id: string;
@@ -235,8 +236,8 @@ export default function TreasuryStatementPage() {
         ))}
         {preset === "custom" && (
           <span className="flex items-center gap-2 text-xs">
-            <input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1" />
-            <input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1" />
+            <DateField value={customFrom} onChange={(iso) => setCustomFrom(iso)} className="rounded-lg border border-slate-300 px-2 py-1" />
+            <DateField value={customTo} onChange={(iso) => setCustomTo(iso)} className="rounded-lg border border-slate-300 px-2 py-1" />
           </span>
         )}
       </div>

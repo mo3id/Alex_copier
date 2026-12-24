@@ -40,6 +40,7 @@ import { clearFieldError, contactFieldErrors, fieldErrorsFrom, type FieldErrors 
 import { SIMILAR_NAME_STYLES, similarNameGroups } from "@/lib/customer-name-match";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import { formatNumberAr } from "@/lib/format-number";
+import DateField from "@/components/DateField";
 
 const safeNum = (v: unknown): number => {
   const n = Number(v);
@@ -1641,7 +1642,7 @@ export default function CustomersPage() {
           </div>
           <div className="space-y-1.5">
             <label htmlFor="paymentDate_2" className="block text-sm font-medium text-slate-700">{t("ui.paymentDate_2")}</label>
-            <input id="paymentDate_2" type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <DateField id="paymentDate_2" value={paymentDate} onChange={(iso) => setPaymentDate(iso)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="notes" className="block text-sm font-medium text-slate-700">{t("ui.notes")}</label>

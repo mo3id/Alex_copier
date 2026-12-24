@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { successMessage } from "@/lib/success-message";
 import { formatNumberAr } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
+import DateField from "@/components/DateField";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
 interface AccountOption { id: string; code: string; name: string; isActive: boolean }
@@ -133,12 +134,11 @@ export default function ManualEntryPage() {
         </label>
         <label className="text-sm">
           تاريخ القيد
-          <input
-            type="date"
+          <DateField
             className="mt-1 w-full rounded-lg border p-2"
             value={date}
             max={new Date().toISOString().slice(0, 10)}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(iso) => setDate(iso)}
           />
         </label>
         <label className="text-sm">

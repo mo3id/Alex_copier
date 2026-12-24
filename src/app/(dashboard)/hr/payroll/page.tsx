@@ -85,6 +85,7 @@ import {
   XCircle,
   Search,
 } from "lucide-react";
+import DateField from "@/components/DateField";
 
 // ─────────────────────────────────────────────
 // Shapes returned by the HR APIs this page reads.
@@ -3502,10 +3503,9 @@ export default function ComprehensivePayrollPage() {
             </div>
             <div>
               <label htmlFor="advanceAndPaymentDate" className="block text-xs font-semibold text-gray-700 mb-1">{t("ui.advanceAndPaymentDate")}</label>
-              <input id="advanceAndPaymentDate"
-                type="date"
+              <DateField id="advanceAndPaymentDate"
                 value={advRequestDate}
-                onChange={(e) => setAdvRequestDate(e.target.value)}
+                onChange={(iso) => setAdvRequestDate(iso)}
                 required
                 className="w-full border rounded-lg p-2.5 text-sm"
               />

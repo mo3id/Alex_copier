@@ -22,6 +22,7 @@ import { formatEgyptDateDDMMYYYY, formatEgyptDateISO } from "@/lib/datetime";
 import RowAction from "@/components/RowAction";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 interface Tx {
   id: string;
@@ -106,7 +107,7 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 const PAGE_SIZE = 25;
-/** `YYYY-MM-DD` in Egypt time — the shape an `<input type="date">` uses. */
+/** `YYYY-MM-DD` in Egypt time — the shape an `<DateField>` uses. */
 const toDateKey = (value: string | Date) => formatEgyptDateISO(value);
 
 export default function WorkshopDailyPage() {
@@ -1041,11 +1042,10 @@ export default function WorkshopDailyPage() {
           {!editingTx && (
             <div className="space-y-1.5">
               <label htmlFor="transactionDate" className="mb-1 block text-sm font-medium">{t("workshopDaily.transactionDate")}</label>
-              <input id="transactionDate"
-                type="date"
+              <DateField id="transactionDate"
                 value={txDate}
                 max={todayKey}
-                onChange={(e) => setTxDate(e.target.value)}
+                onChange={(iso) => setTxDate(iso)}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 focus:outline-none"
               />
               <p className="text-xs text-gray-500">{t("workshopDaily.dateHint")}</p>

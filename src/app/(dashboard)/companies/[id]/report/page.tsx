@@ -15,6 +15,7 @@ import { formatNumberAr, signPrefixAr } from "@/lib/format-number";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 interface ReportData {
   company: {
@@ -627,19 +628,17 @@ export default function CompanyReportPage() {
         <div className="no-print flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="space-y-1.5">
             <label htmlFor="fromDate" className="block text-sm font-medium text-slate-700">{t("ui.fromDate")}</label>
-            <input id="fromDate"
-              type="date"
+            <DateField id="fromDate"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(iso) => setFrom(iso)}
               className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="toDate" className="block text-sm font-medium text-slate-700">{t("ui.toDate")}</label>
-            <input id="toDate"
-              type="date"
+            <DateField id="toDate"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(iso) => setTo(iso)}
               className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>

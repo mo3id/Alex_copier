@@ -43,6 +43,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import { SectionIcon } from "@/components/design/PageSurface";
+import DateField from "@/components/DateField";
 
 interface Treasury {
   id: string;
@@ -1475,12 +1476,11 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
               <label htmlFor="voucher-date" className="mb-1 block text-xs font-semibold text-slate-700">
                 {t("ui.movementDate")}
               </label>
-              <input
+              <DateField
                 id="voucher-date"
-                type="date"
                 required
                 value={formDate}
-                onChange={(e) => setFormDate(e.target.value)}
+                onChange={(iso) => setFormDate(iso)}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
               />
             </div>

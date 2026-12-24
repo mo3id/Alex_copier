@@ -11,6 +11,7 @@ import ExportButton from "@/components/ExportButton";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
 import { Printer } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
+import DateField from "@/components/DateField";
 
 interface AuditRow {
   id: string;
@@ -253,7 +254,7 @@ export default function AuditLogPage() {
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.from")}</span>
-          <input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <DateField value={from} onChange={(iso) => { setFrom(iso); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           {/* The browser prints its own date order here (12/24/2026) while the
               table below prints 24/12/2026 for the same day. The chosen day is
               echoed in the table's format so the two never disagree. */}
@@ -261,7 +262,7 @@ export default function AuditLogPage() {
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.to")}</span>
-          <input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          <DateField value={to} onChange={(iso) => { setTo(iso); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           {to && <span className="mt-1 block text-[11px] text-slate-500">{when(to)}</span>}
         </label>
         <label className="block sm:col-span-2">

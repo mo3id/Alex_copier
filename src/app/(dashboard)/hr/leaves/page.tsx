@@ -20,6 +20,7 @@ import { Calendar, Plus, CheckCircle2, XCircle, Clock, Trash2 } from "lucide-rea
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 interface Employee {
   id: string;
@@ -584,22 +585,20 @@ export default function LeavesPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="labelStartDate" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelStartDate")}</label>
-                <input id="labelStartDate"
-                  type="date"
+                <DateField id="labelStartDate"
                   required
                   value={formData.startDate}
-                  onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                  onChange={(iso) => setFormData({ ...formData, startDate: iso })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>
 
               <div>
                 <label htmlFor="labelEndDate" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.leaves.labelEndDate")}</label>
-                <input id="labelEndDate"
-                  type="date"
+                <DateField id="labelEndDate"
                   required
                   value={formData.endDate}
-                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                  onChange={(iso) => setFormData({ ...formData, endDate: iso })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
                 />
               </div>

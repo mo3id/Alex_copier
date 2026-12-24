@@ -20,6 +20,7 @@ import { UserCheck, Calendar, Plus, Users, Clock3, XCircle } from "lucide-react"
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 interface Employee {
   id: string;
@@ -319,10 +320,9 @@ export default function AttendancePage() {
             <Calendar size={16} className="text-blue-600 shrink-0" />
             {t("hr.attendance.todayLabel")}
           </label>
-          <input
-            type="date"
+          <DateField
             value={date}
-            onChange={(e) => { setDate(e.target.value); setPage(1); }}
+            onChange={(iso) => { setDate(iso); setPage(1); }}
             className="border border-gray-300 rounded-lg px-3 py-2 text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-blue-500"
           />
         </div>
@@ -481,11 +481,10 @@ export default function AttendancePage() {
 
             <div>
               <label htmlFor="labelDate" className="block text-xs font-bold text-gray-700 mb-1">{t("hr.attendance.labelDate")}</label>
-              <input id="labelDate"
-                type="date"
+              <DateField id="labelDate"
                 required
                 value={formData.date}
-                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                onChange={(iso) => setFormData({ ...formData, date: iso })}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500"
               />
             </div>

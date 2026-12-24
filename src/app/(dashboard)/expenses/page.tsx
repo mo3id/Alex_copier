@@ -36,6 +36,7 @@ import { formatEgyptDateISO } from "@/lib/datetime";
 import { formatNumberAr, formatNumberByLocale } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 interface Company { id: string; name: string; }
 interface Category { id: string; name: string; companyId?: string; }
@@ -613,10 +614,9 @@ export default function FinancePage() {
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
                     <label htmlFor="date" className="block text-sm font-medium text-slate-700">{t("common.date")}</label>
-                    <input id="date"
-                      type="date"
+                    <DateField id="date"
                       value={expenseDate}
-                      onChange={(e) => setExpenseDate(e.target.value)}
+                      onChange={(iso) => setExpenseDate(iso)}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                   </div>

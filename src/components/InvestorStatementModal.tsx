@@ -28,6 +28,7 @@ import {
   type InvestorStatement,
   type InvestorStatementEntry,
 } from "@/lib/investor-statement";
+import DateField from "@/components/DateField";
 
 interface Props {
   open: boolean;
@@ -385,11 +386,10 @@ export default function InvestorStatementModal({
               onChange={(e) => setProfitAmount(e.target.value)}
               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-bold"
             />
-            <input
-              type="date"
+            <DateField
               required
               value={profitDate}
-              onChange={(e) => setProfitDate(e.target.value)}
+              onChange={(iso) => setProfitDate(iso)}
               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs"
             />
             <input

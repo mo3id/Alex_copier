@@ -32,6 +32,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import ImportDialog from "@/components/ImportDialog";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 const CONTRACT_TYPE_OPTIONS = (t: TFn) => ([
   { value: "ARCHIVE", label: t("reports.contractTypes.ARCHIVE") },
@@ -666,15 +667,15 @@ export default function ContractsPage() {
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="contract-start-date" className="block text-sm font-medium text-slate-700">{t("contracts.startDate")}</label>
-                <input id="contract-start-date" type="date" value={form.startDate} onChange={(e) => {
-                  const nextStart = e.target.value;
+                <DateField id="contract-start-date" value={form.startDate} onChange={(iso) => {
+                  const nextStart = iso;
                   setForm((prev) => ({ ...prev, startDate: nextStart }));
                   if (nextStart) updateEndDateFromCycle(nextStart, form.billingCycle);
                 }} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="contract-end-date" className="block text-sm font-medium text-slate-700">{t("contracts.endDate")}</label>
-                <input id="contract-end-date" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
+                <DateField id="contract-end-date" value={form.endDate} onChange={(iso) => setForm({ ...form, endDate: iso })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" required />
                 {form.startDate && form.endDate && form.endDate < form.startDate && (
                   <p className="text-xs text-red-600">{t("ui.theEndDateMustBe")}</p>
                 )}

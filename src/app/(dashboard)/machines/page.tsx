@@ -37,6 +37,7 @@ import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/List
 import { usePermissions } from "@/components/PermissionsProvider";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
+import DateField from "@/components/DateField";
 
 interface Machine {
   id: string;
@@ -567,7 +568,7 @@ export default function MachinesPage() {
           </div>
           <div className="space-y-1.5">
             <label htmlFor="purchaseDate" className="block text-sm font-medium text-slate-700">{t("ui.purchaseDate")}</label>
-            <input id="purchaseDate" type="date" value={form.purchaseDate} onChange={(e) => setField("purchaseDate", e.target.value)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <DateField id="purchaseDate" value={form.purchaseDate} onChange={(iso) => setField("purchaseDate", iso)} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="purchasePrice" className="block text-sm font-medium text-slate-700">{t("ui.purchasePrice")}</label>
@@ -911,7 +912,7 @@ export default function MachinesPage() {
                         );
                       })()}
                       <label className="block text-xs text-slate-600">{t("machineDetails.readingDate")}
-                        <input type="date" value={counter.date} onChange={(e) => setCounter((prev) => ({ ...prev, date: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+                        <DateField value={counter.date} onChange={(iso) => setCounter((prev) => ({ ...prev, date: iso }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
                       </label>
                       <label className="block text-xs text-slate-600">{t("machineDetails.readingNotes")}
                         <input type="text" value={counter.notes} onChange={(e) => setCounter((prev) => ({ ...prev, notes: e.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />

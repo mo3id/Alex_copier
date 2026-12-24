@@ -12,6 +12,7 @@ import { apiErrorMessage } from "@/lib/api-client";
 import { notifyDataChanged } from "@/lib/data-events";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { treasuryOptionLabel } from "@/lib/treasury-option-label";
+import DateField from "@/components/DateField";
 
 export interface InvestorForPayment {
   id: string;
@@ -394,10 +395,9 @@ export default function RecordInvestorPaymentModal({
 
           <div className="space-y-1.5">
             <label htmlFor="paymentDate_3" className="block font-medium text-slate-700">{t("ui.paymentDate_3")}</label>
-            <input id="paymentDate_3"
-              type="date"
+            <DateField id="paymentDate_3"
               value={paymentDate}
-              onChange={(e) => setPaymentDate(e.target.value)}
+              onChange={(iso) => setPaymentDate(iso)}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             />

@@ -9,6 +9,7 @@ import { exportRowsToCsv } from "@/lib/csv";
 import { useI18n } from "@/i18n/context";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { sourceText } from "@/lib/journal-source-label";
+import DateField from "@/components/DateField";
 
 interface CompanyOption { id: string; nameAr: string | null; name: string }
 interface JournalLine { debit: number; credit: number; account: { code: string; name: string } }
@@ -365,9 +366,9 @@ export default function JournalPage() {
           >{t(item.labelKey)}</button>
         ))}
         <span className="mx-1 text-xs text-slate-400">|</span>
-        <input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
+        <DateField value={from} onChange={(iso) => { setFrom(iso); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
         <span className="text-xs text-slate-400">{t("period.to")}</span>
-        <input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
+        <DateField value={to} onChange={(iso) => { setTo(iso); setPreset("custom"); setPage(1); }} className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs" />
         {tab === "journal" && (
           <label className="ms-auto flex items-center gap-2 text-xs text-slate-600">
             تجميع الحركة:
