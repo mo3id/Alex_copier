@@ -1,5 +1,6 @@
 "use client";
 
+import SortableTh from "@/components/SortableTh";
 import { useEffect, useState } from "react";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -114,6 +115,8 @@ export default function SuppliersPage() {
   const [archivedFilter, setArchivedFilter] = useState<"0" | "1" | "all">("0");
   const [showImport, setShowImport] = useState(false);
   const [page, setPage] = useState(1);
+  // The order the whole list is read in: largest balance due first, as before.
+  const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "balance", dir: "desc" });
   const [orders, setOrders] = useState<PurchaseOrderLite[]>([]);
   const [returns, setReturns] = useState<PurchaseReturnLite[]>([]);
   const [payments, setPayments] = useState<SupplierPaymentLite[]>([]);
@@ -135,6 +138,8 @@ export default function SuppliersPage() {
       if (search.trim()) query.set("q", search.trim());
       if (companyFilter) query.set("companyId", companyFilter);
       query.set("archived", archivedFilter);
+      query.set("sort", sort.field);
+      query.set("dir", sort.dir);
       const [res, companyRes] = await Promise.all([fetch(`/api/suppliers?${query.toString()}`, { cache: "no-store" }), fetch("/api/companies", { cache: "no-store" })]);
       if (!res.ok) {
         const failure = await res.json().catch(() => null);
@@ -808,6 +813,8 @@ export default function SuppliersPage() {
             onChange={(value) => { setSearch(value); setPage(1); }}
             placeholder={t("suppliers.searchPlaceholder")}
           />
+          {/* A filtered list has to say how much it found. */}
+          <span className="mt-1 block text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: stats.total })}</span>
         </div>
         <FilterSelect
           value={archivedFilter}
@@ -857,12 +864,12 @@ export default function SuppliersPage() {
             <table className="w-full min-w-[760px]">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.name")}</th>
+                  <SortableTh label={t("suppliers.name")} field="name" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "name", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.company")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.contactName")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.phone")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.ordersCount")}</th>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("suppliers.balanceDue")}</th>
+                  <SortableTh label={t("suppliers.ordersCount")} field="ordersCount" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "ordersCount", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                  <SortableTh label={t("suppliers.balanceDue")} field="balance" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "balance", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                 </tr>
               </thead>

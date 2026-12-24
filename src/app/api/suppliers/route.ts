@@ -1,10 +1,14 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
+import { resolveSort } from "@/lib/list-sort";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
 import { checkEgyptPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/validators";
+
+/** The columns the supplier list can be ordered by. */
+const SUPPLIER_SORT_FIELDS = ["name", "balance", "ordersCount"] as const;
 
 async function GET__raw(request?: Request) {
   try {
@@ -139,6 +143,19 @@ async function GET__raw(request?: Request) {
       };
     }).sort((a, b) => (b.balance || 0) - (a.balance || 0));
 
+    // The order the reader asked for, applied to the whole filtered set before
+    // the page window. The default stays what the screen has always shown: the
+    // largest balance due first.
+    const sort = resolveSort(params, SUPPLIER_SORT_FIELDS, { field: "balance", dir: "desc" });
+    const sorted = [...enriched].sort((a, b) => {
+      const dir = sort.dir === "asc" ? 1 : -1;
+      const field = sort.field as "name" | "balance" | "ordersCount";
+      if (field === "name") return a.name.localeCompare(b.name, "ar") * dir;
+      const left = field === "ordersCount" ? (a.ordersCount || 0) : (a.balance || 0);
+      const right = field === "ordersCount" ? (b.ordersCount || 0) : (b.balance || 0);
+      return (left - right) * dir;
+    });
+
     // The cards above the table describe every supplier that matches the
     // filter, not just the rows on this page.
     const stats = {
@@ -149,15 +166,15 @@ async function GET__raw(request?: Request) {
     };
     // No page parameter keeps the old array shape: the treasury screens and the
     // quick-add dialogs read this endpoint as a plain list of suppliers.
-    if (!pageParam) return NextResponse.json(enriched);
+    if (!pageParam) return NextResponse.json(sorted);
     const skip = (page - 1) * pageSize;
     return NextResponse.json({
-      items: enriched.slice(skip, skip + pageSize),
+      items: sorted.slice(skip, skip + pageSize),
       total: enriched.length,
       stats,
       page,
       pageSize,
-      pages: Math.max(1, Math.ceil(enriched.length / pageSize)),
+      pages: Math.max(1, Math.ceil(sorted.length / pageSize)),
     });
   } catch (error) {
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
