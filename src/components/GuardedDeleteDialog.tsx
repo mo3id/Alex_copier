@@ -91,7 +91,10 @@ export default function GuardedDeleteDialog({
             className={`w-full rounded-lg border px-3 py-2 text-sm ${tooShort ? "border-rose-300 bg-rose-50/40" : "border-gray-300"}`}
             placeholder={placeholder}
           />
-          {tooShort && (
+          {/* The placeholder already says what to write, so the line below only
+              appears once something has been typed and is still too short.
+              Both at once printed the same instruction twice under one box. */}
+          {tooShort && reason.trim().length > 0 && (
             <p id="guarded-delete-reason-hint" className="mt-1 text-xs font-medium text-rose-600">
               {reason.length === 0
                 ? t("ui.writeTheDeletionReasonHere", { p1: minReasonLength })
