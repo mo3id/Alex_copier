@@ -162,7 +162,27 @@ describe("the approval path uses the choice", () => {
 
   it("no excess paid means no question", () => {
     const page = read("src/app/(dashboard)/returns/page.tsx");
-    expect(page).toContain("if (settlementSplitFor(record).cash <= 0)");
+    // The gate has to be the excess, not the credit-mode cash figure.
+    expect(page).toContain('if (!settlementSplitFor(record, "credit").hasChoice)');
+    expect(page).not.toContain("if (settlementSplitFor(record).cash <= 0)");
+  });
+
+  it("the split is asked in the mode being shown, so cash is a real number", () => {
+    const page = read("src/app/(dashboard)/returns/page.tsx");
+    // Credit mode always has cash 0; asking without the mode made the gate
+    // always true and the dialog never opened. Seen on the live site.
+    expect(page).toContain('settlement: mode ?? (record.settlementMode === "cash" ? "cash" : "credit"),');
+    expect(page).toContain('const creditSplit = settlementSplitFor(settleTarget, "credit");');
+    expect(page).toContain('const cashSplit = settlementSplitFor(settleTarget, "cash");');
+    expect(page).toContain("formatNumberAr(creditSplit.excess)");
+    expect(page).toContain("formatNumberAr(cashSplit.cash)");
+  });
+
+  it("an approved cash return says so when it is undone", () => {
+    const page = read("src/app/(dashboard)/returns/page.tsx");
+    // The reverse warning reads the mode the approval was recorded with.
+    expect(page).toContain("const split = settlementSplitFor(record);");
+    expect(page).toContain("record.settlementMode === \"cash\"");
   });
 
   it("undoing an approval restores whichever way it was settled", () => {

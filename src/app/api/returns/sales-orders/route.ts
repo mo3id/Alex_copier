@@ -57,6 +57,14 @@ async function GET__raw(request: Request) {
       orderBy: { createdAt: "desc" },
     });
 
+    // A line written before the line-level store existed has no warehouse of
+    // its own; its stock left the company's main store, so name that instead of
+    // leaving the screen to guess.
+    const mainWarehouse =
+      typeof prisma.warehouse?.findFirst === "function"
+        ? await prisma.warehouse.findFirst({ where: { companyId, isMain: true }, select: { name: true } })
+        : null;
+
     const data = salesOrders.map((order) => ({
       id: order.id,
       // The picker must show the number the accountant quotes (SO-2026-000029),
@@ -82,7 +90,8 @@ async function GET__raw(request: Request) {
           productName: item.product.name,
           // Which store this line shipped from: the return goes back there.
           warehouseId: (item as { warehouseId?: string | null }).warehouseId ?? null,
-          warehouseName: (item as { warehouse?: { name: string } | null }).warehouse?.name ?? null,
+          warehouseName:
+            (item as { warehouse?: { name: string } | null }).warehouse?.name ?? mainWarehouse?.name ?? null,
           sku: item.product.sku,
           unitPrice: item.unitPrice,
           discount: item.discount,

@@ -97,3 +97,19 @@ describe("reversing says what it moves", () => {
     expect(ar.ui.reverseLineDebt).toContain("{p2}");
   });
 });
+
+describe("a line with no store of its own names the real main store", () => {
+  it("the list route fills the company's main warehouse instead of leaving it blank", () => {
+    for (const route of [salesList, purchaseList]) {
+      expect(route).toContain("isMain: true");
+      expect(route).toContain("?? mainWarehouse?.name ?? null");
+    }
+  });
+
+  it("the screen says «المستودع الرئيسي», not a note about old rows", () => {
+    expect(page).toContain('t("ui.mainWarehouse")');
+    expect(page).not.toContain("mainWarehouseFallback");
+    const ar = JSON.parse(read("src/i18n/ar.json"));
+    expect(ar.ui.mainWarehouse).toBe("المستودع الرئيسي");
+  });
+});

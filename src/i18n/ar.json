@@ -4467,7 +4467,7 @@
     "settlementSupplierCash": "استرداد نقدي من الخزينة",
     "settlementSupplierCashHint": "سند قبض من المورد بالمبلغ اللي دفعناه فعلًا وزيادة عن الباقي، وبيتدخل الخزينة.",
     "availableP1": "المتاح {p1}",
-    "mainWarehouseFallback": "المستودع الرئيسي (السطر قديم)",
+    "mainWarehouse": "المستودع الرئيسي",
     "reverseLineStock": "هيترجّع {p1} من «{p2}» لمستودع «{p3}»",
     "reverseLineCashOut": "ويتشال سند الصرف {p1} ج.م من الخزينة",
     "reverseLineCashIn": "ويتشال سند القبض {p1} ج.م",

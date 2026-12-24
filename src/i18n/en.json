@@ -4467,7 +4467,7 @@
     "settlementSupplierCash": "Cash refund into the treasury",
     "settlementSupplierCashHint": "A receipt voucher from the supplier for what we actually paid above what is still owed, and the cash enters the treasury.",
     "availableP1": "{p1} available",
-    "mainWarehouseFallback": "Main warehouse (legacy line)",
+    "mainWarehouse": "Main warehouse",
     "reverseLineStock": "{p1} of «{p2}» goes back to the store «{p3}»",
     "reverseLineCashOut": "the payment voucher of {p1} EGP is cancelled",
     "reverseLineCashIn": "the receipt voucher of {p1} EGP is cancelled",

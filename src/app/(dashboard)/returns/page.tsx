@@ -672,7 +672,9 @@ export default function ReturnsPage() {
       return;
     }
     // No excess paid means nothing to choose: the return only clears debt.
-    if (settlementSplitFor(record).cash <= 0) {
+    // The gate is the excess itself, not the cash figure: cash is zero in
+    // credit mode by definition, so testing it hid the choice every time.
+    if (!settlementSplitFor(record, "credit").hasChoice) {
       if (!(await confirmAction({ message: t("ui.approvingTheReturnPostsThe") }))) return;
       await handleStatusChange(id, "APPROVED", {}, { settlement: "credit" });
       return;
@@ -697,13 +699,17 @@ export default function ReturnsPage() {
   };
 
   /** What an approval pays back in cash and what it clears from the balance. */
-  const settlementSplitFor = (record: ReturnRecord) => {
+  const settlementSplitFor = (record: ReturnRecord, mode?: "credit" | "cash") => {
     const order = record.salesOrder ?? record.purchaseOrder;
     return returnSettlementSplit({
       returnTotal: Number(record.total) || 0,
       invoiceTotal: Number(order?.total ?? 0),
       paidAmount: Number(order?.paidAmount ?? 0),
       creditUsed: Number((record.salesOrder as { creditUsed?: number } | null)?.creditUsed ?? 0),
+      // The split depends on how the money comes back: cash pays out the excess,
+      // credit keeps it on the account. Without the mode the cash figure was
+      // always zero.
+      settlement: mode ?? (record.settlementMode === "cash" ? "cash" : "credit"),
     });
   };
 
@@ -719,7 +725,7 @@ export default function ReturnsPage() {
       t("ui.reverseLineStock", {
         p1: formatNumberAr(record.quantity),
         p2: record.product?.name ?? record.productId,
-        p3: record.warehouse?.name ?? t("ui.mainWarehouseFallback"),
+        p3: record.warehouse?.name ?? t("ui.mainWarehouse"),
       }),
     ];
     if (split.cash > 0) {
@@ -1171,7 +1177,7 @@ export default function ReturnsPage() {
                       <div className="space-y-1.5">
                         <label className="block text-xs font-medium text-gray-600">{t("ui.warehouse")}</label>
                         <p className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-700">
-                          {invoiceItem?.warehouseName || t("ui.mainWarehouseFallback")}
+                          {invoiceItem?.warehouseName || t("ui.mainWarehouse")}
                         </p>
                       </div>
                       <div className="space-y-1.5">
@@ -1293,11 +1299,12 @@ export default function ReturnsPage() {
         title={t("ui.approveTheReturn")}
       >
         {settleTarget && (() => {
-          const split = settlementSplitFor(settleTarget);
+          const creditSplit = settlementSplitFor(settleTarget, "credit");
+          const cashSplit = settlementSplitFor(settleTarget, "cash");
           const line =
             settlement === "credit"
-              ? t("ui.settlementCreditLine", { p1: formatNumberAr(split.cash), p2: formatNumberAr(split.toDebt) })
-              : t("ui.settlementCashLine", { p1: formatNumberAr(split.cash), p2: formatNumberAr(split.toDebt) });
+              ? t("ui.settlementCreditLine", { p1: formatNumberAr(creditSplit.excess), p2: formatNumberAr(creditSplit.toDebt) })
+              : t("ui.settlementCashLine", { p1: formatNumberAr(cashSplit.cash), p2: formatNumberAr(cashSplit.toDebt) });
           return (
             <div className="space-y-4">
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
