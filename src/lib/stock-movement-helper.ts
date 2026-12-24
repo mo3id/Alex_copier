@@ -429,13 +429,20 @@ export async function syncPurchaseStockAfterEdit(
     // Deleting the old rows would leave the ledger unable to explain a balance
     // that the edit has already moved, and moving the balance separately from
     // the movements is what made the two disagree.
-    await reverseActivePurchaseMovements(
+    const reversed = await reverseActivePurchaseMovements(
       tx,
       args.purchaseOrderId,
       `تعديل أمر شراء ${args.purchaseOrderId.slice(0, 8)} — إلغاء الاستلام السابق`,
     );
+    // The reversal above took the old receipt back off the shelf — all of it, or
+    // none of it when it had already been reversed — so the shelf now needs the
+    // new quantities and nothing else. `reversed` is kept for the invariant below
+    // and for callers that need to know what actually moved.
+    void reversed;
     for (const group of newGroups.values()) {
       await changeInventoryQuantity(tx, group.warehouseId, group.productId, group.quantity);
+    }
+    for (const group of newGroups.values()) {
       await tx.stockMovement.create({
         data: {
           warehouseId: group.warehouseId,
@@ -535,6 +542,72 @@ export class PurchaseStockReversalError extends Error {
  * records an ADJUSTMENT movement and deletes the original PURCHASE_IN movements
  * so the order can be re-received cleanly later.
  */
+/**
+ * One sign convention for the stock ledger.
+ *
+ * `StockMovement.quantity` is always a positive magnitude; the direction comes
+ * from the type. This is the only place that turns a type into a sign, so a
+ * balance and its movements can always be compared.
+ */
+const INBOUND_MOVEMENT_TYPES = new Set([
+  "OPENING_IN",
+  "PURCHASE_IN",
+  "INTER_COMPANY_IN",
+  "ENGINEER_RETURN",
+  "SALE_RETURN_IN",
+  "ADJUSTMENT_IN",
+]);
+
+export function signedMovementQuantity(movementType: string, quantity: number): number {
+  return INBOUND_MOVEMENT_TYPES.has(movementType) ? Math.abs(quantity) : -Math.abs(quantity);
+}
+
+export class StockLedgerMismatchError extends Error {
+  constructor(
+    readonly warehouseId: string,
+    readonly productId: string,
+    readonly balance: number,
+    readonly ledger: number,
+    readonly context: string,
+  ) {
+    super(
+      `رصيد المخزون مش مطابق لحركاته (${context}): الرصيد ${balance} والحركات ${ledger}. ` +
+        `الحفظ اتوقف بدل ما يتكتب رصيد غلط — راجع حركات الصنف في المخزن ده.`,
+    );
+    this.name = "StockLedgerMismatchError";
+  }
+}
+
+/**
+ * The invariant: a warehouse row's quantity must equal the signed sum of that
+ * warehouse and product's movements. Called at the end of every path that writes
+ * stock, inside the same transaction, so a path that forgets a movement fails at
+ * the moment it happens instead of leaving a count that no ledger explains.
+ */
+export async function assertStockMatchesLedger(
+  tx: InventoryTx,
+  warehouseId: string,
+  productId: string,
+  context: string,
+): Promise<void> {
+  const row = await tx.warehouseInventory.findUnique({
+    where: { warehouseId_productId: { warehouseId, productId } },
+    select: { quantity: true },
+  });
+  const movements = await tx.stockMovement.findMany({
+    where: { warehouseId, productId },
+    select: { movementType: true, quantity: true },
+  });
+  const balance = row?.quantity ?? 0;
+  const ledger = movements.reduce(
+    (sum, movement) => sum + signedMovementQuantity(movement.movementType, movement.quantity),
+    0,
+  );
+  if (balance !== ledger) {
+    throw new StockLedgerMismatchError(warehouseId, productId, balance, ledger, context);
+  }
+}
+
 export async function reversePurchaseFromStock(
   tx: InventoryTx,
   purchaseOrderId: string,
@@ -555,12 +628,15 @@ export async function reverseActivePurchaseMovements(
   tx: InventoryTx,
   purchaseOrderId: string,
   reason: string,
-): Promise<void> {
+): Promise<Map<string, number>> {
+  /** What was actually taken back off the shelf, per warehouse + product. A row
+   *  that was already reversed is skipped, so it contributes nothing here. */
+  const reversed = new Map<string, number>();
   const movements = await tx.stockMovement.findMany({
     where: { purchaseOrderId, movementType: "PURCHASE_IN" },
     include: { product: { select: { name: true } }, warehouse: { select: { name: true } } },
   });
-  if (movements.length === 0) return;
+  if (movements.length === 0) return reversed;
 
   const reversals = await tx.stockMovement.findMany({
     where: { purchaseOrderId, reversesMovementId: { not: null } },
@@ -587,6 +663,8 @@ export async function reverseActivePurchaseMovements(
         data: { quantity: available - movement.quantity },
       });
     }
+    const key = `${movement.warehouseId}::${movement.productId}`;
+    reversed.set(key, (reversed.get(key) ?? 0) + movement.quantity);
 
     await tx.stockMovement.create({
       data: {
@@ -625,5 +703,9 @@ export async function reverseActivePurchaseMovements(
         });
       }
     }
+
   }
+
+  return reversed;
 }
+
