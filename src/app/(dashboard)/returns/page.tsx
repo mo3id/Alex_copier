@@ -11,6 +11,7 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import { returnSettlementSplit } from "@/lib/return-settlement";
 import SearchableSelect from "@/components/SearchableSelect";
 import PrintMenu from "@/components/PrintMenu";
@@ -675,39 +676,48 @@ export default function ReturnsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    // The dialog names the record: a list of identical "delete this return?"
-    // dialogs is how the wrong row gets deleted.
-    const record = returns.find((row) => row.id === id);
-    const recordLabel = record ? ` ${displayReturnNumber(record)}` : "";
-    const confirmed = await confirmAction({
-      title: dir === "rtl" ? t("ui.confirmDeletingTheReturnP1", { p1: recordLabel }) : `Confirm deletion of return${recordLabel}`,
-      message:
-        dir === "rtl"
-          ? t("ui.returnP1WillBeDeleted", { p1: recordLabel })
-          : `Return${recordLabel} will be deleted permanently; stock quantities and customer/company balances will be reversed if approved.`,
-      confirmLabel: t("common.delete"),
-    });
-    if (!confirmed) return;
+  const handleDelete = (id: string) => {
+    // The dialog names the record and says what the money and the stock will do:
+    // a list of identical "delete this return?" dialogs is how the wrong row
+    // gets deleted, and «سيتم الحذف» alone tells nobody what comes back.
+    setDeleteTarget(returns.find((row) => row.id === id) ?? null);
+  };
+
+  const deleteReturn = async (reason: string) => {
+    const target = deleteTarget;
+    if (!target) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
-      const res = await fetch(`/api/returns/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/returns/${target.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
       if (!res.ok) {
-        const data = await res.json();
-        toastError(data?.error || t("ui.couldNotDelete"));
+        const data = await res.json().catch(() => null);
+        setDeleteError(data?.error || t("ui.couldNotDelete"));
         return;
       }
-      setReturns((prev) => prev.filter((item) => item.id !== id));
+      setDeleteTarget(null);
+      setReturns((prev) => prev.filter((item) => item.id !== target.id));
       await fetchData();
       notifyDataChanged(["returns", "sales", "purchases", "customers", "suppliers", "products", "inventory", "settlements", "treasury"]);
       toastSuccess(successMessage({ action: "deleted", entity: "مرتجع" }));
     } catch {
       toastError(t("ui.anErrorOccurredWhileDeleting_2"));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
   // How an approved return gives the money back. «رصيد دائن» is the default:
   // nothing leaves the treasury, and the next invoice spends it. «نقدي» posts a
   // payment voucher for the part the customer really paid.
+  const [deleteTarget, setDeleteTarget] = useState<ReturnRecord | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const [settleTarget, setSettleTarget] = useState<ReturnRecord | null>(null);
   const [settlement, setSettlement] = useState<"credit" | "cash">("credit");
 
@@ -1388,7 +1398,40 @@ export default function ReturnsPage() {
         onClose={() => setSettleTarget(null)}
         title={t("ui.approveTheReturn")}
       >
-        {settleTarget && (() => {
+        <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("common.delete")}
+        subject={
+          deleteTarget
+            ? `${displayReturnNumber(deleteTarget)} · ${deleteTarget.product?.name ?? ""} · ${formatNumberAr(Number(deleteTarget.total ?? 0))} ج.م`
+            : undefined
+        }
+        consequences={
+          deleteTarget && deleteTarget.status !== "PENDING"
+            ? [
+                t("ui.theReturnIsDeleted"),
+                t("ui.theStockItMovedIsPutBack", {
+                  p1: deleteTarget.product?.name ?? "—",
+                  p2: formatNumberAr(Number(deleteTarget.quantity ?? 0)),
+                }),
+                t("ui.theTreasuryAmountItPaidIsPutBack", { p1: formatNumberAr(Number(deleteTarget.total ?? 0)) }),
+                t("ui.theBalanceOfP1IsPutBack", {
+                  p1: deleteTarget.customer?.name ?? deleteTarget.supplier?.name ?? "—",
+                }),
+              ]
+            : [t("ui.theReturnIsDeleted"), t("ui.itIsStillWaitingForApprovalSoNothingMoved")]
+        }
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void deleteReturn(reason)}
+      />
+
+      {settleTarget && (() => {
           const creditSplit = settlementSplitFor(settleTarget, "credit");
           const cashSplit = settlementSplitFor(settleTarget, "cash");
           const line =

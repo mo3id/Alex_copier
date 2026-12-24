@@ -4528,7 +4528,12 @@
     "ui.theSettlementIsDeleted": "التسوية هتتحذف نهائيًا",
     "ui.theTreasuryVoucherItCreatedIsReturned": "سند الخزينة اللي اتولد منها هيترجّع زي ما كان",
     "ui.theCustomerBalanceItMovedIsReturned": "رصيد العميل اللي اتحرك هيترجّع زي ما كان",
-    "ui.nothingWasPostedYetSoNothingIsReversed": "التسوية دي لسه مابدّلتش أي رصيد ولا خزينة، فمفيش حاجة هتترجّع"
+    "ui.nothingWasPostedYetSoNothingIsReversed": "التسوية دي لسه مابدّلتش أي رصيد ولا خزينة، فمفيش حاجة هتترجّع",
+    "ui.theReturnIsDeleted": "المرتجع هيتحذف نهائيًا",
+    "ui.theStockItMovedIsPutBack": "المخزون اللي اتحرك هيرجع زي ما كان: {p1} × {p2}",
+    "ui.theTreasuryAmountItPaidIsPutBack": "حركة الخزينة هترجع زي ما كانت: {p1} ج.م",
+    "ui.theBalanceOfP1IsPutBack": "رصيد {p1} هيرجع زي ما كان",
+    "ui.itIsStillWaitingForApprovalSoNothingMoved": "المرتجع لسه بانتظار الاعتماد: مفيش مخزون ولا خزينة اتحركوا، فمفيش حاجة هتترجع"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

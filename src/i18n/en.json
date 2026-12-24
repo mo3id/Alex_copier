@@ -4528,7 +4528,12 @@
     "ui.theSettlementIsDeleted": "The settlement is deleted permanently",
     "ui.theTreasuryVoucherItCreatedIsReturned": "The treasury voucher it created is reversed",
     "ui.theCustomerBalanceItMovedIsReturned": "The customer balance it moved is put back",
-    "ui.nothingWasPostedYetSoNothingIsReversed": "Nothing was posted yet, so nothing is reversed"
+    "ui.nothingWasPostedYetSoNothingIsReversed": "Nothing was posted yet, so nothing is reversed",
+    "ui.theReturnIsDeleted": "The return is deleted permanently",
+    "ui.theStockItMovedIsPutBack": "The stock it moved is put back: {p1} × {p2}",
+    "ui.theTreasuryAmountItPaidIsPutBack": "The treasury movement is put back: {p1} EGP",
+    "ui.theBalanceOfP1IsPutBack": "The balance of {p1} is put back",
+    "ui.itIsStillWaitingForApprovalSoNothingMoved": "It is still waiting for approval: no stock or cash moved, so nothing is reversed"
   },
   "guides": {
     "contentsNav": "Guides contents",

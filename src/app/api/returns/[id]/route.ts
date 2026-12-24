@@ -844,7 +844,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -854,6 +854,9 @@ async function DELETE__raw(
     }
 
     const { id } = await params;
+    // The dialog asks why; the reason belongs in the record of the deletion.
+    const body = (await request.json().catch(() => null)) as { reason?: unknown } | null;
+    const deleteReason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
     const existing = await prisma.returnTransaction.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
@@ -867,7 +870,12 @@ async function DELETE__raw(
       await auditTransaction(async (tx) => {
         // Logged first, inside the transaction: the row carries the whole return
         // as it was, and a rollback takes the row with it.
-        await recordAudit(tx, { entity: "ReturnTransaction", entityId: id, action: "DELETE", before: existing });
+        await recordAudit(tx, {
+          entity: "ReturnTransaction",
+          entityId: id,
+          action: "DELETE",
+          before: { ...existing, deleteReason: deleteReason || null },
+        });
         await claimStatusTransition(tx, id, existing.status, "REJECTED");
         if (isSimpleReturn(existing)) {
           await reverseSimpleReturnEffects(tx, existing, actor.id);
