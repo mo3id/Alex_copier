@@ -6,11 +6,13 @@ import { deleteCopierTestImage } from "@/lib/copier-test-upload";
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { deleteMachineMeterForTest, syncMachineMeterFromTest } from "@/lib/copier-test-meter";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 const TEST_INCLUDE = {
   engineer: { select: { id: true, name: true } },
   machine: { select: { id: true, serialNumber: true, model: true } },
-  customer: { select: { id: true, name: true } },
+  customer: { select: { id: true, name: true, companyId: true } },
 } as const;
 
 /**
@@ -45,19 +47,25 @@ function actorId(actor: unknown): string {
  * (Customer.engineerId). Every other role passes through.
  */
 async function engineerScopeCheck(actor: unknown, customerId: string) {
-  if (actorRole(actor) !== "ENGINEER") return null;
+  if (actorRole(actor) !== "ENGINEER") {
+    const customer = await prisma.customer.findUnique({
+      where: { id: customerId },
+      select: { companyId: true },
+    });
+    return crossCompanyResponse(actor as CompanyScopedActor, customer?.companyId ?? null);
+  }
   const mine = await ownEngineerId(actorId(actor));
   if (!mine) {
     return NextResponse.json({ error: "حساب المهندس غير مرتبط", code: "ENGINEER_NOT_LINKED" }, { status: 403 });
   }
   const customer = await prisma.customer.findUnique({
     where: { id: customerId },
-    select: { engineerId: true },
+    select: { engineerId: true, companyId: true },
   });
   if (!customer || customer.engineerId !== mine) {
     return NextResponse.json({ error: "هذا العميل غير مسند إليك", code: "CUSTOMER_NOT_ASSIGNED" }, { status: 403 });
   }
-  return null;
+  return crossCompanyResponse(actor as CompanyScopedActor, customer.companyId);
 }
 
 async function GET__raw(
@@ -78,6 +86,10 @@ async function GET__raw(
     if (!test) {
       return NextResponse.json({ error: "الاختبار غير موجود" }, { status: 404 });
     }
+    // A test belongs to the customer it was run for, and that customer belongs
+    // to a company; the test id alone is not permission to read it.
+    const foreignTest = crossCompanyResponse(user as CompanyScopedActor, test.customer?.companyId ?? null);
+    if (foreignTest) return foreignTest;
     await syncMachineMeterFromTest({
       testId: test.id,
       machineId: test.machineId,

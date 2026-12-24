@@ -13,6 +13,8 @@ import {
 import { ownEngineerId } from "@/lib/engineer-scope";
 import { parseEgyptDateTimeLocal } from "@/lib/datetime";
 import { syncMachineMeterFromTest } from "@/lib/copier-test-meter";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 const TEST_INCLUDE = {
   engineer: { select: { id: true, name: true } },
@@ -49,19 +51,25 @@ function actorId(actor: unknown): string {
  * to the engineer's record (Customer.engineerId). Managers pass through.
  */
 async function engineerScopeCheck(actor: unknown, customerId: string) {
-  if (actorRole(actor) !== "ENGINEER") return null;
+  if (actorRole(actor) !== "ENGINEER") {
+    const customer = await prisma.customer.findUnique({
+      where: { id: customerId },
+      select: { companyId: true },
+    });
+    return crossCompanyResponse(actor as CompanyScopedActor, customer?.companyId ?? null);
+  }
   const mine = await ownEngineerId(actorId(actor));
   if (!mine) {
     return NextResponse.json({ error: "حساب المهندس غير مرتبط", code: "ENGINEER_NOT_LINKED" }, { status: 403 });
   }
   const customer = await prisma.customer.findUnique({
     where: { id: customerId },
-    select: { engineerId: true },
+    select: { engineerId: true, companyId: true },
   });
   if (!customer || customer.engineerId !== mine) {
     return NextResponse.json({ error: "هذا العميل غير مسند إليك", code: "CUSTOMER_NOT_ASSIGNED" }, { status: 403 });
   }
-  return null;
+  return crossCompanyResponse(actor as CompanyScopedActor, customer.companyId);
 }
 
 async function GET__raw(

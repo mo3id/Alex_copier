@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(
   _request: Request,
@@ -18,7 +20,7 @@ async function GET__raw(
 
     const customer = await prisma.customer.findUnique({
       where: { id: customerId },
-      select: { id: true, engineerId: true },
+      select: { id: true, engineerId: true, companyId: true },
     });
     if (!customer) {
       return NextResponse.json({ error: "العميل غير موجود" }, { status: 404 });
@@ -32,6 +34,10 @@ async function GET__raw(
         return NextResponse.json({ error: "هذا العميل غير مسند إليك", code: "CUSTOMER_NOT_ASSIGNED" }, { status: 403 });
       }
     }
+
+    // The tests belong to the customer, and the customer belongs to a company.
+    const foreignCustomer = crossCompanyResponse(user as CompanyScopedActor, customer.companyId);
+    if (foreignCustomer) return foreignCustomer;
 
     const latest = await prisma.copierTest.findFirst({
       where: { customerId },
