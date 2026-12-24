@@ -366,7 +366,28 @@ async function POST__raw(request: Request) {
         sum + item.quantity * item.unitPrice - Math.min(item.discount ?? 0, item.quantity * item.unitPrice),
       0
     );
-    const orderDiscount = discountType === "PERCENTAGE" ? subtotal * Math.min(discountVal, 100) / 100 : Math.min(discountVal, subtotal);
+    // A discount bigger than the lines used to be clamped to them: the invoice
+    // saved at 0, still carried the 5,000 in `discount`, and the stock left the
+    // warehouse as if the sale had happened. A discount that large is a typo or
+    // a mistake, so it is refused with both numbers instead of silently eaten.
+    if (discountType === "PERCENTAGE" && discountVal > 100) {
+      return NextResponse.json(
+        { error: `نسبة الخصم ${discountVal}% أكبر من 100% — قلّلها أو شيلها.`, code: "INVALID_DISCOUNT" },
+        { status: 400 },
+      );
+    }
+    if (discountType === "FIXED" && discountVal > subtotal + 0.005) {
+      return NextResponse.json(
+        {
+          error: `الخصم ${(Math.round(discountVal * 100) / 100).toFixed(2)} ج.م أكبر من إجمالي البنود ${(Math.round(subtotal * 100) / 100).toFixed(2)} ج.م — قلّل الخصم أو شيله.`,
+          code: "DISCOUNT_EXCEEDS_TOTAL",
+          discount: Math.round(discountVal * 100) / 100,
+          subtotal: Math.round(subtotal * 100) / 100,
+        },
+        { status: 400 },
+      );
+    }
+    const orderDiscount = discountType === "PERCENTAGE" ? subtotal * discountVal / 100 : discountVal;
     const taxable = subtotal - orderDiscount;
     const total = Math.round((taxable + taxable * Math.max(0, resolvedTaxRate) / 100) * 100) / 100;
 
@@ -546,7 +567,13 @@ async function POST__raw(request: Request) {
           total,
           paidAmount: initialPaidAmount,
           creditUsed: creditSplit.creditUsed,
-          paymentStatus: paymentMethod === "CASH" ? "PAID" : initialPaidAmount >= total ? "PAID" : initialPaidAmount > 0 ? "PARTIAL" : "PENDING",
+          // A zero invoice collected nothing, whatever the payment method says.
+          paymentStatus:
+            total > 0 && (paymentMethod === "CASH" || initialPaidAmount >= total)
+              ? "PAID"
+              : initialPaidAmount > 0
+                ? "PARTIAL"
+                : "PENDING",
           tradeInTotal: 0,
           orderDate: new Date(raw.orderDate),
         },

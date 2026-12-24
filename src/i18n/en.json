@@ -4442,7 +4442,9 @@
     "transfersFromMainTreasury": "Transfers from the main treasury",
     "transfersToMainTreasury": "Transfers to the main treasury",
     "theServerDidNotAnswerInTime": "The server did not answer within 30 seconds. Check the connection and retry — the delete is not confirmed.",
-    "addAtLeastOneInvoiceItem": "Add at least one line to the invoice: pick the product, the quantity and the price."
+    "addAtLeastOneInvoiceItem": "Add at least one line to the invoice: pick the product, the quantity and the price.",
+    "discountExceedsTotal": "The discount of {p1} EGP is more than the lines total of {p2} EGP. Lower it or remove it.",
+    "discountPercentTooHigh": "The discount of {p1}% is more than 100%. Lower it or remove it."
   },
   "guides": {
     "contentsNav": "Guides contents",

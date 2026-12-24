@@ -325,7 +325,7 @@ export default function SalesPage() {
   // A half-filled line names the row it is on; the header fields name
   // themselves. Both stay under the field until the value is fixed.
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
-  const [formFieldErrors, setFormFieldErrors] = useState<{ company?: string; customer?: string; treasury?: string; items?: string; tradeIn?: string }>({});
+  const [formFieldErrors, setFormFieldErrors] = useState<{ company?: string; customer?: string; treasury?: string; items?: string; tradeIn?: string; discount?: string }>({});
   const [priceHistory, setPriceHistory] = useState<Record<string, PriceHistory>>({});
   const [priceHistoryLoading, setPriceHistoryLoading] = useState<Record<string, boolean>>({});
   const [showInterForm, setShowInterForm] = useState(false);
@@ -362,10 +362,12 @@ export default function SalesPage() {
           )
         : 0;
     const discVal = parseFloat(form.discount) || 0;
+    // No clamping here: a discount larger than the lines is a mistake, and the
+    // screen has to say so instead of quietly showing a zero total.
+    const discountTooLarge =
+      form.discountType === "PERCENTAGE" ? discVal > 100 : discVal > subtotal + 0.005;
     const orderDiscount =
-      form.discountType === "PERCENTAGE"
-        ? (subtotal * Math.min(discVal, 100)) / 100
-        : Math.min(discVal, subtotal);
+      form.discountType === "PERCENTAGE" ? (subtotal * Math.min(discVal, 100)) / 100 : discVal;
     const taxable = Math.max(0, subtotal - orderDiscount);
     const safeTaxRate = resolveTaxRate(form.isTaxInvoice, form.taxRate, defaultVatRate);
     const taxAmount = (taxable * Math.max(0, safeTaxRate)) / 100;
@@ -383,6 +385,8 @@ export default function SalesPage() {
     return {
       subtotal,
       orderDiscount,
+      discountTooLarge,
+      discountValue: discVal,
       taxable,
       taxAmount,
       taxRate: safeTaxRate,
@@ -1096,6 +1100,22 @@ export default function SalesPage() {
       // falls back to — so an untouched row keeps the old behaviour.
       warehouseId: row.warehouseId || undefined,
     }));
+    // A discount bigger than the lines is refused here, before anything is
+    // sent: the soft «الإجمالي صفر — متابعة؟» warning must not be the only thing
+    // between a typo and a saved zero invoice.
+    if (liveSalesTotals.discountTooLarge) {
+      setFormFieldErrors({
+        discount:
+          form.discountType === "PERCENTAGE"
+            ? t("ui.discountPercentTooHigh", { p1: formatNumberAr(liveSalesTotals.discountValue) })
+            : t("ui.discountExceedsTotal", {
+                p1: formatNumberAr(liveSalesTotals.discountValue),
+                p2: formatNumberAr(liveSalesTotals.subtotal),
+              }),
+      });
+      return;
+    }
+
     // A zero price is a decision, and it is asked exactly once: the answer
     // travels to the API as confirmZeroPrice so the server does not ask the
     // same question again with a second dialog.
@@ -1650,7 +1670,7 @@ export default function SalesPage() {
             />
             <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("ui.tax_2")}</label><div className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2.5"><input id="isTaxInvoice" type="checkbox" checked={form.isTaxInvoice} onChange={(e) => setForm({ ...form, isTaxInvoice: e.target.checked, taxRate: e.target.checked ? String(defaultVatRate) : "0" })} className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" /><label htmlFor="isTaxInvoice" className="text-sm font-medium text-slate-700">{t("ui.taxInvoice")}</label>{form.isTaxInvoice && <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-700">{resolveTaxRate(true, form.taxRate, defaultVatRate)}%</span>}</div></div>
             {form.isTaxInvoice && <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.taxRate")}</label><input type="number" min="0" step="0.01" placeholder={t("sales.taxRate")} value={form.taxRate} onChange={(e) => setForm({ ...form, taxRate: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /></div>}
-            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label><div className="flex gap-2"><input type="number" placeholder={t("sales.discount")} value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /><select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} className="min-w-[7rem] rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="FIXED">{t("sales.discountTypeFixed")}</option><option value="PERCENTAGE">{t("sales.discountTypePercent")}</option></select></div></div>
+            <div className="space-y-1.5"><label className="block text-sm font-medium text-slate-700">{t("sales.discount")}</label><div className="flex gap-2"><input type="number" placeholder={t("sales.discount")} value={form.discount} onChange={(e) => setForm({ ...form, discount: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" /><select value={form.discountType} onChange={(e) => setForm({ ...form, discountType: e.target.value })} className="min-w-[7rem] rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="FIXED">{t("sales.discountTypeFixed")}</option><option value="PERCENTAGE">{t("sales.discountTypePercent")}</option></select></div>{formFieldErrors.discount && <p role="alert" className="text-xs font-medium text-red-600">{formFieldErrors.discount}</p>}</div>
           </div>
 
           {/* طريقة الدفع وشروط السداد - إبراز الحساب الآجل والمدفوع والمتبقي */}

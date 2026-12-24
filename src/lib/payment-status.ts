@@ -55,7 +55,10 @@ export async function computePaymentStatus(
   const covered = Math.min(effectiveTotal, order.paidAmount + (order.tradeInTotal || 0));
 
   if (effectiveTotal <= 0) {
-    return "PAID";
+    // An invoice worth nothing is not "paid": nothing was collected and nothing
+    // is owed. Calling it PAID made a mistyped discount look settled on the
+    // list. Only money that really came in (cash or a trade-in) earns PAID.
+    return order.paidAmount > 0 || (order.tradeInTotal || 0) > 0 ? "PAID" : "PENDING";
   }
 
   if (covered >= effectiveTotal) {

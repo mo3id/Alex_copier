@@ -4442,7 +4442,9 @@
     "transfersFromMainTreasury": "تحويلات من الخزنة الرئيسية",
     "transfersToMainTreasury": "تحويلات للخزنة الرئيسية",
     "theServerDidNotAnswerInTime": "مفيش رد من السيرفر خلال 30 ثانية. اتأكد من الاتصال وأعد المحاولة — الحذف مش مؤكد.",
-    "addAtLeastOneInvoiceItem": "لازم تضيف صنف واحد على الأقل في الفاتورة — اختار الصنف والكمية والسعر"
+    "addAtLeastOneInvoiceItem": "لازم تضيف صنف واحد على الأقل في الفاتورة — اختار الصنف والكمية والسعر",
+    "discountExceedsTotal": "الخصم {p1} ج.م أكبر من إجمالي البنود {p2} ج.م — قلّل الخصم أو شيله.",
+    "discountPercentTooHigh": "نسبة الخصم {p1}% أكبر من 100% — قلّلها أو شيلها."
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

@@ -212,7 +212,26 @@ async function PUT__raw(
         sum + item.quantity * item.unitPrice - Math.min(item.discount ?? 0, item.quantity * item.unitPrice),
       0
     );
-    const orderDiscount = discountType === "PERCENTAGE" ? subtotal * Math.min(discountVal, 100) / 100 : Math.min(discountVal, subtotal);
+    // Same rule as creating the invoice: an edit cannot swallow a discount that
+    // is larger than the lines it discounts.
+    if (discountType === "PERCENTAGE" && discountVal > 100) {
+      return NextResponse.json(
+        { error: `نسبة الخصم ${discountVal}% أكبر من 100% — قلّلها أو شيلها.`, code: "INVALID_DISCOUNT" },
+        { status: 400 },
+      );
+    }
+    if (discountType === "FIXED" && discountVal > subtotal + 0.005) {
+      return NextResponse.json(
+        {
+          error: `الخصم ${(Math.round(discountVal * 100) / 100).toFixed(2)} ج.م أكبر من إجمالي البنود ${(Math.round(subtotal * 100) / 100).toFixed(2)} ج.م — قلّل الخصم أو شيله.`,
+          code: "DISCOUNT_EXCEEDS_TOTAL",
+          discount: Math.round(discountVal * 100) / 100,
+          subtotal: Math.round(subtotal * 100) / 100,
+        },
+        { status: 400 },
+      );
+    }
+    const orderDiscount = discountType === "PERCENTAGE" ? subtotal * discountVal / 100 : discountVal;
     const taxable = subtotal - orderDiscount;
     const total = Math.round((taxable + taxable * Math.max(0, resolvedTaxRate) / 100) * 100) / 100;
 
