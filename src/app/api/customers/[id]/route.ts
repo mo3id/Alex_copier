@@ -415,3 +415,7 @@ async function DELETE__raw(
 export const GET = withApiErrors(GET__raw);
 export const PUT = withApiErrors(PUT__raw);
 export const DELETE = withApiErrors(DELETE__raw);
+
+// Deleting reverses stock, vouchers and the ledger; the default function limit
+// kills that mid-way and the screen gets no answer at all.
+export const maxDuration = 60;

@@ -66,6 +66,18 @@ export function apiErrorMessage(
 }
 
 /**
+ * A delete that never got an answer: the request timed out, or the connection
+ * dropped before the server said anything. The record is almost certainly
+ * still there, so the screen says so instead of staying unchanged in silence.
+ */
+export function noAnswerMessage(actionLabel: string, t: (key: string) => string): string {
+  const ar = `${actionLabel}: مافيش رد من السيرفر في الوقت المحدد. السجل غالبًا لسه موجود زي ما هو — راجع القايمة وجرّب تاني.`;
+  const en = `${actionLabel}: no answer from the server in time. The record is most likely still there — check the list and try again.`;
+  const line = getErrorLocale() === "ar" ? ar : en;
+  return line || t("common.error");
+}
+
+/**
  * The one helper a screen calls when a request fails: it reads the body, picks
  * the Arabic (or English) message, sends an expired session to the sign-in
  * page, and hands back the line to show. Never throws, whatever the body is.

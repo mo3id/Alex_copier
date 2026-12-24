@@ -28,7 +28,7 @@ import PrintMenu from "@/components/PrintMenu";
 import { printInvoiceDocument } from "@/lib/print-document";
 import { useConfirm, useReasonConfirm, useToast } from "@/components/UIProvider";
 import { askOverdraftAcceptance, isInsufficientFunds } from "@/lib/treasury-overdraft-client";
-import { apiErrorMessage } from "@/lib/api-client";
+import { apiErrorMessage, noAnswerMessage } from "@/lib/api-client";
 import { apiFetch } from "@/lib/fetch-client";
 import SubmitButton from "@/components/SubmitButton";
 import { DateTimeCell } from "@/components/DateTimeCell";
@@ -868,6 +868,9 @@ export default function PurchasesPage() {
       });
       if (!response.ok) { toastError(apiErrorMessage(data as { code?: string; error?: string }, t)); return; }
     } catch {
+      // A delete that got no answer used to leave the screen exactly as it was,
+      // with no word: the accountant thought it worked and it had not.
+      toastError(noAnswerMessage(t("ui.deletePurchaseOrderP1", { p1: orderRef }), t));
       return;
     }
     setPriceHistory({});

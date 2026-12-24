@@ -636,7 +636,7 @@ async function PUT__raw(
       await recordAudit(tx, { entity: "SalesOrder", entityId: id, action: "UPDATE", before: existing, after });
 
       return after;
-    }, { timeout: 120000 });
+    }, { timeout: 50000 });
 
     // The order plus the deficits this edit was allowed to leave, so the UI can
     // state the resulting balance instead of implying the stock was there.
@@ -959,7 +959,7 @@ async function DELETE__raw(
 
       // Delete the order (cascades to items, installments via Prisma)
       await tx.salesOrder.delete({ where: { id } });
-    }, { maxWait: 10000, timeout: 60000 });
+    }, { maxWait: 10000, timeout: 50000 });
 
     return NextResponse.json({ message: "تم حذف أمر البيع" });
   } catch (error) {
@@ -981,6 +981,6 @@ export const GET = withApiErrors(GET__raw);
 export const PUT = withApiErrors(PUT__raw);
 export const DELETE = withApiErrors(DELETE__raw);
 
-
-
-
+// Deleting reverses stock, vouchers and the ledger; the default function limit
+// kills that mid-way and the screen gets no answer at all.
+export const maxDuration = 60;

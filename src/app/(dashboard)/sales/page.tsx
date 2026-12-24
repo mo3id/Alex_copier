@@ -33,7 +33,7 @@ import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import StatsCards from "@/components/StatsCards";
 import { useConfirm, useToast } from "@/components/UIProvider";
-import { apiErrorMessage, fill } from "@/lib/api-client";
+import { apiErrorMessage, fill, noAnswerMessage } from "@/lib/api-client";
 import FormModal from "@/components/FormModal";
 import ContractTypeChooser from "@/components/ContractTypeChooser";
 import ProductFormModal from "@/components/ProductFormModal";
@@ -1356,12 +1356,21 @@ export default function SalesPage() {
       title: dir === "rtl" ? t("ui.confirmDeletingSalesInvoiceP1", { p1: ref }) : `Confirm deletion of sale ${ref}`,
       message: deleteMessage,
     }))) return;
-    const res = await fetch(order.isIntercompany ? `/api/sales/intercompany/${id}` : `/api/sales/${id}`, {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirmReverseCollections: true }),
-    });
-    const data = await res.json().catch(() => null);
+    let res: Response;
+    let data: { code?: string; error?: string } | null = null;
+    try {
+      res = await fetch(order.isIntercompany ? `/api/sales/intercompany/${id}` : `/api/sales/${id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmReverseCollections: true }),
+      });
+      data = await res.json().catch(() => null);
+    } catch {
+      // No answer at all: the invoice was not deleted, and saying nothing left
+      // the accountant clicking a button that quietly did nothing.
+      toastError(noAnswerMessage(t("ui.confirmDeletingSalesInvoiceP1", { p1: ref }), t));
+      return;
+    }
     if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
     setOrders((prev) => prev.filter((o) => o.id !== id));
     setViewingOrder((prev) => (prev?.id === id ? null : prev));

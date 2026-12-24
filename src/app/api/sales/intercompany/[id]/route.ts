@@ -614,7 +614,7 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
       });
 
       return { interInvoice: invoice, order: finalOrder, internalTotal, costTotal, total };
-    }, { timeout: 120000 });
+    }, { timeout: 50000 });
 
     // The invoice plus the deficits this edit was allowed to leave in the source
     // warehouse, so the UI can state the resulting balance.
@@ -768,7 +768,7 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
       await tx.installment.deleteMany({ where: { salesOrderId: orderId } });
       await tx.interCompanyInvoice.delete({ where: { id: invoice.id } });
       await tx.salesOrder.delete({ where: { id: orderId } });
-    }, { timeout: 120000 });
+    }, { timeout: 50000 });
 
     return NextResponse.json({ message: "تم حذف البيع الداخلي وعكس المخزون والديون والقيود" });
   } catch (error) {
@@ -786,3 +786,8 @@ async function DELETE__raw(_request: Request, { params }: { params: Promise<{ id
 }
 
 export const DELETE = withApiErrors(DELETE__raw);
+
+// A delete touches stock, treasury and the ledger; Vercel kills a function at
+// its default limit long before that finishes, and a killed function answers
+// with nothing at all — which reads on screen as a button that did nothing.
+export const maxDuration = 60;

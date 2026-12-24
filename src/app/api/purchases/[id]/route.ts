@@ -440,7 +440,7 @@ async function PUT__raw(
       await recordAudit(tx, { entity: "PurchaseOrder", entityId: id, action: "UPDATE", before: existing, after });
 
       return after;
-    }, { maxWait: 10000, timeout: 60000 });
+    }, { maxWait: 10000, timeout: 50000 });
 
     const uniqueWarnings = [...new Set(warnings)];
     return NextResponse.json(uniqueWarnings.length ? { ...po, warnings: uniqueWarnings } : po);
@@ -499,7 +499,7 @@ async function DELETE__raw(
       await recordAudit(tx, { entity: "PurchaseOrder", entityId: id, action: "DELETE", before });
 
       await tx.purchaseOrder.delete({ where: { id } });
-    }, { maxWait: 10000, timeout: 60000 });
+    }, { maxWait: 10000, timeout: 50000 });
     return NextResponse.json({ message: "تم الحذف" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
@@ -519,3 +519,8 @@ async function DELETE__raw(
 export const GET = withApiErrors(GET__raw);
 export const PUT = withApiErrors(PUT__raw);
 export const DELETE = withApiErrors(DELETE__raw);
+
+// A delete touches stock, treasury and the ledger; Vercel kills a function at
+// its default limit long before that finishes, and a killed function answers
+// with nothing at all — which reads on screen as a button that did nothing.
+export const maxDuration = 60;

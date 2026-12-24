@@ -19,6 +19,13 @@ const mocks = vi.hoisted(() => {
     treasuryTransaction: { findMany: vi.fn().mockResolvedValue([]) },
     installment: { deleteMany: vi.fn() },
     account: { findFirst: vi.fn() },
+    // The invoice number now comes from the shared SALE sequence, so the fake
+    // needs the sequence table the allocator reads.
+    documentSequence: {
+      findUnique: vi.fn().mockResolvedValue({ lastNumber: 78 }),
+      create: vi.fn().mockResolvedValue({ lastNumber: 79 }),
+      upsert: vi.fn().mockResolvedValue({ lastNumber: 79 }),
+    },
     // Source company's negative-stock policy, read inside the transaction.
     inventorySetting: {
       findUnique: vi.fn(),
@@ -147,6 +154,11 @@ describe("intercompany target-side stock guard (Phase 1)", () => {
     const res = await POST(jsonReq("http://localhost/api/sales/intercompany", "POST", baseBody));
 
     expect(res.status).toBe(201);
+    // The internal sale takes the sales sequence (SO-2026-000079), not a random
+    // IC-… number and not the id-derived SO-2YXOR0HB the accountant could not
+    // find in the register.
+    const createdData = mocks.db.salesOrder.create.mock.calls.at(-1)?.[0]?.data as { invoiceNumber?: string };
+    expect(createdData.invoiceNumber).toMatch(/^SO-\d{4}-\d{6}$/);
   });
 
   it("PUT reverts to a clean state in one transaction window", async () => {

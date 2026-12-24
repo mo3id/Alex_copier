@@ -106,6 +106,12 @@ function buildTx(work: { inventory: typeof store.inventory; movements: typeof st
       findUniqueOrThrow: async () => ({ total: 0, paidAmount: 0, tradeInTotal: 0, paymentMethod: "CREDIT", installments: [] }),
     },
     salesOrderItem: { create: async ({ data }: any) => data },
+    // The invoice number comes from the shared SALE sequence now.
+    documentSequence: {
+      findUnique: vi.fn().mockResolvedValue({ lastNumber: 78 }),
+      create: vi.fn().mockResolvedValue({ lastNumber: 79 }),
+      upsert: vi.fn().mockResolvedValue({ lastNumber: 79 }),
+    },
     interCompanyInvoice: {
       create: async ({ data }: any) => {
         const invoice = { id: `ic-inv-${work.interInvoices.length + 1}`, ...data };

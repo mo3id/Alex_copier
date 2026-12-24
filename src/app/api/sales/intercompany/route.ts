@@ -4,6 +4,11 @@ import { getGlobalVatRate } from "@/lib/vat-settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
+import { nextDocumentNumber } from "@/lib/document-number";
+
+function uniqueSuffix(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
+}
 import { AccountingError } from "@/lib/accounting/journal";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { internalCashAmount, postInterCompanyCustomerCash, postInterCompanyTreasury } from "@/lib/intercompany-treasury";
@@ -59,16 +64,6 @@ async function getCompanyAccounts(tx: PrismaTx, companyId: string): Promise<Acco
     revenue: revenue.id,
     cogs: cogs.id,
   };
-}
-
-function uniqueSuffix(): string {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
-}
-
-function makeInvoiceNumber(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `IC-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${uniqueSuffix()}`;
 }
 
 async function POST__raw(request: Request) {
@@ -179,9 +174,11 @@ async function POST__raw(request: Request) {
     // Hoisted out of the transaction so the response can tell the client which
     // items went below zero in the source warehouse.
     let acceptedShortfalls: StockShortfall[] = [];
-    const invoiceNumber = makeInvoiceNumber();
-
     const result = await auditTransaction(async (tx: PrismaTx) => {
+      // The accountant quotes the sales sequence, so an internal sale takes the
+      // same one (SO-2026-0000xx). The old random `IC-…` number read as a
+      // different kind of document and could never be looked up in the register.
+      const invoiceNumber = await nextDocumentNumber(tx as never, "SALE", new Date());
       const warehouses = await tx.warehouse.findMany({
         where: { companyId: { in: [fromCompanyId, toCompanyId] }, isMain: true },
       });
@@ -196,6 +193,10 @@ async function POST__raw(request: Request) {
         data: {
           companyId: toCompanyId,
           customerId,
+          // The destination invoice carries the sales sequence too: without it
+          // the order showed an id-derived SO-2YXOR0HB that is not a document
+          // number the accountant can find anywhere.
+          invoiceNumber,
           engineerId: engineerId || null,
           status: "CONFIRMED",
           categoryId: typeof body.categoryId === "string" && body.categoryId ? body.categoryId : null,
