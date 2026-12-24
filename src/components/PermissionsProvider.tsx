@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { signInAgain } from "@/lib/boot-guard";
 import { useSessionUser } from "@/components/SessionUserProvider";
 import type { ActionKey } from "@/lib/rbac-catalog";
 import { isIrreducibleRole, type Page } from "@/lib/permissions";
@@ -169,9 +170,11 @@ export function PermissionsProvider({ children, initial }: { children: ReactNode
       return;
     }
     if (result.expired) {
-      // Send him to the sign-in screen with a sentence that says what happened.
+      // An expired session is a door, not a permission problem: go to the sign-in
+      // screen now. A hard navigation, because the client router can be dropped
+      // mid-flight and the screen was left on the loading splash for ever.
       setLoaded(false);
-      router.replace("/login?expired=1");
+      signInAgain();
       return;
     }
     stampRef.current = result.stamp;

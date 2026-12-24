@@ -4602,6 +4602,8 @@
   },
   "shell": {
     "appTitle": "Alex Copier - ERP System",
+    "permissionsTimedOut": "Your permissions did not load. Press retry.",
+    "signInAgain": "Your session ended. Press sign in and we bring you back here.",
     "appDescription": "Machine sales and maintenance management system - Alex Copier",
     "notFoundTitle": "Page not found",
     "notFoundBody": "The link you tried to open is not available, or it has moved.",

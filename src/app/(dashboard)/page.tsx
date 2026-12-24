@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n, type TFn } from "@/i18n/context";
 import IntentLink from "@/components/IntentLink";
 import PrinterLoader from "@/components/PrinterLoader";
+import { signInAgain } from "@/lib/boot-guard";
 import { DateTimeCell } from "@/components/DateTimeCell";
 import RefreshButton from "@/components/RefreshButton";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -125,6 +126,12 @@ export default function Dashboard() {
       const params = new URLSearchParams({ period });
       if (companyId) params.set("companyId", companyId);
       const res = await fetch(`/api/dashboard?${params.toString()}`, { cache: "no-store", signal: controller.signal });
+      // An expired session is a door, not a broken screen: sign in again instead
+      // of sitting on the splash with a request that will never succeed.
+      if (res.status === 401) {
+        signInAgain();
+        return;
+      }
       if (!res.ok) throw new Error("request failed");
       setData((await res.json()) as DashboardPayload);
       setFailed(false);
