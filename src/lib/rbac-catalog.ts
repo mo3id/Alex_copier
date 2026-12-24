@@ -138,6 +138,7 @@ export const EXACT_ROUTE_PAGE: Record<string, Page> = {
   "audit-log": "auditLog",
   "opening-balances": "companies",
   "opening-balances/reverse": "companies",
+  "opening-balances/stock": "companies",
 };
 
 /** Longest-prefix wins, so `customers/import` resolves before `customers`. */
@@ -363,7 +364,9 @@ function actionForVerb(verb: string, route: string): ActionKey | null {
   const segments = route.split("/").filter(Boolean);
   const last = segments[segments.length - 1] ?? "";
 
-  if (route === "opening-balances" || route === "opening-balances/reverse") return "edit";
+  // Posting opening balances (and the supplementary stock entry that completes
+  // them) is an edit of the books, not an add of a new record.
+  if (route === "opening-balances" || route === "opening-balances/reverse" || route === "opening-balances/stock") return "edit";
 
   // A trailing sub-resource name wins over the generic verb mapping.
   if (SUB_ACTION_BY_SEGMENT[last]) return SUB_ACTION_BY_SEGMENT[last];

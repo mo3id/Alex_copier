@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowRight, Plus, Scale, Trash2 } from "lucide-react";
 import CompanyTabs, { type CompanyTabOption } from "@/components/CompanyTabs";
 import { useConfirm, useToast } from "@/components/UIProvider";
+import { apiErrorMessage } from "@/lib/api-client";
 import { useI18n } from "@/i18n/context";
 import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import { usePermissions } from "@/components/PermissionsProvider";
@@ -317,6 +318,45 @@ export default function OpeningBalancesPage() {
   const difference = Math.round((debit - numbers.suppliers) * 100) / 100;
   const money = (value: number) => formatNumberByLocale(Math.round(value * 100) / 100, locale);
 
+  /** Post the value of opening stock that arrived after the opening entry. */
+  const postUnpostedStock = async () => {
+    const pending = state.unpostedStock;
+    if (!pending || pending.value <= 0) return;
+    const confirmed = await confirmAction({
+      title: t("ui.postUnpostedStockTitle"),
+      message: t("ui.postUnpostedStockConfirm", {
+        p1: String(pending.count),
+        p2: money(pending.value),
+      }),
+      confirmLabel: t("ui.postUnpostedStockValue", { p1: money(pending.value) }),
+      dismissOnBackdrop: false,
+    });
+    if (!confirmed) return;
+    setPostingStock(true);
+    try {
+      const res = await fetch("/api/opening-balances/stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(apiErrorMessage(data, t));
+        return;
+      }
+      if (Number(data?.posted ?? 0) === 0) {
+        toast.info(data?.message ?? t("ui.nothingLeftToPost"));
+      } else {
+        toast.success(String(data?.message ?? ""));
+      }
+      await load();
+    } catch {
+      toast.error(t("ui.couldNotPostTheOpeningStock"));
+    } finally {
+      setPostingStock(false);
+    }
+  };
+
   // ت9: correcting one line of a posted opening balance. The original entry is
   // never touched — the correction posts the difference as its own entry and
   // moves the one line it belongs to.
@@ -329,6 +369,7 @@ export default function OpeningBalancesPage() {
   const [adjustDisplay, setAdjustDisplay] = useState("");
   const [adjustReason, setAdjustReason] = useState("");
   const [adjustBusy, setAdjustBusy] = useState(false);
+  const [postingStock, setPostingStock] = useState(false);
   // One id per attempt: a double click or a retried request carries the same id,
   // so the server answers with the entry it already made instead of a second one.
   const [adjustRequestId, setAdjustRequestId] = useState("");
@@ -751,6 +792,18 @@ export default function OpeningBalancesPage() {
                   </li>
                 ))}
               </ul>
+              {/* A warning with no way out is worse than no warning: this posts
+                  the missing value as a supplementary opening entry. */}
+              <button
+                type="button"
+                onClick={postUnpostedStock}
+                disabled={postingStock || state.unpostedStock.value <= 0}
+                className="mt-2 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+              >
+                {postingStock
+                  ? t("common.loading")
+                  : t("ui.postUnpostedStockValue", { p1: money(state.unpostedStock.value) })}
+              </button>
             </div>
           )}
           {done && <div className="mt-2 font-mono text-xs opacity-70">{done}</div>}
