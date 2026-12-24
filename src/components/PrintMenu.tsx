@@ -20,8 +20,19 @@ export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: st
 
   useEffect(() => {
     if (!pos) return;
-    menu.current?.querySelector("button")?.focus({ preventScroll: true });
+    // A menu that closes itself the instant it opens looks like a button that
+    // does nothing. That is what happened in a wide table: clicking the trigger
+    // scrolled the row to reveal it, the capture-phase scroll listener fired,
+    // and the menu was gone before the pointer reached an item. A scroll in the
+    // first moments after opening is the open's own doing, not the reader's.
+    const openedAt = Date.now();
+    const openedNear = () => Date.now() - openedAt < 400;
     const dismiss = () => setPos(null);
+    const onScroll = (e: Event) => {
+      if (openedNear()) return;
+      if (e.target instanceof Node && menu.current?.contains(e.target)) return;
+      dismiss();
+    };
     const onDown = (e: PointerEvent) => {
       if (e.target instanceof Node && !menu.current?.contains(e.target) && !toggle.current?.contains(e.target)) dismiss();
     };
@@ -33,12 +44,12 @@ export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: st
     };
     window.addEventListener("pointerdown", onDown);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", dismiss);
     return () => {
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", dismiss);
     };
   }, [pos]);
