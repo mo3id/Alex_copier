@@ -6,6 +6,7 @@ import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helper
 import { traceError } from "@/lib/prisma-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { canActOnCompany, companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { allocateReturnAcrossLines, returnSourceLines } from "@/lib/return-warehouse";
 import { returnValueForLine } from "@/lib/sales-return-value";
 
 export const dynamic = "force-dynamic";
@@ -181,6 +182,10 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
   }
 
   let invoiceItemMap: Map<string, InvoiceItemInfo> | null = null;
+  // The invoice lines themselves (with their stores) and what was already
+  // returned against each line, so a return can go back where it came from.
+  let orderItems: { id: string; productId: string; quantity: number; warehouseId?: string | null }[] = [];
+  const alreadyReturnedByItem = new Map<string, number>();
   // The order itself is needed to value returned units at their share of the
   // invoice discount and tax, not at the raw list price.
   let saleOrderForValue: Parameters<typeof returnValueForLine>[0] | null = null;
@@ -191,7 +196,7 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
         items: true,
         returns: {
           where: { status: { in: ["PENDING", "APPROVED", "COMPLETED"] } },
-          select: { productId: true, quantity: true },
+          select: { productId: true, quantity: true, salesOrderItemId: true, purchaseOrderItemId: true },
         },
       },
     });
@@ -199,6 +204,14 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
       return NextResponse.json({ error: "فاتورة البيع غير موجودة أو لا تخص هذا العميل", code: "SALES_ORDER_NOT_FOUND" }, { status: 404 });
     }
     saleOrderForValue = salesOrder;
+    orderItems = salesOrder.items;
+    for (const returned of salesOrder.returns) {
+      if (!returned.salesOrderItemId) continue;
+      alreadyReturnedByItem.set(
+        returned.salesOrderItemId,
+        (alreadyReturnedByItem.get(returned.salesOrderItemId) ?? 0) + returned.quantity,
+      );
+    }
     invoiceItemMap = buildInvoiceItemMap(salesOrder.items, salesOrder.returns);
     for (const item of normalized) {
       const soItem = invoiceItemMap.get(item.productId);
@@ -224,12 +237,20 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
         items: true,
         returns: {
           where: { status: { in: ["PENDING", "APPROVED", "COMPLETED"] } },
-          select: { productId: true, quantity: true },
+          select: { productId: true, quantity: true, salesOrderItemId: true, purchaseOrderItemId: true },
         },
       },
     });
     if (!purchaseOrder || purchaseOrder.supplierId !== supplierId || purchaseOrder.companyId !== companyId) {
       return NextResponse.json({ error: "فاتورة الشراء غير موجودة أو لا تخص هذا المورد", code: "PURCHASE_ORDER_NOT_FOUND" }, { status: 404 });
+    }
+    orderItems = purchaseOrder.items;
+    for (const returned of purchaseOrder.returns) {
+      if (!returned.purchaseOrderItemId) continue;
+      alreadyReturnedByItem.set(
+        returned.purchaseOrderItemId,
+        (alreadyReturnedByItem.get(returned.purchaseOrderItemId) ?? 0) + returned.quantity,
+      );
     }
     invoiceItemMap = buildInvoiceItemMap(purchaseOrder.items, purchaseOrder.returns);
     for (const item of normalized) {
@@ -255,42 +276,57 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     const rows: { id: string }[] = [];
     for (const [lineIndex, item] of normalized.entries()) {
       const invoiceItem = invoiceItemMap?.get(item.productId);
-      // A sale return is worth the returned units' share of the net invoice plus
-      // their share of the tax; a purchase return keeps the ordered unit price.
-      const saleReturnValue =
-        type === "SALE_RETURN" && invoiceItem && saleOrderForValue
-          ? returnValueForLine(saleOrderForValue, invoiceItem.id, item.quantity)
-          : null;
-      const unitPrice = saleReturnValue ? saleReturnValue.unitPrice : invoiceItem ? invoiceItem.unitPrice : item.unitPrice;
-      const total = saleReturnValue ? saleReturnValue.total : Number((item.quantity * unitPrice).toFixed(2));
-      const taxAmount = saleReturnValue ? saleReturnValue.tax : 0;
-      const returnNumber = await nextDocumentNumber(tx, "RETURN");
-      const row = await tx.returnTransaction.create({
-        data: {
-          returnNumber,
-          companyId,
-          clientRequestId: lineIndex === 0 && clientRequestId ? clientRequestId : null,
-          type,
-          customerId: type === "SALE_RETURN" ? customerId : null,
-          supplierId: type === "PURCHASE_RETURN" ? supplierId : null,
-          salesOrderId: type === "SALE_RETURN" ? salesOrderId : null,
-          salesOrderItemId: type === "SALE_RETURN" && invoiceItem ? invoiceItem.id : null,
-          purchaseOrderId: type === "PURCHASE_RETURN" ? purchaseOrderId : null,
-          purchaseOrderItemId: type === "PURCHASE_RETURN" && invoiceItem ? invoiceItem.id : null,
-          productId: item.productId,
-          quantity: item.quantity,
-          unitPrice,
-          total,
-          taxAmount,
-          reason,
-          // A new return waits for approval: stock, cash and the customer or
-          // supplier balance only move when someone approves it (T11). The
-          // approval posts the same effects, and reversing it puts them back.
-          status: "PENDING",
-          warehouseId: warehouse.id,
-        },
-      });
-      rows.push(row);
+      // Which store each returned unit came from. One invoice can ship the same
+      // product from two stores, so a returned quantity is split across the
+      // invoice lines it came from — one return row per store — instead of every
+      // unit landing in the company's main warehouse.
+      const sources = returnSourceLines(orderItems, item.productId, alreadyReturnedByItem);
+      const allocations = allocateReturnAcrossLines(sources, item.quantity);
+      const plan = allocations.length > 0
+        ? allocations
+        : [{ itemId: invoiceItem?.id ?? "", warehouseId: null, quantity: item.quantity }];
+      for (const allocation of plan) {
+        const lineItemId = allocation.itemId || invoiceItem?.id || null;
+        // A sale return is worth the returned units' share of the net invoice
+        // plus their share of the tax; a purchase return keeps the ordered unit
+        // price.
+        const saleReturnValue =
+          type === "SALE_RETURN" && lineItemId && saleOrderForValue
+            ? returnValueForLine(saleOrderForValue, lineItemId, allocation.quantity)
+            : null;
+        const unitPrice = saleReturnValue ? saleReturnValue.unitPrice : invoiceItem ? invoiceItem.unitPrice : item.unitPrice;
+        const total = saleReturnValue ? saleReturnValue.total : Number((allocation.quantity * unitPrice).toFixed(2));
+        const taxAmount = saleReturnValue ? saleReturnValue.tax : 0;
+        const returnNumber = await nextDocumentNumber(tx, "RETURN");
+        const row = await tx.returnTransaction.create({
+          data: {
+            returnNumber,
+            companyId,
+            clientRequestId: lineIndex === 0 && allocation === plan[0] && clientRequestId ? clientRequestId : null,
+            type,
+            customerId: type === "SALE_RETURN" ? customerId : null,
+            supplierId: type === "PURCHASE_RETURN" ? supplierId : null,
+            salesOrderId: type === "SALE_RETURN" ? salesOrderId : null,
+            salesOrderItemId: type === "SALE_RETURN" ? lineItemId : null,
+            purchaseOrderId: type === "PURCHASE_RETURN" ? purchaseOrderId : null,
+            purchaseOrderItemId: type === "PURCHASE_RETURN" ? lineItemId : null,
+            productId: item.productId,
+            quantity: allocation.quantity,
+            unitPrice,
+            total,
+            taxAmount,
+            reason,
+            // A new return waits for approval: stock, cash and the customer or
+            // supplier balance only move when someone approves it (T11). The
+            // approval posts the same effects, and reversing it puts them back.
+            status: "PENDING",
+            // The store the units actually left from; the main store is only the
+            // answer for a line written before lines carried one.
+            warehouseId: allocation.warehouseId ?? warehouse.id,
+          },
+        });
+        rows.push(row);
+      }
     }
     return rows;
   });
