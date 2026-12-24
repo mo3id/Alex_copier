@@ -1,6 +1,5 @@
 "use client";
 
-import { apiErrorMessage } from "@/lib/api-client";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import { buildPrintTable, printHtmlDocument } from "@/lib/print-document";
@@ -30,6 +29,8 @@ import InvestorMonthNotice from "@/components/treasury/InvestorMonthNotice";
 import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import VoucherDeleteDialog from "@/components/treasury/VoucherDeleteDialog";
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
+import { apiErrorMessage } from "@/lib/api-client";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
 import {
@@ -296,6 +297,12 @@ export default function TreasuryPage() {
   // A refused voucher delete leaves a banner that stays after the dialog closes:
   // the answer has to outlive the click, or it reads as a click that did nothing.
   const [voucherDeleteBlocked, setVoucherDeleteBlocked] = useState<{ name: string; message: string } | null>(null);
+  // What the voucher about to be saved will change, worked out by the server.
+  const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
+  const [impactError, setImpactError] = useState<string | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactBusy, setImpactBusy] = useState(false);
+  const pendingVoucherRef = useRef<Record<string, unknown> | null>(null);
 
   // Reference lists for modals
   const [customers, setCustomers] = useState<SimpleOption[]>([]);
@@ -790,9 +797,7 @@ export default function TreasuryPage() {
       voucherRequestIdRef.current = globalThis.crypto.randomUUID();
     }
 
-    setSubmitting(true);
-    try {
-      const payload = {
+    const payload = {
         companyId: formCompanyId,
         treasuryId: formTreasuryId || undefined,
         voucherType: voucherModal,
@@ -820,7 +825,41 @@ export default function TreasuryPage() {
         description: formDescription,
         allowNegativeOverride: formPartyType === "EMPLOYEE",
         clientRequestId: voucherRequestIdRef.current,
-      };
+    };
+    // Nothing is posted until the window has shown what it will change. The
+    // preview runs the same save and rolls it back, so the figures on screen are
+    // the figures the save will write.
+    await openVoucherImpact(payload);
+  };
+
+  const openVoucherImpact = async (payload: Record<string, unknown>) => {
+    pendingVoucherRef.current = payload;
+    setImpactPreview(null);
+    setImpactError(null);
+    setImpactLoading(true);
+    try {
+      const res = await fetch("/api/treasury/transactions/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setImpactError(apiErrorMessage(data, t, "ui.couldNotPrepareTheEffect"));
+        return;
+      }
+      setImpactPreview(data as ImpactPreview);
+    } catch {
+      setImpactError(t("ui.anErrorOccurredWhileContacting"));
+    } finally {
+      setImpactLoading(false);
+    }
+  };
+
+  const submitVoucherPayload = async (payload: Record<string, unknown>) => {
+    setSubmitting(true);
+    setImpactBusy(true);
+    try {
       let res = await fetch("/api/treasury/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -862,6 +901,9 @@ export default function TreasuryPage() {
         return;
       }
       voucherRequestIdRef.current = null;
+      pendingVoucherRef.current = null;
+      setImpactPreview(null);
+      setImpactError(null);
       setVoucherModal(null);
       await fetchData();
       notifyDataChanged([
@@ -879,6 +921,7 @@ export default function TreasuryPage() {
       setErrorMsg(t("ui.anErrorOccurredWhileContacting"));
     } finally {
       setSubmitting(false);
+      setImpactBusy(false);
     }
   };
 
@@ -2857,6 +2900,24 @@ export default function TreasuryPage() {
           </div>
         </div>
       )}
+
+      <ImpactPreviewDialog
+        open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}
+        preview={impactPreview}
+        loading={impactLoading}
+        busy={impactBusy}
+        error={impactError}
+        onCancel={() => {
+          if (impactBusy) return;
+          pendingVoucherRef.current = null;
+          setImpactPreview(null);
+          setImpactError(null);
+        }}
+        onConfirm={() => {
+          const payload = pendingVoucherRef.current;
+          if (payload) void submitVoucherPayload(payload);
+        }}
+      />
 
       <VoucherDeleteDialog
         voucher={deleteTx}
