@@ -86,6 +86,7 @@ import {
   Search,
 } from "lucide-react";
 import DateField from "@/components/DateField";
+import { useSessionUser } from "@/components/SessionUserProvider";
 
 // ─────────────────────────────────────────────
 // Shapes returned by the HR APIs this page reads.
@@ -274,6 +275,7 @@ interface MappingValidation {
  */
 
 export default function ComprehensivePayrollPage() {
+  const { user } = useSessionUser();
   const { dir, locale, t } = useI18n();
   const confirmAction = useConfirm();
   const { canAct } = usePermissions();
@@ -565,7 +567,13 @@ export default function ComprehensivePayrollPage() {
       // The payroll lock is refused until the payroll accounts are linked, and
       // that refusal is easy to miss as a toast. Load the gap with the runs so
       // the screen says it before anyone presses lock.
-      fetch("/api/hr/settings"),
+      // Naming no company answers 400 COMPANY_REQUIRED on every arrival: it
+      // logged an error on a page that then worked. Ask for the company the
+      // reader works in; a group-level user's gap is loaded per company below,
+      // from the runs themselves.
+      user?.companyId
+        ? fetch(`/api/hr/settings?companyId=${encodeURIComponent(user.companyId)}`, { cache: "no-store" })
+        : Promise.resolve(null),
     ])
       .then(async ([empRes, runRes, trRes, deptRes, settingsRes]) => {
         if (empRes.ok) setEmployees(await empRes.json());
@@ -604,7 +612,7 @@ export default function ComprehensivePayrollPage() {
           const list = Array.isArray(deptData) ? deptData : deptData?.departments;
           if (Array.isArray(list)) setDepartments(list);
         }
-        if (settingsRes.ok) {
+        if (settingsRes?.ok) {
           const settingsData = await settingsRes.json().catch(() => ({}));
           setSettings(settingsData.settings ?? null);
           setAccounts(settingsData.accounts ?? []);

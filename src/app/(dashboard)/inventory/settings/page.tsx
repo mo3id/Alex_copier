@@ -6,6 +6,7 @@ import PrinterLoader from "@/components/PrinterLoader";
 import RefreshButton from "@/components/RefreshButton";
 import FilterSelect from "@/components/FilterSelect";
 import { useToast } from "@/components/UIProvider";
+import { useSessionUser } from "@/components/SessionUserProvider";
 import { apiErrorMessage, readApiError } from "@/lib/api-client";
 import { AlertTriangle, Cog, ShieldCheck } from "lucide-react";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -38,6 +39,7 @@ export default function InventorySettingsPage() {
   const [settings, setSettings] = useState<InventorySettings | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
   // A general manager belongs to no company, so they pick which one to edit.
+  const { user } = useSessionUser();
   const [companyId, setCompanyId] = useState("");
   const [needsCompany, setNeedsCompany] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -143,12 +145,30 @@ export default function InventorySettingsPage() {
       .catch(() => { });
   }, []);
 
+  // The first load asks for the company the reader works in, not for "any":
+  // the route answers 400 COMPANY_REQUIRED when nobody named a company, which
+  // logged an error on every arrival and left the page empty until someone
+  // chose one. A user tied to a company opens straight onto its policy; a
+  // group-level user opens on the first company of the list, and the picker is
+  // still there to switch.
   useEffect(() => {
-    void fetchSettings()
-      .then(resolve)
+    const ownCompany = user?.companyId ?? "";
+    if (ownCompany) {
+      void fetchSettings(ownCompany)
+        .then(resolve)
+        .catch(() => toastError(t("common.error")))
+        .finally(() => setLoading(false));
+      return;
+    }
+    fetch("/api/companies")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list: Company[]) => {
+        const first = Array.isArray(list) ? list[0] : undefined;
+        return first ? fetchSettings(first.id).then(resolve) : fetchSettings().then(resolve);
+      })
       .catch(() => toastError(t("common.error")))
       .finally(() => setLoading(false));
-  }, [fetchSettings, resolve, toastError, t]);
+  }, [fetchSettings, resolve, toastError, t, user?.companyId]);
 
   const changeCompany = async (next: string) => {
     setCompanyId(next);
