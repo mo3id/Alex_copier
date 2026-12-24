@@ -226,12 +226,21 @@ export default function ReplaceMachineModal({
           return;
         }
         const r = json.replacement;
-        success(
-          t("replacement.doneDetail")
-            .replace("{serial}", r.serialNumber)
-            .replace("{company}", data?.companies.find((c) => c.id === r.companyId)?.name ?? r.companyId)
-            .replace("{qty}", String(r.stockQuantity))
-        );
+        // Name what actually happened, in three parts: the machine left the
+        // customer, the replacement product exists (or the contract was released
+        // when none was chosen). The old message named only the product, so a
+        // replacement with no product read as if nothing had been recorded.
+        const companyName = data?.companies.find((c) => c.id === r.companyId)?.name ?? r.companyId;
+        const parts = [
+          t("replacement.doneMachineOut").replace("{serial}", r.serialNumber),
+          r.productName
+            ? t("replacement.doneProduct")
+                .replace("{product}", r.productName)
+                .replace("{company}", companyName)
+                .replace("{qty}", String(r.stockQuantity))
+            : t("replacement.doneNoProduct"),
+        ];
+        success(parts.join(" "));
         notifyDataChanged(["machines", "trade-ins", "products", "inventory", "contracts"]);
         onDone();
         onClose();

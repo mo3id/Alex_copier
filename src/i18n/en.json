@@ -454,7 +454,10 @@
       "warranty": "Warranty"
     },
     "noContracts": "This machine is not attached to any contract — it can be recorded as replacement stock directly",
-    "loadFailed": "Could not load replacement data"
+    "loadFailed": "Could not load replacement data",
+    "doneMachineOut": "Machine {serial} came back from the customer. ",
+    "doneProduct": "\"{product}\" was recorded as replacement stock in {company} with quantity {qty}.",
+    "doneNoProduct": "Its contract was released — no replacement product was recorded."
   },
   "tradeInsHistory": {
     "title": "Replacement log",
