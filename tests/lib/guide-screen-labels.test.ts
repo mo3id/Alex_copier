@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { guides } from "@/lib/guides-content";
 import { NAV_LABEL_ROUTE, SCREEN_LABELS_BY_ROUTE } from "@/lib/guide-screen-labels";
+import { guideScreenLabels } from "@/lib/guide-screen-match";
 
 /**
  * Every guide has to name the buttons and fields the person will actually see.
@@ -17,15 +18,18 @@ describe("the guides name the screen's own buttons and fields", () => {
     expect(Object.keys(NAV_LABEL_ROUTE).length).toBeGreaterThan(10);
   });
 
-  it("names a real button or field for most guides", () => {
+  it("names a real button or field for every guide that names a screen", () => {
     const sections = guides.ar.sections;
-    const covered = sections.filter((section) => {
-      const labels = SCREEN_LABELS_BY_ROUTE[routeFor(section.screens) ?? ""];
-      return Boolean(labels && (labels.buttons.length || labels.fields.length));
-    });
-    // The guides that name a screen the sidebar carries are the ones that can be
-    // filled this way; the rest are prose-only sections.
-    expect(covered.length).toBeGreaterThanOrEqual(20);
+    const covered = sections.filter((section) => Boolean(guideScreenLabels(section.screens)));
+    // The six without one are the concept guides: «قاعدة الخطوة الواحدة»،
+    // «التأكيد قبل أي حذف»، «رسائل خطأ شائعة»، «الأرقام في النظام»، «كل شاشة
+    // ولماذا»، و«لوحة الموارد البشرية» (شاشة بلا أزرار). They stay prose-only
+    // rather than borrowing another screen's buttons.
+    expect(covered.length).toBe(106);
+    const missing = sections.filter((section) => !guideScreenLabels(section.screens)).map((section) => section.id);
+    expect(missing.sort()).toEqual(
+      ["common-errors", "delete-confirmation", "hr-dashboard", "numbers-style", "one-action", "screens-reference"].sort(),
+    );
   });
 
   it("never prints a translation key or a bare code as a name", () => {

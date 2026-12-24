@@ -14,7 +14,7 @@ import {
 import { useI18n } from "@/i18n/context";
 import { guides } from "@/lib/guides-content";
 import { guideCategory, guideShelfOrder } from "@/lib/guide-categories";
-import { NAV_LABEL_ROUTE, SCREEN_LABELS_BY_ROUTE } from "@/lib/guide-screen-labels";
+import { guideScreenLabels } from "@/lib/guide-screen-match";
 import { START_HERE } from "@/lib/guides-start-here";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { Panel, PanelBox, SectionIcon } from "@/components/design/PageSurface";
@@ -254,11 +254,9 @@ export default function GuidesPage() {
                 // guide-screen-labels), never from memory: a guide that says
                 // «افتح سداد» sends the reader looking for a button that is not
                 // there.
-                const route = section.screens
-                  .map((screen) => NAV_LABEL_ROUTE[screen.split("←")[0].trim()])
-                  .find((path) => path && SCREEN_LABELS_BY_ROUTE[path]);
-                const labels = route ? SCREEN_LABELS_BY_ROUTE[route] : undefined;
-                if (!labels || (!labels.buttons.length && !labels.fields.length)) return null;
+                const match = guideScreenLabels(section.screens);
+                if (!match) return null;
+                const labels = match.labels;
                 return (
                   <div className="mt-4 grid gap-4 md:grid-cols-2">
                     {labels.buttons.length > 0 && (
