@@ -18,6 +18,7 @@ import { usePermissions } from "@/components/PermissionsProvider";
 import { useRouter } from "next/navigation";
 import { useResolvedUrlParams, useSearchWithDefault } from "@/hooks/useUrlParams";
 import { apiErrorMessage } from "@/lib/api-client";
+import { firstStockMovementError, validateStockMovementForm, type StockMovementErrors } from "@/lib/stock-movement-form";
 import { AlertTriangle, Boxes, Package, Save, Trash2, TrendingDown, Warehouse } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import SelectWithAdd from "@/components/SelectWithAdd";
@@ -93,7 +94,7 @@ export default function InventoryPage() {
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<{ warehouseId?: string; productId?: string; quantity?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<StockMovementErrors>({});
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [serverStats, setServerStats] = useState<{ items: number; totalQty: number; warehouses: number; outOfStock: number; negative: number; shown?: number; shownQty?: number } | null>(null);
@@ -210,35 +211,40 @@ export default function InventoryPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const nextErrors: { warehouseId?: string; productId?: string; quantity?: string } = {};
-    if (!form.warehouseId) nextErrors.warehouseId = t("ui.choosingTheWarehouseIsRequired");
-    if (!form.productId) nextErrors.productId = t("ui.choosingTheItemIsRequired");
-    if (!Number.isFinite(form.quantity) || form.quantity <= 0) {
-      nextErrors.quantity = t("ui.theQuantityMustBeGreater");
-    }
+    // The rules live in one place and the first one is said out loud: a small
+    // red line above a form this long read as a dead button (measured: three
+    // tries, no movement, no message).
+    const nextErrors = validateStockMovementForm(form, t);
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      toastError(firstStockMovementError(nextErrors) ?? t("common.error"));
       return;
     }
     setFieldErrors({});
     setSaving(true);
-    const response = await fetch("/api/inventory", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      toastError(apiErrorMessage(data, t));
+    try {
+      const response = await fetch("/api/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
+      setForm({ warehouseId: "", productId: "", quantity: 1, movementType: "PURCHASE_IN", notes: "" });
+      setShowForm(false);
+      refresh();
+      notifyDataChanged(["inventory", "products", "warehouses"]);
+      toastSuccess(t("common.savedSuccessfully"));
+    } catch {
+      // A dropped request used to leave the button spinning forever with no
+      // message, so every later click hit a disabled button.
+      toastError(t("ui.couldNotSaveTheMovement"));
+    } finally {
       setSaving(false);
-      return;
     }
-    setSaving(false);
-    setForm({ warehouseId: "", productId: "", quantity: 1, movementType: "PURCHASE_IN", notes: "" });
-    setShowForm(false);
-    refresh();
-    notifyDataChanged(["inventory", "products", "warehouses"]);
-    toastSuccess(t("common.savedSuccessfully"));
   };
 
   return (
@@ -400,13 +406,23 @@ export default function InventoryPage() {
               </select>
             </div>
             <div className="md:col-span-2 space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("common.notes")}</label>
+              <label className="block text-sm font-medium text-slate-700">
+                {t("common.notes")}
+                {/* An adjustment is the one movement with no document behind it,
+                    so its reason is required — say it on the field, not after the
+                    request comes back. */}
+                {(form.movementType === "ADJUSTMENT" || form.movementType === "ADJUSTMENT_IN") && " *"}
+              </label>
               <textarea
                 value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                onChange={(e) => {
+                  setForm({ ...form, notes: e.target.value });
+                  if (e.target.value.trim()) setFieldErrors((prev) => ({ ...prev, notes: undefined }));
+                }}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-sky-500 focus:bg-white focus:ring-2 focus:ring-sky-100"
                 rows={3}
               />
+              {fieldErrors.notes && <p className="text-xs text-red-600" role="alert">{fieldErrors.notes}</p>}
             </div>
             <div className="md:col-span-2 flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
               <button type="button" onClick={() => setShowForm(false)} className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-200">

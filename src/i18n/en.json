@@ -3859,6 +3859,8 @@
     "choosingTheWarehouseIsRequired": "Choosing the warehouse is required",
     "choosingTheItemIsRequired": "Choosing the item is required",
     "theQuantityMustBeGreater": "The quantity must be greater than zero",
+    "theAdjustmentNeedsAReason": "The adjustment needs a written reason.",
+    "couldNotSaveTheMovement": "Could not save the stock movement — try again.",
     "theProductWasAdded": "The product was added",
     "showingStockRowsOfProduct": "Showing: stock rows of product «{p1}» only",
     "showingOneProductSStock": "Showing: one product's stock rows only",

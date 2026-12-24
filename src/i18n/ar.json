@@ -3859,6 +3859,8 @@
     "choosingTheWarehouseIsRequired": "اختيار المستودع مطلوب",
     "choosingTheItemIsRequired": "اختيار الصنف مطلوب",
     "theQuantityMustBeGreater": "الكمية يجب أن تكون أكبر من صفر",
+    "theAdjustmentNeedsAReason": "التسوية لازم يكون معاها سبب مكتوب.",
+    "couldNotSaveTheMovement": "تعذر حفظ حركة المخزون — أعد المحاولة.",
     "theProductWasAdded": "تمت إضافة المنتج بنجاح",
     "showingStockRowsOfProduct": "معروض: صفوف مخزون المنتج «{p1}» فقط",
     "showingOneProductSStock": "معروض: صفوف مخزون منتج واحد فقط",
