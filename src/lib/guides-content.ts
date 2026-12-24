@@ -17,6 +17,8 @@ type LocaleGuides = {
   screensLabel: string;
   stepsLabel: string;
   effectsLabel: string;
+  buttonsLabel: string;
+  fieldsLabel: string;
   noteLabel: string;
   empty: string;
   sections: GuideItem[];
@@ -31,6 +33,8 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     screensLabel: "من أين تتم",
     stepsLabel: "كيف تتعمل",
     effectsLabel: "أين تُسجَّل وما الذي يتأثر",
+    buttonsLabel: "الأزرار على الشاشة",
+    fieldsLabel: "الحقول على الشاشة",
     noteLabel: "تنبيه مهم",
     empty: "لا توجد نتيجة مطابقة. جرّب كلمة أخرى.",
     sections: [
@@ -2244,6 +2248,8 @@ export const guides: Record<"ar" | "en", LocaleGuides> = {
     screensLabel: "Where to do it",
     stepsLabel: "How to do it",
     effectsLabel: "Where it is recorded and what changes",
+    buttonsLabel: "The buttons on the screen",
+    fieldsLabel: "The fields on the screen",
     noteLabel: "Important note",
     empty: "No match found. Try another word.",
     sections: [

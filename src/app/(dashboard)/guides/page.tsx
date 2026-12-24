@@ -5,13 +5,16 @@ import {
   AlertTriangle,
   BookOpen,
   Database,
+  FormInput,
   ListOrdered,
   MapPin,
+  MousePointerClick,
   Search,
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { guides } from "@/lib/guides-content";
 import { guideCategory, guideShelfOrder } from "@/lib/guide-categories";
+import { NAV_LABEL_ROUTE, SCREEN_LABELS_BY_ROUTE } from "@/lib/guide-screen-labels";
 import { START_HERE } from "@/lib/guides-start-here";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { Panel, PanelBox, SectionIcon } from "@/components/design/PageSurface";
@@ -245,6 +248,28 @@ export default function GuidesPage() {
                   icon={<Database size={16} />}
                 />
               </div>
+
+              {(() => {
+                // The names come from the screen's own source (see
+                // guide-screen-labels), never from memory: a guide that says
+                // «افتح سداد» sends the reader looking for a button that is not
+                // there.
+                const route = section.screens
+                  .map((screen) => NAV_LABEL_ROUTE[screen.split("←")[0].trim()])
+                  .find((path) => path && SCREEN_LABELS_BY_ROUTE[path]);
+                const labels = route ? SCREEN_LABELS_BY_ROUTE[route] : undefined;
+                if (!labels || (!labels.buttons.length && !labels.fields.length)) return null;
+                return (
+                  <div className="mt-4 grid gap-4 md:grid-cols-2">
+                    {labels.buttons.length > 0 && (
+                      <GuideList label={content.buttonsLabel} items={labels.buttons} icon={<MousePointerClick size={16} />} />
+                    )}
+                    {labels.fields.length > 0 && (
+                      <GuideList label={content.fieldsLabel} items={labels.fields} icon={<FormInput size={16} />} />
+                    )}
+                  </div>
+                );
+              })()}
 
               {section.note ? (
                 <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-800">
