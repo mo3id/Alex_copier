@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { guides } from "@/lib/guides-content";
+import { guideCategory, guideShelfOrder } from "@/lib/guide-categories";
 import { START_HERE } from "@/lib/guides-start-here";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { Panel, PanelBox, SectionIcon } from "@/components/design/PageSurface";
@@ -68,7 +69,9 @@ export default function GuidesPage() {
 
   /** The table of contents: one entry per category, in the order they appear. */
   const categories = useMemo(
-    () => Array.from(new Set(content.sections.map((section) => section.category))),
+    // One shelf per kind of work: thirty overlapping categories became a list a
+    // person can scan (see guide-categories).
+    () => guideShelfOrder(content.sections.map((section) => section.category)),
     [content.sections],
   );
 
@@ -78,10 +81,10 @@ export default function GuidesPage() {
     }
     const needle = query.trim().toLocaleLowerCase();
     return content.sections.filter((section) => {
-      if (category && section.category !== category) return false;
+      if (category && guideCategory(section.category) !== category) return false;
       if (!needle) return true;
       return [
-        section.category,
+        guideCategory(section.category),
         section.title,
         section.summary,
         ...section.screens,
@@ -216,7 +219,7 @@ export default function GuidesPage() {
             >
               <div className="mb-5">
                 <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                  {section.category}
+                  {guideCategory(section.category)}
                 </span>
                 <h2 className="mt-3 text-lg font-bold text-slate-900">{section.title}</h2>
                 <p className="mt-1 text-sm leading-6 text-slate-500">{section.summary}</p>
