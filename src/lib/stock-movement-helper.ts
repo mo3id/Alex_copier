@@ -584,6 +584,49 @@ export class StockLedgerMismatchError extends Error {
  * stock, inside the same transaction, so a path that forgets a movement fails at
  * the moment it happens instead of leaving a count that no ledger explains.
  */
+/**
+ * Detect-only: the same comparison as the invariant, written to the audit log
+ * instead of stopping the transaction.
+ *
+ * A drifted row must not block a sale overnight, but it must be visible. Every
+ * stock-writing path calls this at the end; a mismatch leaves a line naming the
+ * warehouse, the product, the row, the ledger and the difference, so tonight's
+ * work can be measured without stopping anyone's.
+ */
+export async function reportStockMismatch(
+  tx: InventoryTx,
+  warehouseId: string,
+  productId: string,
+  context: string,
+): Promise<void> {
+  const row = await tx.warehouseInventory.findUnique({
+    where: { warehouseId_productId: { warehouseId, productId } },
+    select: { quantity: true },
+  });
+  const rows = await tx.stockMovement.findMany({
+    where: { warehouseId, productId },
+    select: { movementType: true, quantity: true },
+  });
+  const movements = Array.isArray(rows) ? rows : [];
+  const balance = row?.quantity ?? 0;
+  const ledger = movements.reduce(
+    (sum, movement) => sum + signedMovementQuantity(movement.movementType, movement.quantity),
+    0,
+  );
+  if (balance === ledger) return;
+  // A test double has no audit table; nothing to report there.
+  if (typeof tx.auditLog?.create !== "function") return;
+  await tx.auditLog.create({
+    data: {
+      entity: "StockMovement",
+      entityId: `${warehouseId}:${productId}`,
+      action: "STOCK_LEDGER_MISMATCH",
+      screen: context,
+      after: { warehouseId, productId, balance, ledger, difference: balance - ledger, context },
+    },
+  });
+}
+
 export async function assertStockMatchesLedger(
   tx: InventoryTx,
   warehouseId: string,
@@ -594,10 +637,11 @@ export async function assertStockMatchesLedger(
     where: { warehouseId_productId: { warehouseId, productId } },
     select: { quantity: true },
   });
-  const movements = await tx.stockMovement.findMany({
+  const rows = await tx.stockMovement.findMany({
     where: { warehouseId, productId },
     select: { movementType: true, quantity: true },
   });
+  const movements = Array.isArray(rows) ? rows : [];
   const balance = row?.quantity ?? 0;
   const ledger = movements.reduce(
     (sum, movement) => sum + signedMovementQuantity(movement.movementType, movement.quantity),

@@ -18,7 +18,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { assertStockMatchesLedger, syncPurchaseStockAfterEdit } from "@/lib/stock-movement-helper";
+import { assertStockMatchesLedger, reportStockMismatch, syncPurchaseStockAfterEdit } from "@/lib/stock-movement-helper";
 
 function fakeTx() {
   return {
@@ -162,5 +162,34 @@ describe("the stock/ledger invariant", () => {
     state.movements.push({ id: "m2", warehouseId: "wh-2", productId: "p1", quantity: 4, movementType: "SALE_OUT" });
 
     await expect(assertStockMatchesLedger(fakeTx() as never, "wh-2", "p1", "اختبار")).resolves.toBeUndefined();
+  });
+});
+
+describe("the detect-only report", () => {
+  it("writes one audit line naming the row, the ledger and the difference", async () => {
+    state.inventory.clear();
+    state.movements.length = 0;
+    state.inventory.set("wh-2::p1", 9);
+    state.movements.push({ id: "m1", warehouseId: "wh-2", productId: "p1", quantity: 6, movementType: "PURCHASE_IN" });
+    const created: any[] = [];
+    const tx = { ...fakeTx(), auditLog: { create: async ({ data }: any) => created.push(data) } };
+
+    await reportStockMismatch(tx as never, "wh-2", "p1", "اختبار");
+
+    expect(created).toHaveLength(1);
+    expect(created[0].after).toMatchObject({ balance: 9, ledger: 6, difference: 3, warehouseId: "wh-2", productId: "p1" });
+  });
+
+  it("writes nothing when the two agree", async () => {
+    state.inventory.clear();
+    state.movements.length = 0;
+    state.inventory.set("wh-2::p1", 6);
+    state.movements.push({ id: "m1", warehouseId: "wh-2", productId: "p1", quantity: 6, movementType: "PURCHASE_IN" });
+    const created: any[] = [];
+    const tx = { ...fakeTx(), auditLog: { create: async ({ data }: any) => created.push(data) } };
+
+    await reportStockMismatch(tx as never, "wh-2", "p1", "اختبار");
+
+    expect(created).toHaveLength(0);
   });
 });
