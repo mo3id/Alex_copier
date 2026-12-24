@@ -405,6 +405,22 @@ export default function InventoryPage() {
                 ))}
               </select>
             </div>
+            {/* «رصيد افتتاحي» here records units, not value: the entry is posted
+                once from the opening-balances screen. Saying so, with the way
+                there, beats letting the storekeeper find out from a report
+                later that his stock never reached the books. */}
+            {form.movementType === "OPENING_IN" && (
+              <div className="md:col-span-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+                <p className="font-semibold">{t("ui.openingInIsNotAnEntryTitle")}</p>
+                <p className="mt-1 text-xs leading-6">{t("ui.openingInIsNotAnEntryBody")}</p>
+                <Link
+                  href="/accounts/opening-balances"
+                  className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                >
+                  {t("ui.goToOpeningBalances")}
+                </Link>
+              </div>
+            )}
             <div className="md:col-span-2 space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">
                 {t("common.notes")}

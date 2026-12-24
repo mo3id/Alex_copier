@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { useConfirm, useToast } from "@/components/UIProvider";
+import { notifyDataChanged } from "@/lib/data-events";
+import { apiErrorMessage } from "@/lib/api-client";
 import { useI18n } from "@/i18n/context";
 import ReportView, { type ReportColumn, type ReportSummaryCard } from "@/components/reports/ReportView";
 import { numberFormatter } from "@/components/reports/format";
@@ -31,6 +34,52 @@ interface Row {
 export default function StockWithoutValueReportPage() {
   const { t, locale } = useI18n();
   const ar = locale !== "en";
+  const confirmAction = useConfirm();
+  const toast = useToast();
+  const [posting, setPosting] = useState<string | null>(null);
+
+  /**
+   * Post the missing value of one row, from where the problem is shown.
+   *
+   * The report used to name the item and leave the accountant to find the
+   * opening-balances screen himself. The button posts the same supplementary
+   * entry (inventory debited, 3900 credited) for this product only, and the
+   * entry carries the product as its reference, so pressing it twice posts
+   * nothing the second time.
+   */
+  const postRow = async (row: Row) => {
+    if (row.reason !== "no-entry" || row.value <= 0) return;
+    const confirmed = await confirmAction({
+      title: t("ui.postUnpostedStockTitle"),
+      message: t("ui.postUnpostedStockRowConfirm", {
+        p1: row.productName,
+        p2: t("ui.p1Egp", { p1: numberFormatter(row.value, locale) }),
+      }),
+      confirmLabel: t("ui.postUnpostedStockValue", { p1: t("ui.p1Egp", { p1: numberFormatter(row.value, locale) }) }),
+      dismissOnBackdrop: false,
+    });
+    if (!confirmed) return;
+    setPosting(row.productId);
+    try {
+      const res = await fetch("/api/opening-balances/stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId: row.companyId, productIds: [row.productId] }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        toast.error(apiErrorMessage(data, t));
+        return;
+      }
+      if (Number(data?.posted ?? 0) === 0) toast.info(data?.message ?? t("ui.nothingLeftToPost"));
+      else toast.success(String(data?.message ?? ""));
+      notifyDataChanged(["inventory", "products"]);
+    } catch {
+      toast.error(t("ui.couldNotPostTheOpeningStock"));
+    } finally {
+      setPosting(null);
+    }
+  };
 
   const reasonLabel = (reason: Row["reason"]) => {
     if (reason === "no-cost") return ar ? "الصنف مالوش سعر تكلفة" : "The item has no cost price";
@@ -64,6 +113,25 @@ export default function StockWithoutValueReportPage() {
         align: "end",
         render: (r) => t("ui.p1Egp", { p1: numberFormatter(r.value, locale) }),
         exportValue: (r) => r.value,
+      },
+      {
+        key: "action",
+        header: ar ? "الإجراء" : "Action",
+        render: (r) =>
+          r.reason === "no-entry" && r.value > 0 ? (
+            <button
+              type="button"
+              onClick={() => void postRow(r)}
+              disabled={posting === r.productId}
+              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+            >
+              {posting === r.productId ? t("common.loading") : ar ? "رحّل قيمته" : "Post its value"}
+            </button>
+          ) : (
+            <span className="text-xs text-slate-400">—</span>
+          ),
+        exportValue: () => "",
+        exportType: "text",
       },
       {
         key: "reason",

@@ -97,7 +97,44 @@ async function GET__raw(request: Request) {
       },
     });
 
-    return NextResponse.json(runs);
+    // The screen has to show the payout, not a flag written once: the voucher
+    // that actually left the treasury, with its number and date. A run paid but
+    // still reading «مقفل» invites a second payment of the same salaries.
+    const payouts = await prisma.treasuryTransaction.findMany({
+      where: {
+        payrollRunId: { in: runs.map((run) => run.id) },
+        direction: "OUT",
+        status: "POSTED",
+        isDeleted: false,
+      },
+      select: { id: true, payrollRunId: true, voucherNumber: true, amount: true, transactionDate: true, treasuryId: true },
+      orderBy: { transactionDate: "asc" },
+    });
+    const payoutByRun = new Map<string, typeof payouts>();
+    for (const payout of payouts) {
+      if (!payout.payrollRunId) continue;
+      const list = payoutByRun.get(payout.payrollRunId) ?? [];
+      list.push(payout);
+      payoutByRun.set(payout.payrollRunId, list);
+    }
+    const withPayouts = runs.map((run) => {
+      const list = payoutByRun.get(run.id) ?? [];
+      const paid = Math.round(list.reduce((sum, voucher) => sum + Number(voucher.amount ?? 0), 0) * 100) / 100;
+      return {
+        ...run,
+        // What really left the box for this sheet, and the first voucher that
+        // did it: the screen shows the number, the date and the amount.
+        paidFromTreasury: paid,
+        payoutVouchers: list.map((voucher) => ({
+          id: voucher.id,
+          voucherNumber: voucher.voucherNumber,
+          amount: Number(voucher.amount ?? 0),
+          date: voucher.transactionDate,
+        })),
+      };
+    });
+
+    return NextResponse.json(withPayouts);
   } catch (error) {
     console.error("GET /api/hr/payroll error:", error);
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });

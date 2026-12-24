@@ -1,12 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 import { useI18n } from "@/i18n/context";
 import PrinterLoader from "@/components/PrinterLoader";
 import { errorMessage } from "@/lib/prisma-errors";
 import { formatEgyptDateISO, getEgyptMonth, getEgyptYear } from "@/lib/datetime";
+
+/** Money the way the payroll screen prints it: two decimals, Arabic digits. */
+const money = (value: number | string | null | undefined) => formatNumberAr(Number(value ?? 0));
 import Pagination from "@/components/Pagination";
 import FormModal from "@/components/FormModal";
 import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
@@ -108,6 +112,9 @@ interface PayrollRun {
   createdAt: string;
   totalPaid?: number;
   disbursedAt?: string | null;
+  /** What actually left the treasury for this sheet, read from the vouchers. */
+  paidFromTreasury?: number;
+  payoutVouchers?: { id: string; voucherNumber: string | null; amount: number; date: string }[];
   disbursementMethod?: string | null;
   Period: PayrollPeriod;
   Company?: PayrollCompanyRef | null;
@@ -1694,9 +1701,12 @@ export default function ComprehensivePayrollPage() {
                               {payrollStatusLabel(t, r.status)}
                             </span>
                           )}
-                          {r.disbursedAt && (
+                          {(r.disbursedAt || (r.paidFromTreasury ?? 0) > 0) && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 mt-1 block w-fit">
                               {t("ui.paid")}
+                              {r.payoutVouchers && r.payoutVouchers.length > 0
+                                ? ` · ${r.payoutVouchers[0].voucherNumber ?? ""} · ${money(r.payoutVouchers[0].amount)} · ${new Date(r.payoutVouchers[0].date).toLocaleDateString("ar-EG-u-nu-latn")}`
+                                : ""}
                             </span>
                           )}
                         </td>
@@ -1750,7 +1760,11 @@ export default function ComprehensivePayrollPage() {
                               <RowAction label={t("ui.deleteTheRun")} icon={<Trash2 size={16} />} onClick={() => handleDeleteRun(r.id)} tone="danger" />
                             )}
 
-                            {r.status === "LOCKED" && !r.disbursedAt && (
+                            {/* The payout is read from the voucher, not from a
+                                flag: a sheet that was paid can never show the
+                                pay button again, and the voucher is one click
+                                away instead. */}
+                            {r.status === "LOCKED" && !r.disbursedAt && (r.paidFromTreasury ?? 0) <= 0 && (
                               <button
                                 onClick={() => handleDisburseRun(r.id)}
                                 className="px-3 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1 transition-colors"
@@ -1758,6 +1772,14 @@ export default function ComprehensivePayrollPage() {
                                 <Wallet size={13} />
                                 {t("ui.payTheSalaries")}
                               </button>
+                            )}
+                            {((r.paidFromTreasury ?? 0) > 0 || r.disbursedAt) && (
+                              <Link
+                                href="/treasury"
+                                className="px-3 py-1 rounded-lg border border-sky-300 bg-sky-50 text-sky-800 text-xs font-semibold hover:bg-sky-100"
+                              >
+                                {t("ui.viewThePayoutVoucher")}
+                              </Link>
                             )}
                           </div>
                         </td>

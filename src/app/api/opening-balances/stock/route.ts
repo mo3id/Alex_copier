@@ -126,7 +126,12 @@ async function POST__raw(request: Request) {
           400,
         );
       }
-      const candidates = await candidatesFor(companyId, await postedProductIds(companyId));
+      const only = Array.isArray(body?.productIds)
+        ? new Set(body.productIds.filter((id: unknown): id is string => typeof id === "string" && id.length > 0))
+        : null;
+      const candidates = (await candidatesFor(companyId, await postedProductIds(companyId))).filter(
+        (candidate) => !only || only.has(candidate.productId),
+      );
       const posted: Candidate[] = [];
       for (const candidate of candidates) {
         await postJournalEntry(tx, {
