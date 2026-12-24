@@ -1236,6 +1236,23 @@ export default function SalesPage() {
         });
         const previewData = await res.json().catch(() => null);
         if (!res.ok) {
+          // The preview runs the same stock check as the save, so a short sale
+          // comes back here as the question. Printing it inside the preview card
+          // left it under a confirm button that cannot be pressed (the card has
+          // no preview to confirm). Ask it on its own, answer it, then save.
+          if ((previewData as { code?: string } | null)?.code === STOCK_CONFIRM_REQUIRED) {
+            setImpactPreview(null);
+            setImpactError(null);
+            if (await confirmNegativeStock(previewData)) {
+              pendingSalePayload.current = { ...payload, allowNegativeStock: true };
+              confirmedSalePayload.current = pendingSalePayload.current;
+              setImpactBusy(true);
+              await handleCreate();
+              return;
+            }
+            toastError(t("sales.negativeStockNotAllowed"));
+            return;
+          }
           setImpactError(apiErrorMessage(previewData as { code?: string; error?: string }, t));
           return;
         }
