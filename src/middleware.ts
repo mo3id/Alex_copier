@@ -3,6 +3,26 @@ import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { isBlockedForRole } from "@/lib/route-access";
 
+/**
+ * The cookie names next-auth can use for this app, secure and not.
+ *
+ * Kept here so a token the server will not accept can be cleared instead of
+ * being carried around the site.
+ */
+const SESSION_COOKIE_NAMES = [
+  "authjs.session-token",
+  "__Secure-authjs.session-token",
+  "next-auth.session-token",
+  "__Secure-next-auth.session-token",
+];
+
+/**
+ * The routes that must stay reachable with no session: the sign-in form, the
+ * auth endpoints, and the password-reset pages. Nothing about a cookie may take
+ * the reader away from them.
+ */
+const PUBLIC_PREFIXES = ["/login", "/api/auth", "/auth", "/reset", "/forgot"];
+
 export async function middleware(request: NextRequest) {
   const secureCookie = request.nextUrl.protocol === "https:";
   const token = await getToken({
@@ -12,16 +32,23 @@ export async function middleware(request: NextRequest) {
   });
   const { pathname } = request.nextUrl;
 
-  // الصفحات العامة
-  const publicPaths = ["/login", "/api/auth"];
-  const isPublic = publicPaths.some((p) => pathname.startsWith(p));
+  const isPublic = PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   if (isPublic) {
-    // لو عايز يفتح login وهو مسجل دخول، رجعه للرئيسية
-    if (token && pathname === "/login") {
-      return NextResponse.redirect(new URL("/", request.url));
+    // A public route is never redirected away from, whatever the cookie says.
+    // Bouncing a signed-in-looking visitor from /login back to / was half of a
+    // redirect loop: a cookie the APIs reject still read as signed in here, so
+    // the shell sent the reader to /login and this sent him straight back.
+    const response = NextResponse.next();
+    if (!token) {
+      // A token the server will not accept is exactly what made that stale
+      // cookie look signed in. Clearing it here stops it coming back on the next
+      // request, and the sign-in form is reached on the first try.
+      for (const name of SESSION_COOKIE_NAMES) {
+        if (request.cookies.has(name)) response.cookies.delete(name);
+      }
     }
-    return NextResponse.next();
+    return response;
   }
 
   // لو مش مسجل دخول، رجعه لصفحة تسجيل الدخول
