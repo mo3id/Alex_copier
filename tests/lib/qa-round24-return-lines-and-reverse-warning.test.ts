@@ -18,7 +18,7 @@ const root = path.resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 const salesList = read("src/app/api/returns/sales-orders/route.ts");
 const purchaseList = read("src/app/api/returns/purchase-orders/route.ts");
-const post = read("src/app/api/returns/route.ts");
+const post = read("src/lib/returns-create.ts");
 const page = read("src/app/(dashboard)/returns/page.tsx");
 
 describe("the invoice line decides the store", () => {

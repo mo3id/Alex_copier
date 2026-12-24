@@ -9,7 +9,7 @@ import { allocateReturnAcrossLines, returnSourceLines } from "@/lib/return-wareh
  * return put every unit into the company's main warehouse, so the store it left
  * from stayed short and the main one grew a line it never had.
  */
-const route = fs.readFileSync(path.join(process.cwd(), "src/app/api/returns/route.ts"), "utf8");
+const route = fs.readFileSync(path.join(process.cwd(), "src/lib/returns-create.ts"), "utf8");
 
 describe("المرتجع بيرجع لمستودعه", () => {
   it("سطر واحد من مستودع واحد", () => {
