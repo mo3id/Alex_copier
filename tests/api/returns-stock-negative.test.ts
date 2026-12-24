@@ -223,7 +223,7 @@ describe("returns negative-stock guards (Phase 1)", () => {
     expect(treasury.postTreasuryTransaction).not.toHaveBeenCalled();
     // The row records how the money came back, so the details say it.
     expect(mocks.db.returnTransaction.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ settlement: "CREDIT" }) }),
+      expect.objectContaining({ data: expect.objectContaining({ settlementMode: "CREDIT" }) }),
     );
   });
 
@@ -292,7 +292,7 @@ describe("returns negative-stock guards (Phase 1)", () => {
       expect.objectContaining({ amount: 100, direction: "OUT" }),
     );
     expect(mocks.db.returnTransaction.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ settlement: "CASH" }) }),
+      expect.objectContaining({ data: expect.objectContaining({ settlementMode: "CASH" }) }),
     );
     expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ update: { balance: { decrement: 400 } } }),

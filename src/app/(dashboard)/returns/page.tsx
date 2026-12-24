@@ -115,7 +115,7 @@ interface ReturnRecord {
   total: number;
   reason: string | null;
   /** How an approved return paid the money back: CREDIT or CASH. */
-  settlement?: string | null;
+  settlementMode?: string | null;
   priceTier: string | null;
   createdAt: string;
   customerId?: string | null;
@@ -1263,9 +1263,9 @@ export default function ReturnsPage() {
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
                 <span className="block text-xs text-gray-500">{t("ui.howWasItSettled")}</span>
                 <span className="mt-1 block font-medium">
-                  {viewingReturn.settlement === "CASH"
+                  {viewingReturn.settlementMode === "CASH"
                     ? t(viewingReturn.type === "PURCHASE_RETURN" ? "ui.settlementSupplierCash" : "ui.settlementCash")
-                    : viewingReturn.settlement === "CREDIT"
+                    : viewingReturn.settlementMode === "CREDIT"
                       ? t(viewingReturn.type === "PURCHASE_RETURN" ? "ui.settlementSupplierCredit" : "ui.settlementCredit")
                       : "—"}
                 </span>

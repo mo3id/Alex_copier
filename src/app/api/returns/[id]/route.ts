@@ -783,7 +783,7 @@ async function PUT__raw(
         ...(approvedWarehouseId && { warehouseId: approvedWarehouseId }),
         // How the money came back, so the return's own details say it and a
         // reversal knows what it is undoing.
-        ...(status === "APPROVED" ? { settlement: settlement.toUpperCase() } : {}),
+        ...(status === "APPROVED" ? { settlementMode: settlement.toUpperCase() } : {}),
       },
       include: {
         company: true,

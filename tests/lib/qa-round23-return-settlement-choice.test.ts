@@ -155,7 +155,7 @@ describe("the approval path uses the choice", () => {
 
   it("the approval records which way it was settled", () => {
     const route = read("src/app/api/returns/[id]/route.ts");
-    expect(route).toContain('...(status === "APPROVED" ? { settlement: settlement.toUpperCase() } : {}),');
+    expect(route).toContain('...(status === "APPROVED" ? { settlementMode: settlement.toUpperCase() } : {}),');
     const page = read("src/app/(dashboard)/returns/page.tsx");
     expect(page).toContain('t("ui.howWasItSettled")');
   });
