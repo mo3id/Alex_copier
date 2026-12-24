@@ -721,6 +721,11 @@ export default function CopierTestsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={11} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                </tr>
+              )}
                 {rows.map((row) => (
                   <tr key={row.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm whitespace-nowrap text-slate-600">{formatDate(row.testDate ?? row.createdAt)}</td>

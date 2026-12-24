@@ -334,6 +334,11 @@ export default function SupplierBalancesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
+                  {paged.length === 0 && (
+                    <tr>
+                      <td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                    </tr>
+                  )}
                   {paged.map((supplier, idx) => (
                     <tr key={supplier.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-xs font-mono text-gray-400">{(safePage - 1) * PAGE_SIZE + idx + 1}</td>
@@ -441,6 +446,11 @@ export default function SupplierBalancesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
+                  {filtered.length === 0 && (
+                    <tr>
+                      <td colSpan={9} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                    </tr>
+                  )}
                   {filtered.map((s, idx) => (
                     <tr key={s.id} className="border-b border-slate-200">
                       <td className="py-2 px-2 text-slate-400 font-mono text-[10px]">{idx + 1}</td>

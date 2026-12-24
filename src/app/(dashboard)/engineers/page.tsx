@@ -682,6 +682,11 @@ export default function EngineersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
+            {paged.length === 0 && (
+              <tr>
+                <td colSpan={11} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+              </tr>
+            )}
               {paged.map((engineer) => (
                   <tr
                     key={engineer.id}

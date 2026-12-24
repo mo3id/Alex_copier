@@ -1399,6 +1399,11 @@ export default function PurchasesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
+                {paged.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                  </tr>
+                )}
                 {paged.map((order) => (
                   <tr key={order.id} className="hover:bg-gray-50">
                     <td className="whitespace-nowrap px-4 py-3 text-sm font-medium"><span dir="ltr">{order.orderNumber || order.invoiceNumber || displayOrderReference(order.id, "PO")}</span></td>

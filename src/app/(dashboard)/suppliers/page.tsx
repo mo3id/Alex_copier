@@ -867,6 +867,11 @@ export default function SuppliersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
+                {paged.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                  </tr>
+                )}
                 {paged.map((supplier) => (
                   <tr key={supplier.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 text-sm font-semibold text-slate-900">

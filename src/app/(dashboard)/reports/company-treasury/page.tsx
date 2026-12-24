@@ -177,6 +177,11 @@ export default function CompanyTreasuryReportPage() {
               </tr>
             </thead>
             <tbody>
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                </tr>
+              )}
               {rows.map((row, index) => (
                 <tr key={row.companyId} className={index % 2 === 1 ? "bg-slate-50/50" : ""}>
                   <td className="px-3 py-2 text-right text-slate-800">{row.company}</td>

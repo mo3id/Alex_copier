@@ -500,8 +500,8 @@ function EmployeesContent() {
             <tbody className={`divide-y divide-gray-100 transition-opacity ${fetchingEmployees ? "opacity-60" : ""}`}>
               {paginated.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-gray-500">
-                    {fetchingEmployees ? t("common.loading") : t("hr.employees.noMatch")}
+                  <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
+                    {fetchingEmployees ? t("common.loading") : t("common.noData")}
                   </td>
                 </tr>
               ) : (

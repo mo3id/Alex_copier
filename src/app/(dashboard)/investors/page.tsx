@@ -1114,6 +1114,11 @@ export default function InvestorsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
+                {paged.length === 0 && (
+                  <tr>
+                    <td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                  </tr>
+                )}
                   {paged.map((investor) => {
                     const totalProfits = investor.totalProfits ?? 0;
                     const totalPaid = investor.totalPaid ?? 0;

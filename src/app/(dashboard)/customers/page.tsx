@@ -1412,6 +1412,11 @@ export default function CustomersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
+              {paged.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                </tr>
+              )}
                 {paged.map((customer) => (
                   <tr key={customer.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => openDetails(customer.id)}>
                     <td className="px-4 py-3 text-sm font-medium">

@@ -680,6 +680,11 @@ export default function WorkshopPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
+                    {pagedMovements.length === 0 && (
+                      <tr>
+                        <td colSpan={12} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                      </tr>
+                    )}
                     {pagedMovements.map((m) => (
                       <tr key={m.id} className="hover:bg-gray-50">
                         <td className="px-3 py-2.5 text-sm whitespace-nowrap">
@@ -947,6 +952,11 @@ export default function WorkshopPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
+                    {pagedMachines.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                      </tr>
+                    )}
                     {pagedMachines.map((machine) => (
                       <tr key={machine.id} className="hover:bg-gray-50">
                         <td className="px-4 py-3 text-sm">{machine.serialNumber}</td>

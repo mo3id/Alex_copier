@@ -859,6 +859,11 @@ export default function WorkshopDailyPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
+                    {paged.length === 0 && (
+                      <tr>
+                        <td colSpan={9} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                      </tr>
+                    )}
                     {paged.map((tx) => (
                       <tr key={tx.id} className="hover:bg-gray-50">
                         <td className="px-4 py-3 text-sm whitespace-nowrap text-slate-600">{fmtTime(tx.createdAt)}</td>
@@ -953,6 +958,11 @@ export default function WorkshopDailyPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200">
+                    {days.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                      </tr>
+                    )}
                     {days.map((b) => (
                       <tr
                         key={b.id}

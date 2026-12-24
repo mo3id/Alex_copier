@@ -875,6 +875,11 @@ export default function FinancePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
+                  {paged.length === 0 && (
+                    <tr>
+                      <td colSpan={9} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                    </tr>
+                  )}
                   {paged.map((expense) => (
                     <tr key={expense.id} className="hover:bg-gray-50">
                       <td className="px-4 py-3 text-sm"><DateOnlyCell value={expense.date || expense.createdAt} /></td>

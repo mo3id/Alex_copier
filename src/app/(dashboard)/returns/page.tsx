@@ -1018,6 +1018,11 @@ export default function ReturnsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
+              {pagedReturns.length === 0 && (
+                <tr>
+                  <td colSpan={12} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                </tr>
+              )}
                 {pagedReturns.map((item) => (
                   <tr key={item.id} className="hover:bg-gray-50">
                     <td className="whitespace-nowrap px-4 py-3">

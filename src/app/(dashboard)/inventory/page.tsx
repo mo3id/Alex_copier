@@ -534,6 +534,11 @@ export default function InventoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
+              {paged.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                </tr>
+              )}
                 {paged.map((item) => (
                   <tr key={item.id} className="transition hover:bg-slate-50">
                     <td className="px-4 py-3 text-sm font-medium text-slate-800">{item.product?.name || item.productId}</td>

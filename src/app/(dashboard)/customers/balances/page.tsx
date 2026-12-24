@@ -422,6 +422,11 @@ export default function CustomerBalancesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
+                  {paged.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                    </tr>
+                  )}
                   {paged.map((c) => {
                     const balance = rowBalance(c);
                     return (
@@ -537,6 +542,11 @@ export default function CustomerBalancesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                  </tr>
+                )}
                 {filtered.map((c, idx) => {
                   const balance = rowBalance(c);
                   return (

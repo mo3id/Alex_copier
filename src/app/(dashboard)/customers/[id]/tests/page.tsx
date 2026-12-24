@@ -854,6 +854,11 @@ export default function CustomerTestsPage() {
               </tr>
             </thead>
             <tbody>
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={11} className="px-4 py-8 text-center text-gray-400">{t("common.noData")}</td>
+                </tr>
+              )}
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
                   <td className="px-3 py-2 text-sm whitespace-nowrap text-gray-700">
