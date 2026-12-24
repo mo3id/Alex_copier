@@ -135,8 +135,13 @@ export async function GET(request: Request) {
     // is the result of purchases and sales, not an opening balance, so the
     // screen must not offer it again: accepting the suggestion doubled the
     // stock of every company that was already trading.
+    // Which products already have a real movement. An OPENING_IN movement is
+    // not one: it is the units of an opening balance waiting for the entry, and
+    // treating it as movement left a product entered from the stock screen (or
+    // from the product import) valued on the shelf and missing from the books —
+    // the screen skipped it and nothing ever posted its value.
     prisma.stockMovement.findMany({
-      where: { warehouse: { companyId } },
+      where: { warehouse: { companyId }, movementType: { not: "OPENING_IN" } },
       select: { productId: true },
       distinct: ["productId"],
     }),
@@ -189,7 +194,10 @@ export async function GET(request: Request) {
     (a, b) => (ledgerByCustomer.get(b.id) ?? 0) - (ledgerByCustomer.get(a.id) ?? 0),
   );
 
-  // Only products that never moved can be suggested as opening stock.
+  // A product that has only ever been brought in as opening stock still
+  // belongs here: its units are on the shelf and its value is not in the
+  // ledger. Anything that really moved (a sale, a purchase, an adjustment, a
+  // transfer) is left out, so the same value is never posted twice.
   const movedProductIds = new Set(movedProducts.map((row) => row.productId));
   const openingStock = stock.filter(
     (row) => Number(row.quantity) > 0 && !movedProductIds.has(row.productId),
@@ -273,6 +281,23 @@ export async function GET(request: Request) {
     // type the quantities instead of asking him to invent a purchase.
     products: products.map((p) => ({ id: p.id, name: p.name, sku: p.sku, purchasePrice: p.purchasePrice })),
     warehouses: warehouses.map((w) => ({ id: w.id, name: w.name })),
+    // What is on the shelf as opening stock and still has no value in the
+    // books. Before the opening entry is posted this is what the form offers;
+    // after it is posted the screen says so out loud instead of leaving the
+    // units quietly unposted.
+    unpostedStock: {
+      count: openingStock.length,
+      value: Math.round(stockValue * 100) / 100,
+      items: openingStock.map((row) => ({
+        productId: row.productId,
+        productName:
+          products.find((product) => product.id === row.productId)?.name ?? row.productId,
+        warehouseId: row.warehouseId,
+        quantity: Number(row.quantity ?? 0),
+        unitCost: Number(row.product?.purchasePrice ?? 0),
+        value: Math.round(Number(row.product?.purchasePrice ?? 0) * Number(row.quantity ?? 0) * 100) / 100,
+      })),
+    },
     stockItems: openingStock.map((row) => ({
       warehouseId: row.warehouseId,
       productId: row.productId,

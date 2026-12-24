@@ -3864,6 +3864,7 @@
     "openingStockTitle": "Confirm the opening stock",
     "openingStockConfirm": "The item will be saved with an opening quantity of {p1} × cost {p2} = {p3} EGP, posted as an opening balance: inventory debited, «3900 opening balances» credited. Continue?",
     "openingStockConfirmAction": "Continue and post the opening stock",
+    "unpostedOpeningStock": "{p1} item(s) on the shelf worth {p2} EGP are still not in the books: the opening entry was posted before they arrived. Review them from a stock movement, or reverse the opening entry and post it again.",
     "theProductWasAdded": "The product was added",
     "showingStockRowsOfProduct": "Showing: stock rows of product «{p1}» only",
     "showingOneProductSStock": "Showing: one product's stock rows only",

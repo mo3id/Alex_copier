@@ -59,6 +59,12 @@ interface OpeningAccounts {
 interface OpeningState {
   accounts: OpeningAccounts | null;
   alreadyPosted: boolean;
+  /** Opening stock on the shelf whose value is still not in the books. */
+  unpostedStock?: {
+    count: number;
+    value: number;
+    items: { productId: string; productName: string; warehouseId: string; quantity: number; unitCost: number; value: number }[];
+  };
   existingEntries: number;
   suggested: Suggestion | null;
   products: OpeningProduct[];
@@ -169,6 +175,7 @@ export default function OpeningBalancesPage() {
       setState({
         accounts: (data?.accounts ?? null) as OpeningAccounts | null,
         alreadyPosted: Boolean(data?.alreadyPosted),
+        unpostedStock: data?.unpostedStock as OpeningState["unpostedStock"],
         existingEntries: Number(data?.existingEntries ?? 0),
         suggested,
         products: Array.isArray(data?.products) ? data.products : [],
@@ -726,6 +733,26 @@ export default function OpeningBalancesPage() {
       ) : state.alreadyPosted ? (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-sm text-emerald-800">
           {t("openingBalances.alreadyPosted")}
+          {/* Stock that arrived after the entry was posted: its units are on
+              the shelf and its value is in no ledger. Saying it out loud beats
+              the old behaviour, which skipped these products in silence. */}
+          {state.unpostedStock && state.unpostedStock.count > 0 && (
+            <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900" role="alert">
+              <div className="font-semibold">
+                {t("ui.unpostedOpeningStock", {
+                  p1: String(state.unpostedStock.count),
+                  p2: money(state.unpostedStock.value),
+                })}
+              </div>
+              <ul className="mt-1 list-inside list-disc text-xs">
+                {state.unpostedStock.items.slice(0, 8).map((item) => (
+                  <li key={`${item.warehouseId}:${item.productId}`}>
+                    {item.productName} — {item.quantity} × {money(item.unitCost)} = {money(item.value)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {done && <div className="mt-2 font-mono text-xs opacity-70">{done}</div>}
           {canReverse && (
           <button
