@@ -382,7 +382,7 @@ async function GET__raw(request?: Request) {
         supplier: true,
         product: true,
         warehouse: true,
-        salesOrder: { select: { id: true, invoiceNumber: true } },
+        salesOrder: { select: { id: true, invoiceNumber: true, total: true, paidAmount: true, creditUsed: true } },
         salesOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
         purchaseOrder: { select: { id: true, orderNumber: true } },
         purchaseOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
@@ -582,7 +582,7 @@ async function POST__raw(request: Request) {
           customer: true,
           product: true,
           warehouse: true,
-          salesOrder: { select: { id: true, invoiceNumber: true } },
+          salesOrder: { select: { id: true, invoiceNumber: true, total: true, paidAmount: true, creditUsed: true } },
           salesOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
         },
       });
@@ -595,7 +595,7 @@ async function POST__raw(request: Request) {
           customer: true,
           product: true,
           warehouse: true,
-          salesOrder: { select: { id: true, invoiceNumber: true } },
+          salesOrder: { select: { id: true, invoiceNumber: true, total: true, paidAmount: true, creditUsed: true } },
           salesOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
         },
       });

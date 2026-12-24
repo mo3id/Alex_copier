@@ -13,6 +13,7 @@ import {
   reverseSimpleReturnEffects,
 } from "@/lib/returns-simple";
 import { splitReturnRefund } from "@/lib/return-refund";
+import { returnSettlementSplit } from "@/lib/return-settlement";
 import { TreasuryError, postTreasuryTransaction, requireCompanyTreasury, reverseTreasuryTransaction, validateTreasuryForCompany } from "@/lib/treasury";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { displayOrderReference } from "@/lib/order-reference";
@@ -261,6 +262,10 @@ async function PUT__raw(
     // The reversal may drive the balance below zero, but only after the person
     // has seen the number and said yes.
     const allowNegativeStock = body.allowNegativeStock === true;
+    // How the customer gets his money back when a return is approved: as a
+    // credit on his account (the default — nothing leaves the treasury) or as
+    // cash out of the treasury with a payment voucher.
+    const settlement: "credit" | "cash" = body.settlement === "cash" ? "cash" : "credit";
 
     const existing = await prisma.returnTransaction.findUnique({ where: { id } });
     if (!existing) {
@@ -470,22 +475,28 @@ async function PUT__raw(
             // Split the return: the unpaid part of the invoice reduces the customer's
             // debt, only the rest was really paid and goes back as cash. A paid cash
             // invoice never touches the customer balance.
-            let refundToDebt = 0;
-            if (order) {
-              const previous = await tx.returnTransaction.aggregate({
-                where: { salesOrderId: order.id, id: { not: id }, status: { in: ["APPROVED", "COMPLETED"] } },
-                _sum: { total: true },
-              });
-              const cashPaid = Math.max(0, (order.paidAmount ?? 0) - (order.creditUsed ?? 0));
-              const nonCashPool = Math.max(
-                0,
-                (order.total ?? 0) - cashPaid - (previous._sum.total ?? 0),
-              );
-              refundToDebt = Math.min(existing.total, nonCashPool);
-            }
-            const refundCash = Math.round((existing.total - refundToDebt) * 100) / 100;
-            refundToDebt = Math.round(refundToDebt * 100) / 100;
-            if (refundCash > 0) {
+            const previous = order
+              ? await tx.returnTransaction.aggregate({
+                  where: { salesOrderId: order.id, id: { not: id }, status: { in: ["APPROVED", "COMPLETED"] } },
+                  _sum: { total: true },
+                })
+              : null;
+            // Earlier approved returns already took part of the paid money back,
+            // so the pool they leave behind is what this one can split.
+            const split = returnSettlementSplit({
+              returnTotal: existing.total,
+              invoiceTotal: order ? Math.max(0, (order.total ?? 0) - (previous?._sum.total ?? 0)) : 0,
+              paidAmount: order?.paidAmount ?? 0,
+              creditUsed: order?.creditUsed ?? 0,
+              settlement,
+            });
+            const refundCash = split.cash;
+            const refundToDebt = split.toDebt;
+            // The part that was really paid is cash only when the person chose
+            // cash. On credit it stays with the customer as money under his
+            // account, which the next invoice spends before any cash moves.
+            const balanceCredit = split.toBalance;
+            if (settlement === "cash" && refundCash > 0) {
               const treasury = await requireCompanyTreasury(tx, existing.companyId);
               const orderRef = order ? ` — فاتورة ${order.invoiceNumber || displayOrderReference(order.id, "SO")}` : "";
               await postTreasuryTransaction(tx, {
@@ -505,11 +516,11 @@ async function PUT__raw(
               });
             }
 
-            if (existing.customerId && refundToDebt > 0) {
+            if (existing.customerId && balanceCredit > 0) {
               await tx.customerLedger.upsert({
                 where: { customerId_companyId: { customerId: existing.customerId, companyId: existing.companyId } },
-                update: { balance: { decrement: refundToDebt } },
-                create: { customerId: existing.customerId, companyId: existing.companyId, balance: -refundToDebt },
+                update: { balance: { decrement: balanceCredit } },
+                create: { customerId: existing.customerId, companyId: existing.companyId, balance: -balanceCredit },
               });
               const debtBefore = await tx.customer.findUnique({
                 where: { id: existing.customerId },
@@ -517,7 +528,7 @@ async function PUT__raw(
               });
               await tx.customer.update({
                 where: { id: existing.customerId },
-                data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - refundToDebt },
+                data: { remainingDebt: (debtBefore?.remainingDebt ?? 0) - balanceCredit },
               });
             }
 
@@ -564,10 +575,14 @@ async function PUT__raw(
                   ...(tax > 0
                     ? [{ accountId: await resolveAccountId(tx, existing.companyId, "VAT_OUTPUT"), debit: tax }]
                     : []),
-                  ...(refundToDebt > 0
-                    ? [{ accountId: await resolveAccountId(tx, existing.companyId, "CUSTOMER_RECEIVABLE"), credit: refundToDebt }]
+                  // The whole credit note comes off the customer's account, and
+                  // only the cash part goes to the box. On «رصيد دائن» the entry
+                  // credits the receivable for the full value — the customer now
+                  // carries that money, not the treasury.
+                  ...(balanceCredit > 0
+                    ? [{ accountId: await resolveAccountId(tx, existing.companyId, "CUSTOMER_RECEIVABLE"), credit: balanceCredit }]
                     : []),
-                  ...(refundCash > 0
+                  ...(settlement === "cash" && refundCash > 0
                     ? [{ accountId: await resolveAccountId(tx, existing.companyId, "CASH"), credit: refundCash }]
                     : []),
                   ...(returnedCost > 0

@@ -48,7 +48,9 @@ describe("the screen shows the split before approval", () => {
     expect(page).toContain('t("ui.refundSplitExpected"');
     expect(ar.ui.refundSplitExpected).toContain("{p1}");
     expect(ar.ui.refundSplitExpected).toContain("{p2}");
-    expect(ar.ui.refundSplitExpected).toContain("نقدًا");
+    // The line now names both choices, because the approval asks which one.
+    expect(ar.ui.refundSplitExpected).toContain("رصيد دائن");
+    expect(ar.ui.refundSplitExpected).toContain("استرداد نقدي");
     expect(ar.ui.refundSplitExpected).toContain("دينه");
   });
 });

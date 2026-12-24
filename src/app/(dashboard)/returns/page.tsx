@@ -11,6 +11,7 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import FormModal from "@/components/FormModal";
+import { returnSettlementSplit } from "@/lib/return-settlement";
 import SearchableSelect from "@/components/SearchableSelect";
 import PrintMenu from "@/components/PrintMenu";
 import PrinterLoader from "@/components/PrinterLoader";
@@ -123,7 +124,7 @@ interface ReturnRecord {
   supplier?: Supplier | null;
   product?: Product | null;
   warehouse?: Warehouse | null;
-  salesOrder?: { id: string; invoiceNumber?: string | null } | null;
+  salesOrder?: { id: string; invoiceNumber?: string | null; total?: number; paidAmount?: number; creditUsed?: number } | null;
   salesOrderItem?: { id: string; unitPrice: number; quantity: number } | null;
   purchaseOrder?: { id: string; orderNumber?: string | null } | null;
   purchaseOrderItem?: { id: string; unitPrice: number; quantity: number } | null;
@@ -619,6 +620,12 @@ export default function ReturnsPage() {
     }
   };
 
+  // How an approved return gives the money back. «رصيد دائن» is the default:
+  // nothing leaves the treasury, and the next invoice spends it. «نقدي» posts a
+  // payment voucher for the part the customer really paid.
+  const [settleTarget, setSettleTarget] = useState<ReturnRecord | null>(null);
+  const [settlement, setSettlement] = useState<"credit" | "cash">("credit");
+
   const handleApprove = async (id: string) => {
     const target = returns.find((item) => item.id === id);
     if (target?.type === "PURCHASE_RETURN") {
@@ -638,13 +645,27 @@ export default function ReturnsPage() {
         .catch(() => undefined);
       return;
     }
-    if (
-      !(await confirmAction({
-        message: t("ui.approvingTheReturnPostsThe"),
-      }))
-    )
+    const record = returns.find((item) => item.id === id);
+    if (!record) return;
+    // No excess paid means nothing to choose: the return only clears debt.
+    if (settlementSplitFor(record).cash <= 0) {
+      if (!(await confirmAction({ message: t("ui.approvingTheReturnPostsThe") }))) return;
+      await handleStatusChange(id, "APPROVED", {}, { settlement: "credit" });
       return;
-    await handleStatusChange(id, "APPROVED");
+    }
+    setSettlement("credit");
+    setSettleTarget(record);
+  };
+
+  /** What an approval pays back in cash and what it clears from the balance. */
+  const settlementSplitFor = (record: ReturnRecord) => {
+    const order = record.salesOrder;
+    return returnSettlementSplit({
+      returnTotal: Number(record.total) || 0,
+      invoiceTotal: Number(order?.total ?? 0),
+      paidAmount: Number(order?.paidAmount ?? 0),
+      creditUsed: Number(order?.creditUsed ?? 0),
+    });
   };
 
   const handleReject = async (id: string) => {
@@ -666,7 +687,7 @@ export default function ReturnsPage() {
     id: string,
     status: string,
     overdraft: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string; allowNegativeStock?: boolean } = {},
-    extra: { treasuryId?: string } = {},
+    extra: { treasuryId?: string; settlement?: "credit" | "cash" } = {},
   ) => {
     try {
       const res = await fetch(`/api/returns/${id}`, {
@@ -1174,6 +1195,85 @@ export default function ReturnsPage() {
             </div>
           </div>
         )}
+      </FormModal>
+
+      {/* One step, not two: the person approving picks how the money comes back
+          and reads the number for the choice before confirming. */}
+      <FormModal
+        open={!!settleTarget}
+        onClose={() => setSettleTarget(null)}
+        title={t("ui.approveTheReturn")}
+      >
+        {settleTarget && (() => {
+          const split = settlementSplitFor(settleTarget);
+          const line =
+            settlement === "credit"
+              ? t("ui.settlementCreditLine", { p1: formatNumberAr(split.cash), p2: formatNumberAr(split.toDebt) })
+              : t("ui.settlementCashLine", { p1: formatNumberAr(split.cash), p2: formatNumberAr(split.toDebt) });
+          return (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
+                <p>
+                  <span className="text-gray-500">{t("returns.returnNumber")}:</span>{" "}
+                  <span className="font-medium">{settleTarget.returnNumber ?? settleTarget.id}</span>
+                </p>
+                <p>
+                  <span className="text-gray-500">{t("returns.total")}:</span>{" "}
+                  <span className="font-bold">{formatNumberAr(settleTarget.total)}</span>
+                </p>
+              </div>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-gray-700">{t("ui.howIsTheCustomerPaidBack")}</legend>
+                <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${settlement === "credit" ? "border-emerald-400 bg-emerald-50" : "border-gray-200"}`}>
+                  <input
+                    type="radio"
+                    name="settlement"
+                    value="credit"
+                    checked={settlement === "credit"}
+                    onChange={() => setSettlement("credit")}
+                    className="mt-1"
+                  />
+                  <span>
+                    <span className="block font-semibold text-slate-800">{t("ui.settlementCredit")}</span>
+                    <span className="block text-xs text-slate-600">{t("ui.settlementCreditHint")}</span>
+                  </span>
+                </label>
+                <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${settlement === "cash" ? "border-emerald-400 bg-emerald-50" : "border-gray-200"}`}>
+                  <input
+                    type="radio"
+                    name="settlement"
+                    value="cash"
+                    checked={settlement === "cash"}
+                    onChange={() => setSettlement("cash")}
+                    className="mt-1"
+                  />
+                  <span>
+                    <span className="block font-semibold text-slate-800">{t("ui.settlementCash")}</span>
+                    <span className="block text-xs text-slate-600">{t("ui.settlementCashHint")}</span>
+                  </span>
+                </label>
+              </fieldset>
+              <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800" data-testid="settlement-line">
+                {line}
+              </p>
+              <div className="flex justify-end gap-2">
+                <button onClick={() => setSettleTarget(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50">
+                  {t("common.cancel")}
+                </button>
+                <button
+                  onClick={async () => {
+                    const target = settleTarget;
+                    setSettleTarget(null);
+                    await handleStatusChange(target.id, "APPROVED", {}, { settlement });
+                  }}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                >
+                  {t("ui.approveTheReturn")}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
       </FormModal>
 
       <FormModal open={!!editingReturn} onClose={() => setEditingReturn(null)} title={t("returns.editReturn")}>

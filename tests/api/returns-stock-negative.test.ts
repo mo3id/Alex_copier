@@ -214,13 +214,13 @@ describe("returns negative-stock guards (Phase 1)", () => {
     expect(mocks.db.stockMovement.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ movementType: "SALE_RETURN_IN" }) }),
     );
-    // Fully paid invoice: the whole return goes back as cash and the customer
-    // balance must not move at all.
-    expect(mocks.db.customerLedger.upsert).not.toHaveBeenCalled();
-    expect(treasury.postTreasuryTransaction).toHaveBeenCalledWith(
-      mocks.db,
-      expect.objectContaining({ amount: 100, direction: "OUT", voucherType: "PAYMENT" }),
+    // Credit is the default: the whole return comes off the customer's account
+    // and nothing leaves the treasury. The same approval asked for cash posts
+    // the voucher instead (covered in qa-round23).
+    expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { balance: { decrement: 100 } } }),
     );
+    expect(treasury.postTreasuryTransaction).not.toHaveBeenCalled();
   });
 
   it("splits a return on a partly paid invoice between cash and customer debt", async () => {
@@ -246,6 +246,40 @@ describe("returns negative-stock guards (Phase 1)", () => {
     const res = await PUT(
       jsonReq("http://localhost/api/returns/rt-sale2", "PUT", { status: "APPROVED" }),
       { params: Promise.resolve({ id: "rt-sale2" }) },
+    );
+
+    expect(res.status).toBe(200);
+    // On credit the whole 500 comes off the balance: 400 that was still owed
+    // and 100 the customer had already paid, which he now holds as credit.
+    expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { balance: { decrement: 500 } } }),
+    );
+    expect(treasury.postTreasuryTransaction).not.toHaveBeenCalled();
+  });
+
+  it("pays the paid part out of the treasury when the approval asks for cash", async () => {
+    mocks.db.returnTransaction.findUnique.mockResolvedValue({
+      id: "rt-sale2c",
+      returnNumber: "RET-2026-000015",
+      warehouseId: "w1",
+      productId: "p1",
+      quantity: 1,
+      total: 500,
+      type: "SALE_RETURN",
+      status: "PENDING",
+      customerId: "c1",
+      companyId: "c1",
+      salesOrderId: "so1",
+      purchaseOrderId: null,
+    });
+    mocks.db.returnTransaction.update.mockResolvedValue({ id: "rt-sale2c", status: "APPROVED" });
+    mocks.db.returnTransaction.aggregate.mockResolvedValue({ _sum: { total: null } });
+    mocks.db.salesOrder.findUnique.mockResolvedValue({ id: "so1", total: 1000, paidAmount: 600, creditUsed: 0, paymentMethod: "CREDIT" });
+    mocks.db.customer.findUnique.mockResolvedValue({ remainingDebt: 400 });
+
+    const res = await PUT(
+      jsonReq("http://localhost/api/returns/rt-sale2c", "PUT", { status: "APPROVED", settlement: "cash" }),
+      { params: Promise.resolve({ id: "rt-sale2c" }) },
     );
 
     expect(res.status).toBe(200);
@@ -366,10 +400,12 @@ describe("returns negative-stock guards (Phase 1)", () => {
     );
 
     expect(res.status).toBe(200);
+    // Credit is the default now: the second return comes off the balance for
+    // its full value and no cash moves.
     expect(mocks.db.customerLedger.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: { balance: { decrement: 400 } } }),
+      expect.objectContaining({ update: { balance: { decrement: 500 } } }),
     );
-    expect(treasury.postTreasuryTransaction).toHaveBeenCalledWith(
+    expect(treasury.postTreasuryTransaction).not.toHaveBeenCalledWith(
       mocks.db,
       expect.objectContaining({ amount: 100, direction: "OUT" }),
     );
