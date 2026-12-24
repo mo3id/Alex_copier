@@ -5,6 +5,8 @@ import { requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { auditTransaction, recordAudit } from "@/lib/audit";
 import { machineDeletionBlockers, describeMachineBlockers, isMachineDeletable } from "@/lib/machine-replacement";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 /**
  * Archive a machine in one action.
@@ -38,6 +40,8 @@ async function POST__raw(
     if (!machine) {
       return NextResponse.json({ error: "الماكينة غير موجودة", code: "MACHINE_NOT_FOUND" }, { status: 404 });
     }
+    const foreignMachine = crossCompanyResponse(actor as CompanyScopedActor, machine.companyId);
+    if (foreignMachine) return foreignMachine;
     if (machine.currentStatus === "SCRAPPED") {
       return NextResponse.json(
         { error: `الماكينة ${machine.serialNumber} مؤرشفة بالفعل`, code: "ALREADY_ARCHIVED" },

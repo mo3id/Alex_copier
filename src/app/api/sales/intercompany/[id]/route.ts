@@ -30,6 +30,8 @@ import {
   deductStockForSale,
 } from "@/lib/stock-movement-helper";
 import { getInventoryPolicy } from "@/lib/services/inventory/inventory-settings-service";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 function uniqueSuffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.toUpperCase();
@@ -140,6 +142,13 @@ async function PUT__raw(request: Request, { params }: { params: Promise<{ id: st
     if (engineerId && !engineer) {
       return NextResponse.json({ error: "المهندس غير موجود", code: "ENGINEER_NOT_FOUND" }, { status: 400 });
     }
+    // An intercompany order moves stock and money between two companies, so the
+    // person editing it has to work in both — not just hold sales:edit.
+    const foreignSource = crossCompanyResponse(actor as CompanyScopedActor, fromCompanyId);
+    if (foreignSource) return foreignSource;
+    const foreignTarget = crossCompanyResponse(actor as CompanyScopedActor, toCompanyId);
+    if (foreignTarget) return foreignTarget;
+
     const productIds = items.map((item: InterItem) => item.productId);
     const distinctProducts = new Set(productIds);
     const foundProducts = await prisma.product.count({ where: { id: { in: productIds }, companyId: fromCompanyId } });

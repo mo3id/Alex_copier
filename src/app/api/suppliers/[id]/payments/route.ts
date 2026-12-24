@@ -16,6 +16,8 @@ import {
   validateTreasuryForCompany,
 } from "@/lib/treasury";
 import { postJournalEntry, resolveAccountId } from "@/lib/accounting/journal";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 async function GET__raw(
   _request: Request,
@@ -28,6 +30,13 @@ async function GET__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    const supplier = await prisma.supplier.findUnique({ where: { id }, select: { id: true, companyId: true } });
+    if (!supplier) {
+      return NextResponse.json({ error: "المورد غير موجود", code: "NOT_FOUND" }, { status: 404 });
+    }
+    const foreignSupplier = crossCompanyResponse(user as CompanyScopedActor, supplier.companyId);
+    if (foreignSupplier) return foreignSupplier;
+
     const payments = await prisma.supplierPayment.findMany({
       where: { supplierId: id },
       orderBy: { paymentDate: "desc" },
@@ -72,6 +81,11 @@ async function POST__raw(
     if (!supplier) {
       return NextResponse.json({ error: "المورد غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
+
+    const foreignSupplier = crossCompanyResponse(actor as CompanyScopedActor, supplier.companyId);
+    if (foreignSupplier) return foreignSupplier;
+    const foreignTarget = crossCompanyResponse(actor as CompanyScopedActor, companyId as string | null);
+    if (foreignTarget) return foreignTarget;
 
     const resolvedCompanyId = companyId || supplier.companyId;
     const payDate = paymentDate ? new Date(paymentDate) : new Date();

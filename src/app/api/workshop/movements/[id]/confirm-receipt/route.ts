@@ -2,6 +2,8 @@ import { withApiErrors } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAction } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 async function POST__raw(
   _request: Request,
@@ -16,10 +18,14 @@ async function POST__raw(
     const { id } = await params;
     const existing = await prisma.workshopPartMovement.findFirst({
       where: { id, deletedAt: null },
+      select: { id: true, companyId: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     }
+    const foreignMovement = crossCompanyResponse(actor as CompanyScopedActor, existing.companyId);
+    if (foreignMovement) return foreignMovement;
+
 
     const movement = await prisma.workshopPartMovement.update({
       where: { id },

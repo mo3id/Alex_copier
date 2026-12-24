@@ -2,6 +2,8 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 // Locations belong to a customer; service requests and machines reference them.
 async function POST__raw(
@@ -16,10 +18,13 @@ async function POST__raw(
     }
 
     const { id } = await params;
-    const customer = await prisma.customer.findUnique({ where: { id }, select: { id: true } });
+    const customer = await prisma.customer.findUnique({ where: { id }, select: { id: true, companyId: true } });
     if (!customer) {
       return NextResponse.json({ error: "العميل غير موجود", code: "CUSTOMER_NOT_FOUND" }, { status: 404 });
     }
+    const foreignCustomer = crossCompanyResponse(actor as CompanyScopedActor, customer.companyId);
+    if (foreignCustomer) return foreignCustomer;
+
 
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction, requirePageAccess } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 // Which machines a spare part fits.
 //
@@ -22,6 +24,13 @@ async function GET__raw(
   }
 
   const { id } = await params;
+  const product = await prisma.product.findUnique({ where: { id }, select: { id: true, companyId: true } });
+  if (!product) {
+    return NextResponse.json({ error: "الصنف غير موجود", code: "PRODUCT_NOT_FOUND" }, { status: 404 });
+  }
+    const foreignProduct = crossCompanyResponse(user as CompanyScopedActor, product.companyId);
+    if (foreignProduct) return foreignProduct;
+
   const rows = await prisma.sparePartCompatibility.findMany({
     where: { sparePartId: id },
     select: { machineModelId: true },
@@ -56,11 +65,13 @@ async function PUT__raw(
 
   const sparePart = await prisma.product.findUnique({
     where: { id },
-    select: { id: true, productType: true },
+    select: { id: true, productType: true, companyId: true },
   });
   if (!sparePart) {
     return NextResponse.json({ error: "المنتج غير موجود", code: "NOT_FOUND" }, { status: 404 });
   }
+  const foreignProduct = crossCompanyResponse(actor as CompanyScopedActor, sparePart.companyId);
+  if (foreignProduct) return foreignProduct;
 
   // Only machine products can be listed as compatible machines.
   if (machineModelIds.length) {

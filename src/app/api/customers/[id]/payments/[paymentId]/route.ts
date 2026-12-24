@@ -19,24 +19,28 @@ import {
 } from "@/lib/customer-payment-sync";
 import { traceError } from "@/lib/prisma-errors";
 import { ownEngineerId } from "@/lib/engineer-scope";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 async function denyForeignCustomer(
-  actor: { id?: string; role?: string } | null | undefined,
+  actor: { id?: string; role?: string; companyId?: string | null } | null | undefined,
   customerId: string,
 ) {
-  if ((actor as { role?: string })?.role !== "ENGINEER") return null;
-  const mine = await ownEngineerId((actor as { id?: string })?.id);
+  const isEngineer = (actor as { role?: string })?.role === "ENGINEER";
+  const mine = isEngineer ? await ownEngineerId((actor as { id?: string })?.id) : null;
   const customer = await prisma.customer.findUnique({
     where: { id: customerId },
-    select: { engineerId: true },
+    select: { engineerId: true, companyId: true },
   });
-  if (!mine || customer?.engineerId !== mine) {
+  if (isEngineer && (!mine || customer?.engineerId !== mine)) {
     return NextResponse.json(
       { error: "هذا العميل غير مسند إليك", code: "CUSTOMER_NOT_ASSIGNED" },
       { status: 403 },
     );
   }
-  return null;
+  // The payment moves this customer's debt and its treasury receipt, so it
+  // belongs to the customer's company — not to whoever happens to hold the id.
+  return crossCompanyResponse(actor as CompanyScopedActor, customer?.companyId ?? null);
 }
 
 

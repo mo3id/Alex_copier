@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
 import { meterReadingAmount } from "@/lib/meter-reading-amount";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 /**
  * The machine's counter log.
@@ -38,11 +40,14 @@ async function GET__raw(
     const { id } = await params;
     const machine = await prisma.machine.findUnique({
       where: { id },
-      select: { id: true, serialNumber: true, deliveryBlack: true, deliveryColor: true },
+      select: { id: true, serialNumber: true, deliveryBlack: true, deliveryColor: true, companyId: true },
     });
     if (!machine) {
       return NextResponse.json({ error: "الماكينة غير موجودة", code: "MACHINE_NOT_FOUND" }, { status: 404 });
     }
+    const foreignMachine = crossCompanyResponse(user as CompanyScopedActor, machine.companyId);
+    if (foreignMachine) return foreignMachine;
+
     const readings = await prisma.meterReading.findMany({
       where: { machineId: id },
       orderBy: [{ readingDate: "desc" }, { createdAt: "desc" }],
@@ -118,6 +123,9 @@ async function POST__raw(
     if (!machine) {
       return NextResponse.json({ error: "الماكينة غير موجودة", code: "MACHINE_NOT_FOUND" }, { status: 404 });
     }
+    const foreignMachine = crossCompanyResponse(actor as CompanyScopedActor, machine.companyId);
+    if (foreignMachine) return foreignMachine;
+
 
     // The accountant types the price of one copy for this reading. The amount is
     // the copies this reading covers times that price; it is stored with the

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 
 async function POST__raw(
@@ -28,11 +30,14 @@ async function POST__raw(
 
     const investor = await prisma.investor.findUnique({
       where: { id },
-      select: { id: true, name: true },
+      select: { id: true, name: true, companyId: true },
     });
     if (!investor) {
       return NextResponse.json({ error: "المستثمر غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
+    const foreignInvestor = crossCompanyResponse(actor as CompanyScopedActor, investor.companyId);
+    if (foreignInvestor) return foreignInvestor;
+
 
     const cycleDate = body.profitDate ? new Date(body.profitDate) : new Date();
     if (Number.isNaN(cycleDate.getTime())) {

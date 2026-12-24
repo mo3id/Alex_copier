@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { issueStatementToken } from "@/lib/statement-token";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 async function POST__raw(
   request: Request,
@@ -15,10 +17,15 @@ async function POST__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const customer = await prisma.customer.findUnique({ where: { id }, select: { id: true } });
+    const customer = await prisma.customer.findUnique({ where: { id }, select: { id: true, companyId: true } });
     if (!customer) {
       return NextResponse.json({ error: "العميل غير موجود", code: "NOT_FOUND" }, { status: 404 });
     }
+    // The link opens this customer's statement to anyone holding it, so it may
+    // only be issued by someone who works in the customer's company.
+    const foreignCustomer = crossCompanyResponse(actor as CompanyScopedActor, customer.companyId);
+    if (foreignCustomer) return foreignCustomer;
+
     // Always re-issue: this endpoint doubles as the "cancel the link" button,
     // because issuing a new token kills the previous one.
     const issued = issueStatementToken();

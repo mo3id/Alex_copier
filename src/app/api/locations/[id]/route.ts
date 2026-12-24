@@ -2,6 +2,8 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction, type ActionKey } from "@/lib/auth-helpers";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 /** PUT and DELETE share this check, so the verb's action is passed in. */
 async function guardMutations(action: ActionKey) {
@@ -23,10 +25,17 @@ async function PUT__raw(
     if (!actor && response) return response;
     const { id } = await params;
 
-    const existing = await prisma.customerLocation.findUnique({ where: { id } });
+    const existing = await prisma.customerLocation.findUnique({
+      where: { id },
+      include: { customer: { select: { companyId: true } } },
+    });
     if (!existing) {
       return NextResponse.json({ error: "الفرع غير موجود", code: "LOCATION_NOT_FOUND" }, { status: 404 });
     }
+    // A branch belongs to its customer, so it belongs to the customer's company.
+    const foreignBranch = crossCompanyResponse(actor as CompanyScopedActor, existing.customer?.companyId ?? null);
+    if (foreignBranch) return foreignBranch;
+
 
     const body = await request.json();
     const data: Record<string, unknown> = {};
@@ -66,10 +75,17 @@ async function DELETE__raw(
     if (!actor && response) return response;
     const { id } = await params;
 
-    const existing = await prisma.customerLocation.findUnique({ where: { id } });
+    const existing = await prisma.customerLocation.findUnique({
+      where: { id },
+      include: { customer: { select: { companyId: true } } },
+    });
     if (!existing) {
       return NextResponse.json({ error: "الفرع غير موجود", code: "LOCATION_NOT_FOUND" }, { status: 404 });
     }
+    // A branch belongs to its customer, so it belongs to the customer's company.
+    const foreignBranch = crossCompanyResponse(actor as CompanyScopedActor, existing.customer?.companyId ?? null);
+    if (foreignBranch) return foreignBranch;
+
 
     const [machinesCount, requestsCount] = await Promise.all([
       prisma.machine.count({ where: { customerLocationId: id } }),

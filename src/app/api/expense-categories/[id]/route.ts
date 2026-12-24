@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
+import { crossCompanyResponse } from "@/lib/company-guard";
+import type { CompanyScopedActor } from "@/lib/company-scope";
 
 async function PUT__raw(
   request: Request,
@@ -15,8 +17,11 @@ async function PUT__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const existing = await prisma.expenseCategory.findUnique({ where: { id }, select: { id: true } });
+    const existing = await prisma.expenseCategory.findUnique({ where: { id }, select: { id: true, companyId: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    const foreignCategory = crossCompanyResponse(actor as CompanyScopedActor, existing.companyId);
+    if (foreignCategory) return foreignCategory;
+
 
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -46,8 +51,11 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
-    const existing = await prisma.expenseCategory.findUnique({ where: { id }, select: { id: true, name: true } });
+    const existing = await prisma.expenseCategory.findUnique({ where: { id }, select: { id: true, name: true, companyId: true } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+    const foreignCategory = crossCompanyResponse(actor as CompanyScopedActor, existing.companyId);
+    if (foreignCategory) return foreignCategory;
+
 
     // A category is the key every expense report groups by. Deleting one that
     // already carries vouchers would silently drop them out of those reports
