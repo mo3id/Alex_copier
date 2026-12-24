@@ -68,7 +68,7 @@ async function POST__raw(request: Request) {
 /** Only users with settings access can read the report inbox. */
 async function GET__raw(request: Request) {
   try {
-    const actor = await requireAction("settings", "view");
+    const actor = await requireAction("errorReports", "view");
     if (!actor) return apiError("FORBIDDEN");
     const { searchParams } = new URL(request.url);
     // No filter means no filter: the inbox used to open on «new faults only»,
@@ -111,7 +111,7 @@ async function GET__raw(request: Request) {
  */
 async function DELETE__raw(request: Request) {
   try {
-    const actor = await requireAction("settings", "delete");
+    const actor = await requireAction("errorReports", "delete");
     if (!actor) return apiError("FORBIDDEN");
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status") || "ALL";

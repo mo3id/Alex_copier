@@ -8,7 +8,7 @@ async function PATCH__raw(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const actor = await requireAction("settings", "edit");
+    const actor = await requireAction("errorReports", "edit");
     if (!actor) return apiError("FORBIDDEN");
     const { id } = await params;
     const body = await request.json().catch(() => ({}));

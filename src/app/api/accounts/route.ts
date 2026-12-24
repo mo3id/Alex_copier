@@ -9,7 +9,7 @@ import { canActOnCompany, type CompanyScopedActor } from "@/lib/company-scope";
 export const dynamic = "force-dynamic";
 
 async function GET__raw(request: Request) {
-  const user = await requirePageAccess("companies");
+  const user = await requirePageAccess("chartOfAccounts");
   if (!user) return authFailure(await requireAuth());
 
   const { searchParams } = new URL(request.url);
@@ -59,7 +59,7 @@ async function GET__raw(request: Request) {
 async function POST__raw(request: Request) {
   // Creating the standard set is the one action a new company needs; adding a
   // single account is the same permission.
-  const actor = await requireAction("companies", "add");
+  const actor = await requireAction("chartOfAccounts", "add");
   if (!actor) return authFailure(await requireAuth());
 
   const body = await request.json().catch(() => ({}));

@@ -71,6 +71,9 @@ describe("QA d4069de fixes", () => {
     prismaMock.expense.count.mockResolvedValue(0);
     prismaMock.settlement.count.mockResolvedValue(0);
     prismaMock.employee.findFirst.mockResolvedValue(null);
+    // /api/users asks for its own matrix key now (the screen used to borrow
+    // `settings`). A test that only stubs requireSuperAdmin still gets through.
+    requirePageAccessMock.mockResolvedValue({ id: "cm_1", role: "ACCOUNTANT", companyId: null });
     invalidatePermissionCache();
   });
 

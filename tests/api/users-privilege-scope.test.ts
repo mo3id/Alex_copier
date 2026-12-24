@@ -36,6 +36,9 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: vi.fn(),
   requireSuperAdmin: mocks.requireSuperAdmin,
+  // The users screen has its own matrix key now; the admin role that the test
+  // hands the route is what actually decides who gets in.
+  requirePageAccess: async () => mocks.requireSuperAdmin(),
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
 vi.mock("@/lib/permissions", async () => {

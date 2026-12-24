@@ -129,8 +129,8 @@ const navGroups: NavGroup[] = [
     key: "navigation.group.finance",
     items: [
       { key: "navigation.treasury", href: "/treasury", icon: Landmark, page: "treasury", canAdd: true },
-      { key: "navigation.treasuryReceipt", href: "/treasury/receipt", icon: ArrowDownLeft, page: "treasury" },
-      { key: "navigation.treasuryPayment", href: "/treasury/payment", icon: ArrowUpRight, page: "treasury" },
+      { key: "navigation.treasuryReceipt", href: "/treasury/receipt", icon: ArrowDownLeft, page: "cashReceipt" },
+      { key: "navigation.treasuryPayment", href: "/treasury/payment", icon: ArrowUpRight, page: "cashPayment" },
       { key: "navigation.expenses", href: "/expenses", icon: Wallet, page: "finance", canAdd: true },
       { key: "navigation.settlements", href: "/settlements", icon: Receipt, page: "settlements", canAdd: true },
       { key: "navigation.investors", href: "/investors", icon: PieChart, page: "investors", canAdd: true },
@@ -162,14 +162,14 @@ const navGroups: NavGroup[] = [
     key: "navigation.group.admin",
     items: [
       { key: "navigation.companies", href: "/companies", icon: Building2, page: "companies" },
-      { key: "navigation.chartOfAccounts", href: "/accounts", icon: BookOpen, page: "companies" },
-      { key: "navigation.journal", href: "/accounting/journal", icon: BookOpen, page: "companies" },
-      { key: "navigation.users", href: "/users", icon: Users, page: "settings", canAdd: true },
+      { key: "navigation.chartOfAccounts", href: "/accounts", icon: BookOpen, page: "chartOfAccounts" },
+      { key: "navigation.journal", href: "/accounting/journal", icon: BookOpen, page: "journal" },
+      { key: "navigation.users", href: "/users", icon: Users, page: "users", canAdd: true },
       { key: "navigation.auditLog", href: "/audit-log", icon: History, page: "auditLog" },
       // Gated on the role, not on a page permission: the roles screen is about
       // the system itself, and "settings" is also held by a company manager.
-      { key: "navigation.roles", href: "/settings/roles", icon: ShieldCheck, adminOnly: true },
-      { key: "navigation.errorReports", href: "/error-reports", icon: AlertTriangle, adminOnly: true },
+      { key: "navigation.roles", href: "/settings/roles", icon: ShieldCheck, page: "rolesPermissions" },
+      { key: "navigation.errorReports", href: "/error-reports", icon: AlertTriangle, page: "errorReports" },
     ],
   },
 ];

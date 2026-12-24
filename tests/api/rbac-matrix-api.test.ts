@@ -36,6 +36,8 @@ vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
 vi.mock("@/lib/auth-helpers", () => ({
   requireSuperAdmin: mocks.requireSuperAdmin,
   requireAuth: mocks.requireAuth,
+  // The roles screen has its own matrix key now, so the route asks for it too.
+  requirePageAccess: async () => mocks.requireSuperAdmin(),
 }));
 
 import { GET, POST } from "@/app/api/roles/route";

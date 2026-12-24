@@ -2,7 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
-import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
+import { requireSuperAdmin, requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { isBuiltinRole, isIrreducibleRole } from "@/lib/permissions";
 
 /** Reject non-admins with the same shape the rest of the app uses. */
@@ -15,7 +15,7 @@ const KEY_REGEX = /^[a-z][a-z0-9_]{1,40}$/;
 
 async function GET__raw() {
   try {
-    if (!(await requireSuperAdmin())) return deny();
+    if (!(await requireSuperAdmin()) || !(await requirePageAccess("rolesPermissions"))) return deny();
 
     const [roles, totalPages, totalActions] = await Promise.all([
       prisma.role.findMany({
@@ -58,7 +58,7 @@ async function GET__raw() {
 
 async function POST__raw(request: Request) {
   try {
-    if (!(await requireSuperAdmin())) return deny();
+    if (!(await requireSuperAdmin()) || !(await requirePageAccess("rolesPermissions"))) return deny();
 
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";

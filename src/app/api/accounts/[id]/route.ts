@@ -7,9 +7,9 @@ import { canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-sco
 export const dynamic = "force-dynamic";
 
 async function PATCH__raw(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await requirePageAccess("companies");
+  const user = await requirePageAccess("chartOfAccounts");
   if (!user) return authFailure(await requireAuth());
-  const actor = await requireAction("companies", "edit");
+  const actor = await requireAction("chartOfAccounts", "edit");
   if (!actor) {
     return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
   }
@@ -46,9 +46,9 @@ async function PATCH__raw(request: Request, { params }: { params: Promise<{ id: 
 export const PATCH = withApiErrors(PATCH__raw);
 
 async function DELETE__raw(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await requirePageAccess("companies");
+  const user = await requirePageAccess("chartOfAccounts");
   if (!user) return authFailure(await requireAuth());
-  const actor = await requireAction("companies", "delete");
+  const actor = await requireAction("chartOfAccounts", "delete");
   if (!actor) {
     return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
   }

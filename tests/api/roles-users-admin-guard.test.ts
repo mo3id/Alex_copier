@@ -12,8 +12,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
+const permsMock = vi.hoisted(() => ({ getUserPermissions: vi.fn(), resolvePermissions: vi.fn() }));
 vi.mock("@/lib/permissions-server", () => ({
-  getUserPermissions: vi.fn(),
+  getUserPermissions: permsMock.getUserPermissions,
+  // requirePageAccess resolves the role's permissions before checking a page.
+  resolvePermissions: permsMock.resolvePermissions,
+  // The real checks: the three admin roles are irreducible, so they pass.
+  canViewPage: (perms: { roleKey?: string } | null) =>
+    !!perms && ["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"].includes(String(perms.roleKey)),
+  canPerformAction: () => true,
   invalidatePermissionCache: vi.fn(),
 }));
 
@@ -28,6 +35,14 @@ function mockSession(role: string) {
   mocks.auth.mockResolvedValue({
     user: { id: `user-${role}`, name: role, role, companyId: "c1" },
   });
+  // Users and the roles matrix ask for their own matrix key now. The three
+  // admin roles are irreducible, so a resolved permission set lets them in.
+  const perms = {
+    roleId: "r1", roleKey: role, roleName: role, isSystem: true,
+    pages: new Set(), actions: new Set(), fromDatabase: true,
+  };
+  permsMock.getUserPermissions.mockResolvedValue(perms);
+  permsMock.resolvePermissions.mockResolvedValue(perms);
   mocks.db.user.findUnique.mockResolvedValue({
     id: `user-${role}`,
     isActive: true,

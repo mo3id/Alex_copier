@@ -38,6 +38,17 @@ export type Page =
   | "copierTests"
   /** The change log — every create/update/delete with who did it and when. */
   | "auditLog"
+  // Screens that used to borrow another page's permission, so the matrix could
+  // not grant or withhold them: users and roles borrowed `settings`, the chart
+  // of accounts and the journal borrowed `companies`, the two cash vouchers
+  // borrowed `treasury`, and error reports were hard-coded admin-only.
+  | "users"
+  | "rolesPermissions"
+  | "chartOfAccounts"
+  | "journal"
+  | "cashReceipt"
+  | "cashPayment"
+  | "errorReports"
   // HR pages
   | "hrDashboard"
   | "hrEmployees"
@@ -55,6 +66,10 @@ export const ALL_PAGES: Page[] = [
   "inventory", "inventorySettings", "warehouses", "products", "workshop", "finance", "treasury", "companies",
   "settlements", "reports", "settings", "suppliers", "investors", "returns", "tradeIns", "workshopDaily",
   "copierTests",
+  // These four were reachable by every full-access role before they had keys of
+  // their own (through `companies` and `treasury`), so they stay here: giving
+  // them a name must not take a screen away from a manager who has it today.
+  "chartOfAccounts", "journal", "cashReceipt", "cashPayment",
   // `hrSelfService` is left out on purpose: no screen exists for it, and a
   // permission that opens nothing reads to a user as a broken page.
   "hrDashboard", "hrEmployees", "hrAttendance", "hrLeaves", "hrPayroll", "hrSettings", "hrReports",
@@ -129,14 +144,31 @@ export function isRolesAdminRole(role: string | null | undefined): boolean {
   return !!role && (ROLES_ADMIN_ROLES as string[]).includes(role);
 }
 
+/**
+ * Screens only the three admin roles reach, exactly as before they had keys:
+ * user accounts, the roles matrix and the error reports were `adminOnly` in the
+ * sidebar and `ADMIN` in the route table. They are here rather than in
+ * ALL_PAGES so maintenance and workshop managers keep the access they have.
+ */
+export const ADMIN_ONLY_PAGES: Page[] = ["users", "rolesPermissions", "errorReports"];
+
+/** Pages the treasury decision takes away from the two operational managers. */
+export const TREASURY_PAGES: Page[] = ["treasury", "cashReceipt", "cashPayment"];
+
+const WITHOUT_TREASURY = (pages: Page[]): Page[] => pages.filter((page) => !TREASURY_PAGES.includes(page));
+
 export const ROLE_PERMISSIONS: Record<Role, Page[]> = {
   // The change log is deliberately not in ALL_PAGES: it is the owner's and the
   // accountant's screen, not one every manager reads.
-  GENERAL_MANAGER: [...ALL_PAGES, "auditLog"],
-  COMPANY_MANAGER: [...ALL_PAGES, "auditLog"],
-  ACCOUNTANT: [...ALL_PAGES, "auditLog"],
-  MAINTENANCE_MANAGER: ALL_PAGES,
-  WORKSHOP_MANAGER: ALL_PAGES,
+  GENERAL_MANAGER: [...ALL_PAGES, "auditLog", ...ADMIN_ONLY_PAGES],
+  COMPANY_MANAGER: [...ALL_PAGES, "auditLog", ...ADMIN_ONLY_PAGES],
+  ACCOUNTANT: [...ALL_PAGES, "auditLog", ...ADMIN_ONLY_PAGES],
+  // Momen's decision (24/12 12:59): the treasury is not a maintenance or
+  // workshop screen. Both roles lose it completely — the treasury itself and
+  // the two cash vouchers — and read the numbers from the cash reports, which
+  // stay with them.
+  MAINTENANCE_MANAGER: WITHOUT_TREASURY(ALL_PAGES),
+  WORKSHOP_MANAGER: WITHOUT_TREASURY(ALL_PAGES),
 
   // المهندس — طلبات الصيانة المعينة عليه + عملاؤه المسندون إليه فقط
   ENGINEER: [

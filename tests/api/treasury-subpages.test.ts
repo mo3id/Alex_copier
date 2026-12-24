@@ -4,9 +4,12 @@ import ar from "@/i18n/ar.json";
 import en from "@/i18n/en.json";
 
 describe("Treasury receipt and payment subpages", () => {
-  it("guards /treasury/receipt and /treasury/payment under the treasury page permission", () => {
-    expect(requiredPageForPath("/treasury/receipt")).toBe("treasury");
-    expect(requiredPageForPath("/treasury/payment")).toBe("treasury");
+  it("guards each cash voucher with its own permission, not the whole treasury", () => {
+    // A role may be allowed to hand out a receipt without being allowed to open
+    // the treasury itself (Momen, 24/12 12:59).
+    expect(requiredPageForPath("/treasury/receipt")).toBe("cashReceipt");
+    expect(requiredPageForPath("/treasury/payment")).toBe("cashPayment");
+    expect(requiredPageForPath("/treasury")).toBe("treasury");
   });
 
   it("provides Arabic and English navigation labels for both subpages", () => {

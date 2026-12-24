@@ -8,7 +8,7 @@ import { periodLabel, periodWhere, resolvePeriod } from "@/lib/accounting/period
 
 /** Journal entries with their lines, newest first, one page at a time. */
 async function GET__raw(request: Request) {
-  const actor = await requirePageAccess("companies");
+  const actor = await requirePageAccess("journal");
   if (!actor) {
     const authed = await requireAuth();
     return authFailure(authed);

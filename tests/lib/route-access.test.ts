@@ -7,7 +7,7 @@ describe("route access matrix (T42)", () => {
     expect(requiredPageForPath("/inventory")).toBe("inventory");
     expect(requiredPageForPath("/workshop-daily")).toBe("workshopDaily");
     expect(requiredPageForPath("/hr/payroll")).toBe("hrPayroll");
-    expect(requiredPageForPath("/settings/roles")).toBe("ADMIN");
+    expect(requiredPageForPath("/settings/roles")).toBe("rolesPermissions");
     expect(requiredPageForPath("/guides")).toBeNull();
     expect(requiredPageForPath("/")).toBe("dashboard");
   });

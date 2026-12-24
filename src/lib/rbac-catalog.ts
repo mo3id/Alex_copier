@@ -126,15 +126,15 @@ export const EXACT_ROUTE_PAGE: Record<string, Page> = {
   // of what that page shows.
   "trade-ins": "tradeIns",
   "machine-replacements": "tradeIns",
-  "error-reports": "settings",
+  "error-reports": "errorReports",
   "settings/system": "settings",
   "settings/vat": "sales",
-  "accounting/journal": "companies",
+  "accounting/journal": "journal",
   "accounting/manual-entry": "companies",
   "accounting/trial-balance": "companies",
   "accounting/ledger": "companies",
   "accounting/mapping": "settings",
-  accounts: "companies",
+  accounts: "chartOfAccounts",
   "audit-log": "auditLog",
   "opening-balances": "companies",
   "opening-balances/reverse": "companies",
@@ -166,8 +166,8 @@ export const ROUTE_PREFIX_PAGE: Array<[string, Page]> = [
   ["workshop-daily", "workshopDaily"],
   ["workshop", "workshop"],
   ["reports", "reports"],
-  ["users", "settings"],
-  ["error-reports", "settings"],
+  ["users", "users"],
+  ["error-reports", "errorReports"],
   ["hr", "hrDashboard"],
 ];
 
@@ -238,6 +238,18 @@ export const EXTRA_PAGE_ACTIONS: Partial<Record<Page, ActionKey[]>> = {
  * inventory page. Returns null when the route is genuinely unmapped.
  */
 const ROUTE_ALLOWED_PAGES: Record<string, Page[]> = {
+  // One endpoint posts all three vouchers, so it may be guarded by any of the
+  // three pages that own them: the treasury itself, a receipt or a payment.
+  "treasury/transactions": ["treasury", "cashReceipt", "cashPayment"],
+  "treasury/transactions/[id]": ["treasury", "cashReceipt", "cashPayment"],
+  "roles": ["rolesPermissions"],
+  "roles/[id]": ["rolesPermissions"],
+  "roles/company-access": ["rolesPermissions"],
+  "users": ["users"],
+  "users/[id]": ["users"],
+  "users/[id]/password": ["users"],
+  "accounting/journal": ["journal"],
+  "error-reports": ["errorReports"],
   products: ["products", "inventory"],
   "products/import": ["products", "inventory"],
   warehouses: ["warehouses", "inventory"],

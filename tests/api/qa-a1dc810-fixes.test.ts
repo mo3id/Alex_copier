@@ -61,7 +61,7 @@ describe("QA a1dc810 fixes", () => {
     expect(requiredPageForPath("/notifications")).toBe("dashboard");
     expect(requiredPageForPath("/guides")).toBeNull();
     expect(requiredPageForPath("/unauthorized")).toBeNull();
-    expect(requiredPageForPath("/settings/roles")).toBe("ADMIN");
+    expect(requiredPageForPath("/settings/roles")).toBe("rolesPermissions");
   });
 
   it("P2-8: POST /api/purchases rejects DRAFT with CASH payment instead of dropping payment silently", async () => {

@@ -347,7 +347,13 @@ async function GET__raw(request: Request) {
 }
 
 async function POST__raw(request: Request) {
-  const actor = await requireAction("treasury", "add");
+  // Receipts and payments have their own pages in the matrix now, so each
+  // voucher is checked against the screen it belongs to. A role that may open
+  // the treasury but was never granted «صرف نقدية» can no longer post one.
+  const treasuryActor = await requireAction("treasury", "add");
+  const receiptActor = treasuryActor ? null : await requireAction("cashReceipt", "add");
+  const paymentActor = treasuryActor || receiptActor ? null : await requireAction("cashPayment", "add");
+  const actor = treasuryActor ?? receiptActor ?? paymentActor;
   if (!actor) {
     const authed = await requireAuth();
     return authFailure(authed);
@@ -376,6 +382,22 @@ async function POST__raw(request: Request) {
     const voucherType = body.voucherType as TreasuryVoucherType;
     if (!VOUCHER_TYPES.includes(voucherType)) {
       return NextResponse.json({ error: "نوع الإذن غير صالح", code: "INVALID_VOUCHER_TYPE" }, { status: 400 });
+    }
+    // The page the voucher belongs to decides whether this person may post it:
+    // a treasury grant is not a receipt grant, and a receipt grant is not a
+    // payment one.
+    const voucherPage = voucherType === "RECEIPT" ? "cashReceipt" : voucherType === "PAYMENT" ? "cashPayment" : "treasury";
+    if (voucherPage !== "treasury" && !(await requireAction(voucherPage, "add"))) {
+      return NextResponse.json(
+        {
+          error:
+            voucherPage === "cashReceipt"
+              ? "لا تملك صلاحية تسجيل استلام نقدية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام."
+              : "لا تملك صلاحية تسجيل صرف نقدية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.",
+          code: "FORBIDDEN",
+        },
+        { status: 403 },
+      );
     }
 
     const txDate = (() => {

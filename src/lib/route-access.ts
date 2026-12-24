@@ -33,12 +33,16 @@ export const ROUTE_RULES: RouteRule[] = [
   { prefix: "/workshop-daily", page: "workshopDaily" },
   { prefix: "/workshop", page: "workshop" },
   { prefix: "/expenses", page: "finance" },
-  // The ledger screens read the same permission as their endpoints
-  // ("companies"). Without a rule here the middleware let every signed-in role
-  // open them and the page showed an empty table instead of a refusal.
-  { prefix: "/accounting", page: "companies" },
-  { prefix: "/accounts", page: "companies" },
+  // The ledger screens have their own keys now. They used to borrow
+  // "companies", so the matrix could not grant or withhold the journal or the
+  // chart of accounts on its own.
+  { prefix: "/accounting", page: "journal" },
+  { prefix: "/accounts", page: "chartOfAccounts" },
   { prefix: "/treasury", page: "treasury" },
+  // The two cash vouchers are their own screens: a role may be allowed to hand
+  // out a receipt without being allowed to open the treasury itself.
+  { prefix: "/treasury/receipt", page: "cashReceipt" },
+  { prefix: "/treasury/payment", page: "cashPayment" },
   { prefix: "/companies", page: "companies" },
   { prefix: "/settlements", page: "settlements" },
   { prefix: "/reports", page: "reports" },
@@ -53,10 +57,10 @@ export const ROUTE_RULES: RouteRule[] = [
   { prefix: "/hr/departments", page: "hrSettings" },
   { prefix: "/hr", page: "hrDashboard" },
   { prefix: "/audit-log", page: "auditLog" },
-  { prefix: "/users", page: "settings" },
-  { prefix: "/settings/roles", page: "ADMIN" },
+  { prefix: "/users", page: "users" },
+  { prefix: "/settings/roles", page: "rolesPermissions" },
   { prefix: "/settings", page: "settings" },
-  { prefix: "/error-reports", page: "ADMIN" },
+  { prefix: "/error-reports", page: "errorReports" },
 ];
 
 function matches(pathname: string, prefix: string): boolean {
@@ -84,15 +88,37 @@ export function requiredPageForPath(pathname: string): Page | "ADMIN" | null {
  */
 export const SALES_EMPLOYEE_BLOCKED_PAGES: Page[] = [
   "treasury",
+  "cashReceipt",
+  "cashPayment",
   "hrPayroll",
   "investors",
   "companies",
+  "chartOfAccounts",
+  "journal",
   "settings",
+  "users",
+  "rolesPermissions",
+  "errorReports",
 ];
 
+/**
+ * Hard blocks per role, enforced by the middleware before the page renders.
+ *
+ * The matrix already withholds these pages; this is the second lock, so a role
+ * that was granted the page by mistake still cannot open it by typing the URL.
+ * Momen's decision of 24/12 12:59 took the treasury away from the maintenance
+ * and workshop managers — they read cash numbers from `/reports/cash`.
+ */
+export const ROLE_BLOCKED_PAGES: Partial<Record<string, Page[]>> = {
+  SALES_EMPLOYEE: SALES_EMPLOYEE_BLOCKED_PAGES,
+  MAINTENANCE_MANAGER: ["treasury", "cashReceipt", "cashPayment"],
+  WORKSHOP_MANAGER: ["treasury", "cashReceipt", "cashPayment"],
+};
+
 export function isBlockedForRole(role: string | null | undefined, pathname: string): boolean {
-  if (role !== "SALES_EMPLOYEE") return false;
+  const blocked = role ? ROLE_BLOCKED_PAGES[role] : undefined;
+  if (!blocked) return false;
   const page = requiredPageForPath(pathname);
   if (page === "ADMIN") return true;
-  return page !== null && SALES_EMPLOYEE_BLOCKED_PAGES.includes(page);
+  return page !== null && blocked.includes(page);
 }

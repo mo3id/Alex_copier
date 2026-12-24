@@ -42,7 +42,9 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 vi.mock("@/lib/auth-helpers", () => ({
   requireAuth: mocks.requireAuth,
-  requirePageAccess: vi.fn(),
+  // The users screen asks for its own matrix key; these tests decide who is
+  // allowed through the admin role, so the page answer follows it.
+  requirePageAccess: async () => mocks.requireRole(),
   // Action guards delegate to the page guard: these tests decide who is
   // allowed, not which action, and the page answer is what they mean.
   requireAction: vi.fn(),

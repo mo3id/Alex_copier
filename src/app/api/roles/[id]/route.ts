@@ -1,7 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
+import { requireSuperAdmin, requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { invalidatePermissionCache } from "@/lib/permissions-server";
 import { isBuiltinRole } from "@/lib/permissions";
 
@@ -14,7 +14,7 @@ type Params = { params: Promise<{ id: string }> };
 
 async function PATCH__raw(request: Request, { params }: Params) {
   try {
-    if (!(await requireSuperAdmin())) return deny();
+    if (!(await requireSuperAdmin()) || !(await requirePageAccess("rolesPermissions"))) return deny();
 
     const { id } = await params;
     const role = await prisma.role.findUnique({ where: { id } });
@@ -66,7 +66,7 @@ async function PATCH__raw(request: Request, { params }: Params) {
 
 async function DELETE__raw(_request: Request, { params }: Params) {
   try {
-    if (!(await requireSuperAdmin())) return deny();
+    if (!(await requireSuperAdmin()) || !(await requirePageAccess("rolesPermissions"))) return deny();
 
     const { id } = await params;
     const role = await prisma.role.findUnique({

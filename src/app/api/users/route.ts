@@ -4,7 +4,7 @@ import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
-import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
+import { requireAuth, requireSuperAdmin, requirePageAccess } from "@/lib/auth-helpers";
 import { companyScopeFilter, isGroupLevelRole, type CompanyScopedActor } from "@/lib/company-scope";
 import { ROLES, isGroupLevelAdminRole } from "@/lib/permissions";
 import { sealCredential } from "@/lib/credentials";
@@ -13,7 +13,9 @@ import { checkEgyptPhone, PHONE_ERROR_AR } from "@/lib/phone";
 async function GET__raw(request?: Request) {
   try {
     const admin = await requireSuperAdmin();
-    if (!admin) {
+    // The matrix owns this screen now: a role that is not granted «المستخدمون»
+    // is refused even if it carries an admin role key.
+    if (!admin || !(await requirePageAccess("users"))) {
       const authed = await requireAuth();
       return authFailure(authed);
     }
@@ -79,7 +81,9 @@ async function GET__raw(request?: Request) {
 async function POST__raw(request: Request) {
   try {
     const admin = await requireSuperAdmin();
-    if (!admin) {
+    // The matrix owns this screen now: a role that is not granted «المستخدمون»
+    // is refused even if it carries an admin role key.
+    if (!admin || !(await requirePageAccess("users"))) {
       const authed = await requireAuth();
       return authFailure(authed);
     }

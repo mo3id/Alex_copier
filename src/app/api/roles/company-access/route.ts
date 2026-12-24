@@ -2,7 +2,7 @@ import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
-import { requireSuperAdmin, requireAuth } from "@/lib/auth-helpers";
+import { requireSuperAdmin, requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { reportCompanyIds } from "@/lib/company-scope";
 
 async function deny() {
@@ -25,7 +25,7 @@ async function deny() {
  */
 async function GET__raw() {
   try {
-    if (!(await requireSuperAdmin())) return deny();
+    if (!(await requireSuperAdmin()) || !(await requirePageAccess("rolesPermissions"))) return deny();
 
     const [companies, users] = await Promise.all([
       prisma.company.findMany({
@@ -82,7 +82,7 @@ async function GET__raw() {
 
 async function PUT__raw(request: Request) {
   try {
-    if (!(await requireSuperAdmin())) return deny();
+    if (!(await requireSuperAdmin()) || !(await requirePageAccess("rolesPermissions"))) return deny();
 
     const body = (await request.json().catch(() => null)) as {
       userId?: unknown;
