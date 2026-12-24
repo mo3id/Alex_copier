@@ -1,3 +1,4 @@
+import { isPreviewMode } from "@/lib/preview-context";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getBackgroundTasksEnabled } from "@/lib/background-tasks";
@@ -171,6 +172,9 @@ export async function getNotificationsForUser(
 }
 
 export async function createNotification(input: NotificationInput) {
+  // A preview runs the real save and rolls it back. A notification is not rolled
+  // back — it reaches a person — so a preview creates none.
+  if (isPreviewMode()) return null;
   if (!input.userId) {
     throw new Error("Notification userId is required");
   }

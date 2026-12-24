@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { runInPreview } from "@/lib/preview-context";
 
 /** Thrown to roll the preview's transaction back; it never leaves this module. */
 class PreviewRollback extends Error {}
@@ -16,6 +17,9 @@ class PreviewRollback extends Error {}
  * it comes back as the error the screen shows, because that refusal is the most
  * useful thing a preview can tell someone.
  */
+/** A preview may not hold a user waiting: it gives up and says so instead. */
+export const PREVIEW_TIMEOUT_MS = 15_000;
+
 export async function previewInRollback<T>(
   run: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<T>,
   options: { timeout?: number; maxWait?: number } = {},
@@ -25,7 +29,8 @@ export async function previewInRollback<T>(
   let ran = false;
 
   try {
-    await prisma.$transaction(
+    await runInPreview(() =>
+      prisma.$transaction(
       async (tx) => {
         try {
           captured = await run(tx);
@@ -35,7 +40,8 @@ export async function previewInRollback<T>(
         }
         throw new PreviewRollback();
       },
-      { timeout: options.timeout ?? 20_000, maxWait: options.maxWait ?? 10_000 },
+        { timeout: options.timeout ?? PREVIEW_TIMEOUT_MS, maxWait: options.maxWait ?? 10_000 },
+      ),
     );
   } catch (error) {
     if (!(error instanceof PreviewRollback)) throw error;

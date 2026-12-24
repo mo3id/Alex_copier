@@ -9,11 +9,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
+  notificationCreate: vi.fn(async () => ({ id: "n1" })),
+  notificationsEnabled: vi.fn(async () => true),
 }));
 
-vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.transaction } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    $transaction: mocks.transaction,
+    notification: { create: mocks.notificationCreate },
+    appSetting: { findUnique: vi.fn(async () => null) },
+  },
+}));
+vi.mock("@/lib/background-tasks", () => ({
+  getBackgroundTasksEnabled: mocks.notificationsEnabled,
+}));
 
 import { previewInRollback } from "@/lib/preview";
+import { createNotification } from "@/lib/notifications";
+import { isPreviewMode } from "@/lib/preview-context";
 
 /** A transaction that records what ran and how it ended. */
 function fakeTransaction() {
@@ -76,4 +89,21 @@ describe("previewInRollback", () => {
     expect(log.aborted).toBe(true);
     expect(log.committed).toBe(false);
   });
+
+  it("reaches nothing outside the database: no notification is created by a preview", async () => {
+    fakeTransaction();
+    let insidePreview = false;
+
+    await previewInRollback(async () => {
+      insidePreview = isPreviewMode();
+      await createNotification({ userId: "u1", title: "تم الصرف", message: "سند صرف جديد" });
+      return { ok: true };
+    });
+
+    expect(insidePreview).toBe(true);
+    // The rollback cannot undo a notification that reached a person, so a
+    // preview never creates one in the first place.
+    expect(mocks.notificationCreate).not.toHaveBeenCalled();
+  });
+
 });
