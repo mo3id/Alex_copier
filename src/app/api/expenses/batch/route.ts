@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
-import { TreasuryError, ensureDefaultTreasury, postTreasuryTransaction, validateTreasuryForCompany } from "@/lib/treasury";
+import { TreasuryError } from "@/lib/treasury";
+import { createExpensesInTx } from "@/lib/expenses/create-expenses";
 
 const MAX_BATCH_ITEMS = 50;
 
@@ -135,48 +136,21 @@ async function POST__raw(request: Request) {
     }
 
     // Every expense is paid out of a treasury: the chosen one, else the company default.
-    const created = await auditTransaction(async (tx) => {
-      let treasuryId = await validateTreasuryForCompany(tx, requestedTreasuryId, companyId);
-      if (!treasuryId) treasuryId = (await ensureDefaultTreasury(tx, companyId)).id;
-      const rows = [];
-      for (const [lineIndex, item] of items.entries()) {
-        const expense = await tx.expense.create({
-          data: {
-            companyId,
-            clientRequestId: lineIndex === 0 && idempotentKey ? idempotentKey.clientRequestId : null,
-            treasuryId,
-            categoryId: item.categoryId,
-            category: item.category,
-            description: item.description,
-            amount: item.amount,
-            paidBy: actor.id,
-          },
-          include: {
-            company: true,
-            payer: { select: { id: true, name: true } },
-            expenseCategory: { select: { id: true, name: true } },
-            treasury: { select: { id: true, name: true, code: true } },
-          },
-        });
-        await postTreasuryTransaction(tx, {
+    const result = await auditTransaction(
+      (tx) =>
+        createExpensesInTx(tx, {
           companyId,
-          treasuryId,
-          direction: "OUT",
-          voucherType: "PAYMENT",
-          amount: item.amount,
-          description: `مصروف (${item.category}): ${item.description}`,
-          partyType: investorId ? "INVESTOR" : "EXPENSE",
+          items,
+          treasuryId: requestedTreasuryId,
           investorId,
-          expenseCategoryId: item.categoryId,
-          expenseId: expense.id,
           createdBy: actor.id,
-          skipSideEffects: true,
-          ...readOverdraftConfirmation(body),
-        });
-        rows.push(expense);
-      }
-      return rows;
-    }, { timeout: 60000 });
+          clientRequestId: idempotentKey ? idempotentKey.clientRequestId : null,
+          overdraft: readOverdraftConfirmation(body),
+        }),
+      { timeout: 60000 },
+    );
+    const created = result.rows;
+
 
     return NextResponse.json(
       {

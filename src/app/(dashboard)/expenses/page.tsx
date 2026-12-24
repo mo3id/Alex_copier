@@ -1,5 +1,6 @@
 "use client";
 
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { localizeJournalDescription } from "@/lib/journal-description";
 import { successMessage } from "@/lib/success-message";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -99,6 +100,13 @@ export default function FinancePage() {
   const rowIdRef = useRef(0);
   /** The id this save attempt sends, reused until the expenses are saved. */
   const saveRequestId = useRef<string>("");
+  // The window that says what this expense will take out of the box.
+  const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
+  const [impactError, setImpactError] = useState<string | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactBusy, setImpactBusy] = useState(false);
+  const pendingExpensePayload = useRef<Record<string, unknown> | null>(null);
+  const confirmedExpensePayload = useRef<Record<string, unknown> | null>(null);
   const makeRow = useCallback(
     (): ExpenseRow => ({ key: `expense-row-${++rowIdRef.current}`, categoryId: "", category: "", description: "", amount: "" }),
     []
@@ -321,8 +329,8 @@ export default function FinancePage() {
     setRows((prev) => (prev.length === 1 ? prev : prev.filter((row) => row.key !== key)));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setFormError("");
     setInvalidRowIndex(null);
 
@@ -359,6 +367,40 @@ export default function FinancePage() {
       return;
     }
 
+    // A new expense is shown with its effect on the box before it is saved; an
+    // edit keeps its own path.
+    if (!editingId && !confirmedExpensePayload.current) {
+      const payload = {
+        companyId,
+        items: prepared,
+        treasuryId: treasuryId || undefined,
+        investorId: investorId || undefined,
+        clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("exp")),
+      };
+      pendingExpensePayload.current = payload;
+      setImpactPreview(null);
+      setImpactError(null);
+      setImpactLoading(true);
+      try {
+        const res = await fetch("/api/expenses/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          setImpactError(apiErrorMessage(data, t));
+          return;
+        }
+        setImpactPreview(data as ImpactPreview);
+      } catch {
+        setImpactError(t("common.error"));
+      } finally {
+        setImpactLoading(false);
+      }
+      return;
+    }
+
     setSaving(true);
     try {
       const editing = Boolean(editingId);
@@ -383,12 +425,14 @@ export default function FinancePage() {
                     ...(overdraft || {}),
                   }
                 : {
-                    companyId,
-                    items: prepared,
-                    treasuryId: treasuryId || undefined,
-                    investorId: investorId || undefined,
-                    // One id per save attempt: a double click gets the same expenses back.
-                    clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("exp")),
+                    ...(confirmedExpensePayload.current ?? {
+                      companyId,
+                      items: prepared,
+                      treasuryId: treasuryId || undefined,
+                      investorId: investorId || undefined,
+                      // One id per save attempt: a double click gets the same expenses back.
+                      clientRequestId: saveRequestId.current || (saveRequestId.current = newClientRequestId("exp")),
+                    }),
                     ...(overdraft || {}),
                   }
             ),
@@ -455,6 +499,8 @@ export default function FinancePage() {
       setFormError(t("common.connectionError"));
     } finally {
       setSaving(false);
+      setImpactBusy(false);
+      confirmedExpensePayload.current = null;
     }
   };
 
@@ -930,6 +976,29 @@ export default function FinancePage() {
           </div>
         </div>
       </FormModal>
+
+      <ImpactPreviewDialog
+        open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}
+        preview={impactPreview}
+        loading={impactLoading}
+        busy={impactBusy}
+        error={impactError}
+        onCancel={() => {
+          if (impactBusy) return;
+          pendingExpensePayload.current = null;
+          setImpactPreview(null);
+          setImpactError(null);
+        }}
+        onConfirm={() => {
+          const payload = pendingExpensePayload.current;
+          if (!payload) return;
+          confirmedExpensePayload.current = payload;
+          setImpactBusy(true);
+          setImpactPreview(null);
+          setImpactError(null);
+          void handleSubmit();
+        }}
+      />
     </div>
   );
 }
