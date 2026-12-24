@@ -40,7 +40,9 @@ describe("حفظ المستخدم", () => {
   });
 
   it("compares against the user's stored role, custom roles included", () => {
-    expect(page).toContain("const currentRoleValue = editingUser");
-    expect(page).toContain("`${CUSTOM_ROLE_PREFIX}${editingUser.roleRef.id}`");
+    // The value now comes from roleValueOf: a built-in role is its key, a role
+    // invented on the roles screen is `role:<id>`. Reading any roleRef as a
+    // custom role is what made the dialog open on «المدير العام» for everyone.
+    expect(page).toContain("const currentRoleValue = editingUser ? roleValueOf(editingUser) : null;");
   });
 });

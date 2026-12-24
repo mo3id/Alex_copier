@@ -9,6 +9,7 @@ import { generateStatementToken } from "@/lib/statement-token";
 import { engineerCustomerScope } from "@/lib/engineer-scope";
 import { canViewCompanyReport, companyScopeFilter, isGroupLevelRole, resolveCompanyId, type CompanyScopedActor } from "@/lib/company-scope";
 import { buildCustomerCompanyBalances } from "@/lib/customer-company-balance";
+import { balanceInCompany } from "@/lib/customer-scope-money";
 import { customerCompanyTabWhere, noCompanyTabWhere } from "@/lib/customer-company-tabs";
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -204,17 +205,35 @@ async function GET__raw(request?: Request) {
             take: pageSize,
           }),
         ]);
-        const rows = items.map(({ ledgers, ...customer }) => ({
-          ...customer,
-          companyIds: [...new Set((ledgers ?? []).map((ledger) => ledger.companyId).filter(Boolean))],
-          ledgers: ledgers ?? [],
-        }));
+        const rows = items.map(({ ledgers, ...customer }) => {
+          const row: Record<string, unknown> = {
+            ...customer,
+            companyIds: [...new Set((ledgers ?? []).map((ledger) => ledger.companyId).filter(Boolean))],
+            ledgers: ledgers ?? [],
+          };
+          // The same money rule as the table: a scoped reader exports his own
+          // company's balance, never the customer's total across the group.
+          if (scopeCompanyId) {
+            row.remainingDebt = balanceInCompany(ledgers, scopeCompanyId);
+            delete row.totalDebt;
+            delete row.creditLimit;
+          }
+          return row;
+        });
         return NextResponse.json({ items: rows, total, page, pageSize });
       }
       // The tabs count customers by the company on the row and by the company
       // their movements belong to. Counting only the movements put every
       // customer that has a company but no ledger row under «بدون شركة».
       const tabCompanyIds = (await prisma.company.findMany({ select: { id: true } })).map((c) => c.id);
+      // The money above the table follows the same scope as the row the reader
+      // may see. A company-scoped reader used to get the group's sums next to a
+      // table his own company filter had emptied — another company's figures
+      // standing over «لا توجد بيانات». His company's ledger rows answer for his
+      // own cards, and the group answers only for a group-level reader.
+      const moneyScope = scopeCompanyId
+        ? { customer: listWhere, companyId: scopeCompanyId }
+        : null;
       const [total, items, allCount, noCompanyCount, companyTabCounts, remaining, debtors, credit] = await Promise.all([
         prisma.customer.count({ where: listWhere }),
         prisma.customer.findMany({
@@ -243,40 +262,61 @@ async function GET__raw(request?: Request) {
             }),
           })),
         ),
-        prisma.customer.aggregate({ where: listWhere, _sum: { remainingDebt: true } }),
-        prisma.customer.count({ where: { AND: [listWhere, { remainingDebt: { gt: 0 } }] } }),
-        prisma.customer.aggregate({
-          where: { AND: [listWhere, { remainingDebt: { lt: 0 } }] },
-          _sum: { remainingDebt: true },
-          _count: { _all: true },
-        }),
+        moneyScope
+          ? prisma.customerLedger.aggregate({ where: moneyScope, _sum: { balance: true } })
+          : prisma.customer.aggregate({ where: listWhere, _sum: { remainingDebt: true } }),
+        moneyScope
+          ? prisma.customerLedger.count({ where: { ...moneyScope, balance: { gt: 0 } } })
+          : prisma.customer.count({ where: { AND: [listWhere, { remainingDebt: { gt: 0 } }] } }),
+        moneyScope
+          ? prisma.customerLedger.aggregate({
+              where: { ...moneyScope, balance: { lt: 0 } },
+              _sum: { balance: true },
+              _count: { _all: true },
+            })
+          : prisma.customer.aggregate({
+              where: { AND: [listWhere, { remainingDebt: { lt: 0 } }] },
+              _sum: { remainingDebt: true },
+              _count: { _all: true },
+            }),
       ]);
+
+      // The two sums come from different tables depending on the scope, so the
+      // field they live in differs too. Read each one where it belongs.
+      const totalRemaining = moneyScope
+        ? Number((remaining as { _sum: { balance: number | null } })._sum.balance ?? 0)
+        : Number((remaining as { _sum: { remainingDebt: number | null } })._sum.remainingDebt ?? 0);
+      const totalCredit = moneyScope
+        ? Number((credit as { _sum: { balance: number | null } })._sum.balance ?? 0)
+        : Number((credit as { _sum: { remainingDebt: number | null } })._sum.remainingDebt ?? 0);
 
       const tabCounts: Record<string, number> = { "": allCount, __no_company__: noCompanyCount };
       for (const row of companyTabCounts) {
         tabCounts[row.companyId] = row.count;
       }
 
-      // Belt and braces on top of the query: a company-scoped reader gets a row
-      // only when it belongs to their company, by the company field or by a
-      // ledger row. The query already says so, and this makes the guarantee
-      // hold even if a future clause is added that loses it.
-      const visibleItems = scopeCompanyId
-        ? items.filter(
-            (item) =>
-              item.companyId === scopeCompanyId ||
-              (item.ledgers ?? []).some((ledger) => ledger.companyId === scopeCompanyId),
-          )
-        : items;
-
-      const rows = visibleItems.map(({ statementToken: _t, statementTokenExpiresAt: _e, ledgers: _l, ...rest }) => {
+      // Every row of the shared list is shown, including to a company-scoped
+      // reader: the list is one across the group (client decision, 21/12), and
+      // hiding rows here left the cards counting seven customers over a table
+      // that said «لا توجد بيانات». What stays scoped is the money: the balance
+      // a row shows, and the sums on the cards, are the reader's own company's.
+      const rows = items.map(({ statementToken: _t, statementTokenExpiresAt: _e, ledgers: _l, ...rest }) => {
         void _t;
         void _e;
         // A flat list of company ids instead of the ledger rows they come from.
         const companyIds = [...new Set((_l ?? []).map((ledger) => ledger.companyId).filter((id): id is string => Boolean(id)))];
         // The per-company balances travel too: the table shows the reader's
         // company figure instead of a total across companies he cannot see.
-        const withCompanies = { ...rest, companyIds, ledgers: _l ?? [] };
+        const withCompanies: Record<string, unknown> = { ...rest, companyIds, ledgers: _l ?? [] };
+        // On a scoped reader the balance is his company's, taken from that
+        // company's ledger row. The customer's own running total across every
+        // company (remainingDebt, totalDebt, creditLimit) is a group figure and
+        // is not sent to him at all.
+        if (scopeCompanyId) {
+          withCompanies.remainingDebt = balanceInCompany(_l, scopeCompanyId);
+          delete withCompanies.totalDebt;
+          delete withCompanies.creditLimit;
+        }
         if (!canViewDebts) {
           const { remainingDebt: _r, totalDebt: _d, creditLimit: _c, ...withoutDebt } = withCompanies as Record<string, unknown> & {
             remainingDebt?: unknown;
@@ -297,10 +337,10 @@ async function GET__raw(request?: Request) {
         page,
         pageSize,
         stats: {
-          totalRemaining: canViewDebts ? (remaining._sum.remainingDebt ?? 0) : 0,
+          totalRemaining: canViewDebts ? totalRemaining : 0,
           debtorsCount: canViewDebts ? debtors : 0,
           creditCount: canViewDebts ? credit._count._all : 0,
-          totalCredit: canViewDebts ? -((credit._sum.remainingDebt ?? 0)) : 0,
+          totalCredit: canViewDebts ? -totalCredit : 0,
         },
         tabs: { counts: tabCounts, all: allCount },
       });

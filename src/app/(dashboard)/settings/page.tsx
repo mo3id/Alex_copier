@@ -44,6 +44,7 @@ interface User {
 }
 
 import { isGroupLevelAdminRole, isRolesAdminRole, ROLES, ROLE_LABELS_AR } from "@/lib/permissions";
+import { CUSTOM_ROLE_PREFIX, roleValueOf } from "@/lib/user-role-value";
 import RowAction from "@/components/RowAction";
 import { SectionIcon } from "@/components/design/PageSurface";
 
@@ -64,7 +65,6 @@ const ALL_ROLES = ROLES;
 /** The value the role select holds: an enum role, or `role:<id>` for a role
  *  invented on the roles screen. The screen sends roleId for the second kind,
  *  because that is what permissions are resolved from. */
-const CUSTOM_ROLE_PREFIX = "role:";
 const roleLabel = (role: string) =>
   (ROLE_LABELS_AR as Record<string, string>)[role] || role;
 
@@ -242,7 +242,10 @@ setUsersLoaded(true);
       name: user.name,
       phone: user.phone,
       password: "",
-      role: user.roleRef?.id ? `${CUSTOM_ROLE_PREFIX}${user.roleRef.id}` : user.role,
+      // The dialog opens on the role the user really has. A built-in role is
+      // named by its key: reading its mirrored Role row as a custom role made
+      // the select fall back to its first option, «المدير العام», for everyone.
+      role: roleValueOf(user),
       companyId: user.companyId || "",
     });
     setShowPassword(false);
@@ -268,11 +271,7 @@ setUsersLoaded(true);
       // A role that did not change is not sent again. Re-sending it made the
       // server refuse a save the accountant was allowed to make (he may not hand
       // out a manager role), and the refusal read as «الحفظ مش بيغيّر الدور».
-      const currentRoleValue = editingUser
-        ? editingUser.roleRef?.id
-          ? `${CUSTOM_ROLE_PREFIX}${editingUser.roleRef.id}`
-          : editingUser.role
-        : null;
+      const currentRoleValue = editingUser ? roleValueOf(editingUser) : null;
       const roleChanged = !isEdit || form.role !== currentRoleValue;
       const payload: Record<string, unknown> = {
         name: form.name,

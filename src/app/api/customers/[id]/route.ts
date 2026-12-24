@@ -58,17 +58,25 @@ async function GET__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    // A customer is one across the group; what belongs to a company is his
+    // dealings with it. A company-scoped reader opens the same customer and
+    // reads his own company's rows inside it — orders, contracts, requests,
+    // machines, payments and the ledger balance — instead of being told the
+    // record does not exist while it sits in his own list.
+    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
+    const companyWhere = scopeCompanyId ? { companyId: scopeCompanyId } : {};
     const customer = await prisma.customer.findUnique({
       where: { id },
       include: {
         locations: true,
-        ledgers: true,
-        orders: true,
-        contracts: true,
-        serviceRequests: true,
-        machines: true,
+        ledgers: scopeCompanyId ? { where: { companyId: scopeCompanyId } } : true,
+        orders: { where: companyWhere },
+        contracts: { where: companyWhere },
+        serviceRequests: { where: companyWhere },
+        machines: { where: companyWhere },
         engineer: { select: { id: true, name: true } },
         payments: {
+          where: companyWhere,
           orderBy: { paymentDate: "desc" },
           include: { company: { select: { id: true, name: true } } },
         },
@@ -89,18 +97,18 @@ async function GET__raw(
       }
     }
 
-    const scopeCompanyId = companyScopeFilter(user as CompanyScopedActor);
-    if (scopeCompanyId) {
-      const hasCompanyLedger = customer.ledgers.some((l) => l.companyId === scopeCompanyId);
-      if (!hasCompanyLedger) {
-        return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
-      }
-    }
-
-    const { statementToken: _t, statementTokenExpiresAt: _e, ...safeCustomer } = customer;
+    const { statementToken: _t, statementTokenExpiresAt: _e, totalDebt: _d, creditLimit: _c, ...safeCustomer } = customer;
     void _t;
     void _e;
-    return NextResponse.json(safeCustomer);
+    if (!scopeCompanyId) {
+      // The group reader still gets the customer's running total across every
+      // company he deals with.
+      return NextResponse.json({ ...safeCustomer, totalDebt: _d, creditLimit: _c });
+    }
+    // The scoped reader gets his own company's balance, and none of the
+    // customer's totals across the group.
+    const own = (customer.ledgers ?? []).find((ledger) => ledger.companyId === scopeCompanyId);
+    return NextResponse.json({ ...safeCustomer, remainingDebt: own?.balance ?? 0 });
   } catch {
     return NextResponse.json({ error: "تعذر تحميل البيانات. أعد المحاولة.", code: "FETCH_FAILED" }, { status: 500 });
   }
