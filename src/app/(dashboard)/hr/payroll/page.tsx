@@ -1789,15 +1789,23 @@ export default function ComprehensivePayrollPage() {
                           {/* The state shown is the one the sheet is really in: a
                               run whose accrual is in the journal is posted, even
                               when its status column still says APPROVED. */}
-                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                          {/* One badge, not two: a locked run drew the status badge
+                              and then an identical «مقفل» badge under it, so the
+                              column read as two states. A posted run says both
+                              things in one place. */}
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1 w-fit ${
+                              effectivePayrollStatus(r) === "LOCKED"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-blue-50 text-blue-700 border-blue-200"
+                            }`}
+                          >
+                            {effectivePayrollStatus(r) === "LOCKED" && <Lock size={12} />}
                             {payrollStatusLabel(t, effectivePayrollStatus(r))}
+                            {effectivePayrollStatus(r) === "LOCKED" && (
+                              <span className="font-normal">· مرحّل</span>
+                            )}
                           </span>
-                          {effectivePayrollStatus(r) === "LOCKED" && (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-fit">
-                              <Lock size={12} />
-                              {payrollStatusLabel(t, effectivePayrollStatus(r))}
-                            </span>
-                          )}
                           {(r.disbursedAt || (r.paidFromTreasury ?? 0) > 0) && (
                             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 mt-1 block w-fit">
                               {t("ui.paid")}
