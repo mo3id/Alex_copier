@@ -60,6 +60,9 @@ describe("T1 (QA-01): Paid/cash sale posts RCV to treasury and reverses on edit/
     expect((created as { direction: string }).direction).toBe("IN");
     expect((created as { amount: number }).amount).toBe(300);
     expect((created as { description: string }).description).toContain("SO-ABCDEFGH");
+    // The statement's party column reads from here: a receipt without the
+    // customer shows «—» in كشف الخزينة.
+    expect((created as { customerId: string | null }).customerId).toBe("cust-1");
   });
 
   it("reverses linked RCV on sale edit/delete and posts refund PAYMENT on cash sale return", async () => {

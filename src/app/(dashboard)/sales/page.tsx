@@ -2076,7 +2076,7 @@ export default function SalesPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("ui.theSellingCompanySTreasury")}</label>
+              <label className="block text-sm font-medium text-slate-700">{t("ui.theSellingCompanySTreasury")}{interForm.fromCompanyId ? ` — ${companies.find((c) => c.id === interForm.fromCompanyId)?.name ?? ""}` : ""}</label>
               <select value={interForm.fromTreasuryId} onChange={(e) => setInterForm({ ...interForm, fromTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">{t("ui.theDefaultTreasury")}</option>
                 {treasuries.filter((x) => !interForm.fromCompanyId || x.companyId === interForm.fromCompanyId || x.companyId === null).map((x) => (
@@ -2087,7 +2087,7 @@ export default function SalesPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700">{t("ui.theBuyingCompanySTreasury")}</label>
+              <label className="block text-sm font-medium text-slate-700">{t("ui.theBuyingCompanySTreasury")}{interForm.toCompanyId ? ` — ${companies.find((c) => c.id === interForm.toCompanyId)?.name ?? ""}` : ""}</label>
               <select value={interForm.toTreasuryId} onChange={(e) => setInterForm({ ...interForm, toTreasuryId: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option value="">{t("ui.theDefaultTreasury")}</option>
                 {treasuries.filter((x) => !interForm.toCompanyId || x.companyId === interForm.toCompanyId || x.companyId === null).map((x) => (
@@ -2336,7 +2336,7 @@ export default function SalesPage() {
               );
             })()}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div><span className="text-xs font-medium text-gray-500">{t("sales.orderNumber")}</span><p className="mt-1 text-sm font-medium text-slate-900">{displayOrderReference(viewingOrder.id, "SO")}</p></div>
+              <div><span className="text-xs font-medium text-gray-500">{t("sales.orderNumber")}</span><p className="mt-1 text-sm font-medium text-slate-900">{salesOrderReference(viewingOrder)}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("common.company")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.company?.name || companies.find(c => c.id === viewingOrder.companyId)?.name || "—"}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.customer")}</span><p className="mt-1 text-sm text-slate-900">{viewingOrder.customer.name}</p></div>
               <div><span className="text-xs font-medium text-gray-500">{t("sales.orderType")}</span><p className="mt-1 text-sm text-slate-900">{ORDER_TYPE_LABELS(t)[viewingOrder.orderType] || viewingOrder.orderType}</p></div>
