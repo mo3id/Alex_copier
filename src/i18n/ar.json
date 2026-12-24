@@ -4541,7 +4541,10 @@
     "ui.theShippingCostItPaidIsReversed": "مصاريف الشحن اللي اتحركت هترجع زي ما كانت",
     "ui.theExpenseIsDeleted": "المصروف هيتحذف نهائيًا",
     "ui.theTreasuryVoucherItPostedIsReversed": "سند الخزينة اللي اترحّل مع المصروف هترجّع حركته: {p1} ج.م",
-    "ui.itHasNoTreasuryVoucherSoNoCashMoves": "المصروف ده مش مربوط بسند خزينة، فمفيش فلوس هتترجع"
+    "ui.itHasNoTreasuryVoucherSoNoCashMoves": "المصروف ده مش مربوط بسند خزينة، فمفيش فلوس هتترجع",
+    "ui.theSupplierPaymentIsDeleted": "دفعة المورد هتتحذف نهائيًا",
+    "ui.itsTreasuryVoucherIsReversedWithAmount": "سند الخزينة اللي اترحّل معاها هيتعكس بمبلغ {p1} ج.م، والقيد هيتقفل بعكس",
+    "ui.thePurchaseOrderGoesBackToUnpaid": "أمر الشراء المرتبط بيها هيرجع «غير مدفوع»"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

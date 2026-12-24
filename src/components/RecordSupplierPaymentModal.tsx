@@ -232,9 +232,14 @@ export default function RecordSupplierPaymentModal({
     if (!payment) return;
     const confirmed = await confirmAction({
       title: t("payments.deleteTitle"),
-      message: t(
-        payment.purchaseOrderId ? "payments.deleteLinkedConfirm" : "payments.deleteConfirm",
-      ),
+      // Say what the money does, not just "delete this payment": the voucher is
+      // reversed and its entry is closed out with a reversal, and an order it
+      // was paid against goes back to unpaid.
+      message: [
+        t("ui.theSupplierPaymentIsDeleted"),
+        t("ui.itsTreasuryVoucherIsReversedWithAmount", { p1: formatNumberAr(Number(payment.amount ?? 0)) }),
+        ...(payment.purchaseOrderId ? [t("ui.thePurchaseOrderGoesBackToUnpaid")] : []),
+      ].join("\n"),
       confirmLabel: t("common.delete"),
     });
     if (!confirmed) return;

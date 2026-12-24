@@ -4541,7 +4541,10 @@
     "ui.theShippingCostItPaidIsReversed": "The shipping cost it paid is reversed",
     "ui.theExpenseIsDeleted": "The expense is deleted permanently",
     "ui.theTreasuryVoucherItPostedIsReversed": "The treasury voucher it posted is reversed: {p1} EGP",
-    "ui.itHasNoTreasuryVoucherSoNoCashMoves": "It is not linked to a treasury voucher, so no cash moves"
+    "ui.itHasNoTreasuryVoucherSoNoCashMoves": "It is not linked to a treasury voucher, so no cash moves",
+    "ui.theSupplierPaymentIsDeleted": "The supplier payment is deleted permanently",
+    "ui.itsTreasuryVoucherIsReversedWithAmount": "Its treasury voucher is reversed for {p1} EGP, and the entry is closed out with a reversal",
+    "ui.thePurchaseOrderGoesBackToUnpaid": "The purchase order it was paid against goes back to unpaid"
   },
   "guides": {
     "contentsNav": "Guides contents",

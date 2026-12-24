@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowRight, FileText, Wallet, Building2 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import Pagination from "@/components/Pagination";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import CompanyTabs from "@/components/CompanyTabs";
 import ExportButton from "@/components/ExportButton";
@@ -155,27 +156,41 @@ export default function SupplierBalancesPage() {
     setShowPaymentModal(true);
   };
 
-  const handleDeletePayment = async (payment: SupplierPaymentLite) => {
-    const confirmed = await confirmAction({
-      title: t("payments.deleteTitle"),
-      message: t(payment.purchaseOrderId ? "payments.deleteLinkedConfirm" : "payments.deleteConfirm"),
-      confirmLabel: t("common.delete"),
-    });
-    if (!confirmed) return;
+  // The dialog names the payment, its amount and its supplier, and says what
+  // the money does: the treasury voucher is reversed and its entry is closed out
+  // with a reversal, and a purchase order it was paid against goes back to
+  // unpaid. «هل تريد الحذف؟» alone tells nobody any of that.
+  const [deleteTarget, setDeleteTarget] = useState<SupplierPaymentLite | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const handleDeletePayment = (payment: SupplierPaymentLite) => {
+    setDeleteTarget(payment);
+  };
+
+  const deletePayment = async (reason: string) => {
+    const payment = deleteTarget;
+    if (!payment) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
       const res = await fetch(`/api/suppliers/${payment.supplierId}/payments/${payment.id}`, {
         method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        toastError(apiErrorMessage(data, t));
+        setDeleteError(apiErrorMessage(data, t));
         return;
       }
+      setDeleteTarget(null);
       toastSuccess(t("payments.deleted"));
       await refresh();
     } catch {
-      toastError(t("common.error"));
+      setDeleteError(t("common.error"));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -527,6 +542,35 @@ export default function SupplierBalancesPage() {
           onSuccess={refresh}
         />
       )}
+
+      <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("payments.deleteTitle")}
+        subject={
+          deleteTarget
+            ? `${formatNumberAr(Number(deleteTarget.amount ?? 0))} ج.م${deleteTarget.docNumber ? ` · ${deleteTarget.docNumber}` : ""}`
+            : undefined
+        }
+        consequences={
+          deleteTarget
+            ? [
+                t("ui.theSupplierPaymentIsDeleted"),
+                t("ui.itsTreasuryVoucherIsReversedWithAmount", {
+                  p1: formatNumberAr(Number(deleteTarget.amount ?? 0)),
+                }),
+                ...(deleteTarget.purchaseOrderId ? [t("ui.thePurchaseOrderGoesBackToUnpaid")] : []),
+              ]
+            : []
+        }
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void deletePayment(reason)}
+      />
     </>
   );
 }
