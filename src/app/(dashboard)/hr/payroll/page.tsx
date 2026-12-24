@@ -57,6 +57,7 @@ import {
   sumCalculatedPayrollNet,
   sumDisbursedPayrollNet,
 } from "@/lib/payroll-status";
+import { submitAdvanceRequest, type FetchLike } from "@/lib/hr/advance-submit";
 import { formatNumberAr, formatNumberByLocale, signPrefixAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import {
@@ -1064,7 +1065,12 @@ export default function ComprehensivePayrollPage() {
 
   const handleRequestAdvance = async (e?: React.FormEvent, force = false) => {
     e?.preventDefault();
-    if (ruleBusy) return;
+    // A press while another request is in flight used to return with nothing on
+    // the screen at all, which reads as a dead button.
+    if (ruleBusy) {
+      toastInfo(t("ui.saving"));
+      return;
+    }
     if (!advEmployeeId) {
       toastError(t("ui.pleaseChooseTheEmployeeFirst"));
       return;
@@ -1098,11 +1104,8 @@ export default function ComprehensivePayrollPage() {
     setRuleBusy(true);
     try {
       const isEdit = Boolean(editingAdvanceId);
-      const sendAdvance = (extra: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {}) =>
-        fetch("/api/hr/advances", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(
+      const sendAdvance = async (extra: { confirmInsufficientBalance?: boolean; insufficientBalanceReason?: string } = {}) => {
+        const result = await submitAdvanceRequest(fetch as unknown as FetchLike, { ...(
           isEdit
             ? {
                 ...(force ? { force: true } : {}),
@@ -1126,10 +1129,18 @@ export default function ComprehensivePayrollPage() {
                 reason: advReason,
                 clientRequestId: advRequestIdRef.current,
               }
-        ), ...extra }),
-      });
+        ), ...extra });
+        // The result carries the status and the body, so a refusal, a network
+        // failure and a success are all answered here instead of throwing past
+        // the handler and closing the form with nothing said.
+        return {
+          ok: result.ok,
+          status: result.status,
+          json: async (): Promise<Record<string, unknown>> => result.data,
+        };
+      };
       let res = await sendAdvance();
-      let data = await res.json().catch(() => ({}));
+      let data: Record<string, unknown> = await res.json().catch(() => ({}));
       if (res.status === 409 && isInsufficientFunds(data)) {
         const acceptance = await askOverdraftAcceptance(askReason, data);
         if (!acceptance) {
@@ -1146,7 +1157,9 @@ export default function ComprehensivePayrollPage() {
         });
         return;
       }
-      if (!res.ok) throw new Error(data.error || (isEdit ? t("ui.failedToEditTheAdvance") : t("ui.failedToRecordTheAdvance")));
+      if (!res.ok) {
+        throw new Error(String(data.error ?? (isEdit ? t("ui.failedToEditTheAdvance") : t("ui.failedToRecordTheAdvance"))));
+      }
 
       advRequestIdRef.current = null;
       setRuleWarn(null);
