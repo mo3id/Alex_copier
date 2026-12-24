@@ -230,6 +230,11 @@ export interface PurchaseStockItem {
   productId: string;
   quantity: number;
   unitPrice?: number;
+  /**
+   * The store this line is received into. A line that names none belongs to the
+   * order-level warehouse the caller passes (the main one, for old records).
+   */
+  warehouseId?: string | null;
 }
 
 /**
@@ -355,9 +360,9 @@ async function changeInventoryQuantity(
 
 export interface PurchaseEditStockArgs {
   purchaseOrderId: string;
-  /** Warehouse the original receipt landed in. */
+  /** Warehouse the original receipt landed in (fallback for a line that names none). */
   oldWarehouseId: string;
-  /** Warehouse the edited lines belong to (same unless the company changed). */
+  /** Warehouse the edited lines belong to when a line names none. */
   newWarehouseId: string;
   oldItems: PurchaseStockItem[];
   newItems: PurchaseStockItem[];
@@ -383,16 +388,38 @@ export async function syncPurchaseStockAfterEdit(
   tx: InventoryTx,
   args: PurchaseEditStockArgs,
 ): Promise<void> {
-  const oldTotals = totalByProduct(args.oldItems);
-  const newTotals = totalByProduct(args.newItems);
-  const warehouseChanged = args.oldWarehouseId !== args.newWarehouseId;
-  const productIds = new Set([...oldTotals.keys(), ...newTotals.keys()]);
+  // Every line keeps its own store. Grouping by warehouse + product is what
+  // makes an edit of an order that was received into two stores land back in
+  // the two stores instead of piling everything into the main one.
+  type Group = { warehouseId: string; productId: string; quantity: number; unitPrice?: number };
+  const groupItems = (list: PurchaseStockItem[], fallbackWarehouseId: string) => {
+    const groups = new Map<string, Group>();
+    for (const item of list) {
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) continue;
+      const warehouseId = item.warehouseId || fallbackWarehouseId;
+      const key = `${warehouseId}::${item.productId}`;
+      const prev = groups.get(key);
+      groups.set(key, {
+        warehouseId,
+        productId: item.productId,
+        quantity: (prev?.quantity ?? 0) + item.quantity,
+        unitPrice: item.unitPrice ?? prev?.unitPrice,
+      });
+    }
+    return groups;
+  };
 
-  let linesChanged = warehouseChanged;
-  for (const productId of productIds) {
-    if ((oldTotals.get(productId) ?? 0) !== (newTotals.get(productId) ?? 0)) {
-      linesChanged = true;
-      break;
+  const oldGroups = groupItems(args.oldItems, args.oldWarehouseId);
+  const newGroups = groupItems(args.newItems, args.newWarehouseId);
+
+  let linesChanged = oldGroups.size !== newGroups.size;
+  if (!linesChanged) {
+    for (const [key, group] of newGroups) {
+      const previous = oldGroups.get(key);
+      if (!previous || previous.quantity !== group.quantity) {
+        linesChanged = true;
+        break;
+      }
     }
   }
 
@@ -407,48 +434,47 @@ export async function syncPurchaseStockAfterEdit(
       args.purchaseOrderId,
       `تعديل أمر شراء ${args.purchaseOrderId.slice(0, 8)} — إلغاء الاستلام السابق`,
     );
-    for (const [productId, quantity] of newTotals) {
-      if (quantity <= 0) continue;
-      await changeInventoryQuantity(tx, args.newWarehouseId, productId, quantity);
+    for (const group of newGroups.values()) {
+      await changeInventoryQuantity(tx, group.warehouseId, group.productId, group.quantity);
       await tx.stockMovement.create({
         data: {
-          warehouseId: args.newWarehouseId,
-          productId,
-          quantity,
+          warehouseId: group.warehouseId,
+          productId: group.productId,
+          quantity: group.quantity,
           movementType: "PURCHASE_IN",
           purchaseOrderId: args.purchaseOrderId,
           referenceId: args.purchaseOrderId,
-          notes: `تعديل أمر شراء ${args.purchaseOrderId.slice(0, 8)} — الكمية الحالية ${quantity}`,
+          notes: `تعديل أمر شراء ${args.purchaseOrderId.slice(0, 8)} — الكمية الحالية ${group.quantity}`,
         },
       });
     }
   }
 
   if (args.refreshPrices) {
-    const priceByProduct = new Map<string, number>();
-    for (const item of args.newItems) {
-      if (typeof item.unitPrice === "number" && item.unitPrice > 0) {
-        priceByProduct.set(item.productId, item.unitPrice);
+    const priceByProduct = new Map<string, { unitPrice: number; warehouseId: string }>();
+    for (const group of newGroups.values()) {
+      if (typeof group.unitPrice === "number" && group.unitPrice > 0 && !priceByProduct.has(group.productId)) {
+        priceByProduct.set(group.productId, { unitPrice: group.unitPrice, warehouseId: group.warehouseId });
       }
     }
-    for (const [productId, purchasePrice] of priceByProduct) {
+    for (const [productId, price] of priceByProduct) {
       const landed = args.landedCostByProduct?.get(productId);
       if (!landed) {
-        await tx.product.update({ where: { id: productId }, data: { purchasePrice } });
+        await tx.product.update({ where: { id: productId }, data: { purchasePrice: price.unitPrice } });
         continue;
       }
       // The receipt that just landed is part of the shelf now, so the average
       // is taken over what was there before it and the value it posted.
       let onShelf = landed.quantity;
-      let currentCost = purchasePrice;
+      let currentCost = price.unitPrice;
       try {
         const row = await tx.warehouseInventory.findUnique({
-          where: { warehouseId_productId: { warehouseId: args.newWarehouseId, productId } },
+          where: { warehouseId_productId: { warehouseId: price.warehouseId, productId } },
           select: { quantity: true },
         });
         onShelf = Number(row?.quantity ?? landed.quantity);
         const current = await tx.product.findUnique({ where: { id: productId }, select: { purchasePrice: true } });
-        currentCost = Number(current?.purchasePrice ?? purchasePrice);
+        currentCost = Number(current?.purchasePrice ?? price.unitPrice);
       } catch {
         // A transaction client without the read (an older caller or a test
         // double) still gets the posted unit cost rather than a failure.

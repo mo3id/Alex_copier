@@ -242,6 +242,38 @@ async function PUT__raw(
       );
     }
 
+    // Every line goes back out of the store it came from. The edit screen sends
+    // the line's warehouse; a line that names none keeps the warehouse on the
+    // line it replaces, and only a line with neither falls back to the main
+    // store. Writing every line to the main store left the real store short
+    // forever and made a later return come back to the wrong one.
+    const existingLineWarehouse = new Map<string, string | null>();
+    for (const line of existing.items) {
+      existingLineWarehouse.set(line.productId, (line as { warehouseId?: string | null }).warehouseId ?? null);
+    }
+    const requestedWarehouseIds = [
+      ...new Set(
+        (items as { warehouseId?: string | null }[])
+          .map((item) => (typeof item.warehouseId === "string" && item.warehouseId ? item.warehouseId : ""))
+          .filter(Boolean),
+      ),
+    ];
+    const knownWarehouseIds = new Set(
+      requestedWarehouseIds.length > 0
+        ? (
+            await prisma.warehouse.findMany({
+              where: { id: { in: requestedWarehouseIds }, companyId },
+              select: { id: true },
+            })
+          ).map((row) => row.id)
+        : [],
+    );
+    const lineWarehouseIds = (items as { productId: string; warehouseId?: string | null }[]).map((item) => {
+      const requested = typeof item.warehouseId === "string" && item.warehouseId ? item.warehouseId : null;
+      if (requested && knownWarehouseIds.has(requested)) return requested;
+      return existingLineWarehouse.get(item.productId) ?? warehouse.id;
+    });
+
     // Hoisted out of the transaction so the response can tell the client which
     // items this edit left below zero.
     let acceptedShortfalls: StockShortfall[] = [];
@@ -315,12 +347,24 @@ async function PUT__raw(
       // item will actually end on — not against one that still has this order's
       // units missing.
       const policy = await getInventoryPolicy(companyId, tx);
-      const shortfalls = await deductStockForSale(tx, {
-        warehouseId: warehouse.id,
-        lines: items as { productId: string; quantity: number }[],
-        policy,
-        confirmed: raw.allowNegativeStock === true,
-      });
+      const linesByWarehouse = new Map<string, { productId: string; quantity: number }[]>();
+      for (const [index, item] of (items as { productId: string; quantity: number }[]).entries()) {
+        const warehouseId = lineWarehouseIds[index] ?? warehouse.id;
+        const list = linesByWarehouse.get(warehouseId) ?? [];
+        list.push({ productId: item.productId, quantity: item.quantity });
+        linesByWarehouse.set(warehouseId, list);
+      }
+      const shortfalls: StockShortfall[] = [];
+      for (const [warehouseId, lines] of linesByWarehouse) {
+        shortfalls.push(
+          ...(await deductStockForSale(tx, {
+            warehouseId,
+            lines,
+            policy,
+            confirmed: raw.allowNegativeStock === true,
+          })),
+        );
+      }
       acceptedShortfalls = shortfalls;
       const shortfallNote =
         shortfalls.length > 0
@@ -422,12 +466,13 @@ async function PUT__raw(
       });
       const editCostById = new Map(editCostRows.map((row) => [row.id, Number(row.purchasePrice) || 0]));
 
-      for (const item of items as {
+      for (const [index, item] of (items as {
         productId: string;
         quantity: number;
         unitPrice: number;
         discount?: number;
-      }[]) {
+      }[]).entries()) {
+        const lineWarehouseId = lineWarehouseIds[index] ?? warehouse.id;
         await tx.salesOrderItem.create({
           data: {
             salesOrderId: id,
@@ -435,13 +480,14 @@ async function PUT__raw(
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             discount: Math.min(item.discount ?? 0, item.quantity * item.unitPrice),
+            warehouseId: lineWarehouseId,
             unitCost: editCostById.get(item.productId) ?? 0,
           },
         });
         if (warehouse) {
           await tx.stockMovement.create({
             data: {
-              warehouseId: warehouse.id,
+              warehouseId: lineWarehouseId,
               productId: item.productId,
               quantity: item.quantity,
               movementType: "SALE_OUT",

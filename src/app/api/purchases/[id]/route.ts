@@ -356,14 +356,32 @@ async function PUT__raw(
       }
 
       if (becomesReceived && !wasReceived) {
-        const warehouse = await findOrCreateMainWarehouse(tx, companyId);
-        await receivePurchaseIntoStock(tx, {
-          purchaseOrderId: id,
-          warehouseId: warehouse.id,
-          items: normalizedItems ?? existing.items,
-          orderLabel: existing.orderNumber,
-          landedCostByProduct: landedCostByProduct(updated.items, updated),
-        });
+        // Receiving an existing order follows the lines: each one lands in the
+        // store it names, and only a line that names none goes to the main one —
+        // exactly what creating a received order already did.
+        const mainWarehouse = await findOrCreateMainWarehouse(tx, companyId);
+        const receiptLines = (normalizedItems ?? existing.items) as unknown as {
+          productId: string;
+          quantity: number;
+          unitPrice: number;
+          warehouseId?: string | null;
+        }[];
+        const byWarehouse = new Map<string, { productId: string; quantity: number; unitPrice: number }[]>();
+        for (const line of receiptLines) {
+          const warehouseId = line.warehouseId || mainWarehouse.id;
+          const list = byWarehouse.get(warehouseId) ?? [];
+          list.push({ productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice });
+          byWarehouse.set(warehouseId, list);
+        }
+        for (const [warehouseId, items] of byWarehouse) {
+          await receivePurchaseIntoStock(tx, {
+            purchaseOrderId: id,
+            warehouseId,
+            items,
+            orderLabel: existing.orderNumber,
+            landedCostByProduct: landedCostByProduct(updated.items, updated),
+          });
+        }
       }
 
       if (unreceiveRemovesJournal(wasReceived, becomesReceived)) {
