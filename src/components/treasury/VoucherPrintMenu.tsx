@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/i18n/context";
-import { useToast } from "@/components/UIProvider";
-import { printVoucherDocument, type VoucherDocumentSize } from "@/lib/print-document";
+import type { VoucherDocumentSize } from "@/lib/print-document";
 import { FileText, Printer, Receipt } from "lucide-react";
 
 const SIZES: { size: VoucherDocumentSize; labelAr: string; labelEn: string; icon: typeof FileText }[] = [
@@ -29,9 +28,7 @@ export default function VoucherPrintMenu({
   compact?: boolean;
 }) {
   const { locale, t, dir } = useI18n();
-  const toast = useToast();
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const [busy, setBusy] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -60,17 +57,6 @@ export default function VoucherPrintMenu({
     };
   }, [pos]);
 
-  const print = async (size: VoucherDocumentSize) => {
-    setPos(null);
-    setBusy(true);
-    try {
-      await printVoucherDocument(voucherId, size, locale, label || t("ui.printTheVoucher"));
-    } catch {
-      toast.error(locale === "en" ? "Could not prepare the voucher for printing." : "تعذر تجهيز الإذن للطباعة. أعد المحاولة.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <div className="inline-block" onClick={(e) => e.stopPropagation()}>
@@ -81,7 +67,6 @@ export default function VoucherPrintMenu({
         aria-label={t("ui.printTheVoucher")}
         aria-haspopup="menu"
         aria-expanded={!!pos}
-        disabled={busy}
         onClick={(e) => {
           if (pos) {
             setPos(null);
@@ -114,16 +99,21 @@ export default function VoucherPrintMenu({
             className="z-[80] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
           >
             {SIZES.map((entry) => (
-              <button
+              // A plain link: the browser opens /print/voucher/<id> in its own
+              // tab and the page prints itself. No window.open, no iframe, no
+              // onClick — nothing left in the page that can fail silently.
+              <a
                 key={entry.size}
-                type="button"
                 role="menuitem"
-                onClick={() => void print(entry.size)}
+                href={`/print/voucher/${encodeURIComponent(voucherId)}?format=${entry.size}&lang=${locale === "en" ? "en" : "ar"}`}
+                target="_blank"
+                rel="noopener"
+                onClick={() => setPos(null)}
                 className="flex w-full items-center gap-2 px-3 py-2 text-start text-xs text-gray-700 hover:bg-gray-50"
               >
                 <entry.icon size={14} />
                 {locale === "en" ? entry.labelEn : entry.labelAr}
-              </button>
+              </a>
             ))}
           </div>,
           document.body,
