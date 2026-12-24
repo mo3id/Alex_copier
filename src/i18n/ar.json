@@ -869,6 +869,7 @@
     "negativeStockTitle": "تحذير: الكمية أكبر من المتاح",
     "negativeStockLine": "{product}: المطلوب {requested} — المتاح {available} — سيصبح الرصيد {resulting}",
     "negativeStockContinue": "متابعة البيع",
+    "negativeStockNotAllowed": "الكمية أكبر من المتاح — عدّل الكمية قبل الحفظ، أو فعّل السماح بالبيع برصيد سالب من إعدادات المخزون.",
     "negativeStockCommitted": "تم تسجيل البيع برصيد سالب: {products} — سيُعوَّض مع أول وارد",
     "stats": {
       "totalOrders": "إجمالي الفواتير",

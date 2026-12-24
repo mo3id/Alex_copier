@@ -1280,8 +1280,18 @@ export default function SalesPage() {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (!confirmed && data?.code === STOCK_CONFIRM_REQUIRED && (await confirmNegativeStock(data))) {
-        await submitSale({ ...payload, allowNegativeStock: true }, true);
+      if (!confirmed && data?.code === STOCK_CONFIRM_REQUIRED) {
+        // Nothing is being saved while the question is on screen: the save button
+        // was disabled for the request that has already come back, and a question
+        // over a dead button is a question the user cannot answer.
+        setSaving(false);
+        if (await confirmNegativeStock(data)) {
+          setSaving(true);
+          await submitSale({ ...payload, allowNegativeStock: true }, true);
+          return;
+        }
+        // Declined: a statement, not the same question again.
+        toastError(t("sales.negativeStockNotAllowed"));
         return;
       }
       // A line priced at zero is a decision, not a mistake the form can catch:
@@ -1472,8 +1482,14 @@ export default function SalesPage() {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (!confirmed && data?.code === STOCK_CONFIRM_REQUIRED && (await confirmNegativeStock(data))) {
-        await submitInterSale({ ...payload, allowNegativeStock: true }, true, confirmedTreasury);
+      if (!confirmed && data?.code === STOCK_CONFIRM_REQUIRED) {
+        setSaving(false);
+        if (await confirmNegativeStock(data)) {
+          setSaving(true);
+          await submitInterSale({ ...payload, allowNegativeStock: true }, true, confirmedTreasury);
+          return;
+        }
+        toastError(t("sales.negativeStockNotAllowed"));
         return;
       }
       if (!confirmedTreasury && data?.code === "INTERCOMPANY_TREASURY_INSUFFICIENT") {
