@@ -658,7 +658,7 @@ export default function SettlementsPage() {
                         </span>
                       </td>
                       <td className={`whitespace-nowrap px-4 py-3 text-sm font-medium ${s.direction === "SUBTRACTION" ? "text-red-600" : "text-slate-900"}`}>
-                        {signPrefixAr(s.amount, s.direction === "SUBTRACTION" ? "−" : "+")}{formatNumberAr(s.amount)}
+                        {signPrefixAr(s.amount, s.direction === "SUBTRACTION" ? "−" : "+")}{formatNumberAr(s.amount)} ج.م
                       </td>
                       <td className="px-4 py-3 text-sm">{PAYMENT_METHOD_LABELS(t)[s.paymentMethod] || s.paymentMethod}</td>
                       <td className="px-4 py-3 text-sm">{formatSettlementReason(s.reason)}</td>

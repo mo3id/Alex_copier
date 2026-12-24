@@ -184,10 +184,7 @@ export default function JournalPage() {
     } else if (preset !== "all") {
       params.set("period", preset);
     }
-    // The closing column is shown in every mode, so the opening figure it is
-    // built from is always requested: a closing column of dashes next to a
-    // movement of 26,280 is a number nobody can use.
-
+    if (movementOnly) params.set("opening", "0");
     if (groupBy) params.set("group", groupBy);
     return params.toString();
   }, [companyId, preset, from, to, movementOnly, groupBy]);
@@ -284,11 +281,11 @@ export default function JournalPage() {
       return;
     }
     const headers = movementOnly
-      ? [t("ui.code"), t("ui.account"), t("period.movementDebit"), t("period.movementCredit"), t("period.closingDebit"), t("period.closingCredit")]
+      ? [t("ui.code"), t("ui.account"), t("period.movementDebit"), t("period.movementCredit")]
       : [t("ui.code"), t("ui.account"), t("period.openingDebit"), t("period.openingCredit"), t("period.movementDebit"), t("period.movementCredit"), t("period.closingDebit"), t("period.closingCredit")];
     const body = rows.map((row) =>
       movementOnly
-        ? [row.code, row.name, row.movementDebit ? formatNumberAr(row.movementDebit) : "", row.movementCredit ? formatNumberAr(row.movementCredit) : "", row.closingDebit ? formatNumberAr(row.closingDebit) : "", row.closingCredit ? formatNumberAr(row.closingCredit) : ""]
+        ? [row.code, row.name, row.movementDebit ? formatNumberAr(row.movementDebit) : "", row.movementCredit ? formatNumberAr(row.movementCredit) : ""]
         : [
             row.code, row.name,
             row.openingDebit ? formatNumberAr(row.openingDebit) : "", row.openingCredit ? formatNumberAr(row.openingCredit) : "",
@@ -339,7 +336,7 @@ export default function JournalPage() {
       : [t("ui.code"), t("ui.account"), t("period.openingDebit"), t("period.openingCredit"), t("period.movementDebit"), t("period.movementCredit"), t("period.closingDebit"), t("period.closingCredit")];
     const body = rows.map((row) =>
       movementOnly
-        ? [row.code, row.name, String(row.movementDebit ?? 0), String(row.movementCredit ?? 0), String(row.closingDebit ?? 0), String(row.closingCredit ?? 0)]
+        ? [row.code, row.name, String(row.movementDebit ?? 0), String(row.movementCredit ?? 0)]
         : [row.code, row.name, String(row.openingDebit ?? 0), String(row.openingCredit ?? 0), String(row.movementDebit ?? 0), String(row.movementCredit ?? 0), String(row.closingDebit ?? 0), String(row.closingCredit ?? 0)],
     );
     exportRowsToCsv(`${name}${t("ui.trialBalance")}`, headers, body);
@@ -668,10 +665,18 @@ export default function JournalPage() {
 
       {tab === "trial" && (
         <div className="space-y-3">
-          <div className={`rounded-xl border px-3 py-2 text-sm font-semibold ${balanced ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>
-            {balanced
-              ? t("ui.theBalanceIsEvenDebit", { p1: formatNumberAr(trialTotals.movementDebit), p2: formatNumberAr(trialTotals.movementCredit) })
-              : t("ui.theBalanceIsNotEven", { p1: formatNumberAr(difference) })}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className={`rounded-xl border px-3 py-2 text-sm font-semibold ${balanced ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-red-300 bg-red-50 text-red-800"}`}>
+              {balanced
+                ? t("ui.theBalanceIsEvenDebit", { p1: formatNumberAr(trialTotals.movementDebit), p2: formatNumberAr(trialTotals.movementCredit) })
+                : t("ui.theBalanceIsNotEven", { p1: formatNumberAr(difference) })}
+            </div>
+            {/* Which company these figures belong to. The screen opened on one
+                company's books without saying so, and a balanced zero on the
+                wrong company reads as a broken report. */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              {t("ui.theseFiguresAreFor", { p1: companyName || t("ui.allCompanies") })}
+            </div>
           </div>
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full text-sm">
@@ -681,22 +686,18 @@ export default function JournalPage() {
                   <th rowSpan={2} className="border-b border-slate-200 px-2 py-1.5 text-right font-medium">{t("ui.account")}</th>
                   {!movementOnly && <th colSpan={2} className="border-b border-s border-slate-200 bg-slate-100/70 px-2 py-1.5 text-center font-semibold">{t("period.opening")}</th>}
                   <th colSpan={2} className="border-b border-s border-slate-200 bg-blue-50 px-2 py-1.5 text-center font-semibold text-blue-800">{t("period.movement")}</th>
-                  <th colSpan={2} className="border-b border-s border-slate-200 bg-slate-100/70 px-2 py-1.5 text-center font-semibold">{t("period.closing")}</th>
+                  {!movementOnly && <th colSpan={2} className="border-b border-s border-slate-200 bg-slate-100/70 px-2 py-1.5 text-center font-semibold">{t("period.closing")}</th>}
                 </tr>
                 <tr className="bg-slate-50 text-[11px] text-slate-500">
                   {!movementOnly && <><th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th><th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th></>}
                   <th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th>
                   <th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th>
-                  {/* One pair per shown group: opening (when shown), movement,
-                      closing. The header and the rows must carry the same count,
-                      or every number sits under the wrong heading. */}
-                  <th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th>
-                  <th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th>
+                  {!movementOnly && <><th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th><th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th></>}
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 && !loading && (
-                  <tr><td colSpan={movementOnly ? 6 : 8} className="px-3 py-4 text-center text-slate-500">{t("common.noData")}</td></tr>
+                  <tr><td colSpan={movementOnly ? 4 : 8} className="px-3 py-4 text-center text-slate-500">{t("common.noData")}</td></tr>
                 )}
                 {rows.map((row, index) => (
                   <tr key={row.accountId} className={index % 2 === 1 ? "bg-slate-50/50" : ""}>
@@ -708,8 +709,13 @@ export default function JournalPage() {
                     </>}
                     <td className="px-2 py-1.5 text-left tabular-nums text-emerald-700">{row.movementDebit ? formatNumberAr(row.movementDebit) : "—"}</td>
                     <td className="px-2 py-1.5 text-left tabular-nums text-rose-700">{row.movementCredit ? formatNumberAr(row.movementCredit) : "—"}</td>
-                    <td className="px-2 py-1.5 text-left tabular-nums font-medium text-emerald-800">{row.closingDebit ? formatNumberAr(row.closingDebit) : "—"}</td>
-                    <td className="px-2 py-1.5 text-left tabular-nums font-medium text-rose-800">{row.closingCredit ? formatNumberAr(row.closingCredit) : "—"}</td>
+                    {!movementOnly && <>
+                      {/* A zero balance is a balance: «—» in this column reads as
+                          "not calculated", which is exactly what an accountant
+                          will ask about. */}
+                      <td className="px-2 py-1.5 text-left tabular-nums font-medium text-emerald-800">{formatNumberAr(row.closingDebit ?? 0)}</td>
+                      <td className="px-2 py-1.5 text-left tabular-nums font-medium text-rose-800">{formatNumberAr(row.closingCredit ?? 0)}</td>
+                    </>}
                   </tr>
                 ))}
               </tbody>
@@ -722,8 +728,10 @@ export default function JournalPage() {
                   </>}
                   <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.movementDebit)}</td>
                   <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.movementCredit)}</td>
-                  <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.closingDebit)}</td>
-                  <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.closingCredit)}</td>
+                  {!movementOnly && <>
+                    <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.closingDebit)}</td>
+                    <td className="px-2 py-2 text-left tabular-nums">{formatNumberAr(trialTotals.closingCredit)}</td>
+                  </>}
                 </tr>
               </tfoot>
             </table>

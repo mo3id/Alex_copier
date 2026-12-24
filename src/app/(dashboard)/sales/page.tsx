@@ -2470,13 +2470,16 @@ export default function SalesPage() {
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100">
-              <button
-                type="button"
-                onClick={() => void printInvoiceDocument("sale", viewingOrder.id, "invoice", locale, t("common.print")).catch(() => toastError(t("common.printFailed")))}
+              {/* A real link: the browser opens the print page itself, so no
+                  popup call can be blocked or dropped on the way. */}
+              <a
+                href={`/print/sale/${encodeURIComponent(viewingOrder.id)}?format=invoice&lang=${locale === "en" ? "en" : "ar"}&dir=${dir}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 shadow-xs"
               >
                 <Printer size={14} /> {t("ui.printTheInvoiceAndThe")}
-              </button>
+              </a>
               <div className="flex flex-col items-end gap-1">
                 <button
                   type="button"

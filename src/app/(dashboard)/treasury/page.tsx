@@ -1710,6 +1710,7 @@ export default function TreasuryPage() {
                   <th className="px-4 py-3 text-start">{t("treasury.type")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.party")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.description")}</th>
+                  <th className="px-4 py-3 text-start">{t("ui.status")}</th>
                   <th className="px-4 py-3 text-end">{t("treasury.amount")}</th>
                   <th className="px-4 py-3 text-end">{t("treasury.balanceAfter")}</th>
                   <th className="px-4 py-3 text-center">{t("treasury.actions")}</th>
@@ -1787,6 +1788,33 @@ export default function TreasuryPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-slate-700">{partyName}</td>
                       <td className="max-w-xs truncate px-4 py-3 text-slate-600" title={tx.isDeleted ? tx.deleteReason || localizeJournalDescription(tx.description) : localizeJournalDescription(tx.description)}>
                         {tx.isDeleted ? t("ui.deletedP1", { p1: tx.deleteReason || localizeJournalDescription(tx.description) }) : localizeJournalDescription(tx.description)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {/* The state used to be hidden inside the description and
+                            the type: a reversed voucher read like a live one. */}
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            tx.isDeleted
+                              ? "bg-slate-200 text-slate-700"
+                              : tx.reversedTransactionId
+                                ? "bg-amber-100 text-amber-800"
+                                : tx.isReversed
+                                  ? "bg-orange-100 text-orange-800"
+                                  : tx.status === "PENDING"
+                                    ? "bg-sky-100 text-sky-800"
+                                    : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {tx.isDeleted
+                            ? t("ui.deleted")
+                            : tx.reversedTransactionId
+                              ? t("ui.reversal")
+                              : tx.isReversed
+                                ? t("ui.reversed")
+                                : tx.status === "PENDING"
+                                  ? t("ui.pending")
+                                  : t("ui.live")}
+                        </span>
                       </td>
                       <td
                         className={`whitespace-nowrap px-4 py-3 text-end font-bold ${tx.direction === "IN" ? "text-emerald-700" : "text-rose-600"

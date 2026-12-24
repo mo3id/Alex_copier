@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/i18n/context";
-import { useToast } from "@/components/UIProvider";
-import { printInvoiceDocument, type InvoicePrintType } from "@/lib/print-document";
+import type { InvoicePrintType } from "@/lib/print-document";
 import { FileText, Printer, Receipt } from "lucide-react";
 
 const FORMATS = [
@@ -15,9 +14,7 @@ const FORMATS = [
 
 export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: string }) {
   const { locale, t, dir } = useI18n();
-  const toast = useToast();
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const [busy, setBusy] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
@@ -48,7 +45,7 @@ export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: st
 
   return (
     <div className="inline-block" onClick={(e) => e.stopPropagation()}>
-      <button ref={toggle} type="button" title={t("common.print")} aria-label={t("common.print")} aria-haspopup="menu" aria-expanded={!!pos} disabled={busy}
+      <button ref={toggle} type="button" title={t("common.print")} aria-label={t("common.print")} aria-haspopup="menu" aria-expanded={!!pos}
         onClick={(e) => {
           if (pos) { setPos(null); return; }
           const box = e.currentTarget.getBoundingClientRect();
@@ -63,17 +60,21 @@ export default function PrintMenu({ type, id }: { type: InvoicePrintType; id: st
       {pos && createPortal(
         <div ref={menu} role="menu" dir={dir} style={pos} className="fixed z-[100] w-[168px] rounded-xl border border-gray-200 bg-white py-1 shadow-xl">
           {FORMATS.map(({ format, labelAr, labelEn }) => (
-            <button key={format} type="button" role="menuitem" className="flex w-full items-center gap-2 px-3 py-2 text-start text-xs font-medium hover:bg-green-50"
-              onClick={async () => {
-                setPos(null);
-                setBusy(true);
-                try { await printInvoiceDocument(type, id, format, locale, t("common.print")); }
-                catch { toast.error(t("common.printFailed")); }
-                finally { setBusy(false); }
-              }}>
+            // A plain link, not a script: the browser opens the print page
+            // itself, so there is no popup call to be blocked, dropped or
+            // swallowed by a handler that never fires.
+            <a
+              key={format}
+              role="menuitem"
+              href={`/print/${type}/${encodeURIComponent(id)}?format=${format}&lang=${locale === "en" ? "en" : "ar"}&dir=${dir}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center gap-2 px-3 py-2 text-start text-xs font-medium hover:bg-green-50"
+              onClick={() => setPos(null)}
+            >
               {format === "invoice" ? <Printer size={14} /> : format === "receipt80" ? <Receipt size={14} /> : <FileText size={14} />}
               {locale === "en" ? labelEn : labelAr}
-            </button>
+            </a>
           ))}
         </div>, document.body,
       )}

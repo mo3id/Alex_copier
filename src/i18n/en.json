@@ -4012,7 +4012,7 @@
     "enterTheReasonForUnverifying": "Enter the reason for unverifying first",
     "theVerificationWasUndoneAnd": "The verification was undone and the settlement's effect returned as it was",
     "subtraction": "Subtraction",
-    "verifySomeoneOtherThanThe": "The settlement is saved already approved by whoever recorded it — there is no second verification step and no second person — and it affects the customer account and the treasury immediately · \"no treasury effect · post\" = the settlement is approved but has no treasury movement, and the button records the movement · \"unverify\" = puts the settlement back to unverified and returns the customer balance and treasury movement as they were.",
+    "verifySomeoneOtherThanThe": "A new settlement is recorded as verified immediately: it moves the customer account, the treasury and its entry at once. Older records still marked initial are verified by someone else (not the collector), and undoing the verification puts everything back.",
     "theTerms": "The terms:",
     "p1P2Egp_6": "{p1}: {p2} EGP",
     "someoneElseVerifies": "Someone else verifies it",
@@ -4496,7 +4496,10 @@
     "backToEdit": "Back to edit",
     "confirmAndSave": "Confirm and save",
     "balanceBeforeThisStatement": "Balance before this statement",
-    "aReversalGoesWithItsVoucher": "A reversal — removed with the voucher it reverses"
+    "aReversalGoesWithItsVoucher": "A reversal — removed with the voucher it reverses",
+    "theseFiguresAreFor": "These figures are for: {p1}",
+    "reversal": "Reversal",
+    "live": "Live"
   },
   "guides": {
     "contentsNav": "Guides contents",
