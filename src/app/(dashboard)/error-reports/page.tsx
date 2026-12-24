@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useI18n, type TFn } from "@/i18n/context";
-import { useToast } from "@/components/UIProvider";
+import { useConfirm, useToast } from "@/components/UIProvider";
 import { apiErrorMessage } from "@/lib/api-client";
 import { getErrorDefinition } from "@/lib/error-catalog";
 import RefreshButton from "@/components/RefreshButton";
@@ -14,6 +14,7 @@ import ExportButton from "@/components/ExportButton";
 import TablePrintButton from "@/components/TablePrintButton";
 import Pagination from "@/components/Pagination";
 import { formatEgyptDateISO } from "@/lib/datetime";
+import { formatNumberByLocale } from "@/lib/format-number";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
 
@@ -76,6 +77,7 @@ interface ErrorReport {
 export default function ErrorReportsPage() {
   const { t, locale } = useI18n();
   const { success, error: toastError } = useToast();
+  const confirmAction = useConfirm();
   const { canAct } = usePermissions();
   const canEditReports = canAct("settings", "edit");
   const [reports, setReports] = useState<ErrorReport[]>([]);
@@ -163,8 +165,16 @@ export default function ErrorReportsPage() {
             type="button"
             disabled={reports.length === 0}
             onClick={() => {
-              if (!confirm(t("common.errorInbox.ClearConfirm"))) return;
+              // A browser pop-up was the only guard, and a click that swept the
+              // whole inbox needs a dialog that says how many reports it takes
+              // and cannot be dismissed by reflex.
               void (async () => {
+                const confirmed = await confirmAction({
+                  title: t("common.errorInbox.Clear"),
+                  message: `${t("common.errorInbox.ClearConfirm")} (${formatNumberByLocale(total, locale)})`,
+                  confirmLabel: t("common.errorInbox.Clear"),
+                });
+                if (!confirmed) return;
                 const res = await fetch(`/api/error-reports?status=${filter}&kind=${kindFilter}`, { method: "DELETE" });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) {

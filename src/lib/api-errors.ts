@@ -293,6 +293,8 @@ const EXPECTED_REFUSAL_CODES = new Set([
   "PAYROLL_ALREADY_PAID",
 ]);
 
+const REFUSAL_DEDUPE_MS = 10 * 60 * 1000;
+
 async function persistErrorReport(
   body: ApiErrorBody,
   path: string,
@@ -307,6 +309,21 @@ async function persistErrorReport(
     // failed. The caller passes the capture from inside the request's own
     // context, so the report names the statement instead of a generic path.
     const captured = kind === "FAULT" ? capturedFailure : undefined;
+    // A refusal repeats: a form sent three times with the same missing field is
+    // three identical answers. One row per code per screen per ten minutes keeps
+    // the inbox readable, and the count of the rest is not worth a wall of rows.
+    if (kind === "REFUSAL") {
+      const recent = await prisma.errorReport.findFirst({
+        where: {
+          kind: "REFUSAL",
+          code: captured?.code ?? body.code,
+          path: captured?.path ?? path,
+          createdAt: { gte: new Date(Date.now() - REFUSAL_DEDUPE_MS) },
+        },
+        select: { id: true },
+      });
+      if (recent) return;
+    }
     await prisma.errorReport.create({
       data: {
         code: captured?.code ?? body.code,
@@ -399,6 +416,37 @@ export function withApiErrors<Args extends unknown[]>(
               ),
               new Promise<void>((resolve) => setTimeout(resolve, REPORT_TIMEOUT_MS)),
             ]);
+          }
+          // A refusal is an answer, not a throw: the route returns 409 with a
+          // code and nothing reaches the catch below, so «رفض متوقع» stayed
+          // empty for ever — the section had no source at all. The answer is
+          // read here and stored, so the inbox can show what the system refused
+          // and why without the reader having to reproduce it.
+          if (response instanceof Response && response.status >= 400 && response.status < 500) {
+            const refused = (await response
+              .clone()
+              .json()
+              .catch(() => null)) as { code?: string; error?: string; message?: string; messageAr?: string } | null;
+            if (refused?.code && EXPECTED_REFUSAL_CODES.has(refused.code)) {
+              await Promise.race([
+                persistErrorReport(
+                  {
+                    code: refused.code,
+                    messageAr: refused.messageAr ?? refused.error ?? refused.message ?? "الطلب مرفوض حسب قواعد النظام.",
+                    messageEn: "The request was refused by the system rules.",
+                    hintAr: "راجع البيانات المطلوبة قبل إعادة المحاولة.",
+                    hintEn: "Review the data before retrying.",
+                    status: response.status,
+                    requestId: "",
+                  } as ApiErrorBody,
+                  path,
+                  method,
+                  "REFUSAL",
+                  readCapturedDbFailures()[0],
+                ),
+                new Promise<void>((resolve) => setTimeout(resolve, REPORT_TIMEOUT_MS)),
+              ]);
+            }
           }
           return response;
         } catch (error) {

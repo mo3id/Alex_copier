@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAction, requireAuth } from "@/lib/auth-helpers";
 import { apiError, withApiErrors } from "@/lib/api-errors";
+import { recordAudit } from "@/lib/audit";
 
 const reportSchema = z.object({
   code: z.string().min(1).max(80),
@@ -120,7 +121,33 @@ async function DELETE__raw(request: Request) {
       ...(status === "ALL" ? {} : { status }),
       ...(kind === "ALL" ? {} : { kind }),
     };
+    // Clearing the inbox destroys the only copy of what broke, and it used to
+    // leave no trace at all: three real reports were wiped on 22/12 and the log
+    // had nothing to say about it. What is about to go is read first and written
+    // to the change log, so the log answers «مين مسح إيه وامتى».
+    const doomed = await prisma.errorReport.findMany({
+      where,
+      take: 200,
+      select: { id: true, code: true, kind: true, status: true, path: true, createdAt: true },
+    });
     const result = await prisma.errorReport.deleteMany({ where });
+    if (result.count > 0) {
+      await recordAudit(prisma as never, {
+        entity: "ErrorReport",
+        action: "DELETE",
+        before: {
+          reason: "مسح المعروض من شاشة بلاغات الأخطاء",
+          deletedRecords: doomed.map((row) => ({
+            code: row.code,
+            kind: row.kind,
+            status: row.status,
+            path: row.path,
+            at: row.createdAt,
+          })),
+          deletedCount: result.count,
+        },
+      });
+    }
     return NextResponse.json({ deleted: result.count });
   } catch (error) {
     console.error("[error-reports:DELETE]", error);
