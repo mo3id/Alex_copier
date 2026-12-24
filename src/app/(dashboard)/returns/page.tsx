@@ -1149,7 +1149,12 @@ export default function ReturnsPage() {
                 </p>
               ) : (
                 lines.map((line, index) => {
-                  const invoiceItem = invoiceItemFor(line.productId);
+                  // The row the person picked, not a lookup by product: one
+                  // product can sit on two invoice lines with two different
+                  // stores, and looking it up by product showed the first line's
+                  // store (or the main one) while the return went to the line
+                  // that was actually chosen.
+                  const invoiceItem = invoiceItemFor(line.invoiceItemId ?? "");
                   const available = invoiceItem?.availableQuantity ?? 0;
                   const lineQty = Math.max(1, Number(line.quantity || 0));
                   const lineValue =
@@ -1177,7 +1182,7 @@ export default function ReturnsPage() {
                       <div className="space-y-1.5">
                         <label className="block text-xs font-medium text-gray-600">{t("ui.warehouse")}</label>
                         <p className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-700">
-                          {invoiceItem?.warehouseName || t("ui.mainWarehouse")}
+                          {invoiceItem?.warehouseName ?? (line.invoiceItemId ? t("ui.mainWarehouse") : "—")}
                         </p>
                       </div>
                       <div className="space-y-1.5">

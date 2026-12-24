@@ -113,3 +113,27 @@ describe("a line with no store of its own names the real main store", () => {
     expect(ar.ui.mainWarehouse).toBe("المستودع الرئيسي");
   });
 });
+
+describe("the form names the store the chosen line came from", () => {
+  it("the warehouse line reads the selected invoice line, not the product", () => {
+    expect(page).toContain('const invoiceItem = invoiceItemFor(line.invoiceItemId ?? "");');
+    // Looking it up by product showed the main store (or the first line) while
+    // the units went to the line's own store: the screen said one thing and the
+    // posting did another.
+    expect(page).not.toContain("invoiceItemFor(line.productId)");
+  });
+
+  it("nothing chosen yet shows a dash, not «المستودع الرئيسي»", () => {
+    expect(page).toContain('invoiceItem?.warehouseName ?? (line.invoiceItemId ? t("ui.mainWarehouse") : "—")');
+  });
+
+  it("the list routes fall back exactly the way the create route does", () => {
+    // Create: the sold line's warehouse, else the company's main warehouse.
+    expect(post).toContain("const soldLineWarehouseId = (salesItem as { warehouseId?: string | null }).warehouseId ?? null;");
+    expect(post).toContain("where: { companyId: salesOrder.companyId, isMain: true },");
+    for (const route of [salesList, purchaseList]) {
+      expect(route).toContain("?? mainWarehouse?.name ?? null");
+      expect(route).toContain("isMain: true");
+    }
+  });
+});
