@@ -28,7 +28,10 @@ async function GET__raw(request: Request) {
     prisma.account.findMany({
       where: { companyId },
       orderBy: { code: "asc" },
-      select: { id: true, code: true, name: true, accountType: true, isActive: true, balance: true },
+      // The stored `balance` column is not read: it is zero everywhere and the
+      // figure below comes from the journal lines. Selecting it only invited a
+      // screen to trust a number that never moves.
+      select: { id: true, code: true, name: true, accountType: true, isActive: true },
     }),
     prisma.journalEntryItem.groupBy({
       by: ["accountId"],
