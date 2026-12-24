@@ -56,6 +56,14 @@ export async function printInvoiceDocument(
 ): Promise<void> {
   const lang = locale === "en" ? "en" : "ar";
   const params = new URLSearchParams({ type, id, format, lang, dir: lang === "ar" ? "rtl" : "ltr" });
+  // A real page, opened in its own tab: the browser prints a document it has
+  // actually loaded. The sandboxed iframe this replaced printed a blank sheet.
+  if (typeof window !== "undefined" && typeof window.open === "function") {
+    const printParams = new URLSearchParams({ format, lang, dir: lang === "ar" ? "rtl" : "ltr" });
+    const tab = window.open(`/print/${type}/${encodeURIComponent(id)}?${printParams.toString()}`, "_blank", "noopener");
+    if (tab) return;
+  }
+  // A blocked popup still has to print something: fall back to the frame.
   const response = await fetch(`/api/invoices?${params}`, { cache: "no-store", redirect: "error" });
   if (!response.ok || !response.headers.get("content-type")?.startsWith("text/html")) {
     throw new Error("Invoice print document unavailable");
