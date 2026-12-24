@@ -48,7 +48,10 @@ export interface AuditEntry {
    * DELETE_REFUSED is the delete that did not happen: the row carries history,
    * so the log has to say the attempt was made and why it was stopped.
    */
-  action: "CREATE" | "UPDATE" | "DELETE" | "DELETE_REFUSED";
+  // REVERSE is an entry that was answered by a reversal entry. It is not a
+  // deletion: the entry is still in the ledger, so the log must not say it is
+  // gone.
+  action: "CREATE" | "UPDATE" | "DELETE" | "DELETE_REFUSED" | "REVERSE";
   before?: unknown;
   after?: unknown;
   /** The company the change belongs to, when the row itself does not carry one. */
@@ -117,8 +120,11 @@ export async function recordAudit(tx: AuditTx, entry: AuditEntry): Promise<void>
 }
 
 /**
- * Records journal entries that are about to be deleted, with their number and
- * every line, so the log keeps what the ledger lost. Call it before the delete.
+ * Records a journal entry that is about to be reversed, with its number and
+ * every line, so the log keeps what the entry said even after the reversal
+ * answers it. It is NOT a deletion: nothing in this system removes an entry
+ * except the purge, so a row saying DELETE about an entry that is still there
+ * makes an auditor distrust the whole log.
  */
 export async function auditEntryDeletion(
   tx: Prisma.TransactionClient,
@@ -135,7 +141,7 @@ export async function auditEntryDeletion(
   const entryCompanyId = (entries.find((entry) => entry.companyId)?.companyId) ?? resolveAuditCompanyId(entries[0]);
   await recordAudit(tx, {
     entity: "JournalEntry",
-    action: "DELETE",
+    action: "REVERSE",
     companyId: entryCompanyId,
     before: {
       reason: label,
