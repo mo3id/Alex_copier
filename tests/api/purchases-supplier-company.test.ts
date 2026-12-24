@@ -100,6 +100,47 @@ describe("purchase orders keep the supplier inside the order's company", () => {
     expect(mocks.db.purchaseOrder.create).not.toHaveBeenCalled();
   });
 
+  it("refuses a purchase that leaves a payable with no supplier", async () => {
+    // PO-2026-000033 posted its entry to the payables account with no supplier,
+    // so no supplier statement carried it and the balances stopped matching 2001.
+    const res = await POST(
+      jsonReq("http://localhost/api/purchases", "POST", {
+        companyId: "c1",
+        status: "RECEIVED",
+        paymentMethod: "CREDIT",
+        orderDate: "2026-10-03",
+        items: [{ productId: "p1", quantity: 1, unitPrice: 150 }],
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.code).toBe("SUPPLIER_REQUIRED_FOR_PAYABLE");
+    expect(mocks.db.purchaseOrder.create).not.toHaveBeenCalled();
+  });
+
+  it("still allows a cash purchase paid in full with no supplier", async () => {
+    mocks.db.purchaseOrder.create.mockResolvedValue({
+      id: "po1",
+      status: "RECEIVED",
+      companyId: "c1",
+      supplierId: null,
+      items: [{ productId: "p1", quantity: 1 }],
+    });
+
+    const res = await POST(
+      jsonReq("http://localhost/api/purchases", "POST", {
+        companyId: "c1",
+        status: "RECEIVED",
+        paymentMethod: "CASH",
+        orderDate: "2026-10-03",
+        items: [{ productId: "p1", quantity: 1, unitPrice: 150 }],
+      }),
+    );
+
+    expect(res.status).toBe(201);
+  });
+
   it("accepts a supplier from the order's own company", async () => {
     mocks.db.supplier.findUnique.mockResolvedValue({ id: "s1", companyId: "c1" });
 

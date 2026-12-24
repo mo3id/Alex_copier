@@ -354,6 +354,21 @@ async function POST__raw(request: Request) {
       status: data.status,
     });
 
+    // What is left on account is a real payable: it posts to 2001 and to the
+    // supplier's statement. An order with no supplier would post the payable with
+    // no party to settle it, and the supplier balances would stop matching the
+    // payables account by exactly that amount (PO-2026-000033 was one).
+    if (!supplierId && data.status !== "DRAFT" && data.status !== "CANCELLED" && payment.paidAmount < total) {
+      return NextResponse.json(
+        {
+          error:
+            "أمر الشراء ده بيسيب مبلغ مستحق على المورد، فلازم تحدد المورد قبل الحفظ — من غيره المبلغ هيتسجل في حساب الدائنين من غير طرف، وميزان الموردين مش هيطابقه.",
+          code: "SUPPLIER_REQUIRED_FOR_PAYABLE",
+        },
+        { status: 400 },
+      );
+    }
+
     let purchaseOrder = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
