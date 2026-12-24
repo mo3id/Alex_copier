@@ -5,8 +5,6 @@ import { createPortal } from "react-dom";
 import { ChevronDown, Download, Printer, X } from "lucide-react";
 import { exportRowsToXlsx } from "@/lib/xlsx";
 import { useToast } from "@/components/UIProvider";
-import { printHtmlDocument } from "@/lib/print-document";
-import { esc as escapeHtml } from "@/lib/html-escape";
 import { UNASSIGNED_PART_KEY, type CustomerStatement, type StatementPart } from "@/lib/statement-parts";
 import { formatNumberByLocale } from "@/lib/format-number";
 import { SELECT_PANEL_Z } from "@/lib/select-keyboard";
@@ -20,7 +18,6 @@ import {
   renderPrintDocument,
   type PrintCell,
   type PrintColumn,
-  type PrintDocumentInput,
   type PrintLang,
   type PrintMetaField,
   type PrintSummaryField,
@@ -360,13 +357,6 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
     };
   };
 
-  const print = () => {
-    if (!data) return;
-    const html = buildCustomerStatementPrintHtml(data, selected.length, selectionLabel(), locale);
-    // One print path for every statement and invoice: a hidden frame that is
-    // removed after printing, so no empty tab is left behind.
-    void printHtmlDocument(html, t("ui.statementP1", { p1: customerName })).catch(() => toastError(t("ui.couldNotOpenThePrint")));
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" onClick={onClose}>
@@ -440,9 +430,19 @@ export default function CustomerStatementModal({ customerId, customerName, onClo
                 document.body,
               )}
             </div>
-            <button onClick={print} disabled={!data} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            {/* A plain link to the server-rendered statement: the browser opens
+                the page itself and the page prints itself, so nothing in the
+                screen can leave a blank tab behind. */}
+            <a
+              href={`/print/statement/customer/${encodeURIComponent(customerId)}?lang=${locale === "en" ? "en" : "ar"}${selected.length > 0 ? `&companies=${encodeURIComponent(selected.join(","))}` : ""}`}
+              target="_blank"
+              rel="noopener"
+              aria-disabled={!data}
+              onClick={(e) => { if (!data) e.preventDefault(); }}
+              className={`inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 ${!data ? "pointer-events-none opacity-50" : ""}`}
+            >
               <Printer size={14} /> {t("ui.print")}
-            </button>
+            </a>
             <button onClick={exportCsv} disabled={!data} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
               <Download size={14} /> {t("ui.export")}
             </button>
