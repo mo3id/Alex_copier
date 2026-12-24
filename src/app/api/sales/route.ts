@@ -1,3 +1,7 @@
+import { previewInRollback } from "@/lib/preview";
+import { formatNumberAr } from "@/lib/format-number";
+import type { PrismaTx } from "@/lib/treasury";
+import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { errorResponse, withApiErrors, authFailure } from "@/lib/api-errors";
 import { nextDocumentNumber } from "@/lib/document-number";
 import { resolveTaxRate } from "@/lib/vat";
@@ -248,7 +252,94 @@ const SALE_ORDER_INCLUDE = {
   installments: true,
 } as const;
 
+type SalesImpactSnapshot = {
+  customerName: string;
+  customerDebt: number;
+  stock: Map<string, { name: string; quantity: number }>;
+};
+
+async function salesImpactSnapshot(
+  tx: PrismaTx,
+  args: { companyId: string; items: { productId: string; quantity: number }[]; customerId: string | null },
+): Promise<SalesImpactSnapshot> {
+  const customer = args.customerId
+    ? await tx.customer.findUnique({ where: { id: args.customerId }, select: { name: true, remainingDebt: true } })
+    : null;
+  const stock = new Map<string, { name: string; quantity: number }>();
+  const ids = [...new Set(args.items.map((item) => item.productId))];
+  if (ids.length > 0) {
+    const products = await tx.product.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+    const rows = await tx.warehouseInventory.findMany({
+      where: { productId: { in: ids }, ...(args.companyId ? {} : {}) },
+      select: { productId: true, quantity: true },
+    });
+    const onHand = new Map<string, number>();
+    for (const row of rows) onHand.set(row.productId, (onHand.get(row.productId) ?? 0) + Number(row.quantity ?? 0));
+    for (const product of products) stock.set(product.id, { name: product.name, quantity: onHand.get(product.id) ?? 0 });
+  }
+  return {
+    customerName: customer?.name ?? "",
+    customerDebt: Number(customer?.remainingDebt ?? 0),
+    stock,
+  };
+}
+
+function buildSalesImpact(
+  result: {
+    order: { invoiceNumber?: string | null; total?: number | null; paidAmount?: number | null } | null;
+    before: SalesImpactSnapshot;
+    after: SalesImpactSnapshot;
+  },
+  items: { productId: string; quantity: number }[],
+): ImpactPreview {
+  const round = (value: number) => Math.round(Number(value ?? 0) * 100) / 100;
+  const order = result.order ?? {};
+  const effects: ImpactPreview["effects"] = [];
+  if (result.before.customerName) {
+    effects.push({
+      label: `مديونية العميل ${result.before.customerName}`,
+      before: round(result.before.customerDebt),
+      after: round(result.after.customerDebt),
+    });
+  }
+  for (const [productId, beforeRow] of result.before.stock) {
+    const afterRow = result.after.stock.get(productId) ?? beforeRow;
+    effects.push({
+      label: `مخزون ${beforeRow.name}`,
+      before: round(beforeRow.quantity),
+      after: round(afterRow.quantity),
+    });
+  }
+  const warnings: string[] = [];
+  for (const [productId, afterRow] of result.after.stock) {
+    if (afterRow.quantity < 0) {
+      const line = items.find((item) => item.productId === productId);
+      warnings.push(
+        `مخزون ${afterRow.name} هيبقى سالب (${formatNumberAr(round(afterRow.quantity))}) بعد بيع ${formatNumberAr(line?.quantity ?? 0)}.`,
+      );
+    }
+  }
+  const total = round(Number(order.total ?? 0));
+  const paid = round(Number(order.paidAmount ?? 0));
+  return {
+    kind: "فاتورة بيع",
+    reference: order.invoiceNumber ?? null,
+    party: result.before.customerName ? { label: "العميل", name: result.before.customerName } : null,
+    amounts: [
+      { label: "الإجمالي", value: total, emphasis: true },
+      { label: "المدفوع", value: paid },
+      { label: "المتبقي", value: round(total - paid) },
+    ],
+    effects,
+    journal: null,
+    warnings,
+  };
+}
+
 async function POST__raw(request: Request) {
+  // A preview runs this same handler and rolls the write back, so the window on
+  // screen shows the invoice the save would make.
+  const preview = request.headers.get("x-impact-preview") === "1";
   /** Set once the request names a client id, so the catch can answer a race the same way. */
   let idempotentKey: { companyId: string; clientRequestId: string } | null = null;
   try {
@@ -500,7 +591,7 @@ async function POST__raw(request: Request) {
     // log row and a commit always has one.
     claimAudit("SalesOrder");
 
-    const salesOrder = await auditTransaction(async (tx) => {
+    const runCreate = async (tx: PrismaTx) => {
       // The negative-stock policy is read here, inside the transaction that
       // moves the stock, and the client's confirmation flag is honoured only
       // against it — a browser cannot opt the company in on its own.
@@ -756,7 +847,19 @@ async function POST__raw(request: Request) {
       });
 
       return finalOrder;
-    }, { maxWait: 10000, timeout: 60000 });
+    };
+
+    if (preview) {
+      const impact = await previewInRollback(async (tx) => {
+        const before = await salesImpactSnapshot(tx, { companyId, items, customerId: raw.customerId ?? null });
+        const order = await runCreate(tx);
+        const after = await salesImpactSnapshot(tx, { companyId, items, customerId: raw.customerId ?? null });
+        return { order, before, after };
+      });
+      return NextResponse.json(buildSalesImpact(impact, items));
+    }
+
+    const salesOrder = await auditTransaction(runCreate, { maxWait: 10000, timeout: 60000 });
 
     // The order plus the deficits it was allowed to create, so the UI can say
     // "recorded at -3" rather than implying the stock was there.

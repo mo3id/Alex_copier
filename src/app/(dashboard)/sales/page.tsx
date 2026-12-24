@@ -1,5 +1,6 @@
 "use client";
 
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { DEFAULT_VAT_RATE, resolveTaxRate } from "@/lib/vat";
 import {
   appendItemRow,
@@ -305,6 +306,13 @@ export default function SalesPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  // The window that says what this invoice will change, before it is saved.
+  const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
+  const [impactError, setImpactError] = useState<string | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactBusy, setImpactBusy] = useState(false);
+  const pendingSalePayload = useRef<Record<string, unknown> | null>(null);
+  const confirmedSalePayload = useRef<Record<string, unknown> | null>(null);
   const [savingInter, setSavingInter] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [formMode, setFormMode] = useState<"regular" | "tradeIn">("regular");
@@ -1059,8 +1067,8 @@ export default function SalesPage() {
     }
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setQtyErrors({});
     setRowErrors({});
     setFormFieldErrors({});
@@ -1208,16 +1216,45 @@ export default function SalesPage() {
       ...(zeroPriceAccepted ? { confirmZeroPrice: true } : {}),
       ...(formMode === "tradeIn" && { tradeIns }),
     };
+    // A new invoice is shown with what it changes — the customer's debt and the
+    // shelf each line comes off — before it is saved. An edit keeps its path.
+    if (!editingId && !confirmedSalePayload.current) {
+      pendingSalePayload.current = payload;
+      setImpactPreview(null);
+      setImpactError(null);
+      setImpactLoading(true);
+      try {
+        const res = await fetch("/api/sales/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const previewData = await res.json().catch(() => null);
+        if (!res.ok) {
+          setImpactError(apiErrorMessage(previewData as { code?: string; error?: string }, t));
+          return;
+        }
+        setImpactPreview(previewData as ImpactPreview);
+      } catch {
+        setImpactError(t("common.connectionError"));
+      } finally {
+        setImpactLoading(false);
+      }
+      return;
+    }
+
     setSaving(true);
     // The button must come back whatever happens: a 409 the screen does not
     // know how to ask about, a dropped connection, or a thrown helper used to
     // leave «جارٍ الحفظ...» spinning with the invoice never saved (B10).
     try {
-      await submitSale(payload, false);
+      await submitSale(confirmedSalePayload.current ?? payload, false);
     } catch {
       toastError(t("common.connectionError"));
     } finally {
       setSaving(false);
+      setImpactBusy(false);
+      confirmedSalePayload.current = null;
     }
   };
 
@@ -2681,6 +2718,29 @@ export default function SalesPage() {
             }
           }
           toastSuccess(t("ui.theProductWasAddedAnd"));
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}
+        preview={impactPreview}
+        loading={impactLoading}
+        busy={impactBusy}
+        error={impactError}
+        onCancel={() => {
+          if (impactBusy) return;
+          pendingSalePayload.current = null;
+          setImpactPreview(null);
+          setImpactError(null);
+        }}
+        onConfirm={() => {
+          const payload = pendingSalePayload.current;
+          if (!payload) return;
+          confirmedSalePayload.current = payload;
+          setImpactBusy(true);
+          setImpactPreview(null);
+          setImpactError(null);
+          void handleCreate();
         }}
       />
     </div>
