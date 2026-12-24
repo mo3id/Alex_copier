@@ -4465,7 +4465,14 @@
     "settlementSupplierCredit": "رصيد دائن للمورد",
     "settlementSupplierCreditHint": "مفيش كاش بيدخل الخزينة. المبلغ يتشال من اللي علينا للمورد، والزيادة تفضل رصيد لنا عنده يتخصم من فاتورة جاية.",
     "settlementSupplierCash": "استرداد نقدي من الخزينة",
-    "settlementSupplierCashHint": "سند قبض من المورد بالمبلغ اللي دفعناه فعلًا وزيادة عن الباقي، وبيتدخل الخزينة."
+    "settlementSupplierCashHint": "سند قبض من المورد بالمبلغ اللي دفعناه فعلًا وزيادة عن الباقي، وبيتدخل الخزينة.",
+    "availableP1": "المتاح {p1}",
+    "mainWarehouseFallback": "المستودع الرئيسي (السطر قديم)",
+    "reverseLineStock": "هيترجّع {p1} من «{p2}» لمستودع «{p3}»",
+    "reverseLineCashOut": "ويتشال سند الصرف {p1} ج.م من الخزينة",
+    "reverseLineCashIn": "ويتشال سند القبض {p1} ج.م",
+    "reverseLineDebt": "ويرجع دين «{p1}» {p2} ج.م",
+    "reverseLineConfirm": "متابعة؟"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

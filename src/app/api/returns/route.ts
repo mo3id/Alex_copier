@@ -121,6 +121,15 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
     productId: typeof item?.productId === "string" ? item.productId.trim() : "",
     quantity: Number(item?.quantity),
     unitPrice: Number(item?.unitPrice),
+    // The screen lists invoice LINES, not products: one invoice can ship the
+    // same product from two stores, and each returned unit has to go back to
+    // the store on its own line. When the line is named, use it as given.
+    invoiceItemId: (() => {
+      const row = item as unknown as { salesOrderItemId?: unknown; purchaseOrderItemId?: unknown };
+      if (typeof row.salesOrderItemId === "string" && row.salesOrderItemId.trim()) return row.salesOrderItemId.trim();
+      if (typeof row.purchaseOrderItemId === "string" && row.purchaseOrderItemId.trim()) return row.purchaseOrderItemId.trim();
+      return "";
+    })(),
   }));
 
   if (normalized.some((item) => !item.productId)) {
@@ -280,8 +289,15 @@ async function createSimpleReturns(body: Record<string, unknown>, actor: Company
       // product from two stores, so a returned quantity is split across the
       // invoice lines it came from — one return row per store — instead of every
       // unit landing in the company's main warehouse.
-      const sources = returnSourceLines(orderItems, item.productId, alreadyReturnedByItem);
-      const allocations = allocateReturnAcrossLines(sources, item.quantity);
+      const namedLine = item.invoiceItemId
+        ? orderItems.find((line) => line.id === item.invoiceItemId) ?? null
+        : null;
+      const allocations = namedLine
+        ? [{ itemId: namedLine.id, warehouseId: namedLine.warehouseId ?? null, quantity: item.quantity }]
+        : allocateReturnAcrossLines(
+            returnSourceLines(orderItems, item.productId, alreadyReturnedByItem),
+            item.quantity,
+          );
       const plan = allocations.length > 0
         ? allocations
         : [{ itemId: invoiceItem?.id ?? "", warehouseId: null, quantity: item.quantity }];
@@ -384,7 +400,7 @@ async function GET__raw(request?: Request) {
         warehouse: true,
         salesOrder: { select: { id: true, invoiceNumber: true, total: true, paidAmount: true, creditUsed: true } },
         salesOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
-        purchaseOrder: { select: { id: true, orderNumber: true } },
+        purchaseOrder: { select: { id: true, orderNumber: true, total: true, paidAmount: true } },
         purchaseOrderItem: { select: { id: true, unitPrice: true, quantity: true } },
       },
       orderBy: { createdAt: "desc" },

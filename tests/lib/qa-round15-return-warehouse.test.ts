@@ -61,8 +61,9 @@ describe("المرتجع بيرجع لمستودعه", () => {
   });
 
   it("المسار الجماعي (items[]) بقى بيقسّم على سطور الفاتورة", () => {
-    expect(route).toContain("const sources = returnSourceLines(orderItems, item.productId, alreadyReturnedByItem);");
-    expect(route).toContain("const allocations = allocateReturnAcrossLines(sources, item.quantity);");
+    expect(route).toContain("returnSourceLines(orderItems, item.productId, alreadyReturnedByItem),");
+    expect(route).toContain("allocateReturnAcrossLines(");
+    expect(route).toContain("const namedLine = item.invoiceItemId");
     expect(route).toContain("salesOrderItemId: type === \"SALE_RETURN\" ? lineItemId : null,");
     expect(route).toContain("purchaseOrderItemId: type === \"PURCHASE_RETURN\" ? lineItemId : null,");
     // The single main warehouse is no longer written on every row.

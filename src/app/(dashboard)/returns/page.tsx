@@ -65,6 +65,9 @@ interface InvoiceItemOption {
   id: string;
   productId: string;
   productName: string;
+  /** The store this invoice line shipped from. */
+  warehouseId?: string | null;
+  warehouseName?: string | null;
   sku?: string | null;
   unitPrice: number;
   discount?: number | null;
@@ -94,6 +97,8 @@ interface InvoiceOption {
 
 interface ReturnLine {
   key: string;
+  /** The invoice line this quantity comes back from, so it returns to its own store. */
+  invoiceItemId?: string;
   productId: string;
   quantity: string;
   unitPrice: string;
@@ -126,7 +131,7 @@ interface ReturnRecord {
   warehouse?: Warehouse | null;
   salesOrder?: { id: string; invoiceNumber?: string | null; total?: number; paidAmount?: number; creditUsed?: number } | null;
   salesOrderItem?: { id: string; unitPrice: number; quantity: number } | null;
-  purchaseOrder?: { id: string; orderNumber?: string | null } | null;
+  purchaseOrder?: { id: string; orderNumber?: string | null; total?: number; paidAmount?: number } | null;
   purchaseOrderItem?: { id: string; unitPrice: number; quantity: number } | null;
 }
 
@@ -353,8 +358,10 @@ export default function ReturnsPage() {
     invoice.invoiceNumber ||
     displayOrderReference(invoice.id, form.type === "SALE_RETURN" ? "SO" : "PO");
 
-  const invoiceItemFor = (productId: string) =>
-    selectedInvoice?.items.find((item) => item.productId === productId) ?? null;
+  // One invoice can ship the same product from two stores. The screen lists the
+  // invoice LINES so a returned unit goes back to the store it came from.
+  const invoiceItemFor = (invoiceItemId: string) =>
+    selectedInvoice?.items.find((item) => item.id === invoiceItemId) ?? null;
 
   // What one returned unit is actually worth: its share of the invoice after the
   // line and order discounts, plus its share of the tax. The screen must show the
@@ -390,7 +397,7 @@ export default function ReturnsPage() {
     if (form.type !== "SALE_RETURN" || !selectedInvoice) return 0;
     let sum = 0;
     for (const line of lines) {
-      const invoiceItem = selectedInvoice.items.find((item) => item.productId === line.productId);
+      const invoiceItem = selectedInvoice.items.find((item) => item.id === line.invoiceItemId);
       if (!invoiceItem) continue;
       const qty = Math.max(1, Number(line.quantity) || 0);
       const value = invoiceUnitValue(selectedInvoice, invoiceItem, qty);
@@ -413,19 +420,23 @@ export default function ReturnsPage() {
     setLines((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   };
 
-  const handleProductChange = (key: string, productId: string) => {
-    const invoiceItem = invoiceItemFor(productId);
+  const handleProductChange = (key: string, invoiceItemId: string) => {
+    const invoiceItem = invoiceItemFor(invoiceItemId);
     if (invoiceItem) {
       const value = form.type === "SALE_RETURN" ? invoiceUnitValue(selectedInvoice, invoiceItem, 1) : null;
-      updateLine(key, { productId, unitPrice: String(value ? value.unitPrice : invoiceItem.unitPrice ?? 0) });
+      updateLine(key, {
+        invoiceItemId: invoiceItem.id,
+        productId: invoiceItem.productId,
+        unitPrice: String(value ? value.unitPrice : invoiceItem.unitPrice ?? 0),
+      });
       return;
     }
-    const product = options.products.find((p) => p.id === productId);
+    const product = options.products.find((p) => p.id === invoiceItemId);
     const suggested =
       form.type === "SALE_RETURN"
         ? product?.retailPrice ?? product?.wholesalePrice ?? 0
         : product?.purchasePrice ?? product?.wholesalePrice ?? 0;
-    updateLine(key, { productId, unitPrice: String(suggested ?? 0) });
+    updateLine(key, { invoiceItemId: undefined, productId: invoiceItemId, unitPrice: String(suggested ?? 0) });
   };
 
   const filteredReturns = useMemo(() => {
@@ -530,7 +541,7 @@ export default function ReturnsPage() {
       return;
     }
     for (const line of lines) {
-      const invoiceItem = invoiceItemFor(line.productId);
+      const invoiceItem = invoiceItemFor(line.invoiceItemId ?? "");
       if (!invoiceItem) {
         toastError(t("ui.oneOfTheProductsIs"));
         return;
@@ -558,6 +569,10 @@ export default function ReturnsPage() {
           productId: line.productId,
           quantity: Number(line.quantity),
           unitPrice: Number(line.unitPrice),
+          // The invoice line, so the return goes back to the store it came from.
+          ...(form.type === "SALE_RETURN"
+            ? { salesOrderItemId: line.invoiceItemId }
+            : { purchaseOrderItemId: line.invoiceItemId }),
         })),
       };
       const res = await fetch("/api/returns", {
@@ -659,13 +674,43 @@ export default function ReturnsPage() {
 
   /** What an approval pays back in cash and what it clears from the balance. */
   const settlementSplitFor = (record: ReturnRecord) => {
-    const order = record.salesOrder;
+    const order = record.salesOrder ?? record.purchaseOrder;
     return returnSettlementSplit({
       returnTotal: Number(record.total) || 0,
       invoiceTotal: Number(order?.total ?? 0),
       paidAmount: Number(order?.paidAmount ?? 0),
-      creditUsed: Number(order?.creditUsed ?? 0),
+      creditUsed: Number((record.salesOrder as { creditUsed?: number } | null)?.creditUsed ?? 0),
     });
+  };
+
+  /**
+   * What undoing an approval really undoes, in numbers: the units go back to
+   * their store, the payment voucher is cancelled, and the party's balance
+   * comes back. A bare «متابعة؟» left the accountant guessing what he was
+   * about to move.
+   */
+  const reverseWarningFor = (record: ReturnRecord) => {
+    const split = settlementSplitFor(record);
+    const parts = [
+      t("ui.reverseLineStock", {
+        p1: formatNumberAr(record.quantity),
+        p2: record.product?.name ?? record.productId,
+        p3: record.warehouse?.name ?? t("ui.mainWarehouseFallback"),
+      }),
+    ];
+    if (split.cash > 0) {
+      parts.push(
+        t(record.type === "SALE_RETURN" ? "ui.reverseLineCashOut" : "ui.reverseLineCashIn", {
+          p1: formatNumberAr(split.cash),
+        }),
+      );
+    }
+    if (split.toDebt > 0) {
+      const party = record.customer?.name ?? record.supplier?.name ?? "";
+      if (party) parts.push(t("ui.reverseLineDebt", { p1: party, p2: formatNumberAr(split.toDebt) }));
+    }
+    parts.push(t("ui.reverseLineConfirm"));
+    return parts.join(" · ");
   };
 
   const handleReject = async (id: string) => {
@@ -674,9 +719,12 @@ export default function ReturnsPage() {
   };
 
   const handleReverse = async (id: string) => {
+    const record = returns.find((item) => item.id === id);
     if (
       !(await confirmAction({
-        message: t("ui.reversingTheApprovalPutsThe"),
+        title: t("ui.reverseTheApproval"),
+        message: record ? reverseWarningFor(record) : t("ui.reversingTheApprovalPutsThe"),
+        dismissOnBackdrop: false,
       }))
     )
       return;
@@ -1081,20 +1129,26 @@ export default function ReturnsPage() {
                   const taxPerUnit = lineValue ? Math.round((lineValue.tax / lineQty) * 100) / 100 : 0;
                   const discountPerUnit = lineValue ? Math.round((grossUnit - netPerUnit) * 100) / 100 : 0;
                   return (
-                    <div key={line.key} className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
+                    <div key={line.key} className="grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-[2fr_1fr_1fr_1fr_auto] md:items-end">
                       <div className="space-y-1.5">
                         <label className="block text-xs font-medium text-gray-600">{t("ui.productP1", { p1: index + 1 })}</label>
                         <SearchableSelect
-                          value={line.productId}
+                          value={line.invoiceItemId ?? ""}
                           onChange={(value) => handleProductChange(line.key, value)}
                           options={invoiceAvailableItems.map((item) => ({
-                            value: item.productId,
-                            label: t("ui.p1P2AvailableP3", { p1: item.productName, p2: item.sku ? ` — ${item.sku}` : "", p3: item.availableQuantity }),
+                            value: item.id,
+                            label: `${item.productName}${item.warehouseName ? ` — ${item.warehouseName}` : ""} — ${t("ui.availableP1", { p1: item.availableQuantity })}`,
                           }))}
-                          disabledValues={lines.filter((other) => other.key !== line.key && other.productId).map((other) => other.productId)}
+                          disabledValues={lines.filter((other) => other.key !== line.key && other.invoiceItemId).map((other) => other.invoiceItemId as string)}
                           placeholder={t("common.selectOption")}
                           required
                         />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-gray-600">{t("ui.warehouse")}</label>
+                        <p className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-slate-700">
+                          {invoiceItem?.warehouseName || t("ui.mainWarehouseFallback")}
+                        </p>
                       </div>
                       <div className="space-y-1.5">
                         <label className="block text-xs font-medium text-gray-600">{t("returns.quantity")}</label>

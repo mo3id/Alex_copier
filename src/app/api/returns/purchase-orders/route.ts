@@ -35,6 +35,8 @@ async function GET__raw(request: Request) {
         supplier: { select: { id: true, name: true } },
         items: {
           include: {
+            // The line knows which store it shipped from.
+            warehouse: { select: { name: true } },
             product: {
               select: {
                 id: true,
@@ -44,7 +46,7 @@ async function GET__raw(request: Request) {
               },
             },
             returns: {
-              where: { status: { not: "REJECTED" } },
+              where: { status: { notIn: ["REJECTED", "REVERSED"] } },
               select: { quantity: true },
             },
           },
@@ -68,6 +70,9 @@ async function GET__raw(request: Request) {
           id: item.id,
           productId: item.productId,
           productName: item.product.name,
+          // Which store this line shipped from: the return goes back there.
+          warehouseId: (item as { warehouseId?: string | null }).warehouseId ?? null,
+          warehouseName: (item as { warehouse?: { name: string } | null }).warehouse?.name ?? null,
           sku: item.product.sku,
           unitPrice: item.unitPrice,
           quantity: item.quantity,
