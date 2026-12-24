@@ -120,6 +120,21 @@ async function PUT__raw(
     if (items.some((item: { productId?: string; quantity?: number; unitPrice?: number }) => !item.productId || !Number.isInteger(item.quantity) || (item.quantity ?? 0) <= 0 || !Number.isFinite(item.unitPrice) || (item.unitPrice ?? -1) < 0)) {
       return NextResponse.json({ error: "بنود البيع غير صالحة", code: "INVALID_SALE_ITEMS" }, { status: 400 });
     }
+    // The same rule the invoice is created under: a line at zero price is a
+    // decision, and an edit used to save it without a word while creating the
+    // same invoice asked first. The screen already knows this code and re-sends
+    // the edit with the confirmation.
+    const zeroPriceLines = (items as { unitPrice?: number }[]).filter((item) => Number(item.unitPrice) === 0);
+    if (zeroPriceLines.length > 0 && raw.confirmZeroPrice !== true) {
+      return NextResponse.json(
+        {
+          error: "فيه بند بسعر صفر. أكّد الحفظ بسعر صفر لو ده مقصود.",
+          code: "ZERO_PRICE_CONFIRMATION_REQUIRED",
+          zeroPriceLines: zeroPriceLines.length,
+        },
+        { status: 409 },
+      );
+    }
 
     const existing = await prisma.salesOrder.findUnique({
       where: { id },

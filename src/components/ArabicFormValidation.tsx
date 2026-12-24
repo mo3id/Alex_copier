@@ -20,6 +20,30 @@ function clearError(control: ValidatableControl) {
   delete control.dataset.arabicValidationId;
 }
 
+/**
+ * The name the screen gives this field: an explicit aria-label, its own label
+ * element, the label wrapped around it, or its placeholder — in that order.
+ */
+function fieldLabel(control: ValidatableControl): string | null {
+  const explicit = control.getAttribute("aria-label") || "";
+  if (explicit.trim()) return explicit.trim();
+  if (control.id) {
+    const forLabel = document.querySelector(`label[for="${control.id.replace(/"/g, '\\"')}"]`);
+    const text = forLabel?.textContent?.trim();
+    if (text) return text;
+  }
+  const previous = control.previousElementSibling;
+  if (previous && previous.tagName === "LABEL" && previous.textContent?.trim()) {
+    return previous.textContent.trim();
+  }
+  const wrapping = control.closest("label");
+  if (wrapping && wrapping.textContent?.trim()) return wrapping.textContent.trim();
+  const sibling = control.parentElement?.querySelector("label");
+  if (sibling && sibling.textContent?.trim()) return sibling.textContent.trim();
+  const placeholder = control.getAttribute("placeholder");
+  return placeholder && placeholder.trim() ? placeholder.trim() : null;
+}
+
 function validateControl(control: ValidatableControl): boolean {
   const checked = control instanceof HTMLInputElement
     ? control.type === "radio" && control.form
@@ -27,6 +51,7 @@ function validateControl(control: ValidatableControl): boolean {
       : control.checked
     : undefined;
   const error = arabicFieldError({
+    label: fieldLabel(control),
     required: control.required,
     type: control.type,
     value: control.value,

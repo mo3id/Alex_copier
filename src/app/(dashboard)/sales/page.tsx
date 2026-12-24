@@ -1081,7 +1081,9 @@ export default function SalesPage() {
       completeRows.push(row);
     }
     if (!completeRows.length) {
-      setFormFieldErrors({ items: t("ui.addAtLeastOneItem") });
+      // The invoice dialog, not the trade-in list: the message says what this
+      // screen is missing instead of pointing at «الأصناف المستبدلة».
+      setFormFieldErrors({ items: t("ui.addAtLeastOneInvoiceItem") });
       return;
     }
     const items = completeRows.map((row) => ({
