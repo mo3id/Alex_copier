@@ -6,6 +6,7 @@ import { I18nProvider } from "@/i18n/context";
 import { BackgroundTasksProvider } from "@/components/BackgroundTasksProvider";
 import { getBackgroundTasksEnabled } from "@/lib/background-tasks";
 import ArabicFormValidation from "@/components/ArabicFormValidation";
+import BuildFreshnessGuard from "@/components/BuildFreshnessGuard";
 import ar from "@/i18n/ar.json";
 import en from "@/i18n/en.json";
 
@@ -38,6 +39,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
+const buildId =
+  (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_COMMIT_SHA ?? "").trim() ||
+  process.env.NEXT_PUBLIC_BUILD_TIME ||
+  "dev";
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const backgroundTasksEnabled = await getBackgroundTasksEnabled();
   const locale = await readLocale();
@@ -53,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className={cairo.className} suppressHydrationWarning>
           <BackgroundTasksProvider initialEnabled={backgroundTasksEnabled}>
             <I18nProvider>
+              <BuildFreshnessGuard build={buildId} />
               <ArabicFormValidation />
               {children}
             </I18nProvider>

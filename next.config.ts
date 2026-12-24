@@ -28,7 +28,16 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      {
+        // The shell is never cached: a browser holding yesterday's HTML asks for
+        // chunks that no longer exist and stays on the loading screen for ever.
+        // Hashed assets keep their long cache; only the HTML is forced fresh.
+        source: "/((?!_next/static|_next/image|fonts|favicon).*)",
+        headers: [{ key: "Cache-Control", value: "no-store, must-revalidate" }],
+      },
+    ];
   },
   env: {
     NEXT_PUBLIC_BUILD_TIME: buildTime,

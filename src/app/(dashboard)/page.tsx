@@ -101,6 +101,9 @@ export default function Dashboard() {
 
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [failed, setFailed] = useState(false);
+  // Ten seconds with nothing on screen is a failure the user can act on, not a
+  // loading state to keep staring at.
+  const [slowLoad, setSlowLoad] = useState(false);
   const [companyId, setCompanyId] = useState("");
   const [period, setPeriod] = useState<PeriodKey>("all");
 
@@ -113,15 +116,22 @@ export default function Dashboard() {
   };
 
   const loadDashboard = useCallback(async () => {
+    // A dashboard request that never answers used to leave the splash spinning
+    // for ever, with no word and no way out. It now gives up on its own and the
+    // screen offers the reason and a retry.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
     try {
       const params = new URLSearchParams({ period });
       if (companyId) params.set("companyId", companyId);
-      const res = await fetch(`/api/dashboard?${params.toString()}`, { cache: "no-store" });
+      const res = await fetch(`/api/dashboard?${params.toString()}`, { cache: "no-store", signal: controller.signal });
       if (!res.ok) throw new Error("request failed");
       setData((await res.json()) as DashboardPayload);
       setFailed(false);
     } catch {
       setFailed(true);
+    } finally {
+      clearTimeout(timer);
     }
   }, [companyId, period]);
 
@@ -138,6 +148,15 @@ export default function Dashboard() {
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, companyId]);
+
+  useEffect(() => {
+    if (data) {
+      setSlowLoad(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowLoad(true), 10_000);
+    return () => clearTimeout(timer);
+  }, [data]);
 
   const periodLabel = labels.periods[period];
 
@@ -176,8 +195,22 @@ export default function Dashboard() {
 
   if (!data) {
     return (
-      <div dir={locale === "en" ? "ltr" : "rtl"} className="min-h-[60vh] flex items-center justify-center">
+      <div dir={locale === "en" ? "ltr" : "rtl"} className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
         <PrinterLoader label={t("dashboard.loadingDashboard")} />
+        {slowLoad && (
+          <div className="text-center">
+            <p className="text-sm text-amber-700">{t("dashboard.loadTimedOut")}</p>
+            <button
+              onClick={() => {
+                setSlowLoad(false);
+                void refresh();
+              }}
+              className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              {t("common.retry")}
+            </button>
+          </div>
+        )}
       </div>
     );
   }

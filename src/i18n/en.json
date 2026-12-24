@@ -126,6 +126,7 @@
     "refreshFailed": "Could not refresh the dashboard. Showing the last successful figures.",
     "serviceQueue": "Service queue",
     "loadingDashboard": "Opening your dashboard...",
+    "loadTimedOut": "The dashboard data did not load. Press retry; tell us if it happens again.",
     "maintenanceStatus": "Maintenance status",
     "machinesInService": "Devices under maintenance or inspection",
     "updatedAt": "Updated",
