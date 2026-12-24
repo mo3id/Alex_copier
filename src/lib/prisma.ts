@@ -135,6 +135,28 @@ async function runOperation(
         // for a delete the only copy left once the row is gone.
         let before: unknown = null;
         let entityId: string | null = null;
+        // A bulk delete used to leave the log with nothing at all: no id, no
+        // snapshot, so the row read «حذف — —» and an auditor could not tell what
+        // was removed. The matching rows are read first and kept as the
+        // snapshot, capped so one sweep cannot write a novel.
+        if (operation === "deleteMany") {
+          try {
+            const delegate = (auditTx ?? baseClient()) as unknown as Record<string, { findMany?: (a: unknown) => Promise<unknown[]> }>;
+            const found = delegate?.[model]?.findMany
+              ? await delegate[model].findMany({ where: (args as { where?: unknown }).where, take: 20 })
+              : [];
+            if (Array.isArray(found) && found.length) {
+              before = {
+                deletedRecords: found.map((row) => {
+                  const record = row as Record<string, unknown>;
+                  return record;
+                }),
+              };
+            }
+          } catch {
+            before = null;
+          }
+        }
         if (operation === "update" || operation === "delete") {
           try {
             const delegate = auditReader[model];

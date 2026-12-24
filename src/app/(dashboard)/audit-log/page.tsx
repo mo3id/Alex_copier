@@ -151,6 +151,15 @@ export default function AuditLogPage() {
     return Array.isArray(body?.rows) ? (body.rows as AuditRow[]) : [];
   };
 
+  // A row can carry a note instead of a person (a manual repair, a scheduled
+  // job). Printed bare it read as a user name, so a note is labelled as the
+  // system and only a real account is shown as one.
+  const actorText = (row: AuditRow) => {
+    if (row.actorId) return row.actorName || row.actorId;
+    if (row.actorName) return `${t("auditLog.system")} · ${row.actorName}`;
+    return row.actorRole ? t("auditLog.deletedUser") : t("auditLog.system");
+  };
+
   const logTable = (rows: AuditRow[]) => ({
     headers: [
       t("auditLog.when"),
@@ -162,7 +171,7 @@ export default function AuditLogPage() {
     ],
     rows: rows.map((row) => [
       when(row.createdAt),
-      row.actorName || row.actorId || t("auditLog.system"),
+      actorText(row),
       actionLabel(row.action, locale),
       entityLabel(row.entity, locale),
       row.screen ? screenLabel(row.screen, locale) : "—",
@@ -234,6 +243,8 @@ export default function AuditLogPage() {
             <option value="CREATE">{t("auditLog.create")}</option>
             <option value="UPDATE">{t("auditLog.update")}</option>
             <option value="DELETE">{t("auditLog.delete")}</option>
+            <option value="RESTORE">{actionLabel("RESTORE", locale)}</option>
+            <option value="PASSWORD_REVEAL">{actionLabel("PASSWORD_REVEAL", locale)}</option>
           </select>
         </label>
         <label className="block">
@@ -243,10 +254,15 @@ export default function AuditLogPage() {
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.from")}</span>
           <input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          {/* The browser prints its own date order here (12/24/2026) while the
+              table below prints 24/12/2026 for the same day. The chosen day is
+              echoed in the table's format so the two never disagree. */}
+          {from && <span className="mt-1 block text-[11px] text-slate-500">{when(from)}</span>}
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.to")}</span>
           <input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          {to && <span className="mt-1 block text-[11px] text-slate-500">{when(to)}</span>}
         </label>
         <label className="block sm:col-span-2">
           <span className="mb-1 block text-xs font-medium text-slate-600">{t("auditLog.search")}</span>
@@ -307,7 +323,7 @@ export default function AuditLogPage() {
                         <td className="py-2 text-xs text-slate-600">{when(row.createdAt)}</td>
                         <td className="py-2 text-xs">
                           <div>
-                            {row.actorName || (row.actorRole ? t("auditLog.deletedUser") : t("auditLog.system"))}
+                            {actorText(row)}
                           </div>
                           {row.actorRole && (
                             <div className="text-[11px] text-slate-500">{roleLabel(row.actorRole, locale)}</div>
@@ -352,7 +368,7 @@ export default function AuditLogPage() {
                           <td colSpan={6} className="p-3">
                             <div className="space-y-1.5 rounded-xl bg-white p-3">
                               <div className="mb-2 border-b border-slate-100 pb-2 text-xs font-semibold text-slate-700">
-                                {`${row.actorName || row.actorId || t("auditLog.system")}`}
+                                {`${actorText(row)}`}
                                 {row.actorRole ? ` (${roleLabel(row.actorRole, locale)})` : ""}
                                 {` — ${actionLabel(row.action, locale)} — ${entityLabel(row.entity, locale)}`}
                                 {row.recordRef ? ` ${row.recordRef}` : ""}
@@ -424,7 +440,7 @@ export default function AuditLogPage() {
                         entityLabel(row.entity, locale)
                       )}
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-600">{row.actorName || row.actorId || t("auditLog.system")}</div>
+                    <div className="mt-0.5 text-xs text-slate-600">{actorText(row)}</div>
                     {row.screen && (
                       <div className="mt-0.5 text-[11px] text-slate-500">
                         {screenLabel(row.screen, locale)}

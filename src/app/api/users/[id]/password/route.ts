@@ -39,7 +39,7 @@ async function GET__raw(
     const scopeCompanyId = companyScopeFilter(admin as CompanyScopedActor);
     const target = await prisma.user.findFirst({
       where: { id, ...(scopeCompanyId ? { companyId: scopeCompanyId } : {}) },
-      select: { id: true, displayPassword: true },
+      select: { id: true, name: true, displayPassword: true },
     });
     if (!target) {
       return NextResponse.json(
@@ -77,7 +77,9 @@ async function GET__raw(
             actorName: typeof admin.name === "string" ? admin.name : null,
             actorRole: typeof admin.role === "string" ? admin.role : null,
             companyId: (admin.companyId as string | null | undefined) ?? null,
-            after: { revealedUserId: target.id },
+            // The name travels with the row: the log has to answer «كلمة سر مين؟»
+            // even after that user is gone from the table.
+            after: { revealedUserName: target.name ?? null },
           },
         });
       });

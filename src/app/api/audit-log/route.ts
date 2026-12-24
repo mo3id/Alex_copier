@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { authFailure } from "@/lib/api-errors";
-import { describeAuditRow } from "@/lib/audit-readability";
+import { auditRecordRef, describeAuditRow } from "@/lib/audit-readability";
 import { startOfEgyptDay } from "@/lib/datetime";
 
 /**
@@ -151,6 +151,49 @@ async function resolveRecordRefs(rows: Array<{ entity: string; entityId: string 
     );
   }
 
+  // Records the log holds that had no lookup at all, so their rows carried an
+  // id where the office expects a name or a number.
+  const users = idsOf("User");
+  if (users.length) {
+    tasks.push(
+      prisma.user
+        .findMany({ where: { id: { in: users } }, select: { id: true, name: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.name })))),
+    );
+  }
+  const products = idsOf("Product");
+  if (products.length) {
+    tasks.push(
+      prisma.product
+        .findMany({ where: { id: { in: products } }, select: { id: true, name: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.name })))),
+    );
+  }
+  const employees = idsOf("Employee");
+  if (employees.length) {
+    tasks.push(
+      prisma.employee
+        .findMany({ where: { id: { in: employees } }, select: { id: true, code: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.code })))),
+    );
+  }
+  const machines = idsOf("Machine");
+  if (machines.length) {
+    tasks.push(
+      prisma.machine
+        .findMany({ where: { id: { in: machines } }, select: { id: true, serialNumber: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.serialNumber })))),
+    );
+  }
+  const warehouses = idsOf("Warehouse");
+  if (warehouses.length) {
+    tasks.push(
+      prisma.warehouse
+        .findMany({ where: { id: { in: warehouses } }, select: { id: true, name: true } })
+        .then((found) => collect(found.map((row) => ({ id: row.id, label: row.name })))),
+    );
+  }
+
   await Promise.all(tasks);
   return map;
 }
@@ -218,7 +261,7 @@ export async function GET(request: Request) {
     void _after;
     return {
       ...rest,
-      recordRef: row.entityId ? recordRefs.get(row.entityId) ?? null : null,
+      recordRef: auditRecordRef(row) ?? (row.entityId ? recordRefs.get(row.entityId) ?? null : null),
       changes: describeAuditRow(row as never, { locale: "ar", names }),
     };
   });

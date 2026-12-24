@@ -11,6 +11,9 @@ export const ACTION_LABELS: Record<string, { ar: string; en: string }> = {
   CREATE: { ar: "أضاف", en: "Added" },
   UPDATE: { ar: "عدّل", en: "Changed" },
   DELETE: { ar: "حذف", en: "Deleted" },
+  // A record put back after a mistaken delete. The log said "RESTORE" in
+  // English and the action filter did not offer it.
+  RESTORE: { ar: "استرجع", en: "Restored" },
   // A delete that was stopped: the row carries history, so the log keeps the
   // attempt instead of pretending nothing happened.
   DELETE_REFUSED: { ar: "محاولة حذف مرفوضة", en: "Delete refused" },
@@ -104,6 +107,17 @@ export const ENTITY_LABELS: Record<string, { ar: string; en: string }> = {
   OpeningBalance: { ar: "أرصدة افتتاحية", en: "Opening balances" },
   SupplierInvoice: { ar: "فاتورة مورد", en: "Supplier invoice" },
   PurchaseInvoice: { ar: "فاتورة شراء", en: "Purchase invoice" },
+  // Rows the log really holds and that still printed in English.
+  Engineer: { ar: "مهندس", en: "Engineer" },
+  JournalEntryItem: { ar: "بند قيد يومية", en: "Journal entry line" },
+  SparePartCompatibility: { ar: "توافق قطع غيار", en: "Part compatibility" },
+  Page: { ar: "صفحة صلاحيات", en: "Permission page" },
+  Action: { ar: "صلاحية إجراء", en: "Permission action" },
+  RolePage: { ar: "صفحة دور", en: "Role page" },
+  RoleActionPermission: { ar: "صلاحية دور", en: "Role action permission" },
+  CompanyAccess: { ar: "وصول شركة", en: "Company access" },
+  LOGIN_IP: { ar: "دخول بعنوان شبكة", en: "Sign-in from an address" },
+  CustomerPaymentAllocation: { ar: "توزيع دفعة عميل", en: "Payment allocation" },
 };
 
 export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
@@ -113,6 +127,7 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   email: { ar: "البريد", en: "Email" },
   address: { ar: "العنوان", en: "Address" },
   notes: { ar: "ملاحظات", en: "Notes" },
+  deletedRecords: { ar: "السجلات المحذوفة", en: "Deleted records" },
   status: { ar: "الحالة", en: "Status" },
   amount: { ar: "المبلغ", en: "Amount" },
   total: { ar: "الإجمالي", en: "Total" },
@@ -514,7 +529,11 @@ const SCREEN_LABELS: Array<[string, { ar: string; en: string }]> = [
 ];
 
 export function screenLabel(screen: string | null | undefined, locale = "ar"): string {
-  if (!screen) return "—";
+  // A row with no screen is a system event (a sign-in, a scheduled job), not a
+  // gap: «النظام» says that. The dashboard itself is "/" and used to print as a
+  // bare slash in 36 rows.
+  if (!screen) return locale === "ar" ? "النظام" : "System";
+  if (screen === "/" || screen === "") return locale === "ar" ? "لوحة التحكم" : "Dashboard";
   const hit = SCREEN_LABELS.find(([prefix]) => screen === prefix || screen.startsWith(`${prefix}/`));
   if (hit) return hit[1][locale === "ar" ? "ar" : "en"];
   return screen;
@@ -859,5 +878,50 @@ export function describeAuditRow(
     // value and a null, a Decimal and a number, a timestamp written twice.
     .filter((change) => change.from !== change.to)
     // A field nobody could name is left out rather than printed as code.
-    .filter((change) => change.label.trim() !== "");
+    .filter((change) => change.label.trim() !== "")
+    // One row used to print «الشركة» twice: the id field and the object field
+    // share a label. The reader needs the sentence once, so the first (the id,
+    // which formats to the name when it can) wins.
+    .filter((change, index, all) => all.findIndex((other) => other.label === change.label) === index);
+}
+
+/**
+ * The record's own name or number, read out of the row's own snapshot.
+ *
+ * A deleted record is gone from its table, so looking it up by id finds
+ * nothing and the row showed a bare id or a dash. The snapshot the delete wrote
+ * still carries the name and the number, so it is the first place to look.
+ */
+const REF_FIELDS = [
+  "name", "invoiceNumber", "orderNumber", "returnNumber", "settlementNumber",
+  "voucherNumber", "entryNumber", "code", "documentNumber", "fullName",
+  "username", "title", "label", "periodName",
+] as const;
+
+export function auditRecordRef(row: { before?: unknown; after?: unknown }): string | null {
+  const labelOf = (record: Record<string, unknown>): string | null => {
+    for (const field of REF_FIELDS) {
+      const value = record[field];
+      if (typeof value === "string" && value.trim()) return value.trim();
+      if (typeof value === "number") return String(value);
+    }
+    return null;
+  };
+  for (const snapshot of [row.before, row.after]) {
+    if (!snapshot || typeof snapshot !== "object") continue;
+    const record = snapshot as Record<string, unknown>;
+    const direct = labelOf(record);
+    if (direct) return direct;
+    // A bulk delete, and a journal entry removed with its lines, keep their
+    // records inside a list. The first one names the row.
+    for (const value of Object.values(record)) {
+      if (!Array.isArray(value)) continue;
+      const first = value.find((item) => item && typeof item === "object");
+      if (first) {
+        const named = labelOf(first as Record<string, unknown>);
+        if (named) return value.length > 1 ? `${named} (+${value.length - 1})` : named;
+      }
+    }
+  }
+  return null;
 }
