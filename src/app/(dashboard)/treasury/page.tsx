@@ -30,6 +30,7 @@ import { pickDefaultCompanyId } from "@/lib/default-company";
 import type { PartyBalanceSummary } from "@/lib/treasury-party-balance";
 import VoucherDeleteDialog from "@/components/treasury/VoucherDeleteDialog";
 import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
+import SortableTh from "@/components/SortableTh";
 import { apiErrorMessage } from "@/lib/api-client";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
@@ -266,6 +267,8 @@ export default function TreasuryPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [totalRows, setTotalRows] = useState(0);
+  // The order the whole ledger is read in, newest first to start with.
+  const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "transactionDate", dir: "desc" });
   const [beneficiary, setBeneficiary] = useState<BeneficiaryBlock | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -480,6 +483,8 @@ export default function TreasuryPage() {
       if (fromDate) txParams.set("from", fromDate);
       if (toDate) txParams.set("to", toDate);
       if (includeDeleted) txParams.set("includeDeleted", "true");
+      txParams.set("sort", sort.field);
+      txParams.set("dir", sort.dir);
       txParams.set("page", String(page));
       txParams.set("pageSize", String(pageSize));
 
@@ -1612,6 +1617,8 @@ export default function TreasuryPage() {
           placeholder={t("ui.searchByVoucherNumberDescription")}
           className="min-w-56 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
         />
+        {/* A filtered ledger has to say how much it found. */}
+        <span className="whitespace-nowrap text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: totalRows })}</span>
         <select
           value={voucherTypeFilter}
           onChange={(e) => { setVoucherTypeFilter(e.target.value); setPage(1); }}
@@ -1702,15 +1709,15 @@ export default function TreasuryPage() {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
                 <tr>
-                  <th className="px-4 py-3 text-start">{t("treasury.voucherNumber")}</th>
-                  <th className="px-4 py-3 text-start">{t("treasury.date")}</th>
+                  <SortableTh label={t("treasury.voucherNumber")} field="voucherNumber" current={sort} className="px-4 py-3 text-start" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "voucherNumber", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                  <SortableTh label={t("treasury.date")} field="transactionDate" current={sort} dateFields={["transactionDate"]} className="px-4 py-3 text-start" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "transactionDate", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start">{t("common.company")}</th>
                   <th className="px-4 py-3 text-start">{t("ui.treasury")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.type")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.party")}</th>
                   <th className="px-4 py-3 text-start">{t("treasury.description")}</th>
                   <th className="px-4 py-3 text-start">{t("ui.status")}</th>
-                  <th className="px-4 py-3 text-end">{t("treasury.amount")}</th>
+                  <SortableTh label={t("treasury.amount")} field="amount" current={sort} className="px-4 py-3 text-end" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "amount", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-end">{t("treasury.balanceAfter")}</th>
                   <th className="px-4 py-3 text-center">{t("treasury.actions")}</th>
                 </tr>

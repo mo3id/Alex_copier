@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { parseDayStart, parseDayEnd } from "@/lib/date-input";
+import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { claimAudit, recordAudit, auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import {
@@ -38,6 +39,9 @@ const PARTY_TYPES = [
 ] as const;
 const EMPLOYEE_PAYMENT_KINDS = ["SALARY", "ADVANCE", "LOAN"] as const;
 const VOUCHER_TYPES = ["RECEIPT", "PAYMENT", "TRANSFER"] as const;
+
+/** The columns the ledger can be ordered by. */
+const TREASURY_SORT_FIELDS = ["transactionDate", "amount", "voucherNumber", "createdAt", "status"] as const;
 
 async function GET__raw(request: Request) {
   const user = await requirePageAccess("treasury");
@@ -199,11 +203,22 @@ async function GET__raw(request: Request) {
   // one direction, so the IN and OUT sums are the same two sums as before.
   // The list is one page at a time: the table used to load the first 100 rows
   // and call that the ledger, with no way to reach the rest.
+  // The order travels with the request and applies to the whole ledger, not to
+  // the page in hand; only a column this list offers is accepted.
+  const sort = resolveSort(searchParams, TREASURY_SORT_FIELDS, { field: "transactionDate", dir: "desc" });
+  const orderBy = orderByOf(sort, {
+    transactionDate: { transactionDate: "desc" },
+    amount: { amount: "desc" },
+    voucherNumber: { voucherNumber: "desc" },
+    createdAt: { createdAt: "desc" },
+    status: { status: "desc" },
+  });
+
   const [transactions, byDirection, total] = await Promise.all([
     prisma.treasuryTransaction.findMany({
       where,
       select: rowSelect,
-      orderBy: [{ createdAt: "desc" }],
+      orderBy: [orderBy, { id: "desc" }],
       skip: (page - 1) * limit,
       take: limit,
     }),
