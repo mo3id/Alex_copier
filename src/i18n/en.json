@@ -4545,7 +4545,8 @@
     "theSupplierPaymentItPaidIsReversed": "The supplier payment it paid is reversed",
     "theTreasuryAmountItPaidIsPutBack": "The treasury amount it paid is put back",
     "theTreasuryVoucherItCreatedIsReturned": "The treasury voucher it created is reversed",
-    "theTreasuryVoucherItPostedIsReversed": "The treasury voucher it posted is reversed"
+    "theTreasuryVoucherItPostedIsReversed": "The treasury voucher it posted is reversed",
+    "sortByP1": "Sort by {p1}"
   },
   "guides": {
     "contentsNav": "Guides contents",
