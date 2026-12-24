@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   requireAnyPage: vi.fn(),
   db: {
     engineer: { findUnique: vi.fn() },
-    company: { findUnique: vi.fn(), findMany: vi.fn() },
+    company: { findUnique: vi.fn() },
   },
 }));
 
@@ -23,12 +23,6 @@ vi.mock("@/lib/auth-helpers", () => ({
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
 vi.mock("@/lib/customer-statement", () => ({ buildCustomerStatement: vi.fn() }));
-// The reference cache is a data-cache wrapper; in a test it just runs the read.
-vi.mock("@/lib/reference-cache", () => ({
-  REFERENCE_TAGS: { companies: "reference:companies" },
-  cachedReference: (_key: unknown, _tag: unknown, read: () => Promise<unknown>) => read(),
-  invalidateReference: vi.fn(),
-}));
 vi.mock("@/lib/engineer-statement", () => ({ buildEngineerStatement: vi.fn() }));
 
 /**
@@ -112,7 +106,6 @@ describe("CODE-AUDIT 1.7 — every read is page-checked", () => {
     mocks.requireAnyPage.mockReset();
     mocks.db.engineer.findUnique.mockResolvedValue({ id: "e1", name: "x" });
     mocks.db.company.findUnique.mockResolvedValue({ id: "c1", name: "x" });
-    mocks.db.company.findMany.mockResolvedValue([]);
   });
 
   // The guard stubs above are module-level singletons shared by every case in
@@ -132,18 +125,6 @@ describe("CODE-AUDIT 1.7 — every read is page-checked", () => {
     });
 
     it("403s a signed-in employee who lacks the page", async () => {
-      // The company picker list is the one deliberate exception: every picker
-      // reads it (sales, purchases, expenses, warehouses), and a company-scoped
-      // employee has no companies page — refusing them left the sales form with
-      // no company to pick and no invoice possible. It is served to any signed-in
-      // user, scoped to their own company; the financial list (`withFinance=1`)
-      // is still page-checked, and companies-picker-scope.test.ts holds both.
-      if (_name === "companies") {
-        wireGuardsFor(EMPLOYEE);
-        const res = await call();
-        expect([401, 403]).not.toContain(res.status);
-        return;
-      }
       // dashboard is the one page every role holds, so an employee is meant to
       // read it — everywhere else the employee must be turned away.
       if (employeeAllowed) {

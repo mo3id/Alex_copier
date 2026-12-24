@@ -9,26 +9,7 @@ import { REFERENCE_TAGS, cachedReference, invalidateReference } from "@/lib/refe
 
 async function GET__raw(request: Request) {
   try {
-    // The plain list is what every picker reads (sales, purchases, expenses,
-    // warehouses, the new-user form). A company-scoped employee has no
-    // companies page, and asking for that page refused them — which left the
-    // sales form with an empty company list, disabled treasury and warehouse
-    // fields, and no way to create an invoice at all. The plain list carries no
-    // financial figures, so any signed-in user may read it; it stays scoped to
-    // their own company below. The financial list (`withFinance=1`) still needs
-    // the companies page.
-    let user = await requirePageAccess("companies");
-    if (!user) {
-      const authed = await requireAuth();
-      if (!authed) return authFailure(authed);
-      if (new URL(request.url).searchParams.get("withFinance") === "1") {
-        return NextResponse.json(
-          { error: "لا تملك صلاحية عرض ملخص الشركات المالي.", code: "FORBIDDEN" },
-          { status: 403 },
-        );
-      }
-      user = authed as unknown as NonNullable<typeof user>;
-    }
+    const user = await requirePageAccess("companies");
     if (!user) {
       const authed = await requireAuth();
       return authFailure(authed);
