@@ -3336,8 +3336,8 @@
     "soldP1ReturnedBeforeP2": "Sold {p1} — returned before {p2} — available {p3}",
     "invoicePriceP1DiscountP2": "Invoice price {p1} − discount {p2} + tax {p3} = unit net {p4}",
     "thePriceFromTheInvoice": "The price from the invoice",
-    "chooseTheCustomerAndThen": "Choose the customer and then the sales invoice to see its items and return what is left of them.",
-    "chooseTheSupplierAndThen": "Choose the supplier and then the purchase invoice to see its items and return what is left of them.",
+    "chooseTheCustomerAndThen": "Choose the customer, then the sale invoice, then the items and quantities you are returning.",
+    "chooseTheSupplierAndThen": "Choose the supplier, then the purchase invoice, then the items and quantities you are returning.",
     "cash_2": "Cash",
     "machineSale": "Machine sale",
     "sparePartSale": "Spare part sale",
@@ -4495,7 +4495,8 @@
     "watchOut": "Watch out",
     "backToEdit": "Back to edit",
     "confirmAndSave": "Confirm and save",
-    "balanceBeforeThisStatement": "Balance before this statement"
+    "balanceBeforeThisStatement": "Balance before this statement",
+    "aReversalGoesWithItsVoucher": "A reversal — removed with the voucher it reverses"
   },
   "guides": {
     "contentsNav": "Guides contents",

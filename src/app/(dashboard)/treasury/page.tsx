@@ -1804,6 +1804,11 @@ export default function TreasuryPage() {
                           {canEdit && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && tx.voucherType !== "TRANSFER" && (
                             <RowAction label={t("ui.editTheVoucher")} icon={<Pencil className="h-4 w-4" />} onClick={() => openEditTx(tx)} tone="primary" />
                           )}
+                          {tx.reversedTransactionId && !tx.isDeleted && (
+                            // A reversal is not deleted on its own: it goes with
+                            // the voucher it reverses, so the pair stays whole.
+                            <span className="whitespace-nowrap text-[11px] text-slate-500">{t("ui.aReversalGoesWithItsVoucher")}</span>
+                          )}
                           {tx.voucherType === "TRANSFER" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             // The server refuses to edit either leg of a transfer,
                             // so the button is not offered: the way to change a
@@ -1813,7 +1818,7 @@ export default function TreasuryPage() {
                           {canAdd && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && (
                             <RowAction label={t("treasury.reverse")} icon={<RotateCcw className="h-4 w-4" />} onClick={() => handleReverse(tx)} tone="warning" />
                           )}
-                          {canDelete && !tx.isDeleted && (
+                          {canDelete && !tx.isDeleted && !tx.reversedTransactionId && (
                             <RowAction label={t("ui.deleteTheVoucher")} icon={<Trash2 className="h-4 w-4" />} onClick={() => handleDeleteTx(tx)} tone="danger" />
                           )}
                         </div>

@@ -1,5 +1,24 @@
 /** Print an isolated document without needing a user-activated popup. */
 export function printHtmlDocument(html: string, title: string): Promise<void> {
+  // A real tab with the document in it, opened synchronously on the click: the
+  // browser prints a page it has actually loaded. The hidden frame below is only
+  // for the case where the popup is blocked.
+  if (typeof window !== "undefined" && typeof window.open === "function" && typeof URL !== "undefined") {
+    try {
+      const printable = html.includes("</body>")
+        ? html.replace("</body>", "<script>window.addEventListener('load',function(){setTimeout(function(){window.print()},150)})</script></body>")
+        : html;
+      const url = URL.createObjectURL(new Blob([printable], { type: "text/html;charset=utf-8" }));
+      const tab = window.open(url, "_blank");
+      if (tab) {
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        return Promise.resolve();
+      }
+      URL.revokeObjectURL(url);
+    } catch {
+      // Fall through to the frame: a print that fails loudly beats none.
+    }
+  }
   return new Promise((resolve, reject) => {
     const frame = document.createElement("iframe");
     frame.title = title;

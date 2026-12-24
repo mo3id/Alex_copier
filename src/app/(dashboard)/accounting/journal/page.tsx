@@ -687,9 +687,11 @@ export default function JournalPage() {
                   {!movementOnly && <><th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th><th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th></>}
                   <th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th>
                   <th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th>
+                  {/* One pair per shown group: opening (when shown), movement,
+                      closing. The header and the rows must carry the same count,
+                      or every number sits under the wrong heading. */}
                   <th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th>
                   <th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th>
-                  {!movementOnly && <><th className="px-2 py-1 text-left font-medium text-emerald-700">{t("ui.debit")}</th><th className="px-2 py-1 text-left font-medium text-rose-700">{t("ui.credit_3")}</th></>}
                 </tr>
               </thead>
               <tbody>

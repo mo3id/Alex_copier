@@ -3336,8 +3336,8 @@
     "soldP1ReturnedBeforeP2": "المباع {p1}— المرتجع سابقًا {p2}— المتاح {p3}",
     "invoicePriceP1DiscountP2": "سعر الفاتورة {p1} − خصم {p2} + ضريبة {p3} = صافي الوحدة {p4}",
     "thePriceFromTheInvoice": "السعر من الفاتورة",
-    "chooseTheCustomerAndThen": "اختر العميل ثم فاتورة البيع لعرض أصنافها وإرجاع ما تبقى منها.",
-    "chooseTheSupplierAndThen": "اختر المورد ثم فاتورة الشراء لعرض أصنافها وإرجاع ما تبقى منها.",
+    "chooseTheCustomerAndThen": "اختار العميل، وبعدها فاتورة البيع، وحدّد الأصناف اللي هترجعها والكميات.",
+    "chooseTheSupplierAndThen": "اختار المورد، وبعدها فاتورة الشراء، وحدّد الأصناف اللي هترجعها والكميات.",
     "cash_2": "نقدي",
     "machineSale": "بيع جهاز",
     "sparePartSale": "بيع قطع غيار",
@@ -4495,7 +4495,8 @@
     "watchOut": "خد بالك",
     "backToEdit": "رجوع للتعديل",
     "confirmAndSave": "تأكيد الحفظ",
-    "balanceBeforeThisStatement": "الرصيد قبل بداية الكشف"
+    "balanceBeforeThisStatement": "الرصيد قبل بداية الكشف",
+    "aReversalGoesWithItsVoucher": "سند عكسي — بيتشال مع السند اللي بيعكسه"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",
