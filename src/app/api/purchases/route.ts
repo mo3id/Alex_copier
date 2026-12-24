@@ -173,10 +173,22 @@ function normalizePurchasePayment(input: {
   return { paymentMethod, paymentStatus, paidAmount };
 }
 
+/**
+ * Is this request the preview, or a save? Both the header and the preview path
+ * are required, so a save posted to /api/purchases can never be answered with a
+ * rolled-back create. See the same guard in the sales route.
+ */
+function isImpactPreview(request: Request): boolean {
+  if (request.headers.get("x-impact-preview") !== "1") return false;
+  try {
+    return new URL(request.url).pathname.replace(/\/$/, "").endsWith("/preview");
+  } catch {
+    return false;
+  }
+}
+
 async function POST__raw(request: Request) {
-  // A preview runs this same handler and rolls the write back, so the window on
-  // screen shows the order the save would make.
-  const preview = request.headers.get("x-impact-preview") === "1";
+  const preview = isImpactPreview(request);
   try {
 
     const actor = await requireAction("purchases", "add");

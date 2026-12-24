@@ -154,11 +154,30 @@ describe("a sales save persists", () => {
     expect(res.status).toBe(201);
   });
 
-  it("takes the preview branch only when the preview header is present, and writes nothing", async () => {
-    const res = await call({ "x-impact-preview": "1" });
+  it("takes the preview branch only on the preview path, and writes nothing", async () => {
+    // The preview endpoint forwards to this same handler; it is the only caller
+    // whose URL ends in /preview.
+    const res = await POST(
+      new Request("http://localhost/api/sales/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-impact-preview": "1" },
+        body: JSON.stringify(body),
+      }),
+    );
 
     expect(res.status).toBe(200);
     expect(mocks.store.size).toBe(0);
     expect(mocks.db.salesOrder.create).toHaveBeenCalled();
+  });
+
+  it("a save that carries the preview header still persists", async () => {
+    // The header alone must not be able to turn a save into a rolled-back
+    // preview: that is how a success message ended up attached to an invoice
+    // that was never written.
+    const res = await call({ "x-impact-preview": "1" });
+
+    expect(res.status).toBe(201);
+    const saved = await res.json();
+    expect(mocks.store.get(saved.id)).toBeDefined();
   });
 });

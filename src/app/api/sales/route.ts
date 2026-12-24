@@ -336,10 +336,27 @@ function buildSalesImpact(
   };
 }
 
+/**
+ * Is this request the preview, or a save?
+ *
+ * A preview runs this same handler and rolls the write back. The switch used to
+ * be the header alone, which meant a save that somehow carried that header was
+ * answered with a rolled-back create — a success message for an invoice that
+ * does not exist. Both conditions are now required: the header, and a request
+ * that arrived on the preview path. A save posted to /api/sales can never be a
+ * preview, whatever headers it carries.
+ */
+function isImpactPreview(request: Request): boolean {
+  if (request.headers.get("x-impact-preview") !== "1") return false;
+  try {
+    return new URL(request.url).pathname.replace(/\/$/, "").endsWith("/preview");
+  } catch {
+    return false;
+  }
+}
+
 async function POST__raw(request: Request) {
-  // A preview runs this same handler and rolls the write back, so the window on
-  // screen shows the invoice the save would make.
-  const preview = request.headers.get("x-impact-preview") === "1";
+  const preview = isImpactPreview(request);
   /** Set once the request names a client id, so the catch can answer a race the same way. */
   let idempotentKey: { companyId: string; clientRequestId: string } | null = null;
   try {
