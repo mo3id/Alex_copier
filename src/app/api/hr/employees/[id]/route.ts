@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { employeeCrossCompanyResponse } from "@/lib/services/hr/company-scope";
+import { checkEgyptPhone } from "@/lib/phone";
+import { isValidEmail } from "@/lib/validators";
 import {
   readDeleteReason,
   requireDeleteReason,
@@ -62,6 +64,20 @@ async function PUT__raw(
 
     const { id } = await params;
     const body = await request.json();
+    // One phone rule for the whole app: an Egyptian mobile, stored locally.
+    const phoneCheck = checkEgyptPhone(body.phone);
+    if (!phoneCheck.ok) {
+      return NextResponse.json(
+        { error: phoneCheck.error, code: "INVALID_PHONE", fieldErrors: { phone: phoneCheck.error } },
+        { status: 400 },
+      );
+    }
+    if (typeof body.email === "string" && body.email.trim() && !isValidEmail(body.email)) {
+      return NextResponse.json(
+        { error: "البريد الإلكتروني غير صالح. اكتبه بالشكل name@example.com.", code: "INVALID_EMAIL", fieldErrors: { email: "بريد إلكتروني غير صالح" } },
+        { status: 400 },
+      );
+    }
 
     const existing = await prisma.employee.findUnique({ where: { id } });
     if (!existing) {
@@ -146,7 +162,7 @@ async function PUT__raw(
         fullNameAr: nullable(body.fullNameAr, existing.fullNameAr),
         hireDate,
         nationalId: nullable(body.nationalId, existing.nationalId),
-        phone: nullable(body.phone, existing.phone),
+        phone: body.phone === undefined ? existing.phone : phoneCheck.value || null,
         email: nullable(body.email, existing.email),
         employmentType: body.employmentType ?? existing.employmentType,
         status: body.status ?? existing.status,

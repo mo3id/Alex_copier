@@ -8,7 +8,7 @@ import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { companyScopeFilter, isGroupLevelRole, type CompanyScopedActor } from "@/lib/company-scope";
 import { ROLES, isGroupLevelAdminRole } from "@/lib/permissions";
 import { sealCredential } from "@/lib/credentials";
-import { isValidPhone, normalizePhone } from "@/lib/phone";
+import { checkEgyptPhone, PHONE_ERROR_AR } from "@/lib/phone";
 
 async function GET__raw(request?: Request) {
   try {
@@ -88,7 +88,8 @@ async function POST__raw(request: Request) {
       return NextResponse.json(unknownField, { status: 400 });
     }
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    const phone = normalizePhone(typeof body.phone === "string" ? body.phone : "");
+    const phoneCheck = checkEgyptPhone(body.phone);
+    const phone = phoneCheck.ok ? phoneCheck.value : "";
     const password = typeof body.password === "string" ? body.password : "";
     const role = body.role;
     const roleIdInput = typeof body.roleId === "string" && body.roleId.trim() ? body.roleId.trim() : null;
@@ -101,8 +102,8 @@ async function POST__raw(request: Request) {
         { status: 400 }
       );
     }
-    if (!isValidPhone(phone)) {
-      return NextResponse.json({ error: "صيغة رقم التليفون غير صحيحة", code: "INVALID_PHONE" }, { status: 400 });
+    if (!phoneCheck.ok) {
+      return NextResponse.json({ error: PHONE_ERROR_AR, code: "INVALID_PHONE", fieldErrors: { phone: PHONE_ERROR_AR } }, { status: 400 });
     }
     if (password.length < 6) {
       return NextResponse.json(

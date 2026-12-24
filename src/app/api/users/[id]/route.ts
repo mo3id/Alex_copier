@@ -8,7 +8,7 @@ import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { isGroupLevelRole } from "@/lib/company-scope";
 import { ROLES, isGroupLevelAdminRole } from "@/lib/permissions";
 import { isSealedCredential, sealCredential } from "@/lib/credentials";
-import { isValidPhone, normalizePhone } from "@/lib/phone";
+import { checkEgyptPhone, PHONE_ERROR_AR } from "@/lib/phone";
 
 async function DELETE__raw(
   _request: Request,
@@ -257,9 +257,10 @@ async function PUT__raw(
     }
 
     if ("phone" in body) {
-      const phone = normalizePhone(typeof body.phone === "string" ? body.phone : "");
-      if (!isValidPhone(phone)) {
-        return NextResponse.json({ error: "صيغة رقم التليفون غير صحيحة", code: "INVALID_PHONE" }, { status: 400 });
+      const phoneCheck = checkEgyptPhone(body.phone);
+      const phone = phoneCheck.ok ? phoneCheck.value : "";
+      if (!phoneCheck.ok) {
+        return NextResponse.json({ error: PHONE_ERROR_AR, code: "INVALID_PHONE", fieldErrors: { phone: PHONE_ERROR_AR } }, { status: 400 });
       }
       const existing = await prisma.user.findUnique({ where: { phone } });
       if (existing && existing.id !== id) {

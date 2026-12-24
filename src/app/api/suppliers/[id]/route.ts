@@ -6,6 +6,8 @@ import { requireAuth, requireAction, requirePageAccess } from "@/lib/auth-helper
 import { canViewCompanyReport } from "@/lib/company-scope";
 import { traceError } from "@/lib/prisma-errors";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
+import { checkEgyptPhone } from "@/lib/phone";
+import { isValidEmail } from "@/lib/validators";
 
 async function GET__raw(
   _request: Request,
@@ -133,6 +135,20 @@ async function PUT__raw(
     }
     const { id } = await params;
     const body = await request.json();
+    // One phone rule for the whole app: an Egyptian mobile, stored locally.
+    const phoneCheck = checkEgyptPhone(body.phone);
+    if (!phoneCheck.ok) {
+      return NextResponse.json(
+        { error: phoneCheck.error, code: "INVALID_PHONE", fieldErrors: { phone: phoneCheck.error } },
+        { status: 400 },
+      );
+    }
+    if (typeof body.email === "string" && body.email.trim() && !isValidEmail(body.email)) {
+      return NextResponse.json(
+        { error: "البريد الإلكتروني غير صالح. اكتبه بالشكل name@example.com.", code: "INVALID_EMAIL", fieldErrors: { email: "بريد إلكتروني غير صالح" } },
+        { status: 400 },
+      );
+    }
 
     const before = await prisma.supplier.findUnique({ where: { id }, select: { id: true, companyId: true } });
     if (!before) {
@@ -176,6 +192,8 @@ async function PUT__raw(
       }
       data.name = name;
     }
+    // The validated value, not the raw one: the field is stored the local way.
+    if (typeof body.phone === "string") body.phone = phoneCheck.value || null;
     for (const key of ["contactName", "phone", "email", "address", "taxNumber"] as const) {
       if (body[key] !== undefined) {
         data[key] = typeof body[key] === "string" && body[key].trim() !== "" ? body[key].trim() : null;

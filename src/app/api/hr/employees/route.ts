@@ -12,6 +12,8 @@ import {
   companyScopeFilter,
   reportCompanyIds,
 } from "@/lib/company-scope";
+import { checkEgyptPhone } from "@/lib/phone";
+import { isValidEmail } from "@/lib/validators";
 import {
   employeeCrossCompanyResponse,
   resolveEmployeeCompanyId,
@@ -85,6 +87,20 @@ async function POST__raw(request: Request) {
     }
 
     const body = await request.json();
+    // One phone rule for the whole app: an Egyptian mobile, stored locally.
+    const phoneCheck = checkEgyptPhone(body.phone);
+    if (!phoneCheck.ok) {
+      return NextResponse.json(
+        { error: phoneCheck.error, code: "INVALID_PHONE", fieldErrors: { phone: phoneCheck.error } },
+        { status: 400 },
+      );
+    }
+    if (typeof body.email === "string" && body.email.trim() && !isValidEmail(body.email)) {
+      return NextResponse.json(
+        { error: "البريد الإلكتروني غير صالح. اكتبه بالشكل name@example.com.", code: "INVALID_EMAIL", fieldErrors: { email: "بريد إلكتروني غير صالح" } },
+        { status: 400 },
+      );
+    }
     // A field this route does not read used to be dropped in silence: a caller
     // sending annualLeaveBalance got the 21-day default and believed it had set
     // 3. Refuse what is not read, and read the balances an employee can start
@@ -201,7 +217,7 @@ async function POST__raw(request: Request) {
         fullName,
         fullNameAr: fullNameAr || null,
         nationalId: nationalId || null,
-        phone: phone || null,
+        phone: phoneCheck.value || null,
         email: email || null,
         hireDate: new Date(hireDate),
         ...leaveBalances,

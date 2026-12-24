@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { ownEngineerId } from "@/lib/engineer-scope";
-import { isValidPhone, normalizePhone } from "@/lib/phone";
+import { checkEgyptPhone, normalizePhone, PHONE_ERROR_AR } from "@/lib/phone";
 import { REFERENCE_TAGS, invalidateReference } from "@/lib/reference-cache";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 
@@ -95,7 +95,7 @@ async function POST__raw(request: Request) {
       typeof data.accountPhone === "string" ? data.accountPhone.trim() : "";
     const accountPassword = typeof data.accountPassword === "string" ? data.accountPassword : "";
     const wantsAccount = Boolean(explicitAccountPhone || accountPassword);
-    const accountPhone = wantsAccount
+    let accountPhone = wantsAccount
       ? normalizePhone(explicitAccountPhone || (typeof data.phone === "string" ? data.phone : ""))
       : "";
 
@@ -138,9 +138,12 @@ async function POST__raw(request: Request) {
           { status: 400 },
         );
       }
-      if (!isValidPhone(accountPhone)) {
-        return NextResponse.json({ error: "صيغة رقم التليفون غير صحيحة", code: "INVALID_PHONE", field: "accountPhone" }, { status: 400 });
+      const accountPhoneCheck = checkEgyptPhone(accountPhone);
+      if (!accountPhoneCheck.ok) {
+        return NextResponse.json({ error: PHONE_ERROR_AR, code: "INVALID_PHONE", field: "accountPhone" }, { status: 400 });
       }
+      // Stored the local way, whatever form it arrived in.
+      accountPhone = accountPhoneCheck.value;
       if (accountPassword.length < 6) {
         return NextResponse.json(
           { error: "كلمة المرور يجب أن تكون 6 أحرف على الأقل", code: "PASSWORD_TOO_SHORT", field: "accountPassword" },

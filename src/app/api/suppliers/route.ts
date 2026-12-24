@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { companyScopeFilter, canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
+import { checkEgyptPhone } from "@/lib/phone";
+import { isValidEmail } from "@/lib/validators";
 
 async function GET__raw(request?: Request) {
   try {
@@ -163,6 +165,20 @@ async function POST__raw(request: Request) {
       return authFailure(authed);
     }
     const body = await request.json();
+    // One phone rule for the whole app: an Egyptian mobile, stored locally.
+    const phoneCheck = checkEgyptPhone(body.phone);
+    if (!phoneCheck.ok) {
+      return NextResponse.json(
+        { error: phoneCheck.error, code: "INVALID_PHONE", fieldErrors: { phone: phoneCheck.error } },
+        { status: 400 },
+      );
+    }
+    if (typeof body.email === "string" && body.email.trim() && !isValidEmail(body.email)) {
+      return NextResponse.json(
+        { error: "البريد الإلكتروني غير صالح. اكتبه بالشكل name@example.com.", code: "INVALID_EMAIL", fieldErrors: { email: "بريد إلكتروني غير صالح" } },
+        { status: 400 },
+      );
+    }
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const companyId = typeof body.companyId === "string" ? body.companyId.trim() : "";
 
@@ -186,7 +202,7 @@ async function POST__raw(request: Request) {
         name,
         companyId,
         contactName: typeof body.contactName === "string" ? body.contactName.trim() : null,
-        phone: typeof body.phone === "string" ? body.phone.trim() : null,
+        phone: phoneCheck.value || null,
         email: typeof body.email === "string" ? body.email.trim() : null,
         address: typeof body.address === "string" ? body.address.trim() : null,
         taxNumber: typeof body.taxNumber === "string" ? body.taxNumber.trim() : null,

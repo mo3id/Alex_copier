@@ -1,4 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { checkEgyptPhone } from "@/lib/phone";
+import { isValidEmail } from "@/lib/validators";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auditTransaction } from "@/lib/audit";
@@ -113,6 +115,28 @@ async function PUT__raw(
     const { actor, response } = await guardMutations("edit", id);
     if (!actor && response) return response;
     const body = await request.json();
+    // One phone rule for the whole app: an Egyptian mobile, stored locally.
+    // The field used to take anything — «abc» and «12» were saved as customers.
+    const phoneCheck = checkEgyptPhone(body.phone);
+    if (!phoneCheck.ok) {
+      return NextResponse.json(
+        { error: phoneCheck.error, code: "INVALID_PHONE", fieldErrors: { phone: phoneCheck.error } },
+        { status: 400 },
+      );
+    }
+    const whatsappCheck = checkEgyptPhone(body.whatsapp);
+    if (!whatsappCheck.ok) {
+      return NextResponse.json(
+        { error: whatsappCheck.error, code: "INVALID_PHONE", fieldErrors: { whatsapp: whatsappCheck.error } },
+        { status: 400 },
+      );
+    }
+    if (typeof body.email === "string" && body.email.trim() && !isValidEmail(body.email)) {
+      return NextResponse.json(
+        { error: "البريد الإلكتروني غير صالح. اكتبه بالشكل name@example.com.", code: "INVALID_EMAIL", fieldErrors: { email: "بريد إلكتروني غير صالح" } },
+        { status: 400 },
+      );
+    }
 
     // The rows the system owns — the cash-sale customer CASH-000 — keep their
     // name: invoices, statements and reports identify them by it.
@@ -139,7 +163,7 @@ async function PUT__raw(
 
     const updateData: Record<string, unknown> = {};
     if (name !== undefined) updateData.name = name.trim();
-    if (phone !== undefined) updateData.phone = phone;
+    if (phone !== undefined) updateData.phone = phoneCheck.value || null;
     if (email !== undefined) updateData.email = email;
     if (address !== undefined) updateData.address = address;
     if (customerType !== undefined) updateData.customerType = customerType;
@@ -147,7 +171,7 @@ async function PUT__raw(
     if (creditLimit !== undefined) updateData.creditLimit = Number(creditLimit);
     if (companyName !== undefined) updateData.companyName = companyName;
     if (contactPerson !== undefined) updateData.contactPerson = contactPerson;
-    if (whatsapp !== undefined) updateData.whatsapp = whatsapp;
+    if (whatsapp !== undefined) updateData.whatsapp = whatsappCheck.value || null;
     if (city !== undefined) updateData.city = city;
     if (governorate !== undefined) updateData.governorate = governorate;
     if (gpsLat !== undefined) updateData.gpsLat = gpsLat != null ? Number(gpsLat) : null;

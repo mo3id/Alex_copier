@@ -1,4 +1,6 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { checkEgyptPhone } from "@/lib/phone";
+import { isValidEmail } from "@/lib/validators";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
@@ -396,6 +398,28 @@ async function POST__raw(request: Request) {
       return authFailure(authed);
     }
     const body = await request.json();
+    // One phone rule for the whole app: an Egyptian mobile, stored locally.
+    // The field used to take anything — «abc» and «12» were saved as customers.
+    const phoneCheck = checkEgyptPhone(body.phone);
+    if (!phoneCheck.ok) {
+      return NextResponse.json(
+        { error: phoneCheck.error, code: "INVALID_PHONE", fieldErrors: { phone: phoneCheck.error } },
+        { status: 400 },
+      );
+    }
+    const whatsappCheck = checkEgyptPhone(body.whatsapp);
+    if (!whatsappCheck.ok) {
+      return NextResponse.json(
+        { error: whatsappCheck.error, code: "INVALID_PHONE", fieldErrors: { whatsapp: whatsappCheck.error } },
+        { status: 400 },
+      );
+    }
+    if (typeof body.email === "string" && body.email.trim() && !isValidEmail(body.email)) {
+      return NextResponse.json(
+        { error: "البريد الإلكتروني غير صالح. اكتبه بالشكل name@example.com.", code: "INVALID_EMAIL", fieldErrors: { email: "بريد إلكتروني غير صالح" } },
+        { status: 400 },
+      );
+    }
     const { companyId, name, phone, email, address, customerType, taxNumber, creditLimit, companyName, contactPerson, whatsapp, city, governorate, gpsLat, gpsLng, tradeRegister, paymentTerms, totalDebt, remainingDebt, notes, engineerId } = body;
 
     if (!name || typeof name !== "string" || name.trim() === "") {
@@ -453,7 +477,7 @@ async function POST__raw(request: Request) {
         name: name.trim(),
         companyId: resolvedCompanyId ?? undefined,
         statementToken: generateStatementToken(),
-        phone: phone ?? undefined,
+        phone: phoneCheck.value || undefined,
         email: email ?? undefined,
         address: address ?? undefined,
         customerType: customerType ?? undefined,
@@ -461,7 +485,7 @@ async function POST__raw(request: Request) {
         creditLimit: creditLimit != null ? Number(creditLimit) : undefined,
         companyName: companyName ?? undefined,
         contactPerson: contactPerson ?? undefined,
-        whatsapp: whatsapp ?? undefined,
+        whatsapp: whatsappCheck.value || undefined,
         city: city ?? undefined,
         governorate: governorate ?? undefined,
         gpsLat: gpsLat != null ? Number(gpsLat) : undefined,
