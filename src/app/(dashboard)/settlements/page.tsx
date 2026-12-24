@@ -13,6 +13,7 @@ import SearchInput, { matchesQuery } from "@/components/SearchInput";
 import FilterSelect from "@/components/FilterSelect";
 import CompanyTabs from "@/components/CompanyTabs";
 import FormModal from "@/components/FormModal";
+import GuardedDeleteDialog from "@/components/GuardedDeleteDialog";
 import SelectWithAdd from "@/components/SelectWithAdd";
 import SearchableSelect from "@/components/SearchableSelect";
 import { CheckCircle2, Plus, Save, Trash2, Wallet, Clock3, BadgeCheck, Undo2 } from "lucide-react";
@@ -119,6 +120,9 @@ export default function SettlementsPage() {
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
   const [unverifyBusy, setUnverifyBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Settlement | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -454,14 +458,39 @@ export default function SettlementsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!(await confirmAction({ message: t("common.deleteConfirm") }))) return;
-    const res = await fetch(`/api/settlements/${id}`, { method: "DELETE" });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
-    await refresh({ force: true });
-    notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
-    toastSuccess(t("common.deletedSuccessfully"));
+  // A settlement is money: the dialog names the record and says exactly what
+  // the delete undoes. A verified settlement has already moved the customer's
+  // balance and the treasury voucher, and deleting it reverses both; an initial
+  // one has posted nothing yet, so the dialog says that instead of promising a
+  // reversal that will not happen.
+  const handleDelete = (id: string) => {
+    const settlement = settlements.find((row) => row.id === id) ?? null;
+    setDeleteTarget(settlement);
+  };
+
+  const deleteSettlement = async (reason: string) => {
+    const target = deleteTarget;
+    if (!target) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/settlements/${target.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setDeleteError(apiErrorMessage(data, t));
+        return;
+      }
+      setDeleteTarget(null);
+      await refresh({ force: true });
+      notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
+      toastSuccess(t("common.deletedSuccessfully"));
+    } finally {
+      setDeleteBusy(false);
+    }
   };
 
   const filtered = settlements.filter(settlement =>
@@ -913,6 +942,38 @@ export default function SettlementsPage() {
           </div>
         )}
       </FormModal>
+
+      <GuardedDeleteDialog
+        open={Boolean(deleteTarget)}
+        title={t("common.delete")}
+        subject={
+          deleteTarget
+            ? `${deleteTarget.settlementNumber} · ${formatNumberAr(Number(deleteTarget.amount))} ج.م${
+                deleteTarget.customer?.name ? ` · ${deleteTarget.customer.name}` : ""
+              }`
+            : undefined
+        }
+        consequences={
+          deleteTarget?.status === "VERIFIED"
+            ? [
+                t("ui.theSettlementIsDeleted"),
+                t("ui.theTreasuryVoucherItCreatedIsReturned"),
+                t("ui.theCustomerBalanceItMovedIsReturned"),
+              ]
+            : [
+                t("ui.theSettlementIsDeleted"),
+                t("ui.nothingWasPostedYetSoNothingIsReversed"),
+              ]
+        }
+        busy={deleteBusy}
+        error={deleteError}
+        onCancel={() => {
+          if (deleteBusy) return;
+          setDeleteTarget(null);
+          setDeleteError(null);
+        }}
+        onConfirm={(reason) => void deleteSettlement(reason)}
+      />
 
       {mismatch && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={t("settlements.mismatchTitle")}>

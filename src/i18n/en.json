@@ -4524,7 +4524,11 @@
     "deletingVoucherNamed": "A {p1} of {p2} EGP in treasury \"{p3}\" will be deleted — its financial effect is reversed and the treasury and linked accounts go back as they were.",
     "aReceiptVoucher": "receipt voucher",
     "aPaymentVoucher": "payment voucher",
-    "aTransferBetweenTwoTreasuries": "transfer between two treasuries"
+    "aTransferBetweenTwoTreasuries": "transfer between two treasuries",
+    "ui.theSettlementIsDeleted": "The settlement is deleted permanently",
+    "ui.theTreasuryVoucherItCreatedIsReturned": "The treasury voucher it created is reversed",
+    "ui.theCustomerBalanceItMovedIsReturned": "The customer balance it moved is put back",
+    "ui.nothingWasPostedYetSoNothingIsReversed": "Nothing was posted yet, so nothing is reversed"
   },
   "guides": {
     "contentsNav": "Guides contents",

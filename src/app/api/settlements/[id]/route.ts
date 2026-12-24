@@ -314,7 +314,7 @@ async function PUT__raw(
 }
 
 async function DELETE__raw(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -324,6 +324,10 @@ async function DELETE__raw(
       return authFailure(authed);
     }
     const { id } = await params;
+    // The dialog asks why, and the reason is part of the record: an audit row
+    // that says a settlement was deleted but not why is half a record.
+    const body = (await request.json().catch(() => null)) as { reason?: unknown } | null;
+    const deleteReason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
     const existing = await prisma.settlement.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ error: "السجل المطلوب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
     // One action, one confirmation: deleting a verified settlement undoes its
@@ -372,6 +376,7 @@ async function DELETE__raw(
             customerId: existing.customerId,
             treasuryVoucher: linked ? linked.id : null,
             note: "حذف تسوية تم التحقق منها — رجّعنا حركة الخزينة والرصيد",
+            deleteReason: deleteReason || null,
           },
         });
         await tx.settlement.delete({ where: { id } });
@@ -392,6 +397,7 @@ async function DELETE__raw(
           direction: existing.direction,
           status: existing.status,
           customerId: existing.customerId,
+          deleteReason: deleteReason || null,
         },
       });
       await tx.settlement.delete({ where: { id } });

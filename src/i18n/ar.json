@@ -4524,7 +4524,11 @@
     "deletingVoucherNamed": "هيتحذف سند {p1} بمبلغ {p2} ج.م على خزنة «{p3}» — وأثره المالي هيتعكس، ورصيد الخزينة والحسابات المرتبطة هيرجع زي ما كان.",
     "aReceiptVoucher": "قبض",
     "aPaymentVoucher": "صرف",
-    "aTransferBetweenTwoTreasuries": "تحويل بين خزينتين"
+    "aTransferBetweenTwoTreasuries": "تحويل بين خزينتين",
+    "ui.theSettlementIsDeleted": "التسوية هتتحذف نهائيًا",
+    "ui.theTreasuryVoucherItCreatedIsReturned": "سند الخزينة اللي اتولد منها هيترجّع زي ما كان",
+    "ui.theCustomerBalanceItMovedIsReturned": "رصيد العميل اللي اتحرك هيترجّع زي ما كان",
+    "ui.nothingWasPostedYetSoNothingIsReversed": "التسوية دي لسه مابدّلتش أي رصيد ولا خزينة، فمفيش حاجة هتترجّع"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",
