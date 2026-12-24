@@ -233,6 +233,30 @@ async function PUT__raw(
         : existing.paymentTreasuryId;
     const warnings: string[] = [];
 
+    // Money already paid cannot be shrunk by editing the order: the treasury
+    // holds the cash and the order would claim less than it cost. The purchase
+    // list used to clamp the paid amount down to the new total silently, so the
+    // recorded payment changed without anyone being told. Same rule as sales.
+    // A credit order keeps its recorded payments: they are money in the
+    // supplier's hands. A cash order pays its whole total at the treasury and the
+    // edit reverses and re-posts that voucher with the new total, so its paid
+    // figure follows the total by design — the cash moves with it, nothing is
+    // lost. Only the credit case is refused.
+    const alreadyPaid = Number(existing.paidAmount) || 0;
+    const newTotal = total ?? (Number(existing.total) || 0);
+    const keepsRecordedPayments = (existing.paymentMethod ?? "CASH") !== "CASH";
+    if (keepsRecordedPayments && alreadyPaid > 0.01 && newTotal + 0.01 < alreadyPaid) {
+      return NextResponse.json(
+        {
+          error: `أمر الشراء مدفوع عليه ${alreadyPaid.toFixed(2)} ج.م، فمينفعش إجماليه يبقى ${newTotal.toFixed(2)} ج.م. اعكس أو عدّل الدفعة الأول، أو خلّي الإجمالي أكبر من أو يساوي المدفوع.`,
+          code: "TOTAL_BELOW_PAID",
+          paidAmount: Math.round(alreadyPaid * 100) / 100,
+          requestedTotal: newTotal,
+        },
+        { status: 409 },
+      );
+    }
+
     const paymentProvided = rawPaymentMethod !== undefined || rawPaidAmount !== undefined || total !== undefined;
     const payment = paymentProvided || !existing.paymentMethod
       ? normalizePurchasePayment({

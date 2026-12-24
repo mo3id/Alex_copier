@@ -283,6 +283,27 @@ describe("purchase invoice discount + shipping (test data only)", () => {
     expect(mocks.state.treasuries.get("t1").currentBalance).toBe(-5000);
   });
 
+  it("refuses an edit that would put the total below what was already paid", async () => {
+    await POST(req("http://x/api/purchases", "POST", { ...base, paymentMethod: "CREDIT", paidAmount: 5000 }));
+    mocks.db.purchaseOrder.findUnique.mockImplementation(async ({ where }: any) => {
+      const row = mocks.state.po.get(where.id);
+      return row ? { ...row, items: [{ productId: "p1", quantity: 55, unitPrice: 500 }] } : null;
+    });
+    // One line at 100 instead of 55 at 500: the order would cost 100 while
+    // 5,000 was already paid out of the treasury.
+    const res = await PUT(req("http://x/api/purchases/po1", "PUT", {
+      items: [{ productId: "p1", quantity: 1, unitPrice: 100 }],
+      discountType: "AMOUNT",
+      discountValue: 0,
+    }), params);
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.code).toBe("TOTAL_BELOW_PAID");
+    expect(body.paidAmount).toBe(5000);
+    // The order and the cash still agree: nothing was written.
+    expect(mocks.state.po.get("po1")).toMatchObject({ total: 27500, paidAmount: 5000 });
+  });
+
   it("rejects a discount larger than the invoice", async () => {
     const res = await POST(req("http://x/api/purchases", "POST", { ...base, discountType: "AMOUNT", discountValue: 30000 }));
     expect(res.status).toBe(400);
