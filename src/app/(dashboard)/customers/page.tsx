@@ -106,6 +106,8 @@ interface Customer {
   contracts?: { id: string; contractNumber: string; status: string; endDate: string; value: number }[];
   orders?: { id: string; total: number; status: string; orderDate: string }[];
   ledgers?: { balance: number; companyId?: string | null }[];
+  /** The companies the row belongs to, with their names, straight from the API. */
+  companyNames?: { id: string; name: string }[];
 }
 
 const emptyForm = {
@@ -308,10 +310,14 @@ export default function CustomersPage() {
   };
 
   // Companies a customer is registered in (across all companies), for display.
+  // The names come with the row: a reader whose account is tied to one company
+  // only loads that company, so looking the id up in the loaded list printed
+  // «company1» in his customers column.
   const customerCompanies = (customer: Customer): string[] => {
+    const fromRow = (customer.companyNames ?? []).map((company) => company.name);
     const ids = customer.companyIds ?? customerCompanyIds(customer);
-    const names = ids.map((id) => companyName(id)).filter(Boolean);
-    return [...new Set(names)].sort((a, b) => a.localeCompare(b, "ar"));
+    const names = fromRow.length > 0 ? fromRow : ids.map((id) => companyName(id));
+    return [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar"));
   };
 
   const selectCompanyTab = (tab: string) => {

@@ -220,7 +220,17 @@ async function GET__raw(request?: Request) {
           }
           return row;
         });
-        return NextResponse.json({ items: rows, total, page, pageSize });
+        const exportIds = rows.flatMap((row) => (row.companyIds as string[] | undefined) ?? []);
+        const labelIds = [...new Set(exportIds)];
+        const labels = labelIds.length
+          ? await prisma.company.findMany({ where: { id: { in: labelIds } }, select: { id: true, name: true, nameAr: true } })
+          : [];
+        const labelOf = new Map(labels.map((company) => [company.id, company.nameAr || company.name]));
+        const rowsWithNames = rows.map((row) => ({
+          ...row,
+          companyNames: ((row.companyIds as string[] | undefined) ?? []).map((id) => ({ id, name: labelOf.get(id) ?? id })),
+        }));
+        return NextResponse.json({ items: rowsWithNames, total, page, pageSize });
       }
       // The tabs count customers by the company on the row and by the company
       // their movements belong to. Counting only the movements put every
@@ -331,8 +341,28 @@ async function GET__raw(request?: Request) {
         return withCompanies;
       });
 
+      // The companies a row belongs to travel with their names. The screen used
+      // to look the id up in the companies list it had loaded, and a
+      // company-scoped reader only loads his own company — so his customers
+      // column printed «company1» instead of «شركة جملة آلات».
+      const labelIds = [...new Set(rows.flatMap((row) => (row as { companyIds?: string[] }).companyIds ?? []))];
+      const labels = labelIds.length
+        ? await prisma.company.findMany({
+            where: { id: { in: labelIds } },
+            select: { id: true, name: true, nameAr: true },
+          })
+        : [];
+      const labelOf = new Map(labels.map((company) => [company.id, company.nameAr || company.name]));
+      const rowsWithNames = rows.map((row) => ({
+        ...(row as Record<string, unknown>),
+        companyNames: ((row as { companyIds?: string[] }).companyIds ?? []).map((id) => ({
+          id,
+          name: labelOf.get(id) ?? id,
+        })),
+      }));
+
       return NextResponse.json({
-        items: rows,
+        items: rowsWithNames,
         total,
         page,
         pageSize,
