@@ -16,6 +16,97 @@ import { syncPurchasePayment } from "@/lib/purchase-payment";
 import { syncPurchaseJournal } from "@/lib/purchase-journal";
 import { TreasuryError } from "@/lib/treasury";
 import { companyScopeFilter, type CompanyScopedActor } from "@/lib/company-scope";
+import { previewInRollback } from "@/lib/preview";
+import { formatNumberAr } from "@/lib/format-number";
+import type { PrismaTx } from "@/lib/treasury";
+import type { ImpactPreview } from "@/components/ImpactPreviewDialog";
+
+/**
+ * The figures the preview window shows, read from the same transaction that ran
+ * the create: the box it pays from and the shelf each line lands on.
+ */
+type PurchaseImpactSnapshot = {
+  treasuryId: string | null;
+  treasuryName: string;
+  treasuryBalance: number;
+  stock: Map<string, { name: string; quantity: number }>;
+};
+
+async function snapshot(tx: PrismaTx, args: {
+  companyId: string;
+  paymentTreasuryId: string | null;
+  items: { productId: string; warehouseId?: string | null }[];
+}): Promise<PurchaseImpactSnapshot> {
+  const treasury = args.paymentTreasuryId
+    ? await tx.treasury.findUnique({ where: { id: args.paymentTreasuryId }, select: { id: true, name: true, currentBalance: true } })
+    : await tx.treasury.findFirst({ where: { companyId: args.companyId, isDefault: true }, select: { id: true, name: true, currentBalance: true } });
+  const stock = new Map<string, { name: string; quantity: number }>();
+  if (args.items.length > 0 && treasury) {
+    const products = await tx.product.findMany({
+      where: { id: { in: [...new Set(args.items.map((item) => item.productId))] } },
+      select: { id: true, name: true },
+    });
+    const rows = await tx.warehouseInventory.findMany({
+      where: { productId: { in: products.map((product) => product.id) } },
+      select: { productId: true, quantity: true },
+    });
+    const onHand = new Map<string, number>();
+    for (const row of rows) onHand.set(row.productId, (onHand.get(row.productId) ?? 0) + Number(row.quantity ?? 0));
+    for (const product of products) {
+      stock.set(product.id, { name: product.name, quantity: onHand.get(product.id) ?? 0 });
+    }
+  }
+  return {
+    treasuryId: treasury?.id ?? null,
+    treasuryName: treasury?.name ?? "",
+    treasuryBalance: Number(treasury?.currentBalance ?? 0),
+    stock,
+  };
+}
+
+function buildImpact(result: {
+  order: { orderNumber?: string | null; total?: number | null; paidAmount?: number | null; id?: string; supplier?: { name?: string } | null } | null;
+  before: PurchaseImpactSnapshot;
+  after: PurchaseImpactSnapshot;
+}): ImpactPreview {
+  const round = (value: number) => Math.round(Number(value ?? 0) * 100) / 100;
+  const order = result.order ?? {};
+  const total = round(Number(order.total ?? 0));
+  const paid = round(Number(order.paidAmount ?? 0));
+  const effects: ImpactPreview["effects"] = [];
+  if (result.before.treasuryId) {
+    effects.push({
+      label: `خزنة ${result.before.treasuryName}`,
+      before: round(result.before.treasuryBalance),
+      after: round(result.after.treasuryBalance),
+    });
+  }
+  for (const [productId, beforeRow] of result.before.stock) {
+    const afterRow = result.after.stock.get(productId) ?? beforeRow;
+    effects.push({
+      label: `مخزون ${beforeRow.name}`,
+      before: round(beforeRow.quantity),
+      after: round(afterRow.quantity),
+    });
+  }
+  const warnings: string[] = [];
+  if (result.after.treasuryBalance < 0) {
+    warnings.push(`رصيد الخزينة بعد الدفع ${formatNumberAr(round(result.after.treasuryBalance))} ج.م — هيبقى سالب.`);
+  }
+  return {
+    kind: "أمر شراء",
+    reference: order.orderNumber ?? null,
+    party: order.supplier?.name ? { label: "المورد", name: order.supplier.name } : null,
+    amounts: [
+      { label: "الإجمالي", value: total, emphasis: true },
+      { label: "المدفوع", value: paid },
+      { label: "المتبقي", value: round(total - paid) },
+    ],
+    effects,
+    journal: null,
+    warnings,
+  };
+}
 
 async function GET__raw(request?: Request) {
   try {
@@ -82,6 +173,9 @@ function normalizePurchasePayment(input: {
 }
 
 async function POST__raw(request: Request) {
+  // A preview runs this same handler and rolls the write back, so the window on
+  // screen shows the order the save would make.
+  const preview = request.headers.get("x-impact-preview") === "1";
   try {
 
     const actor = await requireAction("purchases", "add");
@@ -258,7 +352,7 @@ async function POST__raw(request: Request) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         claimAudit("PurchaseOrder");
-        purchaseOrder = await auditTransaction(async (tx) => {
+        const runCreate = async (tx: PrismaTx) => {
           // PO-YYYY-NNNNNN per company and year: each company keeps its own
           // books, so each company counts from its own highest number and a
           // number is unique inside the company rather than across the group.
@@ -415,7 +509,24 @@ async function POST__raw(request: Request) {
       await recordAudit(tx, { entity: "PurchaseOrder", entityId: created.id, action: "CREATE", after: full });
 
       return full;
-    }, { maxWait: 10000, timeout: 60000 });
+    };
+
+        if (preview) {
+          const snapshotArgs = {
+            companyId: data.companyId,
+            paymentTreasuryId: payment.paidAmount > 0 ? paymentTreasuryId : null,
+            items: (normalizedItems ?? []).map((item) => ({ productId: item.productId, warehouseId: item.warehouseId ?? null })),
+          };
+          const impact = await previewInRollback(async (tx) => {
+            const before = await snapshot(tx, snapshotArgs);
+            const order = await runCreate(tx);
+            const after = await snapshot(tx, snapshotArgs);
+            return { order, before, after };
+          });
+          return NextResponse.json(buildImpact(impact));
+        }
+
+        purchaseOrder = await auditTransaction(runCreate, { maxWait: 10000, timeout: 60000 });
         break;
       } catch (err) {
         const pErr = err as { code?: string; meta?: { target?: string | string[] } } | null;

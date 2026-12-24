@@ -1,5 +1,6 @@
 "use client";
 
+import ImpactPreviewDialog, { type ImpactPreview } from "@/components/ImpactPreviewDialog";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { appendRow, nextRowId, removeRowAt } from "@/lib/sales-item-rows";
 import { SectionIcon } from "@/components/design/PageSurface";
@@ -165,6 +166,13 @@ export default function PurchasesPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  // The window that says what this order will change, before it is saved.
+  const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
+  const [impactError, setImpactError] = useState<string | null>(null);
+  const [impactLoading, setImpactLoading] = useState(false);
+  const [impactBusy, setImpactBusy] = useState(false);
+  const pendingPurchasePayload = useRef<Record<string, unknown> | null>(null);
+  const confirmedPurchasePayload = useRef<Record<string, unknown> | null>(null);
   const submitIdempotencyRef = useRef<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
@@ -478,8 +486,8 @@ export default function PurchasesPage() {
       });
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!form.companyId) { toastError(t("purchases.selectCompany")); return; }
     if (!form.supplierId) { toastError(t("purchases.selectSupplier")); return; }
     // Ignore rows the user left completely empty, but refuse to silently drop a
@@ -526,7 +534,34 @@ export default function PurchasesPage() {
             ? new Date().toISOString()
             : new Date(`${form.orderDate}T12:00:00.000Z`).toISOString();
       if (!editingId && !submitIdempotencyRef.current) submitIdempotencyRef.current = globalThis.crypto.randomUUID();
-      const payload = { ...form, invoiceNumber: form.invoiceNumber.trim() || undefined, orderDate: orderDateIso, paidAmount: paidAmountPayload, items, discountType: invoicePricing.discountType, discountValue: invoicePricing.discountValue, shippingCost: invoicePricing.shippingCost, shippingTreasuryId: form.shippingTreasuryId || null, paymentTreasuryId: form.paymentTreasuryId || null, ...(editingId ? {} : { clientRequestId: submitIdempotencyRef.current }) };
+      const payload = confirmedPurchasePayload.current ?? { ...form, invoiceNumber: form.invoiceNumber.trim() || undefined, orderDate: orderDateIso, paidAmount: paidAmountPayload, items, discountType: invoicePricing.discountType, discountValue: invoicePricing.discountValue, shippingCost: invoicePricing.shippingCost, shippingTreasuryId: form.shippingTreasuryId || null, paymentTreasuryId: form.paymentTreasuryId || null, ...(editingId ? {} : { clientRequestId: submitIdempotencyRef.current }) };
+      // A new order is shown with its effect — the box it pays from and the
+      // shelf each line lands on — before it is saved. An edit keeps its path.
+      if (!editingId && !confirmedPurchasePayload.current) {
+        setSaving(false);
+        pendingPurchasePayload.current = payload;
+        setImpactPreview(null);
+        setImpactError(null);
+        setImpactLoading(true);
+        try {
+          const res = await fetch("/api/purchases/preview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const previewData = await res.json().catch(() => null);
+          if (!res.ok) {
+            setImpactError(apiErrorMessage(previewData as { code?: string; error?: string }, t));
+            return;
+          }
+          setImpactPreview(previewData as ImpactPreview);
+        } catch {
+          setImpactError(t("common.connectionError"));
+        } finally {
+          setImpactLoading(false);
+        }
+        return;
+      }
       const url = editingId ? `/api/purchases/${editingId}` : "/api/purchases";
       const method = editingId ? "PUT" : "POST";
       // A cash payment or shipping cost that outruns its treasury comes back as
@@ -566,10 +601,16 @@ export default function PurchasesPage() {
       const savedWarnings = (data as { warnings?: unknown } | null)?.warnings;
       if (Array.isArray(savedWarnings)) savedWarnings.forEach((w) => { if (typeof w === "string") toastInfo(w); });
       saved = true;
+      confirmedPurchasePayload.current = null;
+      pendingPurchasePayload.current = null;
+      setImpactPreview(null);
+      setImpactError(null);
     } catch {
       // apiFetch published the network error; keep the form open for a retry.
     } finally {
       setSaving(false);
+      setImpactBusy(false);
+      confirmedPurchasePayload.current = null;
     }
     if (!saved) return;
     submitIdempotencyRef.current = null;
@@ -2025,6 +2066,29 @@ export default function PurchasesPage() {
             }
           }
           toastSuccess(t("ui.theProductWasAddedAnd"));
+        }}
+      />
+
+      <ImpactPreviewDialog
+        open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}
+        preview={impactPreview}
+        loading={impactLoading}
+        busy={impactBusy}
+        error={impactError}
+        onCancel={() => {
+          if (impactBusy) return;
+          pendingPurchasePayload.current = null;
+          setImpactPreview(null);
+          setImpactError(null);
+        }}
+        onConfirm={() => {
+          const payload = pendingPurchasePayload.current;
+          if (!payload) return;
+          confirmedPurchasePayload.current = payload;
+          setImpactBusy(true);
+          setImpactPreview(null);
+          setImpactError(null);
+          void handleCreate();
         }}
       />
     </div>
