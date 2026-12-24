@@ -975,6 +975,9 @@ export default function TreasuryPage() {
     }
   };
 
+  // A refused delete stays on the page: reason, treasury name and count.
+  const [deleteBlocked, setDeleteBlocked] = useState<{ name: string; message: string } | null>(null);
+
   const handleDeleteTreasury = async (tr: TreasuryItem) => {
     // The screen used to refuse here, from a count that included cancelled and
     // deleted vouchers — so an empty treasury could never be removed, no request
@@ -988,6 +991,7 @@ export default function TreasuryPage() {
       confirmLabel: t("ui.delete"),
     });
     if (!confirmed) return;
+    setDeleteBlocked(null);
 
     try {
       const res = await fetch(`/api/treasury/${tr.id}?force=true`, {
@@ -995,9 +999,16 @@ export default function TreasuryPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        // The refusal stays on the page, with the treasury's own name and the
+        // server's count, instead of a toast that disappears before it is read.
+        setDeleteBlocked({
+          name: tr.name,
+          message: String(data.error || t("ui.couldNotDeleteTheTreasury")),
+        });
         toastError(data.error || t("ui.couldNotDeleteTheTreasury"));
         return;
       }
+      setDeleteBlocked(null);
       if (selectedTreasuryId === tr.id) {
         setSelectedTreasuryId("");
       }
@@ -1370,6 +1381,20 @@ export default function TreasuryPage() {
 
   return (
     <div className="space-y-6">
+      {deleteBlocked && (
+        <div className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">
+          <p className="font-semibold">الخزينة «{deleteBlocked.name}» مش هتتحذف دلوقتي</p>
+          <p className="mt-1 whitespace-pre-line">{deleteBlocked.message}</p>
+          <button
+            type="button"
+            onClick={() => setDeleteBlocked(null)}
+            className="mt-2 rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+          >
+            {t("ui.got")}
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <div className={`no-print flex flex-col gap-3 rounded-2xl border p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between ${SECTION_THEME.cash.border} ${SECTION_THEME.cash.surface}`}>
         <div className="flex items-center gap-3">

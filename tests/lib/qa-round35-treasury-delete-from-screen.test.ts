@@ -25,4 +25,13 @@ describe("deleting a treasury from the screen", () => {
     // The refusal text is the server's, not a sentence the screen invents.
     expect(handler).toContain("data.error");
   });
+
+  it("keeps a refusal on the page with the treasury's own name", () => {
+    // A toast that disappears is how the refusal went unread; the reason, the
+    // name and the count stay on the screen now.
+    const handler = source.slice(source.indexOf("const handleDeleteTreasury"));
+    expect(handler).toContain("setDeleteBlocked({");
+    expect(handler).toContain("name: tr.name");
+    expect(source).toContain("deleteBlocked.message");
+  });
 });
