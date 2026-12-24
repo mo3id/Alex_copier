@@ -136,5 +136,7 @@ export async function productUsage(id: string): Promise<RecordUsage> {
 export function archivedBecauseUsedMessage(kind: "المورد" | "العميل" | "المنتج", usage: RecordUsage): string {
   const parts = usage.details.map((detail) => `${detail.label}: ${detail.count}`).join("، ");
   const because = parts ? `لأنه مرتبط بسجلات سارية (${parts})` : "لأنه مرتبط بسجلات سارية";
-  return `تم أرشفة ${kind} بدل حذفه ${because}. لن يظهر في القوائم، وبياناته التاريخية باقية.`;
+  // «أرشفة» is a word accountants read as "gone": the sentence says what the
+  // screen will show, which is that the record is still there.
+  return `هيتأرشف ${kind} ويتفضل في السجل ${because}. مش هيظهر في القوائم، لكن بياناته التاريخية باقية ومش هتتمسح.`;
 }

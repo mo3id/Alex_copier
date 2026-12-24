@@ -24,6 +24,8 @@ const {
     expense: { count: vi.fn() },
     settlement: { count: vi.fn() },
     employee: { findFirst: vi.fn() },
+    // A delete leaves a row in the approvals log.
+    auditLog: { create: vi.fn(async () => ({ id: "log1" })) },
     $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(prisma)),
   };
   return {

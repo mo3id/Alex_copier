@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
       create: vi.fn(),
       update: vi.fn(),
     },
+    // A delete now leaves a row in the approvals log, so the fake needs the table.
+    auditLog: { create: vi.fn(async () => ({ id: "log1" })) },
     $transaction: vi.fn(),
   },
   requireAuth: vi.fn(),

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { rejectUnknownFields } from "@/lib/reject-unknown-fields";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireSuperAdmin } from "@/lib/auth-helpers";
 import { isGroupLevelRole } from "@/lib/company-scope";
@@ -138,6 +139,18 @@ async function DELETE__raw(
       await tx.session.deleteMany({ where: { userId: id } });
       await tx.notification.deleteMany({
         where: { OR: [{ userId: id }, { senderId: id }] },
+      });
+      await recordAudit(tx, {
+        entity: "User",
+        entityId: id,
+        action: "DELETE",
+        before: {
+          name: target.name,
+          phone: target.phone,
+          role: target.role,
+          companyId: target.companyId,
+          isActive: target.isActive,
+        },
       });
       await tx.user.delete({ where: { id } });
     });

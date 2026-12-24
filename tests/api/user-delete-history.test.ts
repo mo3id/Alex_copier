@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => {
         session: { deleteMany: vi.fn() },
         notification: { deleteMany: vi.fn() },
         user: { delete: vi.fn() },
+        // The delete leaves a row in the approvals log; the fake needs the table.
+        auditLog: { create: vi.fn().mockResolvedValue({ id: "log1" }) },
         serviceRequest: { updateMany: vi.fn() },
         settlement: { updateMany: vi.fn() },
         warranty: { updateMany: vi.fn() },

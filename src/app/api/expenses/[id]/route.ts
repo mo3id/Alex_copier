@@ -1,6 +1,7 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requireAction } from "@/lib/auth-helpers";
 import { traceError } from "@/lib/prisma-errors";
@@ -290,6 +291,11 @@ async function DELETE__raw(
       select: {
         id: true,
         companyId: true,
+        description: true,
+        category: true,
+        amount: true,
+        date: true,
+        treasuryId: true,
         treasuryTransaction: {
           select: { id: true, status: true, isDeleted: true, reversedTransactionId: true },
         },
@@ -300,8 +306,26 @@ async function DELETE__raw(
       return NextResponse.json({ error: "لا تملك صلاحية تنفيذ هذه العملية. راجع الأدوار والصلاحيات أو تواصل مع المدير العام.", code: "FORBIDDEN" }, { status: 403 });
     }
 
+    claimAudit("Expense");
     await auditTransaction(async (tx) => {
       const voucher = existing.treasuryTransaction;
+      // Logged first: the branches below return early, and a delete that leaves
+      // no trace in the approvals log is a delete nobody can account for.
+      await recordAudit(tx, {
+        entity: "Expense",
+        entityId: id,
+        action: "DELETE",
+        before: {
+          description: existing.description,
+          category: existing.category,
+          amount: existing.amount,
+          date: existing.date,
+          treasuryId: existing.treasuryId,
+          voucher: voucher
+            ? { id: voucher.id, reversed: Boolean(voucher.reversedTransactionId), softDeleted: voucher.isDeleted }
+            : null,
+        },
+      });
       if (voucher && !voucher.isDeleted && !voucher.reversedTransactionId) {
         if (voucher.status === "POSTED") {
           // Reversing the voucher also removes the expense it belonged to, so

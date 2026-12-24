@@ -3,6 +3,7 @@ import { closeOutJournalEntries } from "@/lib/journal-reversal";
 import { readOverdraftConfirmation } from "@/lib/treasury-funds";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { claimAudit, recordAudit } from "@/lib/audit";
 import { auditTransaction } from "@/lib/audit";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
 import { notifySettlementVerified } from "@/lib/notifications";
@@ -359,13 +360,42 @@ async function DELETE__raw(
         // already posts the reversal for the settlement's entry, and closing it
         // out twice cancelled the original twice — the ledger lost the receipt
         // by its own amount. One document, one reversal.
+        await recordAudit(tx, {
+          entity: "Settlement",
+          entityId: id,
+          action: "DELETE",
+          before: {
+            settlementNumber: existing.settlementNumber,
+            amount: existing.amount,
+            direction: existing.direction,
+            status: existing.status,
+            customerId: existing.customerId,
+            treasuryVoucher: linked ? linked.id : null,
+            note: "حذف تسوية تم التحقق منها — رجّعنا حركة الخزينة والرصيد",
+          },
+        });
         await tx.settlement.delete({ where: { id } });
       }, { timeout: 30_000, maxWait: 15_000 });
       return NextResponse.json({
         message: "تم حذف التسوية ورجّعنا حركة الخزينة زي ما كانت.",
       });
     }
-    await prisma.settlement.delete({ where: { id } });
+    claimAudit("Settlement");
+    await prisma.$transaction(async (tx) => {
+      await recordAudit(tx, {
+        entity: "Settlement",
+        entityId: id,
+        action: "DELETE",
+        before: {
+          settlementNumber: existing.settlementNumber,
+          amount: existing.amount,
+          direction: existing.direction,
+          status: existing.status,
+          customerId: existing.customerId,
+        },
+      });
+      await tx.settlement.delete({ where: { id } });
+    });
     return NextResponse.json({ message: "تم الحذف" });
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2025") {

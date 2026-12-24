@@ -1021,8 +1021,13 @@ export default function TreasuryPage() {
 
   // A refused delete stays on the page: reason, treasury name and count.
   const [deleteBlocked, setDeleteBlocked] = useState<{ name: string; message: string } | null>(null);
+  const deletingTreasuryRef = useRef(false);
 
   const handleDeleteTreasury = async (treasuryId: string) => {
+    // One delete, one request. The row button and the confirm dialog could both
+    // fire, and the server saw two or three identical DELETEs for one click.
+    if (deletingTreasuryRef.current) return;
+    deletingTreasuryRef.current = true;
     // The row is looked up by the id the button was rendered with, and every
     // later step — the name in the question, the url, the banner — reads from
     // that same row. A delete that names one treasury and sends another's id is
@@ -1046,9 +1051,10 @@ export default function TreasuryPage() {
       if (!res.ok) {
         // The refusal stays on the page, with the treasury's own name and the
         // server's count, instead of a toast that disappears before it is read.
+        const refusal = String(data.error || t("ui.couldNotDeleteTheTreasury"));
         setDeleteBlocked({
           name: tr.name,
-          message: String(data.error || t("ui.couldNotDeleteTheTreasury")),
+          message: typeof data.code === "string" && data.code ? `${refusal}\nكود الرفض: ${data.code}` : refusal,
         });
         toastError(data.error || t("ui.couldNotDeleteTheTreasury"));
         return;
@@ -1062,6 +1068,8 @@ export default function TreasuryPage() {
       toastSuccess(t("ui.theTreasuryWasDeleted"));
     } catch {
       toastError(t("ui.anErrorOccurredWhileContacting"));
+    } finally {
+      deletingTreasuryRef.current = false;
     }
   };
 
