@@ -184,7 +184,7 @@ async function POST__raw(request: Request) {
       );
     }
 
-    const existing = await prisma.user.findUnique({ where: { phone } });
+    const existing = await prisma.user.findUnique({ where: { phone }, select: { id: true } });
     if (existing) {
       return NextResponse.json({ error: "رقم التليفون مستخدم بالفعل", code: "DUPLICATE_PHONE" }, { status: 409 });
     }

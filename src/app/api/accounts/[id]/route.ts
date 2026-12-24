@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { withApiErrors, authFailure } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess, requireAction } from "@/lib/auth-helpers";
+import { canViewCompanyReport, type CompanyScopedActor } from "@/lib/company-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +15,14 @@ async function PATCH__raw(request: Request, { params }: { params: Promise<{ id: 
   }
 
   const { id } = await params;
-  const existing = await prisma.account.findUnique({ where: { id }, select: { id: true, name: true } });
+  const existing = await prisma.account.findUnique({ where: { id }, select: { id: true, name: true, companyId: true } });
   if (!existing) {
     return NextResponse.json({ error: "الحساب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+  }
+  // A chart of accounts belongs to one company: a reader tied to another one
+  // does not rename or retire it by sending its id.
+  if (!canViewCompanyReport(actor as CompanyScopedActor, existing.companyId)) {
+    return NextResponse.json({ error: "الحساب مش تابع لشركتك", code: "CROSS_COMPANY" }, { status: 403 });
   }
 
   const body = await request.json().catch(() => ({}));
@@ -54,6 +60,9 @@ async function DELETE__raw(request: Request, { params }: { params: Promise<{ id:
   });
   if (!existing) {
     return NextResponse.json({ error: "الحساب غير موجود. ربما تم حذفه أو تغير رقمه.", code: "NOT_FOUND" }, { status: 404 });
+  }
+  if (!canViewCompanyReport(actor as CompanyScopedActor, existing.companyId)) {
+    return NextResponse.json({ error: "الحساب مش تابع لشركتك", code: "CROSS_COMPANY" }, { status: 403 });
   }
 
   // A delete here used to be impossible from the screen. It stays impossible

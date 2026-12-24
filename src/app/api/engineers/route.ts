@@ -109,7 +109,7 @@ async function POST__raw(request: Request) {
     let userId: string | null = null;
     let createAccount = false;
     if (linkUserId) {
-      const linkedUser = await prisma.user.findUnique({ where: { id: linkUserId } });
+      const linkedUser = await prisma.user.findUnique({ where: { id: linkUserId }, select: { id: true, role: true } });
       if (!linkedUser) return NextResponse.json({ error: "المستخدم غير موجود", code: "USER_NOT_FOUND" }, { status: 400 });
       if (linkedUser.role !== "ENGINEER") {
         return NextResponse.json({ error: "الحساب المرتبط يجب أن يكون بدور مهندس", code: "LINKED_USER_MUST_BE_ENGINEER" }, { status: 400 });
@@ -150,7 +150,7 @@ async function POST__raw(request: Request) {
           { status: 400 },
         );
       }
-      const phoneTaken = await prisma.user.findUnique({ where: { phone: accountPhone } });
+      const phoneTaken = await prisma.user.findUnique({ where: { phone: accountPhone }, select: { id: true } });
       if (phoneTaken) {
         return NextResponse.json({ error: "رقم التليفون مستخدم بالفعل", code: "DUPLICATE_PHONE", field: "accountPhone" }, { status: 409 });
       }

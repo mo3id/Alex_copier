@@ -95,7 +95,7 @@ async function PUT__raw(
     let userId: string | null | undefined;
     if ("userId" in body) {
       if (typeof body.userId === "string" && body.userId !== "") {
-        const linkedUser = await prisma.user.findUnique({ where: { id: body.userId } });
+        const linkedUser = await prisma.user.findUnique({ where: { id: body.userId }, select: { id: true, role: true } });
         if (!linkedUser) return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 400 });
         if (linkedUser.role !== "ENGINEER") {
           return NextResponse.json({ error: "الحساب المرتبط يجب أن يكون بدور مهندس" }, { status: 400 });

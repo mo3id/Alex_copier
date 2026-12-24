@@ -180,7 +180,21 @@ async function PUT__raw(
       return NextResponse.json(unknownField, { status: 400 });
     }
 
-    const target = await prisma.user.findUnique({ where: { id } });
+    // The columns this route works with, named: a full user row carries the
+    // password hash, the sealed password and the session version, and nothing
+    // here needs them.
+    const target = await prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        companyId: true,
+        isActive: true,
+        displayPassword: true,
+        engineer: { select: { id: true } },
+      },
+    });
     if (!target) {
       return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
     }
@@ -262,7 +276,7 @@ async function PUT__raw(
       if (!phoneCheck.ok) {
         return NextResponse.json({ error: PHONE_ERROR_AR, code: "INVALID_PHONE", fieldErrors: { phone: PHONE_ERROR_AR } }, { status: 400 });
       }
-      const existing = await prisma.user.findUnique({ where: { phone } });
+      const existing = await prisma.user.findUnique({ where: { phone }, select: { id: true } });
       if (existing && existing.id !== id) {
         return NextResponse.json({ error: "رقم التليفون مستخدم بالفعل", code: "DUPLICATE_PHONE" }, { status: 409 });
       }
