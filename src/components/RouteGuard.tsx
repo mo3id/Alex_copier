@@ -22,6 +22,9 @@ export default function RouteGuard({ children }: { children: ReactNode }) {
 
   if (required === "ADMIN") {
     const role = (session?.user as { role?: string } | undefined)?.role;
+    // The session is read before the page is shown: an admin screen used to
+    // render its contents for a frame while nobody knew who was asking.
+    if (!sessionUser.ready) return <RequirePermission pages={[]}>{children}</RequirePermission>;
     if (session && !isRolesAdminRole(role)) {
       return <RequirePermission pages={[]}>{children}</RequirePermission>;
     }

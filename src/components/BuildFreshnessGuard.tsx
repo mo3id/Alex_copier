@@ -80,7 +80,16 @@ export default function BuildFreshnessGuard({ build }: { build: string }) {
     const check = async () => {
       if (stopped || document.visibilityState === "hidden") return;
       try {
-        const res = await fetch("/api/version", { cache: "no-store" });
+        // Bounded like every other shell request: a version check that hangs must
+        // not sit in the tab for ever.
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        let res: Response;
+        try {
+          res = await fetch("/api/version", { cache: "no-store", signal: controller.signal });
+        } finally {
+          clearTimeout(timer);
+        }
         if (!res.ok) return;
         const data = (await res.json()) as { build?: string };
         if (data.build && data.build !== build) reloadOnce("new build deployed");

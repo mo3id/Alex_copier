@@ -81,7 +81,9 @@ export default function RequirePermission({
         </div>
       );
     }
-    return <PrinterLoader fullScreen label="" />;
+    // No label prop: an empty string stopped the loader's own default text, so
+    // the splash had no word on it at all.
+    return <PrinterLoader fullScreen />;
   }
 
   if (!allowed) {
