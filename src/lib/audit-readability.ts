@@ -154,6 +154,16 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   reason: { ar: "السبب", en: "Reason" },
   isActive: { ar: "نشط", en: "Active" },
   role: { ar: "الدور", en: "Role" },
+  fullName: { ar: "الاسم الكامل", en: "Full name" },
+  fullNameAr: { ar: "الاسم بالعربي", en: "Arabic name" },
+  jobTitle: { ar: "المسمى الوظيفي", en: "Job title" },
+  unitCost: { ar: "تكلفة الوحدة", en: "Unit cost" },
+  paymentDate: { ar: "تاريخ الدفع", en: "Payment date" },
+  closedAt: { ar: "تاريخ الإغلاق", en: "Closed at" },
+  closedBy: { ar: "أغلقه", en: "Closed by" },
+  handoverTo: { ar: "تسليم إلى", en: "Handed over to" },
+  varianceType: { ar: "نوع الفرق", en: "Variance type" },
+  refusalReason: { ar: "سبب الرفض", en: "Refusal reason" },
   roleId: { ar: "الدور", en: "Role" },
   displayPassword: { ar: "كلمة المرور", en: "Password" },
   passwordHash: { ar: "كلمة المرور", en: "Password" },
@@ -170,6 +180,43 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   departmentId: { ar: "القسم", en: "Department" },
   jobTitleId: { ar: "المسمى الوظيفي", en: "Job title" },
   baseSalary: { ar: "الراتب الأساسي", en: "Base salary" },
+  // The rest of the names the live log carries.
+  Items: { ar: "البنود", en: "Items" },
+  Period: { ar: "الفترة", en: "Period" },
+  Shift: { ar: "الوردية", en: "Shift" },
+  absentDays: { ar: "أيام الغياب", en: "Absent days" },
+  basicSalary: { ar: "الراتب الأساسي", en: "Basic salary" },
+  category: { ar: "التصنيف", en: "Category" },
+  commissionRate: { ar: "نسبة العمولة", en: "Commission rate" },
+  condition: { ar: "الحالة", en: "Condition" },
+  currentOwner: { ar: "المالك الحالي", en: "Current owner" },
+  deliveryBlack: { ar: "تسليم أسود", en: "Black delivery" },
+  deliveryColor: { ar: "تسليم ملوّن", en: "Colour delivery" },
+  details: { ar: "التفاصيل", en: "Details" },
+  failuresInWindow: { ar: "أعطال في الفترة", en: "Failures in the window" },
+  financialValue: { ar: "القيمة المالية", en: "Financial value" },
+  grossSalary: { ar: "الراتب الإجمالي", en: "Gross salary" },
+  history: { ar: "السجل", en: "History" },
+  installments: { ar: "الأقساط", en: "Installments" },
+  isColor: { ar: "ماكينة ملوّن", en: "Colour machine" },
+  isPrinter: { ar: "ماكينة طباعة", en: "Printer" },
+  kind: { ar: "النوع", en: "Kind" },
+  location: { ar: "الموقع", en: "Location" },
+  manufacturer: { ar: "الشركة المصنّعة", en: "Manufacturer" },
+  meterReadings: { ar: "قراءات العداد", en: "Meter readings" },
+  model: { ar: "الموديل", en: "Model" },
+  month: { ar: "الشهر", en: "Month" },
+  overtimeHours: { ar: "ساعات الإضافي", en: "Overtime hours" },
+  paperSize: { ar: "مقاس الورق", en: "Paper size" },
+  path: { ar: "المسار", en: "Path" },
+  priority: { ar: "الأولوية", en: "Priority" },
+  scopeKey: { ar: "نطاق البيانات", en: "Scope" },
+  stockRows: { ar: "صفوف المخزون", en: "Stock rows" },
+  tradeInItems: { ar: "أصناف الاستبدال", en: "Trade-in items" },
+  tradeInValue: { ar: "قيمة الاستبدال", en: "Trade-in value" },
+  transportAllowance: { ar: "بدل المواصلات", en: "Transport allowance" },
+  treasuries: { ar: "الخزائن", en: "Treasuries" },
+  workedDays: { ar: "أيام العمل", en: "Worked days" },
   // The rest of the columns the log actually recorded, taken from the live rows
   // so no field ever falls back to «journal Entry Id».
   period: { ar: "الفترة", en: "Period" },
@@ -282,8 +329,8 @@ export const FIELD_LABELS: Record<string, { ar: string; en: string }> = {
   governorate: { ar: "المحافظة", en: "Governorate" },
   sku: { ar: "كود الصنف", en: "Item code" },
   brand: { ar: "الماركة", en: "Brand" },
-  egsCode: { ar: "كود EGS", en: "EGS code" },
-  gs1Code: { ar: "كود GS1", en: "GS1 code" },
+  egsCode: { ar: "كود الفاتورة الإلكترونية", en: "EGS code" },
+  gs1Code: { ar: "الباركود الدولي", en: "GS1 barcode" },
   contactName: { ar: "جهة الاتصال", en: "Contact person" },
   contactPerson: { ar: "جهة الاتصال", en: "Contact person" },
   whatsapp: { ar: "واتساب", en: "WhatsApp" },
@@ -545,6 +592,16 @@ export function formatAuditValue(
     if (options.names && options.names[value]) return options.names[value];
     const word = VALUE_LABELS[value.toUpperCase()];
     if (word) return word[locale === "ar" ? "ar" : "en"];
+    // A code the dictionary does not know (SHORTAGE, OVERAGE, a new status) is
+    // read word by word; when no word is known the value is left as a dash
+    // rather than shown to the reader as Latin.
+    if (/^[A-Z][A-Z0-9_]*$/.test(value)) {
+      const named = splitFieldName(value.toLowerCase())
+        .map((part) => WORD_LABELS[part] ?? WORD_LABELS[part.replace(/s$/, "")])
+        .filter((entry): entry is { ar: string; en: string } => Boolean(entry))
+        .map((entry) => (locale === "ar" ? entry.ar : entry.en));
+      return named.length > 0 ? named.join(" ") : "—";
+    }
     if (DATE_FIELDS.has(field)) {
       const parsed = new Date(value);
       if (!Number.isNaN(parsed.getTime())) {
@@ -573,18 +630,179 @@ export function formatAuditValue(
     if (entries.length === 0) return empty;
     return entries
       .filter(([key]) => !isSensitiveField(key))
+      .filter(([key]) => fieldLabel(key, locale).trim() !== "")
       .map(([key, inner]) => `${fieldLabel(key, locale)}: ${formatAuditValue(key, inner, options)}`)
       .join(" · ");
   }
   return String(value);
 }
 
+/**
+ * The words a field name is built from. `closedBy` is not in the dictionary of
+ * whole fields, and printing «closed By» to an accountant is the same defect as
+ * printing the code. A name is split into words and each word is named; a word
+ * nobody knows leaves nothing behind, so the caller drops the line rather than
+ * showing Latin.
+ */
+export const WORD_LABELS: Record<string, { ar: string; en: string }> = {
+  name: { ar: "الاسم", en: "name" },
+  full: { ar: "الكامل", en: "full" },
+  ar: { ar: "العربي", en: "arabic" },
+  en: { ar: "الإنجليزي", en: "english" },
+  closed: { ar: "الإغلاق", en: "closed" },
+  by: { ar: "بواسطة", en: "by" },
+  handover: { ar: "التسليم", en: "handover" },
+  to: { ar: "إلى", en: "to" },
+  from: { ar: "من", en: "from" },
+  variance: { ar: "الفرق", en: "variance" },
+  type: { ar: "النوع", en: "type" },
+  payment: { ar: "الدفع", en: "payment" },
+  date: { ar: "التاريخ", en: "date" },
+  at: { ar: "الوقت", en: "at" },
+  unit: { ar: "الوحدة", en: "unit" },
+  cost: { ar: "التكلفة", en: "cost" },
+  job: { ar: "الوظيفة", en: "job" },
+  title: { ar: "المسمى", en: "title" },
+  refusal: { ar: "الرفض", en: "refusal" },
+  reason: { ar: "السبب", en: "reason" },
+  phone: { ar: "التليفون", en: "phone" },
+  email: { ar: "البريد", en: "email" },
+  role: { ar: "الدور", en: "role" },
+  company: { ar: "الشركة", en: "company" },
+  branch: { ar: "الفرع", en: "branch" },
+  quantity: { ar: "الكمية", en: "quantity" },
+  price: { ar: "السعر", en: "price" },
+  amount: { ar: "المبلغ", en: "amount" },
+  total: { ar: "الإجمالي", en: "total" },
+  status: { ar: "الحالة", en: "status" },
+  note: { ar: "ملاحظة", en: "note" },
+  notes: { ar: "ملاحظات", en: "notes" },
+  warehouse: { ar: "المستودع", en: "warehouse" },
+  customer: { ar: "العميل", en: "customer" },
+  supplier: { ar: "المورد", en: "supplier" },
+  product: { ar: "الصنف", en: "product" },
+  employee: { ar: "الموظف", en: "employee" },
+  machine: { ar: "الماكينة", en: "machine" },
+  contract: { ar: "العقد", en: "contract" },
+  order: { ar: "المستند", en: "order" },
+  invoice: { ar: "الفاتورة", en: "invoice" },
+  treasury: { ar: "الخزينة", en: "treasury" },
+  discount: { ar: "الخصم", en: "discount" },
+  tax: { ar: "الضريبة", en: "tax" },
+  balance: { ar: "الرصيد", en: "balance" },
+  remaining: { ar: "المتبقي", en: "remaining" },
+  paid: { ar: "المدفوع", en: "paid" },
+  active: { ar: "النشاط", en: "active" },
+  created: { ar: "الإنشاء", en: "created" },
+  updated: { ar: "التحديث", en: "updated" },
+  deleted: { ar: "الحذف", en: "deleted" },
+  number: { ar: "الرقم", en: "number" },
+  salary: { ar: "الراتب", en: "salary" },
+  days: { ar: "الأيام", en: "days" },
+  hours: { ar: "الساعات", en: "hours" },
+  rate: { ar: "النسبة", en: "rate" },
+  shortage: { ar: "عجز", en: "shortage" },
+  overage: { ar: "زيادة", en: "overage" },
+  success: { ar: "ناجح", en: "success" },
+  failed: { ar: "فاشل", en: "failed" },
+  blocked: { ar: "موقوف", en: "blocked" },
+  entry: { ar: "القيد", en: "entry" },
+  doc: { ar: "المستند", en: "doc" },
+  insurance: { ar: "التأمين", en: "insurance" },
+  loans: { ar: "السلف", en: "loans" },
+  loan: { ar: "السلفة", en: "loan" },
+  penalties: { ar: "الجزاءات", en: "penalties" },
+  absence: { ar: "الغياب", en: "absence" },
+  annual: { ar: "السنوي", en: "annual" },
+  leave: { ar: "الإجازة", en: "leave" },
+  emergency: { ar: "الطارئة", en: "emergency" },
+  sick: { ar: "المرضية", en: "sick" },
+  overtime: { ar: "الإضافي", en: "overtime" },
+  bonuses: { ar: "المكافآت", en: "bonuses" },
+  advances: { ar: "السلف", en: "advances" },
+  allowance: { ar: "البدل", en: "allowance" },
+  allowances: { ar: "البدلات", en: "allowances" },
+  net: { ar: "الصافي", en: "net" },
+  gross: { ar: "الإجمالي", en: "gross" },
+  late: { ar: "التأخير", en: "late" },
+  current: { ar: "الحالي", en: "current" },
+  owner: { ar: "المالك", en: "owner" },
+  pct: { ar: "%", en: "pct" },
+  code: { ar: "الكود", en: "code" },
+  start: { ar: "البداية", en: "start" },
+  end: { ar: "النهاية", en: "end" },
+  hire: { ar: "التعيين", en: "hire" },
+  month: { ar: "الشهر", en: "month" },
+  year: { ar: "السنة", en: "year" },
+  period: { ar: "الفترة", en: "period" },
+  shift: { ar: "الوردية", en: "shift" },
+  department: { ar: "القسم", en: "department" },
+  category: { ar: "التصنيف", en: "category" },
+  brand: { ar: "الماركة", en: "brand" },
+  serial: { ar: "السيريال", en: "serial" },
+  condition: { ar: "الحالة", en: "condition" },
+  direction: { ar: "الاتجاه", en: "direction" },
+  movement: { ar: "الحركة", en: "movement" },
+  transaction: { ar: "الحركة", en: "transaction" },
+  voucher: { ar: "السند", en: "voucher" },
+  investor: { ar: "المستثمر", en: "investor" },
+  settlement: { ar: "التسوية", en: "settlement" },
+  return: { ar: "المرتجع", en: "return" },
+  sales: { ar: "المبيعات", en: "sales" },
+  purchase: { ar: "الشراء", en: "purchase" },
+  expense: { ar: "المصروف", en: "expense" },
+  opening: { ar: "الافتتاحي", en: "opening" },
+  actual: { ar: "الفعلي", en: "actual" },
+  book: { ar: "الدفتر", en: "book" },
+  credit: { ar: "الآجل", en: "credit" },
+  used: { ar: "المستخدم", en: "used" },
+  limit: { ar: "الحد", en: "limit" },
+  user: { ar: "المستخدم", en: "user" },
+  verified: { ar: "التحقق", en: "verified" },
+  approved: { ar: "الاعتماد", en: "approved" },
+  confirmed: { ar: "التأكيد", en: "confirmed" },
+  posted: { ar: "الترحيل", en: "posted" },
+  locked: { ar: "القفل", en: "locked" },
+  disbursed: { ar: "الصرف", en: "disbursed" },
+  opened: { ar: "الفتح", en: "opened" },
+  edited: { ar: "التعديل", en: "edited" },
+  calculated: { ar: "الاحتساب", en: "calculated" },
+  collected: { ar: "التحصيل", en: "collected" },
+  client: { ar: "العميل", en: "client" },
+  request: { ar: "الطلب", en: "request" },
+  ref: { ar: "المرجع", en: "ref" },
+  reference: { ar: "المرجع", en: "reference" },
+  id: { ar: "المعرّف", en: "id" },
+
+  count: { ar: "العدد", en: "count" },
+};
+
+function splitFieldName(field: string): string[] {
+  return field
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_.\-]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
 export function fieldLabel(field: string, locale = "ar"): string {
   const hit = FIELD_LABELS[field] ?? FIELD_LABELS[field.charAt(0).toLowerCase() + field.slice(1)];
   if (hit) return hit[locale === "ar" ? "ar" : "en"];
-  // camelCase → words, so an unmapped field still reads as words not code.
-  const words = field.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ");
-  return words;
+  // An unmapped name is read word by word. A word nobody knows contributes
+  // nothing: the label is Arabic or it is empty, never raw code.
+  const named = splitFieldName(field)
+    .map((word) => WORD_LABELS[word.toLowerCase()] ?? WORD_LABELS[word.toLowerCase().replace(/s$/, "")])
+    .filter((entry): entry is { ar: string; en: string } => Boolean(entry))
+    .map((entry) => (locale === "ar" ? entry.ar : entry.en));
+  return named.join(" ");
+}
+
+/** A role code as the office names it; an unknown code is not printed raw. */
+export function roleLabel(role: string | null | undefined, locale = "ar"): string {
+  if (!role) return "";
+  const hit = VALUE_LABELS[role.toUpperCase()] ?? FIELD_LABELS[role];
+  return hit ? hit[locale === "ar" ? "ar" : "en"] : "";
 }
 
 export function actionLabel(action: string, locale = "ar"): string {
@@ -638,5 +856,7 @@ export function describeAuditRow(
     }))
     // A field that reads the same before and after did not change: a blank
     // value and a null, a Decimal and a number, a timestamp written twice.
-    .filter((change) => change.from !== change.to);
+    .filter((change) => change.from !== change.to)
+    // A field nobody could name is left out rather than printed as code.
+    .filter((change) => change.label.trim() !== "");
 }

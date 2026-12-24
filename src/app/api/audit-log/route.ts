@@ -208,11 +208,20 @@ export async function GET(request: Request) {
   // its name, never by the id stored on the row. Resolve the page's ids in one
   // pass per table so the reader sees the number they can search for.
   const recordRefs = await resolveRecordRefs(rows);
-  const readable = rows.map((row) => ({
-    ...row,
-    recordRef: row.entityId ? recordRefs.get(row.entityId) ?? null : null,
-    changes: describeAuditRow(row as never, { locale: "ar", names }),
-  }));
+  const readable = rows.map((row) => {
+    // The snapshots are the record, not the answer. Sending them put a user
+    // row's passwordHash, tokenVersion and displayPassword in the browser's
+    // payload at every page size — the sentence below is built on the server,
+    // and the raw snapshots stay here.
+    const { before: _before, after: _after, ...rest } = row;
+    void _before;
+    void _after;
+    return {
+      ...rest,
+      recordRef: row.entityId ? recordRefs.get(row.entityId) ?? null : null,
+      changes: describeAuditRow(row as never, { locale: "ar", names }),
+    };
+  });
 
   return NextResponse.json({
     total,

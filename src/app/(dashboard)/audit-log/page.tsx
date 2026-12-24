@@ -3,25 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { History, Search } from "lucide-react";
-import { actionLabel, entityLabel, screenLabel } from "@/lib/audit-readability";
-
-/** The role the actor was acting with, in the reader's language. */
-const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
-  ADMIN: { ar: "مدير النظام", en: "Admin" },
-  GENERAL_MANAGER: { ar: "مدير عام", en: "General manager" },
-  ACCOUNTANT: { ar: "محاسب", en: "Accountant" },
-  SALES: { ar: "مبيعات", en: "Sales" },
-  ENGINEER: { ar: "مهندس", en: "Engineer" },
-  WAREHOUSE: { ar: "مخازن", en: "Warehouse" },
-  HR: { ar: "موارد بشرية", en: "HR" },
-};
-
-function roleLabel(role: string | null | undefined, locale: string): string {
-  if (!role) return "";
-  const entry = ROLE_LABELS[role.toUpperCase()];
-  if (entry) return locale === "ar" ? entry.ar : entry.en;
-  return role;
-}
+import { actionLabel, entityLabel, roleLabel, screenLabel } from "@/lib/audit-readability";
 import Pagination from "@/components/Pagination";
 import { useI18n } from "@/i18n/context";
 import { formatNumberByLocale } from "@/lib/format-number";
@@ -41,8 +23,7 @@ interface AuditRow {
   entityId: string | null;
   action: string;
   screen: string | null;
-  before: unknown;
-  after: unknown;
+  // The API no longer sends the raw snapshots: it sends the sentence list.
   changes?: Array<{ field: string; label: string; from: string; to: string }>;
   changedFields: string[] | null;
   createdAt: string;
@@ -325,7 +306,9 @@ export default function AuditLogPage() {
                       >
                         <td className="py-2 text-xs text-slate-600">{when(row.createdAt)}</td>
                         <td className="py-2 text-xs">
-                          <div>{row.actorName || row.actorId || t("auditLog.system")}</div>
+                          <div>
+                            {row.actorName || (row.actorRole ? t("auditLog.deletedUser") : t("auditLog.system"))}
+                          </div>
                           {row.actorRole && (
                             <div className="text-[11px] text-slate-500">{roleLabel(row.actorRole, locale)}</div>
                           )}

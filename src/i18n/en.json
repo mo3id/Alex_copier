@@ -2512,7 +2512,8 @@
     "system": "System",
     "loadFailed": "Could not load the change log.",
     "openHint": "Open any row to see the value before and after the change.",
-    "pageSize": "Rows per page"
+    "pageSize": "Rows per page",
+    "deletedUser": "Deleted user"
   },
   "ui": {
     "company": "Company",

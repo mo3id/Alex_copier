@@ -94,8 +94,9 @@ describe("the change log says city, sku and brand in Arabic", () => {
     expect(fieldLabel("city", "ar")).toBe("المدينة");
     expect(fieldLabel("sku", "ar")).toBe("كود الصنف");
     expect(fieldLabel("brand", "ar")).toBe("الماركة");
-    expect(fieldLabel("egsCode", "ar")).toBe("كود EGS");
-    expect(fieldLabel("gs1Code", "ar")).toBe("كود GS1");
+    // A label carries no Latin at all: the code is named in Arabic.
+    expect(fieldLabel("egsCode", "ar")).toBe("كود الفاتورة الإلكترونية");
+    expect(fieldLabel("gs1Code", "ar")).toBe("الباركود الدولي");
   });
 
   it("names a refused delete as a refusal, not as a delete", () => {
