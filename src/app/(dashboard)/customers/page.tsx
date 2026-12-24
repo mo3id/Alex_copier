@@ -1,5 +1,6 @@
 "use client";
 
+import SortableTh from "@/components/SortableTh";
 import { formatEgyptDateISO } from "@/lib/datetime";
 import { SectionIcon } from "@/components/design/PageSurface";
 import { SECTION_THEME } from "@/components/design/sections";
@@ -199,6 +200,8 @@ export default function CustomersPage() {
   const [savingPayment, setSavingPayment] = useState(false);
   const [savingLocation, setSavingLocation] = useState(false);
   const PAGE_SIZE = 25;
+  // The order the whole list is read in, newest first to start with.
+  const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "createdAt", dir: "desc" });
 
   // The list is filtered, counted and paged on the server; a customer's ledgers
   // and payments load from /api/customers/[id] when one is opened.
@@ -207,6 +210,8 @@ export default function CustomersPage() {
     params.set("page", String(pageNumber));
     params.set("pageSize", String(pageSize));
     if (forExport) params.set("export", "1");
+    params.set("sort", sort.field);
+    params.set("dir", sort.dir);
     if (search) params.set("q", search);
     if (typeFilter) params.set("type", typeFilter);
     if (companyTab) params.set("company", companyTab);
@@ -1342,6 +1347,8 @@ export default function CustomersPage() {
               onChange={setSearchInput}
               placeholder={t("customers.searchPlaceholder")}
             />
+            {/* A filtered list has to say how much it found. */}
+            <span className="mt-1 block text-xs font-medium text-slate-500">{t("ui.p1Results", { p1: total })}</span>
           </div>
           <FilterSelect
             value={typeFilter}
@@ -1398,17 +1405,17 @@ export default function CustomersPage() {
             <table className="w-full min-w-[700px]">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.name")}</th>
+                  <SortableTh label={t("customers.name")} field="name" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "name", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.phone")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.companies")}</th>
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("customers.engineer")}</th>
                   {canViewDebts && (
                     <>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.totalDebt")}</th>
-                      <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.remaining_2")}</th>
+                  <SortableTh label={t("ui.totalDebt")} field="totalDebt" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "totalDebt", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                  <SortableTh label={t("ui.remaining_2")} field="remainingDebt" current={sort} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "remainingDebt", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                     </>
                   )}
-                  <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("ui.lastPayment")}</th>
+                  <SortableTh label={t("ui.lastPayment")} field="lastPaymentDate" current={sort} dateFields={["lastPaymentDate"]} className="px-4 py-3 text-start text-sm font-medium text-gray-500" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "lastPaymentDate", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="px-4 py-3 text-start text-sm font-medium text-gray-500">{t("common.actions")}</th>
                 </tr>
               </thead>

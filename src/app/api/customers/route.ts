@@ -1,4 +1,5 @@
 import { withApiErrors, authFailure } from "@/lib/api-errors";
+import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { checkEgyptPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/validators";
 import { NextResponse } from "next/server";
@@ -47,6 +48,9 @@ const CUSTOMER_LIST_SELECT = {
   statementTokenExpiresAt: true,
   engineer: { select: { id: true, name: true } },
 } as const;
+
+/** The columns the customer list can be ordered by. */
+const CUSTOMER_SORT_FIELDS = ["createdAt", "name", "lastPaymentDate", "totalDebt", "remainingDebt"] as const;
 
 async function GET__raw(request?: Request) {
   try {
@@ -191,6 +195,16 @@ async function GET__raw(request?: Request) {
         ? Math.min(Math.floor(requestedSize), limit)
         : DEFAULT_PAGE_SIZE;
 
+      // The columns this list can be ordered by, and the default: newest first.
+      const sort = resolveSort(params, CUSTOMER_SORT_FIELDS, { field: "createdAt", dir: "desc" });
+      const orderBy = orderByOf(sort, {
+        createdAt: { createdAt: "desc" },
+        name: { name: "asc" },
+        lastPaymentDate: { lastPaymentDate: "desc" },
+        totalDebt: { totalDebt: "desc" },
+        remainingDebt: { remainingDebt: "desc" },
+      });
+
       // The page guard above already read the session and resolved this user's
       // permissions. Asking requireAction again paid for a second session read
       // and a second permission resolution on every request; the answer is
@@ -208,7 +222,7 @@ async function GET__raw(request?: Request) {
               lastPaymentDate: true, ledgers: { select: { companyId: true, balance: true } },
               creditLimit: canViewDebts, totalDebt: canViewDebts, remainingDebt: canViewDebts,
             },
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            orderBy: [orderBy, { id: "desc" }],
             skip: (page - 1) * pageSize,
             take: pageSize,
           }),
@@ -266,7 +280,9 @@ async function GET__raw(request?: Request) {
             ...(wantsLedgers ? {} : {}),
             ...(wantsPayments ? { payments: { orderBy: { paymentDate: "desc" }, take: 1 } } : {}),
           },
-          orderBy: { createdAt: "desc" },
+          // The order applies to the whole filtered set before the page window,
+          // and only a column this list offers is accepted.
+          orderBy: [orderBy, { id: "desc" }],
           skip: (page - 1) * pageSize,
           take: pageSize,
         }),
