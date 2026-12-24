@@ -59,23 +59,37 @@ async function GET__raw(
 
     // Reading a password back is an action, not a page view: the log has to say
     // who read whose password and when. The value itself is never logged.
+    //
+    // The log is written before the password is handed over, and a failed write
+    // fails the reveal. A password that came out of the system without a row
+    // saying who read it is exactly what an auditor cannot accept — and the only
+    // time this fails is when the database is unwell, which is not a moment to
+    // be reading passwords anyway.
     try {
-      await prisma.auditLog.create({
-        data: {
-          entity: "User",
-          entityId: target.id,
-          action: "PASSWORD_REVEAL",
-          screen: "/users",
-          actorId: admin.id,
-          actorName: typeof admin.name === "string" ? admin.name : null,
-          actorRole: typeof admin.role === "string" ? admin.role : null,
-          companyId: (admin.companyId as string | null | undefined) ?? null,
-          after: { revealedUserId: target.id },
-        },
+      await prisma.$transaction(async (tx) => {
+        await tx.auditLog.create({
+          data: {
+            entity: "User",
+            entityId: target.id,
+            action: "PASSWORD_REVEAL",
+            screen: "/users",
+            actorId: admin.id,
+            actorName: typeof admin.name === "string" ? admin.name : null,
+            actorRole: typeof admin.role === "string" ? admin.role : null,
+            companyId: (admin.companyId as string | null | undefined) ?? null,
+            after: { revealedUserId: target.id },
+          },
+        });
       });
-    } catch {
-      // The reveal itself already passed the permission check; a failed log
-      // write must not turn it into an error page.
+    } catch (error) {
+      console.error("GET /api/users/[id]/password could not write its audit row", error);
+      return NextResponse.json(
+        {
+          error: "مقدرناش نسجل العملية، فمفيش كلمة مرور اتكشفت. حاول تاني بعد شوية.",
+          code: "REVEAL_NOT_LOGGED",
+        },
+        { status: 503 },
+      );
     }
 
     return NextResponse.json(
