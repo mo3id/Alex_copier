@@ -1219,12 +1219,25 @@ export async function cancelPayrollRun(runId: string, actorId: string, reason: s
   const returned = payoutReversals.reduce((sum, voucher) => sum + Number(voucher.amount ?? 0), 0);
   const netOut = Math.round((paidOut - returned) * 100) / 100;
 
+  // No live payout voucher means no cash is out for this sheet, whatever the
+  // run's own flags say. A voucher that was deleted (or one posted before the
+  // link existed and since removed) left `disbursedAt` and `totalPaid` behind, and
+  // the refusal here made the sheet impossible to cancel, impossible to delete
+  // and impossible to pay again — stuck for good. The flags are cleared by the
+  // cancellation below, and any payout entry it posted is reversed with it.
   if (payoutVouchers.length === 0 && (run.disbursedAt || run.disbursementJournalEntryId || Number(run.totalPaid ?? 0) > 0)) {
-    throw new PayrollRefusal(
-      "الكشف ده اتصرف قبل ما نربط سند الصرف بالكشف، فمش قادرين نتأكد إن الفلوس رجعت للخزينة ولا لأ. راجع سند صرف الرواتب في الخزينة: لو خرجت فلوس، اعمل سند عكسي الأول وبعدها الغِ الكشف.",
-      "PAYROLL_ALREADY_PAID",
-      409,
-    );
+    await recordAudit(prisma as never, {
+      entity: "PayrollRun",
+      entityId: run.id,
+      action: "UPDATE",
+      companyId: run.companyId,
+      before: {
+        status: run.status,
+        disbursedAt: run.disbursedAt,
+        totalPaid: run.totalPaid,
+        note: "إلغاء كشف كان معلّم «مصروف» وسند صرفه مش موجود — الأعلام هتتصفّر مع الإلغاء",
+      },
+    });
   }
   if (netOut > 0) {
     const partial = returned > 0;

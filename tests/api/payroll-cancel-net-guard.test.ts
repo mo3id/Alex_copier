@@ -28,7 +28,14 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.db }));
 vi.mock("@/lib/journal-reversal", () => ({ closeOutJournalEntries: vi.fn(async () => false) }));
-vi.mock("@/lib/audit", () => ({ auditEntryDeletion: vi.fn(), auditTransaction: vi.fn() }));
+vi.mock("@/lib/audit", () => ({
+  auditEntryDeletion: vi.fn(),
+  auditTransaction: vi.fn(),
+  // The cancel records that a «paid» flag with no voucher behind it is being
+  // cleared, so the log explains how the sheet became unpaid again.
+  recordAudit: vi.fn(async () => undefined),
+  claimAudit: vi.fn(),
+}));
 
 import { cancelPayrollRun } from "@/lib/services/hr/payroll-service";
 
@@ -90,6 +97,16 @@ describe("إلغاء كشف الرواتب — الحماية بتسأل عن ا
     const result = await cancel();
     expect(result.allowed).toBe(false);
     expect(result.allowed === false && result.message).toContain("250");
+  });
+
+  it("allows cancelling a sheet whose payout voucher was deleted, and clears its paid flags", async () => {
+    // The voucher was deleted after the payment, so the cash is back in the box
+    // but the run still carried disbursedAt and totalPaid. The refusal that used
+    // to sit here made the sheet impossible to cancel, delete or pay again.
+    vouchers(0, 0);
+    const result = await cancel();
+    // Allowed: the guard no longer refuses a sheet whose cash is not out.
+    expect(result.allowed).toBe(true);
   });
 
   it("allows cancelling a sheet that never paid anything", async () => {

@@ -73,7 +73,7 @@ describe("cancelPayrollRun", () => {
     db.employeePenalty.updateMany.mockResolvedValue({ count: 1 });
   });
 
-  it("reverses the accrual entry instead of deleting it, and refuses cancelling a disbursed run", async () => {
+  it("reverses the accrual entry instead of deleting it, and refuses cancelling a run whose cash is out", async () => {
     await cancelPayrollRun("run1", "u1", "اتعمل بالغلط");
     // Defect 39: cancelling deleted the accrual and the payout entries, so the
     // ledger lost the fact that a payroll had ever been approved. It now posts a
@@ -81,7 +81,12 @@ describe("cancelPayrollRun", () => {
     expect(db.journalEntry.delete).not.toHaveBeenCalled();
     expect(db.journalEntryItem.deleteMany).not.toHaveBeenCalled();
 
-    db.payrollRun.findUnique.mockResolvedValueOnce({ ...run, disbursementJournalEntryId: "je-payment" });
+    // A live payout voucher means the money is really out, so the sheet stays
+    // locked until it is reversed. The refusal now measures the cash, not the
+    // run's flags: a sheet whose voucher was deleted can be cancelled.
+    db.treasuryTransaction.findMany
+      .mockResolvedValueOnce([{ id: "v1", amount: 5000 }])
+      .mockResolvedValueOnce([]);
     await expect(cancelPayrollRun("run1", "u1", "اتعمل بالغلط")).rejects.toMatchObject({
       code: "PAYROLL_ALREADY_PAID",
     });

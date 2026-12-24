@@ -1939,6 +1939,17 @@ async function softDeleteSingleTreasuryTransaction(
   await lockTreasuryTransaction(tx, transactionId);
   const original = await tx.treasuryTransaction.findUnique({ where: { id: transactionId } });
   assertTreasuryTxMutable(original, "حذف");
+  // A payroll payout belongs to its sheet. Deleting the voucher left the run
+  // marked «مصروف» with no voucher to reverse, so it could not be cancelled,
+  // deleted or paid again. The sheet is cancelled (or reversed) first; the
+  // voucher is never removed from under it.
+  if ((original as { payrollRunId?: string | null }).payrollRunId) {
+    throw new TreasuryError(
+      `السند ${original.voucherNumber} هو سند صرف كشف رواتب. مش بيتحذف — الغِ الكشف من شاشة الرواتب (أو اعمل سند عكسي) عشان الصرف يترجع بالطريقة الصح.`,
+      "PAYROLL_PAYOUT_VOUCHER",
+      409,
+    );
+  }
   await assertNotReversed(tx, transactionId, "حذف");
   await assertTreasuryTxNotProcessed(tx, original, "حذف");
 

@@ -467,3 +467,33 @@ describe("a delete that would push the treasury below zero is refused", () => {
     );
   });
 });
+
+describe("a payroll payout voucher is never deleted from under its sheet", () => {
+  it("refuses, and says to cancel the sheet or reverse the voucher instead", async () => {
+    const tx = createMockTx();
+    const payout = {
+      id: "pay-17",
+      companyId: "c1",
+      treasuryId: "tr-1",
+      voucherNumber: "PAY-2026-0017",
+      voucherType: "PAYMENT",
+      direction: "OUT",
+      amount: 8000,
+      status: "POSTED",
+      isDeleted: false,
+      reversedTransactionId: null,
+      payrollRunId: "run-1",
+    };
+    tx.treasuryTransaction.findUnique.mockImplementation(async ({ where }: { where: { id?: string } }) =>
+      where.id === "pay-17" ? payout : null,
+    );
+    tx.treasury.findUnique.mockResolvedValue({ id: "tr-1", currentBalance: 20000 });
+
+    await expect(
+      softDeleteTreasuryTransaction(tx as never, "pay-17", "user-1", "حذف السند"),
+    ).rejects.toMatchObject({ code: "PAYROLL_PAYOUT_VOUCHER" });
+    // Nothing moved: the voucher and the sheet stay as they were.
+    expect(tx.treasury.update).not.toHaveBeenCalled();
+    expect(tx.treasuryTransaction.update).not.toHaveBeenCalled();
+  });
+});
