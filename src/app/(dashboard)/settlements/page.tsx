@@ -48,7 +48,7 @@ interface Settlement {
 }
 
 const PAYMENT_METHOD_LABELS = (t: TFn): Record<string, string> => ({ CASH: t("ui.cash_4"), CREDIT: t("ui.credit_2") });
-const STATUS_LABELS = (t: TFn): Record<string, string> => ({ INITIAL: t("ui.initial"), VERIFIED: t("ui.verified") });
+const STATUS_LABELS = (t: TFn): Record<string, string> => ({ INITIAL: t("ui.legacyInitial"), VERIFIED: t("ui.verified") });
 
 const CAN_VERIFY_ROLES = ["GENERAL_MANAGER", "ACCOUNTANT", "COMPANY_MANAGER"];
 
@@ -78,6 +78,18 @@ export default function SettlementsPage() {
   const [engineers, setEngineers] = useState<Engineer[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  /**
+   * The amount the collector entered does not match the figure the system
+   * computed for the party. The save stops here until they say what happens to
+   * the difference: it stays on the account as credit, or it goes back as cash.
+   */
+  const [mismatch, setMismatch] = useState<{
+    expected: number;
+    actual: number;
+    difference: number;
+    message: string;
+    payload: Record<string, unknown>;
+  } | null>(null);
   const [showForm, setShowForm] = useState(false);
   // The window that says what this settlement will move, before it moves it.
   const [impactPreview, setImpactPreview] = useState<ImpactPreview | null>(null);
@@ -205,7 +217,57 @@ export default function SettlementsPage() {
         body: JSON.stringify(pendingPayload.current ?? buildPayload()),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data?.code === "SETTLEMENT_AMOUNT_MISMATCH") {
+        // Never a bare refusal: the three numbers and the two choices.
+        setMismatch({
+          expected: Number(data.expected ?? 0),
+          actual: Number(data.actual ?? 0),
+          difference: Number(data.difference ?? 0),
+          message: String(data.error ?? ""),
+          payload: pendingPayload.current ?? buildPayload(),
+        });
+        return;
+      }
       if (!res.ok) { toastError(apiErrorMessage(data, t)); return; }
+      setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION", treasuryId: "" });
+      setShowForm(false);
+      saveRequestId.current = "";
+      pendingPayload.current = null;
+      setImpactPreview(null);
+      setImpactError(null);
+      await refresh({ force: true });
+      notifyDataChanged(["settlements", "customers", "sales", "engineers"]);
+      const savedNumber = data?.settlementNumber || "";
+      toastSuccess(
+        savedNumber
+          ? t("ui.settlementP1WasSavedIt", { p1: formatSettlementRef(savedNumber, t) })
+          : t("common.savedSuccessfully"),
+      );
+    } catch {
+      toastError(t("common.error"));
+    } finally {
+      setSaving(false);
+      setImpactBusy(false);
+    }
+  };
+
+  const resolveMismatch = async (resolution: "CREDIT_BALANCE" | "CASH_REFUND") => {
+    if (!mismatch) return;
+    const payload = mismatch.payload;
+    setMismatch(null);
+    setSaving(true);
+    setImpactBusy(true);
+    try {
+      const res = await fetch("/api/settlements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...payload, differenceResolution: resolution }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toastError(apiErrorMessage(data, t));
+        return;
+      }
       setForm({ companyId: "", customerId: "", engineerId: "", amount: "", paymentMethod: "CASH", reason: "", direction: "ADDITION", treasuryId: "" });
       setShowForm(false);
       saveRequestId.current = "";
@@ -297,8 +359,8 @@ export default function SettlementsPage() {
     const cashEffect = settlement.paymentMethod === "CASH";
     const ok = await confirmAction({
       title: t("ui.verifyTheSettlement"),
-      message: t("ui.whatHappensWhenYouPress", { p1: formatSettlementRef(settlement.settlementNumber, t), p2: formatNumberByLocale(settlement.amount, locale) })
-        + t("ui.theSettlementMovesFromInitial")
+      message: t("ui.whatHappensWhenYouVerifyAnOlderSettlement", { p1: formatSettlementRef(settlement.settlementNumber, t), p2: formatNumberByLocale(settlement.amount, locale) })
+        + t("ui.theSettlementMovesFromLegacy")
         + (settlement.customer
           ? t("ui.theBalanceOfCustomerP1", { p1: settlement.customer.name, p2: settlement.direction === "SUBTRACTION" ? t("ui.theirDebtWillRise") : t("ui.theirDebtWillFall"), p3: formatNumberByLocale(settlement.amount, locale) })
           : "")
@@ -674,8 +736,9 @@ export default function SettlementsPage() {
                           <button onClick={() => void openSettlement(s)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" title={t("common.view")}>
                             {t("common.view")}
                           </button>
-                          {s.status === "INITIAL" && canVerify && s.collectedBy === session?.user?.id && (<span className="text-xs text-amber-700" title={t("ui.someoneElseMustVerifyA")}>{t("ui.someoneElseVerifies")}</span>)}
-                          {s.status === "INITIAL" && canVerify && s.collectedBy !== session?.user?.id && (<button onClick={() => void handleVerify(s)} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("common.verify")}</button>)}
+                          {/* New settlements are saved verified; the button stays for
+                              the rows that were saved before that, and says so. */}
+                          {s.status === "INITIAL" && canVerify && (<button onClick={() => void handleVerify(s)} title={t("ui.thisIsAnOlderSettlementSaved")} className="bg-green-600 text-white px-3 py-1 rounded text-xs hover:bg-green-700"><CheckCircle2 size={14} className="inline-block me-1" />{t("ui.verifyAnOlderSettlement")}</button>)}
                           {s.status === "INITIAL" && (
                             <button
                               onClick={() => openSettlementEdit(s)}
@@ -838,6 +901,43 @@ export default function SettlementsPage() {
           </div>
         )}
       </FormModal>
+
+      {mismatch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={t("settlements.mismatchTitle")}>
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+            <h2 className="text-base font-bold text-slate-900">{t("settlements.mismatchTitle")}</h2>
+            <p className="mt-2 text-sm text-slate-700">{mismatch.message}</p>
+            <dl className="mt-4 grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-xl bg-slate-50 p-3">
+                <dt className="text-xs text-slate-500">{t("settlements.mismatchExpected")}</dt>
+                <dd className="mt-1 text-lg font-bold text-slate-900">{formatNumberByLocale(mismatch.expected, locale)}</dd>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <dt className="text-xs text-slate-500">{t("settlements.mismatchActual")}</dt>
+                <dd className="mt-1 text-lg font-bold text-slate-900">{formatNumberByLocale(mismatch.actual, locale)}</dd>
+              </div>
+              <div className={`rounded-xl p-3 ${mismatch.difference > 0 ? "bg-amber-50" : "bg-rose-50"}`}>
+                <dt className="text-xs text-slate-500">{t("settlements.mismatchDifference")}</dt>
+                <dd className={`mt-1 text-lg font-bold ${mismatch.difference > 0 ? "text-amber-700" : "text-rose-700"}`}>
+                  {formatNumberByLocale(mismatch.difference, locale)}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-4 text-sm text-slate-600">{t("settlements.mismatchQuestion")}</p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setMismatch(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">
+                {t("common.cancel")}
+              </button>
+              <button type="button" onClick={() => void resolveMismatch("CREDIT_BALANCE")} className="rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100">
+                {t("settlements.mismatchCredit")}
+              </button>
+              <button type="button" onClick={() => void resolveMismatch("CASH_REFUND")} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">
+                {t("settlements.mismatchRefund")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ImpactPreviewDialog
         open={impactLoading || Boolean(impactPreview) || Boolean(impactError)}

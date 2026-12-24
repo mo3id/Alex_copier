@@ -682,10 +682,21 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         data = await res.json();
       }
       if (res.status === 409 && typeof data?.code === "string" && data.code.endsWith("_CONFIRM_REQUIRED")) {
+        // Name what is about to be saved: the amount, the treasury it leaves
+        // from or lands in, and which of the two this voucher is. A generic
+        // "do you want to continue" asks the person to remember the form.
+        const voucherWord = isReceipt ? t("ui.receipt") : t("ui.payment");
+        const treasuryName = selectedFormTreasury?.name || t("ui.theDefaultTreasury");
         setSubmitting(false);
         const ok = await confirmAction({
           title: t("ui.warningPleaseConfirm"),
-          message: data.error || t("ui.doYouWantToContinue"),
+          message:
+            t("ui.confirmThisVoucher", {
+              p1: amountNum,
+              p2: treasuryName,
+              p3: voucherWord,
+              p4: isReceipt ? t("ui.intoTheTreasury") : t("ui.outOfTheTreasury"),
+            }) + (data.error ? ` ${data.error}` : ""),
           confirmLabel: t("ui.confirmAndContinue"),
           // The question is about money, so it is answered on purpose: only
           // «إلغاء» or Escape close it, never a stray click beside the card.

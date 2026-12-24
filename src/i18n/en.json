@@ -1168,7 +1168,14 @@
       "netAmount": "Net Amount",
       "pending": "Pending Verification",
       "collected": "Collected Amount"
-    }
+    },
+    "mismatchTitle": "Settlement amount differs",
+    "mismatchExpected": "Expected (system)",
+    "mismatchActual": "Entered",
+    "mismatchDifference": "Difference",
+    "mismatchQuestion": "Where does the difference go?",
+    "mismatchCredit": "Keep it as credit on the account",
+    "mismatchRefund": "Refund it in cash"
   },
   "reports": {
     "title": "Reports",
@@ -4501,7 +4508,15 @@
     "aReversalGoesWithItsVoucher": "A reversal — removed with the voucher it reverses",
     "theseFiguresAreFor": "These figures are for: {p1}",
     "reversal": "Reversal",
-    "live": "Live"
+    "live": "Live",
+    "legacyInitial": "Older — awaiting verification",
+    "verifyAnOlderSettlement": "Verify an older settlement",
+    "thisIsAnOlderSettlementSaved": "Saved before the one-step flow — verifying moves the treasury and the customer balance once",
+    "whatHappensWhenYouVerifyAnOlderSettlement": "What happens when you verify older settlement {p1} for {p2} EGP:",
+    "theSettlementMovesFromLegacy": "• The settlement becomes verified, the treasury and the customer balance move, and the entry posts with it.",
+    "confirmThisVoucher": "Check the voucher before saving: {p3} of {p1} EGP {p4} \"{p2}\". Continue?",
+    "intoTheTreasury": "into treasury",
+    "outOfTheTreasury": "out of treasury"
   },
   "guides": {
     "contentsNav": "Guides contents",

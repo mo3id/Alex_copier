@@ -1161,7 +1161,14 @@
       "netAmount": "صافي المبالغ",
       "pending": "بانتظار التحقق",
       "collected": "مبالغ محصّلة"
-    }
+    },
+    "mismatchTitle": "فرق في مبلغ التسوية",
+    "mismatchExpected": "المستحق (النظام)",
+    "mismatchActual": "اللي كتبته",
+    "mismatchDifference": "الفرق",
+    "mismatchQuestion": "الفرق ده يتحرك فين؟",
+    "mismatchCredit": "يفضل رصيد دائن على الحساب",
+    "mismatchRefund": "يترد نقدي من الخزنة"
   },
   "reports": {
     "title": "التقارير",
@@ -4501,7 +4508,15 @@
     "aReversalGoesWithItsVoucher": "سند عكسي — بيتشال مع السند اللي بيعكسه",
     "theseFiguresAreFor": "الأرقام دي لشركة: {p1}",
     "reversal": "سند عكسي",
-    "live": "ساري"
+    "live": "ساري",
+    "legacyInitial": "قديمة — بانتظار التحقق",
+    "verifyAnOlderSettlement": "تحقق من تسوية قديمة",
+    "thisIsAnOlderSettlementSaved": "تسوية محفوظة قبل التحول للخطوة الواحدة — التحقق بيحرّك الخزينة ورصيد العميل مرة واحدة",
+    "whatHappensWhenYouVerifyAnOlderSettlement": "اللي هيحصل لما تدوس «تحقق» على التسوية القديمة {p1} بمبلغ {p2} ج.م:",
+    "theSettlementMovesFromLegacy": "• التسوية هتتحقق وبتتحرك على الخزينة ورصيد العميل، والقيد بيترحّل معاها.",
+    "confirmThisVoucher": "راجع السند قبل الحفظ: {p3} بمبلغ {p1} ج.م {p4} «{p2}». هل تريد المتابعة؟",
+    "intoTheTreasury": "داخل خزنة",
+    "outOfTheTreasury": "خارج من خزنة"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",
