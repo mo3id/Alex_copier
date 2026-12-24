@@ -13,7 +13,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => {
   const tx = {
     expense: { create: vi.fn() },
-    returnTransaction: { create: vi.fn() },
+    returnTransaction: { create: vi.fn(), findMany: vi.fn() },
     settlement: { create: vi.fn(), update: vi.fn() },
     treasury: { findUnique: vi.fn(), update: vi.fn() },
     journalEntry: { count: vi.fn(), create: vi.fn() },
@@ -167,6 +167,9 @@ describe("ت25 — المرتجع: طلبين متزامنين بيعملوا م
     });
     mocks.nextDocumentNumber.mockResolvedValue("RET-1");
     mocks.tx.returnTransaction.create.mockResolvedValue({ id: "r1" });
+    // The creation reads its rows back inside the same transaction, so the fake
+    // transaction is the one that answers the read.
+    mocks.tx.returnTransaction.findMany.mockResolvedValue([{ id: "r1", product: { id: "p1" } }]);
     mocks.auditTransaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(mocks.tx));
   });
 

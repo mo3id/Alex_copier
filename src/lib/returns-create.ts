@@ -21,6 +21,8 @@ import { returnValueForLine } from "@/lib/sales-return-value";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
+type ReturnRow = Awaited<ReturnType<PrismaTx["returnTransaction"]["findMany"]>>[number];
+
 /** How the caller supplies the transaction the creation writes in. */
 export type ReturnWriteRunner = <T>(run: (tx: PrismaTx) => Promise<T>) => Promise<T>;
 
@@ -298,7 +300,7 @@ export async function createSimpleReturns(
     }
   }
 
-  let created: { id: string }[];
+  let created: ReturnRow[];
   try {
   created = await runWrite(async (tx) => {
     const rows: { id: string }[] = [];
@@ -363,7 +365,14 @@ export async function createSimpleReturns(
         rows.push(row);
       }
     }
-    return rows;
+    // The rows are read back inside the transaction that wrote them. A preview
+    // never commits, so a read through the global client found nothing and the
+    // window showed «إجمالي المرتجع 0.00» over a return worth 500 — the save was
+    // right and the window was blind. The transaction's own client is the only
+    // one that can see these rows while the preview is still open.
+    const ids = rows.map((row) => row.id);
+    if (ids.length === 0) return [];
+    return await tx.returnTransaction.findMany({ where: { id: { in: ids } }, include: returnInclude });
   });
   } catch (error) {
     // Both submits can pass the check and race; the unique index lets one through and
@@ -380,10 +389,9 @@ export async function createSimpleReturns(
     throw error;
   }
 
-  const rows = await prisma.returnTransaction.findMany({
-    where: { id: { in: created.map((row) => row.id) } },
-    include: returnInclude,
-  });
+  // The rows came back from inside the write, so a preview sees exactly what a
+  // save would have written instead of an empty list.
+  const rows = created;
 
   // Every other POST answers with the record it created. A return can be more
   // than one row (one per item), so the caller gets the first row as the record
