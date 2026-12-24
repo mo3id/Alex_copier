@@ -534,11 +534,15 @@ export default function PurchasesPage() {
         });
       let { response, data } = await send();
       if (response.status === 409 && isInsufficientFunds(data)) {
+        // The save is not running while the question is open: the button used
+        // to sit on «جارٍ الحفظ...» behind the dialog, so it looked stuck.
+        setSaving(false);
         const acceptance = await askOverdraftAcceptance(askReason, data);
         if (!acceptance) {
           toastInfo(t("common.cancelledNotice"));
           return;
         }
+        setSaving(true);
         ({ response, data } = await send(acceptance));
       }
       if (!response.ok) { toastError(apiErrorMessage(data as { code?: string; error?: string }, t)); return; }

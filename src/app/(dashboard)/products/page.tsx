@@ -281,12 +281,42 @@ export default function ProductsPage() {
           PRICE_TIER_OPTIONS(t).map(({ key }) => [key, form.pricingTiers[key]])
         ),
       };
-      const res = await fetch(editingId ? `/api/products/${editingId}` : "/api/products", {
-        method: editingId ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json().catch(() => null);
+      const send = (extra: Record<string, unknown> = {}) =>
+        fetch(editingId ? `/api/products/${editingId}` : "/api/products", {
+          method: editingId ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, ...extra }),
+        });
+
+      let res = await send();
+      let data = await res.json().catch(() => null);
+      // An opening quantity is an opening entry: the server asks first, and the
+      // screen used to just print the refusal and stop — the product could
+      // never be saved with a quantity. Now the numbers are put in front of the
+      // person and the same request goes again with the confirmation.
+      if (!res.ok && data?.code === "OPENING_STOCK_CONFIRMATION_REQUIRED") {
+        const opening = (data.openingStock ?? {}) as { quantity?: number; unitCost?: number; value?: number };
+        // The save is not running while the question is open: the button used
+        // to sit on «جارٍ الحفظ...» behind the dialog.
+        setSaving(false);
+        const confirmed = await confirmAction({
+          title: t("ui.openingStockTitle"),
+          message: t("ui.openingStockConfirm", {
+            p1: formatNumberAr(Number(opening.quantity ?? 0)),
+            p2: formatNumberAr(Number(opening.unitCost ?? 0)),
+            p3: formatNumberAr(Number(opening.value ?? 0)),
+          }),
+          confirmLabel: t("ui.openingStockConfirmAction"),
+          dismissOnBackdrop: false,
+        });
+        if (!confirmed) {
+          setError(apiErrorMessage(data, t));
+          return;
+        }
+        setSaving(true);
+        res = await send({ confirmOpeningStock: true });
+        data = await res.json().catch(() => null);
+      }
       if (!res.ok) {
         setError(apiErrorMessage(data, t));
         return;

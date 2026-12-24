@@ -665,11 +665,15 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
       let data = await res.json().catch(() => null);
 
       if (res.status === 409 && isInsufficientFunds(data)) {
+        // The voucher is not posting while the question is open: the button sat
+        // on «جاري الحفظ والترحيل...» behind the dialog and looked stuck.
+        setSubmitting(false);
         const acceptance = await askOverdraftAcceptance(askReason, data);
         if (!acceptance) {
           failVoucher(data?.error || t("ui.theOperationWasCancelled"));
           return;
         }
+        setSubmitting(true);
         res = await fetch("/api/treasury/transactions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -678,6 +682,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
         data = await res.json();
       }
       if (res.status === 409 && typeof data?.code === "string" && data.code.endsWith("_CONFIRM_REQUIRED")) {
+        setSubmitting(false);
         const ok = await confirmAction({
           title: t("ui.warningPleaseConfirm"),
           message: data.error || t("ui.doYouWantToContinue"),
@@ -694,6 +699,7 @@ export default function TreasuryVoucherWorkspace({ voucherType }: Props) {
           toastInfo(t("ui.thePostingWasCancelledNo"));
           return;
         }
+        setSubmitting(true);
         res = await fetch("/api/treasury/transactions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
