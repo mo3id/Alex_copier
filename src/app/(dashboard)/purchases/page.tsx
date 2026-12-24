@@ -41,6 +41,7 @@ import { previewPurchaseTotals } from "@/lib/purchase-pricing";
 import { formatNumberAr } from "@/lib/format-number";
 import RowAction from "@/components/RowAction";
 import ListSkeleton, { ListErrorState, SlowRequestHint } from "@/components/ListSkeleton";
+import DateField from "@/components/DateField";
 
 interface Supplier { id: string; name: string; companyId?: string; }
 interface Company { id: string; name: string; }
@@ -972,7 +973,7 @@ export default function PurchasesPage() {
             </div>
             <div className="space-y-1.5">
               <label htmlFor="orderDate" className="block text-sm font-medium text-slate-700">{t("purchases.orderDate")}</label>
-              <input id="orderDate" type="date" value={form.orderDate} onChange={(e) => setForm({ ...form, orderDate: e.target.value })} className={inputClass} required />
+              <DateField id="orderDate" value={form.orderDate} onChange={(iso) => setForm({ ...form, orderDate: iso })} className={inputClass} required />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="orderStatus" className="block text-sm font-medium text-slate-700">{t("purchases.orderStatus")}</label>
@@ -1928,7 +1929,7 @@ export default function PurchasesPage() {
               <div className="space-y-3">
                 {interRows.map((row, idx) => (
                   <div key={row.rowId} className="rounded-lg border border-gray-200 bg-white p-4">
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_100px_140px_140px_140px_auto]">
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(260px,2.2fr)_100px_140px_140px_140px_auto]">
                       <div>
                         <SelectWithAdd
                           label={t("sales.product")}

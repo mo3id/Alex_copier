@@ -1618,7 +1618,7 @@ export default function SalesPage() {
                           )}
                         </div>
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_90px_110px_1fr_1fr]">
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(240px,2fr)_1fr_90px_110px_1fr_1fr]">
                         <SelectWithAdd
                           value={row.productId}
                           onChange={(v) => {
@@ -1964,7 +1964,7 @@ export default function SalesPage() {
               return (
                 <div key={row.rowId} data-sales-item-row={index}>
                   <div className="rounded-lg border border-gray-200 bg-white p-4">
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1fr_1fr_auto]">
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(260px,2.2fr)_1fr_1fr_1fr_1fr_1fr_auto]">
                       <div>
                         <SelectWithAdd
                           label={t("sales.product")}
