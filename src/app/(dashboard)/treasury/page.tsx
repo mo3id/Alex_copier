@@ -1828,7 +1828,18 @@ export default function TreasuryPage() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-center">
                         <div className="inline-flex items-center gap-1">
-                          <RowAction label={t("treasury.print")} icon={<Printer className="h-4 w-4" />} onClick={() => printTransaction(tx)} />
+                          {/* A plain link to the voucher's own page: the browser
+                              opens it and the page prints itself. */}
+                          <a
+                            href={`/print/voucher/${encodeURIComponent(tx.id)}?format=a4&lang=${locale === "en" ? "en" : "ar"}`}
+                            target="_blank"
+                            rel="noopener"
+                            title={t("treasury.print")}
+                            aria-label={t("treasury.print")}
+                            className="inline-flex items-center rounded-md px-1.5 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                          >
+                            <Printer className="h-4 w-4" />
+                          </a>
                           {canEdit && tx.status === "POSTED" && !tx.isDeleted && !tx.isReversed && !tx.reversedTransactionId && tx.voucherType !== "TRANSFER" && (
                             <RowAction label={t("ui.editTheVoucher")} icon={<Pencil className="h-4 w-4" />} onClick={() => openEditTx(tx)} tone="primary" />
                           )}

@@ -192,14 +192,18 @@ export default function TreasuryStatementPage() {
           <p className="mt-1 text-xs text-slate-500">{periodLabel}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void print()}
-            disabled={!data}
-            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+          {/* A plain link to the server-rendered statement: the browser opens
+              the page and the page prints itself. */}
+          <a
+            href={treasuryId ? `/print/statement/treasury/${encodeURIComponent(treasuryId)}?lang=${locale === "en" ? "en" : "ar"}${range.from ? `&from=${range.from}` : ""}${range.to ? `&to=${range.to}` : ""}` : undefined}
+            target="_blank"
+            rel="noopener"
+            aria-disabled={!data || !treasuryId}
+            onClick={(e) => { if (!data || !treasuryId) e.preventDefault(); }}
+            className={`inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-100 ${!data || !treasuryId ? "pointer-events-none opacity-50" : ""}`}
           >
             <Printer size={15} /> {t("common.print")}
-          </button>
+          </a>
           <ExportButton
             filename="treasury-statement"
             disabled={!data || data.lines.length === 0}

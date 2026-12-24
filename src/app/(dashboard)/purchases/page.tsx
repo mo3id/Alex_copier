@@ -1704,7 +1704,13 @@ export default function PurchasesPage() {
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">
-              <button onClick={() => void printInvoiceDocument("purchase", viewingOrder.id, "invoice", locale, t("common.print")).catch(() => toastError(t("common.printFailed")))} className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"><Printer size={15} />{t("ui.print")}</button>
+              {/* A plain link, so opening the print never leaves an empty tab. */}
+              <a
+                href={`/print/purchase/${encodeURIComponent(viewingOrder.id)}?format=invoice&lang=${locale === "en" ? "en" : "ar"}`}
+                target="_blank"
+                rel="noopener"
+                className="inline-flex items-center gap-1 rounded-lg bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+              ><Printer size={15} />{t("ui.print")}</a>
               {canEditOrder && (
                 <button onClick={() => { const o = viewingOrder; setViewingOrder(null); openEditOrder(o); }} className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"><Pencil size={15} />{t("common.edit")}</button>
               )}
