@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import SortableTh from "@/components/SortableTh";
 import Link from "next/link";
 import { History, Search } from "lucide-react";
 import { actionLabel, entityLabel, roleLabel, screenLabel } from "@/lib/audit-readability";
@@ -84,6 +85,8 @@ export default function AuditLogPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [search, setSearch] = useState("");
+  // The order the whole log is read in, newest first to start with.
+  const [sort, setSort] = useState<{ field: string; dir: "asc" | "desc" }>({ field: "createdAt", dir: "desc" });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,6 +100,8 @@ export default function AuditLogPage() {
       if (from) params.set("from", from);
       if (to) params.set("to", to);
       if (search) params.set("q", search);
+      params.set("sort", sort.field);
+      params.set("dir", sort.dir);
       params.set("page", String(page));
       params.set("pageSize", String(pageSize));
       const res = await fetch(`/api/audit-log?${params.toString()}`, { cache: "no-store" });
@@ -271,6 +276,9 @@ export default function AuditLogPage() {
             <Search size={15} className="text-slate-400" />
             <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} className="w-full text-sm outline-none" />
           </div>
+          {/* A filtered list has to say how much it found, or the reader cannot
+              tell an empty filter from a list that ends on this page. */}
+          <span className="mt-1 block text-[11px] text-slate-500">{t("ui.p1Results", { p1: data.total })}</span>
         </label>
       </div>
 
@@ -304,11 +312,11 @@ export default function AuditLogPage() {
             <table className="w-full min-w-[860px] text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs text-slate-500">
-                  <th className="py-2 text-start font-medium">{t("auditLog.when")}</th>
-                  <th className="py-2 text-start font-medium">{t("auditLog.user")}</th>
-                  <th className="py-2 text-start font-medium">{t("auditLog.action")}</th>
-                  <th className="py-2 text-start font-medium">{t("auditLog.entity")}</th>
-                  <th className="py-2 text-start font-medium">{t("auditLog.screen")}</th>
+                  <SortableTh label={t("auditLog.when")} field="createdAt" current={sort} dateFields={["createdAt"]} className="py-2 text-start font-medium" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "createdAt", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                  <SortableTh label={t("auditLog.user")} field="actorName" current={sort} className="py-2 text-start font-medium" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "actorName", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                  <SortableTh label={t("auditLog.action")} field="action" current={sort} className="py-2 text-start font-medium" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "action", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                  <SortableTh label={t("auditLog.entity")} field="entity" current={sort} className="py-2 text-start font-medium" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "entity", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
+                  <SortableTh label={t("auditLog.screen")} field="screen" current={sort} className="py-2 text-start font-medium" onNavigate={(query) => { const next = new URLSearchParams(query); setSort({ field: next.get("sort") ?? "screen", dir: next.get("dir") === "asc" ? "asc" : "desc" }); setPage(1); }} />
                   <th className="py-2 text-start font-medium">{t("auditLog.changed")}</th>
                 </tr>
               </thead>

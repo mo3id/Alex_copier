@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { orderByOf, resolveSort } from "@/lib/list-sort";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requirePageAccess } from "@/lib/auth-helpers";
 import { authFailure } from "@/lib/api-errors";
@@ -198,6 +199,9 @@ async function resolveRecordRefs(rows: Array<{ entity: string; entityId: string 
   return map;
 }
 
+/** The columns the audit log can be ordered by. */
+const AUDIT_SORT_FIELDS = ["createdAt", "actorName", "action", "entity", "screen"] as const;
+
 export async function GET(request: Request) {
   const user = await requirePageAccess("auditLog");
   if (!user) return authFailure(await requireAuth());
@@ -235,8 +239,19 @@ export async function GET(request: Request) {
     where.createdAt = createdAt;
   }
 
+  // Sorting is the whole set, not the page in hand: the order is applied before
+  // the page window, and only a column this list offers is accepted.
+  const sort = resolveSort(searchParams, AUDIT_SORT_FIELDS, { field: "createdAt", dir: "desc" });
+  const orderBy = orderByOf(sort, {
+    createdAt: { createdAt: "desc" },
+    actorName: { actorName: "asc" },
+    action: { action: "asc" },
+    entity: { entity: "asc" },
+    screen: { screen: "asc" },
+  });
+
   const [rows, total, entities, actors] = await Promise.all([
-    prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * pageSize, take: pageSize }),
+    prisma.auditLog.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize }),
     prisma.auditLog.count({ where }),
     prisma.auditLog.groupBy({ by: ["entity"], _count: { _all: true }, orderBy: { entity: "asc" } }),
     prisma.auditLog.groupBy({ by: ["actorId", "actorName"], _count: { _all: true }, orderBy: { actorId: "asc" }, take: 200 }),
