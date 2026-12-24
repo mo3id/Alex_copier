@@ -4544,7 +4544,8 @@
     "ui.itHasNoTreasuryVoucherSoNoCashMoves": "المصروف ده مش مربوط بسند خزينة، فمفيش فلوس هتترجع",
     "ui.theSupplierPaymentIsDeleted": "دفعة المورد هتتحذف نهائيًا",
     "ui.itsTreasuryVoucherIsReversedWithAmount": "سند الخزينة اللي اترحّل معاها هيتعكس بمبلغ {p1} ج.م، والقيد هيتقفل بعكس",
-    "ui.thePurchaseOrderGoesBackToUnpaid": "أمر الشراء المرتبط بيها هيرجع «غير مدفوع»"
+    "ui.thePurchaseOrderGoesBackToUnpaid": "أمر الشراء المرتبط بيها هيرجع «غير مدفوع»",
+    "ui.aReversingVoucherForP1InTheTreasuryOfP2": "هيتعمل سند عكسي بمبلغ {p1} ج.م في خزينة {p2}، وسبب الحذف هيتكتب عليه"
   },
   "guides": {
     "contentsNav": "فهرس الشروحات",

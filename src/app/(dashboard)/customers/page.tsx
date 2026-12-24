@@ -1679,7 +1679,16 @@ export default function CustomersPage() {
         consequences={[
           t("ui.thePaymentWillBeRemoved"),
           t("ui.theAmountGoesBackOnto"),
-          t("ui.ifThePaymentWasRecorded"),
+          // The amount and the treasury are named: «سند عكسي» alone does not
+          // say how much moves or where.
+          deletePaymentTarget?.payment.company
+            ? t("ui.aReversingVoucherForP1InTheTreasuryOfP2", {
+                p1: formatNumberAr(Number(deletePaymentTarget.payment.amount ?? 0)),
+                p2:
+                  deletePaymentTarget.payment.company.nameAr ||
+                  deletePaymentTarget.payment.company.name,
+              })
+            : t("ui.ifThePaymentWasRecorded"),
           t("ui.theAllocationOfThePayment"),
         ]}
         confirmLabel={t("ui.confirmDeletingThePayment")}

@@ -4544,7 +4544,8 @@
     "ui.itHasNoTreasuryVoucherSoNoCashMoves": "It is not linked to a treasury voucher, so no cash moves",
     "ui.theSupplierPaymentIsDeleted": "The supplier payment is deleted permanently",
     "ui.itsTreasuryVoucherIsReversedWithAmount": "Its treasury voucher is reversed for {p1} EGP, and the entry is closed out with a reversal",
-    "ui.thePurchaseOrderGoesBackToUnpaid": "The purchase order it was paid against goes back to unpaid"
+    "ui.thePurchaseOrderGoesBackToUnpaid": "The purchase order it was paid against goes back to unpaid",
+    "ui.aReversingVoucherForP1InTheTreasuryOfP2": "A reversing voucher for {p1} EGP is posted in the treasury of {p2}, with the reason written on it"
   },
   "guides": {
     "contentsNav": "Guides contents",
